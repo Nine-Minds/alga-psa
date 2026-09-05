@@ -55,7 +55,7 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 const input = {
-  submissionId: 'order-a', clientId: 'client-a', tier: 'pro' as const,
+  submissionId: 'order-a', tier: 'pro' as const,
   seats: 2, transport: 'connected-monthly' as const,
 };
 beforeEach(() => {
@@ -79,14 +79,22 @@ beforeEach(() => {
 
 describe('purchase client authorization and clickwrap gate', () => {
   it.each([
-    { clientId: 'client-b' },
-    { clientId: 'client-b', submissionId: 'order-b' },
     { submissionId: 'order-b' },
     { submissionId: 'order-foreign' },
     { submissionId: 'missing' },
-  ])('rejects caller-selected scope before Stripe or mutation: %j', async overrides => {
+  ])('rejects caller-selected submission scope before Stripe or mutation: %j', async overrides => {
     await expect(purchaseApplianceLicense({ ...input, ...overrides })).rejects.toThrow('Unauthorized purchase');
     expect(mocks.acceptance).not.toHaveBeenCalled();
+    expect(mocks.checkout).not.toHaveBeenCalled();
+    expect(mocks.updates).not.toHaveBeenCalled();
+  });
+  it('does not honor a caller-supplied client id (scope is derived from the session)', async () => {
+    // Only client-b has an acceptance on record. A stale clientId field on the
+    // call must not select scope: the derived client is client-a, which has not
+    // accepted, so the clickwrap gate must refuse before Stripe is reached.
+    const staleFieldCall = { ...input, clientId: 'client-b' };
+    await expect(purchaseApplianceLicense(staleFieldCall)).rejects.toThrow('must accept the current Master Terms');
+    expect(mocks.acceptance).toHaveBeenCalledWith(expect.anything(), { clientId: 'client-a' });
     expect(mocks.checkout).not.toHaveBeenCalled();
     expect(mocks.updates).not.toHaveBeenCalled();
   });
@@ -126,11 +134,13 @@ describe('purchase client authorization and clickwrap gate', () => {
     await expect(purchaseApplianceLicense(input)).rejects.toThrow('Unauthorized purchase');
     expect(mocks.checkout).not.toHaveBeenCalled();
   });
-  it('keeps the agreement gate off while retaining purchase authorization', async () => {
+  it('keeps the agreement gate off while retaining purchase scope authorization', async () => {
     mocks.flag = false;
     await expect(purchaseApplianceLicense(input)).resolves.toHaveProperty('checkoutUrl');
     expect(mocks.acceptance).not.toHaveBeenCalled();
-    await expect(purchaseApplianceLicense({ ...input, clientId: 'client-b' })).rejects.toThrow('Unauthorized purchase');
+    // Purchase-scope authorization is NOT flag-gated: a submission owned by a
+    // different requester/client is still rejected before Stripe with the flag off.
+    await expect(purchaseApplianceLicense({ ...input, submissionId: 'order-b' })).rejects.toThrow('Unauthorized purchase');
     expect(mocks.checkout).toHaveBeenCalledTimes(1);
   });
   it('checks persisted submission scope in the trusted provider entry', async () => {
@@ -141,7 +151,7 @@ describe('purchase client authorization and clickwrap gate', () => {
   });
   it('preserves the trusted provider’s flag-off path without agreement queries', async () => {
     mocks.flag = false;
-    await createApplianceLicenseCheckout({ ...input, knex: mocks.knex as any, tenant: 'tenant-a' });
+    await createApplianceLicenseCheckout({ ...input, clientId: 'client-a', knex: mocks.knex as any, tenant: 'tenant-a' });
     expect(mocks.tables).not.toHaveBeenCalled();
     expect(mocks.acceptance).not.toHaveBeenCalled();
     expect(mocks.checkout).toHaveBeenCalledTimes(1);

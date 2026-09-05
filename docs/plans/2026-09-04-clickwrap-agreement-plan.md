@@ -203,6 +203,66 @@ Changed:
 
 ## 8. Draft review corrections
 
+### Round 1 defects (repair pass)
+
+Verification defect round 1 flagged two residual gaps on top of the original
+implementation. Both were largely already closed at `b938f75a3e`; this pass
+closed the remaining corners. No push/PR (publication policy unchanged).
+
+- **Defect 1 (server must not trust caller-shaped scroll proof).** Already
+  closed at `b938f75a3e` for the persistence path: `recordAgreementAcceptance`
+  validates `isCurrentTermsScrollEvidence` (identity equals
+  `CURRENT_MASTER_TERMS`, `reachedEnd` true, completion method re-derived from
+  the geometry) before writing, and stamps row `version`/`content_hash` from
+  `CURRENT_MASTER_TERMS` (`agreement-acceptance.ts:139,146`). Remaining corners
+  closed here:
+  - `acceptMasterTerms` now rejects non-client-portal callers
+    (`user.user_type !== 'client'` or no `contact_id`) and refuses to record
+    when the acting user's client cannot be resolved from their contact
+    (`client-agreement.ts:192,215`). An acceptance is only meaningful when it is
+    attributable to a client company (that is what the install gate checks); a
+    `client_id: null` row could never satisfy the gate yet would silently consume
+    the `(user, agreement, version)` unique slot. Regression:
+    `client-agreement.accept.test.ts`.
+  - `resolveScrollCompletion` clamps any caller-supplied `tolerancePx` to
+    `SCROLL_END_TOLERANCE_PX` (`agreement-terms.ts:114`). The tolerance exists
+    only to absorb sub-pixel rounding, so a caller can make the gate stricter but
+    never wider; without the clamp a huge `tolerancePx` made a reader at the top
+    of an overflowing document count as done. Server validation never reads a
+    caller tolerance anyway, so this is defense-in-depth. Regression:
+    `agreement-terms.test.ts` ("never lets a caller-supplied tolerance widen…").
+  - Integration zero-rows matrix extended to the remaining required classes —
+    `reachedEnd:false`, non-finite metrics (`NaN`, `Infinity`), negative metrics,
+    and a `scrolled` claim 1px shy of the end (`agreementAcceptance.integration.test.ts`).
+- **Defect 2 (purchase action must not accept caller-selected client scope).**
+  Already closed at `b938f75a3e`: `purchaseApplianceLicense` derives the client
+  server-side from the session user's contact and requires the submission to be
+  one the acting user authored for that same client, rejecting mismatches before
+  Stripe or mutation. Remaining corner closed here: the redundant
+  `input.clientId` was removed from `PurchaseApplianceLicenseInput`
+  (`applianceLicenseActions.ts`) — scope is purely derived, a caller-supplied
+  client id no longer exists as an input and carries no authority. Regressions:
+  "does not honor a caller-supplied client id" (unit) and the purchase-scope case
+  in the integration suite now asserts a stale `clientId` field does not select
+  another client's accepted state.
+  - **Decision on the flag-branch boundary in `checkout.ts`:** the
+    submission↔client cross-check (`checkout.ts:100-108`) stays **inside** the
+    `release-v1.5-feature` branch. It is a new defense-in-depth check (it did not
+    exist before this feature), so the flag is not turning any *pre-existing*
+    authorization on/off. On the trusted `license-order-stripe` path
+    (`providers.ts`) `context.clientId` is server-derived from the just-inserted,
+    requester-authenticated submission (`submissionService.ts`), so flag-off does
+    not open a caller-selected-scope hole; on the direct-action path
+    `purchaseApplianceLicense` authorizes scope outside the flag. Keeping the
+    check inside the flag preserves the plan's byte-for-byte flag-off claim (no
+    new query on the provider path), asserted by "preserves the trusted provider’s
+    flag-off path without agreement queries".
+  - The flag-off unit case now demonstrates scope authorization via a foreign
+    submission (the old `clientId` knob no longer exists): still rejected before
+    Stripe with the flag off.
+
+### Original corrections (round 0)
+
 - Direct purchase derives the client from the authenticated tenant's active
   portal user and contact. The submission must belong to that requester and
   client; mismatched caller IDs fail before Stripe or submission updates.
@@ -232,3 +292,22 @@ git diff --check
 
 The database credentials above are disposable local test credentials; port
 32768 was assigned to the temporary container for this validation run.
+
+#### Round 1 (repair pass) commands
+
+```sh
+npx vitest run --root server src/test/unit/applianceLicensePurchase.test.ts ../packages/licensing/src/lib/agreement-terms.test.ts ../packages/client-portal/src/components/agreements/AgreementAcceptancePage.test.tsx ../packages/client-portal/src/components/licenses/ClientLicensesPage.gate.test.tsx ../packages/client-portal/src/agreements/masterTerms.hash.test.ts
+npx vitest run --root server ../packages/client-portal/src/actions/client-portal-actions/client-agreement.accept.test.ts
+DB_HOST=127.0.0.1 DB_PORT=5472 DB_USER_ADMIN=postgres DB_PASSWORD_ADMIN=$(cat secrets/postgres_password) DB_USER_SERVER=app_user DB_PASSWORD_SERVER=$(cat secrets/db_password_server) npx vitest run --root server src/test/integration/agreementAcceptance.integration.test.ts
+git diff --check
+```
+
+The unit command passes 58 tests (5 files); the new action-guard file passes 6
+tests; the integration suite passes 18 tests. Integration ran against the
+running dev Postgres at `127.0.0.1:5472` (worktree `secrets/postgres_password`
++ `secrets/db_password_server`); the scratch DB is `clickwrap_agreement_test`
+(dropped/recreated each run). `.env.localtest` points `DB_PASSWORD_*` at
+container secret paths that do not resolve on the host, so override them as
+above. Typecheck (`tsc --noEmit`) passes for `packages/licensing`,
+`packages/client-portal`, `ee/server` and `server` (EE/server need
+`NODE_OPTIONS=--max-old-space-size=12288`).

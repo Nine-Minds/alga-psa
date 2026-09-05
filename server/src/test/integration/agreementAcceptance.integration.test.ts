@@ -179,12 +179,17 @@ describe('agreement_acceptances (29.8.73 clickwrap)', () => {
   it.each([
     { viewportHeight: 0, scrollHeight: 0, scrollTop: 0 },
     { scrollTop: 0 },
+    { scrollTop: 4695 },
     { method: 'fits-without-scroll' },
+    { reachedEnd: false },
+    { scrollTop: Number.NaN },
+    { scrollHeight: Number.POSITIVE_INFINITY },
+    { viewportHeight: -1 },
     { recordedAt: 'not-a-date' },
     { version: 'old' },
     { contentHash: 'a'.repeat(64) },
     { agreementId: 'other-terms' },
-  ])('rejects invalid evidence without writing an acceptance: %j', async (overrides) => {
+  ])('rejects invalid or forged evidence without writing an acceptance: %j', async (overrides) => {
     const tenant = await seedTenant();
     await expect(recordAgreementAcceptance(tenantDb(db, tenant), {
       tenant, userId: uuidv4(), clientId: uuidv4(), typedConfirmation: 'yes',
@@ -230,10 +235,17 @@ describe('agreement_acceptances (29.8.73 clickwrap)', () => {
       })));
       await recordAgreementAcceptance(tenantDb(trx, tenant), { tenant,
         userId: uuidv4(), clientId: clientB, typedConfirmation: 'yes', scrollEvidence: evidence() });
-      const input = { submissionId: orderA, clientId: clientA, tier: 'pro' as const,
+      const input = { submissionId: orderA, tier: 'pro' as const,
         seats: 2, transport: 'connected-monthly' as const };
+      // A caller-supplied client id carries no authority: scope is derived from the
+      // session, so claiming client-b resolves to the acting user's client-a and is
+      // refused by client-a's missing acceptance — before any Stripe session exists.
+      await expect(purchaseApplianceLicense({ ...input, clientId: clientB }))
+        .rejects.toThrow('must accept the current Master Terms');
+      // The submission is the only real scope knob: another client's submission by
+      // the same requester is rejected outright before Stripe or mutation.
       for (const overrides of [
-        { clientId: clientB }, { clientId: clientB, submissionId: orderB }, { submissionId: orderB },
+        { clientId: clientB, submissionId: orderB }, { submissionId: orderB },
       ]) {
         await expect(purchaseApplianceLicense({ ...input, ...overrides })).rejects.toThrow('Unauthorized purchase');
       }

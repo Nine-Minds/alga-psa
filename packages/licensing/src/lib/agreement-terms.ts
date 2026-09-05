@@ -109,7 +109,11 @@ export function resolveScrollCompletion(input: {
   tolerancePx?: number;
 }): ScrollCompletionMethod | null {
   const { scrollTop, scrollHeight, viewportHeight } = input;
-  const tolerance = input.tolerancePx ?? SCROLL_END_TOLERANCE_PX;
+  // The tolerance exists only to absorb sub-pixel rounding, so a caller may make
+  // the gate stricter but never looser than the module constant — otherwise a
+  // huge caller-supplied `tolerancePx` would let a reader at the top of an
+  // overflowing document count as having reached the end.
+  const tolerance = Math.min(input.tolerancePx ?? SCROLL_END_TOLERANCE_PX, SCROLL_END_TOLERANCE_PX);
 
   if (
     !Number.isFinite(scrollHeight) ||

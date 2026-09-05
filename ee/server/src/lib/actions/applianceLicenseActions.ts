@@ -10,7 +10,6 @@ import {
 
 export interface PurchaseApplianceLicenseInput {
   submissionId: string;
-  clientId: string;
   tier: ApplianceLicenseTier;
   seats: number;
   transport: ApplianceLicenseTransport;
@@ -26,6 +25,11 @@ export interface PurchaseApplianceLicenseResult {
  * path is the `license-order-stripe` SR execution provider (which calls
  * {@link createApplianceLicenseCheckout} and returns the stamp through the submit
  * service); this wrapper remains for any UI that creates the checkout directly.
+ *
+ * The effective client scope is never caller-selected: it is derived server-side
+ * from the acting user's contact, and the submission must be one the acting user
+ * authored for that same client. A caller-supplied client id would carry no
+ * authority and is not part of the input contract.
  */
 export async function purchaseApplianceLicense(
   input: PurchaseApplianceLicenseInput
@@ -46,8 +50,7 @@ export async function purchaseApplianceLicense(
   const submission = await db.table('service_request_submissions')
     .where({ submission_id: input.submissionId, requester_user_id: session.user.id })
     .first('client_id');
-  if (!contact?.client_id || !submission || submission.client_id !== contact.client_id ||
-      input.clientId !== contact.client_id) {
+  if (!contact?.client_id || !submission || submission.client_id !== contact.client_id) {
     throw new Error('Unauthorized purchase client or submission');
   }
   const { checkoutUrl, checkoutSessionId } = await createApplianceLicenseCheckout({

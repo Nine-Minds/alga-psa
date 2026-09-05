@@ -184,6 +184,19 @@ export const acceptMasterTerms = withAuth(
       return { success: false as const, code: 'not-enabled' as const, message: 'Not enabled.' };
     }
 
+    // Client-portal users only. An acceptance is meaningful only when it can be
+    // attributed to a client company (that is what the install gate checks), so
+    // an internal/MSP caller must not be able to persist a clientless row — it
+    // could never satisfy the gate yet would silently consume the
+    // (user, agreement, version) unique slot.
+    if (user.user_type !== 'client' || !user.contact_id) {
+      return {
+        success: false as const,
+        code: 'error' as const,
+        message: 'A client portal user is required to accept the agreement.',
+      };
+    }
+
     const { knex, tenant: contextTenant } = await createTenantKnex();
     if (!contextTenant) {
       return {
@@ -196,9 +209,19 @@ export const acceptMasterTerms = withAuth(
     const requestContext = await requestClientContext();
 
     try {
+      // The client id is derived server-side from the portal user's contact, never
+      // taken from the caller. Refuse to record when it cannot be resolved so no
+      // acceptance is ever written without a client company behind it.
+      const clientId = await resolvePortalClientId(tenantDb(knex, contextTenant), user);
+      if (!clientId) {
+        return {
+          success: false as const,
+          code: 'error' as const,
+          message: 'A client portal user is required to accept the agreement.',
+        };
+      }
       const { record } = await withTransaction(knex, async (trx) => {
         const db = tenantDb(trx, contextTenant);
-        const clientId = await resolvePortalClientId(db, user);
         return recordAgreementAcceptance(db, {
           tenant: contextTenant,
           userId: user.user_id,

@@ -76,6 +76,29 @@ describe('agreement-terms policy', () => {
         resolveScrollCompletion({ scrollTop: NaN, scrollHeight: 5000, viewportHeight: 300 })
       ).toBeNull();
     });
+
+    it('never lets a caller-supplied tolerance widen the gate below the real end', () => {
+      // Oversized tolerance must not count a reader at the top as done.
+      expect(
+        resolveScrollCompletion({ scrollTop: 0, scrollHeight: 5000, viewportHeight: 300, tolerancePx: 1e9 })
+      ).toBeNull();
+      expect(
+        resolveScrollCompletion({ scrollTop: 1000, scrollHeight: 5000, viewportHeight: 300, tolerancePx: 1e9 })
+      ).toBeNull();
+      // Impossible overscroll stays rejected regardless of tolerance.
+      expect(
+        resolveScrollCompletion({ scrollTop: 9000, scrollHeight: 5000, viewportHeight: 300, tolerancePx: 1e9 })
+      ).toBeNull();
+    });
+
+    it('still honors a stricter-than-default caller tolerance', () => {
+      expect(
+        resolveScrollCompletion({ scrollTop: 4700, scrollHeight: 5000, viewportHeight: 300, tolerancePx: 0 })
+      ).toBe('scrolled');
+      expect(
+        resolveScrollCompletion({ scrollTop: 4699, scrollHeight: 5000, viewportHeight: 300, tolerancePx: 0 })
+      ).toBeNull();
+    });
   });
 
   describe('scroll evidence shape', () => {
@@ -135,6 +158,7 @@ describe('current terms completion evidence', () => {
   it.each([
     { viewportHeight: 0, scrollHeight: 0, scrollTop: 0 },
     { scrollTop: 0 }, { scrollTop: 4695 }, { scrollTop: -1 }, { scrollTop: 9000 },
+    { scrollTop: 4695, tolerancePx: 100000 }, { scrollTop: 0, tolerancePx: 100000 },
     { method: 'fits-without-scroll' },
     { method: 'scrolled', viewportHeight: 5000, scrollTop: 0 },
     { recordedAt: 'not-a-date' }, { agreementId: 'other' },
