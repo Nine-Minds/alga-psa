@@ -67,7 +67,7 @@ const KNOWN_HARDCODED_CURRENCY: Record<string, { count: number; why: string }> =
     count: 1,
     why: 'deliberate: "$1,000,000" is an illustrative example in a validation hint',
   },
-  'server/src/app/static/master_terms/page.tsx': {
+  'packages/client-portal/src/agreements/masterTerms.tsx': {
     count: 1,
     why: 'deliberate: legal terms — contractual amounts are USD',
   },
