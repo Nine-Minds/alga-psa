@@ -12,7 +12,7 @@ import {
   createApplianceLicenseCheckout,
   type ApplianceLicenseTier,
   type ApplianceLicenseTransport,
-} from '../actions/applianceLicenseActions';
+} from '../appliance-license/checkout';
 
 interface WorkflowExecutionConfig {
   workflowId?: string;

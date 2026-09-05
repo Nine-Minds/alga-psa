@@ -83,7 +83,7 @@ Integrity guarantees (all named, tested):
 - `getAgreementAcceptanceState()` — flag-gated; returns published agreement +
   the user's latest acceptance (+ `isCurrent`).
 - `acceptMasterTerms(input)` — re-validates server-side (typed `yes`, scroll
-  evidence shape, current version/hash), records the row with IP/user-agent,
+  evidence completion semantics, current version/hash), records the row with IP/user-agent,
   returns the stored row.
 
 Both fail closed: when `release-v1.5-feature` is off they return a disabled
@@ -108,7 +108,7 @@ claim/install code downstream (submit → `license-order-stripe` provider →
 `createApplianceLicenseCheckout` → Stripe session → webhook →
 `applianceLicenseIssuanceWorkflow` → `mintClaimCode`). The gate is therefore
 enforced at that execution chokepoint in
-`ee/server/src/lib/actions/applianceLicenseActions.ts`:
+`ee/server/src/lib/appliance-license/checkout.ts`:
 `createApplianceLicenseCheckout` now throws `AgreementAcceptanceRequiredError`
 (pointed back at the clickwrap route) when `release-v1.5-feature` is on and
 `getCurrentAgreementAcceptanceForClient` returns nothing for the ordering
@@ -148,10 +148,12 @@ state remains per-user.
 4. **Typed confirmation.** The stored value is the raw string the user typed,
    untouched. Acceptance criterion is `trim().toLowerCase() === 'yes'`, enforced
    server-side and structurally by the DB CHECK.
-5. **Server does not trust the client's scroll claim as the only evidence.** The
-   typed value, the agreement version, and the content hash are re-validated
-   server-side; the scroll evidence is validated for shape and stored verbatim as
-   audit. Acceptance rows exist only for canonical `yes` + current-version/hash.
+5. **Completion evidence is checked against the published terms.** Evidence
+   carries the displayed agreement ID, version, and content hash. The server
+   rejects stale identities, unmeasurable or impossible geometry, invalid
+   timestamps, and metrics inconsistent with the claimed completion method.
+   Browser dimensions remain a client attestation; they cannot prove a human
+   read the text. The UI rechecks measurable completion at submit time.
 6. **Content hash.** Literal constant derived from the rendered body and pinned
    by a test (an edit without a version/hash bump fails CI). A hash mismatch
    forces re-acceptance even if the version label is unchanged.
@@ -168,7 +170,8 @@ Every new/changed surface is behind `release-v1.5-feature`:
 - Migration is unconditional (schema always applies).
 
 Flag OFF ⇒ route redirects, actions no-op without DB access, Licenses page
-byte-identical to `origin/main`, checkout has no new branch.
+unchanged, checkout skips agreement queries. Direct purchase authorization
+is required regardless of the agreement flag.
 
 ## 6. Files
 
@@ -185,7 +188,8 @@ New:
 Changed:
 - `server/src/app/static/master_terms/page.tsx` (renders shared `MasterTermsBody`)
 - `packages/client-portal/src/components/licenses/ClientLicensesPage.tsx` (flag-gated blocked banner)
-- `ee/server/src/lib/actions/applianceLicenseActions.ts` (install gate)
+- `ee/server/src/lib/actions/applianceLicenseActions.ts` (authenticated purchase scope)
+- `ee/server/src/lib/appliance-license/checkout.ts` (trusted checkout helper and install gate)
 - `packages/db/src/lib/tenantTableMetadata.ts` (register table)
 - package.json exports/deps, vitest alias, metadata test allowlist
 
@@ -196,3 +200,35 @@ Changed:
 - Decide whether MSP-side `connectAppliance` (claim-code redemption on a running
   appliance) should share the gate.
 - Surfacing/billing copy for the blocked purchase error beyond the default alert.
+
+## 8. Draft review corrections
+
+- Direct purchase derives the client from the authenticated tenant's active
+  portal user and contact. The submission must belong to that requester and
+  client; mismatched caller IDs fail before Stripe or submission updates.
+- The trusted checkout helper lives outside the server-action module. With the
+  release flag enabled it resolves the persisted submission client, rejects a
+  mismatch, and uses that client for acceptance lookup and Stripe metadata.
+- Scroll evidence includes the displayed terms identity. Persistence checks
+  identity and completion before any acceptance lookup or insert. The rendered
+  content hash regression continues to pin the identity to the legal text. The
+  UI submits the identity bundled with the rendered body, including when the
+  state action advertises newer terms to an old browser bundle.
+- Behavioral coverage includes malformed/stale evidence, submit-time layout
+  changes, another client's acceptance, requester and tenant isolation, valid
+  checkout metadata and updates, and flag-off behavior.
+- Validation: 55 policy/UI/purchase unit tests and 13 migrated-Postgres
+  integration tests passed. Integration tests use `clickwrap_agreement_test`
+  on an isolated temporary Postgres instance. The first attempt against the
+  default local configuration failed authentication before tests ran.
+
+Exact passing commands (from the worktree root):
+
+```sh
+npx vitest run --root server src/test/unit/applianceLicensePurchase.test.ts ../packages/licensing/src/lib/agreement-terms.test.ts ../packages/client-portal/src/components/agreements/AgreementAcceptancePage.test.tsx ../packages/client-portal/src/components/licenses/ClientLicensesPage.gate.test.tsx ../packages/client-portal/src/agreements/masterTerms.hash.test.ts
+DB_HOST=127.0.0.1 DB_PORT=32768 DB_USER_ADMIN=postgres DB_PASSWORD_ADMIN=clickwrap-local-test DB_USER_SERVER=app_user DB_PASSWORD_SERVER=clickwrap-local-test npx vitest run --root server src/test/integration/agreementAcceptance.integration.test.ts
+git diff --check
+```
+
+The database credentials above are disposable local test credentials; port
+32768 was assigned to the temporary container for this validation run.

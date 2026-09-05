@@ -67,6 +67,7 @@ vi.mock('../../actions/client-portal-actions/client-agreement', () => ({
 }));
 
 const AGREEMENT = {
+  contentHash: '1fac92f148900954f7a33835c76c8cda8c65e657992409a3afa016829c776917',
   agreementId: 'nine-minds-master-terms',
   version: '2026-04-22',
   effectiveDate: '2026-04-22',
@@ -195,6 +196,36 @@ describe('AgreementAcceptancePage scroll gate', () => {
     await waitFor(() => expect(button).toBeEnabled());
   });
 
+  it.each([
+    { clientHeight: 0, scrollHeight: 0, scrollTop: 0 },
+    { clientHeight: 300, scrollHeight: 5000, scrollTop: 0 },
+  ])('rechecks completion at submit when metrics change without an event: %j', async metrics => {
+    const { region, button, input } = await renderOverflowing();
+    setRegionMetrics(region, { clientHeight: 300, scrollHeight: 5000, scrollTop: 4700 });
+    fireEvent.scroll(region);
+    fireEvent.change(input, { target: { value: 'yes' } });
+    await waitFor(() => expect(button).toBeEnabled());
+    setRegionMetrics(region, metrics);
+    fireEvent.click(button);
+    expect(acceptMasterTermsMock).not.toHaveBeenCalled();
+    expect(button).toBeDisabled();
+  });
+
+  it('attests to the rendered bundle even when the server advertises newer terms', async () => {
+    getAgreementAcceptanceStateMock.mockResolvedValue(acceptanceState({
+      agreement: { ...AGREEMENT, version: '2099-01-01', contentHash: 'b'.repeat(64) },
+    }));
+    const { region, button, input } = await renderOverflowing();
+    setRegionMetrics(region, { clientHeight: 300, scrollHeight: 5000, scrollTop: 4700 });
+    fireEvent.scroll(region);
+    fireEvent.change(input, { target: { value: 'yes' } });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(acceptMasterTermsMock).toHaveBeenCalledWith(expect.objectContaining({
+      scrollEvidence: expect.objectContaining({ version: AGREEMENT.version, contentHash: AGREEMENT.contentHash }),
+    })));
+  });
+
   it('submits the typed value with scroll evidence and shows the confirmation', async () => {
     const { region, button, input } = await renderOverflowing();
     setRegionMetrics(region, { clientHeight: 300, scrollHeight: 5000, scrollTop: 4700 });
@@ -207,6 +238,9 @@ describe('AgreementAcceptancePage scroll gate', () => {
       expect(acceptMasterTermsMock).toHaveBeenCalledWith({
         typedConfirmation: 'Yes',
         scrollEvidence: expect.objectContaining({
+          agreementId: AGREEMENT.agreementId,
+          version: AGREEMENT.version,
+          contentHash: AGREEMENT.contentHash,
           method: 'scrolled',
           reachedEnd: true,
         }),

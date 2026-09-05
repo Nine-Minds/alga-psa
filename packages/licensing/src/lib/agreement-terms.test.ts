@@ -4,6 +4,7 @@ import {
   CURRENT_MASTER_TERMS,
   isAcceptableTypedConfirmation,
   isScrollEvidenceAcceptable,
+  isCurrentTermsScrollEvidence,
   resolveScrollCompletion,
 } from './agreement-terms';
 
@@ -81,6 +82,7 @@ describe('agreement-terms policy', () => {
     it('accepts well-formed evidence from both completion methods', () => {
       expect(
         isScrollEvidenceAcceptable({
+          ...CURRENT_MASTER_TERMS,
           method: 'scrolled',
           reachedEnd: true,
           viewportHeight: 300,
@@ -91,6 +93,7 @@ describe('agreement-terms policy', () => {
       ).toBe(true);
       expect(
         isScrollEvidenceAcceptable({
+          ...CURRENT_MASTER_TERMS,
           method: 'fits-without-scroll',
           reachedEnd: true,
           viewportHeight: 400,
@@ -103,6 +106,7 @@ describe('agreement-terms policy', () => {
 
     it('rejects evidence that does not certify completion or is malformed', () => {
       const base = {
+        ...CURRENT_MASTER_TERMS,
         method: 'scrolled',
         reachedEnd: true,
         viewportHeight: 300,
@@ -119,5 +123,28 @@ describe('agreement-terms policy', () => {
       expect(isScrollEvidenceAcceptable('scrolled')).toBe(false);
       expect(isScrollEvidenceAcceptable({})).toBe(false);
     });
+  });
+});
+
+describe('current terms completion evidence', () => {
+  const evidence = {
+    ...CURRENT_MASTER_TERMS, method: 'scrolled', reachedEnd: true,
+    viewportHeight: 300, scrollHeight: 5000, scrollTop: 4700,
+    recordedAt: '2026-09-04T12:00:00.000Z',
+  };
+  it.each([
+    { viewportHeight: 0, scrollHeight: 0, scrollTop: 0 },
+    { scrollTop: 0 }, { scrollTop: 4695 }, { scrollTop: -1 }, { scrollTop: 9000 },
+    { method: 'fits-without-scroll' },
+    { method: 'scrolled', viewportHeight: 5000, scrollTop: 0 },
+    { recordedAt: 'not-a-date' }, { agreementId: 'other' },
+    { version: 'old' }, { contentHash: 'a'.repeat(64) }, { version: undefined },
+  ])('rejects invalid or stale evidence %j', (overrides) => {
+    expect(isCurrentTermsScrollEvidence({ ...evidence, ...overrides })).toBe(false);
+  });
+  it('accepts current terms at the tolerance boundary and content that fits', () => {
+    expect(isCurrentTermsScrollEvidence({ ...evidence, scrollTop: 4696 })).toBe(true);
+    expect(isCurrentTermsScrollEvidence({ ...evidence, method: 'fits-without-scroll',
+      viewportHeight: 5000, scrollTop: 0 })).toBe(true);
   });
 });

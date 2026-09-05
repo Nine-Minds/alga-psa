@@ -20,6 +20,7 @@ import {
   CURRENT_MASTER_TERMS,
   isAcceptableTypedConfirmation,
   isScrollEvidenceAcceptable,
+  isCurrentTermsScrollEvidence,
   type ScrollEvidence,
 } from './agreement-terms';
 
@@ -117,7 +118,7 @@ export interface RecordAgreementAcceptanceResult {
  * Appends an acceptance for the CURRENT Master Terms version.
  *
  * Server-side validation: re-checks the typed confirmation and the scroll
- * evidence shape (never trusts the client wholesale), and stamps the row with
+ * evidence identity and completion semantics, and stamps the row with
  * the served version + content hash. Repeat submits for the same version return
  * the existing row without writing again.
  *
@@ -135,7 +136,7 @@ export async function recordAgreementAcceptance(
       'To accept, type "yes" exactly.'
     );
   }
-  if (!isScrollEvidenceAcceptable(input.scrollEvidence)) {
+  if (!isCurrentTermsScrollEvidence(input.scrollEvidence)) {
     throw new AgreementAcceptanceValidationError(
       'scroll-evidence-invalid',
       'The agreement must be read to the end before it can be accepted.'

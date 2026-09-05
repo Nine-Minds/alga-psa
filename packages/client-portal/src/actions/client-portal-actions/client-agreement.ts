@@ -17,6 +17,7 @@ import {
 import { CLICKWRAP_RELEASE_FLAG } from '../../agreements/clickwrapFeatureFlag';
 
 export interface AgreementDescriptor {
+  contentHash: string;
   agreementId: string;
   version: string;
   effectiveDate: string;
@@ -63,6 +64,7 @@ function toSummary(record: AgreementAcceptanceRecord): AcceptanceSummary {
 
 function toDescriptor(): AgreementDescriptor {
   return {
+    contentHash: CURRENT_MASTER_TERMS.contentHash,
     agreementId: CURRENT_MASTER_TERMS.agreementId,
     version: CURRENT_MASTER_TERMS.version,
     effectiveDate: CURRENT_MASTER_TERMS.effectiveDate,
@@ -169,8 +171,8 @@ export interface AcceptMasterTermsInput {
 /**
  * Records durable acceptance of the current Master Terms version for the acting
  * portal user (and, via their contact, their client company). Server-side it
- * re-validates the typed confirmation and the scroll evidence shape, and stamps
- * the row with the served version + content hash. Idempotent per version.
+ * re-validates typed confirmation, terms identity, and scroll completion, then
+ * stamps the row with the served version + content hash. Idempotent per version.
  */
 export const acceptMasterTerms = withAuth(
   async (user: IUserWithRoles, { tenant }: { tenant: string }, input: AcceptMasterTermsInput) => {

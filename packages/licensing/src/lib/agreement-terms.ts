@@ -71,6 +71,10 @@ export function isAcceptableTypedConfirmation(value: unknown): value is string {
 export type ScrollCompletionMethod = 'scrolled' | 'fits-without-scroll';
 
 export interface ScrollEvidence {
+  /** Identity of the terms displayed when these metrics were captured. */
+  agreementId: string;
+  version: string;
+  contentHash: string;
   /** How the reader reached the end of the document. */
   method: ScrollCompletionMethod;
   /** Always true for a stored acceptance; evidence is advisory, never sole. */
@@ -112,7 +116,9 @@ export function resolveScrollCompletion(input: {
     !Number.isFinite(viewportHeight) ||
     !Number.isFinite(scrollTop) ||
     scrollHeight <= 0 ||
-    viewportHeight <= 0
+    viewportHeight <= 0 ||
+    scrollTop < 0 ||
+    scrollTop > Math.max(0, scrollHeight - viewportHeight) + SCROLL_END_TOLERANCE_PX
   ) {
     // Metrics are not measurable yet (pre-layout / hidden container).
     return null;
@@ -126,17 +132,32 @@ export function resolveScrollCompletion(input: {
   return null;
 }
 
-/** Structural validation for scroll evidence the client submits with an acceptance. */
+/** Validate completion semantics. Browser metrics remain a client attestation. */
 export function isScrollEvidenceAcceptable(value: unknown): value is ScrollEvidence {
   if (typeof value !== 'object' || value === null) return false;
   const ev = value as Record<string, unknown>;
   if (ev.reachedEnd !== true) return false;
+  for (const key of ['agreementId', 'version', 'contentHash'] as const) {
+    if (typeof ev[key] !== 'string' || ev[key].length === 0) return false;
+  }
   if (ev.method !== 'scrolled' && ev.method !== 'fits-without-scroll') return false;
   for (const key of ['viewportHeight', 'scrollHeight', 'scrollTop'] as const) {
     if (typeof ev[key] !== 'number' || !Number.isFinite(ev[key]) || (ev[key] as number) < 0) {
       return false;
     }
   }
-  if (typeof ev.recordedAt !== 'string' || ev.recordedAt.length === 0) return false;
-  return true;
+  if (typeof ev.recordedAt !== 'string' || !Number.isFinite(Date.parse(ev.recordedAt))) return false;
+  return resolveScrollCompletion({
+    viewportHeight: ev.viewportHeight as number,
+    scrollHeight: ev.scrollHeight as number,
+    scrollTop: ev.scrollTop as number,
+  }) === ev.method;
+}
+
+/** Bind a new acceptance to the actual published terms, rejecting stale pages. */
+export function isCurrentTermsScrollEvidence(value: unknown): value is ScrollEvidence {
+  if (!isScrollEvidenceAcceptable(value)) return false;
+  return value.agreementId === CURRENT_MASTER_TERMS.agreementId &&
+    value.version === CURRENT_MASTER_TERMS.version &&
+    value.contentHash === CURRENT_MASTER_TERMS.contentHash;
 }

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -10,6 +10,24 @@ import {
   recordAgreementAcceptance,
 } from '@alga-psa/licensing/lib/agreement-acceptance';
 import { CURRENT_MASTER_TERMS } from '@alga-psa/licensing/lib/agreement-terms';
+
+import { purchaseApplianceLicense } from '../../../../ee/server/src/lib/actions/applianceLicenseActions';
+
+const purchaseMocks = vi.hoisted(() => ({
+  session: null as any,
+  connection: null as any,
+  checkout: vi.fn(),
+}));
+vi.mock('@alga-psa/auth', () => ({ getSession: async () => purchaseMocks.session }));
+vi.mock('@alga-psa/core', () => ({ isFeatureFlagEnabled: async () => true }));
+vi.mock('@alga-psa/licensing', () => ({ isLicenseDistributionTenant: () => true }));
+vi.mock('@alga-psa/db', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/db')>(),
+  createTenantKnex: async (tenant: string) => ({ knex: purchaseMocks.connection, tenant }),
+}));
+vi.mock('stripe', () => ({ default: class {
+  checkout = { sessions: { create: purchaseMocks.checkout } };
+} }));
 
 let db: Knex;
 let tenantColumns: Record<string, unknown>;
@@ -36,6 +54,7 @@ async function seedTenant(): Promise<string> {
 
 function evidence(overrides: Record<string, unknown> = {}) {
   return {
+    ...CURRENT_MASTER_TERMS,
     method: 'scrolled',
     reachedEnd: true,
     viewportHeight: 300,
@@ -52,7 +71,7 @@ function rowsForTenant(tenantId: string) {
 
 describe('agreement_acceptances (29.8.73 clickwrap)', () => {
   beforeAll(async () => {
-    db = await createTestDbConnection({ runSeeds: false });
+    db = await createTestDbConnection({ databaseName: 'clickwrap_agreement_test', runSeeds: false });
     tenantColumns = await db('tenants').columnInfo();
   }, 300_000);
 
@@ -155,6 +174,89 @@ describe('agreement_acceptances (29.8.73 clickwrap)', () => {
     const gateRow = await getCurrentAgreementAcceptanceForClient(scoped, { clientId });
     expect(gateRow).not.toBeNull();
     expect(gateRow?.acceptanceId).toBe(first.record.acceptanceId);
+  });
+
+  it.each([
+    { viewportHeight: 0, scrollHeight: 0, scrollTop: 0 },
+    { scrollTop: 0 },
+    { method: 'fits-without-scroll' },
+    { recordedAt: 'not-a-date' },
+    { version: 'old' },
+    { contentHash: 'a'.repeat(64) },
+    { agreementId: 'other-terms' },
+  ])('rejects invalid evidence without writing an acceptance: %j', async (overrides) => {
+    const tenant = await seedTenant();
+    await expect(recordAgreementAcceptance(tenantDb(db, tenant), {
+      tenant, userId: uuidv4(), clientId: uuidv4(), typedConfirmation: 'yes',
+      scrollEvidence: evidence(overrides),
+    })).rejects.toMatchObject({ code: 'scroll-evidence-invalid' });
+    expect(await rowsForTenant(tenant)).toHaveLength(0);
+  });
+
+  it('authorizes purchase scope with real tenant queries before checking acceptance or creating checkout', async () => {
+    const tenant = await seedTenant();
+    const trx = await db.transaction();
+    purchaseMocks.connection = trx;
+    const clientA = uuidv4();
+    const clientB = uuidv4();
+    const contactId = uuidv4();
+    const userId = uuidv4();
+    const definitionId = uuidv4();
+    const versionId = uuidv4();
+    const orderA = uuidv4();
+    const orderB = uuidv4();
+    const otherTenant = await seedTenant();
+    purchaseMocks.session = { user: { id: userId, tenant } };
+    purchaseMocks.checkout.mockReset().mockResolvedValue({ id: 'cs_test', url: 'https://checkout.example/test' });
+    vi.stubEnv('STRIPE_SECRET_KEY', 'test-secret');
+    vi.stubEnv('STRIPE_APPLIANCE_PRO_CONNECTED_MONTHLY_PRICE_ID', 'price-test');
+    try {
+      await trx('clients').insert([
+        { tenant, client_id: clientA, client_name: 'Purchasing client' },
+        { tenant, client_id: clientB, client_name: 'Another client' },
+      ]);
+      await trx('contacts').insert({ tenant, contact_name_id: contactId, client_id: clientA });
+      await trx('users').insert({ tenant, user_id: userId, contact_id: contactId,
+        username: userId, email: `${userId}@example.com`, hashed_password: 'unused', user_type: 'client' });
+      await trx('service_request_definitions').insert({ tenant, definition_id: definitionId, name: 'License order' });
+      await trx('service_request_definition_versions').insert({ tenant, version_id: versionId,
+        definition_id: definitionId, version_number: 1, name: 'License order', form_schema_snapshot: '{}',
+        execution_provider: 'license-order-stripe', form_behavior_provider: 'basic',
+        visibility_provider: 'all-authenticated-client-users' });
+      await trx('service_request_submissions').insert([clientA, clientB].map((client, index) => ({
+        tenant, submission_id: index ? orderB : orderA, definition_id: definitionId,
+        definition_version_id: versionId, requester_user_id: userId, client_id: client,
+        request_name: 'License order', submitted_payload: '{}',
+      })));
+      await recordAgreementAcceptance(tenantDb(trx, tenant), { tenant,
+        userId: uuidv4(), clientId: clientB, typedConfirmation: 'yes', scrollEvidence: evidence() });
+      const input = { submissionId: orderA, clientId: clientA, tier: 'pro' as const,
+        seats: 2, transport: 'connected-monthly' as const };
+      for (const overrides of [
+        { clientId: clientB }, { clientId: clientB, submissionId: orderB }, { submissionId: orderB },
+      ]) {
+        await expect(purchaseApplianceLicense({ ...input, ...overrides })).rejects.toThrow('Unauthorized purchase');
+      }
+      // Even matching IDs cannot read another tenant's user/contact/submission.
+      purchaseMocks.session.user.tenant = otherTenant;
+      await expect(purchaseApplianceLicense(input)).rejects.toThrow('client portal user');
+      purchaseMocks.session.user.tenant = tenant;
+      await expect(purchaseApplianceLicense(input)).rejects.toThrow('must accept the current Master Terms');
+      expect(purchaseMocks.checkout).not.toHaveBeenCalled();
+      expect((await trx('service_request_submissions').where({ tenant, submission_id: orderA }).first()).workflow_execution_id).toBeNull();
+
+      await recordAgreementAcceptance(tenantDb(trx, tenant), { tenant,
+        userId, clientId: clientA, typedConfirmation: 'yes', scrollEvidence: evidence() });
+      await expect(purchaseApplianceLicense(input)).resolves.toHaveProperty('checkoutUrl');
+      expect(purchaseMocks.checkout).toHaveBeenCalledWith(expect.objectContaining({
+        metadata: expect.objectContaining({ client_id: clientA, service_request_submission_id: orderA }),
+      }));
+      expect((await trx('service_request_submissions').where({ tenant, submission_id: orderA }).first()).workflow_execution_id).toBe('stripe_session_cs_test');
+      expect((await trx('service_request_submissions').where({ tenant, submission_id: orderB }).first()).workflow_execution_id).toBeNull();
+    } finally {
+      await trx.rollback();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('accepting a NEW version appends a second row; re-accepting the same version is blocked structurally', async () => {

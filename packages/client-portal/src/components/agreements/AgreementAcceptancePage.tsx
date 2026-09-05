@@ -11,6 +11,7 @@ import {
   MasterTermsBody,
 } from '../../agreements/masterTerms';
 import {
+  CURRENT_MASTER_TERMS,
   isAcceptableTypedConfirmation,
   resolveScrollCompletion,
   type ScrollCompletionMethod,
@@ -240,29 +241,30 @@ export default function AgreementAcceptancePage() {
   async function handleAccept() {
     if (!canAccept) return;
     const el = regionRef.current;
+    // Capture measurable completion now; never pair old completion with new metrics.
+    if (!el || !agreement) return;
+    const metrics = {
+      scrollTop: el.scrollTop,
+      scrollHeight: el.scrollHeight,
+      viewportHeight: el.clientHeight,
+    };
+    const method = resolveScrollCompletion(metrics);
+    setCompletion(method);
+    if (!method) return;
     setSubmitting(true);
     setSubmitError(null);
-    // Re-resolve completion right before submitting so the evidence reflects the
-    // reader's final position. If the region is momentarily unmeasurable
-    // (resolveScrollCompletion returns null for a 0-height container), fall back
-    // to the completion we already established — never downgrade the evidence.
-    const resolved = el
-      ? resolveScrollCompletion({
-          scrollTop: el.scrollTop,
-          scrollHeight: el.scrollHeight,
-          viewportHeight: el.clientHeight,
-        })
-      : completion;
-    const method = resolved ?? completion;
     try {
       const result = await acceptMasterTerms({
         typedConfirmation: typed,
         scrollEvidence: {
+          // Use the identity bundled with MasterTermsBody, so an old browser
+          // bundle cannot attest to newer terms returned by the state action.
+          agreementId: CURRENT_MASTER_TERMS.agreementId,
+          version: CURRENT_MASTER_TERMS.version,
+          contentHash: CURRENT_MASTER_TERMS.contentHash,
           method,
           reachedEnd: method !== null,
-          viewportHeight: el?.clientHeight ?? 0,
-          scrollHeight: el?.scrollHeight ?? 0,
-          scrollTop: el?.scrollTop ?? 0,
+          ...metrics,
           recordedAt: new Date().toISOString(),
         },
       });
