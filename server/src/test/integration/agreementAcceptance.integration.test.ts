@@ -128,6 +128,14 @@ describe('agreement_acceptances (29.8.73 clickwrap)', () => {
     expect(first.record.contentHash).toBe(CURRENT_MASTER_TERMS.contentHash);
     // Raw typed value is stored as entered (case preserved).
     expect(first.record.typedConfirmation).toBe('Yes');
+    // The create path returns structured scroll evidence (same as every read).
+    expect(first.record.scrollEvidence).toMatchObject({
+      method: 'scrolled',
+      reachedEnd: true,
+      viewportHeight: 300,
+      scrollHeight: 5000,
+      scrollTop: 4700,
+    });
 
     const repeat = await recordAgreementAcceptance(scoped, {
       tenant: tenantId,

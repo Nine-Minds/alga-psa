@@ -164,7 +164,7 @@ export async function recordAgreementAcceptance(
     content_hash: contentHash,
     typed_confirmation: input.typedConfirmation,
     read_to_end: true,
-    scroll_evidence: JSON.stringify(input.scrollEvidence),
+    scroll_evidence: input.scrollEvidence,
     ip_address: input.ipAddress ?? null,
     user_agent: input.userAgent ?? null,
     accepted_at: now,
@@ -172,7 +172,11 @@ export async function recordAgreementAcceptance(
   };
 
   try {
-    await db.table(AGREEMENT_ACCEPTANCE_TABLE).insert(row);
+    // jsonb column: serialize only for the wire; the returned record keeps the
+    // structured object so the create path agrees with every read path.
+    await db
+      .table(AGREEMENT_ACCEPTANCE_TABLE)
+      .insert({ ...row, scroll_evidence: JSON.stringify(input.scrollEvidence) });
   } catch (error) {
     const code = (error as { code?: string })?.code;
     if (code === '23505') {

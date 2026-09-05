@@ -72,7 +72,13 @@ export default function AgreementAcceptancePage() {
       })
       .catch(() => {
         if (cancelled) return;
-        setState({ enabled: true, agreement: null, acceptance: null, clientId: null });
+        setState({
+          enabled: true,
+          agreement: null,
+          acceptance: null,
+          clientId: null,
+          clientHasCurrentAcceptance: false,
+        });
       })
       .finally(() => {
         if (!cancelled) setLoadingState(false);
@@ -237,14 +243,17 @@ export default function AgreementAcceptancePage() {
     setSubmitting(true);
     setSubmitError(null);
     // Re-resolve completion right before submitting so the evidence reflects the
-    // reader's final position.
-    const method = el
+    // reader's final position. If the region is momentarily unmeasurable
+    // (resolveScrollCompletion returns null for a 0-height container), fall back
+    // to the completion we already established — never downgrade the evidence.
+    const resolved = el
       ? resolveScrollCompletion({
           scrollTop: el.scrollTop,
           scrollHeight: el.scrollHeight,
           viewportHeight: el.clientHeight,
         })
       : completion;
+    const method = resolved ?? completion;
     try {
       const result = await acceptMasterTerms({
         typedConfirmation: typed,

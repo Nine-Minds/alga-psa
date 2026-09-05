@@ -120,6 +120,13 @@ The distribution-tenant **Licenses page**
 (`packages/client-portal/src/components/licenses/ClientLicensesPage.tsx`) shows
 the visible blocked state behind the flag (banner + replaced purchase CTA that
 link to the clickwrap). That is UX only; enforcement is the server gate above.
+The blocked-state UI is **client-scoped**: it keys on the same per-company
+predicate the server gate enforces (`clientHasCurrentAcceptance`, i.e. any user
+of the client has accepted the current version), never on the acting user's
+personal acceptance — so once one user of a company accepts, every other user
+of that company sees the normal surface and is never pushed into a redundant
+re-acceptance. The clickwrap page's own "you already accepted this version"
+state remains per-user.
 
 ## 4. Decisions taken under ambiguity
 

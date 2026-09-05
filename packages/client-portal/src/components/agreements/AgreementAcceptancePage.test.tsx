@@ -80,6 +80,7 @@ function acceptanceState(overrides: Record<string, unknown> = {}) {
     agreement: AGREEMENT,
     acceptance: null,
     clientId: 'client-1',
+    clientHasCurrentAcceptance: false,
     ...overrides,
   };
 }

@@ -9,6 +9,7 @@ import {
 } from '@alga-psa/licensing/lib/agreement-terms';
 import {
   AgreementAcceptanceValidationError,
+  getCurrentAgreementAcceptanceForClient,
   getLatestAcceptanceForUser,
   recordAgreementAcceptance,
   type AgreementAcceptanceRecord,
@@ -39,6 +40,13 @@ export interface AgreementAcceptanceState {
   acceptance: AcceptanceSummary | null;
   /** True when the acting user belongs to a client company. */
   clientId: string | null;
+  /**
+   * Whether the user's CLIENT company has accepted the current version. This
+   * is the predicate the install gate enforces (any user of the company may
+   * accept on its behalf), so blocked-state UI must key on it — never on the
+   * acting user's personal acceptance alone.
+   */
+  clientHasCurrentAcceptance: boolean;
 }
 
 function toSummary(record: AgreementAcceptanceRecord): AcceptanceSummary {
@@ -93,7 +101,9 @@ async function requestClientContext(): Promise<{ ipAddress: string | null; userA
 /**
  * Returns the current clickwrap state for the signed-in portal user:
  * whether the surface is enabled by the release flag, the agreement that is
- * currently published, and the user's latest acceptance (if any).
+ * currently published, the user's latest acceptance (if any), and — when the
+ * user belongs to a client company — whether that company has accepted the
+ * current version (the predicate the install gate enforces).
  */
 export const getAgreementAcceptanceState = withAuth(
   async (user: IUserWithRoles): Promise<AgreementAcceptanceState> => {
@@ -104,23 +114,39 @@ export const getAgreementAcceptanceState = withAuth(
 
     // Flag off: report disabled without touching the DB (true no-op).
     if (!enabled) {
-      return { enabled: false, agreement: null, acceptance: null, clientId: null };
+      return {
+        enabled: false,
+        agreement: null,
+        acceptance: null,
+        clientId: null,
+        clientHasCurrentAcceptance: false,
+      };
     }
 
     const { knex, tenant } = await createTenantKnex();
     if (!tenant) {
-      return { enabled: true, agreement: toDescriptor(), acceptance: null, clientId: null };
+      return {
+        enabled: true,
+        agreement: toDescriptor(),
+        acceptance: null,
+        clientId: null,
+        clientHasCurrentAcceptance: false,
+      };
     }
 
     const db = tenantDb(knex, tenant);
     const latest = await getLatestAcceptanceForUser(db, { userId: user.user_id });
     const clientId = await resolvePortalClientId(db, user);
+    const clientHasCurrentAcceptance = clientId
+      ? (await getCurrentAgreementAcceptanceForClient(db, { clientId })) !== null
+      : false;
 
     return {
       enabled: true,
       agreement: toDescriptor(),
       acceptance: latest ? toSummary(latest) : null,
       clientId,
+      clientHasCurrentAcceptance,
     };
   }
 );

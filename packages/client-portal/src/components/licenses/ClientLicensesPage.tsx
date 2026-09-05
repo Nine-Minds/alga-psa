@@ -40,10 +40,13 @@ export default function ClientLicensesPage() {
   const [licenses, setLicenses] = useState<ClientLicenseContractSummary[] | null>(null);
   const [loading, setLoading] = useState(true);
   // Clickwrap install gate (29.8.73): while the release flag is on and the
-  // user's organization has not accepted the current Master Terms, this portal
-  // surface (the doorway to appliance activation) is paused with a pointer to
-  // the clickwrap. Server-side enforcement lives in the license-order action;
-  // this banner is the visible pointer.
+  // user's ORGANIZATION (client) has not accepted the current Master Terms,
+  // this portal surface (the doorway to appliance activation) is paused with a
+  // pointer to the clickwrap. Server-side enforcement lives in the
+  // license-order action and is client-scoped — any user of the company may
+  // accept on its behalf — so this banner keys on the client-level predicate
+  // (`clientHasCurrentAcceptance`), never the acting user's personal
+  // acceptance. This banner is the visible pointer.
   const { enabled: widgetEnabled } = useFeatureFlag('release-v1.5-feature', {
     defaultValue: false,
   });
@@ -58,7 +61,7 @@ export default function ClientLicensesPage() {
     getAgreementAcceptanceState()
       .then((state) => {
         if (cancelled) return;
-        setGate(state.enabled && state.acceptance?.isCurrent ? 'ok' : 'required');
+        setGate(state.enabled && state.clientHasCurrentAcceptance ? 'ok' : 'required');
       })
       .catch(() => {
         if (cancelled) return;
@@ -116,7 +119,7 @@ export default function ClientLicensesPage() {
       </p>
 
       {gate === 'required' ? (
-        <div role="alert" style={{
+        <div role="alert" data-testid="licenses-agreement-gate-banner" style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem',
           border: '1px solid #fde68a', background: '#fffbeb', color: '#92400e',
           borderRadius: '0.5rem', padding: '0.9rem 1.25rem', marginBottom: '1.5rem',
@@ -138,7 +141,7 @@ export default function ClientLicensesPage() {
       ) : null}
 
       {licenses && licenses.length === 0 ? (
-        <div style={{
+        <div data-testid="licenses-empty-state" style={{
           padding: '2rem', border: '1px dashed #e5e7eb', borderRadius: '0.5rem',
           textAlign: 'center', color: '#9ca3af',
         }}>
