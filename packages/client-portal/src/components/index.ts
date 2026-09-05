@@ -50,3 +50,6 @@ export { ClientKBPage, ClientKBArticleView } from './kb';
 
 // Appliance Licenses (C6)
 export { default as ClientLicensesPage } from './licenses/ClientLicensesPage';
+
+// Master Terms clickwrap acceptance (29.8.73)
+export { default as AgreementAcceptancePage } from './agreements/AgreementAcceptancePage';

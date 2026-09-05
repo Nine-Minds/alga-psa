@@ -3,10 +3,29 @@
 import { getSession } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { isFeatureFlagEnabled } from '@alga-psa/core';
 import { isLicenseDistributionTenant } from '@alga-psa/licensing';
+import { getCurrentAgreementAcceptanceForClient } from '@alga-psa/licensing/lib/agreement-acceptance';
+import { CURRENT_MASTER_TERMS, MASTER_TERMS_SHORT_TITLE } from '@alga-psa/licensing/lib/agreement-terms';
 import Stripe from 'stripe';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+
+/** Release flag that turns the clickwrap acceptance surface on. */
+export const CLICKWRAP_RELEASE_FLAG = 'release-v1.5-feature';
+
+/**
+ * Raised (server-side) when the ordering client has not yet accepted the
+ * current Master Terms. The portal must not advance an appliance-license order
+ * — whose completion is what mints the customer's claim/install code — until
+ * the agreement for the current version is on record for that client.
+ */
+export class AgreementAcceptanceRequiredError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AgreementAcceptanceRequiredError';
+  }
+}
 
 export type ApplianceLicenseTier = 'pro';
 export type ApplianceLicenseTransport = 'connected-monthly' | 'connected-annual' | 'airgap-annual';
@@ -75,7 +94,7 @@ function getAppBaseUrl(): string {
 export async function createApplianceLicenseCheckout(
   input: CreateApplianceLicenseCheckoutInput
 ): Promise<ApplianceLicenseCheckout> {
-  const { submissionId, clientId, tier, seats, transport } = input;
+  const { knex, submissionId, clientId, tier, seats, transport } = input;
 
   // Hard gate: only the Nine Minds distribution tenant may create a license
   // checkout. This is the execution-layer chokepoint — it holds no matter how a
@@ -84,6 +103,25 @@ export async function createApplianceLicenseCheckout(
   // against Nine Minds' Stripe account.
   if (!isLicenseDistributionTenant(input.tenant)) {
     throw new Error('Appliance license checkout is not available for this tenant');
+  }
+
+  // Clickwrap install gate (29.8.73): the portal must not advance an appliance
+  // license order until the ordering client has accepted the CURRENT Master
+  // Terms version. Enforced at this chokepoint (server-side, not by hiding a
+  // button) so it holds however the checkout is reached. When the release flag
+  // is off this whole branch is skipped — no query, no new error path — so the
+  // pre-existing behavior is byte-for-byte unchanged.
+  if (await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, { tenantId: input.tenant })) {
+    const acceptance = await getCurrentAgreementAcceptanceForClient(
+      tenantDb(knex, input.tenant),
+      { clientId }
+    );
+    if (!acceptance) {
+      const link = '/client-portal/licenses/agreement';
+      throw new AgreementAcceptanceRequiredError(
+        `Before you can purchase or activate an appliance license, a member of your organization must accept the current ${MASTER_TERMS_SHORT_TITLE} (version ${CURRENT_MASTER_TERMS.version}, effective ${CURRENT_MASTER_TERMS.effectiveDate}). Review and accept the agreement at ${link}, then try again.`
+      );
+    }
   }
 
   // Validate

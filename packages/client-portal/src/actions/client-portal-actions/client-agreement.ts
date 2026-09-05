@@ -1,0 +1,198 @@
+'use server';
+
+import { withAuth } from '@alga-psa/auth';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { isFeatureFlagEnabled } from '@alga-psa/core';
+import type { IUserWithRoles } from '@alga-psa/types';
+import {
+  CURRENT_MASTER_TERMS,
+} from '@alga-psa/licensing/lib/agreement-terms';
+import {
+  AgreementAcceptanceValidationError,
+  getLatestAcceptanceForUser,
+  recordAgreementAcceptance,
+  type AgreementAcceptanceRecord,
+} from '@alga-psa/licensing/lib/agreement-acceptance';
+import { CLICKWRAP_RELEASE_FLAG } from '../../agreements/clickwrapFeatureFlag';
+
+export interface AgreementDescriptor {
+  agreementId: string;
+  version: string;
+  effectiveDate: string;
+  title: string;
+  shortTitle: string;
+}
+
+export interface AcceptanceSummary {
+  acceptanceId: string;
+  agreementId: string;
+  version: string;
+  contentHash: string;
+  acceptedAt: string;
+  typedConfirmation: string;
+  isCurrent: boolean;
+}
+
+export interface AgreementAcceptanceState {
+  enabled: boolean;
+  agreement: AgreementDescriptor | null;
+  acceptance: AcceptanceSummary | null;
+  /** True when the acting user belongs to a client company. */
+  clientId: string | null;
+}
+
+function toSummary(record: AgreementAcceptanceRecord): AcceptanceSummary {
+  return {
+    acceptanceId: record.acceptanceId,
+    agreementId: record.agreementId,
+    version: record.version,
+    contentHash: record.contentHash,
+    acceptedAt: record.acceptedAt.toISOString(),
+    typedConfirmation: record.typedConfirmation,
+    isCurrent: record.isCurrent,
+  };
+}
+
+function toDescriptor(): AgreementDescriptor {
+  return {
+    agreementId: CURRENT_MASTER_TERMS.agreementId,
+    version: CURRENT_MASTER_TERMS.version,
+    effectiveDate: CURRENT_MASTER_TERMS.effectiveDate,
+    title: CURRENT_MASTER_TERMS.title,
+    shortTitle: CURRENT_MASTER_TERMS.shortTitle,
+  };
+}
+
+/** Resolve the portal user's client id from their contact, mirroring getClientLicenses. */
+async function resolvePortalClientId(
+  db: ReturnType<typeof tenantDb>,
+  user: IUserWithRoles
+): Promise<string | null> {
+  if (!user.contact_id) return null;
+  const contact = await db
+    .table('contacts')
+    .where({ contact_name_id: user.contact_id })
+    .first('client_id');
+  return (contact?.client_id as string | undefined) ?? null;
+}
+
+async function requestClientContext(): Promise<{ ipAddress: string | null; userAgent: string | null }> {
+  try {
+    const { headers } = await import('next/headers.js');
+    const headerValues = await headers();
+    return {
+      ipAddress: headerValues.get('x-forwarded-for') ?? headerValues.get('x-real-ip') ?? null,
+      userAgent: headerValues.get('user-agent') ?? null,
+    };
+  } catch {
+    // Outside a request scope (e.g. tests) there are no headers.
+    return { ipAddress: null, userAgent: null };
+  }
+}
+
+/**
+ * Returns the current clickwrap state for the signed-in portal user:
+ * whether the surface is enabled by the release flag, the agreement that is
+ * currently published, and the user's latest acceptance (if any).
+ */
+export const getAgreementAcceptanceState = withAuth(
+  async (user: IUserWithRoles): Promise<AgreementAcceptanceState> => {
+    const enabled = await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, {
+      tenantId: user.tenant,
+      userId: user.user_id,
+    });
+
+    // Flag off: report disabled without touching the DB (true no-op).
+    if (!enabled) {
+      return { enabled: false, agreement: null, acceptance: null, clientId: null };
+    }
+
+    const { knex, tenant } = await createTenantKnex();
+    if (!tenant) {
+      return { enabled: true, agreement: toDescriptor(), acceptance: null, clientId: null };
+    }
+
+    const db = tenantDb(knex, tenant);
+    const latest = await getLatestAcceptanceForUser(db, { userId: user.user_id });
+    const clientId = await resolvePortalClientId(db, user);
+
+    return {
+      enabled: true,
+      agreement: toDescriptor(),
+      acceptance: latest ? toSummary(latest) : null,
+      clientId,
+    };
+  }
+);
+
+export type AcceptMasterTermsResult =
+  | { success: true; acceptance: AcceptanceSummary }
+  | {
+      success: false;
+      code: 'not-enabled' | 'typed-confirmation-invalid' | 'scroll-evidence-invalid' | 'error';
+      message: string;
+    };
+
+export interface AcceptMasterTermsInput {
+  /** The raw confirmation value the user typed (never rewritten). */
+  typedConfirmation: string;
+  /** Scroll-completion evidence reported by the client (validated server-side). */
+  scrollEvidence: unknown;
+}
+
+/**
+ * Records durable acceptance of the current Master Terms version for the acting
+ * portal user (and, via their contact, their client company). Server-side it
+ * re-validates the typed confirmation and the scroll evidence shape, and stamps
+ * the row with the served version + content hash. Idempotent per version.
+ */
+export const acceptMasterTerms = withAuth(
+  async (user: IUserWithRoles, { tenant }: { tenant: string }, input: AcceptMasterTermsInput) => {
+    const enabled = await isFeatureFlagEnabled(CLICKWRAP_RELEASE_FLAG, {
+      tenantId: tenant,
+      userId: user.user_id,
+    });
+    if (!enabled) {
+      return { success: false as const, code: 'not-enabled' as const, message: 'Not enabled.' };
+    }
+
+    const { knex, tenant: contextTenant } = await createTenantKnex();
+    if (!contextTenant) {
+      return {
+        success: false as const,
+        code: 'error' as const,
+        message: 'Tenant context is unavailable.',
+      };
+    }
+
+    const requestContext = await requestClientContext();
+
+    try {
+      const { record } = await withTransaction(knex, async (trx) => {
+        const db = tenantDb(trx, contextTenant);
+        const clientId = await resolvePortalClientId(db, user);
+        return recordAgreementAcceptance(db, {
+          tenant: contextTenant,
+          userId: user.user_id,
+          clientId,
+          typedConfirmation: input.typedConfirmation,
+          scrollEvidence: input.scrollEvidence,
+          ipAddress: requestContext.ipAddress,
+          userAgent: requestContext.userAgent,
+        });
+      });
+
+      return { success: true as const, acceptance: toSummary(record) };
+    } catch (error) {
+      if (error instanceof AgreementAcceptanceValidationError) {
+        return { success: false as const, code: error.code, message: error.message };
+      }
+      console.error('acceptMasterTerms failed:', error);
+      return {
+        success: false as const,
+        code: 'error' as const,
+        message: 'Acceptance could not be recorded. Please try again.',
+      };
+    }
+  }
+);

@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLicenses } from '../../actions/client-portal-actions/client-licenses';
 import type { ClientLicenseContractSummary } from '../../actions/client-portal-actions/client-licenses';
+import { getAgreementAcceptanceState } from '../../actions/client-portal-actions/client-agreement';
 
 function statusBadge(status: string, label: string) {
   const colors: Record<string, { bg: string; text: string }> = {
@@ -37,6 +39,35 @@ export default function ClientLicensesPage() {
   const { formatDate: formatLocalizedDate } = useFormatters();
   const [licenses, setLicenses] = useState<ClientLicenseContractSummary[] | null>(null);
   const [loading, setLoading] = useState(true);
+  // Clickwrap install gate (29.8.73): while the release flag is on and the
+  // user's organization has not accepted the current Master Terms, this portal
+  // surface (the doorway to appliance activation) is paused with a pointer to
+  // the clickwrap. Server-side enforcement lives in the license-order action;
+  // this banner is the visible pointer.
+  const { enabled: widgetEnabled } = useFeatureFlag('release-v1.5-feature', {
+    defaultValue: false,
+  });
+  const [gate, setGate] = useState<'checking' | 'ok' | 'required'>('checking');
+
+  useEffect(() => {
+    if (!widgetEnabled) {
+      setGate('ok');
+      return;
+    }
+    let cancelled = false;
+    getAgreementAcceptanceState()
+      .then((state) => {
+        if (cancelled) return;
+        setGate(state.enabled && state.acceptance?.isCurrent ? 'ok' : 'required');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setGate('ok');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [widgetEnabled]);
 
   // Lives in the component so it can use the app's resolved locale; a
   // module-level toLocaleDateString() would follow the browser instead.
@@ -84,16 +115,51 @@ export default function ClientLicensesPage() {
         {t('licenses.pageDescription', 'Your Alga appliance Pro license entitlements. Key documents are also available in the Documents section.')}
       </p>
 
+      {gate === 'required' ? (
+        <div role="alert" style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem',
+          border: '1px solid #fde68a', background: '#fffbeb', color: '#92400e',
+          borderRadius: '0.5rem', padding: '0.9rem 1.25rem', marginBottom: '1.5rem',
+        }}>
+          <div style={{ fontSize: '0.9rem' }}>
+            <span style={{ fontWeight: 600 }}>
+              {t('licenses.gate.title', 'Agreement required to proceed')}
+            </span>
+            {' '}
+            {t('licenses.gate.description', 'Your organization must accept the current Nine Minds Master Terms before you can purchase or activate an appliance license.')}
+          </div>
+          <a
+            href="/client-portal/licenses/agreement"
+            style={{ whiteSpace: 'nowrap', padding: '0.4rem 0.9rem', background: '#b45309', color: '#fff', borderRadius: '0.375rem', fontSize: '0.85rem', textDecoration: 'none' }}
+          >
+            {t('licenses.gate.acceptLink', 'Review and accept')}
+          </a>
+        </div>
+      ) : null}
+
       {licenses && licenses.length === 0 ? (
         <div style={{
           padding: '2rem', border: '1px dashed #e5e7eb', borderRadius: '0.5rem',
           textAlign: 'center', color: '#9ca3af',
         }}>
-          {t('licenses.empty.message', 'No appliance licenses found.')}{' '}
-          <a href="/client-portal/request-services" style={{ color: '#2563eb', textDecoration: 'underline' }}>
-            {t('licenses.empty.purchaseLink', 'Purchase a license')}
-          </a>{' '}
-          {t('licenses.empty.suffix', 'to get started.')}
+          {gate === 'required' ? (
+            <>
+              {t('licenses.empty.blocked', 'Purchasing is paused until the Master Terms are accepted.')}{' '}
+              <a href="/client-portal/licenses/agreement" style={{ color: '#2563eb', textDecoration: 'underline' }}>
+                {t('licenses.empty.acceptLink', 'Review and accept the agreement')}
+              </a>
+              {' '}
+              {t('licenses.empty.blockedSuffix', 'to get started.')}
+            </>
+          ) : (
+            <>
+              {t('licenses.empty.message', 'No appliance licenses found.')}{' '}
+              <a href="/client-portal/request-services" style={{ color: '#2563eb', textDecoration: 'underline' }}>
+                {t('licenses.empty.purchaseLink', 'Purchase a license')}
+              </a>{' '}
+              {t('licenses.empty.suffix', 'to get started.')}
+            </>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

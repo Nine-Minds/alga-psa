@@ -9,6 +9,7 @@ export * from './client-project-billing';
 export * from './client-projects';
 export * from './client-tickets';
 export * from './clientUserActions';
+export * from './client-agreement';
 export * from './visibilityGroupActions';
 export * from './dashboard';
 export * from './notificationActivities';
