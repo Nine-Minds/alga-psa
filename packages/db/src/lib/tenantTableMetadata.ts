@@ -22,6 +22,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   accounting_export_lines: { scope: 'tenant' },
   accounting_sync_cycles: { scope: 'tenant' },
   accounting_sync_operations: { scope: 'tenant' },
+  agreement_acceptances: { scope: 'tenant' },
   asset_types: { scope: 'tenant' },
   asset_type_registry: { scope: 'tenant' },
   apple_iap_subscriptions: { scope: 'tenant' },

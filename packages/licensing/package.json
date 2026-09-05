@@ -15,6 +15,16 @@
       "types": "./src/actions/index.ts",
       "import": "./src/actions/index.ts",
       "require": "./src/actions/index.ts"
+    },
+    "./lib/agreement-terms": {
+      "types": "./src/lib/agreement-terms.ts",
+      "import": "./src/lib/agreement-terms.ts",
+      "require": "./src/lib/agreement-terms.ts"
+    },
+    "./lib/agreement-acceptance": {
+      "types": "./src/lib/agreement-acceptance.ts",
+      "import": "./src/lib/agreement-acceptance.ts",
+      "require": "./src/lib/agreement-acceptance.ts"
     }
   },
   "scripts": {
