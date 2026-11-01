@@ -15,7 +15,7 @@ import { CacheFactory } from '../cache/CacheFactory';
 import { INLINE_IMAGE_FOLDER_PATH } from '../lib/editorImageUpload';
 import { ensureInlineImageFolder } from '../lib/inlineImageFiling';
 import { createDocumentDownloadResponse } from '../lib/documentDownloadResponse';
-import { assertEntityAssociationAllowed } from '../lib/entityAssociationPolicy';
+import { assertEntityAssociationAllowed, hasEntityAssociationPermission } from '../lib/entityAssociationPolicy';
 
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import {
@@ -953,7 +953,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
 
-    if (!await hasPermission(user, 'client', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'client')) {
       return permissionError('Permission denied: Cannot modify client documents', 'documents:errors.permissions.modifyClientDocuments');
     }
 
@@ -1106,7 +1106,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
     }
 
     // Check billing permission (required for contract documents)
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'contract')) {
       return permissionError('Permission denied: Cannot modify contract documents', 'documents:errors.permissions.modifyContractDocuments');
     }
 

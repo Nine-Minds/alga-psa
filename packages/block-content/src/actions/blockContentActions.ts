@@ -1,7 +1,7 @@
 'use server';
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { withAuth } from '@alga-psa/auth';
+import { hasPermission, withAuth } from '@alga-psa/auth';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import type { IDocument, IDocumentAssociationInput } from '@alga-psa/types';
@@ -38,6 +38,9 @@ export const createBlockDocument = withAuth(async (
   { tenant },
   input: CreateBlockDocumentInput
 ): Promise<{ document_id: string; content_id: string }> => {
+  if (!await hasPermission(user, 'document', 'create')) {
+    throw new Error('Permission denied: Cannot create documents');
+  }
   if (input.user_id !== undefined && input.user_id !== user.user_id) {
     throw new Error('Permission denied: Cannot create documents for another user');
   }

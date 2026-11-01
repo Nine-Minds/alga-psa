@@ -24,10 +24,12 @@ export const ASSOCIATION_POLICY: Record<AssociationEntityType, Policy> = {
   project_task: {
     permission: ['project', 'update'], table: 'project_tasks', idColumn: 'task_id',
     recordCheck: async (trx, tenant, user, id) => {
-      const task = await tenantDb(trx, tenant).table('project_tasks').where({ task_id: id }).first('project_id');
-      if (!task?.project_id) throw new EntityAssociationDenied();
-      const project = await tenantDb(trx, tenant).table('projects').where({ project_id: task.project_id }).first('project_id', 'assigned_to', 'client_id');
-      if (!project) throw new EntityAssociationDenied();
+      const taskQuery = tenantDb(trx, tenant).table('project_tasks as pt');
+      tenantDb(trx, tenant).tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+      tenantDb(trx, tenant).tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id');
+      const project = await taskQuery.where('pt.task_id', id)
+        .first('p.project_id', 'p.assigned_to', 'p.client_id');
+      if (!project?.project_id) throw new EntityAssociationDenied();
       const allowed = await createProjectReadAuthorizer(trx, tenant, user as Parameters<typeof createProjectReadAuthorizer>[2], 'update');
       if (!await allowed(project)) throw new EntityAssociationDenied();
     },
@@ -42,10 +44,12 @@ export const ASSOCIATION_POLICY: Record<AssociationEntityType, Policy> = {
 
 export class EntityAssociationDenied extends Error {
   readonly permissionError: string;
+  readonly messageKey: string;
   constructor() {
     super('Permission denied: Cannot associate documents');
     this.name = 'EntityAssociationDenied';
     this.permissionError = this.message;
+    this.messageKey = 'documents:errors.permissions.associate';
   }
 }
 
@@ -58,10 +62,19 @@ export async function assertEntityAssociationAllowed(
 ): Promise<void> {
   const policy = ASSOCIATION_POLICY[entityType];
   if (!policy) throw new EntityAssociationDenied();
-  if (!await hasPermission(user, policy.permission[0], policy.permission[1], trx as Knex)) {
+  if (!await hasEntityAssociationPermission(user, entityType, trx)) {
     throw new EntityAssociationDenied();
   }
   const target = await tenantDb(trx, tenant).table(policy.table).where(policy.idColumn, entityId).first(policy.idColumn);
   if (!target) throw new EntityAssociationDenied();
   if (policy.recordCheck) await policy.recordCheck(trx, tenant, user, entityId);
+}
+
+export async function hasEntityAssociationPermission(
+  user: IUser,
+  entityType: AssociationEntityType,
+  conn?: Knex | Knex.Transaction,
+): Promise<boolean> {
+  const policy = ASSOCIATION_POLICY[entityType];
+  return policy ? hasPermission(user, policy.permission[0], policy.permission[1], conn as Knex | undefined) : false;
 }
