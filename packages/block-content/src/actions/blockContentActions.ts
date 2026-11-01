@@ -5,6 +5,7 @@ import { withAuth } from '@alga-psa/auth';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import type { IDocument, IDocumentAssociationInput } from '@alga-psa/types';
+import { assertEntityAssociationAllowed, type AssociationEntityType } from '@alga-psa/documents/lib/entityAssociationPolicy';
 
 interface BlockContentInput {
   block_data: any;
@@ -13,10 +14,11 @@ interface BlockContentInput {
 
 export interface CreateBlockDocumentInput extends BlockContentInput {
   document_name: string;
-  user_id: string;
+  /** @deprecated Compatibility only; must match the authenticated principal. */
+  user_id?: string;
   type_id?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract';
+  entityType?: AssociationEntityType;
   folder_path?: string | null;
 }
 
@@ -36,7 +38,17 @@ export const createBlockDocument = withAuth(async (
   { tenant },
   input: CreateBlockDocumentInput
 ): Promise<{ document_id: string; content_id: string }> => {
+  if (input.user_id !== undefined && input.user_id !== user.user_id) {
+    throw new Error('Permission denied: Cannot create documents for another user');
+  }
+  if (Boolean(input.entityId) !== Boolean(input.entityType)) {
+    throw new Error('Permission denied: Cannot associate documents');
+  }
   const { knex } = await createTenantKnex();
+
+  if (input.entityId && input.entityType) {
+    await assertEntityAssociationAllowed(knex, tenant, user, input.entityType, input.entityId);
+  }
 
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const documentId = uuidv4();
@@ -44,8 +56,8 @@ export const createBlockDocument = withAuth(async (
     const documentData: Partial<IDocument> = {
       document_id: documentId,
       document_name: input.document_name,
-      user_id: input.user_id || user.user_id,
-      created_by: input.user_id || user.user_id,
+      user_id: user.user_id,
+      created_by: user.user_id,
       tenant,
       type_id: input.type_id || null,
       folder_path: input.folder_path === null ? undefined : input.folder_path,

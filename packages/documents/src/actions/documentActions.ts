@@ -15,6 +15,7 @@ import { CacheFactory } from '../cache/CacheFactory';
 import { INLINE_IMAGE_FOLDER_PATH } from '../lib/editorImageUpload';
 import { ensureInlineImageFolder } from '../lib/inlineImageFiling';
 import { createDocumentDownloadResponse } from '../lib/documentDownloadResponse';
+import { assertEntityAssociationAllowed } from '../lib/entityAssociationPolicy';
 
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import {
@@ -964,6 +965,8 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'client', input.entity_id);
+
       const association = await DocumentAssociation.create(trx, {
         ...input,
         entity_type: 'client',
@@ -1114,6 +1117,8 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
       if (!authorizedDocument) {
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
+
+      await assertEntityAssociationAllowed(trx, tenant, user, 'contract', input.entity_id);
 
       const association = await DocumentAssociation.create(trx, {
         ...input,

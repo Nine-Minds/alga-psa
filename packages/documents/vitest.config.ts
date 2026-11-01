@@ -86,6 +86,8 @@ const storageStubAlias = [
 ];
 
 const nodeAliases = [
+  { find: /^@alga-psa\/tickets\/lib\/ticketRecordAuthorization$/, replacement: path.resolve(__dirname, '../tickets/src/lib/ticketRecordAuthorization.ts') },
+  { find: /^@alga-psa\/projects\/lib\/projectReadAuthorization$/, replacement: path.resolve(__dirname, '../projects/src/lib/projectReadAuthorization.ts') },
   // safeFetch etc. resolve from core source rather than unbuilt dist.
   ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
   { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src') },

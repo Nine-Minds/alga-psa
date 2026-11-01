@@ -42,6 +42,10 @@
       "import": "./src/lib/documentPermissions.ts",
       "types": "./src/lib/documentPermissions.ts"
     },
+    "./lib/entityAssociationPolicy": {
+      "import": "./src/lib/entityAssociationPolicy.ts",
+      "types": "./src/lib/entityAssociationPolicy.ts"
+    },
     "./lib/collabPersistence": {
       "import": "./src/lib/collabPersistence.ts",
       "types": "./src/lib/collabPersistence.ts"
@@ -94,6 +98,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@alga-psa/projects": "*",
+    "@alga-psa/tickets": "*",
     "@alga-psa/auth": "*",
     "@alga-psa/authorization": "*",
     "@alga-psa/core": "*",
