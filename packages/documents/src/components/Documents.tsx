@@ -687,6 +687,7 @@ const Documents = ({
   };
 
   const handleCreateDocument = async () => {
+    setDrawerError(null);
     if (inFolderMode && currentFolder) {
       // Folder mode: auto-save to current folder if browsing one
       setDocumentFolderPath(currentFolder);
@@ -1979,6 +1980,11 @@ const Documents = ({
   return (
     <ReflectionContainer id={id} label="Documents">
       <div className="w-full space-y-4">
+        {!isDrawerOpen && drawerError && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertDescription>{drawerError}</AlertDescription>
+          </Alert>
+        )}
         {!readOnly && <div className="flex justify-between items-center mb-4">
           <div className="flex space-x-2">
             {allowBlockDocuments && (
