@@ -5,6 +5,7 @@ import logger from '@alga-psa/core/logger';
 import { isInteractiveUserType, type IUser } from '@alga-psa/types';
 
 import { getInfoFromToken } from '../tokenizer';
+import { PasswordResetService } from '../../services/PasswordResetService';
 import { toResolvedSubject } from './subject';
 import type { ResetUserType, ResolvedResetSubject } from './types';
 
@@ -14,8 +15,22 @@ const sameEmail = (a: string | undefined | null, b: string | undefined | null) =
 /**
  * Redemption-time resolution: the user a reset token was minted for, or null.
  * Null means "invalid token" and is deliberately indistinguishable to callers.
+ * Read-only: resolving never spends a token (see redeemResetToken).
  */
 export async function resolveResetSubjectFromToken(token: string): Promise<ResolvedResetSubject | null> {
+  if (PasswordResetService.isServiceToken(token)) {
+    return PasswordResetService.resolveToken(token);
+  }
+  return resolveJwtResetSubject(token);
+}
+
+/**
+ * Links minted before reset tokens moved to PasswordResetService carry a JWT.
+ * They stay redeemable until they expire (TOKEN_EXPIRES, 1h by default), but
+ * only for the user they name unambiguously.
+ * TODO: delete once JWT reset links (1h lifetime) have expired in all deployments.
+ */
+export async function resolveJwtResetSubject(token: string): Promise<ResolvedResetSubject | null> {
   const { errorType, userInfo } = await getInfoFromToken(token);
   if (errorType || !userInfo?.email) {
     return null;

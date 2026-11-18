@@ -4,6 +4,7 @@ const findUsersMock = vi.fn();
 const getInfoFromTokenMock = vi.fn();
 const tenantUserLookupMock = vi.fn();
 const tenantDbMock = vi.fn();
+const resolveServiceTokenMock = vi.fn();
 
 vi.mock('@alga-psa/db/models/user', () => ({
   default: { findUsersByEmailAndType: (...a: unknown[]) => findUsersMock(...a) },
@@ -13,6 +14,12 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (...a: unknown[]) => tenantDbMock(...a),
 }));
 vi.mock('../tokenizer', () => ({ getInfoFromToken: (...a: unknown[]) => getInfoFromTokenMock(...a) }));
+vi.mock('../../services/PasswordResetService', () => ({
+  PasswordResetService: {
+    isServiceToken: (t: string) => /^[0-9a-f]{64}$/i.test(t),
+    resolveToken: (...a: unknown[]) => resolveServiceTokenMock(...a),
+  },
+}));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), system: vi.fn() },
 }));
@@ -45,6 +52,15 @@ describe('resolveResetSubjectFromToken', () => {
     tenantDbMock.mockImplementation((_db: unknown, tenant: string) => ({
       table: () => ({ where: (w: unknown) => ({ first: () => tenantUserLookupMock(tenant, w) }) }),
     }));
+  });
+
+  it('resolves a PasswordResetService token through the service, never the JWT decoder', async () => {
+    const token = 'a'.repeat(64);
+    const resolved = { subject: { tenant: TENANT_A, user_id: 'u-a', email: 'dual@example.com', user_type: 'client' }, user: userA() };
+    resolveServiceTokenMock.mockResolvedValue(resolved);
+    expect(await resolveResetSubjectFromToken(token)).toBe(resolved);
+    expect(resolveServiceTokenMock).toHaveBeenCalledWith(token);
+    expect(getInfoFromTokenMock).not.toHaveBeenCalled();
   });
 
   it('loads the bound user inside the bound tenant', async () => {
