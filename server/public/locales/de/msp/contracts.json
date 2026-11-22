@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "Minimale abrechenbare Minuten",
       "roundUpToNearest": "Auf nächstes (Minuten) aufrunden",
       "servicesAndRates": "Services & Stundensätze",
-      "title": "Konfiguration der Zeitabrechnung"
+      "summaryMinimum": "Mind. {{count}} Min.",
+      "summaryNoMinimum": "Kein Minimum",
+      "summaryNoRounding": "Keine Rundung",
+      "summaryRounding": "Rundet auf {{count}} Min.",
+      "title": "Konfiguration der Zeitabrechnung",
+      "zeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
     },
     "loading": "Vertragslinien-Vorlagenbausteine werden geladen...",
     "selection": {

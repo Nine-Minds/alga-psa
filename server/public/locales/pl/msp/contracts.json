@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "Minimalne minuty podlegające rozliczeniu",
       "roundUpToNearest": "Zaokrąglij w górę do najbliższych (minuty)",
       "servicesAndRates": "Usługi i stawki godzinowe",
-      "title": "Konfiguracja rozliczeń czasowych"
+      "summaryMinimum": "Min. {{count}} min",
+      "summaryNoMinimum": "Brak minimum",
+      "summaryNoRounding": "Brak zaokrąglania",
+      "summaryRounding": "Zaokrągla do {{count}} min",
+      "title": "Konfiguracja rozliczeń czasowych",
+      "zeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
     },
     "loading": "Ładowanie presetów linii kontraktowych...",
     "selection": {

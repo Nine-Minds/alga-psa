@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "Minimum billable minutes",
       "roundUpToNearest": "Round up to nearest (minutes)",
       "servicesAndRates": "Services & Hourly Rates",
-      "title": "Time Billing Configuration"
+      "summaryMinimum": "Min {{count}} min",
+      "summaryNoMinimum": "No minimum",
+      "summaryNoRounding": "No rounding",
+      "summaryRounding": "Rounds to {{count}} min",
+      "title": "Time Billing Configuration",
+      "zeroHint": "Enter 0 for no minimum or no rounding."
     },
     "loading": "Loading contract line presets...",
     "selection": {

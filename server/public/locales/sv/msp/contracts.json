@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "Minsta debiterbara antal minuter",
       "roundUpToNearest": "Avrunda uppåt till närmaste (minuter)",
       "servicesAndRates": "Tjänster och timtaxor",
-      "title": "Inställningar för tidsdebitering"
+      "summaryMinimum": "Minst {{count}} min",
+      "summaryNoMinimum": "Inget minimum",
+      "summaryNoRounding": "Ingen avrundning",
+      "summaryRounding": "Avrundar till {{count}} min",
+      "title": "Inställningar för tidsdebitering",
+      "zeroHint": "Ange 0 för inget minimum eller ingen avrundning."
     },
     "loading": "Läser in förinställningar för avtalsrader…",
     "selection": {

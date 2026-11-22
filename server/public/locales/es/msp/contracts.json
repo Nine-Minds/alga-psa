@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "Minutos mínimos facturables",
       "roundUpToNearest": "Redondear al más cercano (minutos)",
       "servicesAndRates": "Servicios y tarifas por hora",
-      "title": "Configuración de facturación por tiempo"
+      "summaryMinimum": "Mín. {{count}} min",
+      "summaryNoMinimum": "Sin mínimo",
+      "summaryNoRounding": "Sin redondeo",
+      "summaryRounding": "Redondea a {{count}} min",
+      "title": "Configuración de facturación por tiempo",
+      "zeroHint": "Introduzca 0 para no aplicar mínimo ni redondeo."
     },
     "loading": "Cargando preajustes de línea de contrato...",
     "selection": {

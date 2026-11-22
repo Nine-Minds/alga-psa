@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "Minuti minimi fatturabili",
       "roundUpToNearest": "Arrotonda per eccesso al più vicino (minuti)",
       "servicesAndRates": "Servizi e tariffe orarie",
-      "title": "Configurazione fatturazione a tempo"
+      "summaryMinimum": "Min. {{count}} min",
+      "summaryNoMinimum": "Nessun minimo",
+      "summaryNoRounding": "Nessun arrotondamento",
+      "summaryRounding": "Arrotonda a {{count}} min",
+      "title": "Configurazione fatturazione a tempo",
+      "zeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
     },
     "loading": "Caricamento preimpostazioni della linea contrattuale...",
     "selection": {

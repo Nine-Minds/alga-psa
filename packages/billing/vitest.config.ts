@@ -199,6 +199,7 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/ContractLineCurrency.inputs.test.tsx',
       // Hourly minimum/rounding must be stated wherever a line is created from.
       'src/components/billing-dashboard/ContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/ContractLinePresetPicker.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/BucketPoolEditor.currency.test.tsx',
       // Wizard quantity input draft/commit behavior.

@@ -77,9 +77,24 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
     handleServiceRateChange,
     handleServiceRateBlur,
     getHourlyInput,
+    getEffectiveHourlyMinutes,
     handleHourlyInputChange,
     handleHourlyInputBlur,
   } = selection;
+
+  // Effective hourly terms stated in words, with an explicit 0 as "none".
+  const minimumSummary = (minutes: number) =>
+    minutes === 0
+      ? t('addLines.hourlyConfig.summaryNoMinimum', { defaultValue: 'No minimum' })
+      : t('addLines.hourlyConfig.summaryMinimum', { defaultValue: 'Min {{count}} min', count: minutes });
+
+  const roundingSummary = (minutes: number) =>
+    minutes === 0
+      ? t('addLines.hourlyConfig.summaryNoRounding', { defaultValue: 'No rounding' })
+      : t('addLines.hourlyConfig.summaryRounding', {
+        defaultValue: 'Rounds to {{count}} min',
+        count: minutes,
+      });
 
   return (
     <>
@@ -202,6 +217,19 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                             })}
                         </span>
                       )}
+                      {/* The terms this preset bills time under, visible without expanding:
+                          selecting it must never apply a minimum the user never saw. */}
+                      {preset.contract_line_type === 'Hourly' && (
+                        <span
+                          id={`preset-hourly-terms-${presetId}`}
+                          className="text-xs text-muted-foreground"
+                        >
+                          •{' '}
+                          {minimumSummary(getEffectiveHourlyMinutes(preset, 'minimum_billable_time'))}
+                          {' • '}
+                          {roundingSummary(getEffectiveHourlyMinutes(preset, 'round_up_to_nearest'))}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="text-muted-foreground">
@@ -266,6 +294,54 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                       </div>
                     )}
 
+                    {/* Time Billing Configuration for Hourly presets. These terms are
+                        contract-line level, so they show even for a preset with no
+                        services rather than hiding inside the service list. */}
+                    {preset.contract_line_type === 'Hourly' && (
+                      <div className="bg-card rounded-md p-4 border border-[rgb(var(--color-border-200))]">
+                        <Label className="text-sm font-semibold text-[rgb(var(--color-text-900))] mb-3 block">
+                          {t('addLines.hourlyConfig.title', { defaultValue: 'Time Billing Configuration' })}
+                        </Label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <Label htmlFor={`min-billable-${presetId}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
+                              {t('addLines.hourlyConfig.minimumBillableMinutes', { defaultValue: 'Minimum billable minutes' })}
+                            </Label>
+                            <Input
+                              id={`min-billable-${presetId}`}
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={getHourlyInput(presetId, 'minimum_billable_time')}
+                              onChange={(e) => handleHourlyInputChange(presetId, 'minimum_billable_time', e.target.value)}
+                              onBlur={() => handleHourlyInputBlur(presetId, 'minimum_billable_time')}
+                              className="h-9 text-sm mt-1"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor={`round-up-${presetId}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
+                              {t('addLines.hourlyConfig.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
+                            </Label>
+                            <Input
+                              id={`round-up-${presetId}`}
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={getHourlyInput(presetId, 'round_up_to_nearest')}
+                              onChange={(e) => handleHourlyInputChange(presetId, 'round_up_to_nearest', e.target.value)}
+                              onBlur={() => handleHourlyInputBlur(presetId, 'round_up_to_nearest')}
+                              className="h-9 text-sm mt-1"
+                            />
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">
+                          {t('addLines.hourlyConfig.zeroHint', {
+                            defaultValue: 'Enter 0 for no minimum or no rounding.',
+                          })}
+                        </p>
+                      </div>
+                    )}
+
                     {/* Services Configuration */}
                     <div className="bg-card rounded-md p-4 border border-[rgb(var(--color-border-200))]">
                       <Label className="text-sm font-semibold text-[rgb(var(--color-text-900))] mb-3 block">
@@ -302,82 +378,41 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                           ))}
                         </div>
                       ) : preset.contract_line_type === 'Hourly' ? (
-                        /* For Hourly presets, show hourly configuration fields */
-                        <div className="space-y-4">
-                          {/* Hourly Configuration */}
-                          <div className="bg-muted rounded-md p-3 border border-[rgb(var(--color-border-200))]">
-                            <Label className="text-xs font-semibold text-[rgb(var(--color-text-900))] mb-2 block">
-                              {t('addLines.hourlyConfig.title', { defaultValue: 'Time Billing Configuration' })}
-                            </Label>
-                            <div className="grid grid-cols-2 gap-3">
-                              <div>
-                                <Label htmlFor={`min-billable-${presetId}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
-                                  {t('addLines.hourlyConfig.minimumBillableMinutes', { defaultValue: 'Minimum billable minutes' })}
-                                </Label>
-                                <Input
-                                  id={`min-billable-${presetId}`}
-                                  type="number"
-                                  min="0"
-                                  step="1"
-                                  value={getHourlyInput(presetId, 'minimum_billable_time')}
-                                  onChange={(e) => handleHourlyInputChange(presetId, 'minimum_billable_time', e.target.value)}
-                                  onBlur={() => handleHourlyInputBlur(presetId, 'minimum_billable_time')}
-                                  className="h-9 text-sm mt-1"
-                                />
-                              </div>
-                              <div>
-                                <Label htmlFor={`round-up-${presetId}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
-                                  {t('addLines.hourlyConfig.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
-                                </Label>
-                                <Input
-                                  id={`round-up-${presetId}`}
-                                  type="number"
-                                  min="0"
-                                  step="1"
-                                  value={getHourlyInput(presetId, 'round_up_to_nearest')}
-                                  onChange={(e) => handleHourlyInputChange(presetId, 'round_up_to_nearest', e.target.value)}
-                                  onBlur={() => handleHourlyInputBlur(presetId, 'round_up_to_nearest')}
-                                  className="h-9 text-sm mt-1"
-                                />
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Services with hourly rates */}
-                          <div>
-                            <Label className="text-xs font-semibold text-[rgb(var(--color-text-900))] mb-2 block">
-                              {t('addLines.hourlyConfig.servicesAndRates', { defaultValue: 'Services & Hourly Rates' })}
-                            </Label>
-                            <div className="space-y-2">
-                              {services.map((service) => (
-                                <div key={service.service_id} className="bg-muted rounded-md p-3 border border-[rgb(var(--color-border-200))]">
-                                  <div className="font-medium text-sm text-[rgb(var(--color-text-900))] mb-2">{service.service_name}</div>
-                                  <div>
-                                    <Label htmlFor={`hourly-rate-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
-                                      {t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly Rate' })}
-                                    </Label>
-                                    <Input
-                                      leadingAdornment={symbol(currencyCode)}
-                                      containerClassName="mt-1"
-                                      id={`hourly-rate-${presetId}-${service.service_id}`}
-                                      type="text"
-                                      inputMode="decimal"
-                                      value={getServiceRateInput(presetId, service)}
-                                      onChange={(e) => handleServiceRateChange(presetId, service.service_id, e.target.value)}
-                                      onBlur={() => handleServiceRateBlur(presetId, service)}
-                                      placeholder={(service.default_rate! / 100).toFixed(2)}
-                                      className="h-9 text-sm"
-                                    />
-                                    <p className="text-xs text-muted-foreground mt-0.5">
-                                      {t('addLines.hourlyConfig.defaultRate', {
-                                        defaultValue: 'Default: {{rate}}',
-                                        rate: money(Number(service.default_rate), currencyCode),
-                                      })}
-                                    </p>
-                                  </div>
+                        /* For Hourly presets, show the per-service rates; the time terms
+                           above belong to the line, not to any one service. */
+                        <div>
+                          <Label className="text-xs font-semibold text-[rgb(var(--color-text-900))] mb-2 block">
+                            {t('addLines.hourlyConfig.servicesAndRates', { defaultValue: 'Services & Hourly Rates' })}
+                          </Label>
+                          <div className="space-y-2">
+                            {services.map((service) => (
+                              <div key={service.service_id} className="bg-muted rounded-md p-3 border border-[rgb(var(--color-border-200))]">
+                                <div className="font-medium text-sm text-[rgb(var(--color-text-900))] mb-2">{service.service_name}</div>
+                                <div>
+                                  <Label htmlFor={`hourly-rate-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
+                                    {t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly Rate' })}
+                                  </Label>
+                                  <Input
+                                    leadingAdornment={symbol(currencyCode)}
+                                    containerClassName="mt-1"
+                                    id={`hourly-rate-${presetId}-${service.service_id}`}
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={getServiceRateInput(presetId, service)}
+                                    onChange={(e) => handleServiceRateChange(presetId, service.service_id, e.target.value)}
+                                    onBlur={() => handleServiceRateBlur(presetId, service)}
+                                    placeholder={(service.default_rate! / 100).toFixed(2)}
+                                    className="h-9 text-sm"
+                                  />
+                                  <p className="text-xs text-muted-foreground mt-0.5">
+                                    {t('addLines.hourlyConfig.defaultRate', {
+                                      defaultValue: 'Default: {{rate}}',
+                                      rate: money(Number(service.default_rate), currencyCode),
+                                    })}
+                                  </p>
                                 </div>
-                              ))}
-                            </div>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       ) : (

@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "Minimum factureerbare minuten",
       "roundUpToNearest": "Naar boven afronden op dichtstbijzijnde (minuten)",
       "servicesAndRates": "Services en uurtarieven",
-      "title": "Configuratie tijdfacturatie"
+      "summaryMinimum": "Min. {{count}} min",
+      "summaryNoMinimum": "Geen minimum",
+      "summaryNoRounding": "Geen afronding",
+      "summaryRounding": "Rondt af op {{count}} min",
+      "title": "Configuratie tijdfacturatie",
+      "zeroHint": "Voer 0 in voor geen minimum of geen afronding."
     },
     "loading": "Contractregelpresets laden...",
     "selection": {

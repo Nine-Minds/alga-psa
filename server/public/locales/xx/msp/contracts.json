@@ -894,7 +894,12 @@
       "minimumBillableMinutes": "⟦Ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ḿīƞŭŧḗş⟧",
       "roundUpToNearest": "⟦Řȯŭƞḓ ŭƥ ŧȯ ƞḗȧřḗşŧ (ḿīƞŭŧḗş)⟧",
       "servicesAndRates": "⟦Şḗřṽīƈḗş & Ħȯŭřŀẏ Řȧŧḗş⟧",
-      "title": "⟦Ŧīḿḗ Ɓīŀŀīƞɠ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧"
+      "summaryMinimum": "⟦Ḿīƞ {{count}} ḿīƞ⟧",
+      "summaryNoMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "summaryNoRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧",
+      "summaryRounding": "⟦Řȯŭƞḓş ŧȯ {{count}} ḿīƞ⟧",
+      "title": "⟦Ŧīḿḗ Ɓīŀŀīƞɠ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧",
+      "zeroHint": "⟦Ḗƞŧḗř 0 ƒȯř ƞȯ ḿīƞīḿŭḿ ȯř ƞȯ řȯŭƞḓīƞɠ.⟧"
     },
     "loading": "⟦Ŀȯȧḓīƞɠ ƈȯƞŧřȧƈŧ ŀīƞḗ ƥřḗşḗŧş...⟧",
     "selection": {
