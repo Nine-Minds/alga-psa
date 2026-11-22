@@ -90,10 +90,11 @@ const baseContractLineSchema = z.object({
   invoice_line_description: z.string().max(500).nullable().optional(),
   invoice_line_subtitle: z.string().max(500).nullable().optional(),
   
-  // Hourly plan specific fields (deprecated for Hourly type)
+  // hourly_rate is per-service; the minimum and rounding are contract-line-level.
+  // 0 means "no minimum" / "no rounding", which is what the contract UI allows.
   hourly_rate: z.number().min(0).optional(),
   minimum_billable_time: z.number().min(0).optional(),
-  round_up_to_nearest: z.number().min(1).optional(),
+  round_up_to_nearest: z.number().min(0).optional(),
   
   // Plan-wide overtime and after-hours settings
   enable_overtime: z.boolean().optional(),

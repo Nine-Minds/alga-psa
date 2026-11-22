@@ -555,10 +555,11 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
         
         // prepaid_block is an overlay table, never a contract_lines column.
@@ -623,10 +624,11 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
         
         // prepaid_block is an overlay table, never a contract_lines column.

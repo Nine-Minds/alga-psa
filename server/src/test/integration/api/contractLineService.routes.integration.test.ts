@@ -37,6 +37,10 @@ vi.mock('@alga-psa/billing/lib/billing/utils/templateClone', () => ({
   cloneTemplateContractLine: vi.fn(async () => ({ appliedCustomRate: null })),
 }));
 
+import {
+  computeTimeBasedCharges,
+  type TimeBasedChargeComputeInputs,
+} from '@alga-psa/billing/lib/billing/compute/computeTimeBasedCharges';
 import { POST as createContractLine, GET as listContractLines } from '@/app/api/v1/contract-lines/route';
 import { PUT as updateContractLine } from '@/app/api/v1/contract-lines/[id]/route';
 import { PUT as setActivation } from '@/app/api/v1/contract-lines/[id]/activation/route';
@@ -76,16 +80,70 @@ async function readJson(response: Response): Promise<any> {
   return response.json();
 }
 
-async function insertContractLine(name: string): Promise<string> {
+async function insertContractLine(name: string, lineType = 'Fixed'): Promise<string> {
   const contractLineId = uuidv4();
   await tenantTable(tenantId, 'contract_lines').insert({
     tenant: tenantId,
     contract_line_id: contractLineId,
     contract_line_name: name,
     billing_frequency: 'monthly',
-    contract_line_type: 'Fixed',
+    contract_line_type: lineType,
   });
   return contractLineId;
+}
+
+/** The hourly terms the compute reads from the line, as stored in the DB. */
+function lineTerms(row: { minimum_billable_time: unknown; round_up_to_nearest: unknown }) {
+  return {
+    minimum_billable_time: Number(row.minimum_billable_time),
+    round_up_to_nearest: Number(row.round_up_to_nearest),
+  };
+}
+
+const NO_TAX_PORTS = {
+  getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
+  getLocationTaxRegionCode: () => null,
+  getClientDefaultTaxRegionCode: () => null,
+  isTaxExemptForProfile: () => false,
+  calculateTax: () => ({ taxAmount: 0, taxRate: 0 }),
+};
+
+/** Bills one 5-minute entry under the terms the REST call persisted. No compute changes. */
+function billedMinutesFor(plan: { minimum_billable_time: number; round_up_to_nearest: number }): number {
+  const start = '2026-08-01T00:00:00Z';
+  const end = '2026-09-01T00:00:00Z';
+  const result = computeTimeBasedCharges(
+    {
+      billingPeriod: { startDate: start, endDate: end },
+      clientContractLine: { client_contract_line_id: 'ccl-1', contract_line_type: 'Hourly' } as any,
+      timing: {
+        duePosition: 'arrears',
+        servicePeriodStart: start,
+        servicePeriodEnd: end,
+        servicePeriodStartExclusive: start,
+        servicePeriodEndExclusive: end,
+        coverageRatio: 1,
+      },
+      client: { client_id: 'client-1' },
+      plan,
+      serviceConfigMap: new Map(),
+      contractCurrency: 'USD',
+      timeEntries: [
+        {
+          entry_id: 'entry-1',
+          user_id: 'user-1',
+          start_time: new Date(start),
+          end_time: new Date(start),
+          service_id: 'svc-h',
+          service_name: 'Remote support',
+          custom_rate: 12000,
+          billable_duration: 5,
+        },
+      ],
+    } as TimeBasedChargeComputeInputs,
+    NO_TAX_PORTS as any,
+  );
+  return Math.round(result.charges[0].duration * 60);
 }
 
 describe('contract line route endpoints (no app server)', () => {
@@ -162,6 +220,53 @@ describe('contract line route endpoints (no app server)', () => {
     expect(response.status).toBe(200);
     const body = await readJson(response);
     expect(body.data.contract_line_name).toBe('Route updated line');
+  });
+
+  it('PUT /api/v1/contract-lines/{id} persists an hourly line minimum and rounding, and the next charge bills under them', async () => {
+    const contractLineId = await insertContractLine('Route hourly terms line', 'Hourly');
+
+    const request = makeRequest(`http://localhost/api/v1/contract-lines/${contractLineId}`, 'PUT', {
+      minimum_billable_time: 30,
+      round_up_to_nearest: 10,
+    });
+    const response = await updateContractLine(request as any, { params: Promise.resolve({ id: contractLineId }) } as any);
+    expect(response.status).toBe(200);
+    const body = await readJson(response);
+    expect(Number(body.data.minimum_billable_time)).toBe(30);
+    expect(Number(body.data.round_up_to_nearest)).toBe(10);
+
+    const row = await tenantTable(tenantId, 'contract_lines')
+      .where({ contract_line_id: contractLineId })
+      .first();
+    expect(lineTerms(row)).toEqual({ minimum_billable_time: 30, round_up_to_nearest: 10 });
+    // A 5-minute entry now bills the 30-minute minimum (already a multiple of 10).
+    expect(billedMinutesFor(lineTerms(row))).toBe(30);
+  });
+
+  it('PUT /api/v1/contract-lines/{id} accepts 0 rounding and the charge then bills raw minutes', async () => {
+    const contractLineId = await insertContractLine('Route hourly zero terms line', 'Hourly');
+
+    const seed = makeRequest(`http://localhost/api/v1/contract-lines/${contractLineId}`, 'PUT', {
+      minimum_billable_time: 30,
+      round_up_to_nearest: 10,
+    });
+    await updateContractLine(seed as any, { params: Promise.resolve({ id: contractLineId }) } as any);
+
+    const request = makeRequest(`http://localhost/api/v1/contract-lines/${contractLineId}`, 'PUT', {
+      minimum_billable_time: 0,
+      round_up_to_nearest: 0,
+    });
+    const response = await updateContractLine(request as any, { params: Promise.resolve({ id: contractLineId }) } as any);
+    expect(response.status).toBe(200);
+    const body = await readJson(response);
+    expect(Number(body.data.minimum_billable_time)).toBe(0);
+    expect(Number(body.data.round_up_to_nearest)).toBe(0);
+
+    const row = await tenantTable(tenantId, 'contract_lines')
+      .where({ contract_line_id: contractLineId })
+      .first();
+    expect(lineTerms(row)).toEqual({ minimum_billable_time: 0, round_up_to_nearest: 0 });
+    expect(billedMinutesFor(lineTerms(row))).toBe(5);
   });
 
   it('PUT /api/v1/contract-lines/{id}/activation toggles activation', async () => {
