@@ -334,9 +334,11 @@ export function useContractLinePresetSelection({
     }));
   }, [getServiceRateInput]);
 
+  // Nullish, not falsy: an edited "0" (or a field being cleared) must show as typed,
+  // or the picker would display 15 while copying the preset with 0.
   const getHourlyInput = useCallback(
     (presetId: string, field: HourlyPresetField) =>
-      hourlyPresetInputs[presetId]?.[field] || DEFAULT_HOURLY_MINUTES.toString(),
+      hourlyPresetInputs[presetId]?.[field] ?? DEFAULT_HOURLY_MINUTES.toString(),
     [hourlyPresetInputs],
   );
 
