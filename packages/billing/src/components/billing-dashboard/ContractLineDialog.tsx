@@ -36,6 +36,7 @@ import {
   isUnitFixedService,
 } from '../../lib/fixedServiceBasis';
 import { reindexRateInputs } from '../../lib/serviceRateInputs';
+import { DEFAULT_HOURLY_MINUTES } from '../../constants/billing';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -115,9 +116,10 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
   }>>([]);
   const [usageServiceRateInputs, setUsageServiceRateInputs] = useState<Record<number, string>>({});
 
-  // Hourly plan state
-  const [minimumBillableTime, setMinimumBillableTime] = useState<number | undefined>(undefined);
-  const [roundUpToNearest, setRoundUpToNearest] = useState<number | undefined>(undefined);
+  // Hourly plan state: prefilled with the default a line is created with, so the
+  // preset never stores a value the user was not shown.
+  const [minimumBillableTime, setMinimumBillableTime] = useState<number>(DEFAULT_HOURLY_MINUTES);
+  const [roundUpToNearest, setRoundUpToNearest] = useState<number>(DEFAULT_HOURLY_MINUTES);
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -137,6 +139,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
       setBillingFrequency(editingPlan.billing_frequency);
       setPlanType(editingPlan.contract_line_type as PlanType);
       setBillingTiming(editingPlan.billing_timing ?? 'arrears');
+      // Without this the editor opened blank and saved null over stored terms.
+      setMinimumBillableTime(editingPlan.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES);
+      setRoundUpToNearest(editingPlan.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES);
       if (editingPlan.preset_id && editingPlan.contract_line_type === 'Fixed') {
         getContractLinePresetFixedConfig(editingPlan.preset_id)
           .then((cfg) => {
@@ -413,8 +418,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         tenant,
         // Add hourly-specific fields if this is an hourly preset
         ...(planType === 'Hourly' ? {
-          minimum_billable_time: minimumBillableTime ?? null,
-          round_up_to_nearest: roundUpToNearest ?? null,
+          minimum_billable_time: minimumBillableTime,
+          round_up_to_nearest: roundUpToNearest,
         } : {}),
       };
 
@@ -539,8 +544,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     setBaseRateInput('');
     setEnableProration(false);
     setBillingCycleAlignment('start');
-    setMinimumBillableTime(undefined);
-    setRoundUpToNearest(undefined);
+    setMinimumBillableTime(DEFAULT_HOURLY_MINUTES);
+    setRoundUpToNearest(DEFAULT_HOURLY_MINUTES);
     setFixedServices([]);
     setHourlyServices([]);
     setHourlyServiceRateInputs({});
@@ -800,8 +805,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <Input
                 id="minimum-billable-time"
                 type="number"
-                value={minimumBillableTime || ''}
-                onChange={(e) => setMinimumBillableTime(parseInt(e.target.value) || undefined)}
+                value={minimumBillableTime}
+                onChange={(e) => setMinimumBillableTime(Math.max(0, Number(e.target.value) || 0))}
                 placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
                 min="0"
                 step="15"
@@ -825,8 +830,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <Input
                 id="round-up-to-nearest"
                 type="number"
-                value={roundUpToNearest || ''}
-                onChange={(e) => setRoundUpToNearest(parseInt(e.target.value) || undefined)}
+                value={roundUpToNearest}
+                onChange={(e) => setRoundUpToNearest(Math.max(0, Number(e.target.value) || 0))}
                 placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
                 min="0"
                 step="15"

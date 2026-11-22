@@ -197,6 +197,9 @@ export default defineConfig({
       // Live contract-line adornments (preset picker, bucket overlay) follow the contract currency.
       'src/components/billing-dashboard/contracts/ContractLineCurrency.adornments.test.tsx',
       'src/components/billing-dashboard/contracts/ContractLineCurrency.inputs.test.tsx',
+      // Hourly minimum/rounding must be stated wherever a line is created from.
+      'src/components/billing-dashboard/ContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/BucketPoolEditor.currency.test.tsx',
       // Wizard quantity input draft/commit behavior.
       'src/components/billing-dashboard/contracts/QuantityInput.test.tsx',
