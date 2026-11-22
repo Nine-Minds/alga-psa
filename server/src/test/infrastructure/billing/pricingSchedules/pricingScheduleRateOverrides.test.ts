@@ -14,6 +14,7 @@ import {
   assignServiceTaxRate,
   generateInvoiceForCycle,
 } from '../../../../../test-utils/billingTestHelpers';
+import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 
 // Override DB_PORT to connect directly to PostgreSQL instead of pgbouncer
 process.env.DB_PORT = process.env.DB_PORT === '6432' ? '5432' : process.env.DB_PORT;
@@ -324,6 +325,92 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       const item = invoiceItems[0];
       expect(parseInt(item.net_amount)).toBe(15000);
       expect(parseInt(item.unit_price ?? item.net_amount)).toBe(15000);
+    });
+
+    it('agrees with the invoice: the contract monthly value is the scheduled fixed charge', async () => {
+      // Reports, the overview MRR and the invoice must state the same number
+      // for the same contract and date (monthly cadence, so direct equality).
+      const serviceId = await createTestService(context, {
+        service_name: 'Valuation Parity Service',
+        billing_method: 'fixed',
+        default_rate: 10000,
+        tax_region: 'US-NY'
+      });
+
+      const { contractLineId, clientContractLineId } = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Valuation Parity Plan',
+        billingFrequency: 'monthly',
+        baseRateCents: 10000,
+        detailBaseRateCents: 10000,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Valuation Parity Contract',
+        billing_frequency: 'monthly',
+        is_active: true,
+        owner_client_id: context.clientId,
+        status: 'active'
+      }, 'contract_id');
+
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId,
+        contract_id: contractId,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true
+      }, 'client_contract_id');
+
+      await attachPlanToContract({
+        contractId,
+        clientContractId,
+        contractLineId,
+        clientContractLineId
+      });
+
+      await materializeRecurringServicePeriods(context, contractLineId);
+
+      await context.db('contract_pricing_schedules').insert({
+        schedule_id: uuidv4(),
+        contract_id: contractId,
+        tenant: context.tenantId,
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        custom_rate: 15000,
+        notes: 'Q1 rate increase'
+      });
+
+      const billingCycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId,
+        billing_cycle: 'monthly',
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_end_date: createTestDateISO({ year: 2023, month: 2, day: 1 })
+      }, 'billing_cycle_id');
+
+      const result = await generateInvoiceForCycle(billingCycleId);
+      expect(result).not.toBeNull();
+
+      const fixedCharges = await context.db('invoice_charges')
+        .where({ invoice_id: result!.invoice_id, tenant: context.tenantId })
+        .select('net_amount');
+      const invoicedFixedTotal = fixedCharges.reduce(
+        (sum: number, charge: { net_amount: number | string }) => sum + Number(charge.net_amount),
+        0
+      );
+
+      // A date inside the invoiced service period.
+      const values = await getContractMonthlyFixedValuesByContract(
+        context.db,
+        context.tenantId,
+        [contractId],
+        '2023-01-15'
+      );
+
+      expect(invoicedFixedTotal).toBe(15000);
+      expect(values.get(contractId)!.monthlyValueCents).toBe(invoicedFixedTotal);
     });
 
     it('should fall back to contract rate when no pricing schedule exists', async () => {

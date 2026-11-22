@@ -1,0 +1,272 @@
+/**
+ * Contract reports value a contract at what the engine will bill: the active
+ * pricing schedule ahead of the line rate, net of the recurring contract
+ * discounts.
+ *
+ * The report path is asserted end to end (`getContractRevenueReport` consumes
+ * `getContractMonthlyValuesByAssignment` verbatim), because the defect was
+ * visible exactly there: a 500.00 line with an active 900.00 schedule reported
+ * 500.00 while the invoice billed 900.00.
+ *
+ * Schedule selection and the discount arithmetic are pure TypeScript, so they
+ * are exercised here with a stubbed knex. The SQL-side discount window
+ * (`is_active` / `start_date` / `end_date`) is covered by the DB-backed cases in
+ * `server/src/test/infrastructure/billing/invoices/contractRecurringValueReporting.test.ts`.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const createTenantKnex = vi.fn();
+
+vi.mock('@alga-psa/db', () => ({
+  tenantDb: (conn: any, _tenant: string) => ({
+    table: (t: string) => conn(t),
+    scoped: (t: string) => conn(t),
+    subquery: (t: string) => conn(t),
+    parentScopedTable: (t: string) => conn(t),
+    unscoped: (t: string) => conn(t),
+    tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
+      o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),
+    tenantJoinSubquery: (q: any, sub: any, _l?: any, _r?: any, o: any = {}) =>
+      o?.type === 'left' ? (q.leftJoin?.(sub) ?? q) : (q.join?.(sub) ?? q),
+    tenantWhereColumn: (q: any) => q,
+  }),
+  createTenantKnex: (...args: any[]) => createTenantKnex(...args),
+}));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth:
+    (fn: any) =>
+    (...args: any[]) =>
+      fn({ id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+}));
+
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async () => true),
+}));
+
+function buildThenableQuery(result: any[]) {
+  const builder: any = {};
+  builder.where = vi.fn(() => builder);
+  builder.whereIn = vi.fn(() => builder);
+  builder.whereNotIn = vi.fn(() => builder);
+  builder.whereRaw = vi.fn(() => builder);
+  builder.whereNull = vi.fn(() => builder);
+  builder.whereNotNull = vi.fn(() => builder);
+  builder.orWhere = vi.fn(() => builder);
+  builder.orderBy = vi.fn(() => builder);
+  builder.join = vi.fn(() => builder);
+  builder.leftJoin = vi.fn(() => builder);
+  builder.groupBy = vi.fn(() => builder);
+  builder.select = vi.fn(() => builder);
+  builder.first = vi.fn(async () => result[0]);
+  builder.andWhere = vi.fn((arg: any) => {
+    if (typeof arg === 'function') {
+      const callbackBuilder = {
+        whereNull: vi.fn(() => callbackBuilder),
+        orWhere: vi.fn(() => callbackBuilder),
+      };
+      arg.call(callbackBuilder, callbackBuilder);
+    }
+    return builder;
+  });
+  builder.then = (onFulfilled: any, onRejected: any) => Promise.resolve(result).then(onFulfilled, onRejected);
+  builder.catch = (onRejected: any) => Promise.resolve(result).catch(onRejected);
+  builder.finally = (handler: any) => Promise.resolve(result).finally(handler);
+  return builder;
+}
+
+const CONTRACT_ID = 'contract-1';
+const CLIENT_CONTRACT_ID = 'cc-1';
+
+interface Fixture {
+  lines: Array<Record<string, unknown>>;
+  schedules?: Array<Record<string, unknown>>;
+  lineDiscounts?: Array<Record<string, unknown>>;
+  assignmentDiscounts?: Array<Record<string, unknown>>;
+}
+
+function buildKnex(fixture: Fixture) {
+  const assignment = {
+    client_contract_id: CLIENT_CONTRACT_ID,
+    client_id: 'client-1',
+    is_active: true,
+    start_date: '2026-01-01',
+    end_date: null,
+    contract_id: CONTRACT_ID,
+    contract_name: 'Managed IT Services',
+    contract_status: 'active',
+    client_name: 'Oz Industries',
+    currency_code: 'USD',
+  };
+
+  const knex: any = vi.fn((table: string) => {
+    switch (table) {
+      // Revenue report inputs.
+      case 'invoice_charges as ic':
+        return buildThenableQuery([]);
+      case 'client_contracts as cc':
+        return buildThenableQuery([assignment]);
+      // Shared valuation inputs.
+      case 'contract_lines as cln':
+        return buildThenableQuery(fixture.lines);
+      case 'contract_pricing_schedules':
+        return buildThenableQuery(fixture.schedules ?? []);
+      case 'contract_line_service_configuration as clsc':
+      case 'contract_line_service_configuration':
+      case 'contract_line_unit_pricing_revisions as rev':
+      case 'contract_line_prepaid_blocks':
+        return buildThenableQuery([]);
+      case 'client_contracts':
+        return buildThenableQuery([
+          { client_contract_id: CLIENT_CONTRACT_ID, contract_id: CONTRACT_ID },
+        ]);
+      case 'discounts as d':
+        return buildThenableQuery(fixture.lineDiscounts ?? []);
+      case 'contract_discount_assignments as a':
+        return buildThenableQuery(fixture.assignmentDiscounts ?? []);
+      default:
+        throw new Error(`Unexpected table ${table}`);
+    }
+  });
+  knex.raw = vi.fn((sql: string) => sql);
+  return knex;
+}
+
+const bundleLine = (overrides: Record<string, unknown> = {}) => ({
+  contract_line_id: 'line-1',
+  contract_id: CONTRACT_ID,
+  contract_line_type: 'Fixed',
+  billing_frequency: 'monthly',
+  custom_rate: 50000,
+  ...overrides,
+});
+
+const schedule = (overrides: Record<string, unknown> = {}) => ({
+  schedule_id: 'schedule-1',
+  contract_id: CONTRACT_ID,
+  contract_line_id: null,
+  effective_date: '2026-01-01',
+  end_date: null,
+  custom_rate: 90000,
+  ...overrides,
+});
+
+async function reportedMonthlyRecurring(fixture: Fixture): Promise<number> {
+  createTenantKnex.mockResolvedValue({ knex: buildKnex(fixture) });
+  const { getContractRevenueReport } = await import('@alga-psa/billing/actions/contractReportActions');
+  const result = await getContractRevenueReport();
+  if (!Array.isArray(result)) {
+    throw new Error('expected report rows');
+  }
+  expect(result).toHaveLength(1);
+  return result[0].monthly_recurring;
+}
+
+describe('contract reports value a contract at the engine rate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reports the active pricing schedule rate, not the line rate', async () => {
+    // The defect: 500.00 line + active 900.00 schedule reported 500.00.
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      schedules: [schedule()],
+    })).toBe(90000);
+  });
+
+  it('ignores expired and future pricing schedules', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      schedules: [
+        schedule({ schedule_id: 'expired', effective_date: '2025-12-01', end_date: '2026-01-01', custom_rate: 20000 }),
+        schedule({ schedule_id: 'future', effective_date: '2026-09-01', custom_rate: 70000 }),
+      ],
+    })).toBe(50000);
+  });
+
+  it('prefers a line-scoped schedule over the contract-wide one, per line', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [
+        bundleLine(),
+        bundleLine({ contract_line_id: 'line-2', custom_rate: 10000 }),
+      ],
+      schedules: [
+        schedule({ schedule_id: 'contract-wide' }),
+        schedule({ schedule_id: 'line-scoped', contract_line_id: 'line-1', custom_rate: 60000 }),
+      ],
+    // line-1 takes its line-scoped 60000; line-2 falls to the contract-wide 90000.
+    })).toBe(150000);
+  });
+
+  it('lets a null-rate latest schedule block older schedules and fall to the line rate', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      schedules: [
+        schedule({ schedule_id: 'older', effective_date: '2026-01-01', custom_rate: 90000 }),
+        schedule({ schedule_id: 'latest-null', effective_date: '2026-05-01', custom_rate: null }),
+      ],
+    })).toBe(50000);
+  });
+
+  it('nets a line-attached percentage discount off the scheduled rate', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      schedules: [schedule()],
+      lineDiscounts: [{
+        client_contract_id: CLIENT_CONTRACT_ID,
+        contract_line_id: 'line-1',
+        discount_type: 'percentage',
+        value: 0.1,
+      }],
+    // 90000 scheduled − 10%
+    })).toBe(81000);
+  });
+
+  it('nets a line-attached fixed discount in the line cadence, before monthly normalization', async () => {
+    expect(await reportedMonthlyRecurring({
+      // 30000 per quarter, less $60.00 of that quarter, is 8000 a month.
+      lines: [bundleLine({ billing_frequency: 'quarterly', custom_rate: 30000 })],
+      lineDiscounts: [{
+        client_contract_id: CLIENT_CONTRACT_ID,
+        contract_line_id: 'line-1',
+        discount_type: 'fixed',
+        value: 60,
+      }],
+    })).toBe(8000);
+  });
+
+  it('nets assignment-attached discounts off the monthly fixed gross', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      assignmentDiscounts: [
+        { client_contract_id: CLIENT_CONTRACT_ID, discount_type: 'percentage', value: 0.25 },
+        // A fixed assignment discount is treated as a monthly amount.
+        { client_contract_id: CLIENT_CONTRACT_ID, discount_type: 'fixed', value: 150 },
+      ],
+    // 50000 − 12500 − 15000
+    })).toBe(22500);
+  });
+
+  it('floors a discount larger than the line at zero', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      lineDiscounts: [{
+        client_contract_id: CLIENT_CONTRACT_ID,
+        contract_line_id: 'line-1',
+        discount_type: 'fixed',
+        value: 900,
+      }],
+    })).toBe(0);
+  });
+
+  it('leaves an undiscounted, unscheduled contract on its line rate', async () => {
+    expect(await reportedMonthlyRecurring({ lines: [bundleLine()] })).toBe(50000);
+  });
+});
