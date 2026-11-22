@@ -648,6 +648,8 @@
       "fixedInfoHeading": "O stawkach usług poniżej:",
       "minimumBillableTime": "Minimalny czas podlegający rozliczeniu (minuty)",
       "minutesValue": "{{count}} min",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania",
       "roundUpToNearest": "Zaokrąglij w górę do najbliższych (minuty)",
       "title": "Konfiguracja linii kontraktowej",
       "usageInfo": "Linie kontraktowe rozliczane według zużycia są konfigurowane osobno dla każdej usługi ze stawkami jednostkowymi.",
@@ -2110,7 +2112,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/godz.",
       "minimumTimeLabel": "Minimalny czas:",
       "roundUpLabel": "Zaokrąglij w górę:",
-      "minutesValue": "{{count}} min"
+      "minutesValue": "{{count}} min",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania"
     },
     "usage": {
       "badgeCount": {
@@ -2447,7 +2451,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimalny czas podlegający rozliczeniu:",
       "roundUpLabel": "Zaokrąglij w górę:",
-      "minutes": "{{count}} min"
+      "minutes": "{{count}} min",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania"
     },
     "usage": {
       "unitLabel": "Jednostka:"

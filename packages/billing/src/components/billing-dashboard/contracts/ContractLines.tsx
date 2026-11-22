@@ -79,6 +79,7 @@ import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedul
 import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib/billing/compute/recurringMemberRate';
 import { productUnitMarginCents } from '../../../lib/productUnitMargin';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 
 interface ContractLinesProps {
@@ -214,6 +215,17 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   const { formatCurrency } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   const formatContractLineType = useFormatContractLineType();
+  // Stored hourly terms read honestly: an explicit 0 is "none", and only a line
+  // with no value at all falls back to the default a new line is created with.
+  const hourlyMinutesDisplay = (minutes: number | null | undefined, noneLabel: string): string => {
+    const effective = minutes ?? DEFAULT_HOURLY_MINUTES;
+    return effective === 0
+      ? noneLabel
+      : t('contractLines.configuration.minutesValue', {
+          count: effective,
+          defaultValue: '{{count}} minutes',
+        });
+  };
   const [bucketSchedules, setBucketSchedules] = useState<Array<{
     schedule_id: string;
     schedule_name: string;
@@ -1948,10 +1960,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       />
                                     ) : (
                                       <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
-                                        {t('contractLines.configuration.minutesValue', {
-                                          count: line.minimum_billable_time || 15,
-                                          defaultValue: '{{count}} minutes',
-                                        })}
+                                        {hourlyMinutesDisplay(
+                                          line.minimum_billable_time,
+                                          t('contractLines.configuration.noMinimum', { defaultValue: 'No minimum' }),
+                                        )}
                                       </p>
                                     )}
                                   </div>
@@ -1977,10 +1989,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       />
                                     ) : (
                                       <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
-                                        {t('contractLines.configuration.minutesValue', {
-                                          count: line.round_up_to_nearest || 15,
-                                          defaultValue: '{{count}} minutes',
-                                        })}
+                                        {hourlyMinutesDisplay(
+                                          line.round_up_to_nearest,
+                                          t('contractLines.configuration.noRounding', { defaultValue: 'No rounding' }),
+                                        )}
                                       </p>
                                     )}
                                   </div>

@@ -648,6 +648,8 @@
       "fixedInfoHeading": "⟦Ȧƀȯŭŧ şḗřṽīƈḗ řȧŧḗş ƀḗŀȯẇ:⟧",
       "minimumBillableTime": "⟦Ḿīƞīḿŭḿ Ɓīŀŀȧƀŀḗ Ŧīḿḗ (ḿīƞŭŧḗş)⟧",
       "minutesValue": "⟦{{count}} ḿīƞŭŧḗş⟧",
+      "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧",
       "roundUpToNearest": "⟦Řȯŭƞḓ Ŭƥ Ŧȯ Ƞḗȧřḗşŧ (ḿīƞŭŧḗş)⟧",
       "title": "⟦Ƈȯƞŧřȧƈŧ Ŀīƞḗ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧",
       "usageInfo": "⟦Ŭşȧɠḗ-ƀȧşḗḓ ƈȯƞŧřȧƈŧ ŀīƞḗş ȧřḗ ƈȯƞƒīɠŭřḗḓ ƥḗř şḗřṽīƈḗ ẇīŧħ ŭƞīŧ řȧŧḗş.⟧",
@@ -2106,7 +2108,9 @@
       "serviceRateRow": "⟦{{serviceName}} - {{rate}}/ħȯŭř⟧",
       "minimumTimeLabel": "⟦Ḿīƞīḿŭḿ Ŧīḿḗ:⟧",
       "roundUpLabel": "⟦Řȯŭƞḓ Ŭƥ:⟧",
-      "minutesValue": "⟦{{count}} ḿīƞŭŧḗş⟧"
+      "minutesValue": "⟦{{count}} ḿīƞŭŧḗş⟧",
+      "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧"
     },
     "usage": {
       "badgeCount": {
@@ -2437,7 +2441,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "⟦Ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ŧīḿḗ:⟧",
       "roundUpLabel": "⟦Řȯŭƞḓ ŭƥ:⟧",
-      "minutes": "⟦{{count}} ḿīƞŭŧḗş⟧"
+      "minutes": "⟦{{count}} ḿīƞŭŧḗş⟧",
+      "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧"
     },
     "usage": {
       "unitLabel": "⟦Ŭƞīŧ:⟧"

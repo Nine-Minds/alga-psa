@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Acerca de las tarifas de servicio a continuación:",
       "minimumBillableTime": "Tiempo mínimo facturable (minutos)",
       "minutesValue": "{{count}} minutos",
+      "noMinimum": "Sin mínimo",
+      "noRounding": "Sin redondeo",
       "roundUpToNearest": "Redondear al más cercano (minutos)",
       "title": "Configuración de la línea de contrato",
       "usageInfo": "Las líneas de contrato basadas en uso se configuran por servicio con tarifas por unidad.",
@@ -2106,7 +2108,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/hora",
       "minimumTimeLabel": "Tiempo mínimo:",
       "roundUpLabel": "Redondear:",
-      "minutesValue": "{{count}} minutos"
+      "minutesValue": "{{count}} minutos",
+      "noMinimum": "Sin mínimo",
+      "noRounding": "Sin redondeo"
     },
     "usage": {
       "badgeCount": {
@@ -2437,7 +2441,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Tiempo mínimo facturable:",
       "roundUpLabel": "Redondear:",
-      "minutes": "{{count}} minutos"
+      "minutes": "{{count}} minutos",
+      "noMinimum": "Sin mínimo",
+      "noRounding": "Sin redondeo"
     },
     "usage": {
       "unitLabel": "Unidad:"

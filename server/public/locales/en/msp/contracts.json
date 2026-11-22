@@ -648,6 +648,8 @@
       "fixedInfoHeading": "About service rates below:",
       "minimumBillableTime": "Minimum Billable Time (minutes)",
       "minutesValue": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding",
       "roundUpToNearest": "Round Up To Nearest (minutes)",
       "title": "Contract Line Configuration",
       "usageInfo": "Usage-based contract lines are configured per service with unit rates.",
@@ -2106,7 +2108,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/hour",
       "minimumTimeLabel": "Minimum Time:",
       "roundUpLabel": "Round Up:",
-      "minutesValue": "{{count}} minutes"
+      "minutesValue": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "usage": {
       "badgeCount": {
@@ -2437,7 +2441,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimum billable time:",
       "roundUpLabel": "Round up:",
-      "minutes": "{{count}} minutes"
+      "minutes": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "usage": {
       "unitLabel": "Unit:"

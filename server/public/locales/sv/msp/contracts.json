@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Om tjänstetaxorna nedan:",
       "minimumBillableTime": "Minsta debiterbara tid (minuter)",
       "minutesValue": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning",
       "roundUpToNearest": "Avrunda uppåt till närmaste (minuter)",
       "title": "Avtalsradsinställningar",
       "usageInfo": "Förbrukningsbaserade avtalsrader konfigureras per tjänst med enhetstaxor.",
@@ -2106,7 +2108,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/timme",
       "minimumTimeLabel": "Minsta tid:",
       "roundUpLabel": "Avrunda uppåt:",
-      "minutesValue": "{{count}} min"
+      "minutesValue": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "usage": {
       "badgeCount": {
@@ -2437,7 +2441,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minsta debiterbara tid:",
       "roundUpLabel": "Avrunda uppåt:",
-      "minutes": "{{count}} min"
+      "minutes": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "usage": {
       "unitLabel": "Enhet:"

@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Über die Servicetarife unten:",
       "minimumBillableTime": "Minimale abrechenbare Zeit (Minuten)",
       "minutesValue": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung",
       "roundUpToNearest": "Aufrunden auf (Minuten)",
       "title": "Vertragslinienkonfiguration",
       "usageInfo": "Nutzungsbasierte Vertragslinien werden pro Service mit Einheitstarifen konfiguriert.",
@@ -2106,7 +2108,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/Stunde",
       "minimumTimeLabel": "Minimale Zeit:",
       "roundUpLabel": "Aufrunden:",
-      "minutesValue": "{{count}} Minuten"
+      "minutesValue": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "usage": {
       "badgeCount": {
@@ -2437,7 +2441,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimale abrechenbare Zeit:",
       "roundUpLabel": "Aufrunden:",
-      "minutes": "{{count}} Minuten"
+      "minutes": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "usage": {
       "unitLabel": "Einheit:"

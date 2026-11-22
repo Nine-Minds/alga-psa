@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
+import { DEFAULT_HOURLY_MINUTES } from '@alga-psa/billing/constants/billing';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
@@ -591,6 +592,51 @@ describe('createClientContractFromWizard', () => {
     expect(result.contract_id).toBeDefined();
     createdIds.contractId = result.contract_id;
     createdIds.contractLineId = result.contract_line_id ?? undefined;
+  });
+
+  it('stores the shared hourly default when the submission omits the minimum and rounding', async () => {
+    createdIds = {};
+    const serviceTypeId = await insertServiceType(db, tenantId, 'hourly');
+    createdIds.serviceTypeId = serviceTypeId;
+
+    const serviceId = await insertCatalogItem(db, tenantId, {
+      serviceTypeId,
+      serviceName: 'Hourly Default Terms Service',
+      billingMethod: 'hourly',
+      itemKind: 'service',
+      defaultRate: 9000,
+      unitOfMeasure: 'hour',
+    });
+    createdIds.serviceId = serviceId;
+
+    const clientId = await insertClient(db, tenantId, 'Hourly Default Terms Client');
+    createdIds.clientId = clientId;
+
+    const result = await createClientContractFromWizard({
+      contract_name: 'Hourly Default Terms Contract',
+      description: 'blank hourly terms fall back to the shared default',
+      client_id: clientId,
+      start_date: '2025-10-01',
+      end_date: null,
+      billing_frequency: 'monthly',
+      enable_proration: false,
+      fixed_services: [],
+      hourly_services: [{ service_id: serviceId, hourly_rate: 9000 }],
+      usage_services: [],
+      po_required: false,
+    } as any);
+
+    expect(result.contract_id).toBeDefined();
+    createdIds.contractId = result.contract_id;
+    createdIds.contractLineId = result.contract_line_id ?? undefined;
+
+    const lines = await tenantTable(db, tenantId, 'contract_lines')
+      .where({ tenant: tenantId, contract_id: result.contract_id, contract_line_type: 'Hourly' })
+      .select('contract_line_id', 'minimum_billable_time', 'round_up_to_nearest');
+    createdIds.contractLineIds = lines.map((line: any) => line.contract_line_id);
+    expect(lines).toHaveLength(1);
+    expect(Number((lines[0] as any).minimum_billable_time)).toBe(DEFAULT_HOURLY_MINUTES);
+    expect(Number((lines[0] as any).round_up_to_nearest)).toBe(DEFAULT_HOURLY_MINUTES);
   });
 
   it('T016: rejects hourly-service submissions when selected catalog item is not a service', async () => {

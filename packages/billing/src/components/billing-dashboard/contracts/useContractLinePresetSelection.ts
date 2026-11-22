@@ -14,6 +14,7 @@ import {
 } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -22,8 +23,6 @@ import {
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
-
-const DEFAULT_HOURLY_MINUTES = 15;
 
 export interface ContractLinePresetServiceWithName extends IContractLinePresetService {
   service_name?: string;

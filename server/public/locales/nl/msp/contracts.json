@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Over onderstaande servicetarieven:",
       "minimumBillableTime": "Minimum factureerbare tijd (minuten)",
       "minutesValue": "{{count}} minuten",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding",
       "roundUpToNearest": "Naar boven afronden op dichtstbijzijnde (minuten)",
       "title": "Contractregelconfiguratie",
       "usageInfo": "Verbruiksgebaseerde contractregels worden per service geconfigureerd met tarieven per eenheid.",
@@ -2106,7 +2108,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/uur",
       "minimumTimeLabel": "Minimale tijd:",
       "roundUpLabel": "Naar boven afronden:",
-      "minutesValue": "{{count}} minuten"
+      "minutesValue": "{{count}} minuten",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding"
     },
     "usage": {
       "badgeCount": {
@@ -2437,7 +2441,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimum factureerbare tijd:",
       "roundUpLabel": "Naar boven afronden:",
-      "minutes": "{{count}} minuten"
+      "minutes": "{{count}} minuten",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding"
     },
     "usage": {
       "unitLabel": "Eenheid:"
