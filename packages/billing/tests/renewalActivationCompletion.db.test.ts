@@ -103,13 +103,16 @@ async function setup(opts: {
     category_id: null, tax_rate_id: null, item_kind: 'service', is_active: true, is_license: false,
   });
 
+  // contracts.is_template defaults to true, and the header writer refuses templates.
   await db('contracts').insert({
     tenant, contract_id: sourceContractId, contract_name: 'Term A', owner_client_id: clientId,
-    currency_code: 'EUR', status: 'active', is_active: true, created_at: '2026-01-01T00:00:00Z',
+    currency_code: 'EUR', status: 'active', is_active: true, is_template: false,
+    created_at: '2026-01-01T00:00:00Z',
   });
   await db('contracts').insert({
     tenant, contract_id: successorContractId, contract_name: 'Term A (Renewal Draft)', owner_client_id: clientId,
-    currency_code: 'EUR', status: 'draft', is_active: false, created_at: '2026-11-01T00:00:00Z',
+    currency_code: 'EUR', status: 'draft', is_active: false, is_template: false,
+    created_at: '2026-11-01T00:00:00Z',
     renewal_of_contract_id: opts.linkRenewal === false ? null : sourceContractId,
   });
   await db('client_contracts').insert({
@@ -182,7 +185,7 @@ async function invoiceSourcePeriod(w: World, periodStart: string, periodEnd: str
   await db('recurring_service_periods').insert({
     tenant, schedule_key: `schedule:${tenant}:${w.sourceLineId}:client:advance:recurring`,
     period_key: `period:${periodStart}:${periodEnd}`, revision: 1, obligation_id: w.sourceLineId,
-    obligation_type: 'contract_line', charge_family: 'recurring', cadence_owner: 'client', due_position: 'advance',
+    charge_family: 'fixed', cadence_owner: 'client', due_position: 'advance',
     lifecycle_state: 'billed', service_period_start: periodStart, service_period_end: periodEnd,
     invoice_window_start: periodStart, invoice_window_end: periodEnd,
     provenance_kind: 'generated', source_rule_version: '1.0.0',

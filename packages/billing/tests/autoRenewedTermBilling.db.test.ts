@@ -91,7 +91,7 @@ async function setup(): Promise<World> {
     tenant, contract_line_id: lineId, contract_id: contractId, contract_line_name: 'Monthly Fee',
     contract_line_type: 'Fixed', billing_frequency: 'monthly', is_active: true,
     custom_rate: 150000, rate_provenance: 'custom', display_order: 1,
-    billing_timing: 'in_advance', cadence_owner: 'client', billing_cycle_alignment: 'start',
+    billing_timing: 'advance', cadence_owner: 'client', billing_cycle_alignment: 'start',
     created_at: '2026-01-01T00:00:00Z',
   });
   await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: serviceId, quantity: 1, custom_rate: 150000 });
@@ -120,11 +120,15 @@ afterEach(async () => {
   if (!db) return;
   for (const table of [
     'recurring_service_periods', 'contract_line_service_fixed_config', 'contract_line_service_configuration',
-    'contract_line_services', 'contract_lines', 'client_billing_cycles', 'client_billing_profiles',
+    'contract_line_services', 'contract_lines', 'client_billing_cycles',
   ]) {
     await db(table).where({ tenant }).delete();
   }
-  for (const table of ['client_contracts', 'contracts', 'service_catalog', 'service_types', 'clients', 'default_billing_settings', 'tenants']) {
+  // The assignment references the billing profile, so profiles only empty after it.
+  for (const table of [
+    'client_contracts', 'client_billing_profiles', 'contracts', 'service_catalog',
+    'service_types', 'clients', 'default_billing_settings', 'tenants',
+  ]) {
     await db(table).where({ tenant }).delete();
   }
   await db.destroy();
@@ -134,7 +138,7 @@ const chargesForLine = async (w: World) => {
   const result: any = await db.transaction((trx) =>
     BillingEngine.forTransaction(trx as any, tenant)
       .calculateBilling(w.clientId, w.newTermStart, w.nextPeriodEnd, w.billingCycleId));
-  return (result.charges ?? []).filter((charge: any) => charge.contract_line_id === w.lineId);
+  return (result.charges ?? []).filter((charge: any) => charge.client_contract_line_id === w.lineId);
 };
 
 describe.runIf(enabled)('billing after an auto-renew extension', () => {
@@ -159,6 +163,10 @@ describe.runIf(enabled)('billing after an auto-renew extension', () => {
     expect(w.newTermEnd).toBe('2027-12-31');
     const charges = await chargesForLine(w);
     expect(charges.length).toBeGreaterThan(0);
-    expect(charges[0]).toMatchObject({ contract_line_id: w.lineId });
+    expect(charges[0]).toMatchObject({
+      client_contract_line_id: w.lineId,
+      servicePeriodStart: '2027-01-01',
+      total: 150000,
+    });
   });
 });

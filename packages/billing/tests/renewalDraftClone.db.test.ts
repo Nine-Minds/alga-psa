@@ -106,7 +106,7 @@ async function setup(opts: { withSchedule?: boolean } = {}): Promise<World> {
     tenant, contract_line_id: fixedLineId, contract_id: contractId, contract_line_name: 'Managed Seats',
     description: 'Per seat', invoice_line_description: 'Managed seats', invoice_line_subtitle: 'Monthly',
     billing_frequency: 'monthly', contract_line_type: 'Fixed', is_custom: false, is_active: true,
-    custom_rate: 250000, rate_provenance: 'custom', display_order: 1, billing_timing: 'in_advance',
+    custom_rate: 250000, rate_provenance: 'custom', display_order: 1, billing_timing: 'advance',
     cadence_owner: 'client', enable_proration: true, billing_cycle_alignment: 'start',
     minimum_billable_time: 15, round_up_to_nearest: 15, location_id: locationId,
     created_at: '2026-01-01T00:00:00Z',
@@ -186,12 +186,17 @@ afterEach(async () => {
     'contract_line_bucket_services', 'contract_line_buckets', 'contract_line_prepaid_blocks',
     'contract_line_service_usage_config', 'contract_line_service_hourly_config', 'contract_line_service_hourly_configs',
     'contract_line_service_fixed_config', 'contract_line_service_configuration', 'contract_line_services',
-    'contract_lines', 'client_billing_profiles', 'client_locations',
+    'contract_lines',
   ]) {
     await db(table).where({ tenant }).delete();
   }
   await db('client_contracts').where({ tenant }).update({ created_draft_contract_id: null });
-  for (const table of ['client_contracts', 'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tenants']) {
+  // client_contracts references both the billing profile and (via its lines) the location,
+  // so those two tables only empty once the assignments are gone.
+  for (const table of [
+    'client_contracts', 'client_billing_profiles', 'client_locations',
+    'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tenants',
+  ]) {
     await db(table).where({ tenant }).delete();
   }
   await db.destroy();
@@ -316,7 +321,8 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(draftPool.bucket_id).not.toBe(null);
     const draftPoolMembers = await db('contract_line_bucket_services').where({ tenant, bucket_id: draftPool.bucket_id });
     expect(draftPoolMembers).toHaveLength(1);
-    expect(draftPoolMembers[0]).toMatchObject({ service_id: w.otherServiceId, burn_multiplier: 2 });
+    expect(draftPoolMembers[0]).toMatchObject({ service_id: w.otherServiceId });
+    expect(Number(draftPoolMembers[0].burn_multiplier)).toBe(2);
 
     // Prepaid Block overlay, including the triggers.
     const draftBlockConfigRow = await db('contract_line_prepaid_blocks').where({ tenant, contract_line_id: draftBlockLine.contract_line_id }).first();

@@ -80,7 +80,7 @@ interface World {
 async function setup(opts: {
   /** Days from today the term ends (0 = the last day of the term). */
   endsInDays?: number;
-  renewalMode?: 'auto' | 'manual' | 'none' | null;
+  renewalMode?: 'auto' | 'manual' | 'none';
   useTenantDefaults?: boolean;
   tenantDefaultRenewalMode?: 'auto' | 'manual' | 'none';
   noticePeriodDays?: number;
@@ -130,6 +130,8 @@ async function setup(opts: {
   });
   await db('contracts').insert({
     tenant, contract_id: contractId, contract_name: 'Gold Support', currency_code: 'EUR',
+    // owner_client_id is what the client-cadence materializer regenerates against.
+    owner_client_id: clientId,
     status: 'active', is_active: true, created_at: `${startDate}T00:00:00Z`,
   });
   if (opts.withLiveDraft) {
@@ -142,7 +144,7 @@ async function setup(opts: {
     tenant, client_contract_id: clientContractId, client_id: clientId, contract_id: contractId,
     start_date: startDate, end_date: endDate, is_active: true,
     status: opts.status ?? 'pending',
-    renewal_mode: opts.renewalMode === undefined ? 'auto' : opts.renewalMode,
+    renewal_mode: opts.renewalMode ?? 'auto',
     notice_period_days: noticePeriodDays,
     renewal_term_months: renewalTermMonths,
     use_tenant_renewal_defaults: opts.useTenantDefaults ?? false,
@@ -169,7 +171,7 @@ async function setup(opts: {
     tenant, contract_line_id: fixedLineId, contract_id: contractId, contract_line_name: 'Monthly Fee',
     contract_line_type: 'Fixed', billing_frequency: 'monthly', is_active: true,
     custom_rate: 150000, rate_provenance: 'custom', display_order: 1,
-    billing_timing: 'in_advance', cadence_owner: 'client', billing_cycle_alignment: 'start',
+    billing_timing: 'advance', cadence_owner: 'client', billing_cycle_alignment: 'start',
     created_at: `${startDate}T00:00:00Z`,
   });
   await db('contract_line_services').insert({ tenant, contract_line_id: fixedLineId, service_id: serviceId, quantity: 1, custom_rate: 150000 });
@@ -310,13 +312,15 @@ describe.runIf(enabled)('auto-renew extension', () => {
   });
 
   it('extends a contract that only inherits a tenant default of auto', async () => {
-    const w = await setup({ renewalMode: null, useTenantDefaults: true, tenantDefaultRenewalMode: 'auto' });
+    // The stored mode is manual, but the assignment follows the tenant defaults: auto wins.
+    const w = await setup({ renewalMode: 'manual', useTenantDefaults: true, tenantDefaultRenewalMode: 'auto' });
     await processRenewalQueueHandler({ tenantId: tenant });
     expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
   });
 
   it('does not extend when the tenant default is manual and the contract follows it', async () => {
-    const w = await setup({ renewalMode: null, useTenantDefaults: true, tenantDefaultRenewalMode: 'manual' });
+    // The mirror image: a stored `auto` the assignment has delegated away.
+    const w = await setup({ renewalMode: 'auto', useTenantDefaults: true, tenantDefaultRenewalMode: 'manual' });
     await processRenewalQueueHandler({ tenantId: tenant });
     expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.endDate);
   });
