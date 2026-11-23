@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'fs';
+import path from 'path';
+
+const read = (relative: string) => readFileSync(path.resolve(__dirname, relative), 'utf8');
+
+/**
+ * Every place a recurring billing frequency is authored has to go through the
+ * one rule, or the defect comes back through that door. These assertions pin
+ * the wiring, not the behaviour (behaviour lives in the domain test).
+ */
+describe('client-cadence frequency: every write path is wired', () => {
+  it('the contract wizard reads the client cycle and persists the resolved frequency', () => {
+    const source = read('../src/actions/contractWizardActions.ts');
+    expect(source).toContain("const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')");
+    expect(source).toContain('clientBillingCycle,');
+    expect(source).toContain('billing_frequency: fixedLinePolicy.billingFrequency ?? \'monthly\'');
+    expect(source).toContain('billing_frequency: recurringAuthoringPolicy.billingFrequency ?? \'monthly\'');
+    expect(source).toContain('billing_frequency: arrearsOnlyLinePolicy.billingFrequency ?? \'monthly\'');
+    expect(source).toContain('billing_frequency: usageLinePolicy.billingFrequency ?? \'monthly\'');
+  });
+
+  it('the central line update resolves the frequency against the owning client cycle', () => {
+    const source = read('../src/lib/billing/contractLineUpdate.ts');
+    expect(source).toContain('getOwnerClientBillingCycleForContract');
+    expect(source).toContain('billingFrequency: safeUpdateData.billing_frequency');
+    expect(source).toContain('fallbackBillingFrequency: existingPlan.billing_frequency');
+    // An unchanged value is never written back.
+    expect(source).toContain('delete safeUpdateData.billing_frequency;');
+  });
+
+  it('the line editor can send a frequency, and a frequency change reshapes periods', () => {
+    const source = read('../src/actions/contractLineSaveAction.ts');
+    expect(source).toContain("'billing_timing', 'cadence_owner', 'billing_frequency'");
+    expect(source).toContain('before.billing_frequency !== after.billing_frequency');
+  });
+
+  it('preset and custom-line copies go through the copy rule', () => {
+    const source = read('../src/actions/contractLinePresetActions.ts');
+    expect(source).toContain('resolveCopiedClientCadenceFrequency({');
+    expect(source).toContain('resolution: overrides?.divergent_frequency_resolution');
+    expect(source).toContain('billingFrequency: input.billing_frequency');
+    expect(source).toContain('isClientCadenceFrequencyNotAllowedError');
+  });
+
+  it('the template clone takes the destination client cycle and a per-line resolution', () => {
+    const source = read('../src/repositories/contractLineRepository.ts');
+    expect(source).toContain('resolveCopiedClientCadenceFrequency({');
+    expect(source).toContain('sourceCadenceOwner: templateLine.cadence_owner');
+    expect(source).toContain('resolution: edits.divergent_frequency_resolution ?? options.divergentFrequencyResolution');
+    // The REST from-template path supplies the client cycle itself.
+    expect(source).toContain('clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenant, contractId)');
+  });
+
+  it('both quote-conversion implementations call the one shared decision', () => {
+    for (const source of [
+      read('../src/services/quoteConversionService.ts'),
+      read('../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal.ts'),
+    ]) {
+      expect(source).toContain('resolveConvertedRecurringLineCadence({');
+      expect(source).toContain('quotedBillingFrequency: item.billing_frequency || billingFrequency');
+      expect(source).toContain('cadence_owner: cadenceByContractLine[index].cadence_owner');
+    }
+  });
+
+  it('a client cycle change refreshes only the lines that agreed with the old cycle', () => {
+    const apply = read('../../../shared/billingClients/applyClientCadenceChange.ts');
+    expect(apply).toContain("first('billing_cycle')");
+    expect(apply).toContain('refreshClientCadenceLineFrequencies');
+    const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
+    expect(rule).toContain('canonicalCadenceName(line.billing_frequency) === previous');
+  });
+
+  it('the monthly valuation normalizes by the cadence the engine bills on', () => {
+    const source = read('../../../shared/billingClients/contractMonthlyValue.ts');
+    expect(source).toContain("cln.cadence_owner");
+    expect(source).toContain("owner_client_billing_cycle: 'cl_owner.billing_cycle'");
+    expect(source).toContain('normalizeToMonthlyCents(linePeriodCents(line), effectiveFrequency(line))');
+  });
+
+  it('the bucket-period fallback covers every client billing cycle', () => {
+    const source = read('../../../shared/billingClients/bucketUsageService.ts');
+    for (const cycle of ["case 'weekly':", "case 'bi-weekly':", "case 'semi-annually':"]) {
+      expect(source).toContain(cycle);
+    }
+  });
+
+  it('the REST contract-line API resolves and reports the frequency rule', () => {
+    const service = read('../../../server/src/lib/api/services/ContractLineService.ts');
+    expect(service).toContain('resolveOwnerClientBillingCycle');
+    expect(service).toContain('applyResolvedBillingFrequency');
+    expect(service).toContain('divergentFrequencyResolution');
+    const schema = read('../../../server/src/lib/api/schemas/contractLineSchemas.ts');
+    expect(schema).toContain('divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()');
+  });
+
+  it('the audit lists mismatched lines and never rewrites them', () => {
+    const source = read('../src/actions/contractCadenceFrequencyAudit.ts');
+    expect(source).toContain('listClientCadenceFrequencyMismatches');
+    expect(source).toContain('billedMonthlyCents');
+    expect(source).not.toMatch(/\.update\(/);
+  });
+});
+
+describe('client-cadence frequency: the authoring screens', () => {
+  it('the wizard replaces the frequency select with the cycle and the pointer', () => {
+    const notice = read('../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice.tsx');
+    expect(notice).toContain("Lines follow the client's billing schedule ({{cycle}}).");
+    expect(notice).toContain('To bill on a different frequency');
+    const basics = read('../src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx');
+    expect(basics).toContain('followsClientSchedule ? (\n        <ClientCadenceFrequencyNotice');
+  });
+
+  it('the per-line alternate frequency is hidden under client cadence', () => {
+    const fixed = read('../src/components/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx');
+    expect(fixed).toContain('&& !followsClientSchedule && (\n        <BillingFrequencyOverrideSelect');
+    expect(fixed).toContain('clientPeriodRateLabel');
+    for (const relative of [
+      '../src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx',
+      '../src/components/billing-dashboard/contracts/wizard-steps/UsageBasedServicesStep.tsx',
+    ]) {
+      expect(read(relative)).toContain("(data.cadence_owner ?? 'client') !== 'client'");
+    }
+  });
+
+  it('quick-add and the custom line dialog get the same treatment', () => {
+    const quickAdd = read('../src/components/billing-dashboard/contracts/ContractDialog.tsx');
+    expect(quickAdd).toContain('<ClientCadenceFrequencyNotice');
+    expect(quickAdd).toContain('divergentPresetFrequencyBlocker(presetSelection, selectedClient?.billing_cycle)');
+    const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
+    expect(customLine).toContain('<ClientCadenceFrequencyNotice');
+    expect(customLine).toContain('cadence_owner: cadenceOwner');
+  });
+
+  it('the add-lines dialog asks before its parallel copies', () => {
+    const source = read('../src/components/billing-dashboard/contracts/AddContractLinesDialog.tsx');
+    expect(source).toContain('divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle)');
+    expect(source).toContain('<DivergentPresetFrequencyChoice');
+  });
+
+  it('the template wizard says when its frequency applies', () => {
+    const source = read('../src/components/billing-dashboard/contracts/template-wizard/steps/TemplateContractBasicsStep.tsx');
+    expect(source).toContain("Applies when lines bill on the contract's own cadence.");
+    expect(source).toContain("follow that client's billing cycle");
+  });
+
+  it('the preview names the client cycle under client cadence', () => {
+    const source = read('../src/components/billing-dashboard/contracts/recurringAuthoringPreview.ts');
+    expect(source).toContain('clientBillingCycle');
+    expect(source).toContain('recurringPreview.cadenceOwner.client.summaryWithCycle');
+  });
+
+  it('the line list shows the billed cycle, flags a mismatch and offers the resolution', () => {
+    const source = read('../src/components/billing-dashboard/contracts/ContractLines.tsx');
+    expect(source).toContain('contract-line-frequency-mismatch-');
+    expect(source).toContain('<ContractLineFrequencyResolution');
+    const resolution = read('../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution.tsx');
+    expect(resolution).toContain('Billed once per {{cycle}} client billing period.');
+    expect(resolution).toContain('Confirm the rate is per {{cycle}} client billing period');
+  });
+
+  it('changing a client billing cycle states the non-scaling per-period effect', () => {
+    const source = read('../../clients/src/components/clients/ClientBillingSchedule.tsx');
+    expect(source).toContain('clientBillingSchedule.impact.perPeriodRates');
+    expect(source).toContain('Their rate does not scale');
+    const preview = read('../../../shared/billingClients/clientCadenceScheduleRegeneration.ts');
+    expect(preview).toContain('clientCadenceLineCount');
+  });
+});

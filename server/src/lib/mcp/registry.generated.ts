@@ -64537,7 +64537,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts/{contractId}/contract-lines",
     "displayName": "Attach contract line",
     "summary": "Attach contract line",
-    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate.",
+    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -64564,6 +64564,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "custom_rate": {
           "type": "number"
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [

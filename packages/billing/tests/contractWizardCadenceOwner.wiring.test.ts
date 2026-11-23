@@ -67,7 +67,11 @@ describe('contract wizard cadence_owner wiring', () => {
     expect(fixedFeeStepSource).toContain("import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';");
     expect(fixedFeeStepSource).toContain('Recurring Preview Before Save');
     expect(fixedFeeStepSource).toContain('billingFrequency: effectiveFrequency');
-    expect(fixedFeeStepSource).toContain('const effectiveFrequency = line.billing_frequency ?? contract.billing_frequency');
+    // Under client cadence the engine bills one CLIENT period at a time and
+    // never reads the line's frequency, so the preview follows the client's
+    // cycle there and the line's own frequency only under contract cadence.
+    expect(fixedFeeStepSource).toContain('? (contract.client_billing_cycle ?? contract.billing_frequency)');
+    expect(fixedFeeStepSource).toContain(': (line.billing_frequency ?? contract.billing_frequency);');
     expect(fixedFeeStepSource).toContain('recurringPreview.materializedPeriodsHeading');
     expect(fixedFeeStepSource).toContain('recurringPreview.materializedPeriods.map');
   });

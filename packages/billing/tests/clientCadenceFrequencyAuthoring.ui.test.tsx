@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+//
+// No screen offers a frequency the engine will ignore. Under the client's
+// billing schedule the engine bills one CLIENT period at a time and never
+// reads `contract_lines.billing_frequency`, so the authoring surfaces state
+// the cycle, label the rate per client period, and point at the control that
+// DOES let you bill on another frequency.
+
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => {
+      const template = typeof options?.defaultValue === 'string' ? options.defaultValue : key;
+      return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+        String(options?.[name] ?? `{{${name}}}`));
+    },
+  }),
+}));
+
+vi.mock('@alga-psa/ui/components/Label', () => ({
+  Label: ({ children, ...rest }: any) => <label {...rest}>{children}</label>,
+}));
+
+vi.mock('@alga-psa/ui/components/RadioGroup', () => ({
+  RadioGroup: ({ id, options, value, onChange }: any) => (
+    <div data-testid={id}>
+      {options.map((option: any) => (
+        <button key={option.value} type="button" onClick={() => onChange(option.value)}>
+          {option.value === value ? `* ${option.label}` : option.label}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+
+import { ClientCadenceFrequencyNotice } from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
+import { ContractLineFrequencyResolution } from '../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution';
+
+describe('ClientCadenceFrequencyNotice', () => {
+  it('names the client cycle instead of offering a frequency', () => {
+    render(<ClientCadenceFrequencyNotice clientBillingCycle="quarterly" />);
+    expect(screen.getByText("Lines follow the client's billing schedule (quarterly).")).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('points at the control that bills on a different frequency', () => {
+    render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" />);
+    expect(
+      screen.getByText('To bill on a different frequency, choose "Invoice on contract anniversary" below.'),
+    ).toBeTruthy();
+  });
+
+  it('still reads sensibly before the client is known', () => {
+    render(<ClientCadenceFrequencyNotice clientBillingCycle={null} />);
+    expect(
+      screen.getByText("Lines follow the client's billing schedule (the client's billing schedule)."),
+    ).toBeTruthy();
+  });
+});
+
+describe('ContractLineFrequencyResolution', () => {
+  const baseProps = {
+    lineId: 'line-1',
+    cadenceOwner: 'client' as const,
+    clientBillingCycle: 'monthly',
+    onChange: vi.fn(),
+  };
+
+  it('renders nothing for a contract-cadence line (its frequency is honoured)', () => {
+    const { container } = render(
+      <ContractLineFrequencyResolution
+        {...baseProps}
+        cadenceOwner="contract"
+        storedBillingFrequency="quarterly"
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('states the per-period billing and offers no choice when the line already agrees', () => {
+    render(<ContractLineFrequencyResolution {...baseProps} storedBillingFrequency="monthly" />);
+    expect(screen.getByText('Billed once per monthly client billing period.')).toBeTruthy();
+    expect(screen.queryByTestId('contract-line-frequency-resolution-radio-line-1')).toBeNull();
+  });
+
+  it('offers both choices for a flagged line', () => {
+    render(<ContractLineFrequencyResolution {...baseProps} storedBillingFrequency="quarterly" />);
+    expect(screen.getByText('Bill quarterly on the contract’s own schedule')).toBeTruthy();
+    expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+  });
+
+  it('bills on the contract cadence at the authored frequency when asked', () => {
+    const onChange = vi.fn();
+    render(
+      <ContractLineFrequencyResolution {...baseProps} onChange={onChange} storedBillingFrequency="quarterly" />,
+    );
+    fireEvent.click(screen.getByText('Bill quarterly on the contract’s own schedule'));
+    expect(onChange).toHaveBeenCalledWith({ cadence_owner: 'contract', billing_frequency: 'quarterly' });
+  });
+
+  it('stores the client cycle when the rate is confirmed per client period', () => {
+    const onChange = vi.fn();
+    render(
+      <ContractLineFrequencyResolution {...baseProps} onChange={onChange} storedBillingFrequency="quarterly" />,
+    );
+    fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
+    expect(onChange).toHaveBeenCalledWith({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+
+  it('offers only the confirm option when contract cadence cannot schedule the frequency', () => {
+    render(<ContractLineFrequencyResolution {...baseProps} storedBillingFrequency="weekly" />);
+    expect(screen.queryByText(/on the contract’s own schedule/)).toBeNull();
+    expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+  });
+
+  it('is resolved once the draft states the client cycle', () => {
+    render(
+      <ContractLineFrequencyResolution
+        {...baseProps}
+        storedBillingFrequency="quarterly"
+        draftBillingFrequency="monthly"
+      />,
+    );
+    expect(screen.queryByTestId('contract-line-frequency-resolution-radio-line-1')).toBeNull();
+  });
+});
