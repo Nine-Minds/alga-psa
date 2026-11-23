@@ -1,6 +1,7 @@
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import { normalizeClientContract } from '@shared/billingClients/clientContracts';
+import { computeRenewalTermEndDate, normalizeClientContract } from '@shared/billingClients/clientContracts';
+import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import {
   buildRenewalTicketIdempotencyKey,
   createRenewalTicket,
@@ -56,6 +57,237 @@ const resolveUseTenantRenewalDefaults = (value: unknown): boolean => (
 );
 function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant: string) {
   return tenantDb(conn, tenant).table(table);
+}
+
+/**
+ * How many days before a term ends the auto-renew extension may fire. The extension must
+ * land while the assignment is still live: the day after `end_date` every status reader
+ * derives `expired` and the 01:30 forfeiture pass takes any Prepaid Block that still has
+ * minutes. The lead tolerates a short outage of the 05:00 run; it is clamped to the
+ * decision due date below, so the notice period has always fully elapsed first (with a
+ * notice period of 0 the window is the last day of the term only).
+ */
+const AUTO_RENEWAL_EXTENSION_LEAD_DAYS = 3;
+
+export type AutoRenewalExtensionOutcome =
+  | {
+      clientContractId: string;
+      action: 'extended';
+      previousEndDate: string;
+      newEndDate: string;
+      termMonths: number | null;
+      status: RenewalWorkItemStatus;
+      renewalIssuances: number;
+    }
+  | { clientContractId: string; action: 'skipped'; reason: string }
+  | { clientContractId: string; action: 'failed'; reason: string };
+
+/**
+ * Auto-renew that renews (plan §3). A fixed-term assignment whose effective renewal mode is
+ * `auto` — including one that only inherits the tenant default — extends itself in place on
+ * the last days of its term unless a non-renewing decision was recorded: `end_date` moves on
+ * by `renewal_term_months` (falling back to the expiring term's own length), the queue fields
+ * follow, the Prepaid Block renewal trigger fires for the new term and the recurring service
+ * periods of the new term are materialized.
+ *
+ * Extending the assignment in place (rather than activating a successor) keeps
+ * `client_contract_id` and the line ids, so billing history, invoice attribution and Prepaid
+ * Block ownership are continuous, and the `end_date` that every report and the engine read
+ * moves with it.
+ *
+ * NO LOOKBACK: an assignment whose `end_date` already passed is never extended here — it is
+ * on the read-only lapsed list and reviving it is the operator's decision, per client.
+ * Idempotent by structure: after an extension the row's end date is months outside the window.
+ */
+export async function runAutoRenewalExtensionPass(
+  knex: Knex,
+  tenantId: string,
+  businessDate: string,
+): Promise<AutoRenewalExtensionOutcome[]> {
+  const windowEnd = toDateOnly(addDays(new Date(`${businessDate}T00:00:00.000Z`), AUTO_RENEWAL_EXTENSION_LEAD_DAYS));
+  const db = tenantDb(knex, tenantId);
+  const candidateQuery = db.table('client_contracts as cc');
+  db.tenantJoin(candidateQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
+  db.tenantJoin(candidateQuery, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
+  candidateQuery
+    .where({ 'cc.is_active': true, 'c.status': 'active' })
+    .whereNotNull('cc.end_date')
+    .andWhere('cc.end_date', '>=', businessDate)
+    .andWhere('cc.end_date', '<=', windowEnd)
+    .select([
+      'cc.*',
+      'c.status as contract_status',
+      'dbs.default_renewal_mode as tenant_default_renewal_mode',
+      'dbs.default_notice_period_days as tenant_default_notice_period_days',
+    ]);
+
+  const rows = await candidateQuery;
+  const outcomes: AutoRenewalExtensionOutcome[] = [];
+
+  for (const row of rows) {
+    const clientContractId = (row as any).client_contract_id as string;
+    const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
+    const endDate = normalizeOptionalDateOnly(normalized.end_date);
+    const startDate = normalizeOptionalDateOnly(normalized.start_date);
+    if (!endDate || !startDate) {
+      outcomes.push({ clientContractId, action: 'skipped', reason: 'no_term_dates' });
+      continue;
+    }
+    if (normalized.effective_renewal_mode !== 'auto') {
+      outcomes.push({ clientContractId, action: 'skipped', reason: 'not_auto' });
+      continue;
+    }
+
+    const status = (row as any).status;
+    if (status === 'non_renewing' || status === 'completed') {
+      // "Mark non-renewing" always wins, right up to the moment the extension would fire.
+      outcomes.push({ clientContractId, action: 'skipped', reason: `status_${status}` });
+      continue;
+    }
+
+    // The window never opens before the notice period has elapsed.
+    const decisionDueDate = normalizeOptionalDateOnly(normalized.decision_due_date);
+    const leadStart = toDateOnly(addDays(new Date(`${endDate}T00:00:00.000Z`), -AUTO_RENEWAL_EXTENSION_LEAD_DAYS));
+    const windowStart = decisionDueDate && decisionDueDate > leadStart ? decisionDueDate : leadStart;
+    if (businessDate < windowStart || businessDate > endDate) {
+      outcomes.push({ clientContractId, action: 'skipped', reason: 'outside_window' });
+      continue;
+    }
+
+    const term = computeRenewalTermEndDate({
+      currentStartDate: startDate,
+      currentEndDate: endDate,
+      renewalTermMonths: (normalized.renewal_term_months as number | undefined) ?? null,
+    });
+    if (!term) {
+      outcomes.push({ clientContractId, action: 'skipped', reason: 'term_not_computable' });
+      continue;
+    }
+
+    const effectiveNoticeDays =
+      typeof normalized.effective_notice_period_days === 'number' ? normalized.effective_notice_period_days : 0;
+    const newDecisionDueDate = toDateOnly(
+      addDays(new Date(`${term.endDate}T00:00:00.000Z`), -effectiveNoticeDays),
+    );
+
+    try {
+      const renewalIssuances = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const locked = await tenantScopedTable(trx, 'client_contracts', tenantId)
+          .where({ client_contract_id: clientContractId })
+          .forUpdate()
+          .first('client_contract_id', 'end_date', 'status', 'created_draft_contract_id');
+        // Re-check under the lock: a concurrent run (or an operator) may have moved the
+        // term or recorded a decision since the scan.
+        if (!locked || normalizeOptionalDateOnly(toPrepaidBlockDateOnly(locked.end_date)) !== endDate) {
+          return -1;
+        }
+        if (locked.status === 'non_renewing' || locked.status === 'completed') {
+          return -1;
+        }
+
+        const nextStatus = await resolveStatusAcrossExtension(trx, tenantId, locked);
+        const nowIso = new Date().toISOString();
+        await tenantScopedTable(trx, 'client_contracts', tenantId)
+          .where({ client_contract_id: clientContractId })
+          .update({
+            end_date: term.endDate,
+            decision_due_date: newDecisionDueDate,
+            renewal_cycle_end: term.endDate,
+            renewal_cycle_key: `fixed-term:${term.endDate}`,
+            status: nextStatus,
+            ...(nextStatus === 'pending' ? { snoozed_until: null } : {}),
+            // System action, recorded in the work item's own audit fields.
+            last_action: 'system_auto_renewal_extension',
+            last_action_by: null,
+            last_action_at: nowIso,
+            last_action_note:
+              `Auto-renewed: term extended from ${endDate} to ${term.endDate}` +
+              (term.termMonths ? ` (${term.termMonths} months)` : ''),
+            created_ticket_id: null,
+            automation_error: null,
+            updated_at: nowIso,
+          });
+
+        // The contract renewed: block lines with trigger_on_renewal owe a block for the new
+        // term, due on its first day. Idempotent per (line, assignment, cycle start).
+        const issuances = await scheduleRenewalIssuancesForRolledCycle(trx, tenantId, {
+          clientContractId,
+          clientId: (row as any).client_id,
+          contractId: (row as any).contract_id,
+          endDate: term.endDate,
+          newCycleStart: term.startDate,
+        });
+
+        // The new term has to have service periods to bill.
+        await syncRecurringServicePeriodsForContract(trx, {
+          tenant: tenantId,
+          contractId: (row as any).contract_id,
+          sourceRunPrefix: 'auto_renewal_extension',
+        });
+
+        return issuances.filter((outcome) => outcome.action === 'scheduled').length;
+      });
+
+      if (renewalIssuances < 0) {
+        outcomes.push({ clientContractId, action: 'skipped', reason: 'changed_before_extension' });
+        continue;
+      }
+
+      outcomes.push({
+        clientContractId,
+        action: 'extended',
+        previousEndDate: endDate,
+        newEndDate: term.endDate,
+        termMonths: term.termMonths,
+        status: isKnownRenewalStatus(status) ? status : 'pending',
+        renewalIssuances,
+      });
+      logger.info('Auto-renew extended a fixed-term assignment', {
+        tenantId,
+        clientContractId,
+        previousEndDate: endDate,
+        newEndDate: term.endDate,
+        termMonths: term.termMonths,
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.error('Auto-renew extension failed; retried on the next run', {
+        tenantId,
+        clientContractId,
+        error: reason,
+      });
+      outcomes.push({ clientContractId, action: 'failed', reason });
+    }
+  }
+
+  return outcomes;
+}
+
+/**
+ * The work item's status for the new term (plan §3f). `renewing` with the negotiated draft
+ * still in hand stays `renewing` (its link is kept; activating it completes the item and
+ * truncates this extended term). `renewing` with no live draft falls back to `pending`: a
+ * flag left over from the previous term would show the next renewal as already in hand.
+ * `snoozed` wakes to `pending` — a snooze defers queue work, it is not a renewal decision.
+ */
+async function resolveStatusAcrossExtension(
+  trx: Knex.Transaction,
+  tenant: string,
+  row: { status?: unknown; created_draft_contract_id?: unknown },
+): Promise<RenewalWorkItemStatus> {
+  const status = row.status;
+  if (status === 'renewing') {
+    const draftContractId = normalizeOptionalUuid(row.created_draft_contract_id);
+    if (draftContractId) {
+      const liveDraft = await tenantScopedTable(trx, 'contracts', tenant)
+        .where({ contract_id: draftContractId, status: 'draft' })
+        .first('contract_id');
+      if (liveDraft) return 'renewing';
+    }
+    return 'pending';
+  }
+  if (status === 'pending') return 'pending';
+  return 'pending';
 }
 
 export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobData): Promise<void> {
@@ -171,6 +403,13 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
     );
   }
 
+  // Auto-renew first, in the tenant business date: the extension has to land while the
+  // assignment is still live, and the maintenance loop below then sees the new term.
+  const extensionBusinessDate = await resolvePrepaidBlockBusinessDate(knex, tenantId);
+  const extensionOutcomes = await runAutoRenewalExtensionPass(knex, tenantId, extensionBusinessDate);
+  const extendedCount = extensionOutcomes.filter((outcome) => outcome.action === 'extended').length;
+  const extensionFailureCount = extensionOutcomes.filter((outcome) => outcome.action === 'failed').length;
+
   const today = toDateOnly(new Date());
   const horizonDate = toDateOnly(addDays(new Date(), horizonDays));
   const defaultSelections: string[] = [
@@ -220,7 +459,7 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
   // block due on that cycle start. Idempotent per (line, assignment, cycle start); lines whose
   // block config post-dates the cycle are skipped (no back-fill at deploy). A failure is logged and
   // retried on the next run; it never blocks the queue processing.
-  const prepaidBlockBusinessDate = await resolvePrepaidBlockBusinessDate(knex, tenantId);
+  const prepaidBlockBusinessDate = extensionBusinessDate;
   for (const row of candidateRows) {
     const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
     const cycleStart = normalizeOptionalDateOnly(normalized.renewal_cycle_start);
@@ -444,6 +683,8 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
   logger.info('Renewal queue processing completed', {
     tenantId,
     horizonDays,
+    autoRenewalExtendedCount: extendedCount,
+    autoRenewalExtensionFailureCount: extensionFailureCount,
     scannedRows: candidateRows.length,
     eligibleRows,
     upsertedCount,

@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   normalizeClientContract: vi.fn(),
   createTicketWithSideEffects: vi.fn(),
   withTransaction: vi.fn(),
+  scheduleRenewalIssuances: vi.fn(async () => []),
+  syncRecurringServicePeriods: vi.fn(async () => undefined),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -33,12 +35,19 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 vi.mock('@alga-psa/billing/services/prepaidBlockRenewalService', () => ({
-  scheduleRenewalIssuancesForRolledCycle: vi.fn(async () => []),
+  scheduleRenewalIssuancesForRolledCycle: mocks.scheduleRenewalIssuances,
 }));
 
-vi.mock('@shared/billingClients/clientContracts', () => ({
-  normalizeClientContract: mocks.normalizeClientContract,
+vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
+  syncRecurringServicePeriodsForContract: mocks.syncRecurringServicePeriods,
 }));
+
+// Only normalization is faked; the renewal-term date math is the real shared helper, so the
+// extension pass is tested against the same rule the renewal draft uses.
+vi.mock('@shared/billingClients/clientContracts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@shared/billingClients/clientContracts')>();
+  return { ...actual, normalizeClientContract: mocks.normalizeClientContract };
+});
 
 vi.mock('@shared/services/tickets/createTicketWithSideEffects', () => ({
   createTicketWithSideEffects: mocks.createTicketWithSideEffects,
@@ -66,6 +75,10 @@ interface FakeKnexConfig {
   missingColumns?: Array<[string, string]>;
   candidateRows?: Record<string, unknown>[];
   existingTicket?: { ticket_id: string } | undefined;
+  /** Row the auto-renew extension re-reads under its lock (defaults to the candidate row). */
+  lockedAssignment?: Record<string, unknown> | null;
+  /** A linked renewal draft contract still in draft status, when one exists. */
+  liveDraftContract?: { contract_id: string } | undefined;
 }
 
 function buildFakeKnex(config: FakeKnexConfig) {
@@ -86,6 +99,9 @@ function buildFakeKnex(config: FakeKnexConfig) {
         return builder;
       },
       whereRaw: () => builder,
+      whereNotNull: () => builder,
+      andWhere: () => builder,
+      forUpdate: () => builder,
       orderBy: () => builder,
       select: async () => {
         if (table === 'client_contracts as cc') return config.candidateRows ?? [];
@@ -93,6 +109,12 @@ function buildFakeKnex(config: FakeKnexConfig) {
       },
       first: async () => {
         if (table === 'tickets') return config.existingTicket;
+        if (table === 'client_contracts') {
+          return config.lockedAssignment === undefined
+            ? (config.candidateRows ?? [])[0]
+            : config.lockedAssignment ?? undefined;
+        }
+        if (table === 'contracts') return config.liveDraftContract;
         throw new Error(`Unexpected first on ${table}`);
       },
       update: async (payload: Record<string, unknown>) => {
@@ -148,7 +170,7 @@ describe('processRenewalQueueHandler', () => {
     // By default normalization is a passthrough of the raw row.
     mocks.normalizeClientContract.mockImplementation((row: Record<string, unknown>) => ({ ...row }));
     // withTransaction owns the frame (so after-commit events flush); here it just runs the callback.
-    mocks.withTransaction.mockImplementation(async (_knex: unknown, fn: (trx: unknown) => Promise<unknown>) => fn({}));
+    mocks.withTransaction.mockImplementation(async (knex: unknown, fn: (trx: unknown) => Promise<unknown>) => fn(knex));
     mocks.createTicketWithSideEffects.mockResolvedValue({ ticketId: NEW_TICKET_ID, ticketNumber: 'T-1' });
   });
 
@@ -357,5 +379,168 @@ describe('processRenewalQueueHandler', () => {
       'Renewal queue processing completed',
       expect.objectContaining({ createdTicketCount: 0 }),
     );
+  });
+
+  describe('auto-renew extension pass', () => {
+    const pastDateOnly = (days: number) => futureDateOnly(-days);
+
+    /**
+     * A fixed-term assignment on its last day, effective mode auto. normalizeClientContract is
+     * mocked as a passthrough here, so the row carries the effective fields the pass reads.
+     */
+    const buildAutoRenewRow = (overrides: Record<string, unknown> = {}) => buildCandidateRow({
+      contract_id: 'b7e7a1f2-0000-4000-8000-0000000000f1',
+      start_date: '2026-01-01',
+      end_date: todayDateOnly(),
+      decision_due_date: pastDateOnly(30),
+      effective_renewal_mode: 'auto',
+      effective_notice_period_days: 30,
+      renewal_term_months: 12,
+      ...overrides,
+    });
+
+    const extensionUpdate = (updates: { table: string; payload: Record<string, unknown> }[]) =>
+      updates.find((update) => update.payload.last_action === 'system_auto_renewal_extension');
+
+    it('extends a fixed-term auto-renew assignment on the last day of its term, as a system action', async () => {
+      const row = buildAutoRenewRow();
+      const { knex, updates } = buildFakeKnex({ candidateRows: [row] });
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+
+      await processRenewalQueueHandler({ tenantId: TENANT });
+
+      const extension = extensionUpdate(updates);
+      const expectedEnd = (() => {
+        const start = new Date(`${todayDateOnly()}T00:00:00.000Z`);
+        start.setUTCDate(start.getUTCDate() + 1);
+        const end = new Date(Date.UTC(start.getUTCFullYear() + 1, start.getUTCMonth(), start.getUTCDate()));
+        end.setUTCDate(end.getUTCDate() - 1);
+        return end.toISOString().slice(0, 10);
+      })();
+      expect(extension).toBeDefined();
+      expect(extension!.payload).toMatchObject({
+        end_date: expectedEnd,
+        renewal_cycle_end: expectedEnd,
+        renewal_cycle_key: `fixed-term:${expectedEnd}`,
+        status: 'pending',
+        last_action: 'system_auto_renewal_extension',
+        last_action_by: null,
+        created_ticket_id: null,
+        automation_error: null,
+      });
+      // The contract renewed: block lines with trigger_on_renewal owe a block for the new term,
+      // and the new term needs service periods to bill.
+      expect(mocks.scheduleRenewalIssuances).toHaveBeenCalledWith(
+        expect.anything(),
+        TENANT,
+        expect.objectContaining({ endDate: expectedEnd }),
+      );
+      expect(mocks.syncRecurringServicePeriods).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sourceRunPrefix: 'auto_renewal_extension' }),
+      );
+      expect(mocks.loggerInfo).toHaveBeenCalledWith(
+        'Renewal queue processing completed',
+        expect.objectContaining({ autoRenewalExtendedCount: 1 }),
+      );
+    });
+
+    it('never extends an assignment whose term already ended (no lookback, no back-billing)', async () => {
+      const row = buildAutoRenewRow({ end_date: pastDateOnly(1) });
+      const { knex, updates } = buildFakeKnex({ candidateRows: [row] });
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+
+      await processRenewalQueueHandler({ tenantId: TENANT });
+
+      expect(extensionUpdate(updates)).toBeUndefined();
+      expect(mocks.scheduleRenewalIssuances).not.toHaveBeenCalled();
+    });
+
+    it('is a no-op on a second run: the extended term is months outside the window', async () => {
+      const row = buildAutoRenewRow({ end_date: futureDateOnly(300) });
+      const { knex, updates } = buildFakeKnex({ candidateRows: [row] });
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+
+      await processRenewalQueueHandler({ tenantId: TENANT });
+
+      expect(extensionUpdate(updates)).toBeUndefined();
+    });
+
+    it('does not extend before the notice period has elapsed, and does within the 3-day lead', async () => {
+      const early = buildAutoRenewRow({
+        end_date: futureDateOnly(2),
+        decision_due_date: futureDateOnly(1),
+      });
+      const earlyRun = buildFakeKnex({ candidateRows: [early] });
+      mocks.createTenantKnex.mockResolvedValue({ knex: earlyRun.knex });
+      await processRenewalQueueHandler({ tenantId: TENANT });
+      expect(extensionUpdate(earlyRun.updates)).toBeUndefined();
+
+      const due = buildAutoRenewRow({
+        end_date: futureDateOnly(2),
+        decision_due_date: pastDateOnly(1),
+      });
+      const dueRun = buildFakeKnex({ candidateRows: [due] });
+      mocks.createTenantKnex.mockResolvedValue({ knex: dueRun.knex });
+      await processRenewalQueueHandler({ tenantId: TENANT });
+      expect(extensionUpdate(dueRun.updates)).toBeDefined();
+    });
+
+    it('respects "mark non-renewing" and never extends manual or none modes', async () => {
+      for (const overrides of [
+        { status: 'non_renewing' },
+        { effective_renewal_mode: 'manual' },
+        { effective_renewal_mode: 'none' },
+      ]) {
+        const row = buildAutoRenewRow(overrides);
+        const { knex, updates } = buildFakeKnex({ candidateRows: [row] });
+        mocks.createTenantKnex.mockResolvedValue({ knex });
+        await processRenewalQueueHandler({ tenantId: TENANT });
+        expect(extensionUpdate(updates)).toBeUndefined();
+      }
+    });
+
+    it('wakes a snoozed item to pending (a snooze is not a renewal decision)', async () => {
+      const row = buildAutoRenewRow({ status: 'snoozed', snoozed_until: futureDateOnly(10) });
+      const { knex, updates } = buildFakeKnex({ candidateRows: [row] });
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+
+      await processRenewalQueueHandler({ tenantId: TENANT });
+
+      expect(extensionUpdate(updates)!.payload).toMatchObject({ status: 'pending', snoozed_until: null });
+    });
+
+    it('keeps renewing (and the draft link) when a live renewal draft exists, resets to pending when none does', async () => {
+      const draftId = 'b7e7a1f2-0000-4000-8000-0000000000d1';
+      const withDraft = buildAutoRenewRow({ status: 'renewing', created_draft_contract_id: draftId });
+      const withDraftRun = buildFakeKnex({
+        candidateRows: [withDraft],
+        liveDraftContract: { contract_id: draftId },
+      });
+      mocks.createTenantKnex.mockResolvedValue({ knex: withDraftRun.knex });
+      await processRenewalQueueHandler({ tenantId: TENANT });
+      const keptPayload = extensionUpdate(withDraftRun.updates)!.payload;
+      expect(keptPayload).toMatchObject({ status: 'renewing' });
+      expect(keptPayload).not.toHaveProperty('created_draft_contract_id');
+
+      const withoutDraft = buildAutoRenewRow({ status: 'renewing', created_draft_contract_id: null });
+      const withoutDraftRun = buildFakeKnex({ candidateRows: [withoutDraft] });
+      mocks.createTenantKnex.mockResolvedValue({ knex: withoutDraftRun.knex });
+      await processRenewalQueueHandler({ tenantId: TENANT });
+      expect(extensionUpdate(withoutDraftRun.updates)!.payload).toMatchObject({ status: 'pending' });
+    });
+
+    it('skips the extension when the term moved between the scan and the lock', async () => {
+      const row = buildAutoRenewRow();
+      const { knex, updates } = buildFakeKnex({
+        candidateRows: [row],
+        lockedAssignment: { ...row, end_date: futureDateOnly(400) },
+      });
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+
+      await processRenewalQueueHandler({ tenantId: TENANT });
+
+      expect(extensionUpdate(updates)).toBeUndefined();
+    });
   });
 });
