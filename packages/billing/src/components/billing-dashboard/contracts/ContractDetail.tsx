@@ -351,8 +351,11 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // With no line on the contract's own schedule, the engine derives every line's
   // service periods from the client's billing cycle and never reads this
   // frequency — so the header states the cycle instead of offering a choice.
+  // Only once the summary has loaded: an unresolved summary is not "no lines on
+  // the contract's own schedule", and saving the card on that assumption would
+  // rewrite the stored frequency of a contract that has them.
   const headerFrequencyFollowsClient =
-    contractClientBillingCycle !== null && (summary?.contractCadenceLineCount ?? 0) === 0;
+    contractClientBillingCycle !== null && summary !== null && summary.contractCadenceLineCount === 0;
   const isSystemManagedDefault = contract?.is_system_managed_default === true;
   const primaryAssignmentUsesTenantRenewalDefaults =
     primaryAssignment?.use_tenant_renewal_defaults !== false;

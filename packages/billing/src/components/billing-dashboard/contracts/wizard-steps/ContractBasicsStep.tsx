@@ -410,9 +410,24 @@ export function ContractBasicsStep({
           name="contract-basics-cadence-owner"
           options={cadenceOwnerOptions}
           value={data.cadence_owner ?? 'client'}
-          onChange={(value) =>
-            updateData({ cadence_owner: value as ContractWizardData['cadence_owner'] })
-          }
+          onChange={(value) => {
+            const cadenceOwner = value as ContractWizardData['cadence_owner'];
+            // Under the client's schedule the alternate-frequency selects are
+            // hidden; an already-authored value would still submit and trip the
+            // server refusal from a control the user can no longer see.
+            if (cadenceOwner !== 'client') {
+              updateData({ cadence_owner: cadenceOwner });
+              return;
+            }
+            updateData({
+              cadence_owner: cadenceOwner,
+              hourly_billing_frequency: undefined,
+              usage_billing_frequency: undefined,
+              fixed_lines: (data.fixed_lines ?? []).map((line) =>
+                line.billing_frequency === undefined ? line : { ...line, billing_frequency: undefined },
+              ),
+            });
+          }}
         />
       </div>
 
