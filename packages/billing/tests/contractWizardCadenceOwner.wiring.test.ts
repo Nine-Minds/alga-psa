@@ -62,7 +62,7 @@ describe('contract wizard cadence_owner wiring', () => {
     );
     expect(contractBasicsSource).toContain('Recurring Cadence Default');
     expect(contractBasicsSource).toContain(
-      "updateData({ cadence_owner: value as ContractWizardData['cadence_owner'] })"
+      "const cadenceOwner = value as ContractWizardData['cadence_owner'];"
     );
     expect(fixedFeeStepSource).toContain("import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';");
     expect(fixedFeeStepSource).toContain('Recurring Preview Before Save');

@@ -151,7 +151,7 @@ describe('client-cadence frequency: the authoring screens', () => {
     const detail = read('../src/components/billing-dashboard/contracts/ContractDetail.tsx');
     // The select only survives where a line bills on the contract's own schedule.
     expect(detail).toContain(
-      "contractClientBillingCycle !== null && (summary?.contractCadenceLineCount ?? 0) === 0",
+      "contractClientBillingCycle !== null && summary !== null && summary.contractCadenceLineCount === 0",
     );
     expect(detail).toContain('headerFrequencyFollowsClient ? (\n                          <ClientCadenceFrequencyNotice');
     expect(detail).toContain('pointerTarget="contract-lines-tab"');
