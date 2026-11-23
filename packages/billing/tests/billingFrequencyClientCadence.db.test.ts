@@ -13,7 +13,11 @@ import { BillingEngine } from '../src/lib/billing/billingEngine';
  * Guarded DB test (real schema) for the client-cadence billing-frequency rule
  * (contract billing frequency ignored when invoicing on the client schedule).
  * Enable with BILLING_FREQUENCY_CADENCE_DB_TESTS=1. Connection defaults match
- * the local dev stack; override with BILLING_FREQUENCY_CADENCE_DB_*.
+ * the local dev stack; override with BILLING_FREQUENCY_CADENCE_DB_*. CI runs it
+ * in the workspace-DB lane, which sets that prefix to the migrated application
+ * database (scripts/run-workspace-db-tests.mjs) — the evidence gate there
+ * requires every `.db.test.ts` file under packages to collect its tests, so the
+ * gate prefix has to be one the runner knows.
  *
  * What it documents, on the reproduction fixture the card asks for (a quarterly
  * and an annual fixed line on a MONTHLY client, cadence_owner='client'):
