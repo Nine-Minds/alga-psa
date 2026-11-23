@@ -5,6 +5,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   useBillingFrequencyOptions,
@@ -12,6 +13,13 @@ import {
   useFormatContractLineType,
 } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
+import type { DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
+import {
+  ClientCadenceFrequencyNotice,
+  useClientCadencePeriodRateLabel,
+  useFormatClientBillingCycle,
+} from '../ClientCadenceFrequencyNotice';
+import { templateLineClientCadenceIntent } from './templateLineFrequency';
 import { useTemplateMoney } from '../useTemplateMoney';
 import { TemplateAmountInput } from '../TemplateAmountInput';
 import {
@@ -94,6 +102,8 @@ function TemplateLinesBody({
   const formatLineType = useFormatContractLineType();
   const formatTiming = useFormatTemplateLineTiming();
   const templateMoney = useTemplateMoney(view.template_currency);
+  const contractMoney = useTemplateMoney(view.currency_code);
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(view.client_billing_cycle);
 
   // Pre-fill required, unset member rates from the contract-currency catalog once
   // per (template, currency). They are real edits, so the server writes exactly
@@ -252,6 +262,13 @@ function TemplateLinesBody({
           (ref) => (ref.kind === 'line_base_rate' && line.line_type === 'Fixed') || ref.kind === 'line_overtime_rate',
         );
         const poolFields = lineFields.filter((ref) => ref.kind === 'bucket_overage_rate');
+        // A template line that bills on the client's schedule is charged once
+        // per CLIENT period whatever its own frequency says, so this step names
+        // the cycle instead of offering a frequency the engine ignores — and
+        // asks, before anything is written, when the two differ.
+        const followsClientSchedule = (line.cadence_owner ?? 'client') === 'client';
+        const cadenceIntent = templateLineClientCadenceIntent(line, view.client_billing_cycle, edit);
+        const rateInContractCurrency = lineRate == null ? null : contractMoney(lineRate);
         return (
           <section key={lineId} className="space-y-4 rounded-md border p-4">
             <div className="flex items-center justify-between gap-2">
@@ -279,18 +296,79 @@ function TemplateLinesBody({
                   onChange={(event) => patchLine(lineId, { line_name: event.target.value })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor={`tpl-line-frequency-${lineId}`}>
-                  {t('wizardTemplateLines.billingFrequency', { defaultValue: 'Billing frequency' })}
-                </Label>
-                <CustomSelect
-                  id={`tpl-line-frequency-${lineId}`}
-                  options={frequencyOptions}
-                  value={edit.billing_frequency ?? line.billing_frequency}
-                  onValueChange={(value: string) => patchLine(lineId, { billing_frequency: value })}
-                  placeholder={formatFrequency(line.billing_frequency)}
-                />
-              </div>
+              {followsClientSchedule ? (
+                <div className="space-y-2">
+                  <ClientCadenceFrequencyNotice
+                    clientBillingCycle={view.client_billing_cycle}
+                    pointerTarget="contract-lines-tab"
+                    automationId={`tpl-line-client-cadence-${lineId}`}
+                  />
+                  {cadenceIntent?.status === 'unsupported' && (
+                    <Alert variant="destructive" id={`tpl-line-frequency-unsupported-${lineId}`}>
+                      <AlertDescription>{cadenceIntent.message}</AlertDescription>
+                    </Alert>
+                  )}
+                  {cadenceIntent?.status === 'choice-required' && (
+                    <div
+                      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3"
+                      data-automation-id={`tpl-line-frequency-choice-${lineId}`}
+                    >
+                      <p className="text-xs text-[rgb(var(--color-text-500))]">{cadenceIntent.message}</p>
+                      <RadioGroup
+                        id={`tpl-line-frequency-resolution-${lineId}`}
+                        name={`tpl-line-frequency-resolution-${lineId}`}
+                        value={edit.divergent_frequency_resolution ?? ''}
+                        onChange={(value) =>
+                          patchLine(lineId, {
+                            divergent_frequency_resolution: value as DivergentFrequencyResolution,
+                          })
+                        }
+                        options={[
+                          {
+                            value: 'contract-cadence',
+                            label: rateInContractCurrency
+                              ? t('divergentPresetFrequency.contractCadenceWithRate', {
+                                  defaultValue: 'Bill {{rate}} {{frequency}} on the contract’s own schedule',
+                                  rate: rateInContractCurrency,
+                                  frequency: cadenceIntent.authoredFrequency,
+                                })
+                              : t('divergentPresetFrequency.contractCadence', {
+                                  defaultValue: 'Bill {{frequency}} on the contract’s own schedule',
+                                  frequency: cadenceIntent.authoredFrequency,
+                                }),
+                          },
+                          {
+                            value: 'client-period',
+                            label: rateInContractCurrency
+                              ? t('divergentPresetFrequency.clientPeriodWithRate', {
+                                  defaultValue: 'Bill {{rate}} every {{cycle}} (client schedule)',
+                                  rate: rateInContractCurrency,
+                                  cycle: cadenceIntent.clientCycle,
+                                })
+                              : t('divergentPresetFrequency.clientPeriod', {
+                                  defaultValue: 'Bill every {{cycle}} (client schedule)',
+                                  cycle: cadenceIntent.clientCycle,
+                                }),
+                          },
+                        ]}
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor={`tpl-line-frequency-${lineId}`}>
+                    {t('wizardTemplateLines.billingFrequency', { defaultValue: 'Billing frequency' })}
+                  </Label>
+                  <CustomSelect
+                    id={`tpl-line-frequency-${lineId}`}
+                    options={frequencyOptions}
+                    value={edit.billing_frequency ?? line.billing_frequency}
+                    onValueChange={(value: string) => patchLine(lineId, { billing_frequency: value })}
+                    placeholder={formatFrequency(line.billing_frequency)}
+                  />
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor={`tpl-line-timing-${lineId}`}>
                   {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing Timing' })}
@@ -305,7 +383,14 @@ function TemplateLinesBody({
               renderAmount(
                 ref,
                 ref.kind === 'line_base_rate'
-                  ? t('wizardTemplateLines.fixedBaseRate', { defaultValue: 'Fixed base rate' })
+                  ? [
+                      t('wizardTemplateLines.fixedBaseRate', { defaultValue: 'Fixed base rate' }),
+                      // The amount is charged once per CLIENT period under client
+                      // cadence, so the label says which period that is.
+                      followsClientSchedule && edit.divergent_frequency_resolution !== 'contract-cadence'
+                        ? `(${clientPeriodRateLabel})`
+                        : '',
+                    ].filter(Boolean).join(' ')
                   : t('wizardTemplateLines.overtimeRate', { defaultValue: 'Overtime rate' }),
                 `${lineId}-${ref.kind}`,
               ),
@@ -472,7 +557,21 @@ export function TemplateLinesReview({
   const formatFrequency = useFormatBillingFrequency();
   const formatLineType = useFormatContractLineType();
   const formatTiming = useFormatTemplateLineTiming();
+  const formatClientBillingCycle = useFormatClientBillingCycle();
   const money = useTemplateMoney(view.currency_code);
+  // What each line will actually bill on: the client's cycle for a line that
+  // follows the client schedule, the authored frequency only where it is read.
+  const billedCadence = (
+    line: ClientTemplateLinesView['lines'][number],
+    edit?: ClientTemplateLineEditInput,
+  ): string => {
+    const followsClientSchedule =
+      (line.cadence_owner ?? 'client') === 'client' && edit?.divergent_frequency_resolution !== 'contract-cadence';
+    if (followsClientSchedule && view.client_billing_cycle) {
+      return formatClientBillingCycle(view.client_billing_cycle);
+    }
+    return formatFrequency(edit?.billing_frequency ?? line.billing_frequency);
+  };
   const refsByLine = new Map<string, TemplateAmountFieldRef[]>();
   for (const ref of listTemplateAmountFields(view)) {
     const list = refsByLine.get(ref.line.template_line_id) ?? [];
@@ -491,7 +590,7 @@ export function TemplateLinesReview({
             <li key={line.template_line_id} className="rounded-md border p-3">
               <div className="font-medium">{edit?.line_name ?? line.line_name}</div>
               <div className="text-muted-foreground">
-                {formatLineType(line.line_type)} · {formatFrequency(edit?.billing_frequency ?? line.billing_frequency)} · {formatTiming(line)}
+                {formatLineType(line.line_type)} · {billedCadence(line, edit)} · {formatTiming(line)}
               </div>
               <div className="text-muted-foreground">
                 {line.services

@@ -1,0 +1,158 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * Wizard-from-template is the same defect through another door: a template line
+ * authored "quarterly, 900.00" cloned onto a monthly client under client cadence
+ * would bill 900.00 every month. The step therefore stops offering a frequency
+ * the engine ignores, names the client's cycle, and asks the per-line question
+ * BEFORE the clone runs — the server refusal would roll the whole contract back.
+ */
+import React, { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
+  useTranslation: () => ({
+    t: (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
+      if (!fallback) return key;
+      if (typeof fallback === 'string') return fallback;
+      const base = typeof fallback.defaultValue === 'string' ? fallback.defaultValue : key;
+      return base.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(fallback[name] ?? ''));
+    },
+  }),
+  useFormatters: () => ({ locale: 'en-US' }),
+}));
+
+vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
+  useBillingFrequencyOptions: () => [
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'quarterly', label: 'Quarterly' },
+  ],
+  useFormatBillingFrequency: () => (value: string) => value,
+  useFormatContractLineType: () => (value: string) => value,
+}));
+
+import { CurrencyFormatProvider } from '@alga-psa/ui/lib';
+import { TemplateLinesStep } from './TemplateLinesStep';
+import { divergentTemplateLineBlocker } from './templateLineFrequency';
+
+const field = (over: Record<string, unknown> = {}) => ({
+  slot_key: 'k',
+  template_amount: null,
+  amount: null,
+  catalog_amount: null,
+  required: false,
+  ...over,
+});
+
+function makeView(over: { frequency?: string; cadenceOwner?: string; clientCycle?: string | null }): any {
+  return {
+    template_id: 't1',
+    currency_code: 'USD',
+    template_currency: 'USD',
+    amount_source: 'base',
+    can_save_template_amounts: false,
+    client_billing_cycle: over.clientCycle === undefined ? 'monthly' : over.clientCycle,
+    lines: [
+      {
+        template_line_id: 'l1',
+        line_name: 'Managed Support',
+        line_type: 'Fixed',
+        billing_frequency: over.frequency ?? 'quarterly',
+        cadence_owner: over.cadenceOwner ?? 'client',
+        billing_timing: 'advance',
+        display_order: 0,
+        enable_proration: false,
+        minimum_billable_time: null,
+        round_up_to_nearest: null,
+        bucket_pool_count: 0,
+        base_rate: field({ slot_key: 'base', template_amount: 90000, amount: 90000 }),
+        overtime_rate: field(),
+        bucket_pools: [],
+        services: [
+          {
+            service_id: 's1',
+            service_name: 'Helpdesk',
+            item_kind: 'service',
+            quantity: 1,
+            rate: field({ slot_key: 'a', template_amount: 90000, amount: 90000 }),
+            overtime_rate: field(),
+            bucket_overage_rate: field(),
+            has_currency_price: true,
+            unit_of_measure: null,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function Harness({ view, onEdits }: { view: any; onEdits?: (edits: any[]) => void }) {
+  const [edits, setEdits] = useState<any[]>([]);
+  onEdits?.(edits);
+  return (
+    <CurrencyFormatProvider currencyCode="USD">
+      <TemplateLinesStep view={view} isLoading={false} loadError={null} edits={edits} onChange={setEdits} />
+    </CurrencyFormatProvider>
+  );
+}
+
+describe('TemplateLinesStep (client-cadence frequency)', () => {
+  afterEach(() => cleanup());
+
+  it('replaces the per-line frequency select with the client cycle', () => {
+    const { container } = render(<Harness view={makeView({ frequency: 'monthly' })} />);
+    expect(container.querySelector('#tpl-line-frequency-l1')).toBeNull();
+    expect(screen.getByText("Lines follow the client's billing schedule (monthly).")).toBeTruthy();
+    expect(container.querySelector('[data-automation-id="tpl-line-frequency-choice-l1"]')).toBeNull();
+  });
+
+  it('asks the divergent line which cadence it means, with both rates spelled out', () => {
+    const { container } = render(<Harness view={makeView({ frequency: 'quarterly' })} />);
+    expect(container.querySelector('[data-automation-id="tpl-line-frequency-choice-l1"]')).not.toBeNull();
+    expect(screen.getByText(/Bill \$900\.00 quarterly on the contract’s own schedule/)).toBeTruthy();
+    expect(screen.getByText(/Bill \$900\.00 every monthly \(client schedule\)/)).toBeTruthy();
+  });
+
+  it('records the answer as the line edit the clone reads', () => {
+    let latest: any[] = [];
+    render(<Harness view={makeView({ frequency: 'quarterly' })} onEdits={(e) => (latest = e)} />);
+    fireEvent.click(screen.getByText(/on the contract’s own schedule/));
+    expect(latest).toEqual([
+      { template_line_id: 'l1', divergent_frequency_resolution: 'contract-cadence' },
+    ]);
+  });
+
+  // A bi-weekly or semi-annually client has no matching value in the line
+  // frequency enum at all, so a select could never satisfy the rule; the choice
+  // can, and does.
+  it('still resolves for a client cycle the frequency enum does not carry', () => {
+    const view = makeView({ frequency: 'monthly', clientCycle: 'bi-weekly' });
+    let latest: any[] = [];
+    render(<Harness view={view} onEdits={(e) => (latest = e)} />);
+    expect(screen.getByText("Lines follow the client's billing schedule (bi-weekly).")).toBeTruthy();
+    expect(divergentTemplateLineBlocker(view, latest)).toContain('Managed Support');
+    fireEvent.click(screen.getByText(/every bi-weekly \(client schedule\)/));
+    expect(divergentTemplateLineBlocker(view, latest)).toBeNull();
+  });
+
+  it('refuses a frequency the contract cadence cannot schedule either', () => {
+    const view = makeView({ frequency: 'weekly' });
+    const { container } = render(<Harness view={view} />);
+    expect(container.querySelector('#tpl-line-frequency-unsupported-l1')).not.toBeNull();
+    expect(screen.getByText(/supports monthly, quarterly, semi-annually, and annual/)).toBeTruthy();
+    expect(divergentTemplateLineBlocker(view, [])).toContain('weekly');
+  });
+
+  it('keeps the frequency select for a line that bills on the contract schedule', () => {
+    const { container } = render(
+      <Harness view={makeView({ frequency: 'quarterly', cadenceOwner: 'contract' })} />,
+    );
+    expect(container.querySelector('#tpl-line-frequency-l1')).not.toBeNull();
+    expect(container.querySelector('[data-automation-id="tpl-line-frequency-choice-l1"]')).toBeNull();
+    expect(divergentTemplateLineBlocker(makeView({ frequency: 'quarterly', cadenceOwner: 'contract' }), []))
+      .toBeNull();
+  });
+});

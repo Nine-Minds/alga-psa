@@ -521,6 +521,13 @@ export type ClientTemplateLinesView = {
   billing_frequency?: string | null;
   /** The client's contract currency the rates below are resolved in. */
   currency_code: string;
+  /**
+   * `clients.billing_cycle` of the client the contract is being created for.
+   * Client-cadence template lines bill once per THIS period whatever their own
+   * frequency says, so the step names it and asks when the two differ. Null when
+   * no client is selected yet.
+   */
+  client_billing_cycle?: string | null;
   /** The template's base currency (what `template_amount` values are in). */
   template_currency: string;
   /** Where `amount` values come from: the base, a saved price set, or nowhere (fallback). */
@@ -2695,12 +2702,21 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   const amounts = await resolveTemplateAmounts(knex, tenant, templateId, currencyCode);
   const lines = await fetchTemplateLineViews(knex, tenant, templateId, currencyCode, amounts);
 
+  // What a client-cadence line will actually bill per period. The step shows it
+  // instead of a frequency the engine ignores, and asks when they differ.
+  const clientBillingCycle = clientId
+    ? ((await tenantDb(knex, tenant).table('clients')
+        .where({ client_id: clientId })
+        .first('billing_cycle')) as { billing_cycle?: string | null } | undefined)?.billing_cycle ?? null
+    : null;
+
   return {
     template_id: templateId,
     contract_name: template.template_name,
     description: template.template_description,
     billing_frequency: template.default_billing_frequency,
     currency_code: currencyCode,
+    client_billing_cycle: clientBillingCycle,
     template_currency: amounts.template_currency,
     amount_source: amounts.source,
     can_save_template_amounts: await hasPermission(user, 'billing', 'update'),

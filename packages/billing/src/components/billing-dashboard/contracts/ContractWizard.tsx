@@ -46,6 +46,7 @@ import {
   hasMissingPriceSetSlots,
   missingTemplateAmountsMessage,
 } from "./wizard-steps/templateLineAmounts";
+import { divergentTemplateLineBlocker } from "./wizard-steps/templateLineFrequency";
 import {
   createClientContractFromWizard,
   listContractTemplatesForWizard,
@@ -995,6 +996,16 @@ export function ContractWizard({
             }));
             return false;
           }
+          // Asked before the first write: the server clone refuses a divergent
+          // client-cadence copy and would roll the whole contract back.
+          const divergent = divergentTemplateLineBlocker(
+            templateView,
+            wizardData.template_lines ?? [],
+          );
+          if (divergent) {
+            setErrors((prev) => ({ ...prev, [errorKey]: divergent }));
+            return false;
+          }
         }
           if (wizardData.template_id) return true;
           const lines = meaningfulFixedLines(wizardData.fixed_lines);
@@ -1086,6 +1097,14 @@ export function ContractWizard({
                 ...prev,
                 [errorKey]: missingTemplateAmountsMessage(t, templateView, missing),
               }));
+              return false;
+            }
+            const divergent = divergentTemplateLineBlocker(
+              templateView,
+              wizardData.template_lines ?? [],
+            );
+            if (divergent) {
+              setErrors((prev) => ({ ...prev, [errorKey]: divergent }));
               return false;
             }
           }
@@ -1185,8 +1204,9 @@ export function ContractWizard({
     isTemplateMode &&
     activeStep === 1 &&
     Boolean(wizardData.template_id && templateView) &&
-    findMissingTemplateAmounts(templateView!, wizardData.template_lines ?? [])
-      .length > 0;
+    (findMissingTemplateAmounts(templateView!, wizardData.template_lines ?? [])
+      .length > 0 ||
+      divergentTemplateLineBlocker(templateView, wizardData.template_lines ?? []) !== null);
 
   // Review-step "save to template" option: null hides it.
   const saveTemplateRatesLabel = (() => {
