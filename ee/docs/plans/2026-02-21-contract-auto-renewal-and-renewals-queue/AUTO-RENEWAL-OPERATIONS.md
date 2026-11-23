@@ -46,7 +46,15 @@ contracts that hold prepaid blocks**, so the lead window can absorb a missed run
 it opens the draft it creates. The draft is a successor: it starts the day after the expiring term
 ends, runs `renewal_term_months` (or the expiring term's length), and carries every line of the
 source with its services, configuration, rates and provenance, pools, prepaid-block overlay and
-unit-pricing state. PO fields stay reset; the billing profile carries over.
+unit-pricing state. PO fields stay reset; the billing profile carries over, at contract and at line
+level.
+
+Usage semantics carry over with everything else: a service that bills **one reported count per
+period** stays period-total on the successor, with its tier bands. Where the mode (or its pricing)
+was set prospectively — a dated `usage_measurement_revisions` row rather than the configuration row
+— the state in force on the successor's **first day** is what is baked in; the source keeps its own
+revision history, and a revision dated after the successor opens is the source's future, not the
+successor's opening state.
 
 `contract_pricing_schedules` are **not** copied — they are term-scoped step pricing the engine still
 needs untouched on the source for its final periods — so the step in force at the draft's start date
