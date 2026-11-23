@@ -1211,6 +1211,10 @@
       "status": "Stato"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "La bozza di rinnovo «{{draftName}}» ({{draftDates}}) è collegata a {{contractName}}. Sostituendola, quella bozza viene scollegata — resta una normale bozza di contratto e non completerà più questo rinnovo — e viene creata una nuova bozza per la durata in scadenza.",
+        "title": "Sostituire la bozza di rinnovo?"
+      },
       "terminate": {
         "clientSuffix": " per {{clientName}}",
         "message": "Sei sicuro di voler terminare \"{{contractName}}\"{{clientSuffix}}?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "Impossibile recuperare i contratti cliente"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Giorni dalla fine",
+        "endedOn": "Durata terminata"
+      },
+      "description": "Contratti con rinnovo automatico la cui durata è già terminata. Non vengono rinnovati né fatturati retroattivamente in automatico: crea una bozza di rinnovo, modifica le date e attivala, oppure conferma il mancato rinnovo.",
+      "title": "Contratti con rinnovo automatico scaduti"
     },
     "loading": "Caricamento contratti cliente...",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "Impossibile attivare il contratto",
+      "failedToCreateRenewalDraft": "Creazione della bozza di rinnovo non riuscita",
       "failedToDelete": "Impossibile eliminare il contratto",
       "failedToMarkNonRenewing": "Impossibile contrassegnare il rinnovo come non rinnovabile",
       "failedToMarkRenewing": "Impossibile contrassegnare il rinnovo come rinnovabile",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Crea bozza di rinnovo",
         "markNonRenewing": "Contrassegna come non rinnovabile",
         "markRenewing": "Contrassegna come rinnovabile",
-        "openMenu": "Apri azioni di rinnovo"
+        "openMenu": "Apri azioni di rinnovo",
+        "replaceRenewalDraft": "Sostituisci bozza di rinnovo"
       },
       "columns": {
         "actions": "Azioni",
@@ -1257,6 +1272,8 @@
         "contract": "Contratto",
         "daysUntilDue": "Giorni alla scadenza",
         "decisionDue": "Decisione dovuta",
+        "renewal": "Rinnovo",
+        "renewalDraft": "Bozza di rinnovo",
         "status": "Stato",
         "type": "Tipo"
       },
@@ -1264,6 +1281,14 @@
       "empty": "Nessun rinnovo imminente per la finestra selezionata.",
       "filterAriaLabel": "Filtra rinnovi imminenti",
       "filterPlaceholder": "Filtra rinnovi imminenti...",
+      "openEnded": "senza scadenza",
+      "overdueDays": "{{count}} giorni di ritardo",
+      "renewal": {
+        "auto": "Si rinnova automaticamente il {{date}}",
+        "manual": "Manuale",
+        "none": "Nessuno",
+        "termMonths": "{{count}} mesi"
+      },
       "status": {
         "completed": "Completato",
         "nonRenewing": "Non rinnovabile",

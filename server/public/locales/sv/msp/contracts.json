@@ -1211,6 +1211,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Förnyelseutkastet ”{{draftName}}” ({{draftDates}}) är kopplat till {{contractName}}. Att ersätta det kopplar bort utkastet — det blir ett vanligt avtalsutkast och slutför inte längre den här förnyelsen — och ett nytt utkast skapas för den avtalstid som nu tar slut.",
+        "title": "Ersätta förnyelseutkastet?"
+      },
       "terminate": {
         "clientSuffix": " för {{clientName}}",
         "message": "Vill du avsluta ”{{contractName}}”{{clientSuffix}}?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "Det gick inte att hämta kundavtal"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dagar sedan slutet",
+        "endedOn": "Avtalstiden slutade"
+      },
+      "description": "Avtal med automatisk förnyelse vars avtalstid redan har löpt ut. De förnyas inte och efterfaktureras inte automatiskt: skapa ett förnyelseutkast, justera datumen och aktivera det, eller bekräfta att avtalet inte förnyas.",
+      "title": "Förfallna avtal med automatisk förnyelse"
     },
     "loading": "Läser in kundavtal…",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "Det gick inte att aktivera avtalet",
+      "failedToCreateRenewalDraft": "Det gick inte att skapa förnyelseutkastet",
       "failedToDelete": "Det gick inte att radera avtalet",
       "failedToMarkNonRenewing": "Det gick inte att markera att förnyelsen inte ska genomföras",
       "failedToMarkRenewing": "Det gick inte att markera att förnyelsen ska genomföras",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Skapa förnyelseutkast",
         "markNonRenewing": "Markera som ej förnyas",
         "markRenewing": "Markera som förnyas",
-        "openMenu": "Öppna förnyelseåtgärder"
+        "openMenu": "Öppna förnyelseåtgärder",
+        "replaceRenewalDraft": "Ersätt förnyelseutkast"
       },
       "columns": {
         "actions": "Åtgärder",
@@ -1257,6 +1272,8 @@
         "contract": "Avtal",
         "daysUntilDue": "Dagar till sista datum",
         "decisionDue": "Sista beslutsdatum",
+        "renewal": "Förnyelse",
+        "renewalDraft": "Förnyelseutkast",
         "status": "Status",
         "type": "Typ"
       },
@@ -1264,6 +1281,14 @@
       "empty": "Inga kommande förnyelser för det valda intervallet.",
       "filterAriaLabel": "Filtrera kommande förnyelser",
       "filterPlaceholder": "Filtrera kommande förnyelser…",
+      "openEnded": "tills vidare",
+      "overdueDays": "{{count}} dagar försenat",
+      "renewal": {
+        "auto": "Förnyas automatiskt {{date}}",
+        "manual": "Manuell",
+        "none": "Ingen",
+        "termMonths": "{{count}} mån"
+      },
       "status": {
         "completed": "Slutförd",
         "nonRenewing": "Förnyas inte",

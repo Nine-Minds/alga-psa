@@ -36,10 +36,10 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain('const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);');
     expect(source).toContain('const syncRenewalRows = (rows: RenewalQueueRow[]) => {');
     expect(source).toContain('const refreshRenewalRows = async () => {');
-    expect(source).toContain('const [fetchedAssignments, renewalRows, lapsedRows] = await Promise.all([');
+    expect(source).toContain('const [fetchedAssignments, renewalsView] = await Promise.all([');
     expect(source).toContain('listRenewalQueueRows(),');
-    expect(source).toContain('listLapsedAutoRenewAssignments(),');
-    expect(source).toContain('syncRenewalRows(renewalRows);');
+    expect(source).toContain('syncRenewalRows(renewalsView.rows);');
+    expect(source).toContain('setLapsedAutoRenewRows(renewalsView.lapsed_auto_renewals);');
   });
 
   it('filters upcoming renewals list by 30, 60, and 90 day windows with list filtering', () => {
@@ -93,7 +93,6 @@ describe('ClientContractsTab upcoming renewals widget', () => {
   });
 
   it('lists lapsed auto-renew contracts read-only with a renewal-draft action', () => {
-    expect(source).toContain('listLapsedAutoRenewAssignments,');
     expect(source).toContain('const [lapsedAutoRenewRows, setLapsedAutoRenewRows] = useState<LapsedAutoRenewRow[]>([]);');
     expect(source).toContain('data-testid="lapsed-auto-renewals-section"');
     expect(source).toContain('data-testid="lapsed-auto-renew-action-create-renewal-draft"');

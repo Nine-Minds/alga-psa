@@ -32,7 +32,6 @@ import {
 } from '@alga-psa/billing/actions/contractWizardActions';
 import {
   createRenewalDraftForQueueItem,
-  listLapsedAutoRenewAssignments,
   listRenewalQueueRows,
   markRenewalQueueItemNonRenewing,
   markRenewalQueueItemRenewing,
@@ -135,38 +134,32 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   };
 
   const refreshRenewalRows = async () => {
-    const [rows, lapsedRows] = await Promise.all([
-      listRenewalQueueRows(),
-      listLapsedAutoRenewAssignments(),
-    ]);
-    if (isActionPermissionError(rows)) {
-      handleError(rows.permissionError);
+    const renewalsView = await listRenewalQueueRows();
+    if (isActionPermissionError(renewalsView)) {
+      handleError(renewalsView.permissionError);
       return;
     }
-    syncRenewalRows(rows);
-    if (!isActionPermissionError(lapsedRows)) {
-      setLapsedAutoRenewRows(lapsedRows);
-    }
+    syncRenewalRows(renewalsView.rows);
+    setLapsedAutoRenewRows(renewalsView.lapsed_auto_renewals);
   };
 
   const fetchClientContracts = async () => {
     try {
       setIsLoading(true);
-      const [fetchedAssignments, renewalRows, lapsedRows] = await Promise.all([
+      const [fetchedAssignments, renewalsView] = await Promise.all([
         getContractsWithClients(),
         listRenewalQueueRows(),
-        listLapsedAutoRenewAssignments(),
       ]);
       if (isActionMessageError(fetchedAssignments) || isActionPermissionError(fetchedAssignments)) {
         setError(getErrorMessage(fetchedAssignments));
         return;
       }
-      if (isActionPermissionError(renewalRows)) {
-        handleError(renewalRows.permissionError);
+      if (isActionPermissionError(renewalsView)) {
+        handleError(renewalsView.permissionError);
         return;
       }
-      syncRenewalRows(renewalRows);
-      setLapsedAutoRenewRows(isActionPermissionError(lapsedRows) ? [] : lapsedRows);
+      syncRenewalRows(renewalsView.rows);
+      setLapsedAutoRenewRows(renewalsView.lapsed_auto_renewals);
       setClientContracts(fetchedAssignments.filter((assignment) => Boolean(assignment.client_id)));
       setError(null);
     } catch (err) {

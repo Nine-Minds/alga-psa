@@ -1211,6 +1211,10 @@
       "status": "Estado"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "El borrador de renovación «{{draftName}}» ({{draftDates}}) está vinculado a {{contractName}}. Al reemplazarlo se desvincula ese borrador —permanece como un borrador de contrato normal y ya no completará esta renovación— y se crea un borrador nuevo para el plazo que está terminando.",
+        "title": "¿Reemplazar el borrador de renovación?"
+      },
       "terminate": {
         "clientSuffix": " para {{clientName}}",
         "message": "¿Está seguro de que desea rescindir \"{{contractName}}\"{{clientSuffix}}?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "No se pudieron recuperar los contratos del cliente"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Días desde el fin",
+        "endedOn": "Plazo finalizado"
+      },
+      "description": "Contratos con renovación automática cuyo plazo ya terminó. No se renuevan ni se facturan con efecto retroactivo de forma automática: cree un borrador de renovación, ajuste sus fechas y actívelo, o confirme la no renovación.",
+      "title": "Contratos con renovación automática vencidos"
     },
     "loading": "Cargando contratos del cliente...",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "No se pudo activar el contrato",
+      "failedToCreateRenewalDraft": "No se pudo crear el borrador de renovación",
       "failedToDelete": "No se pudo eliminar el contrato",
       "failedToMarkNonRenewing": "No se pudo marcar la renovación como no renovable",
       "failedToMarkRenewing": "No se pudo marcar la renovación como renovable",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Crear borrador de renovación",
         "markNonRenewing": "Marcar como no renovable",
         "markRenewing": "Marcar como renovable",
-        "openMenu": "Abrir acciones de renovación"
+        "openMenu": "Abrir acciones de renovación",
+        "replaceRenewalDraft": "Reemplazar borrador de renovación"
       },
       "columns": {
         "actions": "Acciones",
@@ -1257,6 +1272,8 @@
         "contract": "Contrato",
         "daysUntilDue": "Días hasta el vencimiento",
         "decisionDue": "Decisión pendiente",
+        "renewal": "Renovación",
+        "renewalDraft": "Borrador de renovación",
         "status": "Estado",
         "type": "Tipo"
       },
@@ -1264,6 +1281,14 @@
       "empty": "No hay próximas renovaciones para la ventana seleccionada.",
       "filterAriaLabel": "Filtrar próximas renovaciones",
       "filterPlaceholder": "Filtrar próximas renovaciones...",
+      "openEnded": "sin fecha de fin",
+      "overdueDays": "{{count}} días de retraso",
+      "renewal": {
+        "auto": "Se renueva automáticamente el {{date}}",
+        "manual": "Manual",
+        "none": "Ninguna",
+        "termMonths": "{{count}} meses"
+      },
       "status": {
         "completed": "Completado",
         "nonRenewing": "No renovable",

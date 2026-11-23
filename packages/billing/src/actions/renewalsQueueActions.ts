@@ -138,6 +138,12 @@ export type RenewalQueueRow = {
   available_actions: RenewalQueueAction[];
 };
 
+export type RenewalQueueView = {
+  rows: RenewalQueueRow[];
+  /** Read-only: effective-auto assignments whose term already ended. */
+  lapsed_auto_renewals: LapsedAutoRenewRow[];
+};
+
 /** An effective-auto assignment whose term already ended: read-only, never revived here. */
 export type LapsedAutoRenewRow = {
   client_contract_id: string;
@@ -321,11 +327,16 @@ async function loadLinkedRenewalDrafts(
   );
 }
 
+/**
+ * The renewals queue view: the rows due inside the horizon, plus the read-only list of
+ * effective-auto assignments whose term already ended. One action, so one authorization
+ * decision covers everything the renewals screen reads.
+ */
 export const listRenewalQueueRows = withAuth(async (
   user,
   { tenant },
   horizonDays: number = DEFAULT_RENEWALS_HORIZON_DAYS
-): Promise<RenewalQueueRow[] | ActionPermissionError> => {
+): Promise<RenewalQueueView | ActionPermissionError> => {
   const denied = await requireBillingReadPermission(user);
   if (denied) return denied;
 
@@ -440,12 +451,20 @@ export const listRenewalQueueRows = withAuth(async (
   const clientIds = Array.from(
     new Set(queueRows.map((row) => row.client_id).filter((clientId): clientId is string => Boolean(clientId)))
   );
-  const logoUrlsMap = await getClientLogoUrlsBatch(clientIds, tenant);
-
-  return queueRows.map((row) => ({
+  const lapsedRows = await loadLapsedAutoRenewAssignments(db, today);
+  const logoUrlsMap = await getClientLogoUrlsBatch(
+    Array.from(new Set([...clientIds, ...lapsedRows.map((row) => row.client_id)])),
+    tenant
+  );
+  const withLogo = <T extends { client_id: string }>(row: T): T & { logoUrl: string | null } => ({
     ...row,
     logoUrl: row.client_id ? logoUrlsMap.get(row.client_id) ?? null : null,
-  }));
+  });
+
+  return {
+    rows: queueRows.map(withLogo),
+    lapsed_auto_renewals: lapsedRows.map(withLogo),
+  };
 });
 
 /**
@@ -454,17 +473,10 @@ export const listRenewalQueueRows = withAuth(async (
  * (the extension pass never looks back, by design). Mutates nothing — reviving a lapsed
  * contract is the operator's call, per client, from the renewal draft this row links to.
  */
-export const listLapsedAutoRenewAssignments = withAuth(async (
-  user,
-  { tenant }
-): Promise<LapsedAutoRenewRow[] | ActionPermissionError> => {
-  const denied = await requireBillingReadPermission(user);
-  if (denied) return denied;
-
-  const { knex } = await createTenantKnex();
-  const db = tenantDb(knex, tenant);
-  const today = getTodayDateOnly();
-
+async function loadLapsedAutoRenewAssignments(
+  db: ReturnType<typeof tenantDb>,
+  today: string
+): Promise<LapsedAutoRenewRow[]> {
   let query = db.table('client_contracts as cc')
     .where({ 'cc.is_active': true })
     .whereNotNull('cc.end_date')
@@ -530,16 +542,8 @@ export const listLapsedAutoRenewAssignments = withAuth(async (
     })
     .sort((a, b) => a.end_date.localeCompare(b.end_date));
 
-  const clientIds = Array.from(
-    new Set(lapsedRows.map((row) => row.client_id).filter((clientId): clientId is string => Boolean(clientId)))
-  );
-  const logoUrlsMap = await getClientLogoUrlsBatch(clientIds, tenant);
-
-  return lapsedRows.map((row) => ({
-    ...row,
-    logoUrl: row.client_id ? logoUrlsMap.get(row.client_id) ?? null : null,
-  }));
-});
+  return lapsedRows;
+}
 
 export const markRenewalQueueItemRenewing = withAuth(async (
   user,

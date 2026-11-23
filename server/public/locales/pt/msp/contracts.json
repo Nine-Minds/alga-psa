@@ -1211,6 +1211,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "O rascunho de renovação «{{draftName}}» ({{draftDates}}) está ligado a {{contractName}}. Ao substituí-lo, esse rascunho é desligado — permanece como um rascunho de contrato comum e deixa de concluir esta renovação — e é criado um novo rascunho para o prazo que está a terminar.",
+        "title": "Substituir o rascunho de renovação?"
+      },
       "terminate": {
         "clientSuffix": "para {{clientName}}",
         "message": "Tem certeza de que deseja encerrar \"{{contractName}}\"{{clientSuffix}}?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "Falha ao buscar contratos de cliente"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dias desde o fim",
+        "endedOn": "Prazo terminado"
+      },
+      "description": "Contratos com renovação automática cujo prazo já terminou. Não são renovados nem faturados retroativamente de forma automática: crie um rascunho de renovação, ajuste as datas e ative-o, ou confirme a não renovação.",
+      "title": "Contratos com renovação automática expirados"
     },
     "loading": "Carregando contratos de cliente...",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "Falha ao ativar o contrato",
+      "failedToCreateRenewalDraft": "Não foi possível criar o rascunho de renovação",
       "failedToDelete": "Falha ao excluir contrato",
       "failedToMarkNonRenewing": "Falha ao marcar a renovação como não renovável",
       "failedToMarkRenewing": "Falha ao marcar a renovação como renovada",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Criar rascunho de renovação",
         "markNonRenewing": "Marcar como não renovável",
         "markRenewing": "Marca renovando",
-        "openMenu": "Ações de renovação abertas"
+        "openMenu": "Ações de renovação abertas",
+        "replaceRenewalDraft": "Substituir rascunho de renovação"
       },
       "columns": {
         "actions": "Ações",
@@ -1257,6 +1272,8 @@
         "contract": "Contrato",
         "daysUntilDue": "Dias até o vencimento",
         "decisionDue": "Decisão vencida",
+        "renewal": "Renovação",
+        "renewalDraft": "Rascunho de renovação",
         "status": "Status",
         "type": "Tipo"
       },
@@ -1264,6 +1281,14 @@
       "empty": "Não há renovações futuras para a janela selecionada.",
       "filterAriaLabel": "Filtre as próximas renovações",
       "filterPlaceholder": "Filtrar as próximas renovações...",
+      "openEnded": "sem data de fim",
+      "overdueDays": "{{count}} dias em atraso",
+      "renewal": {
+        "auto": "Renova automaticamente em {{date}}",
+        "manual": "Manual",
+        "none": "Nenhuma",
+        "termMonths": "{{count}} meses"
+      },
       "status": {
         "completed": "Concluído",
         "nonRenewing": "Não renovável",

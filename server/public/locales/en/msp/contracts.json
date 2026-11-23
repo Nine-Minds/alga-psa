@@ -1211,6 +1211,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "The renewal draft \"{{draftName}}\" ({{draftDates}}) is linked to {{contractName}}. Replacing it unlinks that draft — it stays as an ordinary draft contract and will no longer complete this renewal — and creates a new draft for the term now ending.",
+        "title": "Replace renewal draft?"
+      },
       "terminate": {
         "clientSuffix": " for {{clientName}}",
         "message": "Are you sure you want to terminate \"{{contractName}}\"{{clientSuffix}}?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "Failed to fetch client contracts"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Days since end",
+        "endedOn": "Term ended"
+      },
+      "description": "Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.",
+      "title": "Lapsed auto-renew contracts"
     },
     "loading": "Loading client contracts...",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "Failed to activate contract",
+      "failedToCreateRenewalDraft": "Failed to create the renewal draft",
       "failedToDelete": "Failed to delete contract",
       "failedToMarkNonRenewing": "Failed to mark renewal as non-renewing",
       "failedToMarkRenewing": "Failed to mark renewal as renewing",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Create renewal draft",
         "markNonRenewing": "Mark non-renewing",
         "markRenewing": "Mark renewing",
-        "openMenu": "Open renewal actions"
+        "openMenu": "Open renewal actions",
+        "replaceRenewalDraft": "Replace renewal draft"
       },
       "columns": {
         "actions": "Actions",
@@ -1257,6 +1272,8 @@
         "contract": "Contract",
         "daysUntilDue": "Days Until Due",
         "decisionDue": "Decision Due",
+        "renewal": "Renewal",
+        "renewalDraft": "Renewal draft",
         "status": "Status",
         "type": "Type"
       },
@@ -1264,6 +1281,14 @@
       "empty": "No upcoming renewals for the selected window.",
       "filterAriaLabel": "Filter upcoming renewals",
       "filterPlaceholder": "Filter upcoming renewals...",
+      "openEnded": "open-ended",
+      "overdueDays": "{{count}} days overdue",
+      "renewal": {
+        "auto": "Auto-renews {{date}}",
+        "manual": "Manual",
+        "none": "None",
+        "termMonths": "{{count}} mo"
+      },
       "status": {
         "completed": "Completed",
         "nonRenewing": "Non-renewing",

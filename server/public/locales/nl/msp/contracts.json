@@ -1211,6 +1211,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Het verlengingsconcept \"{{draftName}}\" ({{draftDates}}) is gekoppeld aan {{contractName}}. Bij vervanging wordt dat concept ontkoppeld — het blijft een gewoon conceptcontract en voltooit deze verlenging niet meer — en wordt een nieuw concept gemaakt voor de aflopende looptijd.",
+        "title": "Verlengingsconcept vervangen?"
+      },
       "terminate": {
         "clientSuffix": " voor {{clientName}}",
         "message": "Weet u zeker dat u \"{{contractName}}\"{{clientSuffix}} wilt beëindigen?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "Klantcontracten ophalen is mislukt"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dagen sinds einde",
+        "endedOn": "Looptijd beëindigd"
+      },
+      "description": "Contracten met automatische verlenging waarvan de looptijd al is afgelopen. Ze worden niet automatisch verlengd of met terugwerkende kracht gefactureerd: maak een verlengingsconcept, pas de datums aan en activeer het, of bevestig de niet-verlenging.",
+      "title": "Verlopen contracten met automatische verlenging"
     },
     "loading": "Klantcontracten laden...",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "Contract activeren is mislukt",
+      "failedToCreateRenewalDraft": "Verlengingsconcept maken is mislukt",
       "failedToDelete": "Contract verwijderen is mislukt",
       "failedToMarkNonRenewing": "Verlenging markeren als niet-verlengend is mislukt",
       "failedToMarkRenewing": "Verlenging markeren als verlengend is mislukt",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Verlengingsconcept maken",
         "markNonRenewing": "Markeren als niet-verlengend",
         "markRenewing": "Markeren als verlengend",
-        "openMenu": "Verlengingsacties openen"
+        "openMenu": "Verlengingsacties openen",
+        "replaceRenewalDraft": "Verlengingsconcept vervangen"
       },
       "columns": {
         "actions": "Acties",
@@ -1257,6 +1272,8 @@
         "contract": "Contract",
         "daysUntilDue": "Dagen tot vervaldatum",
         "decisionDue": "Beslissing verschuldigd",
+        "renewal": "Verlenging",
+        "renewalDraft": "Verlengingsconcept",
         "status": "Status",
         "type": "Type"
       },
@@ -1264,6 +1281,14 @@
       "empty": "Geen aankomende verlengingen voor het geselecteerde venster.",
       "filterAriaLabel": "Aankomende verlengingen filteren",
       "filterPlaceholder": "Aankomende verlengingen filteren...",
+      "openEnded": "onbepaalde tijd",
+      "overdueDays": "{{count}} dagen te laat",
+      "renewal": {
+        "auto": "Verlengt automatisch op {{date}}",
+        "manual": "Handmatig",
+        "none": "Geen",
+        "termMonths": "{{count}} mnd"
+      },
       "status": {
         "completed": "Voltooid",
         "nonRenewing": "Niet-verlengend",

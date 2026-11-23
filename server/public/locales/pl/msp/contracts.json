@@ -1211,6 +1211,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Wersja robocza odnowienia „{{draftName}}” ({{draftDates}}) jest powiązana z {{contractName}}. Zastąpienie odłącza tę wersję roboczą — pozostaje zwykłą wersją roboczą umowy i nie zakończy już tego odnowienia — i tworzy nową wersję roboczą dla kończącego się okresu.",
+        "title": "Zastąpić wersję roboczą odnowienia?"
+      },
       "terminate": {
         "clientSuffix": " dla {{clientName}}",
         "message": "Czy na pewno chcesz zakończyć „{{contractName}}”{{clientSuffix}}?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "Nie udało się pobrać umów klienta"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dni od zakończenia",
+        "endedOn": "Koniec okresu"
+      },
+      "description": "Umowy z automatycznym odnowieniem, których okres już się zakończył. Nie są odnawiane ani rozliczane wstecz automatycznie: utwórz wersję roboczą odnowienia, dostosuj jej daty i aktywuj ją albo potwierdź brak odnowienia.",
+      "title": "Wygasłe umowy z automatycznym odnowieniem"
     },
     "loading": "Ładowanie umów klienta...",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "Nie udało się aktywować umowy",
+      "failedToCreateRenewalDraft": "Nie udało się utworzyć wersji roboczej odnowienia",
       "failedToDelete": "Nie udało się usunąć umowy",
       "failedToMarkNonRenewing": "Nie udało się oznaczyć odnowienia jako nieodnawialnego",
       "failedToMarkRenewing": "Nie udało się oznaczyć odnowienia jako odnawialnego",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Utwórz wersję roboczą odnowienia",
         "markNonRenewing": "Oznacz jako nieodnawiające",
         "markRenewing": "Oznacz jako odnawiające",
-        "openMenu": "Otwórz działania odnowienia"
+        "openMenu": "Otwórz działania odnowienia",
+        "replaceRenewalDraft": "Zastąp wersję roboczą odnowienia"
       },
       "columns": {
         "actions": "Działania",
@@ -1257,6 +1272,8 @@
         "contract": "Umowa",
         "daysUntilDue": "Dni do terminu",
         "decisionDue": "Termin decyzji",
+        "renewal": "Odnowienie",
+        "renewalDraft": "Wersja robocza odnowienia",
         "status": "Status",
         "type": "Typ"
       },
@@ -1264,6 +1281,14 @@
       "empty": "Brak nadchodzących odnowień dla wybranego okna.",
       "filterAriaLabel": "Filtruj nadchodzące odnowienia",
       "filterPlaceholder": "Filtruj nadchodzące odnowienia...",
+      "openEnded": "bezterminowo",
+      "overdueDays": "{{count}} dni po terminie",
+      "renewal": {
+        "auto": "Odnawia się automatycznie {{date}}",
+        "manual": "Ręczne",
+        "none": "Brak",
+        "termMonths": "{{count}} mies."
+      },
       "status": {
         "completed": "Zakończone",
         "nonRenewing": "Nieodnawiające",

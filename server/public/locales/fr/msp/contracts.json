@@ -1211,6 +1211,10 @@
       "status": "Statut"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Le brouillon de renouvellement « {{draftName}} » ({{draftDates}}) est lié à {{contractName}}. Le remplacer dissocie ce brouillon — il reste un brouillon de contrat ordinaire et ne clôturera plus ce renouvellement — et crée un nouveau brouillon pour la durée qui se termine.",
+        "title": "Remplacer le brouillon de renouvellement ?"
+      },
       "terminate": {
         "clientSuffix": " pour {{clientName}}",
         "message": "Voulez-vous vraiment résilier « {{contractName}} »{{clientSuffix}} ?",
@@ -1222,6 +1226,14 @@
     },
     "errors": {
       "failedToFetch": "Échec de la récupération des contrats clients"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Jours depuis la fin",
+        "endedOn": "Fin de la durée"
+      },
+      "description": "Contrats à renouvellement automatique dont la durée est déjà terminée. Ils ne sont ni renouvelés ni refacturés rétroactivement de façon automatique : créez un brouillon de renouvellement, ajustez ses dates et activez-le, ou confirmez le non-renouvellement.",
+      "title": "Contrats à renouvellement automatique expirés"
     },
     "loading": "Chargement des contrats clients...",
     "po": {
@@ -1238,6 +1250,7 @@
     },
     "toasts": {
       "failedToActivate": "Échec de l'activation du contrat",
+      "failedToCreateRenewalDraft": "Échec de la création du brouillon de renouvellement",
       "failedToDelete": "Échec de la suppression du contrat",
       "failedToMarkNonRenewing": "Échec du marquage du renouvellement comme non renouvelable",
       "failedToMarkRenewing": "Échec du marquage du renouvellement comme renouvelable",
@@ -1247,9 +1260,11 @@
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Créer un brouillon de renouvellement",
         "markNonRenewing": "Marquer comme non renouvelable",
         "markRenewing": "Marquer comme renouvelable",
-        "openMenu": "Ouvrir les actions de renouvellement"
+        "openMenu": "Ouvrir les actions de renouvellement",
+        "replaceRenewalDraft": "Remplacer le brouillon de renouvellement"
       },
       "columns": {
         "actions": "Actions",
@@ -1257,6 +1272,8 @@
         "contract": "Contrat",
         "daysUntilDue": "Jours avant échéance",
         "decisionDue": "Décision due",
+        "renewal": "Renouvellement",
+        "renewalDraft": "Brouillon de renouvellement",
         "status": "Statut",
         "type": "Type"
       },
@@ -1264,6 +1281,14 @@
       "empty": "Aucun renouvellement à venir pour la fenêtre sélectionnée.",
       "filterAriaLabel": "Filtrer les renouvellements à venir",
       "filterPlaceholder": "Filtrer les renouvellements à venir...",
+      "openEnded": "sans échéance",
+      "overdueDays": "{{count}} jours de retard",
+      "renewal": {
+        "auto": "Renouvellement automatique le {{date}}",
+        "manual": "Manuel",
+        "none": "Aucun",
+        "termMonths": "{{count}} mois"
+      },
       "status": {
         "completed": "Terminé",
         "nonRenewing": "Non renouvelable",
