@@ -3154,6 +3154,9 @@
   "clientCadenceFrequency": {
     "followsClientSchedule": "Regels volgen het facturatieschema van de klant ({{cycle}}).",
     "pointer": "Kies hieronder \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerCadenceAbove": "Stel hierboven \"Cadanseigenaar\" in op \"Contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerContractLines": "Open het tabblad \"Contractregels\" en stel de regel in op \"Contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerContractWizard": "Maak het contract aan in de contractwizard en kies \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
     "unknownCycle": "het facturatieschema van de klant",
     "perClientPeriodWithCycle": "per facturatieperiode van de klant ({{cycle}})",
     "perClientPeriod": "per facturatieperiode van de klant",

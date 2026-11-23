@@ -51,6 +51,8 @@ import { fetchInvoicesByContract } from '@alga-psa/billing/actions/invoiceQuerie
 import { getInvoiceTemplates } from '@alga-psa/billing/actions/invoiceTemplates';
 
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
+import { ClientCadenceFrequencyNotice } from './ClientCadenceFrequencyNotice';
 import { AssignmentBillingProfileField } from './AssignmentBillingProfileField';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import ContractHeader from './ContractHeader';
@@ -341,6 +343,16 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   const primaryAssignmentStatus = primaryAssignment?.assignment_status ?? 'draft';
   const isLiveClientContract =
     contract?.is_template === false && primaryAssignment !== null;
+  const contractClientId = primaryAssignment?.client_id ?? contract?.owner_client_id ?? null;
+  // The Contract Lines tab loads this too; the header needs it to name the cycle
+  // its client-cadence lines actually bill on.
+  const { schedule: contractClientSchedule } = useClientBillingSchedule(contractClientId);
+  const contractClientBillingCycle = contractClientSchedule?.billingCycle ?? null;
+  // With no line on the contract's own schedule, the engine derives every line's
+  // service periods from the client's billing cycle and never reads this
+  // frequency — so the header states the cycle instead of offering a choice.
+  const headerFrequencyFollowsClient =
+    contractClientBillingCycle !== null && (summary?.contractCadenceLineCount ?? 0) === 0;
   const isSystemManagedDefault = contract?.is_system_managed_default === true;
   const primaryAssignmentUsesTenantRenewalDefaults =
     primaryAssignment?.use_tenant_renewal_defaults !== false;
@@ -1425,7 +1437,12 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
           <ArrowLeft className="h-4 w-4" />
           {t('contractDetail.backToContracts', { defaultValue: 'Back to Contracts' })}
         </Button>
-        <ContractHeader contract={contract} summary={summary} liveStatus={primaryAssignmentStatus} />
+        <ContractHeader
+          contract={contract}
+          summary={summary}
+          liveStatus={primaryAssignmentStatus}
+          billedClientBillingCycle={headerFrequencyFollowsClient ? contractClientBillingCycle : null}
+        />
         {sourceQuote ? (
           <div>
             <Button
@@ -1802,25 +1819,35 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         )}
                       </div>
                       <div className="space-y-1">
-                        <span className="text-xs text-muted-foreground">
-                          {t('contractDetail.headerCard.billingFrequencyLabel', {
-                            defaultValue: 'Billing Frequency *',
-                          })}
-                        </span>
-                        <CustomSelect
-                          id="edit-billing-frequency"
-                          value={editBillingFrequency}
-                          onValueChange={(value) => {
-                            setEditBillingFrequency(value);
-                            clearErrorIfSubmitted();
-                          }}
-                          options={billingFrequencyOptions}
-                          placeholder={t('contractDetail.headerCard.billingFrequencyPlaceholder', {
-                            defaultValue: 'Select billing frequency',
-                          })}
-                          className={hasAttemptedSubmit && !editBillingFrequency ? 'ring-1 ring-red-500' : ''}
-                          disabled={isSystemManagedDefault}
-                        />
+                        {headerFrequencyFollowsClient ? (
+                          <ClientCadenceFrequencyNotice
+                            clientBillingCycle={contractClientBillingCycle}
+                            pointerTarget="contract-lines-tab"
+                            automationId="contract-detail-client-cadence-frequency"
+                          />
+                        ) : (
+                          <>
+                            <span className="text-xs text-muted-foreground">
+                              {t('contractDetail.headerCard.billingFrequencyLabel', {
+                                defaultValue: 'Billing Frequency *',
+                              })}
+                            </span>
+                            <CustomSelect
+                              id="edit-billing-frequency"
+                              value={editBillingFrequency}
+                              onValueChange={(value) => {
+                                setEditBillingFrequency(value);
+                                clearErrorIfSubmitted();
+                              }}
+                              options={billingFrequencyOptions}
+                              placeholder={t('contractDetail.headerCard.billingFrequencyPlaceholder', {
+                                defaultValue: 'Select billing frequency',
+                              })}
+                              className={hasAttemptedSubmit && !editBillingFrequency ? 'ring-1 ring-red-500' : ''}
+                              disabled={isSystemManagedDefault}
+                            />
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center justify-between">

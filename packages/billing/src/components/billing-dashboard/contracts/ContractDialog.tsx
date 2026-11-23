@@ -498,6 +498,9 @@ export function ContractDialog({
             <div>
               <ClientCadenceFrequencyNotice
                 clientBillingCycle={selectedClient?.billing_cycle ?? null}
+                // Quick add has no cadence control of its own, so the pointer
+                // names the screen that does rather than a control that is not here.
+                pointerTarget="contract-wizard"
                 automationId="contract-dialog-client-cadence-frequency"
               />
             </div>

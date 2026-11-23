@@ -3154,6 +3154,9 @@
   "clientCadenceFrequency": {
     "followsClientSchedule": "As linhas seguem a programação de faturamento do cliente ({{cycle}}).",
     "pointer": "Para faturar com outra frequência, escolha abaixo \"Fatura no aniversário do contrato\".",
+    "pointerCadenceAbove": "Para faturar com outra frequência, defina acima \"Proprietário da cadência\" como \"Aniversário do contrato\".",
+    "pointerContractLines": "Para faturar com outra frequência, abra a aba \"Linhas de Contrato\" e defina a linha como \"Aniversário do contrato\".",
+    "pointerContractWizard": "Para faturar com outra frequência, crie o contrato no assistente de contratos e escolha \"Fatura no aniversário do contrato\".",
     "unknownCycle": "a programação de faturamento do cliente",
     "perClientPeriodWithCycle": "por período de faturamento do cliente ({{cycle}})",
     "perClientPeriod": "por período de faturamento do cliente",

@@ -1157,6 +1157,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               {followsClientSchedule ? (
                 <ClientCadenceFrequencyNotice
                   clientBillingCycle={clientBillingCycle}
+                  // The Cadence Owner select sits directly above this notice.
+                  pointerTarget="cadence-above"
                   automationId="create-custom-line-client-cadence-frequency"
                 />
               ) : (

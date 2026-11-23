@@ -3166,6 +3166,9 @@
   "clientCadenceFrequency": {
     "followsClientSchedule": "Pozycje podlegają harmonogramowi rozliczeń klienta ({{cycle}}).",
     "pointer": "Aby fakturować z inną częstotliwością, wybierz poniżej „Fakturuj w rocznicę umowy”.",
+    "pointerCadenceAbove": "Aby fakturować z inną częstotliwością, ustaw powyżej „Właściciel rytmu” na „Rocznica umowy”.",
+    "pointerContractLines": "Aby fakturować z inną częstotliwością, otwórz kartę „Linie kontraktowe” i ustaw linię na „Rocznica umowy”.",
+    "pointerContractWizard": "Aby fakturować z inną częstotliwością, utwórz umowę w kreatorze umów i wybierz „Fakturuj w rocznicę umowy”.",
     "unknownCycle": "harmonogram rozliczeń klienta",
     "perClientPeriodWithCycle": "za okres rozliczeniowy klienta ({{cycle}})",
     "perClientPeriod": "za okres rozliczeniowy klienta",

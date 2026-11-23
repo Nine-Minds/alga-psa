@@ -135,9 +135,37 @@ describe('client-cadence frequency: the authoring screens', () => {
     const quickAdd = read('../src/components/billing-dashboard/contracts/ContractDialog.tsx');
     expect(quickAdd).toContain('<ClientCadenceFrequencyNotice');
     expect(quickAdd).toContain('divergentPresetFrequencyBlocker(presetSelection, selectedClient?.billing_cycle)');
+    // Quick add holds no cadence control, so its pointer names the screen that does.
+    expect(quickAdd).toContain('pointerTarget="contract-wizard"');
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
     expect(customLine).toContain('<ClientCadenceFrequencyNotice');
+    expect(customLine).toContain('pointerTarget="cadence-above"');
     expect(customLine).toContain('cadence_owner: cadenceOwner');
+  });
+
+  it('the contract header states the billed cycle instead of offering a frequency', () => {
+    const detail = read('../src/components/billing-dashboard/contracts/ContractDetail.tsx');
+    // The select only survives where a line bills on the contract's own schedule.
+    expect(detail).toContain(
+      "contractClientBillingCycle !== null && (summary?.contractCadenceLineCount ?? 0) === 0",
+    );
+    expect(detail).toContain('headerFrequencyFollowsClient ? (\n                          <ClientCadenceFrequencyNotice');
+    expect(detail).toContain('pointerTarget="contract-lines-tab"');
+    expect(detail).toContain('billedClientBillingCycle={headerFrequencyFollowsClient ? contractClientBillingCycle : null}');
+    const header = read('../src/components/billing-dashboard/contracts/ContractHeader.tsx');
+    expect(header).toContain('const billedFrequency = billedClientBillingCycle ?? contract.billing_frequency;');
+    const actions = read('../src/actions/contractActions.ts');
+    expect(actions).toContain("cadence_owner: 'contract'");
+    expect(actions).toContain('contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0)');
+  });
+
+  it('the overview row states the cycle a client-cadence line bills on', () => {
+    const overview = read('../src/components/billing-dashboard/contracts/ContractOverview.tsx');
+    expect(overview).toContain("(line.cadence_owner ?? 'client') === 'client' && clientBillingCycle");
+    expect(overview).toContain('{formatFrequencyLabel(billedFrequency)}');
+    const actions = read('../src/actions/contractActions.ts');
+    expect(actions).toContain('clientBillingCycle: await getClientBillingCycle(knex, tenant, clientId)');
+    expect(actions).toContain("'cl.cadence_owner',");
   });
 
   it('the add-lines dialog asks before its parallel copies', () => {

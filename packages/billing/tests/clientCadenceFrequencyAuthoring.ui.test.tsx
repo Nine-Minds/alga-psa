@@ -59,6 +59,35 @@ describe('ClientCadenceFrequencyNotice', () => {
       screen.getByText("Lines follow the client's billing schedule (the client's billing schedule)."),
     ).toBeTruthy();
   });
+
+  // The pointer has to name a control the reader can reach. Quick add has no
+  // cadence control of its own, so pointing "below" sent people looking for one
+  // that is not there.
+  it('sends quick add to the wizard, which is where the cadence choice lives', () => {
+    render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" pointerTarget="contract-wizard" />);
+    expect(
+      screen.getByText(
+        'To bill on a different frequency, create the contract in the contract wizard and choose "Invoice on contract anniversary".',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/below\./)).toBeNull();
+  });
+
+  it('names the Cadence Owner select when it sits above the notice', () => {
+    render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" pointerTarget="cadence-above" />);
+    expect(
+      screen.getByText('To bill on a different frequency, set Cadence Owner above to "Contract anniversary".'),
+    ).toBeTruthy();
+  });
+
+  it('sends the contract header to the Contract Lines tab, which owns line cadence', () => {
+    render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" pointerTarget="contract-lines-tab" />);
+    expect(
+      screen.getByText(
+        'To bill on a different frequency, open the Contract Lines tab and set the line to "Contract anniversary".',
+      ),
+    ).toBeTruthy();
+  });
 });
 
 describe('ContractLineFrequencyResolution', () => {

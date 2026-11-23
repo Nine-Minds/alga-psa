@@ -27,6 +27,7 @@ import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/share
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
+import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
@@ -720,6 +721,12 @@ export const getContractLinesForContract = withAuth(async (user, { tenant }, con
 
 export interface IContractSummary {
   contractLineCount: number;
+  /**
+   * Lines billing on the contract's OWN schedule. Zero means every line follows
+   * the client's billing cycle, so the contract-level billing frequency is a
+   * value the engine never reads.
+   */
+  contractCadenceLineCount: number;
   totalClientAssignments: number;
   activeClientCount: number;
   poRequiredCount: number;
@@ -738,18 +745,29 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
       .first();
 
     let lineCountRaw: string | undefined;
+    let contractCadenceLineCountRaw: string | undefined;
     if (templateRecord) {
       const templateLineCount = await tenantScopedTable(knex, tenant, 'contract_template_lines')
         .where({ template_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = templateLineCount?.count;
+      const templateContractCadenceCount = await tenantScopedTable(knex, tenant, 'contract_template_lines')
+        .where({ template_id: contractId, cadence_owner: 'contract' })
+        .count('* as count')
+        .first() as { count: string } | undefined;
+      contractCadenceLineCountRaw = templateContractCadenceCount?.count;
     } else {
       const result = await tenantScopedTable(knex, tenant, 'contract_lines')
         .where({ contract_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = result?.count;
+      const contractCadenceCount = await tenantScopedTable(knex, tenant, 'contract_lines')
+        .where({ contract_id: contractId, cadence_owner: 'contract' })
+        .count('* as count')
+        .first() as { count: string } | undefined;
+      contractCadenceLineCountRaw = contractCadenceCount?.count;
     }
 
     const assignmentColumns = [
@@ -814,6 +832,7 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
 
     return {
       contractLineCount: Number(lineCountRaw ?? 0),
+      contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0),
       totalClientAssignments: totalAssignments,
       activeClientCount: activeAssignments,
       poRequiredCount: poRequiredAssignments,
@@ -971,6 +990,8 @@ export interface IContractLineOverview {
   /** Derived label kind ('PrepaidBlock' for Hourly lines with a block config); the stored type is untouched. */
   display_kind?: string;
   billing_frequency: string;
+  /** 'client' lines bill once per client billing period, whatever `billing_frequency` says. */
+  cadence_owner?: 'client' | 'contract';
   /** Effective timing (Hourly/Usage always resolve to arrears); never the raw column. */
   billing_timing: 'advance' | 'arrears';
   base_rate: number | null;  // For fixed lines - in cents
@@ -1034,6 +1055,8 @@ export interface IContractOverview {
   currencyCode: string;  // ISO currency code (e.g., 'USD', 'AUD')
   /** Owning client for contract-backed overviews (null for templates); lets usage deep links prefill the client filter. */
   clientId: string | null;
+  /** `clients.billing_cycle` of that client: the cadence client-cadence lines really bill on. */
+  clientBillingCycle: string | null;
   /**
    * Which billing profile(s) bill this contract, its payment terms, and where
    * each value comes from. Resolved live (never stored); null for templates.
@@ -1178,6 +1201,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           'cl.contract_line_name',
           'cl.contract_line_type',
           'cl.billing_frequency',
+          'cl.cadence_owner',
           'cl.billing_timing',
           'cl.display_order',
           'cl.custom_rate as base_rate'
@@ -1456,6 +1480,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       hasUsageServices,
       currencyCode,
       clientId,
+      clientBillingCycle: await getClientBillingCycle(knex, tenant, clientId),
       // Same engine functions the invoice uses; a template has no client to bill.
       billingTrace: isTemplate
         ? null

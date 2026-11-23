@@ -3154,6 +3154,9 @@
   "clientCadenceFrequency": {
     "followsClientSchedule": "Le righe seguono la pianificazione di fatturazione del cliente ({{cycle}}).",
     "pointer": "Per fatturare con un'altra frequenza, selezionare di seguito «Fatturazione sull'anniversario del contratto».",
+    "pointerCadenceAbove": "Per fatturare con un'altra frequenza, impostare sopra «Proprietario della cadenza» su «Anniversario contrattuale».",
+    "pointerContractLines": "Per fatturare con un'altra frequenza, aprire la scheda «Linee contrattuali» e impostare la riga su «Anniversario contrattuale».",
+    "pointerContractWizard": "Per fatturare con un'altra frequenza, creare il contratto nella procedura guidata e selezionare «Fatturazione sull'anniversario del contratto».",
     "unknownCycle": "la pianificazione di fatturazione del cliente",
     "perClientPeriodWithCycle": "per periodo di fatturazione del cliente ({{cycle}})",
     "perClientPeriod": "per periodo di fatturazione del cliente",

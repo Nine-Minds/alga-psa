@@ -21,11 +21,28 @@ export function useFormatClientBillingCycle(): (cycle: string) => string {
     }).toLowerCase();
 }
 
+/**
+ * Where the control that DOES change the cadence lives on this screen. The
+ * pointer has to name something the reader can actually reach: a screen with no
+ * cadence control of its own sends them to the one that has it.
+ */
+export type ClientCadencePointerTarget =
+  /** A cadence radio/select rendered below this notice (contract wizard). */
+  | 'cadence-below'
+  /** A Cadence Owner select rendered above this notice (custom line dialog). */
+  | 'cadence-above'
+  /** No cadence control here; the contract's lines carry it (contract detail). */
+  | 'contract-lines-tab'
+  /** No cadence control here at all; the full wizard has it (quick add). */
+  | 'contract-wizard';
+
 interface ClientCadenceFrequencyNoticeProps {
   /** `clients.billing_cycle` of the owning client; null when it is not known yet. */
   clientBillingCycle?: string | null;
   /** Rendered with the field Label when this replaces a Billing Frequency select. */
   withLabel?: boolean;
+  /** Which control the "bill on a different frequency" pointer names. */
+  pointerTarget?: ClientCadencePointerTarget;
   automationId?: string;
 }
 
@@ -42,6 +59,7 @@ interface ClientCadenceFrequencyNoticeProps {
 export function ClientCadenceFrequencyNotice({
   clientBillingCycle,
   withLabel = true,
+  pointerTarget = 'cadence-below',
   automationId = 'client-cadence-frequency-notice',
 }: ClientCadenceFrequencyNoticeProps) {
   const { t } = useTranslation('msp/contracts');
@@ -49,6 +67,22 @@ export function ClientCadenceFrequencyNotice({
   const cycleLabel = clientBillingCycle
     ? formatClientBillingCycle(clientBillingCycle)
     : t('clientCadenceFrequency.unknownCycle', { defaultValue: "the client's billing schedule" });
+  const pointer = {
+    'cadence-below': t('clientCadenceFrequency.pointer', {
+      defaultValue: 'To bill on a different frequency, choose "Invoice on contract anniversary" below.',
+    }),
+    'cadence-above': t('clientCadenceFrequency.pointerCadenceAbove', {
+      defaultValue: 'To bill on a different frequency, set Cadence Owner above to "Contract anniversary".',
+    }),
+    'contract-lines-tab': t('clientCadenceFrequency.pointerContractLines', {
+      defaultValue:
+        'To bill on a different frequency, open the Contract Lines tab and set the line to "Contract anniversary".',
+    }),
+    'contract-wizard': t('clientCadenceFrequency.pointerContractWizard', {
+      defaultValue:
+        'To bill on a different frequency, create the contract in the contract wizard and choose "Invoice on contract anniversary".',
+    }),
+  }[pointerTarget];
 
   return (
     <div className="space-y-2" data-automation-id={automationId}>
@@ -64,12 +98,7 @@ export function ClientCadenceFrequencyNotice({
           cycle: cycleLabel,
         })}
       </p>
-      <p className="text-xs text-[rgb(var(--color-text-400))]">
-        {t('clientCadenceFrequency.pointer', {
-          defaultValue:
-            "To bill on a different frequency, choose \"Invoice on contract anniversary\" below.",
-        })}
-      </p>
+      <p className="text-xs text-[rgb(var(--color-text-400))]">{pointer}</p>
     </div>
   );
 }

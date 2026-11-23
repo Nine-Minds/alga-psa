@@ -14,6 +14,13 @@ interface ContractHeaderProps {
   contract: IContract;
   summary?: IContractSummary | null;
   liveStatus?: ClientContractDerivedStatus;
+  /**
+   * `clients.billing_cycle` when every line of this contract bills on the
+   * client's schedule. The engine bills those lines once per client period and
+   * never reads `contracts.billing_frequency`, so the stat states the cycle
+   * being billed rather than a stored value nothing acts on.
+   */
+  billedClientBillingCycle?: string | null;
 }
 
 type SummaryStat = {
@@ -30,7 +37,12 @@ const formatNumber = (locale: string, value?: number, emptyLabel: string = '—'
   return value.toLocaleString(locale);
 };
 
-const ContractHeader: React.FC<ContractHeaderProps> = ({ contract, summary, liveStatus }) => {
+const ContractHeader: React.FC<ContractHeaderProps> = ({
+  contract,
+  summary,
+  liveStatus,
+  billedClientBillingCycle,
+}) => {
   const { t } = useTranslation('msp/contracts');
   const { locale, formatDate } = useFormatters();
   // Calendar days (start/end) are pinned with toCalendarDisplayDate; updated_at is a
@@ -42,12 +54,11 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({ contract, summary, live
   const formatBillingFrequency = useFormatBillingFrequency();
   const emptyLabel = t('common.notAvailable', { defaultValue: '—' });
   const status = liveStatus ?? contract.status;
+  const billedFrequency = billedClientBillingCycle ?? contract.billing_frequency;
   const stats: SummaryStat[] = [
     {
       label: t('contractHeader.labels.billingFrequency', { defaultValue: 'Billing Frequency' }),
-      value: contract.billing_frequency
-        ? formatBillingFrequency(contract.billing_frequency)
-        : emptyLabel,
+      value: billedFrequency ? formatBillingFrequency(billedFrequency) : emptyLabel,
       icon: Calendar,
     },
     {
