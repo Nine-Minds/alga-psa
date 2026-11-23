@@ -1,0 +1,397 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { v4 as uuidv4 } from 'uuid';
+import knexLib from 'knex';
+import type { Knex } from 'knex';
+
+// Guarded DB tests for the renewal draft: it is a reviewable SUCCESSOR of the expiring term
+// (correct dates, every line and every table hanging off it copied), not the empty one-day
+// contract it used to be. Run with HOUR_BLOCK_DB_TESTS=1 (see prepaidBlockInvoicing.db.test.ts
+// for the env vars).
+const enabled = process.env.HOUR_BLOCK_DB_TESTS === '1';
+
+const config = {
+  host: process.env.HOUR_BLOCK_DB_HOST || '127.0.0.1',
+  port: Number(process.env.HOUR_BLOCK_DB_PORT || 6472),
+  user: process.env.HOUR_BLOCK_DB_USER || 'app_user',
+  password: process.env.HOUR_BLOCK_DB_PASSWORD || '',
+  database: process.env.HOUR_BLOCK_DB_NAME || 'server',
+};
+
+let db: Knex;
+let tenant: string;
+let userId: string;
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  getSession: vi.fn(async () => ({ user: { id: userId } })),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/db', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/db');
+  return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db, tenant })) };
+});
+vi.mock('@alga-psa/formatting/avatarUtils', () => ({
+  getClientLogoUrlsBatch: vi.fn(async () => new Map()),
+  getClientLogoUrl: vi.fn(async () => null),
+}));
+
+const dateOnly = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+
+interface World {
+  clientId: string;
+  profileId: string;
+  serviceId: string;
+  otherServiceId: string;
+  contractId: string;
+  clientContractId: string;
+  fixedLineId: string;
+  blockLineId: string;
+  fixedConfigId: string;
+  scheduleId: string;
+}
+
+async function setup(opts: { withSchedule?: boolean } = {}): Promise<World> {
+  db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
+  tenant = uuidv4();
+  userId = uuidv4();
+  const clientId = uuidv4();
+  const profileId = uuidv4();
+  const typeId = uuidv4();
+  const serviceId = uuidv4();
+  const otherServiceId = uuidv4();
+  const contractId = uuidv4();
+  const clientContractId = uuidv4();
+  const fixedLineId = uuidv4();
+  const blockLineId = uuidv4();
+  const fixedConfigId = uuidv4();
+  const blockConfigId = uuidv4();
+  const bucketId = uuidv4();
+  const scheduleId = uuidv4();
+  const locationId = uuidv4();
+
+  await db('tenants').insert({ tenant, client_name: 'RD Tenant', email: 'rd@test.local', billing_source: 'test' });
+  await db('clients').insert({ tenant, client_id: clientId, client_name: 'RD Client' });
+  await db('client_locations').insert({
+    tenant, location_id: locationId, client_id: clientId, location_name: 'HQ', address_line1: '1 Main St',
+    city: 'Springfield', country_code: 'US', country_name: 'United States', is_default: true,
+  });
+  await db('users').insert({
+    user_id: userId, tenant, username: `rd_${userId.slice(0, 8)}`, hashed_password: 'x',
+    email: `rd_${userId.slice(0, 8)}@test.local`, user_type: 'internal', first_name: 'R', last_name: 'D',
+  });
+  await db('client_billing_profiles').insert({ tenant, billing_profile_id: profileId, client_id: clientId, name: 'RD Profile', is_default: true });
+  await db('service_types').insert({ id: typeId, tenant, name: 'RD Type', is_active: true, order_number: 1 });
+  for (const [id, name] of [[serviceId, 'Managed Workstation'], [otherServiceId, 'Remote Support']] as const) {
+    await db('service_catalog').insert({
+      service_id: id, tenant, service_name: name, custom_service_type_id: typeId,
+      billing_method: 'fixed', default_rate: 10000, unit_of_measure: 'unit',
+      category_id: null, tax_rate_id: null, item_kind: 'service', is_active: true, is_license: false,
+    });
+  }
+
+  await db('contracts').insert({
+    tenant, contract_id: contractId, contract_name: 'Gold Support', contract_description: 'The expiring term',
+    owner_client_id: clientId, billing_frequency: 'monthly', currency_code: 'EUR',
+    status: 'active', is_active: true, is_template: false, created_at: '2026-01-01T00:00:00Z',
+  });
+  await db('client_contracts').insert({
+    tenant, client_contract_id: clientContractId, client_id: clientId, contract_id: contractId,
+    start_date: '2026-01-01', end_date: '2026-12-31', is_active: true, status: 'pending',
+    renewal_mode: 'manual', notice_period_days: 30, renewal_term_months: 12, use_tenant_renewal_defaults: false,
+    billing_profile_id: profileId, po_required: true, po_number: 'PO-1', po_amount: 500000,
+  });
+
+  // A Fixed line with a per-service configuration, a fixed config, a pool and a line default.
+  await db('contract_lines').insert({
+    tenant, contract_line_id: fixedLineId, contract_id: contractId, contract_line_name: 'Managed Seats',
+    description: 'Per seat', invoice_line_description: 'Managed seats', invoice_line_subtitle: 'Monthly',
+    billing_frequency: 'monthly', contract_line_type: 'Fixed', is_custom: false, is_active: true,
+    custom_rate: 250000, rate_provenance: 'custom', display_order: 1, billing_timing: 'in_advance',
+    cadence_owner: 'client', enable_proration: true, billing_cycle_alignment: 'start',
+    minimum_billable_time: 15, round_up_to_nearest: 15, location_id: locationId,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+  await db('contract_line_services').insert([
+    { tenant, contract_line_id: fixedLineId, service_id: serviceId, quantity: 10, custom_rate: 20000 },
+    { tenant, contract_line_id: fixedLineId, service_id: otherServiceId, quantity: 1, custom_rate: 50000 },
+  ]);
+  await db('contract_line_service_configuration').insert({
+    tenant, config_id: fixedConfigId, contract_line_id: fixedLineId, service_id: serviceId,
+    configuration_type: 'Fixed', custom_rate: null, quantity: 10,
+  });
+  await db('contract_line_service_fixed_config').insert({
+    tenant, config_id: fixedConfigId, base_rate: 20000, base_rate_basis: 'per_unit',
+    pricing_basis: 'unit', rate_provenance: 'custom',
+  });
+  await db('contract_line_service_defaults').insert({
+    tenant, default_id: uuidv4(), contract_line_id: fixedLineId, service_id: serviceId,
+    line_type: 'Fixed', default_tax_behavior: null, metadata: null,
+  });
+  await db('contract_line_unit_pricing_revisions').insert({
+    tenant, revision_id: uuidv4(), contract_line_id: fixedLineId, service_id: serviceId, config_id: fixedConfigId,
+    quantity: 12, unit_rate_cents: 21000, price_policy: 'override', version: 1, effective_period_start: '2026-06-01',
+  });
+  await db('contract_line_buckets').insert({
+    tenant, bucket_id: bucketId, contract_line_id: fixedLineId, bucket_name: 'Included hours',
+    total_minutes: 600, overage_rate: 15000, allow_rollover: true, billing_period: 'monthly',
+    after_hours_multiplier: null, business_hours_schedule_id: null, covers_all_services: false,
+  });
+  await db('contract_line_bucket_services').insert({
+    tenant, bucket_id: bucketId, service_id: otherServiceId, contract_line_id: fixedLineId, burn_multiplier: 2,
+  });
+
+  // An Hourly Prepaid Block line.
+  await db('contract_lines').insert({
+    tenant, contract_line_id: blockLineId, contract_id: contractId, contract_line_name: 'Block Line',
+    billing_frequency: 'monthly', contract_line_type: 'Hourly', display_order: 2,
+    custom_rate: null, rate_provenance: 'inherited', created_at: '2026-01-01T00:00:00Z',
+  });
+  await db('contract_line_services').insert({ tenant, contract_line_id: blockLineId, service_id: otherServiceId, quantity: 1, custom_rate: 11000 });
+  await db('contract_line_service_configuration').insert({
+    tenant, config_id: blockConfigId, contract_line_id: blockLineId, service_id: otherServiceId,
+    configuration_type: 'Hourly', custom_rate: null, quantity: 1,
+  });
+  await db('contract_line_service_hourly_configs').insert({
+    tenant, config_id: blockConfigId, hourly_rate: 11000, minimum_billable_time: 30, round_up_to_nearest: 15,
+  });
+  await db('contract_line_service_hourly_config').insert({
+    tenant, config_id: blockConfigId, minimum_billable_time: 30, round_up_to_nearest: 15,
+    enable_overtime: true, overtime_rate: 16500, overtime_threshold: 40,
+    enable_after_hours_rate: true, after_hours_multiplier: 1.5,
+  });
+  await db('contract_line_prepaid_blocks').insert({
+    tenant, contract_line_id: blockLineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
+    trigger_on_expiry: true, trigger_on_renewal: true, sold_as_service_id: otherServiceId,
+  });
+
+  if (opts.withSchedule) {
+    // A step price that is in force on the successor's first day: the draft bakes it in and the
+    // schedule itself stays with the old term.
+    await db('contract_pricing_schedules').insert({
+      tenant, schedule_id: scheduleId, contract_id: contractId, contract_line_id: fixedLineId,
+      effective_date: '2026-07-01', end_date: null, custom_rate: 275000,
+    });
+  }
+
+  return {
+    clientId, profileId, serviceId, otherServiceId, contractId, clientContractId,
+    fixedLineId, blockLineId, fixedConfigId, scheduleId,
+  };
+}
+
+afterEach(async () => {
+  if (!db) return;
+  for (const table of [
+    'contract_pricing_schedules', 'contract_line_unit_pricing_revisions', 'contract_line_service_defaults',
+    'contract_line_bucket_services', 'contract_line_buckets', 'contract_line_prepaid_blocks',
+    'contract_line_service_usage_config', 'contract_line_service_hourly_config', 'contract_line_service_hourly_configs',
+    'contract_line_service_fixed_config', 'contract_line_service_configuration', 'contract_line_services',
+    'contract_lines', 'client_billing_profiles', 'client_locations',
+  ]) {
+    await db(table).where({ tenant }).delete();
+  }
+  await db('client_contracts').where({ tenant }).update({ created_draft_contract_id: null });
+  for (const table of ['client_contracts', 'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tenants']) {
+    await db(table).where({ tenant }).delete();
+  }
+  await db.destroy();
+});
+
+const createDraft = async (clientContractId: string) => {
+  const { createRenewalDraftForQueueItem } = await import('../src/actions/renewalsQueueActions');
+  return await createRenewalDraftForQueueItem(clientContractId) as any;
+};
+const replaceDraft = async (clientContractId: string) => {
+  const { replaceRenewalDraftForQueueItem } = await import('../src/actions/renewalsQueueActions');
+  return await replaceRenewalDraftForQueueItem(clientContractId) as any;
+};
+
+describe.runIf(enabled)('renewal draft dates', () => {
+  it('starts the day after the expiring term ends and runs renewal_term_months', async () => {
+    const w = await setup();
+    const result = await createDraft(w.clientContractId);
+
+    expect(result.start_date).toBe('2027-01-01');
+    expect(result.end_date).toBe('2027-12-31');
+    const assignment = await db('client_contracts').where({ tenant, client_contract_id: result.draft_client_contract_id }).first();
+    expect(dateOnly(assignment.start_date)).toBe('2027-01-01');
+    expect(dateOnly(assignment.end_date)).toBe('2027-12-31');
+    expect(assignment.is_active).toBe(false);
+    // PO fields reset, billing profile carried.
+    expect(assignment.po_required).toBe(false);
+    expect(assignment.po_number).toBeNull();
+    expect(assignment.po_amount).toBeNull();
+    expect(assignment.billing_profile_id).toBe(w.profileId);
+
+    const draftContract = await db('contracts').where({ tenant, contract_id: result.created_draft_contract_id }).first();
+    expect(draftContract).toMatchObject({ status: 'draft', is_active: false, renewal_of_contract_id: w.contractId });
+  });
+
+  it('falls back to the expiring term length when no renewal_term_months is set', async () => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({ renewal_term_months: null });
+
+    const result = await createDraft(w.clientContractId);
+    expect(result.start_date).toBe('2027-01-01');
+    expect(result.end_date).toBe('2027-12-31');
+  });
+
+  it('leaves an evergreen successor open-ended, starting at the next review anchor', async () => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({ end_date: null });
+
+    const result = await createDraft(w.clientContractId);
+    expect(result.end_date).toBeNull();
+    expect(result.start_date!.slice(5)).toBe('01-01');
+    const assignment = await db('client_contracts').where({ tenant, client_contract_id: result.draft_client_contract_id }).first();
+    expect(assignment.end_date).toBeNull();
+  });
+});
+
+describe.runIf(enabled)('renewal draft content', () => {
+  it('copies every line and every table hanging off it', async () => {
+    const w = await setup();
+    const result = await createDraft(w.clientContractId);
+
+    const draftLines = await db('contract_lines').where({ tenant, contract_id: result.created_draft_contract_id }).orderBy('display_order');
+    const sourceLines = await db('contract_lines').where({ tenant, contract_id: w.contractId }).orderBy('display_order');
+    expect(draftLines).toHaveLength(sourceLines.length);
+
+    const comparableLine = (row: any) => ({
+      contract_line_name: row.contract_line_name,
+      description: row.description,
+      invoice_line_description: row.invoice_line_description,
+      invoice_line_subtitle: row.invoice_line_subtitle,
+      billing_frequency: row.billing_frequency,
+      contract_line_type: row.contract_line_type,
+      custom_rate: row.custom_rate === null ? null : Number(row.custom_rate),
+      rate_provenance: row.rate_provenance,
+      enable_overtime: row.enable_overtime,
+      overtime_rate: row.overtime_rate,
+      overtime_threshold: row.overtime_threshold,
+      enable_after_hours_rate: row.enable_after_hours_rate,
+      after_hours_multiplier: row.after_hours_multiplier,
+      minimum_billable_time: row.minimum_billable_time,
+      round_up_to_nearest: row.round_up_to_nearest,
+      billing_timing: row.billing_timing,
+      cadence_owner: row.cadence_owner,
+      enable_proration: row.enable_proration,
+      billing_cycle_alignment: row.billing_cycle_alignment,
+      display_order: row.display_order,
+      location_id: row.location_id,
+    });
+    expect(draftLines.map(comparableLine)).toEqual(sourceLines.map(comparableLine));
+
+    const draftFixedLine = draftLines.find((l) => l.contract_line_name === 'Managed Seats')!;
+    const draftBlockLine = draftLines.find((l) => l.contract_line_name === 'Block Line')!;
+
+    // Services, with quantities and rates.
+    const services = async (lineId: string) => (await db('contract_line_services').where({ tenant, contract_line_id: lineId }).orderBy('service_id'))
+      .map((r: any) => ({ service_id: r.service_id, quantity: r.quantity, custom_rate: r.custom_rate === null ? null : Number(r.custom_rate) }));
+    expect(await services(draftFixedLine.contract_line_id)).toEqual(await services(w.fixedLineId));
+    expect(await services(draftBlockLine.contract_line_id)).toEqual(await services(w.blockLineId));
+
+    // Configuration + Fixed typed config.
+    const draftConfig = await db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: draftFixedLine.contract_line_id }).first();
+    expect(draftConfig).toMatchObject({ configuration_type: 'Fixed', service_id: w.serviceId, quantity: 10 });
+    const draftFixedConfig = await db('contract_line_service_fixed_config').where({ tenant, config_id: draftConfig.config_id }).first();
+    expect(Number(draftFixedConfig.base_rate)).toBe(20000);
+    expect(draftFixedConfig).toMatchObject({ pricing_basis: 'unit', base_rate_basis: 'per_unit', rate_provenance: 'custom' });
+
+    // Hourly typed configs: both tables.
+    const draftBlockConfig = await db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: draftBlockLine.contract_line_id }).first();
+    const hourlyRate = await db('contract_line_service_hourly_configs').where({ tenant, config_id: draftBlockConfig.config_id }).first();
+    const hourlyTerms = await db('contract_line_service_hourly_config').where({ tenant, config_id: draftBlockConfig.config_id }).first();
+    expect(Number(hourlyRate.hourly_rate)).toBe(11000);
+    expect(hourlyRate).toMatchObject({ minimum_billable_time: 30, round_up_to_nearest: 15 });
+    expect(hourlyTerms).toMatchObject({ enable_overtime: true, overtime_threshold: 40, enable_after_hours_rate: true });
+    expect(Number(hourlyTerms.overtime_rate)).toBe(16500);
+
+    // Pools and their members.
+    const draftPool = await db('contract_line_buckets').where({ tenant, contract_line_id: draftFixedLine.contract_line_id }).first();
+    expect(draftPool).toMatchObject({ bucket_name: 'Included hours', total_minutes: 600, allow_rollover: true, billing_period: 'monthly' });
+    expect(Number(draftPool.overage_rate)).toBe(15000);
+    expect(draftPool.bucket_id).not.toBe(null);
+    const draftPoolMembers = await db('contract_line_bucket_services').where({ tenant, bucket_id: draftPool.bucket_id });
+    expect(draftPoolMembers).toHaveLength(1);
+    expect(draftPoolMembers[0]).toMatchObject({ service_id: w.otherServiceId, burn_multiplier: 2 });
+
+    // Prepaid Block overlay, including the triggers.
+    const draftBlockConfigRow = await db('contract_line_prepaid_blocks').where({ tenant, contract_line_id: draftBlockLine.contract_line_id }).first();
+    expect(draftBlockConfigRow).toMatchObject({
+      block_minutes: 600, expiry_months: 12, trigger_on_expiry: true, trigger_on_renewal: true,
+      sold_as_service_id: w.otherServiceId,
+    });
+    expect(Number(draftBlockConfigRow.block_price)).toBe(100000);
+
+    // Line service defaults.
+    expect(await db('contract_line_service_defaults').where({ tenant, contract_line_id: draftFixedLine.contract_line_id }))
+      .toHaveLength(1);
+
+    // The unit-pricing state in force opens the successor line at its start date.
+    const revisions = await db('contract_line_unit_pricing_revisions').where({ tenant, contract_line_id: draftFixedLine.contract_line_id });
+    expect(revisions).toHaveLength(1);
+    expect(revisions[0]).toMatchObject({ quantity: 12, price_policy: 'override', version: 1, service_id: w.serviceId });
+    expect(Number(revisions[0].unit_rate_cents)).toBe(21000);
+    expect(dateOnly(revisions[0].effective_period_start)).toBe('2027-01-01');
+    expect(revisions[0].config_id).toBe(draftConfig.config_id);
+  });
+
+  it('bakes in the pricing-schedule step in force at the draft start and leaves the source schedules alone', async () => {
+    const w = await setup({ withSchedule: true });
+    const result = await createDraft(w.clientContractId);
+
+    const draftFixedLine = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Managed Seats' }).first();
+    expect(Number(draftFixedLine.custom_rate)).toBe(275000);
+    expect(draftFixedLine.rate_provenance).toBe('custom');
+
+    // Term-scoped step pricing stays with the expiring term, and none is copied to the draft.
+    const sourceSchedules = await db('contract_pricing_schedules').where({ tenant, contract_id: w.contractId });
+    expect(sourceSchedules).toHaveLength(1);
+    expect(Number(sourceSchedules[0].custom_rate)).toBe(275000);
+    expect(await db('contract_pricing_schedules').where({ tenant, contract_id: result.created_draft_contract_id })).toHaveLength(0);
+  });
+
+  it('refuses to draft from a system-managed default contract', async () => {
+    const w = await setup();
+    await db('contracts').where({ tenant, contract_id: w.contractId }).update({ is_system_managed_default: true });
+    await expect(createDraft(w.clientContractId)).rejects.toThrow(/system-managed default/i);
+  });
+});
+
+describe.runIf(enabled)('renewal draft linkage', () => {
+  it('hands back a linked draft untouched, even after the operator re-dated it', async () => {
+    const w = await setup();
+    const first = await createDraft(w.clientContractId);
+    // The operator moved the draft's dates (the lapsed-list and invoice-guard advice).
+    await db('client_contracts').where({ tenant, client_contract_id: first.draft_client_contract_id })
+      .update({ start_date: '2027-02-01', end_date: '2028-01-31' });
+
+    const second = await createDraft(w.clientContractId);
+    expect(second.created_draft_contract_id).toBe(first.created_draft_contract_id);
+    expect(second.reused_existing_draft).toBe(true);
+
+    const assignment = await db('client_contracts').where({ tenant, client_contract_id: first.draft_client_contract_id }).first();
+    expect(dateOnly(assignment.start_date)).toBe('2027-02-01');
+    const draftContract = await db('contracts').where({ tenant, contract_id: first.created_draft_contract_id }).first();
+    // Still a renewal of the source: activating it completes and truncates.
+    expect(draftContract.renewal_of_contract_id).toBe(w.contractId);
+  });
+
+  it('only an explicit replacement unlinks a draft, on both sides, and creates a fresh one', async () => {
+    const w = await setup();
+    const first = await createDraft(w.clientContractId);
+    const replaced = await replaceDraft(w.clientContractId);
+
+    expect(replaced.created_draft_contract_id).not.toBe(first.created_draft_contract_id);
+    const orphan = await db('contracts').where({ tenant, contract_id: first.created_draft_contract_id }).first();
+    expect(orphan.renewal_of_contract_id).toBeNull();
+    expect(orphan.status).toBe('draft');
+    const source = await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first();
+    expect(source.created_draft_contract_id).toBe(replaced.created_draft_contract_id);
+    expect(source.last_action).toBe('replace_renewal_draft');
+  });
+});

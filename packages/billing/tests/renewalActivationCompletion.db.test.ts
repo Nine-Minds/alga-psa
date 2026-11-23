@@ -1,0 +1,293 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { v4 as uuidv4 } from 'uuid';
+import knexLib from 'knex';
+import type { Knex } from 'knex';
+
+// Guarded DB tests for what happens when a renewal draft actually becomes active, exercised
+// through the real activation paths (the UI "Set to Active" action and the contract header
+// update), not by calling the queue action directly: blocks are re-owned, the expiring term is
+// truncated to the day before the successor starts so the two never bill the same months, and
+// the renewal work item is completed. Run with HOUR_BLOCK_DB_TESTS=1 (see
+// prepaidBlockInvoicing.db.test.ts for the env vars).
+const enabled = process.env.HOUR_BLOCK_DB_TESTS === '1';
+
+const config = {
+  host: process.env.HOUR_BLOCK_DB_HOST || '127.0.0.1',
+  port: Number(process.env.HOUR_BLOCK_DB_PORT || 6472),
+  user: process.env.HOUR_BLOCK_DB_USER || 'app_user',
+  password: process.env.HOUR_BLOCK_DB_PASSWORD || '',
+  database: process.env.HOUR_BLOCK_DB_NAME || 'server',
+};
+
+let db: Knex;
+let tenant: string;
+let userId: string;
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  getSession: vi.fn(async () => ({ user: { id: userId } })),
+}));
+vi.mock('@alga-psa/auth/withAuth', () => ({
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
+  projectClientForSubject: vi.fn((client: any) => client),
+  projectClientsForSubject: vi.fn((clients: any) => clients),
+}));
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishEvent: vi.fn(async () => undefined),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+  publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+  publishNonCatalogEventByName: vi.fn(async () => undefined),
+  publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+vi.mock('@alga-psa/formatting/avatarUtils', () => ({
+  getClientLogoUrlsBatch: vi.fn(async () => new Map()),
+  getClientLogoUrl: vi.fn(async () => null),
+}));
+vi.mock('@alga-psa/db', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/db');
+  return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db, tenant })) };
+});
+
+const dateOnly = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+
+interface World {
+  clientId: string;
+  serviceId: string;
+  sourceContractId: string;
+  sourceClientContractId: string;
+  sourceLineId: string;
+  successorContractId: string;
+  successorClientContractId: string;
+  successorLineId: string;
+}
+
+/**
+ * The source term was auto-extended to 2027-12-31; the negotiated successor starts 2027-01-01.
+ * Activating the successor must pull the source term back to 2026-12-31.
+ */
+async function setup(opts: {
+  sourceStatus?: string;
+  successorStart?: string;
+  sourceEnd?: string;
+  linkRenewal?: boolean;
+} = {}): Promise<World> {
+  db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
+  tenant = uuidv4();
+  userId = uuidv4();
+  const clientId = uuidv4();
+  const typeId = uuidv4();
+  const serviceId = uuidv4();
+  const sourceContractId = uuidv4();
+  const sourceClientContractId = uuidv4();
+  const sourceLineId = uuidv4();
+  const successorContractId = uuidv4();
+  const successorClientContractId = uuidv4();
+  const successorLineId = uuidv4();
+  const successorStart = opts.successorStart ?? '2027-01-01';
+
+  await db('tenants').insert({ tenant, client_name: 'RA Tenant', email: 'ra@test.local', billing_source: 'test' });
+  await db('clients').insert({ tenant, client_id: clientId, client_name: 'RA Client' });
+  await db('users').insert({
+    user_id: userId, tenant, username: `ra_${userId.slice(0, 8)}`, hashed_password: 'x',
+    email: `ra_${userId.slice(0, 8)}@test.local`, user_type: 'internal', first_name: 'R', last_name: 'A',
+  });
+  await db('service_types').insert({ id: typeId, tenant, name: 'RA Type', is_active: true, order_number: 1 });
+  await db('service_catalog').insert({
+    service_id: serviceId, tenant, service_name: 'Remote Support', custom_service_type_id: typeId,
+    billing_method: 'hourly', default_rate: 11000, unit_of_measure: 'hour',
+    category_id: null, tax_rate_id: null, item_kind: 'service', is_active: true, is_license: false,
+  });
+
+  await db('contracts').insert({
+    tenant, contract_id: sourceContractId, contract_name: 'Term A', owner_client_id: clientId,
+    currency_code: 'EUR', status: 'active', is_active: true, created_at: '2026-01-01T00:00:00Z',
+  });
+  await db('contracts').insert({
+    tenant, contract_id: successorContractId, contract_name: 'Term A (Renewal Draft)', owner_client_id: clientId,
+    currency_code: 'EUR', status: 'draft', is_active: false, created_at: '2026-11-01T00:00:00Z',
+    renewal_of_contract_id: opts.linkRenewal === false ? null : sourceContractId,
+  });
+  await db('client_contracts').insert({
+    tenant, client_contract_id: sourceClientContractId, client_id: clientId, contract_id: sourceContractId,
+    start_date: '2026-01-01', end_date: opts.sourceEnd ?? '2027-12-31', is_active: true,
+    status: opts.sourceStatus ?? 'renewing', created_draft_contract_id: successorContractId,
+    renewal_mode: 'auto', notice_period_days: 30, renewal_term_months: 12, use_tenant_renewal_defaults: false,
+  });
+  await db('client_contracts').insert({
+    tenant, client_contract_id: successorClientContractId, client_id: clientId, contract_id: successorContractId,
+    start_date: successorStart, end_date: '2027-12-31', is_active: false,
+  });
+
+  for (const [contractId, lineId, name] of [
+    [sourceContractId, sourceLineId, 'Block A'],
+    [successorContractId, successorLineId, 'Block B'],
+  ] as const) {
+    await db('contract_lines').insert({
+      tenant, contract_line_id: lineId, contract_id: contractId, contract_line_name: name,
+      contract_line_type: 'Hourly', billing_frequency: 'monthly', created_at: '2026-01-01T00:00:00Z',
+    });
+    await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: serviceId });
+    await db('contract_line_prepaid_blocks').insert({
+      tenant, contract_line_id: lineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
+      trigger_on_expiry: false, trigger_on_renewal: false, sold_as_service_id: serviceId,
+    });
+  }
+
+  return {
+    clientId, serviceId, sourceContractId, sourceClientContractId, sourceLineId,
+    successorContractId, successorClientContractId, successorLineId,
+  };
+}
+
+afterEach(async () => {
+  if (!db) return;
+  for (const table of [
+    'recurring_service_periods', 'invoice_charges', 'invoices', 'hour_block_audit', 'hour_blocks',
+    'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_services', 'contract_lines',
+  ]) {
+    await db(table).where({ tenant }).delete();
+  }
+  await db('client_contracts').where({ tenant }).update({ created_draft_contract_id: null });
+  for (const table of ['client_contracts', 'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tenants']) {
+    await db(table).where({ tenant }).delete();
+  }
+  await db.destroy();
+});
+
+async function insertBlock(w: World) {
+  const blockId = uuidv4();
+  await db('hour_blocks').insert({
+    block_id: blockId, tenant, client_id: w.clientId, service_id: w.serviceId, total_minutes: 600,
+    remaining_minutes: 120, hourly_rate: 10000, purchase_amount: 100000, currency_code: 'EUR',
+    status: 'active', purchased_at: '2026-06-01T00:00:00Z', source_type: 'contract',
+    expiration_date: '2027-06-30', contract_line_id: w.sourceLineId, client_contract_id: w.sourceClientContractId,
+    service_period_record_id: uuidv4(),
+  });
+  return blockId;
+}
+
+/** An invoice (draft invoices count too) claiming a source period past the truncation point. */
+async function invoiceSourcePeriod(w: World, periodStart: string, periodEnd: string) {
+  const invoiceId = uuidv4();
+  await db('invoices').insert({
+    invoice_id: invoiceId, tenant, client_id: w.clientId, invoice_number: `RA-${invoiceId.slice(0, 8)}`,
+    invoice_date: '2027-01-01', due_date: '2027-01-31', total_amount: 100000, subtotal: 100000,
+    tax: 0, status: 'draft', is_manual: true, is_prepayment: false, credit_applied: 0,
+  });
+  await db('recurring_service_periods').insert({
+    tenant, schedule_key: `schedule:${tenant}:${w.sourceLineId}:client:advance:recurring`,
+    period_key: `period:${periodStart}:${periodEnd}`, revision: 1, obligation_id: w.sourceLineId,
+    obligation_type: 'contract_line', charge_family: 'recurring', cadence_owner: 'client', due_position: 'advance',
+    lifecycle_state: 'billed', service_period_start: periodStart, service_period_end: periodEnd,
+    invoice_window_start: periodStart, invoice_window_end: periodEnd,
+    provenance_kind: 'generated', source_rule_version: '1.0.0',
+    invoice_id: invoiceId, invoice_charge_id: uuidv4(), invoice_charge_detail_id: uuidv4(),
+    invoice_linked_at: '2027-01-02T00:00:00Z',
+  });
+  return invoiceId;
+}
+
+const activateViaUiAction = async (clientContractId: string) => {
+  const { activateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+  return await activateClientContractForBilling(clientContractId) as any;
+};
+
+const activateViaHeaderUpdate = async (contractId: string) => {
+  const { updateContractHeaderWithEvents } = await import('../src/lib/contractUpdate');
+  const current = await db('contracts').where({ tenant, contract_id: contractId }).first();
+  return await updateContractHeaderWithEvents(db, tenant, current as any, { status: 'active', is_active: true } as any, userId);
+};
+
+const sourceRow = (w: World) => db('client_contracts').where({ tenant, client_contract_id: w.sourceClientContractId }).first();
+
+describe.runIf(enabled)('renewal completion through the UI activation path', () => {
+  it('re-owns blocks, truncates the extended source term and completes the work item', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w);
+
+    await activateViaUiAction(w.successorClientContractId);
+
+    const block = await db('hour_blocks').where({ tenant, block_id: blockId }).first();
+    expect(block.contract_line_id).toBe(w.successorLineId);
+    expect(block.client_contract_id).toBe(w.successorClientContractId);
+    expect(block.remaining_minutes).toBe(120);
+
+    const source = await sourceRow(w);
+    // No overlap and no gap: the source ends the day before the successor starts.
+    expect(dateOnly(source.end_date)).toBe('2026-12-31');
+    expect(source.status).toBe('completed');
+    expect(source.last_action).toBe('complete_after_activation');
+    expect(String(source.last_action_note)).toContain('renewing');
+  });
+
+  it('completes even when the operator never clicked Mark renewing', async () => {
+    const w = await setup({ sourceStatus: 'pending' });
+    await activateViaUiAction(w.successorClientContractId);
+    const source = await sourceRow(w);
+    expect(source.status).toBe('completed');
+    expect(String(source.last_action_note)).toContain('pending');
+  });
+
+  it('is idempotent: activating twice completes once and does not move the term again', async () => {
+    const w = await setup();
+    await activateViaUiAction(w.successorClientContractId);
+    const afterFirst = await sourceRow(w);
+    await activateViaUiAction(w.successorClientContractId).catch(() => undefined);
+    const afterSecond = await sourceRow(w);
+    expect(dateOnly(afterSecond.end_date)).toBe(dateOnly(afterFirst.end_date));
+    expect(afterSecond.status).toBe('completed');
+  });
+
+  it('leaves a contract that is not a renewal alone', async () => {
+    const w = await setup({ linkRenewal: false });
+    await activateViaUiAction(w.successorClientContractId);
+    const source = await sourceRow(w);
+    expect(dateOnly(source.end_date)).toBe('2027-12-31');
+    expect(source.status).toBe('renewing');
+  });
+
+  it('refuses to truncate across an invoice that already covers the source past the boundary', async () => {
+    const w = await setup();
+    await invoiceSourcePeriod(w, '2027-01-01', '2027-02-01');
+
+    await expect(activateViaUiAction(w.successorClientContractId)).rejects.toThrow(/adjust the renewal draft/i);
+
+    const source = await sourceRow(w);
+    expect(dateOnly(source.end_date)).toBe('2027-12-31');
+    expect(source.status).toBe('renewing');
+  });
+
+  it('refuses when the successor would start on or before the term it renews', async () => {
+    const w = await setup({ successorStart: '2025-12-01' });
+    await expect(activateViaUiAction(w.successorClientContractId)).rejects.toThrow(/start date/i);
+  });
+
+  it('does not truncate a term that already ends before the successor starts', async () => {
+    const w = await setup({ sourceEnd: '2026-12-31' });
+    await activateViaUiAction(w.successorClientContractId);
+    const source = await sourceRow(w);
+    expect(dateOnly(source.end_date)).toBe('2026-12-31');
+    expect(source.status).toBe('completed');
+  });
+});
+
+describe.runIf(enabled)('renewal completion through the contract header update', () => {
+  it('completes the renewal when a draft contract header is taken to active', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w);
+    // The assignment of the successor is already confirmed; only the header is still draft.
+    await db('client_contracts').where({ tenant, client_contract_id: w.successorClientContractId }).update({ is_active: true });
+
+    await activateViaHeaderUpdate(w.successorContractId);
+
+    const source = await sourceRow(w);
+    expect(dateOnly(source.end_date)).toBe('2026-12-31');
+    expect(source.status).toBe('completed');
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).contract_line_id).toBe(w.successorLineId);
+  });
+});

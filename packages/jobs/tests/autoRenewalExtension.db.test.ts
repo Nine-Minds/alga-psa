@@ -1,0 +1,403 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { v4 as uuidv4 } from 'uuid';
+import type { Knex } from 'knex';
+import knexLib from 'knex';
+import { processRenewalQueueHandler } from '../src/lib/handlers/processRenewalQueueHandler';
+import { expiredHourBlocksHandler } from '../src/lib/handlers/expiredHourBlocksHandler';
+
+// Guarded DB tests for auto-renew that actually renews: a fixed-term assignment whose effective
+// renewal mode is `auto` extends itself in place on the last day of its term, once, never after the
+// term ended, never against a recorded non-renewing decision, and its Prepaid Blocks survive the
+// term boundary whichever job runs first. Run with HOUR_BLOCK_DB_TESTS=1 (see
+// prepaidBlockExpiryJobs.db.test.ts for the env vars).
+//
+// The end-date arithmetic itself (28 Feb -> 31 Mar, day-30 terms, leap years) is covered by the
+// pure test packages/billing/tests/renewalTermDates.test.ts: the extension window is anchored to
+// the tenant business date, so a term here always ends "today". That the billing engine then bills
+// the period after the old end date is covered by
+// packages/billing/tests/autoRenewedTermBilling.db.test.ts (the engine does not load in this
+// package's test environment).
+const enabled = process.env.HOUR_BLOCK_DB_TESTS === '1';
+
+const config = {
+  host: process.env.HOUR_BLOCK_DB_HOST || '127.0.0.1',
+  port: Number(process.env.HOUR_BLOCK_DB_PORT || 6472),
+  user: process.env.HOUR_BLOCK_DB_USER || 'app_user',
+  password: process.env.HOUR_BLOCK_DB_PASSWORD || '',
+  database: process.env.HOUR_BLOCK_DB_NAME || 'server',
+};
+
+let db: Knex;
+let tenant: string;
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishEvent: vi.fn(async () => undefined),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+  publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+  publishNonCatalogEventByName: vi.fn(async () => undefined),
+  publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+vi.mock('@alga-psa/db', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/db');
+  return {
+    ...actual,
+    createTenantKnex: vi.fn(async () => ({ knex: db, tenant })),
+    getConnection: vi.fn(async () => db),
+    runWithTenant: vi.fn(async (_tenantId: string, fn: () => Promise<void>) => fn()),
+  };
+});
+
+const shiftDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const dateOnly = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+const addMonthsMinusADay = (startDateOnly: string, months: number): string => {
+  const start = new Date(`${startDateOnly}T00:00:00.000Z`);
+  const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months + 1, 0)).getUTCDate();
+  const end = new Date(Date.UTC(
+    start.getUTCFullYear(),
+    start.getUTCMonth() + months,
+    Math.min(start.getUTCDate(), lastDay),
+  ));
+  end.setUTCDate(end.getUTCDate() - 1);
+  return end.toISOString().slice(0, 10);
+};
+
+interface World {
+  clientId: string;
+  serviceId: string;
+  contractId: string;
+  lineId: string;
+  /** Fixed recurring line, used by the engine case below. */
+  fixedLineId: string;
+  billingCycleId: string;
+  clientContractId: string;
+  endDate: string;
+  newCycleStart: string;
+  newEndDate: string;
+}
+
+async function setup(opts: {
+  /** Days from today the term ends (0 = the last day of the term). */
+  endsInDays?: number;
+  renewalMode?: 'auto' | 'manual' | 'none' | null;
+  useTenantDefaults?: boolean;
+  tenantDefaultRenewalMode?: 'auto' | 'manual' | 'none';
+  noticePeriodDays?: number;
+  renewalTermMonths?: number | null;
+  status?: string;
+  triggerOnRenewal?: boolean;
+  /** Links a renewal draft contract (still in draft status) to the work item. */
+  withLiveDraft?: boolean;
+} = {}): Promise<World> {
+  db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
+  tenant = uuidv4();
+  const clientId = uuidv4();
+  const typeId = uuidv4();
+  const serviceId = uuidv4();
+  const contractId = uuidv4();
+  const lineId = uuidv4();
+  const clientContractId = uuidv4();
+  const draftContractId = uuidv4();
+  const fixedLineId = uuidv4();
+  const fixedConfigId = uuidv4();
+  const profileId = uuidv4();
+  const billingCycleId = uuidv4();
+
+  const endDate = shiftDays(opts.endsInDays ?? 0);
+  const startDate = shiftDays((opts.endsInDays ?? 0) - 364);
+  const renewalTermMonths = opts.renewalTermMonths === undefined ? 12 : opts.renewalTermMonths;
+  const newCycleStart = shiftDays((opts.endsInDays ?? 0) + 1);
+  const newEndDate = addMonthsMinusADay(newCycleStart, renewalTermMonths ?? 12);
+  const noticePeriodDays = opts.noticePeriodDays ?? 30;
+
+  await db('tenants').insert({ tenant, client_name: 'AR Tenant', email: 'ar@test.local', billing_source: 'test' });
+  await db('default_billing_settings').insert({
+    tenant,
+    zero_dollar_invoice_handling: 'normal',
+    suppress_zero_dollar_invoices: true,
+    default_renewal_mode: opts.tenantDefaultRenewalMode ?? 'manual',
+    default_notice_period_days: noticePeriodDays,
+    renewal_due_date_action_policy: 'queue_only',
+  });
+  await db('clients').insert({ tenant, client_id: clientId, client_name: 'AR Client' });
+  await db('client_billing_profiles').insert({ tenant, billing_profile_id: profileId, client_id: clientId, name: 'AR Profile', is_default: true });
+  await db('service_types').insert({ id: typeId, tenant, name: 'AR Type', is_active: true, order_number: 1 });
+  await db('service_catalog').insert({
+    service_id: serviceId, tenant, service_name: 'Remote Support', custom_service_type_id: typeId,
+    billing_method: 'hourly', default_rate: 11000, unit_of_measure: 'hour',
+    category_id: null, tax_rate_id: null, item_kind: 'service', is_active: true, is_license: false,
+  });
+  await db('contracts').insert({
+    tenant, contract_id: contractId, contract_name: 'Gold Support', currency_code: 'EUR',
+    status: 'active', is_active: true, created_at: `${startDate}T00:00:00Z`,
+  });
+  if (opts.withLiveDraft) {
+    await db('contracts').insert({
+      tenant, contract_id: draftContractId, contract_name: 'Gold Support (Renewal Draft)', currency_code: 'EUR',
+      status: 'draft', is_active: false, renewal_of_contract_id: contractId, created_at: `${startDate}T00:00:00Z`,
+    });
+  }
+  await db('client_contracts').insert({
+    tenant, client_contract_id: clientContractId, client_id: clientId, contract_id: contractId,
+    start_date: startDate, end_date: endDate, is_active: true,
+    status: opts.status ?? 'pending',
+    renewal_mode: opts.renewalMode === undefined ? 'auto' : opts.renewalMode,
+    notice_period_days: noticePeriodDays,
+    renewal_term_months: renewalTermMonths,
+    use_tenant_renewal_defaults: opts.useTenantDefaults ?? false,
+    created_draft_contract_id: opts.withLiveDraft ? draftContractId : null,
+    decision_due_date: shiftDays((opts.endsInDays ?? 0) - noticePeriodDays),
+    renewal_cycle_start: startDate,
+    renewal_cycle_end: endDate,
+    renewal_cycle_key: `fixed-term:${endDate}`,
+    ...(opts.status === 'snoozed' ? { snoozed_until: shiftDays(10) } : {}),
+  });
+  await db('contract_lines').insert({
+    tenant, contract_line_id: lineId, contract_id: contractId, contract_line_name: 'Block Line',
+    contract_line_type: 'Hourly', created_at: `${startDate}T00:00:00Z`,
+  });
+  await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: serviceId });
+  await db('contract_line_prepaid_blocks').insert({
+    tenant, contract_line_id: lineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
+    trigger_on_expiry: false, trigger_on_renewal: opts.triggerOnRenewal ?? true, sold_as_service_id: serviceId,
+    created_at: `${startDate}T00:00:00Z`,
+  });
+
+  // A Fixed recurring line, so the engine case can bill a period of the new term.
+  await db('contract_lines').insert({
+    tenant, contract_line_id: fixedLineId, contract_id: contractId, contract_line_name: 'Monthly Fee',
+    contract_line_type: 'Fixed', billing_frequency: 'monthly', is_active: true,
+    custom_rate: 150000, rate_provenance: 'custom', display_order: 1,
+    billing_timing: 'in_advance', cadence_owner: 'client', billing_cycle_alignment: 'start',
+    created_at: `${startDate}T00:00:00Z`,
+  });
+  await db('contract_line_services').insert({ tenant, contract_line_id: fixedLineId, service_id: serviceId, quantity: 1, custom_rate: 150000 });
+  await db('contract_line_service_configuration').insert({
+    tenant, config_id: fixedConfigId, contract_line_id: fixedLineId, service_id: serviceId,
+    configuration_type: 'Fixed', custom_rate: null, quantity: 1,
+  });
+  await db('contract_line_service_fixed_config').insert({
+    tenant, config_id: fixedConfigId, base_rate: 150000, base_rate_basis: 'share',
+    pricing_basis: 'bundle', rate_provenance: 'custom',
+  });
+  // The first billing period of the NEW term: entirely after the old end date.
+  await db('client_billing_cycles').insert({
+    tenant, billing_cycle_id: billingCycleId, billing_profile_id: profileId, client_id: clientId,
+    billing_cycle: 'monthly', period_start_date: newCycleStart,
+    period_end_date: shiftDays((opts.endsInDays ?? 0) + 31), effective_date: newCycleStart,
+  });
+
+  return {
+    clientId, serviceId, contractId, lineId, fixedLineId, billingCycleId, clientContractId,
+    endDate, newCycleStart, newEndDate,
+  };
+}
+
+afterEach(async () => {
+  if (!db) return;
+  for (const table of [
+    'recurring_service_periods', 'hour_block_time_allocations', 'hour_block_audit', 'hour_blocks',
+    'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_service_fixed_config',
+    'contract_line_service_configuration', 'contract_line_services', 'contract_lines',
+    'client_billing_cycles', 'client_billing_profiles',
+  ]) {
+    await db(table).where({ tenant }).delete();
+  }
+  await db('client_contracts').where({ tenant }).update({ created_draft_contract_id: null });
+  for (const table of ['client_contracts', 'contracts', 'service_catalog', 'service_types', 'clients', 'default_billing_settings', 'tenants']) {
+    await db(table).where({ tenant }).delete();
+  }
+  await db.destroy();
+});
+
+const assignment = (clientContractId: string) =>
+  db('client_contracts').where({ tenant, client_contract_id: clientContractId }).first();
+const issuancesOf = (lineId: string) =>
+  db('contract_line_block_issuances').where({ tenant, contract_line_id: lineId });
+
+async function insertBlock(w: World, remaining: number, expiration: string | null) {
+  const blockId = uuidv4();
+  await db('hour_blocks').insert({
+    block_id: blockId, tenant, client_id: w.clientId, service_id: w.serviceId, total_minutes: 600,
+    remaining_minutes: remaining, hourly_rate: 10000, purchase_amount: 100000, currency_code: 'EUR',
+    status: 'active', purchased_at: shiftDays(-90) + 'T00:00:00Z', source_type: 'contract',
+    expiration_date: expiration, contract_line_id: w.lineId, client_contract_id: w.clientContractId,
+    service_period_record_id: uuidv4(),
+  });
+  return blockId;
+}
+
+describe.runIf(enabled)('auto-renew extension', () => {
+  it('extends the term once on its last day, records a system action, and is a no-op on the next run', async () => {
+    const w = await setup();
+
+    await processRenewalQueueHandler({ tenantId: tenant });
+
+    const extended = await assignment(w.clientContractId);
+    expect(dateOnly(extended.end_date)).toBe(w.newEndDate);
+    expect(dateOnly(extended.renewal_cycle_end)).toBe(w.newEndDate);
+    expect(extended.renewal_cycle_key).toBe(`fixed-term:${w.newEndDate}`);
+    expect(extended.last_action).toBe('system_auto_renewal_extension');
+    expect(extended.last_action_by).toBeNull();
+    expect(extended.last_action_at).not.toBeNull();
+    expect(String(extended.last_action_note)).toContain(w.newEndDate);
+    expect(extended.status).toBe('pending');
+    // The start date (and therefore the prepaid evergreen cycle anchor) never moves.
+    expect(dateOnly(extended.renewal_cycle_start)).toBe(dateOnly(extended.start_date));
+
+    // The new term has service periods to bill.
+    const lineIds = await db('contract_lines').where({ tenant, contract_id: w.contractId }).pluck('contract_line_id');
+    const periods = await db('recurring_service_periods')
+      .where({ tenant })
+      .whereIn('obligation_id', lineIds)
+      .andWhere('service_period_start', '>=', w.newCycleStart);
+    expect(periods.length).toBeGreaterThan(0);
+
+    // A second run changes nothing: the extended term is months outside the window.
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const second = await assignment(w.clientContractId);
+    expect(dateOnly(second.end_date)).toBe(w.newEndDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(1);
+  });
+
+  it('issues exactly one renewal block for the new term, due on its first day, and none without the trigger', async () => {
+    const w = await setup();
+    await processRenewalQueueHandler({ tenantId: tenant });
+
+    const rows = await issuancesOf(w.lineId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ trigger_kind: 'renewal', status: 'scheduled', client_contract_id: w.clientContractId });
+    expect(dateOnly(rows[0].due_date)).toBe(w.newCycleStart);
+
+    // Idempotent per (line, assignment, cycle start).
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(await issuancesOf(w.lineId)).toHaveLength(1);
+  });
+
+  it('issues no renewal block for a line without trigger_on_renewal', async () => {
+    const w = await setup({ triggerOnRenewal: false });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+  });
+
+  it('never extends a term that already ended: it belongs on the lapsed list, not in this pass', async () => {
+    const w = await setup({ endsInDays: -1 });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.endDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+  });
+
+  it('respects a recorded non-renewing decision', async () => {
+    const w = await setup({ status: 'non_renewing' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const row = await assignment(w.clientContractId);
+    expect(dateOnly(row.end_date)).toBe(w.endDate);
+    expect(row.status).toBe('non_renewing');
+  });
+
+  it('leaves manual mode to end as it always did', async () => {
+    const w = await setup({ renewalMode: 'manual' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.endDate);
+  });
+
+  it('leaves renewal mode none alone', async () => {
+    const w = await setup({ renewalMode: 'none' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.endDate);
+  });
+
+  it('extends a contract that only inherits a tenant default of auto', async () => {
+    const w = await setup({ renewalMode: null, useTenantDefaults: true, tenantDefaultRenewalMode: 'auto' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+  });
+
+  it('does not extend when the tenant default is manual and the contract follows it', async () => {
+    const w = await setup({ renewalMode: null, useTenantDefaults: true, tenantDefaultRenewalMode: 'manual' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.endDate);
+  });
+
+  it('extends a snoozed item and wakes it: a snooze defers queue work, it is not a renewal decision', async () => {
+    const w = await setup({ status: 'snoozed' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const row = await assignment(w.clientContractId);
+    expect(dateOnly(row.end_date)).toBe(w.newEndDate);
+    expect(row.status).toBe('pending');
+    expect(row.snoozed_until).toBeNull();
+  });
+
+  it('keeps renewing and the draft link when a live renewal draft exists', async () => {
+    const w = await setup({ status: 'renewing', withLiveDraft: true });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const row = await assignment(w.clientContractId);
+    expect(dateOnly(row.end_date)).toBe(w.newEndDate);
+    expect(row.status).toBe('renewing');
+    expect(row.created_draft_contract_id).not.toBeNull();
+  });
+
+  it('resets renewing to pending for the new term when no live draft is in hand', async () => {
+    const w = await setup({ status: 'renewing' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const row = await assignment(w.clientContractId);
+    expect(dateOnly(row.end_date)).toBe(w.newEndDate);
+    expect(row.status).toBe('pending');
+  });
+
+  it('does not extend before the term\'s last day when the notice period is 0', async () => {
+    const w = await setup({ noticePeriodDays: 0, endsInDays: 2 });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.endDate);
+  });
+
+  it('extends on the last day when the notice period is 0', async () => {
+    const w = await setup({ noticePeriodDays: 0, endsInDays: 0 });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+  });
+
+  it('extends within the three-day lead once the decision date has passed', async () => {
+    const w = await setup({ endsInDays: 2, noticePeriodDays: 30 });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+  });
+});
+
+describe.runIf(enabled)('auto-renew and the prepaid forfeiture pass', () => {
+  it('keeps a block with minutes left across the term boundary whichever job runs first', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w, 120, shiftDays(200));
+
+    // Last day of the term, forfeiture first.
+    await expiredHourBlocksHandler({ tenantId: tenant });
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).status).toBe('active');
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).status).toBe('active');
+
+    // And the day after, with the term already extended, in both orders.
+    await expiredHourBlocksHandler({ tenantId: tenant });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    await expiredHourBlocksHandler({ tenantId: tenant });
+
+    const block = await db('hour_blocks').where({ tenant, block_id: blockId }).first();
+    expect(block.status).toBe('active');
+    expect(block.remaining_minutes).toBe(120);
+    expect(await db('hour_block_audit').where({ tenant, type: 'contract_end_expiration' })).toHaveLength(0);
+  });
+
+  it('runs the renewal pass first without losing the block when the forfeiture pass follows', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w, 90, shiftDays(200));
+
+    await processRenewalQueueHandler({ tenantId: tenant });
+    await expiredHourBlocksHandler({ tenantId: tenant });
+
+    const block = await db('hour_blocks').where({ tenant, block_id: blockId }).first();
+    expect(block.status).toBe('active');
+    expect(block.remaining_minutes).toBe(90);
+  });
+});
