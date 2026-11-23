@@ -8,6 +8,7 @@ import type { IContractSummary } from '@alga-psa/billing/actions/contractActions
 import { Calendar, CalendarClock, FileCheck, Layers3, Coins } from 'lucide-react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 import { toCalendarDisplayDate } from '@alga-psa/core';
 
 interface ContractHeaderProps {
@@ -52,13 +53,20 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
     return displayDate ? formatDate(displayDate, { dateStyle: 'medium' }) : emptyLabel;
   };
   const formatBillingFrequency = useFormatBillingFrequency();
+  // A client cycle is read from the cycle namespace: it has spellings
+  // (bi-weekly, semi-annually) the line-frequency enum does not carry.
+  const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const emptyLabel = t('common.notAvailable', { defaultValue: '—' });
   const status = liveStatus ?? contract.status;
-  const billedFrequency = billedClientBillingCycle ?? contract.billing_frequency;
+  const billedFrequencyLabel = billedClientBillingCycle
+    ? formatClientBillingCycleLabel(billedClientBillingCycle)
+    : contract.billing_frequency
+      ? formatBillingFrequency(contract.billing_frequency)
+      : emptyLabel;
   const stats: SummaryStat[] = [
     {
       label: t('contractHeader.labels.billingFrequency', { defaultValue: 'Billing Frequency' }),
-      value: billedFrequency ? formatBillingFrequency(billedFrequency) : emptyLabel,
+      value: billedFrequencyLabel,
       icon: Calendar,
     },
     {

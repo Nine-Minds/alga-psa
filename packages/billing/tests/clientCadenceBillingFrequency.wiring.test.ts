@@ -162,7 +162,7 @@ describe('client-cadence frequency: the authoring screens', () => {
   it('quick-add and the custom line dialog get the same treatment', () => {
     const quickAdd = read('../src/components/billing-dashboard/contracts/ContractDialog.tsx');
     expect(quickAdd).toContain('<ClientCadenceFrequencyNotice');
-    expect(quickAdd).toContain('divergentPresetFrequencyBlocker(presetSelection, selectedClient?.billing_cycle)');
+    expect(quickAdd).toContain('divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle)');
     // Quick add holds no cadence control, so its pointer names the screen that does.
     expect(quickAdd).toContain('pointerTarget="contract-wizard"');
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
@@ -185,7 +185,9 @@ describe('client-cadence frequency: the authoring screens', () => {
       'headerFrequencyFollowsClient && contractClientBillingCycle\n            ? contractClientBillingCycle\n            : editBillingFrequency,',
     );
     const header = read('../src/components/billing-dashboard/contracts/ContractHeader.tsx');
-    expect(header).toContain('const billedFrequency = billedClientBillingCycle ?? contract.billing_frequency;');
+    // A client cycle is read from the cycle namespace, which carries the
+    // spellings (bi-weekly, semi-annually) the line-frequency enum does not.
+    expect(header).toContain('formatClientBillingCycleLabel(billedClientBillingCycle)');
     const actions = read('../src/actions/contractActions.ts');
     expect(actions).toContain("cadence_owner: 'contract'");
     expect(actions).toContain('contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0)');

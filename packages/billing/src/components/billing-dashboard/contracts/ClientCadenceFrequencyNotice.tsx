@@ -6,11 +6,12 @@ import { Repeat } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
- * A client billing cycle spelled for a sentence ("monthly", "bi-weekly"). Client
+ * A client billing cycle as a standalone label ("Monthly", "Bi-Weekly"). Client
  * cycles include spellings the line-frequency enum does not carry, so this reads
- * the cycle namespace the billing-cycle screens use.
+ * the cycle namespace the billing-cycle screens use instead of rendering a raw
+ * token for a bi-weekly or semi-annual client.
  */
-export function useFormatClientBillingCycle(): (cycle: string) => string {
+export function useFormatClientBillingCycleLabel(): (cycle: string) => string {
   const { t } = useTranslation('msp/billing');
   return (cycle: string) =>
     t(`billingCycles.cycles.${cycle}`, {
@@ -18,7 +19,13 @@ export function useFormatClientBillingCycle(): (cycle: string) => string {
         .split('-')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join('-'),
-    }).toLowerCase();
+    });
+}
+
+/** The same cycle spelled for the middle of a sentence ("monthly", "bi-weekly"). */
+export function useFormatClientBillingCycle(): (cycle: string) => string {
+  const formatLabel = useFormatClientBillingCycleLabel();
+  return (cycle: string) => formatLabel(cycle).toLowerCase();
 }
 
 /**

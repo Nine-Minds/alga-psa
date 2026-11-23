@@ -119,6 +119,10 @@ export function ContractDialog({
   // The selected client (currency source), looked up by id; the picker searches the server.
   const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
     useBillingClient(clientId || null);
+  // What the engine will bill these lines on. A subject without `billing:read`
+  // gets the client row with its billing columns stripped, so this can be null
+  // even for a client that has a cycle (see the PR body's known gaps).
+  const clientBillingCycle = selectedClient?.billing_cycle ?? null;
 
   // Load contract line presets when the dialog opens
   useEffect(() => {
@@ -206,7 +210,7 @@ export function ContractDialog({
     // The divergent-frequency choice is made BEFORE the first write: the header
     // is committed by createContract before the presets are copied, so a refusal
     // discovered during the copy would strand it.
-    const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, selectedClient?.billing_cycle);
+    const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
     if (divergentBlocker) {
       setValidationErrors([divergentBlocker]);
       return;
@@ -339,11 +343,10 @@ export function ContractDialog({
   // on is the client's cycle, so the header records that and never a value the
   // engine would ignore.
   useEffect(() => {
-    const clientCycle = selectedClient?.billing_cycle;
-    if (clientCycle && billingFrequency !== clientCycle) {
-      setBillingFrequency(clientCycle);
+    if (clientBillingCycle && billingFrequency !== clientBillingCycle) {
+      setBillingFrequency(clientBillingCycle);
     }
-  }, [selectedClient?.billing_cycle, billingFrequency]);
+  }, [clientBillingCycle, billingFrequency]);
 
   const resolvedContractCurrency =
     editingContract?.currency_code ||
@@ -497,7 +500,7 @@ export function ContractDialog({
                 never reads the line frequency, so there is nothing to choose. */}
             <div>
               <ClientCadenceFrequencyNotice
-                clientBillingCycle={selectedClient?.billing_cycle ?? null}
+                clientBillingCycle={clientBillingCycle ?? null}
                 // Quick add has no cadence control of its own, so the pointer
                 // names the screen that does rather than a control that is not here.
                 pointerTarget="contract-wizard"
@@ -733,7 +736,7 @@ export function ContractDialog({
 
               <DivergentPresetFrequencyChoice
                 presetSelection={presetSelection}
-                clientBillingCycle={selectedClient?.billing_cycle ?? null}
+                clientBillingCycle={clientBillingCycle ?? null}
                 currencyCode={resolvedContractCurrency}
               />
             </div>

@@ -4,7 +4,10 @@ import React from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { resolveClientCadenceFrequencyIntent } from '@shared/billingClients/clientCadenceFrequencyRule';
+import {
+  cadenceNamesMatch,
+  resolveClientCadenceFrequencyIntent,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
 
 export interface ContractLineFrequencyResolutionProps {
   lineId: string;
@@ -45,7 +48,10 @@ export function ContractLineFrequencyResolution({
     clientCycle: clientBillingCycle,
   });
   const resolvedDraft = draftBillingFrequency ?? storedBillingFrequency ?? null;
-  const alreadyResolved = intent.status === 'ok-client-cycle' || resolvedDraft === clientBillingCycle;
+  // Compared canonically, like the policy and the audit do: a stored
+  // `semi_annually` on a `semi-annually` client names the same cadence.
+  const resolvedToClientCycle = cadenceNamesMatch(resolvedDraft, clientBillingCycle);
+  const alreadyResolved = intent.status === 'ok-client-cycle' || resolvedToClientCycle;
 
   return (
     <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-resolution-${lineId}`}>
@@ -71,7 +77,7 @@ export function ContractLineFrequencyResolution({
           <RadioGroup
             id={`contract-line-frequency-resolution-radio-${lineId}`}
             name={`contract-line-frequency-resolution-radio-${lineId}`}
-            value={resolvedDraft === clientBillingCycle ? 'client-period' : ''}
+            value={resolvedToClientCycle ? 'client-period' : ''}
             onChange={(value) =>
               value === 'contract-cadence'
                 ? onChange({ cadence_owner: 'contract', billing_frequency: intent.authoredFrequency })

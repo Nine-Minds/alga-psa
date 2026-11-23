@@ -44,6 +44,7 @@ import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { AddContractLinesDialog } from './AddContractLinesDialog';
 import { ContractLineFrequencyResolution } from './ContractLineFrequencyResolution';
+import { useFormatClientBillingCycle } from './ClientCadenceFrequencyNotice';
 import { CreateCustomContractLineDialog } from './CreateCustomContractLineDialog';
 import { BucketPoolEditor } from './BucketPoolEditor';
 import { PrepaidBlockPanel } from './PrepaidBlockPanel';
@@ -75,6 +76,7 @@ import {
   isAdvanceTimingAllowedForLineType,
   resolveEffectiveBillingTiming,
 } from '@shared/billingClients/contractLineTimingRule';
+import { cadenceNamesMatch } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
 import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
@@ -218,6 +220,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
   const { formatCurrency } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
+  // Client cycles include spellings the line-frequency enum does not carry
+  // (bi-weekly, semi-annually), so a cycle is never read through the line enum.
+  const formatClientBillingCycle = useFormatClientBillingCycle();
   const formatContractLineType = useFormatContractLineType();
   const [bucketSchedules, setBucketSchedules] = useState<Array<{
     schedule_id: string;
@@ -1477,13 +1482,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
                           {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}
                           {(line.cadence_owner ?? 'client') === 'client' && clientBillingCycle
-                            ? formatBillingFrequency(clientBillingCycle)
+                            ? formatClientBillingCycle(clientBillingCycle)
                             : formatBillingFrequency(line.billing_frequency)}
                         </span>
                         {(line.cadence_owner ?? 'client') === 'client'
                           && clientBillingCycle
                           && line.billing_frequency
-                          && line.billing_frequency !== clientBillingCycle ? (
+                          && !cadenceNamesMatch(line.billing_frequency, clientBillingCycle) ? (
                           <Badge
                             variant="warning"
                             className="text-xs"
@@ -1492,7 +1497,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             {t('contractLines.frequencyMismatch', {
                               defaultValue: 'Authored {{frequency}} — bills every {{cycle}}',
                               frequency: formatBillingFrequency(line.billing_frequency),
-                              cycle: formatBillingFrequency(clientBillingCycle),
+                              cycle: formatClientBillingCycle(clientBillingCycle),
                             })}
                           </Badge>
                         ) : null}
