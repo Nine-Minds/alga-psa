@@ -1845,6 +1845,12 @@ export const createClientContractFromWizard = withAuth(async (
     const usageGroups = groupBySourceLine(filteredUsageServices);
     let nextDisplayOrder = 0;
   const planServiceConfigService = new ContractLineServiceConfigurationService(trx, tenant);
+  // Under client cadence the engine bills one client period at a time and never
+  // reads the line's frequency, so the client's cycle is what gets persisted and
+  // an explicitly divergent frequency is refused by the shared policy.
+  const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')
+    .where({ client_id: submission.client_id })
+    .first('billing_cycle')) as { billing_cycle?: string | null } | undefined)?.billing_cycle ?? null;
   // Products allow advance: the products line's own timing, else the contract-wide value.
   const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
     lineType: 'Product',
@@ -1853,6 +1859,8 @@ export const createClientContractFromWizard = withAuth(async (
     billingTiming: submission.product_billing_timing,
     contractWideBillingTiming: submission.billing_timing,
     enableProration: submission.enable_proration,
+    contractWideBillingFrequency: submission.billing_frequency,
+    clientBillingCycle,
   });
   // Hourly and Usage lines bill in arrears whatever the contract-wide value is.
   const arrearsOnlyLinePolicy = resolveRecurringAuthoringPolicy({
@@ -1861,6 +1869,19 @@ export const createClientContractFromWizard = withAuth(async (
     defaultCadenceOwner: DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
     contractWideBillingTiming: submission.billing_timing,
     enableProration: submission.enable_proration,
+    billingFrequency: submission.hourly_billing_frequency,
+    contractWideBillingFrequency: submission.billing_frequency,
+    clientBillingCycle,
+  });
+  const usageLinePolicy = resolveRecurringAuthoringPolicy({
+    lineType: 'Usage',
+    cadenceOwner: submission.cadence_owner,
+    defaultCadenceOwner: DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
+    contractWideBillingTiming: submission.billing_timing,
+    enableProration: submission.enable_proration,
+    billingFrequency: submission.usage_billing_frequency,
+    contractWideBillingFrequency: submission.billing_frequency,
+    clientBillingCycle,
   });
 
     if (templateId) {
@@ -1907,6 +1928,10 @@ export const createClientContractFromWizard = withAuth(async (
           edits: editsByTemplateLineId.get(templateLineRow.template_line_id),
           displayOrder: nextDisplayOrder,
           amounts: templateAmounts,
+          // A client-cadence template line whose frequency is not this client's
+          // cycle needs the per-line answer the wizard collected; without one
+          // the clone refuses and the whole contract rolls back.
+          clientBillingCycle,
         });
         // Keep the template discount's target identity when cloning a template
         // line directly. The flattened wizard path fills this map as each
@@ -1957,6 +1982,9 @@ export const createClientContractFromWizard = withAuth(async (
         billingTiming: fixedLine.billing_timing,
         contractWideBillingTiming: submission.billing_timing,
         enableProration: fixedLine.enable_proration,
+        billingFrequency: fixedLine.billing_frequency,
+        contractWideBillingFrequency: submission.billing_frequency,
+        clientBillingCycle,
       });
       const createdFixedLine = await ContractLine.create(trx, {
         contract_line_name: resolveFixedLineName(
@@ -1969,7 +1997,7 @@ export const createClientContractFromWizard = withAuth(async (
         invoice_line_description: fixedLine.invoice_line_description?.trim() || null,
         invoice_line_subtitle: fixedLine.invoice_line_subtitle?.trim() || null,
         location_id: fixedLine.location_id ?? null,
-        billing_frequency: fixedLine.billing_frequency ?? submission.billing_frequency ?? 'monthly',
+        billing_frequency: fixedLinePolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Fixed',
@@ -2025,7 +2053,7 @@ export const createClientContractFromWizard = withAuth(async (
     for (const productServices of productGroups) {
       const createdProductsLine = await ContractLine.create(trx, {
         contract_line_name: lineName(productServices, 'Products'),
-        billing_frequency: submission.billing_frequency ?? 'monthly',
+        billing_frequency: recurringAuthoringPolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Fixed',
@@ -2090,7 +2118,7 @@ export const createClientContractFromWizard = withAuth(async (
     for (const hourlyServices of hourlyGroups) {
       const createdHourlyLine = await ContractLine.create(trx, {
         contract_line_name: lineName(hourlyServices, 'Hourly'),
-        billing_frequency: submission.hourly_billing_frequency ?? submission.billing_frequency ?? 'monthly',
+        billing_frequency: arrearsOnlyLinePolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Hourly',
@@ -2150,15 +2178,15 @@ export const createClientContractFromWizard = withAuth(async (
     for (const usageServices of usageGroups) {
       const createdUsageLine = await ContractLine.create(trx, {
         contract_line_name: lineName(usageServices, 'Usage'),
-        billing_frequency: submission.usage_billing_frequency ?? submission.billing_frequency ?? 'monthly',
+        billing_frequency: usageLinePolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Usage',
         contract_id: contractId,
         display_order: nextDisplayOrder,
         custom_rate: null,
-        billing_timing: arrearsOnlyLinePolicy.billingTiming,
-        cadence_owner: arrearsOnlyLinePolicy.cadenceOwner,
+        billing_timing: usageLinePolicy.billingTiming,
+        cadence_owner: usageLinePolicy.cadenceOwner,
         is_template: false,
       } as any);
       const usagePlanId = createdUsageLine.contract_line_id!;
@@ -2216,7 +2244,7 @@ export const createClientContractFromWizard = withAuth(async (
           (prepaidBlockLineInputs.length > 1
             ? `${submission.contract_name} - Prepaid Block ${blockIndex + 1}`
             : `${submission.contract_name} - Prepaid Block`),
-        billing_frequency: submission.hourly_billing_frequency ?? submission.billing_frequency ?? 'monthly',
+        billing_frequency: arrearsOnlyLinePolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Hourly',

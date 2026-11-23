@@ -3,6 +3,50 @@ import { tenantDb } from '@alga-psa/db';
 
 import { canonicalCadenceName } from './clientCadenceFrequencyRule';
 
+/** `clients.billing_cycle`, or null when the client is unknown. */
+export async function getClientBillingCycle(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string | null | undefined,
+): Promise<string | null> {
+  if (!clientId) return null;
+  const row = (await tenantDb(conn, tenant).table('clients')
+    .where({ client_id: clientId })
+    .first('billing_cycle')) as { billing_cycle?: string | null } | undefined;
+  return row?.billing_cycle ?? null;
+}
+
+/**
+ * `clients.billing_cycle` of the client that owns `contractId`, or null for a
+ * template / unowned contract (then no client-cadence frequency rule applies).
+ */
+export async function getOwnerClientBillingCycleForContract(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  contractId: string | null | undefined,
+): Promise<string | null> {
+  if (!contractId) return null;
+  const db = tenantDb(conn, tenant);
+  const query = db.table('contracts as ct');
+  db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id');
+  const row = (await query
+    .where('ct.contract_id', contractId)
+    .first({ billing_cycle: 'cli.billing_cycle' })) as { billing_cycle?: string | null } | undefined;
+  return row?.billing_cycle ?? null;
+}
+
+/** Same lookup keyed by contract line. */
+export async function getOwnerClientBillingCycleForContractLine(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+): Promise<string | null> {
+  const line = (await tenantDb(conn, tenant).table('contract_lines')
+    .where({ contract_line_id: contractLineId })
+    .first('contract_id')) as { contract_id?: string | null } | undefined;
+  return getOwnerClientBillingCycleForContract(conn, tenant, line?.contract_id ?? null);
+}
+
 export type ClientCadenceLineRow = {
   contract_line_id: string;
   contract_id: string;

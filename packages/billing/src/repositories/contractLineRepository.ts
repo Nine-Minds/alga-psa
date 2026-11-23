@@ -20,6 +20,11 @@ import {
   snapshotContractLinePrepaidBlockToTemplateLine,
 } from '@alga-psa/shared/billingClients/templateClone';
 import {
+  resolveCopiedClientCadenceFrequency,
+  type DivergentFrequencyResolution,
+} from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import {
   assertLiveLineMatchesTemplateCurrency,
   nonNegativeCentsOrNull,
   positiveCentsOrNull,
@@ -375,6 +380,12 @@ export interface TemplateLineEdits {
   minimum_billable_time?: number | null;
   round_up_to_nearest?: number | null;
   services?: TemplateLineServiceEdit[];
+  /**
+   * The user's answer when this template line bills on the client schedule at a
+   * frequency the client's cycle does not match: bill it on the contract's own
+   * schedule at the authored frequency, or bill that rate every client period.
+   */
+  divergent_frequency_resolution?: DivergentFrequencyResolution;
 }
 
 export interface CloneTemplateLineOptions {
@@ -392,6 +403,15 @@ export interface CloneTemplateLineOptions {
   edits?: TemplateLineEdits;
   /** Overrides the template line's display order. */
   displayOrder?: number;
+  /**
+   * `clients.billing_cycle` of the destination contract's client. When the
+   * template line bills on the client schedule at a different frequency the copy
+   * needs an explicit `divergentFrequencyResolution`; without one the clone
+   * throws a choice-required `ClientCadenceFrequencyNotAllowedError` and the
+   * transaction writes nothing.
+   */
+  clientBillingCycle?: string | null;
+  divergentFrequencyResolution?: DivergentFrequencyResolution;
   /**
    * Template amounts resolved for the contract currency (see
    * `resolveTemplateAmounts`). Resolve once per template and pass it to every
@@ -654,10 +674,20 @@ export async function cloneTemplateLineToContract(
     billingCycleAlignment: templateFixedConfig?.billing_cycle_alignment,
     enableProration: templateFixedConfig?.enable_proration,
   });
+  // A template line authored "quarterly, 900.00" on the client schedule would
+  // bill 900.00 every client period. The template line's own cadence owner
+  // decides: a contract-cadence line copies through untouched; a client-cadence
+  // one takes the client's cycle, or the resolution the caller collected.
+  const copiedCadence = resolveCopiedClientCadenceFrequency({
+    sourceCadenceOwner: templateLine.cadence_owner,
+    sourceBillingFrequency: edits.billing_frequency ?? templateLine.billing_frequency,
+    clientBillingCycle: options.clientBillingCycle ?? null,
+    resolution: edits.divergent_frequency_resolution ?? options.divergentFrequencyResolution,
+  });
   // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
   const templateRecurringStorage = normalizeRecurringStorageForLineType({
     billing_timing: templateLine.billing_timing,
-    cadence_owner: templateLine.cadence_owner,
+    cadence_owner: copiedCadence.cadence_owner,
   }, lineType);
 
   const minimumBillableTime =
@@ -676,7 +706,7 @@ export async function cloneTemplateLineToContract(
     description: templateLine.description ?? null,
     invoice_line_description: templateLine.invoice_line_description ?? null,
     invoice_line_subtitle: templateLine.invoice_line_subtitle ?? null,
-    billing_frequency: edits.billing_frequency ?? templateLine.billing_frequency,
+    billing_frequency: copiedCadence.billing_frequency ?? edits.billing_frequency ?? templateLine.billing_frequency,
     is_custom: false,
     contract_line_type: lineType,
     service_category: templateLine.service_category ?? null,
@@ -1241,7 +1271,8 @@ export async function addContractLine(
   tenant: string,
   contractId: string,
   contractLineId: string,
-  customRate?: number
+  customRate?: number,
+  divergentFrequencyResolution?: DivergentFrequencyResolution
 ): Promise<IContractLineMapping> {
   const template = await isTemplateContract(trx, tenant, contractId);
 
@@ -1275,7 +1306,12 @@ export async function addContractLine(
     tenant,
     contractId,
     contractLineId,
-    { customRate, currencyCode: contractRow?.currency_code ?? undefined },
+    {
+      customRate,
+      currencyCode: contractRow?.currency_code ?? undefined,
+      clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenant, contractId),
+      divergentFrequencyResolution,
+    },
   );
 
   const row = await tenantScopedTable(trx, tenant, 'contract_lines')

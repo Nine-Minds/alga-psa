@@ -43,6 +43,9 @@ import { normalizeRecurringStorageForLineType } from '@shared/billingClients/rec
 import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import type { DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
+import type { RecurringAuthoringPolicy } from '@shared/billingClients/recurringAuthoringPolicy';
 
 // Import schema types for validation
 import {
@@ -482,6 +485,15 @@ export class ContractLineService extends BaseService<IContractLine> {
           billingTiming: (data as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
           enableProration,
           billingCycleAlignment: alignment,
+          // Under client cadence the engine bills one client period at a time
+          // and never reads billing_frequency, so a divergent value is refused
+          // (400) instead of being accepted and silently ignored.
+          billingFrequency: (data as any).billing_frequency ?? planData.billing_frequency,
+          clientBillingCycle: await getOwnerClientBillingCycleForContract(
+            trx,
+            context.tenant,
+            planData.contract_id,
+          ),
         });
 
         planData.custom_rate = data.contract_line_type === 'Fixed' ? baseRate : planData.custom_rate ?? null;
@@ -489,6 +501,9 @@ export class ContractLineService extends BaseService<IContractLine> {
         planData.billing_cycle_alignment = recurringAuthoringPolicy.billingCycleAlignment;
         planData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         planData.billing_timing = recurringAuthoringPolicy.billingTiming;
+        if (recurringAuthoringPolicy.billingFrequency !== null) {
+          planData.billing_frequency = recurringAuthoringPolicy.billingFrequency;
+        }
 
         delete (planData as any).base_rate;
 
@@ -549,10 +564,14 @@ export class ContractLineService extends BaseService<IContractLine> {
           fallbackCadenceOwner: existingPlan.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
           billingTiming: (data as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
+          billingFrequency: (data as any).billing_frequency,
+          fallbackBillingFrequency: existingPlan.billing_frequency,
+          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
-        
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
+
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
           // Remove per-service fields for hourly plans
@@ -560,7 +579,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           delete updateData.minimum_billable_time;
           delete updateData.round_up_to_nearest;
         }
-        
+
         // prepaid_block is an overlay table, never a contract_lines column.
         const prepaidBlockInput = (data as any).prepaid_block as Record<string, unknown> | null | undefined;
         delete (updateData as any).prepaid_block;
@@ -573,7 +592,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           .where('contract_line_id', id)
           .update(await this.filterAuditFields(trx, updateData))
           .returning('*');
-        
+
         if (!updatedPlan) {
           throw new NotFoundError('Plan not found');
         }
@@ -617,9 +636,13 @@ export class ContractLineService extends BaseService<IContractLine> {
           fallbackCadenceOwner: existingPlan.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
           billingTiming: data.billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
+          billingFrequency: (data as any).billing_frequency,
+          fallbackBillingFrequency: existingPlan.billing_frequency,
+          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
@@ -1694,12 +1717,13 @@ export class ContractLineService extends BaseService<IContractLine> {
     contractId: string,
     contractLineId: string,
     customRate: number | undefined,
-    context: ServiceContext
+    context: ServiceContext,
+    divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) =>
-      this.addContractLineInTransaction(contractId, contractLineId, customRate, context, trx)
+      this.addContractLineInTransaction(contractId, contractLineId, customRate, context, trx, divergentFrequencyResolution)
     );
   }
 
@@ -1712,12 +1736,20 @@ export class ContractLineService extends BaseService<IContractLine> {
     contractLineId: string,
     customRate: number | undefined,
     context: ServiceContext,
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
     await this.validateContractExists(contractId, context, trx);
 
     try {
-      return await repositoryAddContractLine(trx, context.tenant, contractId, contractLineId, customRate);
+      return await repositoryAddContractLine(
+        trx,
+        context.tenant,
+        contractId,
+        contractLineId,
+        customRate,
+        divergentFrequencyResolution,
+      );
     } catch (error) {
       if (error instanceof ContractLineSourceNotFoundError) {
         throw new NotFoundError('Contract Line not found');
@@ -2580,6 +2612,42 @@ export class ContractLineService extends BaseService<IContractLine> {
       if (usage.inUse) {
         throw new ConflictError('Cannot change plan type when plan is in use');
       }
+    }
+  }
+
+  /**
+   * `clients.billing_cycle` of the client owning the line's contract, read only
+   * when the request actually touches cadence or frequency (otherwise there is
+   * no rule to apply and no reason to pay for the join).
+   */
+  private async resolveOwnerClientBillingCycle(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    data: Record<string, unknown>,
+    existingPlan: IContractLine,
+  ): Promise<string | null> {
+    if (!('cadence_owner' in data) && !('billing_frequency' in data)) return null;
+    return getOwnerClientBillingCycleForContract(
+      trx,
+      context.tenant,
+      (data.contract_id as string | undefined) ?? (existingPlan as { contract_id?: string }).contract_id,
+    );
+  }
+
+  /**
+   * Writes the resolved frequency only when it actually differs from what is
+   * stored: a PATCH that repeats the stored frequency of a legacy mismatched
+   * line must leave that column byte-identical.
+   */
+  private applyResolvedBillingFrequency(
+    updateData: Record<string, unknown>,
+    policy: RecurringAuthoringPolicy,
+    existingPlan: IContractLine,
+  ): void {
+    if (policy.billingFrequency !== null && policy.billingFrequency !== existingPlan.billing_frequency) {
+      updateData.billing_frequency = policy.billingFrequency;
+    } else {
+      delete updateData.billing_frequency;
     }
   }
 

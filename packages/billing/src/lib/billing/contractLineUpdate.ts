@@ -12,6 +12,8 @@ import type { IContractLine } from '@alga-psa/types';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
+import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import ContractLine from '../../models/contractLine';
 import { validateContractLineWindow, normalizeContractLineDate } from './contractLineWindow';
 
@@ -267,6 +269,15 @@ export async function updateContractLineInTransaction(
     if (typeof safeUpdateData.invoice_line_subtitle === 'string') {
         safeUpdateData.invoice_line_subtitle = safeUpdateData.invoice_line_subtitle.trim() || null;
     }
+    // Under client cadence the engine bills one CLIENT period at a time and
+    // never reads the line's frequency, so the policy normalizes it to the
+    // client's cycle for anything this request authors. A request that repeats
+    // the stored values of a legacy mismatched line is not a change: it saves
+    // and its frequency is left byte-identical.
+    const clientBillingCycle =
+        'cadence_owner' in safeUpdateData || 'billing_frequency' in safeUpdateData
+            ? await getOwnerClientBillingCycleForContract(trx, tenant, existingPlan.contract_id)
+            : null;
     const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         // Post-update type: a type change to Hourly/Usage resets inherited advance.
         lineType: safeUpdateData.contract_line_type ?? existingPlan.contract_line_type ?? null,
@@ -274,9 +285,18 @@ export async function updateContractLineInTransaction(
         fallbackCadenceOwner: existingPlan.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
         billingTiming: safeUpdateData.billing_timing,
         fallbackBillingTiming: existingPlan.billing_timing,
+        billingFrequency: safeUpdateData.billing_frequency,
+        fallbackBillingFrequency: existingPlan.billing_frequency,
+        clientBillingCycle,
     });
     safeUpdateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
     safeUpdateData.billing_timing = recurringAuthoringPolicy.billingTiming;
+    if (recurringAuthoringPolicy.billingFrequency !== null
+        && recurringAuthoringPolicy.billingFrequency !== existingPlan.billing_frequency) {
+        safeUpdateData.billing_frequency = recurringAuthoringPolicy.billingFrequency;
+    } else {
+        delete safeUpdateData.billing_frequency;
+    }
 
     // If the plan is hourly, remove only the per-service hourly_rate field
     // minimum_billable_time and round_up_to_nearest are now contract-line-level
@@ -308,6 +328,9 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
         }
         if (error instanceof ContractLineTimingNotAllowedError) {
             return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+        }
+        if (isClientCadenceFrequencyNotAllowedError(error)) {
+            return actionError(error.message, 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed');
         }
         if (error.message.startsWith('Cannot update fixed')) {
             return actionError(error.message);

@@ -19,6 +19,12 @@ import {
     resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { isContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
+import {
+    isClientCadenceFrequencyNotAllowedError,
+    resolveCopiedClientCadenceFrequency,
+    type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 
 
 
@@ -75,6 +81,10 @@ function assertNonNegativeRate(value: number | string | null | undefined, label:
 function contractLinePresetActionErrorFrom(error: unknown): ContractLinePresetActionError | null {
     if (isContractLineTimingNotAllowedError(error)) {
         return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+    }
+
+    if (isClientCadenceFrequencyNotAllowedError(error)) {
+        return actionError(error.message, 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed');
     }
 
     if (error instanceof ContractLinePresetDomainError) {
@@ -503,6 +513,14 @@ export const copyPresetToContractLine = withAuth(async (
         invoice_line_description?: string | null;
         start_date?: string | null;
         end_date?: string | null;
+        /**
+         * How to copy a preset whose frequency differs from the client's billing
+         * cycle under client cadence: bill it on the contract's own schedule at
+         * the authored frequency, or bill that rate every client period. Absent
+         * on a divergent copy, the action refuses with a choice-required error
+         * and writes nothing.
+         */
+        divergent_frequency_resolution?: DivergentFrequencyResolution;
     }
 ): Promise<string | ContractLinePresetActionError> => {
     try {
@@ -549,9 +567,20 @@ export const copyPresetToContractLine = withAuth(async (
                 preset.contract_line_type === 'Fixed'
                     ? await ContractLinePresetFixedConfig.getByPresetId(trx, presetId)
                     : null;
+            // A preset authored "quarterly, 900.00" copied onto a monthly client
+            // under client cadence would bill 900.00 every month. The source
+            // line's own cadence owner decides: a contract-cadence preset copies
+            // through untouched, a client-cadence one either already matches the
+            // client's cycle or needs the user's explicit choice.
+            const copiedCadence = resolveCopiedClientCadenceFrequency({
+                sourceCadenceOwner: overrides?.cadence_owner ?? preset.cadence_owner,
+                sourceBillingFrequency: preset.billing_frequency,
+                clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenantId, contractId),
+                resolution: overrides?.divergent_frequency_resolution,
+            });
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: preset.contract_line_type ?? null,
-                cadenceOwner: overrides?.cadence_owner ?? preset.cadence_owner,
+                cadenceOwner: copiedCadence.cadence_owner,
                 // The preset's timing is a stored value being copied, not a user choice:
                 // a stale advance on an Hourly/Usage preset normalizes to arrears.
                 fallbackBillingTiming: preset.billing_timing,
@@ -576,7 +605,7 @@ export const copyPresetToContractLine = withAuth(async (
             const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
                 contract_line_name: preset.preset_name,
                 contract_line_type: preset.contract_line_type,
-                billing_frequency: preset.billing_frequency,
+                billing_frequency: copiedCadence.billing_frequency ?? preset.billing_frequency,
                 billing_timing: recurringAuthoringPolicy.billingTiming,
                 cadence_owner: recurringAuthoringPolicy.cadenceOwner,
                 service_category: undefined, // Presets don't have service_category
@@ -923,6 +952,10 @@ export const createCustomContractLine = withAuth(async (
             const roundUpToNearest = input.contract_line_type === 'Hourly'
                 ? (input.round_up_to_nearest ?? 15)
                 : undefined;
+            // The dialog's Billing Frequency is only authored when the line bills
+            // on the contract's own schedule; under the client's schedule the
+            // engine bills one client period at a time, so the policy stores the
+            // client's cycle and refuses an explicitly divergent frequency.
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: input.contract_line_type ?? null,
                 cadenceOwner: input.cadence_owner,
@@ -930,12 +963,14 @@ export const createCustomContractLine = withAuth(async (
                 billingTiming: input.billing_timing,
                 enableProration: input.enable_proration,
                 billingCycleAlignment: input.billing_cycle_alignment,
+                billingFrequency: input.billing_frequency,
+                clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenantId, contractId),
             });
 
             const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
                 contract_line_name: input.contract_line_name,
                 contract_line_type: input.contract_line_type,
-                billing_frequency: input.billing_frequency,
+                billing_frequency: recurringAuthoringPolicy.billingFrequency ?? input.billing_frequency,
                 billing_timing: recurringAuthoringPolicy.billingTiming,
                 cadence_owner: recurringAuthoringPolicy.cadenceOwner,
                 service_category: undefined,

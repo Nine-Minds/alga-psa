@@ -25,6 +25,7 @@ import {
     ContractLineTimingNotAllowedError,
     isAdvanceTimingAllowedForLineType,
 } from '@shared/billingClients/contractLineTimingRule';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import {
@@ -174,9 +175,21 @@ export const createContractLine = withAuth(async (
                 cadenceOwner: safePlanData.cadence_owner,
                 defaultCadenceOwner: DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
                 billingTiming: safePlanData.billing_timing,
+                billingFrequency: safePlanData.billing_frequency,
+                // A client-cadence line bills once per CLIENT period whatever its
+                // frequency says, so the policy normalizes it (or refuses an
+                // explicitly divergent one) against the owning client's cycle.
+                clientBillingCycle: await getOwnerClientBillingCycleForContract(
+                    trx,
+                    tenant,
+                    safePlanData.contract_id,
+                ),
             });
             safePlanData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
             safePlanData.billing_timing = recurringAuthoringPolicy.billingTiming;
+            if (recurringAuthoringPolicy.billingFrequency !== null) {
+                safePlanData.billing_frequency = recurringAuthoringPolicy.billingFrequency;
+            }
             const plan = await ContractLine.create(trx, safePlanData);
             const enrichedPlan: IContractLine = normalizeLiveRecurringStorage(plan);
 

@@ -59,6 +59,7 @@ export const BILLING_FREQUENCY_LABEL_DEFAULTS: Record<BillingFrequency, string> 
  */
 export const BILLING_PERIOD_LABEL_DEFAULTS: Record<CanonicalRecurringFrequency, string> = {
   weekly: 'per week',
+  'bi-weekly': 'per two weeks',
   monthly: 'per month',
   quarterly: 'per quarter',
   'semi-annually': 'per half-year',

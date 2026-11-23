@@ -434,10 +434,21 @@ const clientContractAssignmentTermsShape = {
 };
 
 // Associate contract line to contract
+/**
+ * How to copy a template line whose billing frequency differs from the billing
+ * cycle of the client that owns the destination contract. A client-cadence line
+ * bills once per CLIENT period at its full rate, so the copy is never silently
+ * normalized: `contract-cadence` keeps the authored frequency and moves the line
+ * onto the contract's own schedule, `client-period` bills that rate every client
+ * period. Omitting it on a divergent copy is a 400 describing both options.
+ */
+export const divergentFrequencyResolutionSchema = z.enum(['contract-cadence', 'client-period']);
+
 export const addContractLineSchema = z.object({
   contract_line_id: uuidSchema,
   custom_rate: z.number().min(0).optional(),
-  display_order: z.number().min(0).optional()
+  display_order: z.number().min(0).optional(),
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 const contractCreateShape = {

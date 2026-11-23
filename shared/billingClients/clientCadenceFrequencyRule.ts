@@ -110,11 +110,18 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
   readonly clientBillingCycle: string;
   /** False when contract cadence cannot schedule the authored frequency either. */
   readonly contractCadenceSupported: boolean;
+  /**
+   * True when this is a COPY (preset / template / custom line) that the user can
+   * resolve by picking one of the two options, rather than a direct authoring
+   * mistake. Callers surface it as a choice instead of a plain refusal.
+   */
+  readonly choiceRequired: boolean;
 
   constructor(input: {
     authoredFrequency: string;
     clientBillingCycle: string;
     message?: string;
+    choiceRequired?: boolean;
   }) {
     const contractCadenceSupported = isSupportedContractCadenceFrequency(input.authoredFrequency);
     super(
@@ -127,6 +134,26 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
     this.authoredFrequency = input.authoredFrequency;
     this.clientBillingCycle = input.clientBillingCycle;
     this.contractCadenceSupported = contractCadenceSupported;
+    this.choiceRequired = Boolean(input.choiceRequired) && contractCadenceSupported;
+  }
+
+  /** Structured payload the REST error envelope carries alongside the message. */
+  get details(): {
+    authoredFrequency: string;
+    clientBillingCycle: string;
+    contractCadenceSupported: boolean;
+    choiceRequired: boolean;
+    resolutions: readonly DivergentFrequencyResolution[];
+  } {
+    return {
+      authoredFrequency: this.authoredFrequency,
+      clientBillingCycle: this.clientBillingCycle,
+      contractCadenceSupported: this.contractCadenceSupported,
+      choiceRequired: this.choiceRequired,
+      resolutions: this.contractCadenceSupported
+        ? (['contract-cadence', 'client-period'] as const)
+        : (['client-period'] as const),
+    };
   }
 }
 
@@ -212,3 +239,70 @@ export function resolveClientCadenceFrequencyIntent(input: {
 
 /** How a divergent copy was resolved by the user. */
 export type DivergentFrequencyResolution = 'contract-cadence' | 'client-period';
+
+export type CopiedRecurringLineCadence = {
+  cadence_owner: 'client' | 'contract';
+  /** Null only when the source carried no frequency and there is no client cycle. */
+  billing_frequency: string | null;
+  intent: ClientCadenceFrequencyIntent;
+};
+
+/**
+ * The cadence a preset / template / custom line copy takes on a given client.
+ *
+ * The SOURCE line's own cadence owner is decisive: a line stored
+ * `cadence_owner='contract'` copies through with its authored frequency
+ * untouched (contract cadence honours it; the supported-frequency rule in
+ * recurringAuthoringValidation still applies) and never enters this flow. Only
+ * lines resolving to client cadence do.
+ *
+ * A divergent client-cadence copy is never silently normalized and never a bare
+ * error: without an explicit `resolution` it throws a typed
+ * `ClientCadenceFrequencyNotAllowedError` with `choiceRequired`, carrying the
+ * authored frequency, the client's cycle and whether contract cadence can
+ * schedule it, so the caller can offer the two options.
+ */
+export function resolveCopiedClientCadenceFrequency(input: {
+  sourceCadenceOwner: string | null | undefined;
+  sourceBillingFrequency: string | null | undefined;
+  clientBillingCycle: string | null | undefined;
+  resolution?: DivergentFrequencyResolution | null;
+}): CopiedRecurringLineCadence {
+  const sourceOwner = input.sourceCadenceOwner === 'contract' ? 'contract' : 'client';
+  const authored = canonicalCadenceName(input.sourceBillingFrequency);
+
+  if (sourceOwner === 'contract') {
+    return {
+      cadence_owner: 'contract',
+      billing_frequency: authored,
+      intent: { status: 'ok-client-cycle', billingFrequency: authored ?? 'monthly' },
+    };
+  }
+
+  const intent = resolveClientCadenceFrequencyIntent({
+    authoredFrequency: input.sourceBillingFrequency,
+    clientCycle: input.clientBillingCycle,
+  });
+
+  if (intent.status === 'ok-client-cycle') {
+    return { cadence_owner: 'client', billing_frequency: intent.billingFrequency, intent };
+  }
+  if (intent.status === 'unsupported') {
+    throw new ClientCadenceFrequencyNotAllowedError({
+      authoredFrequency: intent.authoredFrequency,
+      clientBillingCycle: intent.clientCycle,
+      message: intent.message,
+    });
+  }
+  if (!input.resolution) {
+    throw new ClientCadenceFrequencyNotAllowedError({
+      authoredFrequency: intent.authoredFrequency,
+      clientBillingCycle: intent.clientCycle,
+      message: intent.message,
+      choiceRequired: true,
+    });
+  }
+  return input.resolution === 'contract-cadence'
+    ? { cadence_owner: 'contract', billing_frequency: intent.authoredFrequency, intent }
+    : { cadence_owner: 'client', billing_frequency: intent.clientCycle, intent };
+}

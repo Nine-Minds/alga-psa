@@ -30,6 +30,8 @@ import { resolveFixedMemberRatePair } from '../../../../billingClients/fixedMemb
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
+import { resolveConvertedRecurringLineCadence } from '../../../../billingClients/convertedRecurringLineCadence';
+import { getClientBillingCycle } from '../../../../billingClients/clientCadenceLineFrequency';
 import { prepareQuoteTermsForDb } from '../../../../lib/quoteTerms';
 import { SharedNumberingService } from '../../../../services/numberingService';
 
@@ -1330,6 +1332,17 @@ async function convertQuoteToDraftContractRecords(
     throw new Error('Quotes must be linked to a client before they can be converted to a contract');
   }
 
+  // Same shared rule as packages/billing quoteConversionService: a quoted price
+  // is per QUOTED period, so a frequency the client's cycle does not match bills
+  // on the contract's own schedule instead of every client period.
+  const clientBillingCycle = await getClientBillingCycle(knexOrTrx, tenant, quote.client_id);
+  const cadenceByContractLine = recurringItems.map((item) =>
+    resolveConvertedRecurringLineCadence({
+      quotedBillingFrequency: item.billing_frequency || billingFrequency,
+      clientBillingCycle,
+    }),
+  );
+
   const contract = await Contract.create(knexOrTrx, tenant, {
     contract_name: quote.title,
     contract_description: quote.description ?? null,
@@ -1362,7 +1375,8 @@ async function convertQuoteToDraftContractRecords(
       contract_id: contract.contract_id,
       contract_line_name: item.service_name || item.description,
       description: item.description,
-      billing_frequency: item.billing_frequency || billingFrequency,
+      billing_frequency: cadenceByContractLine[index].billing_frequency ?? (item.billing_frequency || billingFrequency),
+      cadence_owner: cadenceByContractLine[index].cadence_owner,
       is_custom: true,
       contract_line_type: contractLineType,
       billing_timing: getContractLineBillingTiming(item),
