@@ -15,6 +15,8 @@ import {
   normalizeRecurringStorageForLineType,
 } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 import {
+  cloneContractLinePools,
+  cloneContractLinePrepaidBlock,
   cloneTemplateLinePoolsDetailed,
   cloneTemplateLinePrepaidBlock,
   snapshotContractLinePrepaidBlockToTemplateLine,
@@ -507,6 +509,225 @@ export async function fetchCurrencyCatalogRates(
   return { modeDefaults, currentPrices, pricedServiceIds };
 }
 
+// ---------------------------------------------------------------------------
+// Line-clone writers (one set, two readers)
+//
+// Everything a clone WRITES onto a live contract line lives here, behind plain
+// value specs. `cloneTemplateLineToContract` feeds them from the template tables
+// (resolving amounts per currency on the way); `cloneContractLineToContract`
+// feeds them from a live `contract_lines` reader, verbatim and same-currency.
+// A new copied column belongs in one of these writers, never in a third copy.
+// ---------------------------------------------------------------------------
+
+export interface ClonedContractLineRowSpec {
+  contract_line_id: string;
+  contract_id: string;
+  contract_line_name: string;
+  description: string | null;
+  invoice_line_description: string | null;
+  invoice_line_subtitle: string | null;
+  billing_frequency: string;
+  is_custom: boolean;
+  contract_line_type: string;
+  service_category: string | null;
+  is_active: boolean;
+  enable_overtime: boolean;
+  overtime_rate: number | null;
+  overtime_threshold: number | null;
+  enable_after_hours_rate: boolean;
+  after_hours_multiplier: number | null;
+  minimum_billable_time: number | null;
+  round_up_to_nearest: number | null;
+  custom_rate: number | null;
+  rate_provenance: string;
+  display_order: number;
+  billing_timing: string;
+  cadence_owner: string;
+  enable_proration: boolean;
+  billing_cycle_alignment: 'start' | 'end' | 'prorated';
+  /** Live lines only (templates carry no location). */
+  location_id?: string | null;
+}
+
+async function writeClonedContractLineRow(
+  trx: TenantScopedKnex,
+  tenant: string,
+  spec: ClonedContractLineRowSpec,
+  now: unknown,
+): Promise<void> {
+  const { location_id, ...row } = spec;
+  await tenantScopedTable(trx, tenant, 'contract_lines').insert({
+    tenant,
+    ...row,
+    ...(location_id === undefined ? {} : { location_id }),
+    is_template: false,
+    created_at: now,
+    updated_at: now,
+  });
+}
+
+async function writeClonedLineService(
+  trx: TenantScopedKnex,
+  tenant: string,
+  spec: { contract_line_id: string; service_id: string; quantity: number | null; custom_rate: number | null },
+): Promise<void> {
+  // contract_line_services has no timestamp columns.
+  await tenantScopedTable(trx, tenant, 'contract_line_services')
+    .insert({
+      tenant,
+      contract_line_id: spec.contract_line_id,
+      service_id: spec.service_id,
+      quantity: spec.quantity,
+      custom_rate: spec.custom_rate,
+    })
+    .onConflict(['tenant', 'service_id', 'contract_line_id'])
+    .merge({ quantity: spec.quantity, custom_rate: spec.custom_rate });
+}
+
+export interface ClonedServiceConfigurationSpec {
+  config_id: string;
+  contract_line_id: string;
+  service_id: string;
+  configuration_type: string;
+  /** Configuration-row rate (Usage convention); Fixed/Hourly keep it null. */
+  custom_rate: number | null;
+  quantity: number | null;
+  created_at?: unknown;
+  fixed?: {
+    base_rate: number | null;
+    base_rate_basis?: 'per_unit' | 'share' | null;
+    pricing_basis: string | null;
+    rate_provenance: string | null;
+  } | null;
+  hourly?: {
+    hourly_rate: number | null;
+    minimum_billable_time: number | null;
+    round_up_to_nearest: number | null;
+    enable_overtime: boolean;
+    overtime_rate: number | null;
+    overtime_threshold: number | null;
+    enable_after_hours_rate: boolean;
+    after_hours_multiplier: number | null;
+  } | null;
+  usage?: {
+    unit_of_measure?: string | null;
+    unit_code?: string | null;
+    enable_tiered_pricing: boolean;
+    minimum_usage: number | null;
+    base_rate: number | null;
+  } | null;
+}
+
+/**
+ * The configuration row plus whichever typed config rows the line carries. Two live
+ * tables hold hourly state: `_hourly_configs` (plural) has the rate and rounding the
+ * engine reads, the singular `_hourly_config` the overtime / after-hours terms.
+ */
+async function writeClonedServiceConfiguration(
+  trx: TenantScopedKnex,
+  tenant: string,
+  spec: ClonedServiceConfigurationSpec,
+  now: unknown,
+): Promise<void> {
+  await tenantScopedTable(trx, tenant, 'contract_line_service_configuration').insert({
+    tenant,
+    config_id: spec.config_id,
+    contract_line_id: spec.contract_line_id,
+    service_id: spec.service_id,
+    configuration_type: spec.configuration_type,
+    custom_rate: spec.custom_rate,
+    quantity: spec.quantity,
+    created_at: spec.created_at ?? now,
+    updated_at: now,
+  });
+
+  if (spec.fixed) {
+    const rate = resolveFixedMemberRatePair({
+      base_rate: spec.fixed.base_rate,
+      base_rate_basis: spec.fixed.base_rate_basis ?? 'per_unit',
+      pricing_basis: spec.fixed.pricing_basis ?? null,
+    });
+    await tenantScopedTable(trx, tenant, 'contract_line_service_fixed_config').insert({
+      tenant,
+      config_id: spec.config_id,
+      ...rate,
+      rate_provenance: spec.fixed.rate_provenance ?? fixedMemberRateProvenance(rate),
+      pricing_basis: spec.fixed.pricing_basis ?? null,
+      created_at: now,
+      updated_at: now,
+    });
+  }
+
+  if (spec.hourly) {
+    await tenantScopedTable(trx, tenant, 'contract_line_service_hourly_configs').insert({
+      tenant,
+      config_id: spec.config_id,
+      hourly_rate: spec.hourly.hourly_rate ?? 0,
+      minimum_billable_time: spec.hourly.minimum_billable_time ?? 0,
+      round_up_to_nearest: spec.hourly.round_up_to_nearest ?? 0,
+      created_at: now,
+      updated_at: now,
+    });
+    await tenantScopedTable(trx, tenant, 'contract_line_service_hourly_config').insert({
+      tenant,
+      config_id: spec.config_id,
+      minimum_billable_time: spec.hourly.minimum_billable_time ?? 0,
+      round_up_to_nearest: spec.hourly.round_up_to_nearest ?? 0,
+      enable_overtime: spec.hourly.enable_overtime,
+      overtime_rate: spec.hourly.overtime_rate,
+      overtime_threshold: spec.hourly.overtime_threshold,
+      enable_after_hours_rate: spec.hourly.enable_after_hours_rate,
+      after_hours_multiplier: spec.hourly.after_hours_multiplier,
+      created_at: now,
+      updated_at: now,
+    });
+  }
+
+  if (spec.usage) {
+    await tenantScopedTable(trx, tenant, 'contract_line_service_usage_config').insert({
+      tenant,
+      config_id: spec.config_id,
+      ...withUnitCode({
+        unit_of_measure: spec.usage.unit_of_measure ?? undefined,
+        unit_code: spec.usage.unit_code ?? undefined,
+      }),
+      enable_tiered_pricing: spec.usage.enable_tiered_pricing,
+      minimum_usage: spec.usage.minimum_usage ?? 0,
+      base_rate: spec.usage.base_rate,
+      created_at: now,
+      updated_at: now,
+    });
+  }
+}
+
+async function writeClonedLineServiceDefault(
+  trx: TenantScopedKnex,
+  tenant: string,
+  spec: {
+    contract_line_id: string;
+    service_id: string;
+    line_type: string | null;
+    default_tax_behavior: string | null;
+    metadata: unknown;
+    created_at?: unknown;
+  },
+  now: unknown,
+): Promise<void> {
+  await tenantScopedTable(trx, tenant, 'contract_line_service_defaults').insert({
+    tenant,
+    // Fresh id: default_id is unique per tenant, so reusing the source's id
+    // made a second clone of the same line fail on the primary key.
+    default_id: uuidv4(),
+    contract_line_id: spec.contract_line_id,
+    service_id: spec.service_id,
+    line_type: spec.line_type ?? null,
+    default_tax_behavior: spec.default_tax_behavior ?? null,
+    metadata: spec.metadata ?? null,
+    created_at: spec.created_at ?? now,
+    updated_at: now,
+  });
+}
+
 /**
  * Clone one template line into a live contract line, copying EVERYTHING the
  * template stores: name, frequency, recurring timing, line rate, fixed config,
@@ -668,8 +889,7 @@ export async function cloneTemplateLineToContract(
   // Template-derived live lines copy recurring timing at clone time.
   // Later template edits are provenance only and must not retroactively rewrite
   // cadence_owner or billing_timing on already-created contract lines.
-  await tenantScopedTable(trx, tenant, 'contract_lines').insert({
-    tenant,
+  await writeClonedContractLineRow(trx, tenant, {
     contract_line_id: newContractLineId,
     contract_id: contractId,
     contract_line_name: edits.line_name?.trim() ? edits.line_name.trim() : templateLine.template_line_name,
@@ -688,9 +908,6 @@ export async function cloneTemplateLineToContract(
     after_hours_multiplier: templateLine.after_hours_multiplier ?? null,
     minimum_billable_time: minimumBillableTime,
     round_up_to_nearest: roundUpToNearest,
-    created_at: now,
-    updated_at: now,
-    is_template: false,
     custom_rate: effectiveLineRate,
     rate_provenance: effectiveLineRate === null ? 'inherited' : 'custom',
     display_order: options.displayOrder ?? templateLine.display_order ?? 0,
@@ -698,7 +915,7 @@ export async function cloneTemplateLineToContract(
     cadence_owner: templateRecurringStorage.cadence_owner,
     enable_proration: templateFixedConfig?.enable_proration ?? false,
     billing_cycle_alignment: templateBillingCycleAlignment,
-  });
+  }, now);
 
   // Full pool config round-trip: clone the line's template pools (scope incl.
   // catch-all, membership, multipliers, schedule, after-hours rule) when the
@@ -850,16 +1067,12 @@ export async function cloneTemplateLineToContract(
     }
 
     // ----- contract_line_services -----------------------------------------
-    await tenantScopedTable(trx, tenant, 'contract_line_services')
-      .insert({
-        tenant,
-        contract_line_id: newContractLineId,
-        service_id: service.service_id,
-        quantity,
-        custom_rate: memberRate,
-      })
-      .onConflict(['tenant', 'service_id', 'contract_line_id'])
-      .merge({ quantity, custom_rate: memberRate });
+    await writeClonedLineService(trx, tenant, {
+      contract_line_id: newContractLineId,
+      service_id: service.service_id,
+      quantity,
+      custom_rate: memberRate,
+    });
 
     // ----- contract_line_service_configuration (+ typed configs) ----------
     // Every template configuration row is cloned.
@@ -873,8 +1086,68 @@ export async function cloneTemplateLineToContract(
       // contract_line_service_fixed_config.base_rate, Usage rates on the
       // configuration row (and usage config), Hourly rates on the hourly
       // config row.
-      await tenantScopedTable(trx, tenant, 'contract_line_service_configuration').insert({
-        tenant,
+      const fixedSpec: ClonedServiceConfigurationSpec['fixed'] =
+        configurationType === 'Fixed'
+          ? {
+              base_rate: memberRate,
+              base_rate_basis: memberRateBasis,
+              pricing_basis:
+                serviceFixedByConfigId.get(templateConfiguration.config_id)?.pricing_basis === 'unit'
+                  ? 'unit'
+                  : 'bundle',
+              rate_provenance: null,
+            }
+          : null;
+
+      let hourlySpec: ClonedServiceConfigurationSpec['hourly'] = null;
+      if (configurationType === 'Hourly' || templateHourly) {
+        const hourlyMinimum =
+          edits.minimum_billable_time !== undefined
+            ? edits.minimum_billable_time
+            : templateHourly?.minimum_billable_time ?? templateLine.minimum_billable_time ?? 15;
+        const hourlyRoundUp =
+          edits.round_up_to_nearest !== undefined
+            ? edits.round_up_to_nearest
+            : templateHourly?.round_up_to_nearest ?? templateLine.round_up_to_nearest ?? 15;
+
+        // Overtime precedence: edit > resolved slot amount > the line's resolved
+        // overtime rate (same fallback the template columns had).
+        const memberOvertimeKey = templateAmountSlotKey('member_overtime_rate', {
+          template_line_id: templateLineId,
+          service_id: service.service_id,
+        });
+        const memberOvertime: number | null =
+          edit && edit.overtime_rate !== undefined
+            ? nonNegativeCentsOrNull(edit.overtime_rate)
+            : amounts.amountBySlot.get(memberOvertimeKey) ?? lineOvertimeRate;
+        recordSlot(memberOvertimeKey, memberOvertime);
+
+        hourlySpec = {
+          hourly_rate: memberRate ?? 0,
+          minimum_billable_time: hourlyMinimum ?? 0,
+          round_up_to_nearest: hourlyRoundUp ?? 0,
+          enable_overtime: templateHourly?.enable_overtime ?? templateLine.enable_overtime ?? false,
+          overtime_rate: memberOvertime,
+          overtime_threshold: templateHourly?.overtime_threshold ?? templateLine.overtime_threshold ?? null,
+          enable_after_hours_rate:
+            templateHourly?.enable_after_hours_rate ?? templateLine.enable_after_hours_rate ?? false,
+          after_hours_multiplier:
+            templateHourly?.after_hours_multiplier ?? templateLine.after_hours_multiplier ?? null,
+        };
+      }
+
+      const usageSpec: ClonedServiceConfigurationSpec['usage'] =
+        configurationType === 'Usage' || templateUsage
+          ? {
+              unit_of_measure: templateUsage?.unit_of_measure ?? null,
+              unit_code: templateUsage?.unit_code ?? null,
+              enable_tiered_pricing: templateUsage?.enable_tiered_pricing ?? false,
+              minimum_usage: templateUsage?.minimum_usage ?? 0,
+              base_rate: memberRate,
+            }
+          : null;
+
+      await writeClonedServiceConfiguration(trx, tenant, {
         config_id: newConfigId,
         contract_line_id: newContractLineId,
         service_id: service.service_id,
@@ -882,28 +1155,10 @@ export async function cloneTemplateLineToContract(
         custom_rate: configurationType === 'Usage' ? memberRate : null,
         quantity,
         created_at: templateConfiguration.created_at ?? now,
-        updated_at: now,
-      });
-
-      if (configurationType === 'Fixed') {
-        const pricingBasis = serviceFixedByConfigId.get(templateConfiguration.config_id)?.pricing_basis === 'unit'
-          ? 'unit'
-          : 'bundle';
-        const rate = resolveFixedMemberRatePair({
-          base_rate: memberRate,
-          base_rate_basis: memberRateBasis,
-          pricing_basis: pricingBasis,
-        });
-        await tenantScopedTable(trx, tenant, 'contract_line_service_fixed_config').insert({
-          tenant,
-          config_id: newConfigId,
-          ...rate,
-          rate_provenance: fixedMemberRateProvenance(rate),
-          pricing_basis: pricingBasis,
-          created_at: now,
-          updated_at: now,
-        });
-      }
+        fixed: fixedSpec,
+        hourly: hourlySpec,
+        usage: usageSpec,
+      }, now);
 
       const bucketConfig =
         !hasTemplatePools
@@ -952,73 +1207,6 @@ export async function cloneTemplateLineToContract(
         });
       }
 
-      if (configurationType === 'Hourly' || templateHourly) {
-        const hourlyMinimum =
-          edits.minimum_billable_time !== undefined
-            ? edits.minimum_billable_time
-            : templateHourly?.minimum_billable_time ?? templateLine.minimum_billable_time ?? 15;
-        const hourlyRoundUp =
-          edits.round_up_to_nearest !== undefined
-            ? edits.round_up_to_nearest
-            : templateHourly?.round_up_to_nearest ?? templateLine.round_up_to_nearest ?? 15;
-
-        // Overtime precedence: edit > resolved slot amount > the line's resolved
-        // overtime rate (same fallback the template columns had).
-        const memberOvertimeKey = templateAmountSlotKey('member_overtime_rate', {
-          template_line_id: templateLineId,
-          service_id: service.service_id,
-        });
-        const memberOvertime: number | null =
-          edit && edit.overtime_rate !== undefined
-            ? nonNegativeCentsOrNull(edit.overtime_rate)
-            : amounts.amountBySlot.get(memberOvertimeKey) ?? lineOvertimeRate;
-        recordSlot(memberOvertimeKey, memberOvertime);
-
-        // Two live tables carry hourly state: `_hourly_configs` (plural) holds
-        // the rate and billable-time rounding the engine reads; the singular
-        // `_hourly_config` holds the overtime / after-hours terms. Writing only
-        // the singular one is what used to drop the hourly rate on clone.
-        await tenantScopedTable(trx, tenant, 'contract_line_service_hourly_configs').insert({
-          tenant,
-          config_id: newConfigId,
-          hourly_rate: memberRate ?? 0,
-          minimum_billable_time: hourlyMinimum ?? 0,
-          round_up_to_nearest: hourlyRoundUp ?? 0,
-          created_at: now,
-          updated_at: now,
-        });
-        await tenantScopedTable(trx, tenant, 'contract_line_service_hourly_config').insert({
-          tenant,
-          config_id: newConfigId,
-          minimum_billable_time: hourlyMinimum ?? 0,
-          round_up_to_nearest: hourlyRoundUp ?? 0,
-          enable_overtime: templateHourly?.enable_overtime ?? templateLine.enable_overtime ?? false,
-          overtime_rate: memberOvertime,
-          overtime_threshold: templateHourly?.overtime_threshold ?? templateLine.overtime_threshold ?? null,
-          enable_after_hours_rate:
-            templateHourly?.enable_after_hours_rate ?? templateLine.enable_after_hours_rate ?? false,
-          after_hours_multiplier:
-            templateHourly?.after_hours_multiplier ?? templateLine.after_hours_multiplier ?? null,
-          created_at: now,
-          updated_at: now,
-        });
-      }
-
-      if (configurationType === 'Usage' || templateUsage) {
-        await tenantScopedTable(trx, tenant, 'contract_line_service_usage_config').insert({
-          tenant,
-          config_id: newConfigId,
-          ...withUnitCode({
-            unit_of_measure: templateUsage?.unit_of_measure,
-            unit_code: templateUsage?.unit_code,
-          }),
-          enable_tiered_pricing: templateUsage?.enable_tiered_pricing ?? false,
-          minimum_usage: templateUsage?.minimum_usage ?? 0,
-          base_rate: memberRate,
-          created_at: now,
-          updated_at: now,
-        });
-      }
     }
   }
 
@@ -1026,19 +1214,14 @@ export async function cloneTemplateLineToContract(
     .where('template_line_id', templateLineId);
 
   for (const def of templateDefaults) {
-    await tenantScopedTable(trx, tenant, 'contract_line_service_defaults').insert({
-      tenant,
-      // Fresh id: default_id is unique per tenant, so reusing the template's id
-      // made a second clone of the same template fail on the primary key.
-      default_id: uuidv4(),
+    await writeClonedLineServiceDefault(trx, tenant, {
       contract_line_id: newContractLineId,
       service_id: def.service_id,
       line_type: def.line_type ?? null,
       default_tax_behavior: def.default_tax_behavior ?? null,
       metadata: def.metadata ?? null,
       created_at: def.created_at ?? now,
-      updated_at: now,
-    });
+    }, now);
   }
 
   // Prepaid Block overlay: after the services exist so the sold-as service resolves. Price is minor
@@ -1051,6 +1234,269 @@ export async function cloneTemplateLineToContract(
     unset_amounts: unsetAmounts,
     written_amounts: writtenAmounts,
   };
+}
+
+export interface CloneContractLineOptions {
+  /**
+   * Line rate (cents) for the cloned line. Omit to copy the source's own
+   * `custom_rate` verbatim; pass a number (with `rateProvenance`) when the caller
+   * resolved a different opening rate, e.g. a renewal draft baking in the
+   * pricing-schedule step in force at its start date.
+   */
+  customRate?: number | null;
+  rateProvenance?: string;
+  displayOrder?: number;
+  /**
+   * Boundary the copied unit-pricing state opens at (YYYY-MM-DD). Defaults to
+   * each source revision's own `effective_period_start`.
+   */
+  unitPricingEffectiveDate?: string | null;
+}
+
+export interface CloneContractLineResult {
+  contract_line_id: string;
+  /** Source config id -> cloned config id, in source order. */
+  config_id_map: Record<string, string>;
+}
+
+/**
+ * Clone one LIVE contract line onto another contract, verbatim and in the same
+ * currency: the line row (name, descriptions, frequency, type, rate + provenance,
+ * overtime / after-hours terms, billable-time rounding, timing, cadence owner,
+ * proration, cycle alignment, display order, location), its services with their
+ * quantities and rates, every service configuration with its typed Fixed / Hourly /
+ * Usage rows, bucket pools and members, the Prepaid Block overlay, line service
+ * defaults, and the unit-pricing state in force as the successor's opening state.
+ *
+ * Contract-to-contract counterpart of {@link cloneTemplateLineToContract}; both feed
+ * the same writers, so a newly copied column is added once. Used by the renewal draft
+ * (`createRenewalDraftForQueueItem`): do not grow a third copy.
+ *
+ * Runs on the caller's transaction and touches only `tenant` rows. Pricing schedules
+ * are NOT copied: they are term-scoped step pricing the engine still needs untouched
+ * on the source for its final periods (the caller bakes the step in force into
+ * `customRate` instead).
+ */
+export async function cloneContractLineToContract(
+  trx: TenantScopedKnex,
+  tenant: string,
+  sourceContractLineId: string,
+  targetContractId: string,
+  options: CloneContractLineOptions = {},
+): Promise<CloneContractLineResult> {
+  const sourceLine = await tenantScopedTable(trx, tenant, 'contract_lines')
+    .where('contract_line_id', sourceContractLineId)
+    .first();
+
+  if (!sourceLine) {
+    throw new ContractLineSourceNotFoundError(sourceContractLineId);
+  }
+
+  const now = trx.fn.now();
+  const newContractLineId = uuidv4();
+  const lineType: string = sourceLine.contract_line_type ?? 'Fixed';
+  const recurringStorage = normalizeRecurringStorageForLineType({
+    billing_timing: sourceLine.billing_timing,
+    cadence_owner: sourceLine.cadence_owner,
+  }, lineType);
+  const customRate =
+    options.customRate !== undefined ? options.customRate : sourceLine.custom_rate ?? null;
+  const rateProvenance =
+    options.rateProvenance ?? (customRate === null ? 'inherited' : sourceLine.rate_provenance ?? 'custom');
+
+  await writeClonedContractLineRow(trx, tenant, {
+    contract_line_id: newContractLineId,
+    contract_id: targetContractId,
+    contract_line_name: sourceLine.contract_line_name,
+    description: sourceLine.description ?? null,
+    invoice_line_description: sourceLine.invoice_line_description ?? null,
+    invoice_line_subtitle: sourceLine.invoice_line_subtitle ?? null,
+    billing_frequency: sourceLine.billing_frequency,
+    is_custom: sourceLine.is_custom ?? false,
+    contract_line_type: lineType,
+    service_category: sourceLine.service_category ?? null,
+    is_active: sourceLine.is_active ?? true,
+    enable_overtime: sourceLine.enable_overtime ?? false,
+    overtime_rate: sourceLine.overtime_rate ?? null,
+    overtime_threshold: sourceLine.overtime_threshold ?? null,
+    enable_after_hours_rate: sourceLine.enable_after_hours_rate ?? false,
+    after_hours_multiplier: sourceLine.after_hours_multiplier ?? null,
+    minimum_billable_time: sourceLine.minimum_billable_time ?? null,
+    round_up_to_nearest: sourceLine.round_up_to_nearest ?? null,
+    custom_rate: customRate,
+    rate_provenance: rateProvenance,
+    display_order: options.displayOrder ?? sourceLine.display_order ?? 0,
+    billing_timing: recurringStorage.billing_timing,
+    cadence_owner: recurringStorage.cadence_owner,
+    enable_proration: sourceLine.enable_proration ?? false,
+    billing_cycle_alignment: resolveBillingCycleAlignmentForCompatibility({
+      billingCycleAlignment: sourceLine.billing_cycle_alignment,
+      enableProration: sourceLine.enable_proration,
+    }),
+    location_id: sourceLine.location_id ?? null,
+  }, now);
+
+  await cloneContractLinePools(trx, tenant, sourceContractLineId, newContractLineId);
+
+  const services = await tenantScopedTable(trx, tenant, 'contract_line_services')
+    .where('contract_line_id', sourceContractLineId)
+    .select('service_id', 'quantity', 'custom_rate');
+  for (const service of services as any[]) {
+    await writeClonedLineService(trx, tenant, {
+      contract_line_id: newContractLineId,
+      service_id: service.service_id,
+      quantity: service.quantity ?? null,
+      custom_rate: service.custom_rate ?? null,
+    });
+  }
+
+  const configurations = await tenantScopedTable(trx, tenant, 'contract_line_service_configuration')
+    .where('contract_line_id', sourceContractLineId)
+    .orderBy('config_id', 'asc');
+  const configIdMap: Record<string, string> = {};
+  for (const configuration of configurations as any[]) {
+    const newConfigId = uuidv4();
+    configIdMap[configuration.config_id] = newConfigId;
+    const configurationType: string = configuration.configuration_type ?? lineType;
+
+    const [sourceFixed, sourceHourlyTerms, sourceHourlyRate, sourceUsage] = await Promise.all([
+      tenantScopedTable(trx, tenant, 'contract_line_service_fixed_config')
+        .where('config_id', configuration.config_id)
+        .first(),
+      tenantScopedTable(trx, tenant, 'contract_line_service_hourly_config')
+        .where('config_id', configuration.config_id)
+        .first(),
+      tenantScopedTable(trx, tenant, 'contract_line_service_hourly_configs')
+        .where('config_id', configuration.config_id)
+        .first(),
+      tenantScopedTable(trx, tenant, 'contract_line_service_usage_config')
+        .where('config_id', configuration.config_id)
+        .first(),
+    ]);
+
+    await writeClonedServiceConfiguration(trx, tenant, {
+      config_id: newConfigId,
+      contract_line_id: newContractLineId,
+      service_id: configuration.service_id,
+      configuration_type: configurationType,
+      custom_rate: configuration.custom_rate ?? null,
+      quantity: configuration.quantity ?? null,
+      created_at: configuration.created_at ?? now,
+      fixed: sourceFixed
+        ? {
+            base_rate: sourceFixed.base_rate === null || sourceFixed.base_rate === undefined
+              ? null
+              : Number(sourceFixed.base_rate),
+            base_rate_basis: sourceFixed.base_rate_basis ?? 'per_unit',
+            pricing_basis: sourceFixed.pricing_basis ?? null,
+            rate_provenance: sourceFixed.rate_provenance ?? null,
+          }
+        : null,
+      hourly: sourceHourlyTerms || sourceHourlyRate
+        ? {
+            hourly_rate: sourceHourlyRate?.hourly_rate === null || sourceHourlyRate?.hourly_rate === undefined
+              ? 0
+              : Number(sourceHourlyRate.hourly_rate),
+            minimum_billable_time:
+              sourceHourlyRate?.minimum_billable_time ?? sourceHourlyTerms?.minimum_billable_time ?? 0,
+            round_up_to_nearest:
+              sourceHourlyRate?.round_up_to_nearest ?? sourceHourlyTerms?.round_up_to_nearest ?? 0,
+            enable_overtime: sourceHourlyTerms?.enable_overtime ?? false,
+            overtime_rate: sourceHourlyTerms?.overtime_rate ?? null,
+            overtime_threshold: sourceHourlyTerms?.overtime_threshold ?? null,
+            enable_after_hours_rate: sourceHourlyTerms?.enable_after_hours_rate ?? false,
+            after_hours_multiplier: sourceHourlyTerms?.after_hours_multiplier ?? null,
+          }
+        : null,
+      usage: sourceUsage
+        ? {
+            unit_of_measure: sourceUsage.unit_of_measure ?? null,
+            unit_code: sourceUsage.unit_code ?? null,
+            enable_tiered_pricing: sourceUsage.enable_tiered_pricing ?? false,
+            minimum_usage: sourceUsage.minimum_usage ?? 0,
+            base_rate: sourceUsage.base_rate ?? null,
+          }
+        : null,
+    }, now);
+  }
+
+  const defaults = await tenantScopedTable(trx, tenant, 'contract_line_service_defaults')
+    .where('contract_line_id', sourceContractLineId);
+  for (const def of defaults as any[]) {
+    await writeClonedLineServiceDefault(trx, tenant, {
+      contract_line_id: newContractLineId,
+      service_id: def.service_id,
+      line_type: def.line_type ?? null,
+      default_tax_behavior: def.default_tax_behavior ?? null,
+      metadata: def.metadata ?? null,
+      created_at: def.created_at ?? now,
+    }, now);
+  }
+
+  // Prepaid Block overlay: after the services exist so the sold-as service resolves.
+  // Callers sync block issuances for the line once it is attached to a live assignment.
+  await cloneContractLinePrepaidBlock(trx, tenant, sourceContractLineId, newContractLineId);
+
+  await copyUnitPricingStateToClonedLine(trx, tenant, {
+    sourceContractLineId,
+    targetContractLineId: newContractLineId,
+    configIdMap,
+    effectiveDate: options.unitPricingEffectiveDate ?? null,
+  });
+
+  return { contract_line_id: newContractLineId, config_id_map: configIdMap };
+}
+
+/**
+ * The seat/unit state the source line bills under becomes the clone's OPENING state:
+ * the newest `contract_line_unit_pricing_revisions` row per (service, config) that is
+ * already effective, written once onto the clone as version 1. Later prospective
+ * revisions of the source are its own future and are not carried over; a mid-period
+ * marker never is (the clone opens on a boundary).
+ */
+async function copyUnitPricingStateToClonedLine(
+  trx: TenantScopedKnex,
+  tenant: string,
+  params: {
+    sourceContractLineId: string;
+    targetContractLineId: string;
+    configIdMap: Record<string, string>;
+    effectiveDate: string | null;
+  },
+): Promise<void> {
+  const revisions = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+    .where('contract_line_id', params.sourceContractLineId)
+    .orderBy('effective_period_start', 'asc');
+  if (!revisions || (revisions as any[]).length === 0) return;
+
+  const cutoff = params.effectiveDate;
+  const latestByConfig = new Map<string, any>();
+  for (const revision of revisions as any[]) {
+    const effective =
+      revision.effective_period_start instanceof Date
+        ? revision.effective_period_start.toISOString().slice(0, 10)
+        : String(revision.effective_period_start ?? '').slice(0, 10);
+    if (cutoff && effective > cutoff) continue;
+    latestByConfig.set(`${revision.service_id}:${revision.config_id}`, { ...revision, effective });
+  }
+
+  for (const revision of latestByConfig.values()) {
+    const targetConfigId = params.configIdMap[revision.config_id];
+    if (!targetConfigId) continue;
+    await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions').insert({
+      tenant,
+      revision_id: uuidv4(),
+      contract_line_id: params.targetContractLineId,
+      service_id: revision.service_id,
+      config_id: targetConfigId,
+      quantity: revision.quantity,
+      unit_rate_cents: revision.unit_rate_cents ?? null,
+      price_policy: revision.price_policy ?? 'override',
+      version: 1,
+      effective_period_start: cutoff ?? revision.effective,
+      mid_period_effective_date: null,
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
