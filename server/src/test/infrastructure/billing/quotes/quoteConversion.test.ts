@@ -1905,6 +1905,44 @@ describe('Quote conversion infrastructure', () => {
         expect(previewShape(runtimePreview)).toEqual(previewShape(servicePreview));
       });
 
+      // A quoted price is a price per QUOTED period. One shared rule decides the
+      // cadence, and it has to decide it the same way whichever implementation
+      // runs — otherwise an annual 200.00 quoted item becomes 200.00 every month
+      // on one path and not the other.
+      it('routes a divergent quoted frequency the same way on both paths', async () => {
+        const clientCycle = (await context.db('clients')
+          .where({ tenant: context.tenantId, client_id: context.clientId })
+          .first('billing_cycle'))?.billing_cycle ?? 'monthly';
+        const divergentQuote = (title: string) => createAcceptedQuote([
+          recurring('Managed endpoints', 100000, clientCycle),
+          recurring('Backup', 20000, 'annually'),
+        ], { title });
+
+        const serviceQuote = await divergentQuote('Service cadence path');
+        const runtimeQuote = await divergentQuote('Runtime cadence path');
+        const serviceContract = await convert(serviceQuote.quote.quote_id);
+        const runtimeContract = await context.db.transaction((trx) =>
+          runtimeConvertQuoteToDraftContract(trx, context.tenantId, runtimeQuote.quote.quote_id, context.userId));
+
+        const cadenceShape = async (contractId: string) =>
+          (await readContractSide(contractId)).perLine.map(({ line, gross }) => ({
+            name: line.contract_line_name,
+            cadence_owner: line.cadence_owner,
+            billing_frequency: line.billing_frequency,
+            rate: gross,
+          }));
+
+        const serviceShape = await cadenceShape(serviceContract.contract.contract_id);
+        expect(await cadenceShape(runtimeContract.contract.contract_id)).toEqual(serviceShape);
+        expect(serviceShape).toEqual([
+          // Matching the client's cycle: bills once per client period, as quoted.
+          { name: 'Managed endpoints Service', cadence_owner: 'client', billing_frequency: clientCycle, rate: 100000 },
+          // Divergent but schedulable: the contract's own cadence honours the
+          // quoted frequency instead of charging 200.00 every client period.
+          { name: 'Backup Service', cadence_owner: 'contract', billing_frequency: 'annually', rate: 20000 },
+        ]);
+      });
+
       it('combined runtime conversion bills each share once, like the service', async () => {
         const serviceQuote = await buildMixedQuote('Service both');
         const runtimeQuote = await buildMixedQuote('Runtime both');

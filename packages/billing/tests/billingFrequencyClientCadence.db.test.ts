@@ -6,6 +6,8 @@ import knexLib from 'knex';
 import { applyClientCadenceChange } from '../../../shared/billingClients/applyClientCadenceChange';
 import { listClientCadenceFrequencyMismatches } from '../../../shared/billingClients/clientCadenceLineFrequency';
 import { getContractMonthlyFixedValuesByContract } from '../../../shared/billingClients/contractMonthlyValue';
+import { regenerateClientCadenceServicePeriodsForScheduleChange } from '../../../shared/billingClients/clientCadenceScheduleRegeneration';
+import { BillingEngine } from '../src/lib/billing/billingEngine';
 
 /**
  * Guarded DB test (real schema) for the client-cadence billing-frequency rule
@@ -15,7 +17,9 @@ import { getContractMonthlyFixedValuesByContract } from '../../../shared/billing
  *
  * What it documents, on the reproduction fixture the card asks for (a quarterly
  * and an annual fixed line on a MONTHLY client, cadence_owner='client'):
- *  - what those lines bill per client window, across several windows
+ *  - what the ENGINE bills those lines per invoice window, across six windows
+ *    (BillingEngine.previewFixedChargeAmountsForInvoiceWindow runs the exact
+ *    persisted-recurring path generation uses)
  *  - that the monthly valuation now agrees with it (90000 == 90000), including
  *    for a legacy divergent row
  *  - that a client cycle change re-labels only the lines that agreed with the
@@ -47,10 +51,16 @@ const ANNUAL_LINE_CENTS = 1200000;
 interface Fixture {
   clientId: string;
   contractId: string;
+  clientContractId: string;
+  serviceTypeId: string;
+  serviceId: string;
   quarterlyLineId: string;
   annualLineId: string;
   monthlyLineId: string;
 }
+
+/** The assignment starts well before today so the materializer has a live line. */
+const ASSIGNMENT_START = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
 
 describe.runIf(enabled)('client-cadence lines bill per client billing period', () => {
   let fixture: Fixture;
@@ -76,11 +86,17 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
   async function cleanupTenantRows() {
     for (const table of [
       'recurring_service_periods',
+      // The engine resolves (and creates) a default billing profile when it
+      // prices a window; it holds clients and contracts down.
+      'client_billing_profiles',
       'contract_line_service_fixed_config',
       'contract_line_service_configuration',
       'contract_line_services',
       'contract_lines',
+      'client_contracts',
       'contracts',
+      'service_catalog',
+      'service_types',
       'client_billing_settings',
       'client_billing_cycles',
       'clients',
@@ -96,6 +112,9 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
     fixture = {
       clientId,
       contractId,
+      clientContractId: uuidv4(),
+      serviceTypeId: uuidv4(),
+      serviceId: uuidv4(),
       quarterlyLineId: uuidv4(),
       annualLineId: uuidv4(),
       monthlyLineId: uuidv4(),
@@ -136,7 +155,62 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
       // A line that agrees with the client's cycle.
       line(fixture.monthlyLineId, 'Monthly line', 'monthly', 50000),
     ]);
+
+    // Everything the engine needs to price these lines and see them as live:
+    // the assignment, one Fixed bundle member per line and its catalog service.
+    await db('client_contracts').insert({
+      tenant,
+      client_contract_id: fixture.clientContractId,
+      client_id: clientId,
+      contract_id: contractId,
+      start_date: ASSIGNMENT_START,
+      is_active: true,
+    });
+    await db('service_types').insert({
+      id: fixture.serviceTypeId, tenant, name: 'Cadence Frequency Type', is_active: true, order_number: 1,
+    });
+    await db('service_catalog').insert({
+      tenant,
+      service_id: fixture.serviceId,
+      service_name: 'Managed Support',
+      custom_service_type_id: fixture.serviceTypeId,
+      billing_method: 'fixed',
+      default_rate: 0,
+      unit_of_measure: 'unit',
+      item_kind: 'service',
+      is_active: true,
+      is_license: false,
+    });
+    for (const lineId of [fixture.quarterlyLineId, fixture.annualLineId, fixture.monthlyLineId]) {
+      const configId = uuidv4();
+      await db('contract_line_services').insert({
+        tenant, contract_line_id: lineId, service_id: fixture.serviceId, quantity: 1,
+      });
+      await db('contract_line_service_configuration').insert({
+        tenant, config_id: configId, contract_line_id: lineId, service_id: fixture.serviceId,
+        configuration_type: 'Fixed', quantity: 1,
+      });
+      // A bundle member (not `unit`): the line's own rate is the bundle total,
+      // which is what the per-client-period charge comes to.
+      await db('contract_line_service_fixed_config').insert({
+        tenant, config_id: configId, base_rate: null, pricing_basis: 'bundle',
+      });
+    }
   });
+
+  /** Materializes the client-cadence service periods the engine reads. */
+  async function materializeClientCadencePeriods(billingCycle: 'monthly' | 'quarterly' = 'monthly') {
+    await runWithTenantCtxBase(tenant, async () => {
+      await db.transaction(async (trx) => {
+        await regenerateClientCadenceServicePeriodsForScheduleChange(trx as Knex.Transaction, {
+          tenant,
+          clientId: fixture.clientId,
+          billingCycle,
+          anchor: { dayOfMonth: 1, monthOfYear: null, dayOfWeek: null, referenceDate: null } as any,
+        });
+      });
+    });
+  }
 
   it('values a quarterly line on a monthly client at what it actually bills each month', async () => {
     const values = await getContractMonthlyFixedValuesByContract(db, tenant, [fixture.contractId]);
@@ -149,14 +223,81 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
     expect(contractValue.monthlyValueCents).toBe(QUARTERLY_LINE_CENTS + ANNUAL_LINE_CENTS + 50000);
   });
 
-  it('agrees with one engine window per month across several windows', async () => {
+  /**
+   * The reproduction, through the engine: six consecutive invoice windows of a
+   * monthly client, with a quarterly and an annual fixed line on the client's
+   * schedule. Each window charges the line's FULL rate, because the engine
+   * derives the service periods from the client's billing cycle and never reads
+   * `contract_lines.billing_frequency`.
+   */
+  it('bills the quarterly and annual lines in full in every monthly window', async () => {
+    await materializeClientCadencePeriods();
+
+    const windows = (await db('recurring_service_periods')
+      .where({ tenant, obligation_id: fixture.quarterlyLineId })
+      .orderBy('invoice_window_start', 'asc')
+      .select('invoice_window_start', 'invoice_window_end')) as Array<{
+        invoice_window_start: Date | string;
+        invoice_window_end: Date | string;
+      }>;
+    const iso = (value: Date | string) =>
+      (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+    // A monthly client: one invoice window per month, six of them inside the
+    // generation horizon.
+    expect(windows.length).toBeGreaterThanOrEqual(6);
+
+    const engine = BillingEngine.forTransaction(db as any, tenant);
+    const quarterlyPerWindow: number[] = [];
+    const annualPerWindow: number[] = [];
+    for (const window of windows.slice(0, 6)) {
+      const amounts = await engine.previewFixedChargeAmountsForInvoiceWindow(
+        fixture.clientId,
+        iso(window.invoice_window_start),
+        iso(window.invoice_window_end),
+      );
+      quarterlyPerWindow.push(amounts.get(fixture.quarterlyLineId)!);
+      annualPerWindow.push(amounts.get(fixture.annualLineId)!);
+    }
+
+    expect(quarterlyPerWindow).toEqual(Array(6).fill(QUARTERLY_LINE_CENTS));
+    expect(annualPerWindow).toEqual(Array(6).fill(ANNUAL_LINE_CENTS));
+    // Six months of a "quarterly" 900.00 line comes to 5,400.00, not 1,800.00.
+    expect(quarterlyPerWindow.reduce((sum, cents) => sum + cents, 0)).toBe(QUARTERLY_LINE_CENTS * 6);
+  });
+
+  it('values the line at exactly what the engine charges in one window', async () => {
+    await materializeClientCadencePeriods();
+
+    const windows = (await db('recurring_service_periods')
+      .where({ tenant, obligation_id: fixture.quarterlyLineId })
+      .orderBy('invoice_window_start', 'asc')
+      .select('invoice_window_start', 'invoice_window_end')) as Array<{
+        invoice_window_start: Date | string;
+        invoice_window_end: Date | string;
+      }>;
+    const iso = (value: Date | string) =>
+      (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+    const engine = BillingEngine.forTransaction(db as any, tenant);
+    const engineAmounts = await engine.previewFixedChargeAmountsForInvoiceWindow(
+      fixture.clientId,
+      iso(windows[0].invoice_window_start),
+      iso(windows[0].invoice_window_end),
+    );
+
     const values = await getContractMonthlyFixedValuesByContract(db, tenant, [fixture.contractId]);
-    const perWindow = values.get(fixture.contractId)!.linePeriodCentsByLine.get(fixture.quarterlyLineId)!;
-    // Six consecutive monthly invoice windows each carry one client-cadence
-    // charge of the line's full rate.
-    const sixWindows = Array.from({ length: 6 }, () => perWindow);
-    expect(sixWindows.reduce((sum, cents) => sum + cents, 0)).toBe(QUARTERLY_LINE_CENTS * 6);
-    expect(perWindow).toBe(QUARTERLY_LINE_CENTS);
+    const contractValue = values.get(fixture.contractId)!;
+
+    // The reports and the engine now say the same number for a legacy divergent
+    // row: 90000 == 90000 (it used to be valued at 30000 a month).
+    expect(contractValue.linePeriodCentsByLine.get(fixture.quarterlyLineId))
+      .toBe(engineAmounts.get(fixture.quarterlyLineId));
+    expect(contractValue.linePeriodCentsByLine.get(fixture.annualLineId))
+      .toBe(engineAmounts.get(fixture.annualLineId));
+    expect(contractValue.monthlyValueCents).toBe(
+      engineAmounts.get(fixture.quarterlyLineId)!
+      + engineAmounts.get(fixture.annualLineId)!
+      + engineAmounts.get(fixture.monthlyLineId)!,
+    );
   });
 
   it('lists the divergent lines and leaves them alone', async () => {

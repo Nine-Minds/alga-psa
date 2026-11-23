@@ -52,6 +52,8 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain('clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenant, contractId)');
   });
 
+  // Behaviour (both paths, same rows): the divergent-frequency parity case in
+  // server/src/test/infrastructure/billing/quotes/quoteConversion.test.ts.
   it('both quote-conversion implementations call the one shared decision', () => {
     for (const source of [
       read('../src/services/quoteConversionService.ts'),
@@ -78,6 +80,8 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain('normalizeToMonthlyCents(linePeriodCents(line), effectiveFrequency(line))');
   });
 
+  // Behaviour: server/src/test/unit/billing/bucketUsageService.periods.test.ts
+  // drives a weekly, bi-weekly and semi-annually client through the fallback.
   it('the bucket-period fallback covers every client billing cycle', () => {
     const source = read('../../../shared/billingClients/bucketUsageService.ts');
     for (const cycle of ["case 'weekly':", "case 'bi-weekly':", "case 'semi-annually':"]) {
