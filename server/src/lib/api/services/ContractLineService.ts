@@ -96,6 +96,7 @@ import {
 import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
+import { completeRenewalActivation } from '@alga-psa/billing/services/renewalActivationService';
 import ContractModel from '@alga-psa/billing/models/contract';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
@@ -1512,6 +1513,12 @@ export class ContractLineService extends BaseService<IContractLine> {
         result = await this.runAssignmentOperation(() =>
           activateClientContractAssignment(trx, context.tenant, clientContractId)
         );
+        // Same shared completion as the UI "Set to Active": a renewal draft going live
+        // re-owns its blocks, truncates the expiring term and closes the work item.
+        await completeRenewalActivation(trx, context.tenant, {
+          activatedContractId: contractId,
+          actorUserId: context.userId ?? null,
+        });
       }
 
       await syncRecurringServicePeriodsForContract(trx, {

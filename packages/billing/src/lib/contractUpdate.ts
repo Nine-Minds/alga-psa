@@ -9,9 +9,11 @@
 
 import type { Knex } from 'knex';
 import type { IContract } from '@alga-psa/types';
+import { withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordUpdatedPayload } from '@alga-psa/workflow-streams';
 import Contract from '../models/contract';
+import { completeRenewalActivation } from '../services/renewalActivationService';
 
 export type ContractUpdateErrorCode = 'SYSTEM_MANAGED' | 'EXPIRED_STATUS' | 'HAS_INVOICES';
 
@@ -25,17 +27,26 @@ export class ContractUpdateError extends Error {
   }
 }
 
+export interface ContractHeaderUpdateResult {
+  contract: IContract;
+  /** CONTRACT_UPDATED, published by the caller once its transaction has committed. */
+  publishContractUpdated: () => Promise<void>;
+}
+
 /**
- * Update a non-template contract header. `currentContract` must already be loaded by the
- * caller (the UI needs it first to decide between the contract and template branches).
+ * The transactional half of a contract header update: the refusals, the update itself, the
+ * renewal-activation completion when the update takes a renewal draft live, and the
+ * expired-contract reactivation. Everything here runs on the caller's connection or
+ * transaction; the CONTRACT_UPDATED event is handed back to publish AFTER commit.
  */
-export async function updateContractHeaderWithEvents(
-  knex: Knex,
+export async function applyContractHeaderUpdate(
+  knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   currentContract: IContract,
   updateData: Partial<IContract>,
   actorUserId: string,
-): Promise<IContract> {
+): Promise<ContractHeaderUpdateResult> {
+  const knex = knexOrTrx as Knex;
   const contractId = currentContract.contract_id;
   const data: Partial<IContract> = { ...updateData };
 
@@ -81,32 +92,64 @@ export async function updateContractHeaderWithEvents(
   } = data as any;
   const updated = await Contract.update(knex, tenant, contractId, safeUpdateData);
   const occurredAt = updated.updated_at ?? new Date().toISOString();
-  await publishWorkflowEvent({
-    eventType: 'CONTRACT_UPDATED',
-    payload: buildContractRecordUpdatedPayload({
-      contractId,
-      ownerClientId: updated.owner_client_id,
-      userId: actorUserId,
-      occurredAt: new Date(occurredAt).toISOString(),
-      status: updated.status,
-      patch: safeUpdateData,
-      before: currentContract as unknown as Record<string, unknown>,
-      after: updated as unknown as Record<string, unknown>,
-    }),
-    ctx: {
-      tenantId: tenant,
-      occurredAt,
-      actor: { actorType: 'USER' as const, actorUserId },
-    },
-    idempotencyKey: `contract_updated:${contractId}:${occurredAt}`,
-  });
+  const publishContractUpdated = async (): Promise<void> => {
+    await publishWorkflowEvent({
+      eventType: 'CONTRACT_UPDATED',
+      payload: buildContractRecordUpdatedPayload({
+        contractId,
+        ownerClientId: updated.owner_client_id,
+        userId: actorUserId,
+        occurredAt: new Date(occurredAt).toISOString(),
+        status: updated.status,
+        patch: safeUpdateData,
+        before: currentContract as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
+      }),
+      ctx: {
+        tenantId: tenant,
+        occurredAt,
+        actor: { actorType: 'USER' as const, actorUserId },
+      },
+      idempotencyKey: `contract_updated:${contractId}:${occurredAt}`,
+    });
+  };
+
+  // A header edit is one of the ways a renewal draft goes live: complete the renewal in
+  // the same transaction (blocks re-owned, expiring term truncated, work item closed).
+  if (currentContract.status === 'draft' && updated.status === 'active') {
+    await completeRenewalActivation(knexOrTrx as Knex.Transaction, tenant, {
+      activatedContractId: contractId,
+      actorUserId,
+    });
+  }
 
   // After updating, check if an expired contract should be reactivated based on end dates.
   if (currentContract.status === 'expired') {
     await Contract.checkAndReactivateExpiredContract(knex, tenant, contractId);
     const reactivatedContract = await Contract.getById(knex, tenant, contractId);
-    return reactivatedContract!;
+    return { contract: reactivatedContract!, publishContractUpdated };
   }
 
-  return updated;
+  return { contract: updated, publishContractUpdated };
+}
+
+/**
+ * Update a non-template contract header. `currentContract` must already be loaded by the
+ * caller (the UI needs it first to decide between the contract and template branches).
+ *
+ * Owns the transaction frame: the update and any renewal-activation completion commit
+ * together, and CONTRACT_UPDATED is published only once they have.
+ */
+export async function updateContractHeaderWithEvents(
+  knex: Knex,
+  tenant: string,
+  currentContract: IContract,
+  updateData: Partial<IContract>,
+  actorUserId: string,
+): Promise<IContract> {
+  const { contract, publishContractUpdated } = await withTransaction(knex, async (trx: Knex.Transaction) =>
+    applyContractHeaderUpdate(trx, tenant, currentContract, updateData, actorUserId),
+  );
+  await publishContractUpdated();
+  return contract;
 }

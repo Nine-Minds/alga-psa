@@ -80,6 +80,7 @@ import {
 import { createBucketPoolInTransaction } from './bucketPoolActions';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
+import { completeRenewalActivation } from '../services/renewalActivationService';
 import {
   upsertContractLinePrepaidBlockInTransaction,
   upsertTemplateLinePrepaidBlockInTransaction,
@@ -2367,6 +2368,17 @@ export const createClientContractFromWizard = withAuth(async (
         sourceRunPrefix: 'contract_wizard_save',
       });
       await syncPrepaidBlockIssuancesForContract(trx, tenant, contractId);
+
+      if (existingContractId) {
+        // Finalizing a resumed draft is one of the ways a renewal draft goes live (the
+        // header UPDATE above preserves renewal_of_contract_id): same shared completion
+        // as the other activation paths, in this transaction. A non-renewal draft is a
+        // no-op there.
+        await completeRenewalActivation(trx, tenant, {
+          activatedContractId: contractId,
+          actorUserId: typeof user?.user_id === 'string' ? user.user_id : null,
+        });
+      }
     }
 
     createdForWorkflow = {

@@ -30,6 +30,7 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
+import { completeRenewalActivation } from '../services/renewalActivationService';
 import {
   actionError,
   permissionError,
@@ -437,6 +438,12 @@ export const activateClientContractForBilling = withAuth(async (
   const activated = await withTransaction(knex, async (trx: Knex.Transaction) => {
     await assertClientContractAssignmentIsAuthorable(trx, tenant, clientContractId);
     const activatedAssignment = await activateClientContractAssignment(trx, tenant, clientContractId);
+    // A renewal draft going live completes its renewal here: blocks re-owned, the expiring
+    // term truncated to the day before this one starts, the work item closed.
+    await completeRenewalActivation(trx, tenant, {
+      activatedContractId: activatedAssignment.contract_id,
+      actorUserId: typeof user.user_id === 'string' ? user.user_id : null,
+    });
     // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
     await syncRecurringServicePeriodsForContract(trx, {
       tenant,
