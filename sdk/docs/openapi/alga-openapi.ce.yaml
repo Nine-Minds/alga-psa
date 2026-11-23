@@ -6209,6 +6209,11 @@ components:
         client_contract_id:
           type: string
           format: uuid
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - client_id
         - contract_line_id
@@ -11406,6 +11411,11 @@ components:
           format: uuid
         custom_rate:
           type: number
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - client_id
         - contract_line_id
@@ -37949,7 +37959,11 @@ paths:
       summary: Assign contract line to client
       description: Assigns one contract line to a client by cloning a template line
         into the client contract, using createClientContractLineSchema
-        validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.
+        validation. A template line that invoices on the client billing schedule
+        at a frequency other than the client billing cycle requires
+        divergent_frequency_resolution; without it the request is refused (400)
+        and nothing is written. Authenticated and tenant-scoped via
+        withApiKeyRouteAuth.
       tags:
         - Client Contract Lines
       security:
@@ -47957,8 +47971,11 @@ paths:
     post:
       summary: Assign contract line to client (deprecated)
       description: "Assigns a contract line to a client by cloning a template line
-        into the client contract. Deprecated: use /api/v1/client-contract-lines.
-        This path is an alias kept for backwards compatibility."
+        into the client contract. A template line that invoices on the client
+        billing schedule at a frequency other than the client billing cycle
+        requires divergent_frequency_resolution; without it the request is
+        refused (400). Deprecated: use /api/v1/client-contract-lines. This path
+        is an alias kept for backwards compatibility."
       tags:
         - Contract Lines
       security:

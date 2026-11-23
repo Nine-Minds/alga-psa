@@ -56,6 +56,20 @@ vi.mock('server/src/lib/repositories/contractLineRepository', () => ({
   addContractLine: vi.fn(),
   removeContractLine: vi.fn(),
 }));
+vi.mock('@alga-psa/shared/billingClients/templateAmounts', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  resolveTemplateAmountsForContract: vi.fn(async () => ({
+    source: 'base',
+    template_currency: 'USD',
+    target_currency: 'USD',
+    price_set_currencies: [],
+    slots: [],
+    amountBySlot: new Map(),
+  })),
+}));
+vi.mock('@alga-psa/billing/lib/billing/utils/templateClone', () => ({
+  cloneTemplateContractLine: vi.fn(async () => undefined),
+}));
 
 /** A legacy mismatch: a quarterly line on a client that bills monthly. */
 const STORED_LINE = {
@@ -182,5 +196,162 @@ describe('ContractLineService: client-cadence billing frequency', () => {
       service.update('line-1', { cadence_owner: 'client' } as any, { tenant: 'tenant-1', userId: 'user-1' } as any),
     ).rejects.toMatchObject({ code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED' });
     expect(updates).toHaveLength(0);
+  });
+});
+
+/** A template line authored "quarterly, 900.00" that invoices on the client schedule. */
+const TEMPLATE_LINE = {
+  contract_line_id: 'template-line-1',
+  contract_line_name: 'Quarterly managed support',
+  description: 'Template description',
+  billing_frequency: 'quarterly',
+  contract_line_type: 'Fixed',
+  service_category: 'managed-services',
+  billing_timing: 'arrears',
+  cadence_owner: 'client',
+  custom_rate: 90000,
+  display_order: 0,
+  enable_proration: false,
+  enable_overtime: false,
+  overtime_rate: null,
+  overtime_threshold: null,
+  enable_after_hours_rate: false,
+  after_hours_multiplier: null,
+};
+
+/**
+ * POST /api/v1/client-contract-lines (and its deprecated company- alias) clones
+ * a template line onto the client's contract, so it is the same copy decision as
+ * the preset/template dialogs: the template line's own cadence owner decides,
+ * and a divergent client-cadence copy needs the caller's explicit resolution.
+ */
+async function assignTemplateLine(options: {
+  templateLine?: Record<string, unknown>;
+  clientBillingCycle?: string;
+  resolution?: 'contract-cadence' | 'client-period';
+} = {}) {
+  const inserts: Array<Record<string, unknown>> = [];
+  const trx = ((table: string): any => {
+    if (table === 'client_contracts') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => ({
+        template_contract_id: 'template-contract-1',
+        contract_id: 'live-contract-1',
+      }));
+      return builder;
+    }
+    if (table === 'contract_lines') {
+      const builder: any = {};
+      builder.insert = vi.fn((payload: Record<string, unknown>) => {
+        inserts.push(payload);
+        return builder;
+      });
+      builder.returning = vi.fn(async () => [
+        { ...inserts[inserts.length - 1], contract_line_id: 'new-line-1' },
+      ]);
+      return builder;
+    }
+    if (table === 'contracts as ct') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => ({ billing_cycle: options.clientBillingCycle ?? 'monthly' }));
+      return builder;
+    }
+    throw new Error(`Unexpected table access: ${table}`);
+  }) as any;
+  withTransaction.mockImplementation(async (_knex: unknown, fn: any) => fn(trx));
+
+  const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+  const service = new ContractLineService();
+  vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+  vi.spyOn(service as any, 'getExistingPlan').mockResolvedValue({ ...TEMPLATE_LINE, ...options.templateLine });
+  vi.spyOn(service as any, 'validateClientExists').mockResolvedValue(undefined);
+  vi.spyOn(service as any, 'validateNoOverlappingAssignments').mockResolvedValue(undefined);
+  vi.spyOn(service as any, 'generateClientPlanLinks').mockReturnValue([]);
+
+  const assign = () =>
+    service.assignPlanToClient(
+      {
+        client_contract_id: 'client-contract-1',
+        client_id: 'client-1',
+        contract_line_id: 'template-line-1',
+        start_date: '2026-03-20',
+        end_date: null,
+        custom_rate: null,
+        divergent_frequency_resolution: options.resolution,
+      } as any,
+      { tenant: 'tenant-1', userId: 'user-1' } as any,
+    );
+
+  return { assign, inserts };
+}
+
+describe('ContractLineService.assignPlanToClient: template copy onto a client', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('refuses a divergent client-cadence copy without a resolution and writes nothing', async () => {
+    const { assign, inserts } = await assignTemplateLine();
+
+    await expect(assign()).rejects.toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
+      statusCode: 400,
+      choiceRequired: true,
+      clientBillingCycle: 'monthly',
+      authoredFrequency: 'quarterly',
+    });
+    expect(inserts).toHaveLength(0);
+  });
+
+  it("'contract-cadence' keeps the authored frequency on the contract's own schedule", async () => {
+    const { assign, inserts } = await assignTemplateLine({ resolution: 'contract-cadence' });
+
+    await assign();
+    expect(inserts).toHaveLength(1);
+    expect(inserts[0].billing_frequency).toBe('quarterly');
+    expect(inserts[0].cadence_owner).toBe('contract');
+  });
+
+  it("'client-period' bills that rate every client period", async () => {
+    const { assign, inserts } = await assignTemplateLine({ resolution: 'client-period' });
+
+    await assign();
+    expect(inserts[0].billing_frequency).toBe('monthly');
+    expect(inserts[0].cadence_owner).toBe('client');
+  });
+
+  it('copies a contract-cadence template line through untouched', async () => {
+    const { assign, inserts } = await assignTemplateLine({
+      templateLine: { cadence_owner: 'contract' },
+    });
+
+    await assign();
+    expect(inserts[0].billing_frequency).toBe('quarterly');
+    expect(inserts[0].cadence_owner).toBe('contract');
+  });
+
+  it('refuses a weekly copy the contract cadence cannot schedule either', async () => {
+    const { assign, inserts } = await assignTemplateLine({
+      templateLine: { billing_frequency: 'weekly' },
+    });
+
+    await expect(assign()).rejects.toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
+      contractCadenceSupported: false,
+    });
+    await expect(assign()).rejects.toThrow(/monthly, quarterly, semi-annually, and annual/);
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('copies a matching frequency with no resolution needed', async () => {
+    const { assign, inserts } = await assignTemplateLine({
+      templateLine: { billing_frequency: 'monthly' },
+    });
+
+    await assign();
+    expect(inserts[0].billing_frequency).toBe('monthly');
+    expect(inserts[0].cadence_owner).toBe('client');
   });
 });

@@ -44,7 +44,10 @@ import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLi
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
-import type { DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
+import {
+  resolveCopiedClientCadenceFrequency,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
 import type { RecurringAuthoringPolicy } from '@shared/billingClients/recurringAuthoringPolicy';
 
 // Import schema types for validation
@@ -1907,10 +1910,29 @@ export class ContractLineService extends BaseService<IContractLine> {
       // The template link stays as provenance on the assignment/response, but
       // recurring cadence fields are copied onto the live line and do not keep
       // following future template edits.
+      // A template line authored "quarterly, 900.00" on the client schedule
+      // would bill 900.00 every CLIENT period here, because the engine derives a
+      // client-cadence line's service periods from `clients.billing_cycle` and
+      // never reads `billing_frequency`. The template line's own cadence owner
+      // decides: a contract-cadence line copies through at its authored
+      // frequency, a client-cadence one takes the client's cycle — and a
+      // divergent client-cadence copy needs the caller's explicit
+      // `divergent_frequency_resolution` (otherwise a 400 naming both options,
+      // raised before anything is written).
+      const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: templateLine.cadence_owner,
+        sourceBillingFrequency: templateLine.billing_frequency,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+          trx,
+          context.tenant,
+          targetContractId,
+        ),
+        resolution: data.divergent_frequency_resolution,
+      });
       // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
       const templateRecurringStorage = normalizeRecurringStorageForLineType({
         billing_timing: templateLine.billing_timing,
-        cadence_owner: templateLine.cadence_owner,
+        cadence_owner: copiedCadence.cadence_owner,
       }, templateLine.contract_line_type);
       const newContractLineId = uuidv4();
       // The template's amounts in the TARGET contract's currency. The template
@@ -1928,7 +1950,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         contract_id: targetContractId,
         contract_line_name: templateLine.contract_line_name,
         description: templateLine.description,
-        billing_frequency: templateLine.billing_frequency,
+        billing_frequency: copiedCadence.billing_frequency ?? templateLine.billing_frequency,
         contract_line_type: templateLine.contract_line_type,
         service_category: templateLine.service_category ?? data.service_category,
         billing_timing: templateRecurringStorage.billing_timing,

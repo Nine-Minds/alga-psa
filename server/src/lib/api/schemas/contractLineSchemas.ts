@@ -573,7 +573,10 @@ export const createClientContractLineSchema = z.object({
   end_date: z.string().datetime().optional(),
   is_active: z.boolean().optional().default(true),
   custom_rate: z.number().min(0).optional(),
-  client_contract_id: uuidSchema.optional()
+  client_contract_id: uuidSchema.optional(),
+  // The assignment copies a template line onto the client's contract, so it
+  // carries the same resolution as every other template/preset copy.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 export const updateClientContractLineSchema = createUpdateSchema(createClientContractLineSchema);

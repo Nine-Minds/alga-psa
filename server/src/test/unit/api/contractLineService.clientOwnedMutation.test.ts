@@ -428,6 +428,21 @@ describe('ContractLineService client-owned mutation paths', () => {
         return builder;
       }
 
+      // The copy reads the owning client's billing cycle: a client-cadence line
+      // bills once per client period, so the template frequency has to agree
+      // with it (monthly here, as the template line states).
+      if (table === 'contracts as ct') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return { billing_cycle: 'monthly' };
+          },
+        };
+        return builder;
+      }
+
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 

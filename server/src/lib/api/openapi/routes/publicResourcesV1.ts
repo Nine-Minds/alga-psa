@@ -185,13 +185,14 @@ export function registerPublicResourcesV1Routes(
   registry.registerRoute({
     method: 'post', path: '/api/v1/company-contract-lines',
     summary: 'Assign contract line to client (deprecated)',
-    description: `Assigns a contract line to a client by cloning a template line into the client contract. ${ccLineDeprecation}`,
+    description: `Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). ${ccLineDeprecation}`,
     tags: ['Contract Lines'], security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: registry.registerSchema('CompanyContractLineBody', zOpenApi.object({
       client_id: zOpenApi.string().guid(),
       contract_line_id: zOpenApi.string().guid(),
       client_contract_id: zOpenApi.string().guid().optional(),
       custom_rate: zOpenApi.number().optional(),
+      divergent_frequency_resolution: zOpenApi.enum(['contract-cadence', 'client-period']).optional(),
     })) } },
     responses: { 201: { description: 'Assignment created.', schema: Success }, ...stdErrs() },
     extensions: { 'x-tenant-scoped': true, 'x-deprecated': true, 'x-replaced-by': '/api/v1/client-contract-lines' },
