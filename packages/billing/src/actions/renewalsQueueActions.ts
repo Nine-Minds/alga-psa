@@ -1266,6 +1266,9 @@ export const completeRenewalQueueItemForActivation = withAuth(async (
       note: normalizedNote,
     });
 
+    if (!completion.completed && completion.reason === 'no_successor_assignment') {
+      throw new Error('Activated renewal contract has no active assignment yet; activate the assignment to complete the renewal');
+    }
     if (!completion.completed && completion.reason !== 'already_completed') {
       throw new Error('Activated renewal contract is not linked to this renewal work item');
     }

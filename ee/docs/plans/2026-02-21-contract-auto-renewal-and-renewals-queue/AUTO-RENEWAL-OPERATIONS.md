@@ -82,6 +82,14 @@ The two shared writers that can set a contract active are covered: `activateClie
 `checkAndReactivateExpiredContract` (`shared/billingClients/contracts.ts`) only moves an **expired**
 contract back to active and so can never take a draft live.
 
+Completion waits for the successor's **own assignment** to be active, because only an active
+assignment bills (`whereLiveRecurringContractLine`). Paths (c) and (d) can move the contract header
+on its own and leave `client_contracts.is_active = false`; completion there returns
+`no_successor_assignment` and changes nothing, so the work item stays open and the source term keeps
+its (possibly auto-extended) end date until the assignment goes live on path (a) or (b), which then
+completes the renewal in full. Closing the item on the header flip alone would have left the source
+untruncated for good and billed the whole new term twice.
+
 Completion re-owns prepaid blocks to the successor's matching lines, truncates the source term to the
 day before the successor starts when they would otherwise overlap (so a negotiated successor
 supersedes a system extension with no gap and no double billing), re-syncs the source's service

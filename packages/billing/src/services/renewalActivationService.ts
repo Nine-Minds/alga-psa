@@ -23,6 +23,15 @@ import { toDateOnly } from '../lib/prepaidBlockDates';
  * `snoozed` and `non_renewing` alike. Idempotent: an item already `completed`, or an
  * activated contract that is not a renewal, is a no-op, so call sites can be liberal.
  * Runs entirely in the caller's transaction.
+ *
+ * Nothing happens until the successor's own assignment is active, because only an active
+ * assignment bills (`whereLiveRecurringContractLine`). Taking the contract header to active
+ * on its own — the REST `PUT /api/v1/contracts/{id}` with `{"status":"active"}` — leaves
+ * `client_contracts.is_active = false`, so completing there would close the work item and
+ * re-own the blocks while the source term kept its (possibly auto-extended) end date: the
+ * successor would start billing the moment its assignment went live and the source would
+ * bill the same months over again. That call returns `no_successor_assignment` and changes
+ * nothing; the activation of the assignment that follows completes the renewal in full.
  */
 export class RenewalActivationError extends Error {
   constructor(message: string) {
@@ -90,22 +99,34 @@ export async function completeRenewalActivation(
     };
   }
 
+  // The successor only bills once its own assignment is active. Until then there is nothing
+  // to complete: closing the item here would leave the source term untruncated for good.
+  const successorAssignment = await db.table('client_contracts')
+    .where({ contract_id: params.activatedContractId, is_active: true })
+    .orderBy('start_date', 'asc')
+    .first('client_contract_id', 'start_date');
+  const successorStart = toDateOnly(successorAssignment?.start_date);
+  if (!successorStart) {
+    return {
+      completed: false,
+      reason: 'no_successor_assignment',
+      source_client_contract_id: sourceAssignment.client_contract_id,
+      source_contract_id: sourceContractId,
+      previous_status: previousStatus,
+    };
+  }
+
   const reownership = await reownBlocksForRenewalActivation(trx, tenant, {
     sourceClientContractId: sourceAssignment.client_contract_id,
     renewalContractId: params.activatedContractId,
     userId: params.actorUserId,
   });
 
-  const successorAssignment = await db.table('client_contracts')
-    .where({ contract_id: params.activatedContractId, is_active: true })
-    .orderBy('start_date', 'asc')
-    .first('client_contract_id', 'start_date');
-  const successorStart = toDateOnly(successorAssignment?.start_date);
   const sourceStart = toDateOnly((sourceAssignment as any).start_date);
   const sourceEnd = toDateOnly((sourceAssignment as any).end_date);
 
   let truncatedTo: string | null = null;
-  if (successorStart && (sourceEnd === null || sourceEnd >= successorStart)) {
+  if (sourceEnd === null || sourceEnd >= successorStart) {
     if (sourceStart && successorStart <= sourceStart) {
       throw new RenewalActivationError(
         `The renewal contract starts on ${successorStart}, on or before the expiring term's start (${sourceStart}). ` +

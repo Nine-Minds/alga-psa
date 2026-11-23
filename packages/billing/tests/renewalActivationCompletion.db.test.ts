@@ -293,4 +293,26 @@ describe.runIf(enabled)('renewal completion through the contract header update',
     expect(source.status).toBe('completed');
     expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).contract_line_id).toBe(w.successorLineId);
   });
+
+  // The REST contract update flips only contracts.status, so the successor's assignment is
+  // still inactive and bills nothing: completing there would close the item for good and
+  // leave the auto-extended source term in place, billing the whole new term twice.
+  it('defers completion while the successor assignment is still inactive, then completes on assignment activation', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w);
+
+    await activateViaHeaderUpdate(w.successorContractId);
+
+    const afterHeader = await sourceRow(w);
+    expect(dateOnly(afterHeader.end_date)).toBe('2027-12-31');
+    expect(afterHeader.status).toBe('renewing');
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).contract_line_id).toBe(w.sourceLineId);
+
+    await activateViaUiAction(w.successorClientContractId);
+
+    const afterAssignment = await sourceRow(w);
+    expect(dateOnly(afterAssignment.end_date)).toBe('2026-12-31');
+    expect(afterAssignment.status).toBe('completed');
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).contract_line_id).toBe(w.successorLineId);
+  });
 });
