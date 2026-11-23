@@ -152,6 +152,10 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(detail).toContain('headerFrequencyFollowsClient ? (\n                          <ClientCadenceFrequencyNotice');
     expect(detail).toContain('pointerTarget="contract-lines-tab"');
     expect(detail).toContain('billedClientBillingCycle={headerFrequencyFollowsClient ? contractClientBillingCycle : null}');
+    // Saving the card records the cycle the card states, as the wizard does.
+    expect(detail).toContain(
+      'headerFrequencyFollowsClient && contractClientBillingCycle\n            ? contractClientBillingCycle\n            : editBillingFrequency,',
+    );
     const header = read('../src/components/billing-dashboard/contracts/ContractHeader.tsx');
     expect(header).toContain('const billedFrequency = billedClientBillingCycle ?? contract.billing_frequency;');
     const actions = read('../src/actions/contractActions.ts');

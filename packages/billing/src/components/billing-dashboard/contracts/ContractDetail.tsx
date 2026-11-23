@@ -962,11 +962,17 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         setIsSaving(false);
         return;
       }
-      // Build contract update payload
+      // Build contract update payload. With every line on the client's schedule
+      // the header frequency IS the client's cycle — the card above says so —
+      // so a save records that rather than leaving a stored value the engine
+      // never reads and no screen can correct. Same rule the wizard applies.
       const contractUpdatePayload: any = {
         contract_name: editContractName,
         contract_description: editDescription || undefined,
-        billing_frequency: editBillingFrequency,
+        billing_frequency:
+          headerFrequencyFollowsClient && contractClientBillingCycle
+            ? contractClientBillingCycle
+            : editBillingFrequency,
         tenant
       };
 
