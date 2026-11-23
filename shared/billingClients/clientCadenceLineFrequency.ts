@@ -1,0 +1,124 @@
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+
+import { canonicalCadenceName } from './clientCadenceFrequencyRule';
+
+export type ClientCadenceLineRow = {
+  contract_line_id: string;
+  contract_id: string;
+  contract_line_name: string | null;
+  contract_line_type: string | null;
+  billing_frequency: string | null;
+  custom_rate: number | string | null;
+};
+
+/**
+ * Client-cadence contract lines of the contracts a client owns. These are the
+ * lines whose service periods — and therefore whose per-period charge — follow
+ * `clients.billing_cycle`.
+ */
+export async function listClientCadenceLinesForClient(
+  conn: Knex | Knex.Transaction,
+  params: { tenant: string; clientId: string },
+): Promise<ClientCadenceLineRow[]> {
+  const db = tenantDb(conn, params.tenant);
+  const query = db.table('contract_lines as cl');
+  db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
+  return (await query
+    .where('cl.cadence_owner', 'client')
+    .where('ct.owner_client_id', params.clientId)
+    .select({
+      contract_line_id: 'cl.contract_line_id',
+      contract_id: 'cl.contract_id',
+      contract_line_name: 'cl.contract_line_name',
+      contract_line_type: 'cl.contract_line_type',
+      billing_frequency: 'cl.billing_frequency',
+      custom_rate: 'cl.custom_rate',
+    })) as ClientCadenceLineRow[];
+}
+
+/**
+ * Re-labels the frequency of the client's client-cadence lines after the client
+ * moves to a new billing cycle — but ONLY the lines whose stored frequency was
+ * the previous cycle, i.e. the lines that were in agreement with the schedule.
+ *
+ * A legacy mismatch (a "quarterly" line on a monthly client) is deliberately
+ * left alone: rewriting it to the new cycle would erase the evidence of a line
+ * that is being billed at a cadence nobody chose, while it keeps billing the
+ * same amount. Those rows stay on the mismatch audit until an MSP resolves them
+ * explicitly.
+ *
+ * Returns the ids of the lines that were re-labelled.
+ */
+export async function refreshClientCadenceLineFrequencies(
+  trx: Knex.Transaction,
+  params: {
+    tenant: string;
+    clientId: string;
+    previousBillingCycle: string | null | undefined;
+    nextBillingCycle: string;
+  },
+): Promise<string[]> {
+  const previous = canonicalCadenceName(params.previousBillingCycle);
+  const next = canonicalCadenceName(params.nextBillingCycle);
+  if (previous === null || next === null || previous === next) return [];
+
+  const lines = await listClientCadenceLinesForClient(trx, params);
+  const lineIds = lines
+    .filter((line) => canonicalCadenceName(line.billing_frequency) === previous)
+    .map((line) => line.contract_line_id);
+  if (lineIds.length === 0) return [];
+
+  await tenantDb(trx, params.tenant).table('contract_lines')
+    .whereIn('contract_line_id', lineIds)
+    .update({ billing_frequency: next, updated_at: new Date() });
+
+  return lineIds;
+}
+
+export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
+  contract_name: string | null;
+  client_id: string;
+  client_name: string | null;
+  client_billing_cycle: string | null;
+};
+
+/**
+ * Client-cadence lines whose stored `billing_frequency` differs from the owning
+ * client's billing cycle. The engine bills these once per CLIENT period at the
+ * line's full rate, so what they charge is not what their frequency says.
+ * Read-only: nothing here rewrites a row.
+ */
+export async function listClientCadenceFrequencyMismatches(
+  conn: Knex | Knex.Transaction,
+  params: { tenant: string; contractId?: string; clientId?: string },
+): Promise<ClientCadenceFrequencyMismatchRow[]> {
+  const db = tenantDb(conn, params.tenant);
+  const query = db.table('contract_lines as cl');
+  db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
+  db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id');
+  query.where('cl.cadence_owner', 'client').whereNotNull('ct.owner_client_id');
+  if (params.contractId) query.where('cl.contract_id', params.contractId);
+  if (params.clientId) query.where('ct.owner_client_id', params.clientId);
+
+  const rows = (await query.select({
+    contract_line_id: 'cl.contract_line_id',
+    contract_id: 'cl.contract_id',
+    contract_line_name: 'cl.contract_line_name',
+    contract_line_type: 'cl.contract_line_type',
+    billing_frequency: 'cl.billing_frequency',
+    custom_rate: 'cl.custom_rate',
+    contract_name: 'ct.contract_name',
+    client_id: 'cli.client_id',
+    client_name: 'cli.client_name',
+    client_billing_cycle: 'cli.billing_cycle',
+  })) as ClientCadenceFrequencyMismatchRow[];
+
+  // Compared in JS so the canonical spelling rule ('semi_annually' folds into
+  // 'semi-annually') is the same one the authoring policy applies.
+  return rows.filter((row) => {
+    const frequency = canonicalCadenceName(row.billing_frequency);
+    const cycle = canonicalCadenceName(row.client_billing_cycle);
+    return frequency !== null && cycle !== null && frequency !== cycle;
+  });
+}

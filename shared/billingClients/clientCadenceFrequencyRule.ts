@@ -1,0 +1,214 @@
+/**
+ * The one place that knows what a billing frequency means under CLIENT cadence.
+ *
+ * A client-cadence line derives its service periods from the client's billing
+ * cycle, never from `contract_lines.billing_frequency` (the engine reads that
+ * column only for contract cadence and prepaid blocks). So a "quarterly" line on
+ * a monthly client billed its full rate every month while reports normalized it
+ * to a third of that. The rate is per CLIENT billing period, full stop.
+ *
+ * Authoring therefore stops offering a frequency the engine will ignore: under
+ * client cadence a line stores the client's cycle, and an explicitly divergent
+ * frequency is a typed refusal (`ClientCadenceFrequencyNotAllowedError`) that
+ * names the client's cycle and the way out (bill on the contract's own cadence).
+ *
+ * Legacy rows are never rewritten here: the refusal fires only on a REQUESTED
+ * change (a frequency or cadence-owner value that differs from what is stored),
+ * so renaming or re-rating an existing mismatched line still saves and keeps its
+ * stored frequency. {@link contractCadenceFrequencyAudit} surfaces those rows so
+ * an MSP can resolve each one explicitly.
+ */
+
+export const CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED_CODE = 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED';
+
+/**
+ * Frequencies contract-anniversary cadence can actually schedule. Mirrors
+ * `SUPPORTED_CONTRACT_CADENCE_FREQUENCIES` in recurringAuthoringValidation.ts,
+ * which re-exports this list so there is exactly one definition.
+ */
+export const SUPPORTED_CONTRACT_CADENCE_FREQUENCIES = [
+  'monthly',
+  'quarterly',
+  'semi-annually',
+  'annually',
+] as const;
+
+export type SupportedContractCadenceFrequency = (typeof SUPPORTED_CONTRACT_CADENCE_FREQUENCIES)[number];
+
+const SUPPORTED_CONTRACT_CADENCE_FREQUENCY_SET = new Set<string>(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES);
+
+/**
+ * Canonical cadence spelling shared by `clients.billing_cycle` and
+ * `contract_lines.billing_frequency`. `semi_annually` folds into
+ * `semi-annually`; anything unknown is returned trimmed and lower-cased so two
+ * unknown spellings of the same word still compare equal.
+ */
+export function canonicalCadenceName(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return null;
+  return normalized === 'semi_annually' ? 'semi-annually' : normalized;
+}
+
+/** True when a line frequency and a client billing cycle name the same cadence. */
+export function cadenceNamesMatch(
+  billingFrequency: string | null | undefined,
+  clientBillingCycle: string | null | undefined,
+): boolean {
+  const frequency = canonicalCadenceName(billingFrequency);
+  const cycle = canonicalCadenceName(clientBillingCycle);
+  return frequency !== null && cycle !== null && frequency === cycle;
+}
+
+export function isSupportedContractCadenceFrequency(value: string | null | undefined): boolean {
+  const canonical = canonicalCadenceName(value);
+  return canonical !== null && SUPPORTED_CONTRACT_CADENCE_FREQUENCY_SET.has(canonical);
+}
+
+const formatEnglishList = (values: readonly string[]): string => {
+  if (values.length <= 1) return values[0] ?? '';
+  if (values.length === 2) return `${values[0]} and ${values[1]}`;
+  return `${values.slice(0, -1).join(', ')}, and ${values[values.length - 1]}`;
+};
+
+const supportedFrequenciesInEnglish = (): string =>
+  formatEnglishList(
+    SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => (frequency === 'annually' ? 'annual' : frequency)),
+  );
+
+export function clientCadenceFrequencyNotAllowedMessage(
+  authoredFrequency: string,
+  clientBillingCycle: string,
+): string {
+  return (
+    `This line invoices on the client billing schedule (${clientBillingCycle}), so its rate is charged once per ` +
+    `${clientBillingCycle} period and a ${authoredFrequency} frequency would be ignored. ` +
+    `Either price the line per ${clientBillingCycle} period, or switch it to the contract's own schedule to bill ${authoredFrequency}.`
+  );
+}
+
+export function unsupportedContractCadenceFrequencyMessage(
+  authoredFrequency: string,
+  clientBillingCycle: string,
+): string {
+  return (
+    `A ${authoredFrequency} frequency cannot be billed here: the client's billing schedule is ${clientBillingCycle}, ` +
+    `and the contract's own schedule supports ${supportedFrequenciesInEnglish()} billing frequencies only. ` +
+    `Price the line per ${clientBillingCycle} period, or change the client's billing schedule.`
+  );
+}
+
+/**
+ * Typed refusal for an explicitly requested frequency the client cadence cannot
+ * honour. Carries the client's cycle and the authored frequency so every
+ * surface (server action, REST 400, dialog) can say the same thing.
+ */
+export class ClientCadenceFrequencyNotAllowedError extends Error {
+  readonly code = CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED_CODE;
+  readonly statusCode = 400;
+  readonly authoredFrequency: string;
+  readonly clientBillingCycle: string;
+  /** False when contract cadence cannot schedule the authored frequency either. */
+  readonly contractCadenceSupported: boolean;
+
+  constructor(input: {
+    authoredFrequency: string;
+    clientBillingCycle: string;
+    message?: string;
+  }) {
+    const contractCadenceSupported = isSupportedContractCadenceFrequency(input.authoredFrequency);
+    super(
+      input.message
+      ?? (contractCadenceSupported
+        ? clientCadenceFrequencyNotAllowedMessage(input.authoredFrequency, input.clientBillingCycle)
+        : unsupportedContractCadenceFrequencyMessage(input.authoredFrequency, input.clientBillingCycle)),
+    );
+    this.name = 'ClientCadenceFrequencyNotAllowedError';
+    this.authoredFrequency = input.authoredFrequency;
+    this.clientBillingCycle = input.clientBillingCycle;
+    this.contractCadenceSupported = contractCadenceSupported;
+  }
+}
+
+/**
+ * Cross-bundle safe check: error classes can be duplicated across module graphs
+ * (server actions vs. packages), so also accept the code marker.
+ */
+export function isClientCadenceFrequencyNotAllowedError(
+  error: unknown,
+): error is ClientCadenceFrequencyNotAllowedError {
+  return (
+    error instanceof ClientCadenceFrequencyNotAllowedError
+    || (
+      typeof error === 'object'
+      && error !== null
+      && (error as { code?: unknown }).code === CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED_CODE
+    )
+  );
+}
+
+export type ClientCadenceFrequencyIntent =
+  /** The authored frequency already is the client's cycle (or no frequency was authored). */
+  | { status: 'ok-client-cycle'; billingFrequency: string }
+  /**
+   * The authored frequency diverges and contract cadence CAN schedule it: the
+   * user picks between the contract's own schedule at the authored frequency and
+   * the authored rate per client period.
+   */
+  | {
+      status: 'choice-required';
+      authoredFrequency: string;
+      clientCycle: string;
+      contractCadenceSupported: true;
+      message: string;
+    }
+  /** The authored frequency diverges and contract cadence cannot schedule it either. */
+  | {
+      status: 'unsupported';
+      authoredFrequency: string;
+      clientCycle: string;
+      contractCadenceSupported: false;
+      message: string;
+    };
+
+/**
+ * What a client-cadence line authored at `authoredFrequency` should do on a
+ * client billing `clientCycle`. Shared by template/preset copies, the custom
+ * line dialog, quick-add, the add-lines dialog and the REST from-template path
+ * so all of them offer the same two choices (or the same refusal).
+ */
+export function resolveClientCadenceFrequencyIntent(input: {
+  authoredFrequency: string | null | undefined;
+  clientCycle: string | null | undefined;
+}): ClientCadenceFrequencyIntent {
+  const clientCycle = canonicalCadenceName(input.clientCycle);
+  const authoredFrequency = canonicalCadenceName(input.authoredFrequency);
+
+  // No client cycle to compare against (a template has no client): nothing to
+  // decide here; the destination contract's client resolves it at save time.
+  if (clientCycle === null) {
+    return { status: 'ok-client-cycle', billingFrequency: authoredFrequency ?? 'monthly' };
+  }
+  if (authoredFrequency === null || authoredFrequency === clientCycle) {
+    return { status: 'ok-client-cycle', billingFrequency: clientCycle };
+  }
+  if (!isSupportedContractCadenceFrequency(authoredFrequency)) {
+    return {
+      status: 'unsupported',
+      authoredFrequency,
+      clientCycle,
+      contractCadenceSupported: false,
+      message: unsupportedContractCadenceFrequencyMessage(authoredFrequency, clientCycle),
+    };
+  }
+  return {
+    status: 'choice-required',
+    authoredFrequency,
+    clientCycle,
+    contractCadenceSupported: true,
+    message: clientCadenceFrequencyNotAllowedMessage(authoredFrequency, clientCycle),
+  };
+}
+
+/** How a divergent copy was resolved by the user. */
+export type DivergentFrequencyResolution = 'contract-cadence' | 'client-period';

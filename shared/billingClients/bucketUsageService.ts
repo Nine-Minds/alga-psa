@@ -515,20 +515,36 @@ async function calculatePeriod(
     let periodStart: Temporal.PlainDate;
     let periodEnd: Temporal.PlainDate;
 
-    // Calculate period based on frequency, anchored to the plan's start date
+    // Calculate period based on frequency, anchored to the plan's start date.
+    // Every client billing cycle has to land here: a client-cadence line now
+    // stores the client's cycle, so a weekly, bi-weekly or semi-annual client
+    // reaches this fallback whenever no service-period row matches.
     try {
         switch (frequency) {
+            case 'weekly':
+            case 'bi-weekly':
+            case 'bi_weekly': {
+                const daysPerPeriod = frequency === 'weekly' ? 7 : 14;
+                const daysDiff = targetDate.since(planStartDate, { largestUnit: 'day' }).days;
+                const periodsDiff = Math.floor(daysDiff / daysPerPeriod);
+                periodStart = planStartDate.add({ days: periodsDiff * daysPerPeriod });
+                periodEnd = periodStart.add({ days: daysPerPeriod }).subtract({ days: 1 });
+                break;
+            }
             case 'monthly': {
                 const monthsDiff = targetDate.since(planStartDate, { largestUnit: 'month' }).months;
                 periodStart = planStartDate.add({ months: monthsDiff });
                 periodEnd = periodStart.add({ months: 1 }).subtract({ days: 1 });
                 break;
             }
-            case 'quarterly': {
+            case 'quarterly':
+            case 'semi-annually':
+            case 'semi_annually': {
+                const monthsPerPeriod = frequency === 'quarterly' ? 3 : 6;
                 const monthsDiff = targetDate.since(planStartDate, { largestUnit: 'month' }).months;
-                const quartersDiff = Math.floor(monthsDiff / 3);
-                periodStart = planStartDate.add({ months: quartersDiff * 3 });
-                periodEnd = periodStart.add({ months: 3 }).subtract({ days: 1 });
+                const periodsDiff = Math.floor(monthsDiff / monthsPerPeriod);
+                periodStart = planStartDate.add({ months: periodsDiff * monthsPerPeriod });
+                periodEnd = periodStart.add({ months: monthsPerPeriod }).subtract({ days: 1 });
                 break;
             }
             case 'annually': {

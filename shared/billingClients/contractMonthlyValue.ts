@@ -111,8 +111,10 @@ export interface ContractFixedMonthlyValue {
   hasCadencePrepaidBlock: boolean;
   /**
    * Recurring amount of one billing period of each non-Usage line, in the
-   * line's own cadence (what a line header printed next to its frequency
-   * should show). Same numbers the monthly value is built from.
+   * cadence the engine bills it on — the client's billing cycle for a
+   * client-cadence line, the line's own frequency otherwise (what a line header
+   * printed next to that cadence should show). Same numbers the monthly value
+   * is built from.
    */
   linePeriodCentsByLine: Map<string, number>;
 }
@@ -132,7 +134,10 @@ export interface ContractFixedMonthlyValue {
  *    valuation (minor units) — fixed bundles stay bundle-priced.
  *  - Usage lines are record-driven variable revenue: excluded from the fixed
  *    amount and surfaced through hasVariableUsage, never encoded as zero.
- *  - Each line is normalized to a monthly cadence via its billing_frequency.
+ *  - Each line is normalized to a monthly cadence via the frequency it is
+ *    actually billed on: the owning client's billing_cycle for a
+ *    cadence_owner='client' line (the engine never reads the line's own
+ *    frequency there), else its billing_frequency.
  */
 export async function getContractMonthlyFixedValuesByContract(
   conn: Knex | Knex.Transaction,
@@ -145,20 +150,32 @@ export async function getContractMonthlyFixedValuesByContract(
   const asOf = asOfDate ?? new Date().toISOString().slice(0, 10);
   const db = tenantDb(conn, tenant);
 
-  const lines = (await db.table('contract_lines as cln')
+  // `cadence_owner` and the owning client's cycle decide the cadence a line is
+  // actually billed on: a client-cadence line bills its rate once per CLIENT
+  // billing period whatever its stored `billing_frequency` says, so that is the
+  // frequency this valuation normalizes by. Without it a legacy "quarterly"
+  // line on a monthly client reported a third of what it invoices.
+  const lineQuery = db.table('contract_lines as cln');
+  db.tenantJoin(lineQuery, 'contracts as ctr', 'ctr.contract_id', 'cln.contract_id', { type: 'left' });
+  db.tenantJoin(lineQuery, 'clients as cl_owner', 'cl_owner.client_id', 'ctr.owner_client_id', { type: 'left' });
+  const lines = (await lineQuery
     .whereIn('cln.contract_id', contractIds)
     .select(
       'cln.contract_line_id',
       'cln.contract_id',
       'cln.contract_line_type',
       'cln.billing_frequency',
+      'cln.cadence_owner',
       'cln.custom_rate',
+      { owner_client_billing_cycle: 'cl_owner.billing_cycle' },
     )) as Array<{
       contract_line_id: string;
       contract_id: string;
       contract_line_type: string | null;
       billing_frequency: string | null;
+      cadence_owner: string | null;
       custom_rate: number | string | null;
+      owner_client_billing_cycle: string | null;
     }>;
 
   const fixedLineIds = lines
@@ -493,8 +510,15 @@ export async function getContractMonthlyFixedValuesByContract(
     // valuation (minor units).
     return toCents(line.custom_rate) ?? 0;
   };
+  // The cadence the engine bills the line on. Client cadence derives service
+  // periods from the client's billing cycle and never reads the line's own
+  // frequency, so the stored frequency is not what gets charged.
+  const effectiveFrequency = (line: (typeof lines)[number]): string | null =>
+    line.cadence_owner === 'client' && line.owner_client_billing_cycle
+      ? line.owner_client_billing_cycle
+      : line.billing_frequency;
   const lineMonthlyCents = (line: (typeof lines)[number]): number =>
-    normalizeToMonthlyCents(linePeriodCents(line), line.billing_frequency);
+    normalizeToMonthlyCents(linePeriodCents(line), effectiveFrequency(line));
 
   const valueByContract = new Map<string, ContractFixedMonthlyValue>();
   for (const line of lines) {

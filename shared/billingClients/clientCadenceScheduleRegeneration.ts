@@ -24,6 +24,7 @@ import {
   type IRecurringServicePeriodBackfillPlan,
 } from './backfillRecurringServicePeriods';
 import { contractLineRecurringStreams, streamForChargeFamily } from './contractLineTimingRule';
+import { listClientCadenceLinesForClient } from './clientCadenceLineFrequency';
 
 type ClientCadenceRecurringObligationRow = {
   client_contract_line_id: string;
@@ -643,12 +644,21 @@ export type ClientCadenceChangePreview = {
   regenerationStart: ISO8601String | null;
   billedPeriodsInRange: boolean;
   affectedScheduleKeys: string[];
+  /**
+   * Contract lines that invoice on this client's billing schedule. Their rate
+   * is per client billing period and does NOT scale with the cycle, so this is
+   * how many lines change what they bill per month.
+   */
+  clientCadenceLineCount: number;
+  /** An example of the non-scaling rate, for the confirmation copy. */
+  exampleLinePeriodCents: number | null;
 };
 
 /**
  * Dry-run impact of changing a client's cadence: how many unbilled service
- * periods would be regenerated, across how many lines, from what date, and
- * whether billed periods sit in the affected range. Writes nothing.
+ * periods would be regenerated, across how many lines, from what date, whether
+ * billed periods sit in the affected range, and how many contract lines bill per
+ * client period (their rate does not scale with the cycle). Writes nothing.
  */
 export async function previewClientCadenceScheduleChange(
   trx: Knex.Transaction,
@@ -680,6 +690,14 @@ export async function previewClientCadenceScheduleChange(
     }
   }
 
+  const clientCadenceLines = await listClientCadenceLinesForClient(trx, {
+    tenant: params.tenant,
+    clientId: params.clientId,
+  });
+  const exampleRate = clientCadenceLines
+    .map((line) => (line.custom_rate == null ? null : Number(line.custom_rate)))
+    .find((rate): rate is number => rate !== null && Number.isFinite(rate) && rate > 0) ?? null;
+
   return {
     billingCycle: params.billingCycle,
     unbilledPeriodsToRegenerate,
@@ -687,6 +705,8 @@ export async function previewClientCadenceScheduleChange(
     regenerationStart,
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],
+    clientCadenceLineCount: clientCadenceLines.length,
+    exampleLinePeriodCents: exampleRate,
   };
 }
 
