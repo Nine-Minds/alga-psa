@@ -128,6 +128,15 @@ export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
 };
 
 /**
+ * Canonical cadence spelling as SQL, so the database returns the mismatching
+ * rows instead of every client-cadence line in the tenant. It applies exactly
+ * the fold {@link canonicalCadenceName} applies ('semi_annually' is
+ * 'semi-annually'); the JS filter below stays the authority.
+ */
+const canonicalCadenceSql = (column: string): string =>
+  `replace(lower(trim(${column})), 'semi_annually', 'semi-annually')`;
+
+/**
  * Client-cadence lines whose stored `billing_frequency` differs from the owning
  * client's billing cycle. The engine bills these once per CLIENT period at the
  * line's full rate, so what they charge is not what their frequency says.
@@ -135,15 +144,18 @@ export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
  */
 export async function listClientCadenceFrequencyMismatches(
   conn: Knex | Knex.Transaction,
-  params: { tenant: string; contractId?: string; clientId?: string },
+  params: { tenant: string; contractId?: string; clientId?: string; limit?: number },
 ): Promise<ClientCadenceFrequencyMismatchRow[]> {
   const db = tenantDb(conn, params.tenant);
   const query = db.table('contract_lines as cl');
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
   db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id');
   query.where('cl.cadence_owner', 'client').whereNotNull('ct.owner_client_id');
+  // A matching frequency is the normal case, so it never leaves the database.
+  query.whereRaw(`${canonicalCadenceSql('cl.billing_frequency')} <> ${canonicalCadenceSql('cli.billing_cycle')}`);
   if (params.contractId) query.where('cl.contract_id', params.contractId);
   if (params.clientId) query.where('ct.owner_client_id', params.clientId);
+  if (params.limit) query.limit(params.limit);
 
   const rows = (await query.select({
     contract_line_id: 'cl.contract_line_id',
