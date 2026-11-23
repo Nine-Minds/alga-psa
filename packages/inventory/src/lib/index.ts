@@ -18,6 +18,7 @@ export * from './materials';
 export * from './productInventorySettings';
 export * from './staging';
 export * from './stagingContainers';
+export * from './stagingCustody';
 export * from './availability';
 export * from './inventoryEvents';
 export * from './stockLowSignal';
