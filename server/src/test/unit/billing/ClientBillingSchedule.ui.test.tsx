@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ClientBillingSchedule } from '../../../../../packages/clients/src/components/clients/ClientBillingSchedule';
 
@@ -110,6 +110,12 @@ vi.mock('../../../../../packages/clients/src/lib/billingHelpers', () => ({
 }));
 
 describe('ClientBillingSchedule', () => {
+  // These mocks live at module scope and the lane shuffles test order, so each
+  // test starts from no recorded calls (implementations are kept).
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   // RTL auto-cleanup only registers for the first test file in the shared fork,
   // so clean up explicitly to avoid this file's render leaking into the next file.
   afterEach(() => {
