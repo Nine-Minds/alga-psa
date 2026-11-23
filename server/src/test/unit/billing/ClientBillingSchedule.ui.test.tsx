@@ -86,6 +86,8 @@ const mockPreviewClientCadenceChange = vi.fn(async () => ({
   regenerationStart: '2026-02-01T00:00:00Z',
   billedPeriodsInRange: false,
   affectedScheduleKeys: [],
+  clientCadenceLineCount: 0,
+  exampleLinePeriodCents: null as number | null,
 }));
 const mockPreviewBillingHistoryBootstrap = vi.fn(async () => ({
   requestedHistoryStartDate: '2025-01-15T00:00:00Z',
@@ -193,5 +195,50 @@ describe('ClientBillingSchedule', () => {
         billingHistoryStartDate: null,
       });
     });
+  });
+
+  // A line that invoices on the client's schedule is priced per CLIENT billing
+  // period and that rate does NOT scale with the cycle, so changing the cycle
+  // changes what every such line bills per month. The review step has to say so
+  // while the change can still be abandoned.
+  it('states how many lines bill per client period, and that the rate does not scale', async () => {
+    mockPreviewClientCadenceChange.mockResolvedValueOnce({
+      billingCycle: 'monthly',
+      unbilledPeriodsToRegenerate: 2,
+      linesAffected: 4,
+      regenerationStart: '2026-02-01T00:00:00Z',
+      billedPeriodsInRange: false,
+      affectedScheduleKeys: [],
+      clientCadenceLineCount: 4,
+      exampleLinePeriodCents: 30000,
+    });
+
+    render(<ClientBillingSchedule clientId="client-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Edit schedule')).toBeTruthy();
+    });
+    fireEvent.click(screen.getByText('Edit schedule'));
+    await waitFor(() => {
+      expect(screen.getByText('Review changes')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByText('Review changes'));
+
+    const impact = await waitFor(() => {
+      const node = document.querySelector('[data-automation-id="client-billing-cadence-impact-lines"]');
+      expect(node).toBeTruthy();
+      return node as HTMLElement;
+    });
+
+    expect(impact.textContent).toContain('4 contract line');
+    expect(impact.textContent).toContain('bill per client billing period');
+    expect(impact.textContent).toContain('does not scale');
+    // The example names the same amount twice on purpose: a 300.00 line bills
+    // 300.00 per period whatever the period is.
+    expect(impact.textContent).toContain('300.00');
+
+    // Said before anything is written: the cycle change is still unsaved.
+    expect(mockUpdateClientBillingSchedule).not.toHaveBeenCalled();
   });
 });

@@ -510,7 +510,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
                       defaultValue:
                         '{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.',
                     })}
-                    {cadenceImpact.exampleLinePeriodCents !== null
+                    {cadenceImpact.exampleLinePeriodCents != null
                       ? ' ' + t('clientBillingSchedule.impact.perPeriodExample', {
                           amount: formatAmount(cadenceImpact.exampleLinePeriodCents),
                           cycle: billingCycle,
