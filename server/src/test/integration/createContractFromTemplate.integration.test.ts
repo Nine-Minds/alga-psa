@@ -248,7 +248,10 @@ async function seedFullTemplate(templateCurrency = 'USD'): Promise<Seeded> {
   await insertTemplateMember(lineIds.fixedA, serviceIds.fixedA1, 'Fixed', { quantity: 2, rate: 100000, order: 0 });
   await insertTemplateMember(lineIds.fixedA, serviceIds.fixedA2, 'Fixed', { quantity: 1, rate: 50000, order: 1 });
 
-  // Fixed line B: quarterly, different name and rates, proration off.
+  // Fixed line B: quarterly, different name and rates, proration off. A
+  // quarterly rate is only ever billed quarterly on the contract's own
+  // schedule — on the client schedule the line bills once per client period —
+  // so that is the cadence this line is authored with.
   lineIds.fixedB = await insertTemplateLine(templateId, {
     template_line_name: 'Security Add-on Bundle',
     billing_frequency: 'quarterly',
@@ -256,7 +259,7 @@ async function seedFullTemplate(templateCurrency = 'USD'): Promise<Seeded> {
     display_order: 1,
     custom_rate: 90000,
     billing_timing: 'arrears',
-    cadence_owner: 'client',
+    cadence_owner: 'contract',
   });
   await t('contract_template_line_fixed_config').insert({
     tenant: tenantId,
@@ -550,14 +553,16 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
     const a1Fixed = await t('contract_line_service_fixed_config').where({ config_id: a1Config.config_id }).first();
     expect(Number(a1Fixed.base_rate)).toBe(100000);
 
-    // Fixed B: distinct name/frequency/rate, proration off.
+    // Fixed B: distinct name/frequency/rate, proration off. A quarterly rate on
+    // a monthly client only bills quarterly on the contract's own schedule,
+    // which is the answer this submission gave.
     const fixedB = lines.get('Security Add-on Bundle');
     expect(fixedB).toMatchObject({
       contract_line_type: 'Fixed',
       billing_frequency: 'quarterly',
       enable_proration: false,
       billing_timing: 'arrears',
-      cadence_owner: 'client',
+      cadence_owner: 'contract',
     });
     expect(Number(fixedB.custom_rate)).toBe(90000);
     const fixedBMembers = await memberRows(fixedB.contract_line_id);
