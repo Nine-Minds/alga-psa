@@ -36,7 +36,6 @@ import type { ISO8601String } from '@alga-psa/types';
 import type { ClientCadenceScheduleContext } from '@alga-psa/shared/billingClients';
 import type { BillingHistoryBootstrapPreview } from '@alga-psa/shared/billingClients';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 const BILLING_CYCLE_OPTIONS: BillingCycleType[] = [
   'weekly',
@@ -93,8 +92,10 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
   const bootstrapPreviewRequestIdRef = useRef(0);
   const [cadenceContext, setCadenceContext] = useState<ClientCadenceScheduleContext>(CLIENT_CADENCE_SCHEDULE_CONTEXT);
 
-  const { money } = useCurrencyFormat();
-  const formatCurrency = (cents: number) => money(cents);
+  // A bare amount on purpose: this dialog has no contract in hand, so it has
+  // no currency to claim. The example only has to show that the SAME number is
+  // billed per period, whatever the period is.
+  const formatAmount = (cents: number) => (cents / 100).toFixed(2);
   const [billingCycle, setBillingCycle] = useState<BillingCycleType>('monthly');
   const [anchorDraft, setAnchorDraft] = useState<AnchorDraft>(defaultAnchorDraftForCycle('monthly'));
 
@@ -511,7 +512,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
                     })}
                     {cadenceImpact.exampleLinePeriodCents !== null
                       ? ' ' + t('clientBillingSchedule.impact.perPeriodExample', {
-                          amount: formatCurrency(cadenceImpact.exampleLinePeriodCents),
+                          amount: formatAmount(cadenceImpact.exampleLinePeriodCents),
                           cycle: billingCycle,
                           defaultValue:
                             'For example, a {{amount}} line will bill {{amount}} every {{cycle}} period.',

@@ -658,7 +658,8 @@
       "endDate": "Einddatum",
       "inheritsContract": "Contractstart",
       "inheritsContractEnd": "Contracteinde",
-      "billedEditExplanation": "Na facturering blijven factuurtekst en regeldatums bewerkbaar. Datums mogen al gefactureerde of geclaimde serviceperioden niet uitsluiten; tarieven en aantallen worden prospectief gewijzigd."
+      "billedEditExplanation": "Na facturering blijven factuurtekst en regeldatums bewerkbaar. Datums mogen al gefactureerde of geclaimde serviceperioden niet uitsluiten; tarieven en aantallen worden prospectief gewijzigd.",
+      "billingFrequency": "Facturatiefrequentie"
     },
     "customRate": "Aangepast",
     "description": {
@@ -803,7 +804,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Factuurondertitel"
-    }
+    },
+    "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode"
   },
   "contractLineEdit": {
     "actions": {
@@ -2244,7 +2246,9 @@
       "templateName": "Gebruik een beschrijvende naam zodat teams snel het juiste sjabloon kunnen identificeren.",
       "internalNotes": "Deze notities blijven bij het sjabloon om context te bieden wanneer teamleden het gebruiken.",
       "billingFrequency": "Bepaalt de standaardcadans wanneer het sjabloon wordt toegepast. Deze kan per klant nog worden aangepast.",
-      "currency": "Tarieven die in deze wizard worden ingevoerd, zijn in deze valuta. Prijzen in andere valuta kunt u daarna aan de sjabloon toevoegen. Bedragen worden nooit omgerekend."
+      "currency": "Tarieven die in deze wizard worden ingevoerd, zijn in deze valuta. Prijzen in andere valuta kunt u daarna aan de sjabloon toevoegen. Bedragen worden nooit omgerekend.",
+      "billingFrequencyFollowsClient": "Regels die op het facturatieschema van de klant worden gefactureerd, volgen in plaats daarvan de facturatiecyclus van die klant; hun tarief wordt eenmaal per facturatieperiode van de klant in rekening gebracht.",
+      "billingFrequencyContractCadence": "Geldt wanneer regels op de eigen cadans van het contract worden gefactureerd."
     }
   },
   "templateFixed": {
@@ -2485,7 +2489,8 @@
       },
       "client": {
         "label": "Facturatieschema klant",
-        "summary": "Serviceperioden en factuurvensters blijven afgestemd op het facturatieschema van de klant."
+        "summary": "Serviceperioden en factuurvensters blijven afgestemd op het facturatieschema van de klant.",
+        "summaryWithCycle": "Serviceperioden en factuurvensters volgen het facturatieschema van de klant ({{cycle}}); het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht."
       }
     },
     "billingTiming": {
@@ -3145,5 +3150,21 @@
   "arrearsFirstInvoiceHint": {
     "message": "Eerste factuur: de factuur van {{invoiceDate}} dekt {{periodStart}} – {{periodEnd}} (achteraf gefactureerd). Kies Vooraf om het te factureren op de factuur voor de periode die begint op {{advanceInvoiceDate}}.",
     "billInAdvance": "Vooraf factureren"
+  },
+  "clientCadenceFrequency": {
+    "followsClientSchedule": "Regels volgen het facturatieschema van de klant ({{cycle}}).",
+    "pointer": "Kies hieronder \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
+    "unknownCycle": "het facturatieschema van de klant",
+    "perClientPeriodWithCycle": "per facturatieperiode van de klant ({{cycle}})",
+    "perClientPeriod": "per facturatieperiode van de klant",
+    "billedPerClientPeriod": "Wordt eenmaal per facturatieperiode van de klant ({{cycle}}) gefactureerd.",
+    "confirmOnlyOption": "Bevestig het tarief per klantperiode om deze markering te verwijderen.",
+    "confirmPerClientPeriod": "Bevestigen dat het tarief per facturatieperiode van de klant ({{cycle}}) geldt"
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "{{rate}} {{frequency}} factureren op het eigen schema van het contract",
+    "contractCadence": "{{frequency}} factureren op het eigen schema van het contract",
+    "clientPeriodWithRate": "{{rate}} per {{cycle}} periode factureren (klantschema)",
+    "clientPeriod": "Per {{cycle}} periode factureren (klantschema)"
   }
 }

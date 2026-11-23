@@ -658,7 +658,8 @@
       "endDate": "Data zakończenia",
       "inheritsContract": "Początek kontraktu",
       "inheritsContractEnd": "Koniec kontraktu",
-      "billedEditExplanation": "Po zafakturowaniu pozycji można nadal edytować tekst faktury i daty. Daty nie mogą wykluczać już zafakturowanych ani zarezerwowanych okresów usług; stawki i ilości zmienia się prospektywnie."
+      "billedEditExplanation": "Po zafakturowaniu pozycji można nadal edytować tekst faktury i daty. Daty nie mogą wykluczać już zafakturowanych ani zarezerwowanych okresów usług; stawki i ilości zmienia się prospektywnie.",
+      "billingFrequency": "Częstotliwość rozliczeń"
     },
     "customRate": "Niestandardowy",
     "description": {
@@ -803,7 +804,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Podtytuł faktury"
-    }
+    },
+    "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}"
   },
   "contractLineEdit": {
     "actions": {
@@ -2254,7 +2256,9 @@
       "templateName": "Użyj opisowej nazwy, aby zespoły mogły szybko zidentyfikować właściwy szablon.",
       "internalNotes": "Te notatki pozostają z szablonem, aby zapewnić kontekst, gdy członkowie zespołu z niego korzystają.",
       "billingFrequency": "Ustawia domyślny rytm po zastosowaniu szablonu. Można go nadal dostosować dla każdego klienta.",
-      "currency": "Stawki wprowadzone w tym kreatorze są w tej walucie. Ceny w innych walutach można później dodać do szablonu. Kwoty nigdy nie są przeliczane."
+      "currency": "Stawki wprowadzone w tym kreatorze są w tej walucie. Ceny w innych walutach można później dodać do szablonu. Kwoty nigdy nie są przeliczane.",
+      "billingFrequencyFollowsClient": "Pozycje fakturowane według harmonogramu rozliczeń klienta podlegają cyklowi rozliczeniowemu tego klienta; ich stawka jest naliczana raz na okres rozliczeniowy klienta.",
+      "billingFrequencyContractCadence": "Dotyczy pozycji rozliczanych we własnym rytmie umowy."
     }
   },
   "templateFixed": {
@@ -2495,7 +2499,8 @@
       },
       "client": {
         "label": "Harmonogram rozliczeń klienta",
-        "summary": "Okresy usług i okna fakturowania pozostają zgodne z kalendarzem rozliczeń klienta."
+        "summary": "Okresy usług i okna fakturowania pozostają zgodne z kalendarzem rozliczeń klienta.",
+        "summaryWithCycle": "Okresy usług i okna fakturowania są zgodne z harmonogramem rozliczeń klienta ({{cycle}}); stawka jest naliczana raz na okres {{cycle}}."
       }
     },
     "billingTiming": {
@@ -3157,5 +3162,21 @@
   "arrearsFirstInvoiceHint": {
     "message": "Pierwsza faktura: faktura z dnia {{invoiceDate}} obejmuje {{periodStart}} – {{periodEnd}} (rozliczane z dołu). Wybierz „Z góry”, aby rozliczyć to na fakturze za okres rozpoczynający się {{advanceInvoiceDate}}.",
     "billInAdvance": "Rozlicz z góry"
+  },
+  "clientCadenceFrequency": {
+    "followsClientSchedule": "Pozycje podlegają harmonogramowi rozliczeń klienta ({{cycle}}).",
+    "pointer": "Aby fakturować z inną częstotliwością, wybierz poniżej „Fakturuj w rocznicę umowy”.",
+    "unknownCycle": "harmonogram rozliczeń klienta",
+    "perClientPeriodWithCycle": "za okres rozliczeniowy klienta ({{cycle}})",
+    "perClientPeriod": "za okres rozliczeniowy klienta",
+    "billedPerClientPeriod": "Rozliczane raz na okres rozliczeniowy klienta ({{cycle}}).",
+    "confirmOnlyOption": "Potwierdź stawkę za okres klienta, aby usunąć to oznaczenie.",
+    "confirmPerClientPeriod": "Potwierdź, że stawka dotyczy okresu rozliczeniowego klienta ({{cycle}})"
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Fakturuj {{rate}} {{frequency}} według własnego harmonogramu umowy",
+    "contractCadence": "Fakturuj {{frequency}} według własnego harmonogramu umowy",
+    "clientPeriodWithRate": "Fakturuj {{rate}} w każdym okresie {{cycle}} (harmonogram klienta)",
+    "clientPeriod": "Fakturuj w każdym okresie {{cycle}} (harmonogram klienta)"
   }
 }

@@ -751,7 +751,9 @@
       "periods": "{{count}} aankomende factureringsperiode(n) over {{lines}} contractregel(s) worden opnieuw opgebouwd volgens het nieuwe schema.",
       "from": "Opnieuw opgebouwd vanaf {{date}}.",
       "billedPreserved": "Reeds gefactureerde kosten blijven behouden en veranderen niet.",
-      "confirmHint": "Kies ‘Bevestigen en opslaan’ om toe te passen."
+      "confirmHint": "Kies ‘Bevestigen en opslaan’ om toe te passen.",
+      "perPeriodRates": "{{count}} contractregel(s) worden per facturatieperiode van de klant gefactureerd. Hun tarief wordt niet herrekend: elke regel brengt voortaan het volledige bedrag per {{cycle}} periode in rekening.",
+      "perPeriodExample": "Bijvoorbeeld: een regel van {{amount}} brengt {{amount}} per {{cycle}} periode in rekening."
     }
   },
   "clientContractAssignment": {

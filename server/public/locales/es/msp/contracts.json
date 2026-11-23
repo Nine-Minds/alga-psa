@@ -658,7 +658,8 @@
       "endDate": "Fecha de fin",
       "inheritsContract": "Inicio del contrato",
       "inheritsContractEnd": "Fin del contrato",
-      "billedEditExplanation": "Después de facturar una línea, se pueden editar el texto de factura y sus fechas. Las fechas no pueden excluir períodos de servicio ya facturados o reclamados; los precios y cantidades se cambian de forma prospectiva."
+      "billedEditExplanation": "Después de facturar una línea, se pueden editar el texto de factura y sus fechas. Las fechas no pueden excluir períodos de servicio ya facturados o reclamados; los precios y cantidades se cambian de forma prospectiva.",
+      "billingFrequency": "Frecuencia de facturación"
     },
     "customRate": "Personalizado",
     "description": {
@@ -803,7 +804,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Subtítulo de la factura"
-    }
+    },
+    "frequencyMismatch": "Definida como {{frequency}}: factura en cada período {{cycle}}"
   },
   "contractLineEdit": {
     "actions": {
@@ -2244,7 +2246,9 @@
       "templateName": "Use un nombre descriptivo para que los equipos puedan identificar rápidamente la plantilla correcta.",
       "internalNotes": "Estas notas permanecen con la plantilla para proporcionar contexto cuando los compañeros de equipo la utilicen.",
       "billingFrequency": "Establece la cadencia predeterminada cuando se aplica la plantilla. Aún se puede ajustar por cliente.",
-      "currency": "Las tarifas introducidas en este asistente están en esta moneda. Después se pueden añadir a la plantilla precios en otras monedas. Los importes nunca se convierten."
+      "currency": "Las tarifas introducidas en este asistente están en esta moneda. Después se pueden añadir a la plantilla precios en otras monedas. Los importes nunca se convierten.",
+      "billingFrequencyFollowsClient": "Las líneas que se facturan según el calendario de facturación del cliente siguen el ciclo de facturación de ese cliente; su tarifa se cobra una vez por período de facturación del cliente.",
+      "billingFrequencyContractCadence": "Se aplica cuando las líneas se facturan con la cadencia propia del contrato."
     }
   },
   "templateFixed": {
@@ -2485,7 +2489,8 @@
       },
       "client": {
         "label": "Calendario de facturación del cliente",
-        "summary": "Los períodos de servicio y las ventanas de facturación permanecen alineados con el calendario de facturación del cliente."
+        "summary": "Los períodos de servicio y las ventanas de facturación permanecen alineados con el calendario de facturación del cliente.",
+        "summaryWithCycle": "Los períodos de servicio y las ventanas de facturación siguen el calendario de facturación del cliente ({{cycle}}); la tarifa se cobra una vez por período {{cycle}}."
       }
     },
     "billingTiming": {
@@ -3145,5 +3150,21 @@
   "arrearsFirstInvoiceHint": {
     "message": "Primera factura: la factura del {{invoiceDate}} cubre {{periodStart}} – {{periodEnd}} (facturada a plazo vencido). Elija Por adelantado para facturarla en la factura del período que comienza el {{advanceInvoiceDate}}.",
     "billInAdvance": "Facturar por adelantado"
+  },
+  "clientCadenceFrequency": {
+    "followsClientSchedule": "Las líneas siguen el calendario de facturación del cliente ({{cycle}}).",
+    "pointer": "Para facturar con otra frecuencia, elija a continuación «Facturar en el aniversario del contrato».",
+    "unknownCycle": "el calendario de facturación del cliente",
+    "perClientPeriodWithCycle": "por período de facturación del cliente ({{cycle}})",
+    "perClientPeriod": "por período de facturación del cliente",
+    "billedPerClientPeriod": "Se factura una vez por período de facturación del cliente ({{cycle}}).",
+    "confirmOnlyOption": "Confirme la tarifa por período del cliente para quitar esta marca.",
+    "confirmPerClientPeriod": "Confirmar que la tarifa es por período de facturación del cliente ({{cycle}})"
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Facturar {{rate}} {{frequency}} según el calendario propio del contrato",
+    "contractCadence": "Facturar {{frequency}} según el calendario propio del contrato",
+    "clientPeriodWithRate": "Facturar {{rate}} en cada período {{cycle}} (calendario del cliente)",
+    "clientPeriod": "Facturar en cada período {{cycle}} (calendario del cliente)"
   }
 }

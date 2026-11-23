@@ -751,7 +751,9 @@
       "periods": "{{count}} periodo/i di addebito imminenti su {{lines}} riga/righe di contratto verranno ricostruiti in base al nuovo programma.",
       "from": "Ricostruito a partire dal {{date}}.",
       "billedPreserved": "Gli addebiti già fatturati vengono conservati e non cambieranno.",
-      "confirmHint": "Scegli «Conferma e salva» per applicare."
+      "confirmHint": "Scegli «Conferma e salva» per applicare.",
+      "perPeriodRates": "{{count}} riga/e di contratto vengono fatturate per periodo di fatturazione del cliente. La loro tariffa non viene riproporzionata: ciascuna addebiterà ora l'importo completo in ogni periodo {{cycle}}.",
+      "perPeriodExample": "Ad esempio, una riga da {{amount}} addebiterà {{amount}} in ogni periodo {{cycle}}."
     }
   },
   "clientContractAssignment": {

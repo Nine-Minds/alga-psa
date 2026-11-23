@@ -751,7 +751,9 @@
       "periods": "Os próximos períodos de cobrança de {{count}} nas linhas de contrato {{lines}} serão reconstruídos para corresponder ao novo cronograma.",
       "from": "Reconstruído de {{date}} em diante.",
       "billedPreserved": "Os encargos que já foram faturados serão preservados e não serão alterados.",
-      "confirmHint": "Escolha \"Confirmar e salvar\" para aplicar."
+      "confirmHint": "Escolha \"Confirmar e salvar\" para aplicar.",
+      "perPeriodRates": "{{count}} linha(s) de contrato são faturadas por período de faturamento do cliente. A taxa não é proporcional: cada uma passará a cobrar o valor integral a cada período {{cycle}}.",
+      "perPeriodExample": "Por exemplo, uma linha de {{amount}} cobrará {{amount}} a cada período {{cycle}}."
     }
   },
   "clientContractAssignment": {

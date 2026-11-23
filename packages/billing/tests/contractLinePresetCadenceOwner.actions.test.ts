@@ -13,6 +13,9 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
+    // The client-cadence frequency lookup joins contracts -> clients; this mock
+    // surface answers it with "no owner client", so no frequency rule applies.
+    tenantJoin: () => undefined,
   }),
 }));
 
@@ -122,6 +125,15 @@ const makeTrx = () => {
       return {
         insert: contractLineServicesInsert,
       };
+    }
+
+    // Owning-client billing cycle lookup: unowned here, so the client-cadence
+    // frequency rule has nothing to normalize against.
+    if (table === 'contracts as ct') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => undefined);
+      return builder;
     }
 
     throw new Error(`Unexpected table access: ${table}`);

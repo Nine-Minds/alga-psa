@@ -658,7 +658,8 @@
       "endDate": "Slutdatum",
       "inheritsContract": "Avtalets start",
       "inheritsContractEnd": "Avtalets slut",
-      "billedEditExplanation": "Efter att en rad har fakturerats kan fakturatext och raddatum fortfarande redigeras. Start- och slutdatum får inte utesluta tjänsteperioder som redan fakturerats eller reserverats för fakturering. Pris- och antalsändringar gäller framåt i tiden."
+      "billedEditExplanation": "Efter att en rad har fakturerats kan fakturatext och raddatum fortfarande redigeras. Start- och slutdatum får inte utesluta tjänsteperioder som redan fakturerats eller reserverats för fakturering. Pris- och antalsändringar gäller framåt i tiden.",
+      "billingFrequency": "Faktureringsintervall"
     },
     "customRate": "Anpassad",
     "description": {
@@ -803,7 +804,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Fakturarubrik (undertitel)"
-    }
+    },
+    "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period"
   },
   "contractLineEdit": {
     "actions": {
@@ -2244,7 +2246,9 @@
       "templateName": "Använd ett beskrivande namn så att team snabbt kan hitta rätt mall.",
       "internalNotes": "Anteckningarna följer med mallen och ger sammanhang när kollegor använder den.",
       "billingFrequency": "Anger standardintervallet när mallen tillämpas. Det kan fortfarande justeras per kund.",
-      "currency": "Priser som anges i den här guiden är i denna valuta. Priser i andra valutor kan läggas till i mallen efteråt. Belopp räknas aldrig om."
+      "currency": "Priser som anges i den här guiden är i denna valuta. Priser i andra valutor kan läggas till i mallen efteråt. Belopp räknas aldrig om.",
+      "billingFrequencyFollowsClient": "Rader som faktureras enligt kundens faktureringsschema följer i stället den kundens faktureringscykel; priset debiteras en gång per kundens faktureringsperiod.",
+      "billingFrequencyContractCadence": "Gäller när rader faktureras enligt avtalets egen takt."
     }
   },
   "templateFixed": {
@@ -2485,7 +2489,8 @@
       },
       "client": {
         "label": "Kundens faktureringsschema",
-        "summary": "Tjänsteperioder och faktureringsperioder följer kundens faktureringskalender."
+        "summary": "Tjänsteperioder och faktureringsperioder följer kundens faktureringskalender.",
+        "summaryWithCycle": "Tjänsteperioder och faktureringsperioder följer kundens faktureringsschema ({{cycle}}); priset debiteras en gång per {{cycle}} period."
       }
     },
     "billingTiming": {
@@ -3145,5 +3150,21 @@
   "arrearsFirstInvoiceHint": {
     "message": "Första faktura: fakturan den {{invoiceDate}} omfattar {{periodStart}} – {{periodEnd}} (faktureras i efterskott). Välj I förskott för att fakturera den på fakturan för perioden som börjar {{advanceInvoiceDate}}.",
     "billInAdvance": "Fakturera i förskott"
+  },
+  "clientCadenceFrequency": {
+    "followsClientSchedule": "Raderna följer kundens faktureringsschema ({{cycle}}).",
+    "pointer": "Välj \"Fakturera på avtalets årsdag\" nedan för att fakturera med ett annat intervall.",
+    "unknownCycle": "kundens faktureringsschema",
+    "perClientPeriodWithCycle": "per kundens faktureringsperiod ({{cycle}})",
+    "perClientPeriod": "per kundens faktureringsperiod",
+    "billedPerClientPeriod": "Faktureras en gång per kundens faktureringsperiod ({{cycle}}).",
+    "confirmOnlyOption": "Bekräfta priset per kundperiod för att ta bort markeringen.",
+    "confirmPerClientPeriod": "Bekräfta att priset gäller per kundens faktureringsperiod ({{cycle}})"
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Fakturera {{rate}} {{frequency}} enligt avtalets eget schema",
+    "contractCadence": "Fakturera {{frequency}} enligt avtalets eget schema",
+    "clientPeriodWithRate": "Fakturera {{rate}} varje {{cycle}} period (kundens schema)",
+    "clientPeriod": "Fakturera varje {{cycle}} period (kundens schema)"
   }
 }

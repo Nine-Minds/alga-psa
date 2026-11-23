@@ -658,7 +658,8 @@
       "endDate": "Data de término",
       "inheritsContract": "Início do contrato",
       "inheritsContractEnd": "Fim do contrato",
-      "billedEditExplanation": "Depois que uma linha é faturada, o texto da fatura e as datas continuam editáveis. As datas não podem excluir períodos de serviço já faturados ou reivindicados; tarifas e quantidades são alteradas prospectivamente."
+      "billedEditExplanation": "Depois que uma linha é faturada, o texto da fatura e as datas continuam editáveis. As datas não podem excluir períodos de serviço já faturados ou reivindicados; tarifas e quantidades são alteradas prospectivamente.",
+      "billingFrequency": "Frequência de faturamento"
     },
     "customRate": "Personalizado",
     "description": {
@@ -803,7 +804,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Subtítulo da fatura"
-    }
+    },
+    "frequencyMismatch": "Definida como {{frequency}} — fatura a cada período {{cycle}}"
   },
   "contractLineEdit": {
     "actions": {
@@ -2244,7 +2246,9 @@
       "templateName": "Use um nome descritivo para que as equipes possam identificar rapidamente o modelo certo.",
       "internalNotes": "Essas notas permanecem com o modelo para fornecer contexto quando os colegas de equipe o utilizam.",
       "billingFrequency": "Define a cadência padrão quando o modelo é aplicado. Ainda pode ser ajustado por cliente.",
-      "currency": "As tarifas introduzidas neste assistente estão nesta moeda. Os preços noutras moedas podem ser adicionados depois ao modelo. Os valores nunca são convertidos."
+      "currency": "As tarifas introduzidas neste assistente estão nesta moeda. Os preços noutras moedas podem ser adicionados depois ao modelo. Os valores nunca são convertidos.",
+      "billingFrequencyFollowsClient": "As linhas faturadas na programação de faturamento do cliente seguem o ciclo de faturamento desse cliente; a taxa é cobrada uma vez por período de faturamento do cliente.",
+      "billingFrequencyContractCadence": "Aplica-se quando as linhas são faturadas na cadência do próprio contrato."
     }
   },
   "templateFixed": {
@@ -2485,7 +2489,8 @@
       },
       "client": {
         "label": "Cronograma de faturamento do cliente",
-        "summary": "Os períodos de serviço e as janelas de fatura permanecem alinhados ao calendário de cobrança do cliente."
+        "summary": "Os períodos de serviço e as janelas de fatura permanecem alinhados ao calendário de cobrança do cliente.",
+        "summaryWithCycle": "Os períodos de serviço e as janelas de fatura seguem a programação de faturamento do cliente ({{cycle}}); a taxa é cobrada uma vez por período {{cycle}}."
       }
     },
     "billingTiming": {
@@ -3145,5 +3150,21 @@
   "arrearsFirstInvoiceHint": {
     "message": "Primeira fatura: a fatura de {{invoiceDate}} cobre {{periodStart}} – {{periodEnd}} (faturada em atraso). Escolha Antecipado para faturá-la na fatura do período que começa em {{advanceInvoiceDate}}.",
     "billInAdvance": "Faturar antecipadamente"
+  },
+  "clientCadenceFrequency": {
+    "followsClientSchedule": "As linhas seguem a programação de faturamento do cliente ({{cycle}}).",
+    "pointer": "Para faturar com outra frequência, escolha abaixo \"Fatura no aniversário do contrato\".",
+    "unknownCycle": "a programação de faturamento do cliente",
+    "perClientPeriodWithCycle": "por período de faturamento do cliente ({{cycle}})",
+    "perClientPeriod": "por período de faturamento do cliente",
+    "billedPerClientPeriod": "Faturado uma vez por período de faturamento do cliente ({{cycle}}).",
+    "confirmOnlyOption": "Confirme a taxa por período do cliente para remover esta marcação.",
+    "confirmPerClientPeriod": "Confirmar que a taxa é por período de faturamento do cliente ({{cycle}})"
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Faturar {{rate}} {{frequency}} na programação do próprio contrato",
+    "contractCadence": "Faturar {{frequency}} na programação do próprio contrato",
+    "clientPeriodWithRate": "Faturar {{rate}} a cada período {{cycle}} (programação do cliente)",
+    "clientPeriod": "Faturar a cada período {{cycle}} (programação do cliente)"
   }
 }

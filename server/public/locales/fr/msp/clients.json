@@ -751,7 +751,9 @@
       "periods": "{{count}} période(s) de facturation à venir sur {{lines}} ligne(s) de contrat seront reconstruites selon le nouveau calendrier.",
       "from": "Reconstruit à partir du {{date}}.",
       "billedPreserved": "Les charges déjà facturées sont conservées et ne changeront pas.",
-      "confirmHint": "Choisissez « Confirmer et enregistrer » pour appliquer."
+      "confirmHint": "Choisissez « Confirmer et enregistrer » pour appliquer.",
+      "perPeriodRates": "{{count}} ligne(s) de contrat sont facturées par période de facturation client. Leur tarif n'est pas proportionné : chacune facturera désormais son montant complet à chaque période {{cycle}}.",
+      "perPeriodExample": "Par exemple, une ligne de {{amount}} facturera {{amount}} à chaque période {{cycle}}."
     }
   },
   "clientContractAssignment": {

@@ -137,7 +137,9 @@ describe('ContractLineService client-owned mutation paths', () => {
       'tenant-1',
       'cloned-contract-1',
       'template-line-1',
-      149.5
+      149.5,
+      // No divergent-frequency resolution: this copy does not need one.
+      undefined
     );
     expect(result).toEqual(mapping);
   });

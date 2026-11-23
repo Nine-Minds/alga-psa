@@ -751,7 +751,9 @@
       "periods": "{{count}} upcoming charge period(s) across {{lines}} contract line(s) will be rebuilt to match the new schedule.",
       "from": "Rebuilt from {{date}} onward.",
       "billedPreserved": "Charges that were already invoiced are preserved and will not change.",
-      "confirmHint": "Choose \"Confirm & save\" to apply."
+      "confirmHint": "Choose \"Confirm & save\" to apply.",
+      "perPeriodRates": "{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.",
+      "perPeriodExample": "For example, a {{amount}} line will bill {{amount}} every {{cycle}} period."
     }
   },
   "clientContractAssignment": {

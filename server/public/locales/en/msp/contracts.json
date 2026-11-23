@@ -658,7 +658,8 @@
       "endDate": "End date",
       "inheritsContract": "Contract start",
       "inheritsContractEnd": "Contract end",
-      "billedEditExplanation": "After a line has billed, invoice text and line dates remain editable. Start and end dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes."
+      "billedEditExplanation": "After a line has billed, invoice text and line dates remain editable. Start and end dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.",
+      "billingFrequency": "Billing frequency"
     },
     "customRate": "Custom",
     "description": {
@@ -803,7 +804,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Invoice subtitle"
-    }
+    },
+    "frequencyMismatch": "Authored {{frequency}} — bills every {{cycle}}"
   },
   "contractLineEdit": {
     "actions": {
@@ -2244,7 +2246,9 @@
       "templateName": "Use a descriptive name so teams can quickly identify the right template.",
       "internalNotes": "These notes stay with the template to provide context when teammates use it.",
       "billingFrequency": "Sets the default cadence when the template is applied. It can still be adjusted per client.",
-      "currency": "Rates entered in this wizard are in this currency. Prices for other currencies can be added on the template afterwards. Amounts are never converted."
+      "currency": "Rates entered in this wizard are in this currency. Prices for other currencies can be added on the template afterwards. Amounts are never converted.",
+      "billingFrequencyFollowsClient": "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+      "billingFrequencyContractCadence": "Applies when lines bill on the contract's own cadence."
     }
   },
   "templateFixed": {
@@ -2485,7 +2489,8 @@
       },
       "client": {
         "label": "Client billing schedule",
-        "summary": "Service periods and invoice windows stay aligned to the client billing calendar."
+        "summary": "Service periods and invoice windows stay aligned to the client billing calendar.",
+        "summaryWithCycle": "Service periods and invoice windows follow the client's billing schedule ({{cycle}}); the rate is charged once per {{cycle}} period."
       }
     },
     "billingTiming": {
@@ -3145,5 +3150,21 @@
   "arrearsFirstInvoiceHint": {
     "message": "First invoice: the {{invoiceDate}} invoice covers {{periodStart}} – {{periodEnd}} (billed in arrears). Choose In Advance to bill it on the invoice for the period starting {{advanceInvoiceDate}}.",
     "billInAdvance": "Bill in advance"
+  },
+  "clientCadenceFrequency": {
+    "followsClientSchedule": "Lines follow the client's billing schedule ({{cycle}}).",
+    "pointer": "To bill on a different frequency, choose \"Invoice on contract anniversary\" below.",
+    "unknownCycle": "the client's billing schedule",
+    "perClientPeriodWithCycle": "per client billing period ({{cycle}})",
+    "perClientPeriod": "per client billing period",
+    "billedPerClientPeriod": "Billed once per {{cycle}} client billing period.",
+    "confirmOnlyOption": "Confirm the rate per client period to clear this flag.",
+    "confirmPerClientPeriod": "Confirm the rate is per {{cycle}} client billing period"
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Bill {{rate}} {{frequency}} on the contract’s own schedule",
+    "contractCadence": "Bill {{frequency}} on the contract’s own schedule",
+    "clientPeriodWithRate": "Bill {{rate}} every {{cycle}} (client schedule)",
+    "clientPeriod": "Bill every {{cycle}} (client schedule)"
   }
 }

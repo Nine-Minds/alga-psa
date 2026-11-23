@@ -658,7 +658,8 @@
       "endDate": "Data di fine",
       "inheritsContract": "Inizio contratto",
       "inheritsContractEnd": "Fine contratto",
-      "billedEditExplanation": "Dopo la fatturazione di una riga, il testo della fattura e le date restano modificabili. Le date non possono escludere periodi di servizio già fatturati o rivendicati; tariffe e quantità si modificano in modo prospettico."
+      "billedEditExplanation": "Dopo la fatturazione di una riga, il testo della fattura e le date restano modificabili. Le date non possono escludere periodi di servizio già fatturati o rivendicati; tariffe e quantità si modificano in modo prospettico.",
+      "billingFrequency": "Frequenza di fatturazione"
     },
     "customRate": "Personalizzato",
     "description": {
@@ -803,7 +804,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Sottotitolo della fattura"
-    }
+    },
+    "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}"
   },
   "contractLineEdit": {
     "actions": {
@@ -2244,7 +2246,9 @@
       "templateName": "Utilizza un nome descrittivo in modo che i team possano identificare rapidamente il modello giusto.",
       "internalNotes": "Queste note rimangono con il modello per fornire contesto quando i membri del team lo utilizzano.",
       "billingFrequency": "Imposta la cadenza predefinita quando il modello viene applicato. Può comunque essere modificata per ciascun cliente.",
-      "currency": "Le tariffe inserite in questa procedura guidata sono in questa valuta. I prezzi in altre valute possono essere aggiunti al modello in seguito. Gli importi non vengono mai convertiti."
+      "currency": "Le tariffe inserite in questa procedura guidata sono in questa valuta. I prezzi in altre valute possono essere aggiunti al modello in seguito. Gli importi non vengono mai convertiti.",
+      "billingFrequencyFollowsClient": "Le righe fatturate sulla pianificazione di fatturazione del cliente seguono invece il ciclo di fatturazione di quel cliente; la loro tariffa viene addebitata una volta per periodo di fatturazione del cliente.",
+      "billingFrequencyContractCadence": "Si applica quando le righe vengono fatturate con la cadenza propria del contratto."
     }
   },
   "templateFixed": {
@@ -2485,7 +2489,8 @@
       },
       "client": {
         "label": "Pianificazione di fatturazione del cliente",
-        "summary": "I periodi di servizio e le finestre di fatturazione rimangono allineati al calendario di fatturazione del cliente."
+        "summary": "I periodi di servizio e le finestre di fatturazione rimangono allineati al calendario di fatturazione del cliente.",
+        "summaryWithCycle": "I periodi di servizio e le finestre di fatturazione seguono la pianificazione di fatturazione del cliente ({{cycle}}); la tariffa viene addebitata una volta per periodo {{cycle}}."
       }
     },
     "billingTiming": {
@@ -3145,5 +3150,21 @@
   "arrearsFirstInvoiceHint": {
     "message": "Prima fattura: la fattura del {{invoiceDate}} copre {{periodStart}} – {{periodEnd}} (fatturata a posticipo). Scelga Anticipata per fatturarla nella fattura del periodo che inizia il {{advanceInvoiceDate}}.",
     "billInAdvance": "Fattura in anticipo"
+  },
+  "clientCadenceFrequency": {
+    "followsClientSchedule": "Le righe seguono la pianificazione di fatturazione del cliente ({{cycle}}).",
+    "pointer": "Per fatturare con un'altra frequenza, selezionare di seguito «Fatturazione sull'anniversario del contratto».",
+    "unknownCycle": "la pianificazione di fatturazione del cliente",
+    "perClientPeriodWithCycle": "per periodo di fatturazione del cliente ({{cycle}})",
+    "perClientPeriod": "per periodo di fatturazione del cliente",
+    "billedPerClientPeriod": "Fatturato una volta per periodo di fatturazione del cliente ({{cycle}}).",
+    "confirmOnlyOption": "Confermare la tariffa per periodo del cliente per rimuovere questo contrassegno.",
+    "confirmPerClientPeriod": "Confermare che la tariffa è per periodo di fatturazione del cliente ({{cycle}})"
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Fatturare {{rate}} {{frequency}} sulla pianificazione propria del contratto",
+    "contractCadence": "Fatturare {{frequency}} sulla pianificazione propria del contratto",
+    "clientPeriodWithRate": "Fatturare {{rate}} per ogni periodo {{cycle}} (pianificazione del cliente)",
+    "clientPeriod": "Fatturare per ogni periodo {{cycle}} (pianificazione del cliente)"
   }
 }
