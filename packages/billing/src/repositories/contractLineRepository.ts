@@ -32,6 +32,7 @@ import {
   type TemplateAmountSlotKind,
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveClonedRate } from '../lib/billing/pricing/resolveFixedLineRate';
+import { resolveUsageMeasurementRevision } from '../lib/billing/usageMeasurementTransitions';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from '@alga-psa/shared/billingClients/fixedMemberRate';
 
 export type DetailedContractLine = IContractLineMapping & {
@@ -519,6 +520,13 @@ export async function fetchCurrencyCatalogRates(
 // A new copied column belongs in one of these writers, never in a third copy.
 // ---------------------------------------------------------------------------
 
+/** Verbatim numeric copy: pg numerics arrive as strings and must not be rounded. */
+const numericOrNull = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = typeof value === 'string' ? Number.parseFloat(value) : Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+};
+
 export interface ClonedContractLineRowSpec {
   contract_line_id: string;
   contract_id: string;
@@ -547,6 +555,8 @@ export interface ClonedContractLineRowSpec {
   billing_cycle_alignment: 'start' | 'end' | 'prorated';
   /** Live lines only (templates carry no location). */
   location_id?: string | null;
+  /** Live lines only: step 2 of invoice profile resolution (templates carry none). */
+  billing_profile_id?: string | null;
 }
 
 async function writeClonedContractLineRow(
@@ -555,11 +565,12 @@ async function writeClonedContractLineRow(
   spec: ClonedContractLineRowSpec,
   now: unknown,
 ): Promise<void> {
-  const { location_id, ...row } = spec;
+  const { location_id, billing_profile_id, ...row } = spec;
   await tenantScopedTable(trx, tenant, 'contract_lines').insert({
     tenant,
     ...row,
     ...(location_id === undefined ? {} : { location_id }),
+    ...(billing_profile_id === undefined ? {} : { billing_profile_id }),
     is_template: false,
     created_at: now,
     updated_at: now,
@@ -615,6 +626,14 @@ export interface ClonedServiceConfigurationSpec {
     enable_tiered_pricing: boolean;
     minimum_usage: number | null;
     base_rate: number | null;
+    /**
+     * How the configuration is measured in a service period: dated entries
+     * ('additive') or one replaceable count per period ('period_total'). Omitted
+     * (templates carry no mode) keeps the column default, 'additive'.
+     */
+    measurement_mode?: 'additive' | 'period_total' | null;
+    /** Tiered-pricing bands, re-keyed on write. Templates carry none. */
+    rate_tiers?: Array<{ min_quantity: number; max_quantity: number | null; rate: number }>;
   } | null;
 }
 
@@ -694,9 +713,26 @@ async function writeClonedServiceConfiguration(
       enable_tiered_pricing: spec.usage.enable_tiered_pricing,
       minimum_usage: spec.usage.minimum_usage ?? 0,
       base_rate: spec.usage.base_rate,
+      // Usage semantics are part of the configuration, not a label: a clone that
+      // dropped the mode would silently rebill a period-total service as additive.
+      measurement_mode: spec.usage.measurement_mode ?? 'additive',
       created_at: now,
       updated_at: now,
     });
+
+    for (const tier of spec.usage.rate_tiers ?? []) {
+      // tier_id is unique per tenant, so each clone gets its own band rows.
+      await tenantScopedTable(trx, tenant, 'contract_line_service_rate_tiers').insert({
+        tenant,
+        tier_id: uuidv4(),
+        config_id: spec.config_id,
+        min_quantity: tier.min_quantity,
+        max_quantity: tier.max_quantity,
+        rate: tier.rate,
+        created_at: now,
+        updated_at: now,
+      });
+    }
   }
 }
 
@@ -1248,7 +1284,8 @@ export interface CloneContractLineOptions {
   displayOrder?: number;
   /**
    * Boundary the copied unit-pricing state opens at (YYYY-MM-DD). Defaults to
-   * each source revision's own `effective_period_start`.
+   * each source revision's own `effective_period_start`. Also the date the copied
+   * usage measurement state is resolved at (see {@link resolveClonedUsageState}).
    */
   unitPricingEffectiveDate?: string | null;
 }
@@ -1263,10 +1300,15 @@ export interface CloneContractLineResult {
  * Clone one LIVE contract line onto another contract, verbatim and in the same
  * currency: the line row (name, descriptions, frequency, type, rate + provenance,
  * overtime / after-hours terms, billable-time rounding, timing, cadence owner,
- * proration, cycle alignment, display order, location), its services with their
- * quantities and rates, every service configuration with its typed Fixed / Hourly /
- * Usage rows, bucket pools and members, the Prepaid Block overlay, line service
- * defaults, and the unit-pricing state in force as the successor's opening state.
+ * proration, cycle alignment, display order, location, billing profile), its services
+ * with their quantities and rates, every service configuration with its typed Fixed /
+ * Hourly / Usage rows - usage measurement mode and tier bands included - bucket pools
+ * and members, the Prepaid Block overlay, line service defaults, and the unit-pricing
+ * state in force as the successor's opening state.
+ *
+ * Authored line windows (`contract_lines.start_date` / `end_date`) are deliberately NOT
+ * copied: they narrow a line inside its own term, so carrying the expiring term's dates
+ * would leave the successor line covering nothing.
  *
  * Contract-to-contract counterpart of {@link cloneTemplateLineToContract}; both feed
  * the same writers, so a newly copied column is added once. Used by the renewal draft
@@ -1334,6 +1376,7 @@ export async function cloneContractLineToContract(
       enableProration: sourceLine.enable_proration,
     }),
     location_id: sourceLine.location_id ?? null,
+    billing_profile_id: sourceLine.billing_profile_id ?? null,
   }, now);
 
   await cloneContractLinePools(trx, tenant, sourceContractLineId, newContractLineId);
@@ -1374,12 +1417,21 @@ export async function cloneContractLineToContract(
         .first(),
     ]);
 
+    const usageState = sourceUsage
+      ? await resolveClonedUsageState(trx, tenant, {
+          configId: configuration.config_id,
+          usageConfig: sourceUsage,
+          configCustomRate: numericOrNull(configuration.custom_rate),
+          openingDate: options.unitPricingEffectiveDate ?? null,
+        })
+      : null;
+
     await writeClonedServiceConfiguration(trx, tenant, {
       config_id: newConfigId,
       contract_line_id: newContractLineId,
       service_id: configuration.service_id,
       configuration_type: configurationType,
-      custom_rate: configuration.custom_rate ?? null,
+      custom_rate: usageState ? usageState.custom_rate : configuration.custom_rate ?? null,
       quantity: configuration.quantity ?? null,
       created_at: configuration.created_at ?? now,
       fixed: sourceFixed
@@ -1408,15 +1460,7 @@ export async function cloneContractLineToContract(
             after_hours_multiplier: sourceHourlyTerms?.after_hours_multiplier ?? null,
           }
         : null,
-      usage: sourceUsage
-        ? {
-            unit_of_measure: sourceUsage.unit_of_measure ?? null,
-            unit_code: sourceUsage.unit_code ?? null,
-            enable_tiered_pricing: sourceUsage.enable_tiered_pricing ?? false,
-            minimum_usage: sourceUsage.minimum_usage ?? 0,
-            base_rate: sourceUsage.base_rate ?? null,
-          }
-        : null,
+      usage: usageState ? usageState.usage : null,
     }, now);
   }
 
@@ -1445,6 +1489,70 @@ export async function cloneContractLineToContract(
   });
 
   return { contract_line_id: newContractLineId, config_id_map: configIdMap };
+}
+
+/**
+ * The usage state the source configuration bills under becomes the clone's OPENING
+ * state, the same rule {@link copyUnitPricingStateToClonedLine} follows for seats.
+ *
+ * Measurement mode and its pricing do not always live on the usage config row: a
+ * prospective transition is stored as a dated `usage_measurement_revisions` row that
+ * the engine applies over the config row (billingEngine, `resolveUsageMeasurementRevision`).
+ * The clone carries no revision history, so the state in force at its opening date -
+ * mode, unit of measure, minimum, base rate, configuration rate and tier bands - is
+ * baked onto the cloned rows. Without an opening date the config row is copied verbatim,
+ * mode included: a clone must never turn a period-total service back into additive.
+ */
+async function resolveClonedUsageState(
+  trx: TenantScopedKnex,
+  tenant: string,
+  params: {
+    configId: string;
+    usageConfig: any;
+    configCustomRate: number | null;
+    openingDate: string | null;
+  },
+): Promise<{ usage: NonNullable<ClonedServiceConfigurationSpec['usage']>; custom_rate: number | null }> {
+  const { usageConfig } = params;
+  const tiers = await tenantScopedTable(trx, tenant, 'contract_line_service_rate_tiers')
+    .where('config_id', params.configId)
+    .orderBy('min_quantity', 'asc')
+    .select('min_quantity', 'max_quantity', 'rate');
+
+  const revision = params.openingDate
+    ? await resolveUsageMeasurementRevision(trx as Knex, tenant, params.configId, params.openingDate)
+    : null;
+  const typeConfig = (revision?.pricing?.typeConfig ?? {}) as Record<string, unknown>;
+  const baseConfig = (revision?.pricing?.baseConfig ?? {}) as Record<string, unknown>;
+  // An omitted snapshot field inherits the config row; an explicit null/zero/false is a value.
+  const snapshot = (key: string, source: Record<string, unknown>, fallback: unknown): unknown =>
+    source[key] === undefined ? fallback : source[key];
+
+  const unitOfMeasure = (snapshot('unit_of_measure', typeConfig, usageConfig.unit_of_measure ?? null) ?? null) as
+    | string
+    | null;
+  const openingTiers = (revision?.pricing?.rateTiers ?? tiers) as Array<Record<string, unknown>>;
+
+  return {
+    custom_rate:
+      baseConfig.custom_rate === undefined ? params.configCustomRate : numericOrNull(baseConfig.custom_rate),
+    usage: {
+      unit_of_measure: unitOfMeasure,
+      // A snapshot that renamed the unit re-derives its code from the label.
+      unit_code: unitOfMeasure === (usageConfig.unit_of_measure ?? null) ? usageConfig.unit_code ?? null : null,
+      enable_tiered_pricing: Boolean(
+        snapshot('enable_tiered_pricing', typeConfig, usageConfig.enable_tiered_pricing ?? false),
+      ),
+      minimum_usage: numericOrNull(snapshot('minimum_usage', typeConfig, usageConfig.minimum_usage ?? 0)) ?? 0,
+      base_rate: numericOrNull(snapshot('base_rate', typeConfig, usageConfig.base_rate ?? null)),
+      measurement_mode: revision?.measurement_mode ?? usageConfig.measurement_mode ?? 'additive',
+      rate_tiers: openingTiers.map((tier) => ({
+        min_quantity: Number(tier.min_quantity ?? 0),
+        max_quantity: numericOrNull(tier.max_quantity),
+        rate: Number(tier.rate ?? 0),
+      })),
+    },
+  };
 }
 
 /**

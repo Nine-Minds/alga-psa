@@ -42,15 +42,18 @@ interface World {
   profileId: string;
   serviceId: string;
   otherServiceId: string;
+  usageServiceId: string;
   contractId: string;
   clientContractId: string;
   fixedLineId: string;
   blockLineId: string;
+  usageLineId: string;
   fixedConfigId: string;
+  usageConfigId: string;
   scheduleId: string;
 }
 
-async function setup(opts: { withSchedule?: boolean } = {}): Promise<World> {
+async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean } = {}): Promise<World> {
   db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
   tenant = uuidv4();
   userId = uuidv4();
@@ -59,12 +62,15 @@ async function setup(opts: { withSchedule?: boolean } = {}): Promise<World> {
   const typeId = uuidv4();
   const serviceId = uuidv4();
   const otherServiceId = uuidv4();
+  const usageServiceId = uuidv4();
   const contractId = uuidv4();
   const clientContractId = uuidv4();
   const fixedLineId = uuidv4();
   const blockLineId = uuidv4();
+  const usageLineId = uuidv4();
   const fixedConfigId = uuidv4();
   const blockConfigId = uuidv4();
+  const usageConfigId = uuidv4();
   const bucketId = uuidv4();
   const scheduleId = uuidv4();
   const locationId = uuidv4();
@@ -88,6 +94,11 @@ async function setup(opts: { withSchedule?: boolean } = {}): Promise<World> {
       category_id: null, tax_rate_id: null, item_kind: 'service', is_active: true, is_license: false,
     });
   }
+  await db('service_catalog').insert({
+    service_id: usageServiceId, tenant, service_name: 'Backup Storage', custom_service_type_id: typeId,
+    billing_method: 'per_unit', default_rate: 500, unit_of_measure: 'GB',
+    category_id: null, tax_rate_id: null, item_kind: 'service', is_active: true, is_license: false,
+  });
 
   await db('contracts').insert({
     tenant, contract_id: contractId, contract_name: 'Gold Support', contract_description: 'The expiring term',
@@ -164,6 +175,52 @@ async function setup(opts: { withSchedule?: boolean } = {}): Promise<World> {
     trigger_on_expiry: true, trigger_on_renewal: true, sold_as_service_id: otherServiceId,
   });
 
+  // A Usage line that reports ONE count per period, prices in tiers, and carries a
+  // line-level billing profile: the semantics a clone must not quietly rewrite.
+  await db('contract_lines').insert({
+    tenant, contract_line_id: usageLineId, contract_id: contractId, contract_line_name: 'Backup Storage',
+    billing_frequency: 'monthly', contract_line_type: 'Usage', display_order: 3,
+    custom_rate: null, rate_provenance: 'inherited', billing_profile_id: profileId,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+  await db('contract_line_services').insert({ tenant, contract_line_id: usageLineId, service_id: usageServiceId, quantity: 1, custom_rate: 600 });
+  await db('contract_line_service_configuration').insert({
+    tenant, config_id: usageConfigId, contract_line_id: usageLineId, service_id: usageServiceId,
+    configuration_type: 'Usage', custom_rate: 600, quantity: 1,
+  });
+  await db('contract_line_service_usage_config').insert({
+    tenant, config_id: usageConfigId, unit_of_measure: 'GB', unit_code: 'E34',
+    enable_tiered_pricing: true, minimum_usage: 50, base_rate: 600, measurement_mode: 'period_total',
+  });
+  await db('contract_line_service_rate_tiers').insert([
+    { tenant, tier_id: uuidv4(), config_id: usageConfigId, min_quantity: 0, max_quantity: 100, rate: 600 },
+    { tenant, tier_id: uuidv4(), config_id: usageConfigId, min_quantity: 101, max_quantity: null, rate: 450 },
+  ]);
+
+  if (opts.usageModeRevision) {
+    // The mode (and its pricing) can live on a dated revision instead of the config
+    // row: the state in force on the successor's first day is what must carry over.
+    await db('usage_measurement_revisions').insert([
+      {
+        tenant, config_id: usageConfigId, effective_period_start: '2026-03-01', measurement_mode: 'additive',
+        pricing: JSON.stringify({ baseConfig: { custom_rate: 600 }, typeConfig: { minimum_usage: 50, base_rate: 600 } }),
+      },
+      {
+        tenant, config_id: usageConfigId, effective_period_start: '2026-10-01', measurement_mode: 'period_total',
+        pricing: JSON.stringify({
+          baseConfig: { custom_rate: 725 },
+          typeConfig: { unit_of_measure: 'TB', minimum_usage: 2, enable_tiered_pricing: false, base_rate: 725 },
+          rateTiers: [],
+        }),
+      },
+      // Prospective: effective after the successor opens, so it is the source's own future.
+      {
+        tenant, config_id: usageConfigId, effective_period_start: '2027-06-01', measurement_mode: 'additive',
+        pricing: JSON.stringify({ baseConfig: { custom_rate: 900 }, typeConfig: { base_rate: 900 } }),
+      },
+    ]);
+  }
+
   if (opts.withSchedule) {
     // A step price that is in force on the successor's first day: the draft bakes it in and the
     // schedule itself stays with the old term.
@@ -174,8 +231,8 @@ async function setup(opts: { withSchedule?: boolean } = {}): Promise<World> {
   }
 
   return {
-    clientId, profileId, serviceId, otherServiceId, contractId, clientContractId,
-    fixedLineId, blockLineId, fixedConfigId, scheduleId,
+    clientId, profileId, serviceId, otherServiceId, usageServiceId, contractId, clientContractId,
+    fixedLineId, blockLineId, usageLineId, fixedConfigId, usageConfigId, scheduleId,
   };
 }
 
@@ -184,6 +241,7 @@ afterEach(async () => {
   for (const table of [
     'contract_pricing_schedules', 'contract_line_unit_pricing_revisions', 'contract_line_service_defaults',
     'contract_line_bucket_services', 'contract_line_buckets', 'contract_line_prepaid_blocks',
+    'usage_measurement_revisions', 'contract_line_service_rate_tiers',
     'contract_line_service_usage_config', 'contract_line_service_hourly_config', 'contract_line_service_hourly_configs',
     'contract_line_service_fixed_config', 'contract_line_service_configuration', 'contract_line_services',
     'contract_lines',
@@ -284,6 +342,7 @@ describe.runIf(enabled)('renewal draft content', () => {
       billing_cycle_alignment: row.billing_cycle_alignment,
       display_order: row.display_order,
       location_id: row.location_id,
+      billing_profile_id: row.billing_profile_id,
     });
     expect(draftLines.map(comparableLine)).toEqual(sourceLines.map(comparableLine));
 
@@ -343,6 +402,71 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(Number(revisions[0].unit_rate_cents)).toBe(21000);
     expect(dateOnly(revisions[0].effective_period_start)).toBe('2027-01-01');
     expect(revisions[0].config_id).toBe(draftConfig.config_id);
+  });
+
+  it('keeps usage measurement semantics and tier bands on the successor', async () => {
+    const w = await setup();
+    const result = await createDraft(w.clientContractId);
+
+    const draftUsageLine = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Backup Storage' }).first();
+    // Step 2 of invoice profile resolution is a line property, not only a contract one.
+    expect(draftUsageLine.billing_profile_id).toBe(w.profileId);
+
+    const draftUsageConfig = await db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id }).first();
+    expect(Number(draftUsageConfig.custom_rate)).toBe(600);
+
+    const draftUsage = await db('contract_line_service_usage_config')
+      .where({ tenant, config_id: draftUsageConfig.config_id }).first();
+    const sourceUsage = await db('contract_line_service_usage_config')
+      .where({ tenant, config_id: w.usageConfigId }).first();
+    // One reported count per period stays one reported count per period.
+    expect(draftUsage.measurement_mode).toBe('period_total');
+    expect(draftUsage).toMatchObject({
+      unit_of_measure: sourceUsage.unit_of_measure,
+      unit_code: sourceUsage.unit_code,
+      enable_tiered_pricing: true,
+      minimum_usage: 50,
+    });
+    expect(Number(draftUsage.base_rate)).toBe(Number(sourceUsage.base_rate));
+
+    const comparableTier = (row: any) => ({
+      min_quantity: row.min_quantity,
+      max_quantity: row.max_quantity,
+      rate: Number(row.rate),
+    });
+    const draftTiers = await db('contract_line_service_rate_tiers')
+      .where({ tenant, config_id: draftUsageConfig.config_id }).orderBy('min_quantity');
+    const sourceTiers = await db('contract_line_service_rate_tiers')
+      .where({ tenant, config_id: w.usageConfigId }).orderBy('min_quantity');
+    expect(draftTiers.map(comparableTier)).toEqual(sourceTiers.map(comparableTier));
+    // Fresh tier ids; the source bands are untouched.
+    expect(draftTiers.map((t: any) => t.tier_id)).not.toEqual(sourceTiers.map((t: any) => t.tier_id));
+  });
+
+  it('opens the successor under the usage state in force on its first day, not a stale config row', async () => {
+    const w = await setup({ usageModeRevision: true });
+    const result = await createDraft(w.clientContractId);
+
+    const draftUsageLine = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Backup Storage' }).first();
+    const draftUsageConfig = await db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: draftUsageLine.contract_line_id }).first();
+    const draftUsage = await db('contract_line_service_usage_config')
+      .where({ tenant, config_id: draftUsageConfig.config_id }).first();
+
+    // The 2026-10-01 revision governs 2027-01-01; the 2027-06-01 one is the source's own future.
+    expect(draftUsage.measurement_mode).toBe('period_total');
+    expect(draftUsage).toMatchObject({ unit_of_measure: 'TB', minimum_usage: 2, enable_tiered_pricing: false });
+    expect(Number(draftUsage.base_rate)).toBe(725);
+    expect(Number(draftUsageConfig.custom_rate)).toBe(725);
+    // That revision cleared the bands, so the successor opens with none.
+    expect(await db('contract_line_service_rate_tiers').where({ tenant, config_id: draftUsageConfig.config_id })).toHaveLength(0);
+
+    // The clone carries no revision history of its own, and the source keeps all of its.
+    expect(await db('usage_measurement_revisions').where({ tenant, config_id: draftUsageConfig.config_id })).toHaveLength(0);
+    expect(await db('usage_measurement_revisions').where({ tenant, config_id: w.usageConfigId })).toHaveLength(3);
   });
 
   it('bakes in the pricing-schedule step in force at the draft start and leaves the source schedules alone', async () => {
