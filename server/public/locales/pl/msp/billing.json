@@ -807,5 +807,11 @@
       "alreadyInvoiced": "Ta pozycja została już zafakturowana.",
       "contractLineNotFound": "Ta linia umowy już nie istnieje."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "title": "Pozycje umowy rozliczane z inną częstotliwością niż zapisana",
+    "description": "{{count}} pozycj(i) umowy jest fakturowanych według harmonogramu rozliczeń klienta, ale wskazuje inną częstotliwość rozliczeń. Każda nalicza pełną stawkę raz na okres rozliczeniowy klienta. Otwórz pozycję umowy i rozlicz ją według własnego harmonogramu umowy albo potwierdź stawkę za okres klienta.",
+    "row": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozlicza w każdym okresie {{cycle}}",
+    "more": "oraz {{count}} więcej"
   }
 }

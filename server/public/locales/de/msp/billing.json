@@ -807,5 +807,11 @@
       "alreadyInvoiced": "Dieser Posten wurde bereits in Rechnung gestellt.",
       "contractLineNotFound": "Diese Vertragslinie existiert nicht mehr."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "title": "Vertragspositionen, die mit einer anderen als der erfassten Frequenz abrechnen",
+    "description": "{{count}} Vertragsposition(en) werden nach dem Kundenabrechnungsplan fakturiert, nennen aber eine andere Abrechnungsfrequenz. Jede berechnet ihren vollen Tarif einmal pro Kundenabrechnungszeitraum. Öffnen Sie die Vertragsposition und rechnen Sie sie entweder nach dem eigenen Vertragsplan ab oder bestätigen Sie den Tarif pro Kundenzeitraum.",
+    "row": "{{client}} – {{contract}} / {{line}}: erfasst als {{frequency}}, rechnet pro {{cycle}} Zeitraum ab",
+    "more": "und {{count}} weitere"
   }
 }

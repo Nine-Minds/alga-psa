@@ -807,5 +807,11 @@
       "alreadyInvoiced": "That item has already been invoiced.",
       "contractLineNotFound": "That contract line no longer exists."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "title": "Contract lines billing on a different frequency than authored",
+    "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
+    "row": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills every {{cycle}}",
+    "more": "and {{count}} more"
   }
 }

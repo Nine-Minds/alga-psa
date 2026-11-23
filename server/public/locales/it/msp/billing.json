@@ -807,5 +807,11 @@
       "alreadyInvoiced": "Questo elemento è già stato fatturato.",
       "contractLineNotFound": "Questa linea contrattuale non esiste più."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "title": "Righe di contratto fatturate con una frequenza diversa da quella impostata",
+    "description": "{{count}} riga/e di contratto vengono fatturate sulla pianificazione di fatturazione del cliente ma indicano un'altra frequenza di fatturazione. Ciascuna addebita la tariffa completa una volta per periodo di fatturazione del cliente. Aprire la riga di contratto e fatturarla sulla pianificazione propria del contratto oppure confermare la tariffa per periodo del cliente.",
+    "row": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fattura per ogni periodo {{cycle}}",
+    "more": "e altre {{count}}"
   }
 }

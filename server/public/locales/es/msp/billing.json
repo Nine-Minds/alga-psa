@@ -807,5 +807,11 @@
       "alreadyInvoiced": "Ese elemento ya se facturó.",
       "contractLineNotFound": "Esa línea de contrato ya no existe."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "title": "Líneas de contrato que facturan con una frecuencia distinta de la definida",
+    "description": "{{count}} línea(s) de contrato se facturan según el calendario de facturación del cliente, pero indican otra frecuencia de facturación. Cada una cobra su tarifa completa una vez por período de facturación del cliente. Abra la línea de contrato y factúrela según el calendario propio del contrato o confirme la tarifa por período del cliente.",
+    "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, factura en cada período {{cycle}}",
+    "more": "y {{count}} más"
   }
 }

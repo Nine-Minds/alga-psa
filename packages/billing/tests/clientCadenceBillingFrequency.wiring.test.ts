@@ -100,6 +100,14 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain('billedMonthlyCents');
     expect(source).not.toMatch(/\.update\(/);
   });
+
+  it('the billing dashboard is the entry point to that list', () => {
+    const overview = read('../src/components/billing-dashboard/Overview.tsx');
+    expect(overview).toContain('<ContractCadenceFrequencyAuditPanel />');
+    const panel = read('../src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel.tsx');
+    expect(panel).toContain('listContractCadenceFrequencyMismatches');
+    expect(panel).toContain("t('cadenceFrequencyAudit.description'");
+  });
 });
 
 describe('client-cadence frequency: the authoring screens', () => {

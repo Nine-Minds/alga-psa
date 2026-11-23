@@ -807,5 +807,11 @@
       "alreadyInvoiced": "Den posten har redan fakturerats.",
       "contractLineNotFound": "Den avtalsraden finns inte längre."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "title": "Avtalsrader som faktureras med ett annat intervall än det angivna",
+    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per kundens faktureringsperiod. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per kundperiod.",
+    "row": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, faktureras varje {{cycle}} period",
+    "more": "och {{count}} till"
   }
 }
