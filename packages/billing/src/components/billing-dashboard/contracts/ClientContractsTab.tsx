@@ -85,6 +85,10 @@ const getAvailableActionsForStatus = (
   return ['assign_owner'];
 };
 
+/** The same live-draft signal the server computes: a linked draft still in draft status. */
+const rowHasLiveDraft = (row: Pick<RenewalQueueRow, 'created_draft_contract_id' | 'created_draft_contract_name'>): boolean =>
+  Boolean(row.created_draft_contract_id && row.created_draft_contract_name);
+
 const toWidgetRenewalRows = (rows: RenewalQueueRow[]): RenewalQueueRow[] =>
   rows.filter((row) => row.contract_type === 'fixed-term' || row.contract_type === 'evergreen');
 
@@ -576,7 +580,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
           ? {
               ...candidate,
               status: 'renewing',
-              available_actions: getAvailableActionsForStatus('renewing'),
+              available_actions: getAvailableActionsForStatus('renewing', { hasLiveDraft: rowHasLiveDraft(candidate) }),
             }
           : candidate
       )
@@ -611,7 +615,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
           ? {
               ...candidate,
               status: 'non_renewing',
-              available_actions: getAvailableActionsForStatus('non_renewing'),
+              available_actions: getAvailableActionsForStatus('non_renewing', { hasLiveDraft: rowHasLiveDraft(candidate) }),
             }
           : candidate
       )

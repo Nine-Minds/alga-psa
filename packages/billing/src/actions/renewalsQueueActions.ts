@@ -13,6 +13,7 @@ import {
   normalizeClientContract,
 } from '@alga-psa/shared/billingClients/clientContracts';
 import { selectActivePricingSchedule } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
+import { getTenantLocalToday } from '@alga-psa/shared/billingClients/tenantLocalDate';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { cloneContractLineToContract } from '../repositories/contractLineRepository';
 import { completeRenewalActivation } from '../services/renewalActivationService';
@@ -381,7 +382,9 @@ export const listRenewalQueueRows = withAuth(async (
   query = db.tenantJoin(query, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
 
   const rows = await query;
-  const today = getTodayDateOnly();
+  // The same business date the extension pass runs on, so a term's last day is still a
+  // queue row (and not yet lapsed) for tenants west of UTC.
+  const today = await getTenantLocalToday(knex, tenant);
 
   const visibleRows = rows
     .map((row) => normalizeClientContract(row))
