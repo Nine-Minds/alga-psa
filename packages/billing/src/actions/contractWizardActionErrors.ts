@@ -2,6 +2,7 @@ import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billin
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 
 export type ContractWizardActionError = ActionMessageError | ActionPermissionError;
 
@@ -88,7 +89,7 @@ export function contractWizardActionErrorFrom(error: unknown): ContractWizardAct
   }
 
   if (isClientCadenceFrequencyNotAllowedError(error)) {
-    return actionError(error.message, 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed');
+    return clientCadenceFrequencyActionError(error);
   }
 
   if (!(error instanceof Error)) return null;

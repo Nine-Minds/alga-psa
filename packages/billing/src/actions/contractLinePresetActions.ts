@@ -48,6 +48,7 @@ import {
 } from '../lib/fixedServiceBasis';
 import { upsertBucketOverlayInTransaction } from './bucketOverlayActions';
 import { validateContractLineWindow, normalizeContractLineDate } from '../lib/billing/contractLineWindow';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import {
     actionError,
     permissionError,
@@ -84,7 +85,7 @@ function contractLinePresetActionErrorFrom(error: unknown): ContractLinePresetAc
     }
 
     if (isClientCadenceFrequencyNotAllowedError(error)) {
-        return actionError(error.message, 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed');
+        return clientCadenceFrequencyActionError(error);
     }
 
     if (error instanceof ContractLinePresetDomainError) {

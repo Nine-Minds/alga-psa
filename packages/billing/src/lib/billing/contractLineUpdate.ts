@@ -16,6 +16,7 @@ import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import ContractLine from '../../models/contractLine';
 import { validateContractLineWindow, normalizeContractLineDate } from './contractLineWindow';
+import { clientCadenceFrequencyActionError } from './clientCadenceFrequencyActionError';
 
 export async function getProtectedContractLinePeriods(trx: Knex | Knex.Transaction, tenant: string, contractLineId: string, lockRows = false) {
     const db = tenantDb(trx, tenant);
@@ -330,7 +331,7 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
             return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
         }
         if (isClientCadenceFrequencyNotAllowedError(error)) {
-            return actionError(error.message, 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed');
+            return clientCadenceFrequencyActionError(error);
         }
         if (error.message.startsWith('Cannot update fixed')) {
             return actionError(error.message);

@@ -823,6 +823,8 @@
       "missingField": "Un champ obligatoire de la ligne de contrat est manquant.",
       "missingFieldNamed": "Un champ obligatoire de la ligne de contrat est manquant : {{field}}.",
       "advanceTimingNotAllowed": "La facturation à l’avance n’est disponible que pour les lignes de contrat fixes. Les lignes horaires et d’utilisation sont toujours facturées à terme échu, une fois le travail effectué.",
+      "clientCadenceFrequencyNotAllowed": "Cette ligne est facturée selon le calendrier de facturation du client ({{cycle}}) : son tarif est donc prélevé une fois par période {{cycle}} et une fréquence {{frequency}} serait ignorée. Tarifez la ligne par période {{cycle}} ou basculez-la sur le calendrier propre au contrat pour facturer {{frequency}}.",
+      "clientCadenceFrequencyUnsupported": "Une fréquence {{frequency}} ne peut pas être facturée ici : le calendrier de facturation du client est {{cycle}} et le calendrier propre au contrat ne prend en charge que les fréquences de facturation mensuelle, trimestrielle, semestrielle et annuelle. Tarifez la ligne par période {{cycle}} ou modifiez le calendrier de facturation du client.",
       "versionConflict": "Cette ligne de contrat a été modifiée par quelqu'un d'autre depuis le début de votre modification. Rechargez-la et appliquez à nouveau votre modification."
     },
     "templateLine": {

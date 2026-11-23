@@ -823,6 +823,8 @@
       "missingField": "Er ontbreekt een verplicht veld van de contractregel.",
       "missingFieldNamed": "Er ontbreekt een verplicht veld van de contractregel: {{field}}.",
       "advanceTimingNotAllowed": "Vooraf factureren is alleen beschikbaar voor vaste contractregels. Uren- en verbruiksregels worden altijd achteraf gefactureerd, nadat het werk is uitgevoerd.",
+      "clientCadenceFrequencyNotAllowed": "Deze regel wordt gefactureerd volgens het factuurschema van de klant ({{cycle}}). Het tarief wordt daarom één keer per {{cycle}}-periode berekend en een frequentie van {{frequency}} zou worden genegeerd. Bepaal het tarief van de regel per {{cycle}}-periode of zet de regel over naar het eigen schema van het contract om {{frequency}} te factureren.",
+      "clientCadenceFrequencyUnsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: het factuurschema van de klant is {{cycle}} en het eigen schema van het contract ondersteunt alleen de factuurfrequenties maandelijks, per kwartaal, halfjaarlijks en jaarlijks. Bepaal het tarief van de regel per {{cycle}}-periode of wijzig het factuurschema van de klant.",
       "versionConflict": "Deze contractregel is door iemand anders gewijzigd sinds u begon met bewerken. Laad de regel opnieuw en pas uw wijziging opnieuw toe."
     },
     "templateLine": {
