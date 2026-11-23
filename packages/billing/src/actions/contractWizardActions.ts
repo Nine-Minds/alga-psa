@@ -1498,6 +1498,24 @@ export const createClientContractFromWizard = withAuth(async (
         .delete();
     };
 
+    // Under client cadence the engine derives every service period from the
+    // client's billing cycle and never reads a frequency, so the client's cycle
+    // is what the lines and the header below are recorded with.
+    const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')
+      .where({ client_id: submission.client_id })
+      .first('billing_cycle')) as { billing_cycle?: string | null } | undefined)?.billing_cycle ?? null;
+    // The contract's own stored frequency IS the client's cycle when the
+    // contract follows the client schedule — the wizard states that instead of
+    // offering a choice, and a template's default frequency (copied onto the
+    // header when the template is picked) must not land as a value no screen
+    // offers and the engine ignores. Same rule the Overview card saves with.
+    const followsClientSchedule =
+      (submission.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER) === 'client';
+    const headerBillingFrequency =
+      followsClientSchedule && clientBillingCycle
+        ? clientBillingCycle
+        : submission.billing_frequency ?? 'monthly';
+
     if (existingContractId) {
       const existing = await tenantDb(trx, tenant).table('contracts')
         .where({ contract_id: existingContractId })
@@ -1543,7 +1561,7 @@ export const createClientContractFromWizard = withAuth(async (
           contract_name: submission.contract_name,
           contract_description: submission.description ?? null,
           owner_client_id: submission.client_id,
-          billing_frequency: submission.billing_frequency ?? 'monthly',
+          billing_frequency: headerBillingFrequency,
           currency_code: resolvedCurrencyCode,
           is_active: !isDraft,
           status: isDraft ? 'draft' : 'active',
@@ -1556,7 +1574,7 @@ export const createClientContractFromWizard = withAuth(async (
         contract_name: submission.contract_name,
         contract_description: submission.description ?? null,
         owner_client_id: submission.client_id,
-        billing_frequency: submission.billing_frequency ?? 'monthly',
+        billing_frequency: headerBillingFrequency,
         currency_code: resolvedCurrencyCode,
         is_active: !isDraft,
         status: isDraft ? 'draft' : 'active',
@@ -1852,12 +1870,11 @@ export const createClientContractFromWizard = withAuth(async (
     const usageGroups = groupBySourceLine(filteredUsageServices);
     let nextDisplayOrder = 0;
   const planServiceConfigService = new ContractLineServiceConfigurationService(trx, tenant);
-  // Under client cadence the engine bills one client period at a time and never
-  // reads the line's frequency, so the client's cycle is what gets persisted and
-  // an explicitly divergent frequency is refused by the shared policy.
-  const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')
-    .where({ client_id: submission.client_id })
-    .first('billing_cycle')) as { billing_cycle?: string | null } | undefined)?.billing_cycle ?? null;
+  // In template mode the template's lines are cloned with their own frequencies
+  // and their own per-line answers, so the contract-wide value authors nothing
+  // and must not be read as a requested frequency: a template whose default is
+  // quarterly is applied to the header the moment it is picked.
+  const contractWideBillingFrequency = templateId ? undefined : submission.billing_frequency;
   // Products allow advance: the products line's own timing, else the contract-wide value.
   const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
     lineType: 'Product',
@@ -1866,7 +1883,7 @@ export const createClientContractFromWizard = withAuth(async (
     billingTiming: submission.product_billing_timing,
     contractWideBillingTiming: submission.billing_timing,
     enableProration: submission.enable_proration,
-    contractWideBillingFrequency: submission.billing_frequency,
+    contractWideBillingFrequency,
     clientBillingCycle,
   });
   // Hourly and Usage lines bill in arrears whatever the contract-wide value is.
@@ -1877,7 +1894,7 @@ export const createClientContractFromWizard = withAuth(async (
     contractWideBillingTiming: submission.billing_timing,
     enableProration: submission.enable_proration,
     billingFrequency: submission.hourly_billing_frequency,
-    contractWideBillingFrequency: submission.billing_frequency,
+    contractWideBillingFrequency,
     clientBillingCycle,
   });
   const usageLinePolicy = resolveRecurringAuthoringPolicy({
@@ -1887,7 +1904,7 @@ export const createClientContractFromWizard = withAuth(async (
     contractWideBillingTiming: submission.billing_timing,
     enableProration: submission.enable_proration,
     billingFrequency: submission.usage_billing_frequency,
-    contractWideBillingFrequency: submission.billing_frequency,
+    contractWideBillingFrequency,
     clientBillingCycle,
   });
 
@@ -1990,7 +2007,7 @@ export const createClientContractFromWizard = withAuth(async (
         contractWideBillingTiming: submission.billing_timing,
         enableProration: fixedLine.enable_proration,
         billingFrequency: fixedLine.billing_frequency,
-        contractWideBillingFrequency: submission.billing_frequency,
+        contractWideBillingFrequency,
         clientBillingCycle,
       });
       const createdFixedLine = await ContractLine.create(trx, {
@@ -3106,8 +3123,13 @@ export const getDraftContractForResume = withAuth(async (
       const lineIds = detailedLines.map((line) => line.contract_line_id);
       const liveLineRows = (await tenantDb(knex, tenant).table('contract_lines')
         .whereIn('contract_line_id', lineIds)
-        .select('contract_line_id', 'overtime_rate')) as Array<{ contract_line_id: string; overtime_rate: unknown }>;
+        .select('contract_line_id', 'overtime_rate', 'cadence_owner')) as Array<{
+        contract_line_id: string;
+        overtime_rate: unknown;
+        cadence_owner: string | null;
+      }>;
       const overtimeByLineId = new Map(liveLineRows.map((row) => [row.contract_line_id, row.overtime_rate]));
+      const cadenceOwnerByLineId = new Map(liveLineRows.map((row) => [row.contract_line_id, row.cadence_owner]));
 
       const hourlyConfigIds = detailedLines.flatMap((line) =>
         (servicesByLineId.get(line.contract_line_id) ?? [])
@@ -3154,6 +3176,12 @@ export const getDraftContractForResume = withAuth(async (
           line_name: line.contract_line_name,
           billing_frequency: line.billing_frequency,
           overtime_rate: centsOrNull(overtimeByLineId.get(line.contract_line_id)),
+          // Which cadence this line was created with answers the question the
+          // step asks when the template's frequency is not the client's cycle.
+          // Without it a resumed draft would be refused on re-save, or would
+          // quietly lose a line that bills on the contract's own schedule.
+          divergent_frequency_resolution:
+            cadenceOwnerByLineId.get(line.contract_line_id) === 'contract' ? 'contract-cadence' : 'client-period',
         };
 
         const lineLivePools = livePools.filter((pool) => pool.contract_line_id === line.contract_line_id).sort(poolOrder);

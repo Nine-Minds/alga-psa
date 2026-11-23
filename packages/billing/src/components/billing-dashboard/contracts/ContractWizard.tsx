@@ -674,12 +674,21 @@ export function ContractWizard({
         }
         if (applyTemplateDefaultsFor.current === templateId) {
           applyTemplateDefaultsFor.current = null;
-          setWizardData((prev) => ({
-            ...prev,
-            contract_name: view.contract_name ?? prev.contract_name,
-            description: view.description ?? prev.description,
-            billing_frequency: view.billing_frequency ?? prev.billing_frequency,
-          }));
+          setWizardData((prev) => {
+            // A contract on the client's schedule has no frequency of its own —
+            // it bills per client period — so the template's default never
+            // overwrites the cycle the basics step states.
+            const followsClientSchedule =
+              (prev.cadence_owner ?? "client") === "client" && Boolean(prev.client_billing_cycle);
+            return {
+              ...prev,
+              contract_name: view.contract_name ?? prev.contract_name,
+              description: view.description ?? prev.description,
+              billing_frequency: followsClientSchedule
+                ? (prev.client_billing_cycle as string)
+                : view.billing_frequency ?? prev.billing_frequency,
+            };
+          });
         }
       })
       .catch((error) => {
@@ -767,7 +776,15 @@ export function ContractWizard({
         usage_billing_frequency: wizardData.usage_billing_frequency,
         minimum_billable_time: wizardData.minimum_billable_time,
         round_up_to_nearest: wizardData.round_up_to_nearest,
-        billing_frequency: wizardData.billing_frequency,
+        // A contract that follows the client's schedule bills once per CLIENT
+        // period, so that cycle is what it is created with. The basics step says
+        // so instead of offering a frequency, but a template's default lands on
+        // the header asynchronously when it is picked, so the value is pinned
+        // here too rather than being left to effect ordering.
+        billing_frequency:
+          (wizardData.cadence_owner ?? "client") === "client" && wizardData.client_billing_cycle
+            ? wizardData.client_billing_cycle
+            : wizardData.billing_frequency,
         currency_code: wizardData.currency_code,
         template_id: wizardData.template_id,
         template_lines: wizardData.template_id

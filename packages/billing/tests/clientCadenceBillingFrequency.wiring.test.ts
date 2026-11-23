@@ -18,6 +18,30 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain('billing_frequency: recurringAuthoringPolicy.billingFrequency ?? \'monthly\'');
     expect(source).toContain('billing_frequency: arrearsOnlyLinePolicy.billingFrequency ?? \'monthly\'');
     expect(source).toContain('billing_frequency: usageLinePolicy.billingFrequency ?? \'monthly\'');
+    // The contract header records the cadence that bills, so a template default
+    // never lands as a frequency no screen offers and the engine ignores.
+    expect(source).toContain('billing_frequency: headerBillingFrequency,');
+    expect(source).toContain(
+      'followsClientSchedule && clientBillingCycle\n        ? clientBillingCycle\n        : submission.billing_frequency',
+    );
+    // In template mode every line carries its own frequency and its own answer,
+    // so the contract-wide value authors nothing and cannot be refused.
+    expect(source).toContain(
+      'const contractWideBillingFrequency = templateId ? undefined : submission.billing_frequency;',
+    );
+    // A resumed template draft carries the answer its lines were created with.
+    expect(source).toContain(
+      "cadenceOwnerByLineId.get(line.contract_line_id) === 'contract' ? 'contract-cadence' : 'client-period'",
+    );
+  });
+
+  it('the wizard submits the client cycle as the frequency it states', () => {
+    const source = read('../src/components/billing-dashboard/contracts/ContractWizard.tsx');
+    expect(source).toContain(
+      '(wizardData.cadence_owner ?? "client") === "client" && wizardData.client_billing_cycle\n            ? wizardData.client_billing_cycle',
+    );
+    // A template's default frequency never overwrites that cycle.
+    expect(source).toContain('billing_frequency: followsClientSchedule');
   });
 
   it('the central line update resolves the frequency against the owning client cycle', () => {
