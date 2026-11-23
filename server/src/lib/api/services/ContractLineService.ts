@@ -1357,7 +1357,8 @@ export class ContractLineService extends BaseService<IContractLine> {
     // re-owns the expiring term's prepaid blocks and re-materializes its service periods for the
     // owning client.
     if (current.owner_client_id && context.user) {
-      const clientScope = await createClientScopeContext(knex, context.tenant, context.user);
+      // SafeApiUser carries the fields the subject resolver reads (id, tenant, roles).
+      const clientScope = await createClientScopeContext(knex, context.tenant, context.user as any);
       if (!await clientScope.permits('client', current.owner_client_id)) {
         throw new ForbiddenError('Cannot update contracts for this client');
       }
