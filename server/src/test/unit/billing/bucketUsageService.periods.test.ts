@@ -19,8 +19,11 @@ function buildBucketUsageTransaction(config: {
   clientContractLineId: string;
   contractLineId: string;
   conflictingClientContractId?: string;
-  currentRecurringPeriod: RecurringServicePeriodRow;
-  previousRecurringPeriod: RecurringServicePeriodRow;
+  /** Null means no service-period row matches, so the frequency fallback runs. */
+  currentRecurringPeriod: RecurringServicePeriodRow | null;
+  previousRecurringPeriod: RecurringServicePeriodRow | null;
+  /** `contract_lines.billing_frequency`; a client-cadence line stores the client's cycle. */
+  billingFrequency?: string;
   previousBucketUsage: {
     usage_id: string;
     tenant: string;
@@ -56,7 +59,7 @@ function buildBucketUsageTransaction(config: {
         client_contract_line_id: config.clientContractLineId,
         contract_line_id: config.contractLineId,
         start_date: "2024-12-15",
-        billing_frequency: "monthly",
+        billing_frequency: config.billingFrequency ?? "monthly",
         cadence_owner: config.cadenceOwner,
       };
       if (config.conflictingClientContractId) {
@@ -121,16 +124,16 @@ function buildBucketUsageTransaction(config: {
           client_contract_line_id: config.clientContractLineId,
           contract_line_id: config.contractLineId,
           start_date: "2024-12-15",
-          billing_frequency: "monthly",
+          billing_frequency: config.billingFrequency ?? "monthly",
           cadence_owner: config.cadenceOwner,
         };
       }
 
       if (tableName === "recurring_service_periods") {
         state.recurringServicePeriodCalls += 1;
-        return state.recurringServicePeriodCalls === 1
+        return (state.recurringServicePeriodCalls === 1
           ? config.currentRecurringPeriod
-          : config.previousRecurringPeriod;
+          : config.previousRecurringPeriod) ?? undefined;
       }
 
       if (tableName === "bucket_usage") {
@@ -391,6 +394,51 @@ describe("bucketUsageService period selection", () => {
       ]),
     );
   });
+
+  // A client-cadence line now stores the CLIENT's billing cycle, and a client
+  // may be billed weekly, bi-weekly or semi-annually — spellings the period
+  // fallback used to reject with UNSUPPORTED_BILLING_FREQUENCY the moment no
+  // service-period row matched. Every client cycle has to land here.
+  it.each([
+    { frequency: "weekly", periodStart: "2025-02-09", periodEnd: "2025-02-15" },
+    { frequency: "bi-weekly", periodStart: "2025-02-09", periodEnd: "2025-02-22" },
+    { frequency: "semi-annually", periodStart: "2024-12-15", periodEnd: "2025-06-14" },
+  ])(
+    "derives the bucket period from a $frequency client cycle when no service period matches",
+    async ({ frequency, periodStart, periodEnd }) => {
+      const { trx, state } = buildBucketUsageTransaction({
+        cadenceOwner: "client",
+        clientContractLineId: "plan-1",
+        contractLineId: "plan-1",
+        billingFrequency: frequency,
+        currentRecurringPeriod: null,
+        previousRecurringPeriod: null,
+        previousBucketUsage: {
+          usage_id: "usage-prev",
+          tenant: "test-tenant",
+          client_id: "client-1",
+          contract_line_id: "plan-1",
+          service_catalog_id: "service-1",
+          bucket_id: "bucket-1",
+          period_start: "2025-01-01",
+          period_end: "2025-01-31",
+          minutes_used: 0,
+          overage_minutes: 0,
+          rolled_over_minutes: 0,
+        },
+      });
+
+      const record = await findOrCreateCurrentBucketUsageRecord(
+        trx,
+        "client-1",
+        "service-1",
+        "2025-02-10T00:00:00Z",
+      );
+
+      expect(state.insertedRecord).toMatchObject({ period_start: periodStart, period_end: periodEnd });
+      expect(record).toMatchObject({ period_start: periodStart, period_end: periodEnd });
+    },
+  );
 
   it("T046: overlapping bucket-bearing assignments fail explicitly instead of selecting the latest assignment silently", async () => {
     const { trx } = buildBucketUsageTransaction({

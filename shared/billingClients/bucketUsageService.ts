@@ -584,6 +584,38 @@ async function calculatePeriod(
     };
 }
 
+/**
+ * The start of the period immediately before `periodStart` on a given cadence.
+ *
+ * Rollover steps back exactly one period, and a client-cadence line stores the
+ * CLIENT's billing cycle, so every cycle a client can be billed on has to be
+ * here — not just monthly/quarterly/annually. Returns null for a cadence this
+ * module does not know, so the caller raises its own typed error.
+ */
+function previousPeriodStartFor(
+    periodStart: Temporal.PlainDate,
+    billingFrequency: string,
+): Temporal.PlainDate | null {
+    switch (billingFrequency) {
+        case 'weekly':
+            return periodStart.subtract({ days: 7 });
+        case 'bi-weekly':
+        case 'bi_weekly':
+            return periodStart.subtract({ days: 14 });
+        case 'monthly':
+            return periodStart.subtract({ months: 1 });
+        case 'quarterly':
+            return periodStart.subtract({ months: 3 });
+        case 'semi-annually':
+        case 'semi_annually':
+            return periodStart.subtract({ months: 6 });
+        case 'annually':
+            return periodStart.subtract({ years: 1 });
+        default:
+            return null;
+    }
+}
+
 
 /**
  * Finds the bucket usage record for a specific client, service, and date.
@@ -658,6 +690,17 @@ export async function findOrCreateCurrentBucketUsageRecord(
     if (draw.allowRollover) {
         let prevPeriodEnd: Temporal.PlainDate;
         let prevPeriodStart: Temporal.PlainDate;
+        const previousPeriodStartOrThrow = (): Temporal.PlainDate => {
+            const previous = previousPeriodStartFor(periodStart, billingFrequency);
+            if (previous === null) {
+                throw new BucketUsageError(
+                    'UNSUPPORTED_BILLING_FREQUENCY',
+                    `Unsupported billing frequency encountered during rollover calculation: ${billingFrequency}`,
+                    { tenant, clientId, contractLineId: draw.contractLineId, serviceCatalogId, billingFrequency, date },
+                );
+            }
+            return previous;
+        };
 
         try {
             if (source === 'recurring_service_period' && recurringScheduleKey) {
@@ -684,45 +727,11 @@ export async function findOrCreateCurrentBucketUsageRecord(
                     prevPeriodEnd = toPlainDate(previousRecurringServicePeriod.service_period_end).subtract({ days: 1 });
                 } else {
                     prevPeriodEnd = periodStart.subtract({ days: 1 });
-                    switch (billingFrequency) {
-                        case 'monthly':
-                            prevPeriodStart = periodStart.subtract({ months: 1 });
-                            break;
-                        case 'quarterly':
-                            prevPeriodStart = periodStart.subtract({ months: 3 });
-                            break;
-                        case 'annually':
-                            prevPeriodStart = periodStart.subtract({ years: 1 });
-                            break;
-                        default:
-                            throw new BucketUsageError(
-                                'UNSUPPORTED_BILLING_FREQUENCY',
-                                `Unsupported billing frequency encountered during rollover calculation: ${billingFrequency}`,
-                                { tenant, clientId, contractLineId: draw.contractLineId, serviceCatalogId, billingFrequency, date },
-                            );
-                    }
+                    prevPeriodStart = previousPeriodStartOrThrow();
                 }
             } else {
-                switch (billingFrequency) {
-                    case 'monthly':
-                        prevPeriodEnd = periodStart.subtract({ days: 1 });
-                        prevPeriodStart = periodStart.subtract({ months: 1 });
-                        break;
-                    case 'quarterly':
-                        prevPeriodEnd = periodStart.subtract({ days: 1 });
-                        prevPeriodStart = periodStart.subtract({ months: 3 });
-                        break;
-                    case 'annually':
-                        prevPeriodEnd = periodStart.subtract({ days: 1 });
-                        prevPeriodStart = periodStart.subtract({ years: 1 });
-                        break;
-                    default:
-                        throw new BucketUsageError(
-                            'UNSUPPORTED_BILLING_FREQUENCY',
-                            `Unsupported billing frequency encountered during rollover calculation: ${billingFrequency}`,
-                            { tenant, clientId, contractLineId: draw.contractLineId, serviceCatalogId, billingFrequency, date },
-                        );
-                }
+                prevPeriodEnd = periodStart.subtract({ days: 1 });
+                prevPeriodStart = previousPeriodStartOrThrow();
             }
         } catch (error) {
             console.error(`Error calculating previous period dates: ${error}`);
