@@ -17,7 +17,6 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { IClient } from '@alga-psa/types';
 import { createClientContractForBilling, getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
-import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { CURRENCY_OPTIONS } from '@alga-psa/core';
 import { HelpCircle, Info, Coins } from 'lucide-react';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -34,6 +33,8 @@ import {
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
+import { ClientCadenceFrequencyNotice } from './ClientCadenceFrequencyNotice';
+import { DivergentPresetFrequencyChoice, divergentPresetFrequencyBlocker } from './DivergentPresetFrequencyChoice';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -62,7 +63,6 @@ export function ContractDialog({
   const { t } = useTranslation('msp/contracts');
   const { symbol } = useCurrencyFormat();
   const { renderQuickAddClient } = useQuickAddClient();
-  const billingFrequencyOptions = useBillingFrequencyOptions();
   const renewalModeOptions = [
     { value: 'manual', label: t('renewal.modes.manual', { defaultValue: 'Manual renewal' }) },
     { value: 'auto', label: t('renewal.modes.auto', { defaultValue: 'Auto-renew' }) },
@@ -84,6 +84,8 @@ export function ContractDialog({
   const [status, setStatus] = useState<string>(editingContract?.status ?? 'active');
   const [clientId, setClientId] = useState<string>(initialClientId ?? '');
   const [billingProfileId, setBillingProfileId] = useState<string | null>(null);
+  // Quick-add lines invoice on the client's billing schedule, so the contract's
+  // frequency IS the client's cycle — never a separate choice the engine ignores.
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
@@ -198,6 +200,15 @@ export function ContractDialog({
 
     if (errors.length > 0) {
       setValidationErrors(errors);
+      return;
+    }
+
+    // The divergent-frequency choice is made BEFORE the first write: the header
+    // is committed by createContract before the presets are copied, so a refusal
+    // discovered during the copy would strand it.
+    const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, selectedClient?.billing_cycle);
+    if (divergentBlocker) {
+      setValidationErrors([divergentBlocker]);
       return;
     }
 
@@ -324,6 +335,16 @@ export function ContractDialog({
   };
 
   // LEVERAGE: pattern contract-currency-resolution — contract currency falls back to client default then USD; repeated across dialogs
+  // Quick-add creates client-cadence lines: the frequency the engine will bill
+  // on is the client's cycle, so the header records that and never a value the
+  // engine would ignore.
+  useEffect(() => {
+    const clientCycle = selectedClient?.billing_cycle;
+    if (clientCycle && billingFrequency !== clientCycle) {
+      setBillingFrequency(clientCycle);
+    }
+  }, [selectedClient?.billing_cycle, billingFrequency]);
+
   const resolvedContractCurrency =
     editingContract?.currency_code ||
     selectedClient?.default_currency_code ||
@@ -471,23 +492,13 @@ export function ContractDialog({
               />
             </div>
 
-            {/* Billing Frequency */}
+            {/* Billing Frequency. Quick-add lines invoice on the client's billing
+                schedule, where the engine bills one client period at a time and
+                never reads the line frequency, so there is nothing to choose. */}
             <div>
-              <Label htmlFor="billing-frequency">
-                {t('contractDialog.form.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
-              </Label>
-              <CustomSelect
-                id="billing-frequency"
-                options={billingFrequencyOptions}
-                onValueChange={(value: string) => {
-                  setBillingFrequency(value);
-                  clearErrorIfSubmitted();
-                }}
-                value={billingFrequency}
-                placeholder={t('contractDialog.form.billingFrequencyPlaceholder', {
-                  defaultValue: 'Select billing frequency',
-                })}
-                className="w-full"
+              <ClientCadenceFrequencyNotice
+                clientBillingCycle={selectedClient?.billing_cycle ?? null}
+                automationId="contract-dialog-client-cadence-frequency"
               />
             </div>
 
@@ -716,6 +727,12 @@ export function ContractDialog({
                     })}
                 </div>
               )}
+
+              <DivergentPresetFrequencyChoice
+                presetSelection={presetSelection}
+                clientBillingCycle={selectedClient?.billing_cycle ?? null}
+                currencyCode={resolvedContractCurrency}
+              />
             </div>
 
             {/* Purchase Order Section */}

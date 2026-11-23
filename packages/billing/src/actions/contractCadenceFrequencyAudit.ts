@@ -1,0 +1,87 @@
+'use server';
+
+import { createTenantKnex } from '@alga-psa/db';
+import { withAuth } from '@alga-psa/auth/withAuth';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  canonicalCadenceName,
+  isSupportedContractCadenceFrequency,
+} from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { listClientCadenceFrequencyMismatches } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
+
+export type ContractCadenceFrequencyMismatch = {
+  contractLineId: string;
+  contractId: string;
+  contractName: string | null;
+  contractLineName: string | null;
+  contractLineType: string | null;
+  clientId: string;
+  clientName: string | null;
+  /** What the line says it bills on. The engine does not read it here. */
+  authoredFrequency: string;
+  /** What the engine actually bills it on. */
+  clientBillingCycle: string;
+  /** Line rate in minor units, charged once per CLIENT billing period. */
+  periodCents: number | null;
+  /** That rate normalized to a month — what the line really costs today. */
+  billedMonthlyCents: number | null;
+  /** What a month would cost if the authored frequency were honoured. */
+  authoredMonthlyCents: number | null;
+  /** False when contract cadence cannot schedule the authored frequency either. */
+  contractCadenceSupported: boolean;
+};
+
+/**
+ * Client-cadence contract lines whose stored `billing_frequency` is not the
+ * billing cycle of the client that owns the contract.
+ *
+ * The engine derives their service periods from the client's cycle and never
+ * reads the line frequency, so each of these bills its full rate once per CLIENT
+ * period — a "quarterly" 900.00 line on a monthly client bills 900.00 a month.
+ * They are listed, never rewritten: an unrelated edit leaves them alone and a
+ * client cycle change leaves them alone, so the only way out is an explicit
+ * choice on the line (bill on the contract's own schedule at the authored
+ * frequency, or confirm the rate per client period).
+ *
+ * Read-only.
+ */
+export const listContractCadenceFrequencyMismatches = withAuth(async (
+  user,
+  { tenant },
+  filter?: { contractId?: string; clientId?: string },
+): Promise<ContractCadenceFrequencyMismatch[] | ReturnType<typeof permissionError>> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'billing', 'read', knex)) {
+    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+  }
+
+  const rows = await listClientCadenceFrequencyMismatches(knex, {
+    tenant,
+    contractId: filter?.contractId,
+    clientId: filter?.clientId,
+  });
+
+  return rows.map((row) => {
+    const authoredFrequency = canonicalCadenceName(row.billing_frequency)!;
+    const clientBillingCycle = canonicalCadenceName(row.client_billing_cycle)!;
+    const periodCents = row.custom_rate == null ? null : Number(row.custom_rate);
+    const hasRate = periodCents !== null && Number.isFinite(periodCents);
+    return {
+      contractLineId: row.contract_line_id,
+      contractId: row.contract_id,
+      contractName: row.contract_name,
+      contractLineName: row.contract_line_name,
+      contractLineType: row.contract_line_type,
+      clientId: row.client_id,
+      clientName: row.client_name,
+      authoredFrequency,
+      clientBillingCycle,
+      periodCents: hasRate ? periodCents : null,
+      billedMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, clientBillingCycle) : null,
+      authoredMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, authoredFrequency) : null,
+      contractCadenceSupported: isSupportedContractCadenceFrequency(authoredFrequency),
+    };
+  });
+});

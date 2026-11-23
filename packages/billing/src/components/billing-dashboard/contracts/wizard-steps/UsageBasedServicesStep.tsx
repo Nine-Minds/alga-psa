@@ -375,7 +375,9 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         </Alert>
       )}
 
-      {(data.usage_services?.length ?? 0) > 0 && (
+      {/* Under client cadence the engine bills one client period at a time and
+          never reads the line frequency, so no alternate frequency is offered. */}
+      {(data.usage_services?.length ?? 0) > 0 && (data.cadence_owner ?? 'client') !== 'client' && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={data.billing_frequency}
           value={data.usage_billing_frequency}

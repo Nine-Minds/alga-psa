@@ -43,6 +43,7 @@ import { AlertCircle } from 'lucide-react';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { AddContractLinesDialog } from './AddContractLinesDialog';
+import { ContractLineFrequencyResolution } from './ContractLineFrequencyResolution';
 import { CreateCustomContractLineDialog } from './CreateCustomContractLineDialog';
 import { BucketPoolEditor } from './BucketPoolEditor';
 import { PrepaidBlockPanel } from './PrepaidBlockPanel';
@@ -195,7 +196,11 @@ const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBil
 
 const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
   // One schedule fetch for the whole tab; every Fixed row's first-invoice hint reads it.
-  const { schedule: clientSchedule } = useClientBillingSchedule(clientId, !!startDate);
+  // Always loaded (not just for the first-invoice hint): a client-cadence line
+  // bills once per CLIENT billing period, so the cycle is what its Frequency
+  // cell shows and what the editor stores.
+  const { schedule: clientSchedule } = useClientBillingSchedule(clientId);
+  const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   const { t } = useTranslation('msp/contracts');
 
   const handleAssignLineBillingProfile = async (
@@ -738,6 +743,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       setEditLineData({
         billing_timing: resolveEffectiveBillingTiming(line.contract_line_type, line.billing_timing),
         cadence_owner: line.cadence_owner ?? 'client',
+        // Left unset on purpose: an untouched legacy mismatch keeps its stored
+        // frequency until the user resolves it explicitly.
+        billing_frequency: undefined,
         minimum_billable_time: line.minimum_billable_time,
         round_up_to_nearest: line.round_up_to_nearest,
         location_id: line.location_id ?? defaultLocationId ?? null,
@@ -939,6 +947,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
           editLineData.billing_timing,
         ),
         cadence_owner: editLineData.cadence_owner,
+        // Only sent when the editor actually resolved it; repeating the stored
+        // value of a legacy mismatched line is not a change and must not be one.
+        ...(editLineData.billing_frequency !== undefined
+          ? { billing_frequency: editLineData.billing_frequency }
+          : {}),
         minimum_billable_time: editLineData.minimum_billable_time,
         round_up_to_nearest: editLineData.round_up_to_nearest,
         location_id: editLineData.location_id ?? null,
@@ -1461,9 +1474,28 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           {formatContractLineType(line.display_kind ?? line.contract_line_type)}
                         </Badge>
                         <span>•</span>
-                        <span>
-                          {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}: {formatBillingFrequency(line.billing_frequency)}
+                        <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
+                          {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}
+                          {(line.cadence_owner ?? 'client') === 'client' && clientBillingCycle
+                            ? formatBillingFrequency(clientBillingCycle)
+                            : formatBillingFrequency(line.billing_frequency)}
                         </span>
+                        {(line.cadence_owner ?? 'client') === 'client'
+                          && clientBillingCycle
+                          && line.billing_frequency
+                          && line.billing_frequency !== clientBillingCycle ? (
+                          <Badge
+                            variant="warning"
+                            className="text-xs"
+                            data-testid={`contract-line-frequency-mismatch-${line.contract_line_id}`}
+                          >
+                            {t('contractLines.frequencyMismatch', {
+                              defaultValue: 'Authored {{frequency}} — bills every {{cycle}}',
+                              frequency: formatBillingFrequency(line.billing_frequency),
+                              cycle: formatBillingFrequency(clientBillingCycle),
+                            })}
+                          </Badge>
+                        ) : null}
                         <span>•</span>
                         <span data-testid={`contract-line-billing-timing-${line.contract_line_id}`}>
                           {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}:{' '}
@@ -1803,7 +1835,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     value={editLineData.cadence_owner || line.cadence_owner || 'client'}
                                     onValueChange={(value) => setEditLineData({
                                       ...editLineData,
-                                      cadence_owner: value as 'client' | 'contract'
+                                      cadence_owner: value as 'client' | 'contract',
+                                      // Moving onto the client schedule means the rate is per
+                                      // client period: store that cycle rather than leaving a
+                                      // frequency the engine would ignore (and refuse).
+                                      billing_frequency: value === 'client'
+                                        ? (clientBillingCycle ?? editLineData.billing_frequency)
+                                        : (line.billing_frequency ?? editLineData.billing_frequency),
                                     })}
                                     options={[...cadenceOwnerOptions]}
                                     className="mt-1"
@@ -1815,6 +1853,16 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       : t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' })}
                                   </p>
                                 )}
+                                {editingLineId === line.contract_line_id && !pricingOnly ? (
+                                  <ContractLineFrequencyResolution
+                                    lineId={line.contract_line_id}
+                                    cadenceOwner={(editLineData.cadence_owner || line.cadence_owner || 'client') as 'client' | 'contract'}
+                                    storedBillingFrequency={line.billing_frequency}
+                                    draftBillingFrequency={editLineData.billing_frequency}
+                                    clientBillingCycle={clientBillingCycle}
+                                    onChange={(patch) => setEditLineData({ ...editLineData, ...patch })}
+                                  />
+                                ) : null}
                               </div>
                             </div>
 
@@ -2418,6 +2466,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             contractId={contract.contract_id}
             onAdd={handleAddContractLines}
             currencyCode={contract.currency_code || 'USD'}
+            clientBillingCycle={clientBillingCycle}
           />
 
           <CreateCustomContractLineDialog

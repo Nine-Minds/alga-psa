@@ -13,6 +13,12 @@ export type RecurringAuthoringPreviewInput = {
   billingTiming?: 'arrears' | 'advance';
   billingFrequency?: string;
   enableProration?: boolean;
+  /**
+   * `clients.billing_cycle` of the owning client. Under client cadence this IS
+   * the cadence every line bills on, so the preview names it instead of
+   * implying the line's own frequency applies.
+   */
+  clientBillingCycle?: string | null;
 };
 
 export type RecurringAuthoringPreviewPeriod = {
@@ -32,7 +38,7 @@ export type RecurringAuthoringPreview = {
   materializedPeriods: RecurringAuthoringPreviewPeriod[];
 };
 
-function resolvePreviewBillingFrequency(value: string | undefined): Extract<
+function resolvePreviewBillingFrequency(value: string | null | undefined): Extract<
   BillingCycleType,
   'monthly' | 'quarterly' | 'annually'
 > {
@@ -117,7 +123,11 @@ export function getRecurringAuthoringPreview(
   const cadenceOwner = input.cadenceOwner === 'contract' ? 'contract' : 'client';
   const billingTiming = input.billingTiming === 'advance' ? 'advance' : 'arrears';
   const enableProration = Boolean(input.enableProration);
-  const billingFrequency = resolvePreviewBillingFrequency(input.billingFrequency);
+  // Under client cadence the periods come from the client's cycle, never the
+  // line's frequency: preview exactly what the engine will do.
+  const billingFrequency = resolvePreviewBillingFrequency(
+    cadenceOwner === 'client' ? (input.clientBillingCycle ?? input.billingFrequency) : input.billingFrequency,
+  );
 
   return {
     cadenceOwnerLabel:
@@ -129,9 +139,15 @@ export function getRecurringAuthoringPreview(
         ? t('recurringPreview.cadenceOwner.contract.summary', {
             defaultValue: 'Service periods and invoice windows follow the contract anniversary dates.',
           })
-        : t('recurringPreview.cadenceOwner.client.summary', {
-            defaultValue: 'Service periods and invoice windows stay aligned to the client billing calendar.',
-          }),
+        : input.clientBillingCycle
+          ? t('recurringPreview.cadenceOwner.client.summaryWithCycle', {
+              defaultValue:
+                "Service periods and invoice windows follow the client's billing schedule ({{cycle}}); the rate is charged once per {{cycle}} period.",
+              cycle: input.clientBillingCycle,
+            })
+          : t('recurringPreview.cadenceOwner.client.summary', {
+              defaultValue: 'Service periods and invoice windows stay aligned to the client billing calendar.',
+            }),
     billingTimingLabel:
       billingTiming === 'advance'
         ? t('recurringPreview.billingTiming.advance.label', { defaultValue: 'Advance' })

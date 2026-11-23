@@ -374,7 +374,10 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         />
       </div>
 
-      {(data.hourly_services.length > 0 || (data.prepaid_block_drafts ?? []).length > 0) && (
+      {/* Under client cadence the engine bills one client period at a time and
+          never reads the line frequency, so no alternate frequency is offered. */}
+      {(data.hourly_services.length > 0 || (data.prepaid_block_drafts ?? []).length > 0)
+        && (data.cadence_owner ?? 'client') !== 'client' && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={data.billing_frequency}
           value={data.hourly_billing_frequency}

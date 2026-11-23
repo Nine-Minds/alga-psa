@@ -12,6 +12,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
+import { DivergentPresetFrequencyChoice, divergentPresetFrequencyBlocker } from './DivergentPresetFrequencyChoice';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
 
 const isReturnedActionError = (value: unknown) =>
@@ -23,6 +24,8 @@ interface AddContractLinesDialogProps {
   contractId: string;
   onAdd: () => Promise<void>;
   currencyCode: string;
+  /** `clients.billing_cycle` of the contract's client; drives the frequency choice. */
+  clientBillingCycle?: string | null;
 }
 
 export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
@@ -31,6 +34,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   contractId,
   onAdd,
   currencyCode,
+  clientBillingCycle,
 }) => {
   const { t } = useTranslation('msp/contracts');
   const [isAdding, setIsAdding] = useState(false);
@@ -61,6 +65,14 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
 
   const handleAdd = async () => {
     if (selectedPresetIds.size === 0) return;
+
+    // Presets are copied in parallel, each in its own transaction, so a refusal
+    // during the copy would add some and not others. Ask before the first write.
+    const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
+    if (divergentBlocker) {
+      setError(divergentBlocker);
+      return;
+    }
 
     setIsAdding(true);
     setError(null);
@@ -140,6 +152,12 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
               }),
               noMatches: t('addLines.empty.noMatches', { defaultValue: 'No presets match your search.' }),
             }}
+          />
+
+          <DivergentPresetFrequencyChoice
+            presetSelection={presetSelection}
+            clientBillingCycle={clientBillingCycle}
+            currencyCode={currencyCode}
           />
 
           {/* Selected count */}

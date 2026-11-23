@@ -36,6 +36,7 @@ import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 
+import { ClientCadenceFrequencyNotice } from '../ClientCadenceFrequencyNotice';
 import { templatePickerLabel } from './templatePickerOption';
 
 type TemplateOption = {
@@ -158,6 +159,23 @@ export function ContractBasicsStep({
     ],
     [t]
   );
+
+  // Under client cadence the engine bills one CLIENT billing period at a time
+  // and never reads the line frequency, so the wizard stops offering one: the
+  // contract's frequency IS the client's cycle. The state is kept in step with
+  // the client so the submission carries a value the engine will honour.
+  const followsClientSchedule = (data.cadence_owner ?? 'client') === 'client';
+  const clientBillingCycle = summaryClient?.billing_cycle ?? null;
+  useEffect(() => {
+    if (clientBillingCycle && data.client_billing_cycle !== clientBillingCycle) {
+      updateData({ client_billing_cycle: clientBillingCycle });
+    }
+  }, [clientBillingCycle, data.client_billing_cycle, updateData]);
+  useEffect(() => {
+    if (followsClientSchedule && clientBillingCycle && data.billing_frequency !== clientBillingCycle) {
+      updateData({ billing_frequency: clientBillingCycle });
+    }
+  }, [followsClientSchedule, clientBillingCycle, data.billing_frequency, updateData]);
 
   const selectedTemplate = selectedTemplateId
     ? templates.find((template) => template.contract_id === selectedTemplateId)
@@ -331,23 +349,30 @@ export function ContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="billing-frequency" className="flex items-center gap-2">
-          <Repeat className="h-4 w-4" />
-          {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing Frequency' })} *
-        </Label>
-        <CustomSelect
-          id="billing-frequency"
-          options={billingFrequencyOptions}
-          onValueChange={(value: string) => updateData({ billing_frequency: value })}
-          value={data.billing_frequency}
-          placeholder={t('wizardBasics.billingFrequency.placeholder', { defaultValue: 'Select billing frequency' })}
-          className="w-full"
+      {followsClientSchedule ? (
+        <ClientCadenceFrequencyNotice
+          clientBillingCycle={clientBillingCycle}
+          automationId="contract-basics-client-cadence-frequency"
         />
-        <p className="text-xs text-[rgb(var(--color-text-400))]">
-          {t('wizardBasics.billingFrequency.hint', { defaultValue: 'How often should this contract be billed?' })}
-        </p>
-      </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="billing-frequency" className="flex items-center gap-2">
+            <Repeat className="h-4 w-4" />
+            {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing Frequency' })} *
+          </Label>
+          <CustomSelect
+            id="billing-frequency"
+            options={billingFrequencyOptions}
+            onValueChange={(value: string) => updateData({ billing_frequency: value })}
+            value={data.billing_frequency}
+            placeholder={t('wizardBasics.billingFrequency.placeholder', { defaultValue: 'Select billing frequency' })}
+            className="w-full"
+          />
+          <p className="text-xs text-[rgb(var(--color-text-400))]">
+            {t('wizardBasics.billingFrequency.hint', { defaultValue: 'How often should this contract be billed?' })}
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-2">

@@ -31,6 +31,7 @@ import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceC
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
+import { ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel } from './ClientCadenceFrequencyNotice';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 import { PrepaidBlockConfigFields } from './PrepaidBlockConfigFields';
 import {
@@ -75,7 +76,21 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const [planType, setPlanType] = useState<PlanType | null>(null);
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
-  const { schedule: clientSchedule } = useClientBillingSchedule(clientId, isOpen && !!contractStartDate);
+  // Loaded whenever the dialog is open: a client-cadence line bills once per
+  // CLIENT billing period, so the cycle is both the first-invoice input and the
+  // frequency this dialog persists.
+  const { schedule: clientSchedule } = useClientBillingSchedule(clientId, isOpen);
+  const clientBillingCycle = clientSchedule?.billingCycle ?? null;
+  // The dialog has always created lines that invoice on the client's schedule.
+  // Choosing the contract's own schedule is what unlocks a frequency choice.
+  const [cadenceOwner, setCadenceOwner] = useState<'client' | 'contract'>('client');
+  const followsClientSchedule = cadenceOwner === 'client';
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(clientBillingCycle);
+  useEffect(() => {
+    if (followsClientSchedule && clientBillingCycle && billingFrequency !== clientBillingCycle) {
+      setBillingFrequency(clientBillingCycle);
+    }
+  }, [followsClientSchedule, clientBillingCycle, billingFrequency]);
   const [invoiceLineDescription, setInvoiceLineDescription] = useState('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -335,6 +350,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
         contract_line_name: planName,
         contract_line_type: planType === 'PrepaidBlock' ? 'Hourly' : planType!,
         billing_frequency: billingFrequency,
+        cadence_owner: cadenceOwner,
         billing_timing: planType === 'Fixed' ? billingTiming : 'arrears',
         invoice_line_description: invoiceLineDescription.trim() || null,
         start_date: startDate || null,
@@ -1113,23 +1129,56 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 />
               </div>
               <div>
-                <Label htmlFor="frequency">
-                  {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                <Label htmlFor="custom-line-cadence-owner">
+                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence Owner' })}
                 </Label>
                 <CustomSelect
-                  id="frequency"
-                  value={billingFrequency}
+                  id="custom-line-cadence-owner"
+                  value={cadenceOwner}
                   onValueChange={(value) => {
-                    setBillingFrequency(value);
+                    setCadenceOwner(value as 'client' | 'contract');
                     clearErrorIfSubmitted();
                   }}
-                  options={billingFrequencyOptions}
-                  placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
-                    defaultValue: 'Select billing frequency',
-                  })}
-                  className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
+                  options={[
+                    {
+                      value: 'client',
+                      label: t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' }),
+                    },
+                    {
+                      value: 'contract',
+                      label: t('billing.cadenceOwner.contract', { defaultValue: 'Contract anniversary' }),
+                    },
+                  ]}
                 />
               </div>
+              {/* Under the client's schedule the engine bills one client period
+                  at a time and never reads the line frequency, so it is read-only
+                  text naming the cycle instead of a choice that gets ignored. */}
+              {followsClientSchedule ? (
+                <ClientCadenceFrequencyNotice
+                  clientBillingCycle={clientBillingCycle}
+                  automationId="create-custom-line-client-cadence-frequency"
+                />
+              ) : (
+                <div>
+                  <Label htmlFor="frequency">
+                    {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                  </Label>
+                  <CustomSelect
+                    id="frequency"
+                    value={billingFrequency}
+                    onValueChange={(value) => {
+                      setBillingFrequency(value);
+                      clearErrorIfSubmitted();
+                    }}
+                    options={billingFrequencyOptions}
+                    placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
+                      defaultValue: 'Select billing frequency',
+                    })}
+                    className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
+                  />
+                </div>
+              )}
               <div>
                 <Label htmlFor="billing-timing">
                   {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}
@@ -1292,8 +1341,13 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               {fixedServices.some(service => service.pricing_basis === 'bundle') && (
                 <>
                   <div className="space-y-2 pt-4 border-t">
-                    <Label htmlFor="base-rate">
+                    <Label htmlFor="base-rate" className="flex items-center gap-2">
                       {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring Base Rate' })}
+                      {followsClientSchedule ? (
+                        <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
+                          {clientPeriodRateLabel}
+                        </span>
+                      ) : null}
                     </Label>
                     <Input
                       leadingAdornment={symbol()}

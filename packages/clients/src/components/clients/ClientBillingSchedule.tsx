@@ -36,6 +36,7 @@ import type { ISO8601String } from '@alga-psa/types';
 import type { ClientCadenceScheduleContext } from '@alga-psa/shared/billingClients';
 import type { BillingHistoryBootstrapPreview } from '@alga-psa/shared/billingClients';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 const BILLING_CYCLE_OPTIONS: BillingCycleType[] = [
   'weekly',
@@ -92,6 +93,8 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
   const bootstrapPreviewRequestIdRef = useRef(0);
   const [cadenceContext, setCadenceContext] = useState<ClientCadenceScheduleContext>(CLIENT_CADENCE_SCHEDULE_CONTEXT);
 
+  const { money } = useCurrencyFormat();
+  const formatCurrency = (cents: number) => money(cents);
   const [billingCycle, setBillingCycle] = useState<BillingCycleType>('monthly');
   const [anchorDraft, setAnchorDraft] = useState<AnchorDraft>(defaultAnchorDraftForCycle('monthly'));
 
@@ -493,6 +496,27 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
                     {t('clientBillingSchedule.impact.billedPreserved', {
                       defaultValue: 'Charges that were already invoiced are preserved and will not change.',
                     })}
+                  </li>
+                ) : null}
+                {/* A client-cadence line's rate is per CLIENT billing period and
+                    does NOT scale with the cycle: changing the cycle changes what
+                    every one of them bills per month. Say so before saving. */}
+                {cadenceImpact.clientCadenceLineCount > 0 ? (
+                  <li data-automation-id="client-billing-cadence-impact-lines">
+                    {t('clientBillingSchedule.impact.perPeriodRates', {
+                      count: cadenceImpact.clientCadenceLineCount,
+                      cycle: billingCycle,
+                      defaultValue:
+                        '{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.',
+                    })}
+                    {cadenceImpact.exampleLinePeriodCents !== null
+                      ? ' ' + t('clientBillingSchedule.impact.perPeriodExample', {
+                          amount: formatCurrency(cadenceImpact.exampleLinePeriodCents),
+                          cycle: billingCycle,
+                          defaultValue:
+                            'For example, a {{amount}} line will bill {{amount}} every {{cycle}} period.',
+                        })
+                      : null}
                   </li>
                 ) : null}
               </ul>

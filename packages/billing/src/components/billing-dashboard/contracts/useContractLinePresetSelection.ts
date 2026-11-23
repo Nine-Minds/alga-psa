@@ -15,6 +15,11 @@ import {
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
+  resolveClientCadenceFrequencyIntent,
+  type ClientCadenceFrequencyIntent,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
@@ -39,6 +44,7 @@ export interface ContractLinePresetOverrides {
   services?: Record<string, { custom_rate?: number }>;
   minimum_billable_time?: number;
   round_up_to_nearest?: number;
+  divergent_frequency_resolution?: DivergentFrequencyResolution;
 }
 
 export type HourlyPresetField = 'minimum_billable_time' | 'round_up_to_nearest';
@@ -103,6 +109,7 @@ export function useContractLinePresetSelection({
 
   // Hourly preset configuration overrides
   const [hourlyPresetOverrides, setHourlyPresetOverrides] = useState<Record<string, { minimum_billable_time?: number; round_up_to_nearest?: number }>>({});
+  const [divergentResolutions, setDivergentResolutions] = useState<Record<string, DivergentFrequencyResolution>>({});
   const [hourlyPresetInputs, setHourlyPresetInputs] = useState<Record<string, { minimum_billable_time: string; round_up_to_nearest: string }>>({});
 
   const loadPresets = useCallback(async () => {
@@ -393,6 +400,13 @@ export function useContractLinePresetSelection({
       }
     }
 
+    // How the user chose to copy a preset whose frequency is not the client's
+    // billing cycle. Collected in the dialog BEFORE any write, so no header is
+    // stranded and no partial set of presets is added.
+    if (divergentResolutions[presetId]) {
+      overrides.divergent_frequency_resolution = divergentResolutions[presetId];
+    }
+
     // Service-level overrides (custom_rate)
     const serviceOverrides = presetServiceOverrides[presetId];
     if (serviceOverrides && Object.keys(serviceOverrides).length > 0) {
@@ -403,7 +417,7 @@ export function useContractLinePresetSelection({
     }
 
     return Object.keys(overrides).length > 0 ? overrides : undefined;
-  }, [hourlyPresetOverrides, presetRateOverrides, presetServiceOverrides]);
+  }, [divergentResolutions, hourlyPresetOverrides, presetRateOverrides, presetServiceOverrides]);
 
   /**
    * Clears every selection, cache and override map. Overrides keyed by preset id
@@ -423,10 +437,49 @@ export function useContractLinePresetSelection({
     setPresetServiceInputs({});
     setHourlyPresetOverrides({});
     setHourlyPresetInputs({});
+    setDivergentResolutions({});
+  }, []);
+
+  /**
+   * Selected presets whose stored frequency is not the client's billing cycle,
+   * under client cadence. The engine bills those once per CLIENT period at the
+   * preset's full rate, so the user must say which they mean before anything is
+   * written. A preset stored `cadence_owner='contract'` never appears here: it
+   * copies through with its authored frequency.
+   */
+  const divergentPresetIntents = useCallback(
+    (clientBillingCycle: string | null | undefined): Array<{
+      preset: IContractLinePreset;
+      intent: Extract<ClientCadenceFrequencyIntent, { status: 'choice-required' } | { status: 'unsupported' }>;
+    }> => {
+      if (!clientBillingCycle) return [];
+      return availablePresets
+        .filter((preset) => selectedPresetIds.has(preset.preset_id))
+        .filter((preset) => (preset.cadence_owner ?? 'client') === 'client')
+        .map((preset) => ({
+          preset,
+          intent: resolveClientCadenceFrequencyIntent({
+            authoredFrequency: preset.billing_frequency,
+            clientCycle: clientBillingCycle,
+          }),
+        }))
+        .filter((entry): entry is {
+          preset: IContractLinePreset;
+          intent: Extract<ClientCadenceFrequencyIntent, { status: 'choice-required' } | { status: 'unsupported' }>;
+        } => entry.intent.status !== 'ok-client-cycle');
+    },
+    [availablePresets, selectedPresetIds],
+  );
+
+  const setDivergentResolution = useCallback((presetId: string, resolution: DivergentFrequencyResolution) => {
+    setDivergentResolutions((prev) => ({ ...prev, [presetId]: resolution }));
   }, []);
 
   return {
     availablePresets,
+    divergentPresetIntents,
+    divergentResolutions,
+    setDivergentResolution,
     isLoading,
     searchTerm,
     setSearchTerm,

@@ -196,6 +196,12 @@ export interface ContractWizardData {
   cadence_owner?: "client" | "contract";
   billing_timing?: "arrears" | "advance";
   billing_frequency: string;
+  /**
+   * `clients.billing_cycle` of the selected client, mirrored into wizard state
+   * by the basics step. UI only — never submitted; the server reads the client's
+   * cycle itself. Under client cadence it IS the frequency every line bills on.
+   */
+  client_billing_cycle?: string | null;
   currency_code: string;
   po_number?: string;
   po_amount?: number;

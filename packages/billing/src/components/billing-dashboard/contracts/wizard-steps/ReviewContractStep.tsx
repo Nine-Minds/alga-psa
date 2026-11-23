@@ -120,6 +120,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
       billingTiming: line.billing_timing ?? data.billing_timing,
       billingFrequency: line.billing_frequency ?? data.billing_frequency,
       enableProration: line.enable_proration,
+      clientBillingCycle: data.client_billing_cycle,
     }, t);
 
   // Same resolver the server uses. Hourly/usage lines are always arrears (never "inherited");
