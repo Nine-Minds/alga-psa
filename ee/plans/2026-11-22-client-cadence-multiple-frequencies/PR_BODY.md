@@ -108,6 +108,11 @@ It fires only on a requested change:
 - `POST /contracts/{id}/contract-lines` (copy a template line) takes
   `divergent_frequency_resolution: 'contract-cadence' | 'client-period'`. Omitted on a divergent
   copy, it answers 400 describing both options.
+- `POST /api/v1/client-contract-lines` (and its deprecated `/api/v1/company-contract-lines` alias),
+  which clones a template line onto the client's contract, takes the same
+  `divergent_frequency_resolution`. Omitted on a divergent client-cadence copy it answers 400
+  describing both options and writes nothing; a template line stored `cadence_owner='contract'`
+  copies through at its authored frequency as before.
 
 OpenAPI (`sdk/docs/openapi/alga-openapi{,.ce,.ee}.{json,yaml}`) and the MCP/chat registries
 (`server/src/lib/mcp/registry.generated.ts`, `ee/server/src/chat/registry/apiRegistry.generated.ts`)
@@ -121,6 +126,17 @@ are regenerated for the new schema field.
   cycle change performs. Pre-existing, out of this card's scope, and unchanged by it.
 - MRR still ignores pricing schedules and discounts; card f5a2b52d owns that. This card changed
   only which frequency a client-cadence line is normalised by.
+- A subject that holds `billing:create` but not `billing:read` receives client rows without their
+  billing columns (`projectClientForSubject`), so quick-add cannot name the client's cycle and its
+  pre-write divergent-frequency choice does not appear; the server still refuses the copy, which
+  leaves the just-created header behind. Reading the cycle for that subject would mean a new
+  `clients` read outside the kernel read scope, which the read-authorization coverage gate forbids,
+  and the stranding itself disappears when quick-add becomes one transaction (card 95115e6a).
+- `ContractLineService.createFromTemplate` (the legacy `plan_templates` path) is deliberately not
+  wired to the rule: it creates a `contract_lines` row with no `contract_id` and no
+  `cadence_owner`, so there is no owning client whose cycle the frequency could diverge from. The
+  frequency it copies is decided when that line is later attached to a contract, which does go
+  through the rule.
 
 ## Testing
 
@@ -129,6 +145,9 @@ Added suites (new unless noted):
 - `packages/billing/tests/billingFrequencyClientCadence.db.test.ts` — guarded DB test: quarterly and
   annual fixed lines on a monthly client under client cadence across six invoice windows, and the
   same fixture through `getContractMonthlyFixedValuesByContract` agreeing with one engine window.
+  Its gate prefix is registered in `scripts/run-workspace-db-tests.mjs`, so CI's workspace-DB lane
+  actually executes it against the migrated application database (an unregistered prefix would
+  collect zero tests there and fail that job's evidence gate).
 - `packages/billing/tests/clientCadenceBillingFrequency.{domain,wiring}.test.ts`,
   `contractLineUpdate.clientCadenceFrequency.test.ts` — the rule, the policy wiring, legacy
   editability (editor payload and REST body repeating stored values), the cadence-owner switch, and
