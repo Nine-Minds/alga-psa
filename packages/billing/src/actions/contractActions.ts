@@ -31,6 +31,7 @@ import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/bi
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth/withAuth';
@@ -638,6 +639,16 @@ export const updateContract = withAuth(async (
 
       const updatedTemplate = await ContractTemplateModel.update(contractId, templateUpdates, tenant);
       return mapTemplateToContract(updatedTemplate);
+    }
+
+    // Client-scope gate: this update can take a renewal draft live, which re-owns the expiring
+    // term's prepaid blocks and re-materializes its service periods for the owning client. A
+    // subject that may not see that client may not do that to it.
+    if (currentContract.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, tenant, user);
+      if (!await clientScope.permits('client', currentContract.owner_client_id)) {
+        return permissionError('Permission denied: Cannot update contracts for this client');
+      }
     }
 
     try {

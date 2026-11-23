@@ -82,7 +82,7 @@ import {
 
 import { ListOptions } from '../controllers/types';
 import { generateResourceLinks, addHateoasLinks } from '../utils/responseHelpers';
-import { ConflictError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
 import {
   activateClientContractAssignment,
   checkAndReactivateExpiredContract,
@@ -97,6 +97,7 @@ import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/action
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
 import { completeRenewalActivation } from '@alga-psa/billing/services/renewalActivationService';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import ContractModel from '@alga-psa/billing/models/contract';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
@@ -1350,6 +1351,16 @@ export class ContractLineService extends BaseService<IContractLine> {
     const current = await ContractModel.getById(knex, context.tenant, contractId);
     if (!current) {
       throw new NotFoundError('Contract not found');
+    }
+
+    // Client-scope gate, as on the UI action: this update can take a renewal draft live, which
+    // re-owns the expiring term's prepaid blocks and re-materializes its service periods for the
+    // owning client.
+    if (current.owner_client_id && context.user) {
+      const clientScope = await createClientScopeContext(knex, context.tenant, context.user);
+      if (!await clientScope.permits('client', current.owner_client_id)) {
+        throw new ForbiddenError('Cannot update contracts for this client');
+      }
     }
 
     try {
