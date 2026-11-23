@@ -15,6 +15,7 @@ describe('renewalsQueueActions permission wiring', () => {
     expect(source).toContain("export const markRenewalQueueItemRenewing = withAuth(async (");
     expect(source).toContain("export const markRenewalQueueItemNonRenewing = withAuth(async (");
     expect(source).toContain("export const createRenewalDraftForQueueItem = withAuth(async (");
+    expect(source).toContain("export const replaceRenewalDraftForQueueItem = withAuth(async (");
     expect(source).toContain("export const snoozeRenewalQueueItem = withAuth(async (");
     expect(source).toContain("export const assignRenewalQueueItemOwner = withAuth(async (");
     expect(source).toContain("export const completeRenewalQueueItemForActivation = withAuth(async (");
@@ -22,6 +23,6 @@ describe('renewalsQueueActions permission wiring', () => {
     expect(source).toContain("export const retryRenewalQueueTicketCreation = withAuth(async (");
 
     const permissionCallCount = source.split('requireBillingUpdatePermission(user);').length - 1;
-    expect(permissionCallCount).toBe(8);
+    expect(permissionCallCount).toBe(9);
   });
 });

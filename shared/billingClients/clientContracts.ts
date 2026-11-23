@@ -146,6 +146,102 @@ const createClampedUtcDate = (year: number, monthIndex: number, dayOfMonth: numb
   return new Date(Date.UTC(year, monthIndex, clampedDay));
 };
 
+const addDaysToDateOnly = (dateOnly: string, days: number): string | undefined => {
+  const parsed = new Date(`${dateOnly}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return new Date(parsed.getTime() + days * MS_PER_DAY).toISOString().slice(0, 10);
+};
+
+/** The calendar day after `dateOnly` (the day a renewal term opens). */
+export const nextDayDateOnly = (dateOnly: string): string | undefined => {
+  const normalized = normalizeDateOnly(dateOnly);
+  return normalized ? addDaysToDateOnly(normalized, 1) : undefined;
+};
+
+const addMonthsToDateOnly = (dateOnly: string, months: number): string | undefined => {
+  const parsed = new Date(`${dateOnly}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return createClampedUtcDate(
+    parsed.getUTCFullYear(),
+    parsed.getUTCMonth() + months,
+    parsed.getUTCDate()
+  ).toISOString().slice(0, 10);
+};
+
+/**
+ * How long an expiring term ran, as whole months when its dates are an exact month
+ * multiple (1 Jan–31 Dec = 12 months, 31 Jan–28 Feb = 1 month) and otherwise only as a
+ * day count. The fallback term length when a contract carries no `renewal_term_months`.
+ */
+export const computeTermLength = (params: {
+  startDate: string;
+  endDate: string;
+}): { months: number | null; days: number } | undefined => {
+  const startDate = normalizeDateOnly(params.startDate);
+  const endDate = normalizeDateOnly(params.endDate);
+  if (!startDate || !endDate) return undefined;
+
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  const end = new Date(`${endDate}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end.getTime() < start.getTime()) {
+    return undefined;
+  }
+
+  const days = Math.round((end.getTime() - start.getTime()) / MS_PER_DAY) + 1;
+  // A term [start, end] is N months long when start + N months is the day after end.
+  const exclusiveEnd = addDaysToDateOnly(endDate, 1);
+  if (!exclusiveEnd) return { months: null, days };
+  const exclusive = new Date(`${exclusiveEnd}T00:00:00.000Z`);
+  const months =
+    (exclusive.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (exclusive.getUTCMonth() - start.getUTCMonth());
+  if (months > 0 && addMonthsToDateOnly(startDate, months) === exclusiveEnd) {
+    return { months, days };
+  }
+  return { months: null, days };
+};
+
+/**
+ * The successor term of a fixed-term assignment, used identically by the renewal draft
+ * and by the auto-renew extension pass so a draft and an extension can never disagree:
+ * the new term starts the day after the old one ends and runs `renewal_term_months`,
+ * falling back to the length of the expiring term. The end date is
+ * (start + N months) − 1 day with clamped month addition, so a term ending 28 Feb
+ * renews to 31 Mar, not 28 Mar.
+ */
+export const computeRenewalTermEndDate = (params: {
+  /** The expiring term's dates. */
+  currentStartDate: string;
+  currentEndDate: string;
+  /** `client_contracts.renewal_term_months`; null/undefined falls back to the term length. */
+  renewalTermMonths?: number | null;
+}): { startDate: string; endDate: string; termMonths: number | null } | undefined => {
+  const currentEndDate = normalizeDateOnly(params.currentEndDate);
+  const currentStartDate = normalizeDateOnly(params.currentStartDate);
+  if (!currentEndDate || !currentStartDate) return undefined;
+
+  const startDate = addDaysToDateOnly(currentEndDate, 1);
+  if (!startDate) return undefined;
+
+  const termLength = computeTermLength({ startDate: currentStartDate, endDate: currentEndDate });
+  const requestedMonths = normalizePositiveInteger(params.renewalTermMonths);
+  const termMonths = requestedMonths ?? termLength?.months ?? null;
+
+  if (termMonths !== null) {
+    const afterTerm = addMonthsToDateOnly(startDate, termMonths);
+    const endDate = afterTerm ? addDaysToDateOnly(afterTerm, -1) : undefined;
+    if (!endDate) return undefined;
+    return { startDate, endDate, termMonths };
+  }
+
+  // No month figure anywhere: repeat the expiring term's day length.
+  const days = termLength?.days;
+  if (!days) return undefined;
+  const endDate = addDaysToDateOnly(startDate, days - 1);
+  if (!endDate) return undefined;
+  return { startDate, endDate, termMonths: null };
+};
+
 export const computeNextEvergreenReviewAnchorDate = (params: {
   startDate: string;
   now?: string | Date;

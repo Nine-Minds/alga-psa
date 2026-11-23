@@ -73,6 +73,12 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
     clientContractUpdates.push({ where: lastClientContractsWhere, data });
   });
 
+  // The draft clones the source's lines; this source has none.
+  const emptyListBuilder: any = {};
+  emptyListBuilder.where = vi.fn(() => emptyListBuilder);
+  emptyListBuilder.orderBy = vi.fn(() => emptyListBuilder);
+  emptyListBuilder.select = vi.fn(async () => []);
+
   const trx: any = vi.fn((table: string) => {
     if (table === 'client_contracts as cc') {
       return sourceBuilder;
@@ -82,6 +88,9 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
     }
     if (table === 'client_contracts') {
       return clientContractsBuilder;
+    }
+    if (table === 'contract_lines' || table === 'contract_pricing_schedules') {
+      return emptyListBuilder;
     }
     throw new Error(`Unexpected table ${table}`);
   });
@@ -145,6 +154,10 @@ describe('renewalsQueueActions create draft behavior', () => {
       client_contract_id: 'source-client-contract-id',
       created_draft_contract_id: 'draft-contract-id',
       draft_client_contract_id: 'draft-client-contract-id',
+      // The successor term: the day after the expiring one ends, for renewal_term_months.
+      start_date: '2027-01-02',
+      end_date: '2028-01-01',
+      reused_existing_draft: false,
     });
     expect(insertedContracts[0]).toMatchObject({
       tenant: 'tenant-1',
@@ -166,6 +179,11 @@ describe('renewalsQueueActions create draft behavior', () => {
       renewal_term_months: 12,
       use_tenant_renewal_defaults: true,
       is_active: false,
+      start_date: '2027-01-02',
+      end_date: '2028-01-01',
+      po_required: false,
+      po_number: null,
+      po_amount: null,
     });
     // Tenant scoping moved into the tenantDb facade, so the recorded .where()
     // only carries the row predicate now; the tenant scope is asserted separately.

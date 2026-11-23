@@ -9,12 +9,13 @@ const source = readFileSync(
 describe('renewalsQueueActions evergreen draft wiring', () => {
   it('supports create-renewal-draft for evergreen queue entries', () => {
     const createDraftSection = source
-      .split('export const createRenewalDraftForQueueItem = withAuth(async (')[1]
-      ?.split('export const snoozeRenewalQueueItem = withAuth(async (')[0] ?? '';
+      .split('async function createRenewalDraftInTransaction(')[1]
+      ?.split('async function cloneContractLinesForRenewalDraft(')[0] ?? '';
 
-    expect(createDraftSection).toContain("if (currentStatus !== 'pending' && currentStatus !== 'renewing') {");
-    expect(createDraftSection).toContain("start_date: (source as any).end_date ?? (source as any).start_date,");
-    expect(createDraftSection).toContain("end_date: (source as any).end_date ?? null,");
+    expect(createDraftSection).toContain("if (currentStatus !== 'pending' && currentStatus !== 'renewing' && currentStatus !== 'snoozed') {");
+    // Evergreen source: the successor opens at the next review anchor and stays open-ended.
+    expect(createDraftSection).toContain("draftStartDate = computeNextEvergreenReviewAnchorDate({ startDate: sourceStartDate }) ?? sourceStartDate;");
+    expect(createDraftSection).toContain('draftEndDate = null;');
     expect(createDraftSection).toContain("created_draft_contract_id: draftContractId,");
     expect(createDraftSection).not.toContain('contract_type');
   });

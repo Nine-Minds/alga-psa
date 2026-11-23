@@ -13,8 +13,10 @@ describe('renewalsQueueActions completion-on-activation wiring', () => {
     expect(source).toContain("throw new Error('Client contract id is required');");
     expect(source).toContain("throw new Error('Cross-tenant activated contract identifier is not allowed');");
     expect(source).toContain("throw new Error('Renewal work item not found');");
-    expect(source).toContain("if (previousStatus !== 'renewing') {");
-    expect(source).toContain('Only renewing work items can be completed after activation');
+    // Activation is itself the renewal decision: no status refusal, one shared completion.
+    expect(source).not.toContain('Only renewing work items can be completed after activation');
+    expect(source).toContain("import { completeRenewalActivation } from '../services/renewalActivationService';");
+    expect(source).toContain('const completion = await completeRenewalActivation(trx, tenant, {');
     expect(source).toContain("throw new Error('Activated renewal contract id is required');");
     expect(source).toContain("status: 'active',");
     expect(source).toContain("throw new Error('Activated renewal contract was not found in active status');");

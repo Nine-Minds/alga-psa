@@ -36,8 +36,9 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain('const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);');
     expect(source).toContain('const syncRenewalRows = (rows: RenewalQueueRow[]) => {');
     expect(source).toContain('const refreshRenewalRows = async () => {');
-    expect(source).toContain('const [fetchedAssignments, renewalRows] = await Promise.all([');
+    expect(source).toContain('const [fetchedAssignments, renewalRows, lapsedRows] = await Promise.all([');
     expect(source).toContain('listRenewalQueueRows(),');
+    expect(source).toContain('listLapsedAutoRenewAssignments(),');
     expect(source).toContain('syncRenewalRows(renewalRows);');
   });
 
@@ -45,7 +46,11 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain("const [renewalsWindow, setRenewalsWindow] = useState<UpcomingRenewalWindow>('30');");
     expect(source).toContain("const [renewalsSearchTerm, setRenewalsSearchTerm] = useState('');");
     expect(source).toContain("type UpcomingRenewalWindow = '30' | '60' | '90' | 'all';");
-    expect(source).toContain("if (renewalsWindow !== 'all' && (daysUntilDue < 0 || daysUntilDue > Number(renewalsWindow))) {");
+    // An overdue decision stays visible while the term runs, so an upcoming auto-renewal
+    // can still be marked non-renewing in time.
+    expect(source).toContain("if (renewalsWindow !== 'all' && daysUntilDue > Number(renewalsWindow)) {");
+    expect(source).toContain('data-testid="upcoming-renewals-overdue-badge"');
+    expect(source).toContain("defaultValue: '{{count}} days overdue'");
     expect(source).toContain('data-testid="upcoming-renewals-list-filter"');
     expect(source).toContain('No upcoming renewals for the selected window.');
   });
@@ -58,5 +63,41 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain('const handleMarkRenewalRowNonRenewing = async (row: RenewalQueueRow) => {');
     expect(source).toContain('await markRenewalQueueItemRenewing(rowId);');
     expect(source).toContain('await markRenewalQueueItemNonRenewing(rowId);');
+  });
+
+  it('shows the upcoming auto-renewal date and term in a Renewal column', () => {
+    expect(source).toContain("title: t('clientContracts.upcoming.columns.renewal', { defaultValue: 'Renewal' }),");
+    expect(source).toContain('const renderRenewalModeCell = (row: RenewalQueueRow) => {');
+    expect(source).toContain("row.effective_renewal_mode === 'auto' && row.contract_type === 'fixed-term' && row.auto_renews_on");
+    expect(source).toContain("defaultValue: 'Auto-renews {{date}}',");
+    expect(source).toContain("defaultValue: '{{count}} mo',");
+    expect(source).toContain("defaultValue: 'Manual'");
+    expect(source).toContain("defaultValue: 'None'");
+  });
+
+  it('creates and opens a renewal draft from a queue row, and links an existing one', () => {
+    expect(source).toContain('createRenewalDraftForQueueItem,');
+    expect(source).toContain('replaceRenewalDraftForQueueItem,');
+    expect(source).toContain('const handleCreateRenewalDraft = async (');
+    expect(source).toContain('await createRenewalDraftForQueueItem(rowId)');
+    expect(source).toContain('await replaceRenewalDraftForQueueItem(rowId)');
+    expect(source).toContain('navigateToContract(result.created_draft_contract_id, result.draft_client_contract_id);');
+    expect(source).toContain('data-testid="upcoming-renewals-action-create-renewal-draft"');
+    expect(source).toContain('data-testid="upcoming-renewals-action-replace-renewal-draft"');
+    // A row with a live linked draft links to it instead of offering a second create.
+    expect(source).toContain('data-testid="upcoming-renewals-linked-draft-link"');
+    expect(source).toContain("title: t('clientContracts.upcoming.columns.renewalDraft', { defaultValue: 'Renewal draft' }),");
+    expect(source).toContain('id="client-contracts-tab-replace-renewal-draft-confirmation"');
+    expect(source).toContain('draftName: renewalDraftToReplace.draftName,');
+    expect(source).toContain('draftDates: renewalDraftToReplace.draftDates,');
+  });
+
+  it('lists lapsed auto-renew contracts read-only with a renewal-draft action', () => {
+    expect(source).toContain('listLapsedAutoRenewAssignments,');
+    expect(source).toContain('const [lapsedAutoRenewRows, setLapsedAutoRenewRows] = useState<LapsedAutoRenewRow[]>([]);');
+    expect(source).toContain('data-testid="lapsed-auto-renewals-section"');
+    expect(source).toContain('data-testid="lapsed-auto-renew-action-create-renewal-draft"');
+    expect(source).toContain("defaultValue: 'Lapsed auto-renew contracts'");
+    expect(source).toContain('id="client-contract-lapsed-auto-renewals-table"');
   });
 });
