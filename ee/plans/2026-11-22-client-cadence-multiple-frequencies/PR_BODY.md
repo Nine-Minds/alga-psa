@@ -96,6 +96,11 @@ not a rebase away.
   (`ee/server/src/lib/billing/simulator/prepaidBlockLedger.ts`), which stepped block validity and
   rollover by the line's own frequency even under client cadence. `recurringMemberRate.ts` learned
   bi-weekly (×26/12).
+- The simulator's own authoring panel follows the rule too. `ScenarioPanel` offered a Billing
+  frequency select on every scenario line, including lines that invoice on the client's schedule,
+  where the simulation bills one client period at a time and never reads it. Such a line now states
+  the scenario's client cycle with the pointer to the Billing schedule control that does let a
+  frequency be chosen, and moving a line onto the client's schedule stores that cycle.
 - Every writer of the client's cycle performs the whole change. The REST client update and the
   service-request account mapping wrote `clients.billing_cycle` alone, skipping the cycle windows,
   the recurring-period ledger and the frequency relabel; both now go through one shared entry point
@@ -166,7 +171,12 @@ rate every client period. The error names the client's cycle and both ways forwa
 
 It fires only on a requested change:
 
-- A create whose body sets a divergent frequency under client cadence → 400.
+- A create whose body sets a divergent frequency under client cadence → 400. **`POST
+  /api/v1/contract-lines` accepts a new optional `contract_id`** for this: the owning client — and
+  therefore the cycle a frequency could diverge from — is resolved from the line's contract, and
+  without that field zod stripped it, so the refusal could never fire and every line created over
+  REST belonged to no contract. Omitting it behaves exactly as before. It is accepted on create
+  only; a `PUT` does not re-parent a line.
 - An update whose body sets a divergent frequency, or switches `cadence_owner` to `client` while a
   divergent frequency is stored → 400.
 - An update that does not touch either field, or that repeats the stored values of an existing
@@ -186,9 +196,14 @@ It fires only on a requested change:
 - `POST /api/v1/contract-lines/bulk` (bulk create) applies the same rule as the single create: a
   divergent `billing_frequency` under client cadence is a 400 and no line in the batch is written.
 
-OpenAPI (`sdk/docs/openapi/alga-openapi{,.ce,.ee}.{json,yaml}`) and the MCP/chat registries
+Each of those routes now documents the refusal rather than only "invalid payload": the 400 response
+of create, update and both copy endpoints describes `error.code`
+(`CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`), the message that names the client's cycle, and
+`error.details` (`authoredFrequency`, `clientBillingCycle`, `contractCadenceSupported`,
+`choiceRequired`, `resolutions`). OpenAPI
+(`sdk/docs/openapi/alga-openapi{,.ce,.ee}.{json,yaml}`) and the MCP/chat registries
 (`server/src/lib/mcp/registry.generated.ts`, `ee/server/src/chat/registry/apiRegistry.generated.ts`)
-are regenerated for the new schema field.
+are regenerated for the new schema field and the new descriptions.
 
 ## Known gaps
 
@@ -251,6 +266,10 @@ Added suites (new unless noted):
 - `ee/server/src/__tests__/unit/contractSimulator.cadencePrepaidBlockLedger.test.ts` — the
   simulator's cadence rule follows the client's cycle under client cadence and the line's frequency
   on the contract's own schedule.
+- `ee/server/src/__tests__/unit/contractSimulator.scenarioPanel.test.ts` (existing suite) — the
+  scenario panel names the client cycle instead of offering a frequency on a client-cadence line,
+  hands the select back on the contract's own schedule, and stores the client's cycle on the way
+  back.
 
 Run on this branch: the billing card suites (12 files, 138 tests), the server unit suites for the
 card (9 files, 56 tests), the client-package suites (2 files, 46 tests) and the EE simulator
