@@ -101,17 +101,22 @@ not a rebase away.
   where the simulation bills one client period at a time and never reads it. Such a line now states
   the scenario's client cycle with the pointer to the Billing schedule control that does let a
   frequency be chosen, and moving a line onto the client's schedule stores that cycle.
-- Every writer of the client's cycle performs the whole change. The REST client update and the
-  service-request account mapping wrote `clients.billing_cycle` alone, skipping the cycle windows,
-  the recurring-period ledger and the frequency relabel; both now go through one shared entry point
-  that preserves the client's stored anchor. A client merge moves contracts to a client with
-  another cycle, so it relabels the MOVED contracts' lines that agreed with the source client's
-  cycle (legacy mismatches and the receiving client's own lines are left alone).
-- Cadence names and prompts are translated. Client cycles are rendered from
+- Cadence names, amounts and prompts are translated. Client cycles are rendered from
   `features/billing`'s `enums.billingFrequency` (extended with the `bi-weekly` and `semi-annually`
   spellings a client cycle can take, plus the bi-weekly billing period), and every screen renders a
   divergent-frequency prompt from the intent's status rather than printing the shared English
-  sentence that `shared/` builds for REST bodies.
+  sentence that `shared/` builds for REST bodies. That covers every sentence a cadence appears in:
+  the wizard's recurring preview and the Review step that shares it (the preview takes the cycle
+  formatter from its callers), the mismatch audit panel's rows, the billing-cycle change
+  confirmation in `ClientBillingSchedule` (cycle name from the same keys as its own picker, example
+  amount through the active locale instead of an en-US `toFixed`), and the two client-portal billing
+  cards, which read `enums.billingFrequency` instead of the legacy `frequency.*` group that has no
+  bi-weekly, semi-annual or annual label.
+- The contracts list and a contract's header give the same answer. The list printed
+  `contracts.billing_frequency` while `ContractHeader` printed the owning client's cycle for the
+  same contract. The list rows now carry the owner's cycle and a grouped count of lines on the
+  contract's own schedule (not a SELECT-list `EXISTS`, which Citus refuses on a distributed table)
+  and apply the header's rule.
 - Bucket usage no longer assumes three frequencies. With no matching service period,
   `bucketUsageService.ts` derives the bucket period and its rollover for every client cycle
   (weekly, bi-weekly, monthly, quarterly, semi-annual, annual) instead of throwing
@@ -124,7 +129,10 @@ billing exactly what they bill today, and keep their stored frequency.
 
 - `listContractCadenceFrequencyMismatches` lists them with what they invoice per period today
   against the frequency they were authored at. It is surfaced as a panel on the billing dashboard
-  and as a flag on the line in the contract's Lines tab.
+  and as a flag on the line in the contract's Lines tab. The list is always capped — the panel asks
+  for the five rows it shows — and the total comes back as a count that reads no row, so a tenant
+  with hundreds of mismatches does not ship them all, client names included, on every dashboard
+  load.
 - An unrelated edit of such a line (rename, re-rate) saves with the frequency column byte-identical
   — through the line editor, which sends `cadence_owner` on every save, and through REST, where API
   clients send whole objects back.
@@ -211,12 +219,36 @@ of create, update and both copy endpoints describes `error.code`
 (`server/src/lib/mcp/registry.generated.ts`, `ee/server/src/chat/registry/apiRegistry.generated.ts`)
 are regenerated for the new schema field and the new descriptions.
 
+## Decision needed: where a converted quote's divergent line bills
+
+The card's plan stated the conversion rule per LINE: an item whose quoted frequency diverges from
+the client's cycle goes on the contract's own schedule, and the matching items stay on the client's.
+This branch instead decides once for the whole contract
+(`shared/billingClients/convertedRecurringLineCadence.ts`), because a per-line rule produces a draft
+with mixed cadence owners and the wizard holds a single one, so such a draft could not be reopened.
+The two options differ in three visible ways:
+
+| | Whole contract (this branch) | Per line (the plan's wording) |
+| --- | --- | --- |
+| Invoice dates of the items that DID match the client's cycle | They move: the contract's own anniversary windows, anchored to the contract start, instead of the client's billing windows. Same frequency, different dates. | Unchanged — they keep the client's billing windows. |
+| A weekly or bi-weekly client with one divergent per-period item | Refused. Moving the contract would put its hourly/usage lines on a weekly or bi-weekly contract cadence, which that schedule cannot bill, so the conversion fails cleanly and the quote stays unconverted. | Converts. Only the divergent line moves, and it moves at its own (supported) quoted frequency; a weekly or bi-weekly QUOTED frequency is still refused. |
+| Reopening the converted draft in the contract wizard | Works: one cadence owner. | Refused with a toast whenever the quote mixed matching and divergent items. |
+
+Both are defensible; this branch ships the first. Changing to the second means either accepting that
+mixed-owner drafts cannot be resumed or giving the wizard a per-line cadence owner, which is a
+larger change than this card.
+
 ## Known gaps
 
-- A client merge moves contracts between clients. Their lines' frequency labels now follow the new
-  owner, but the merge still does not regenerate those contracts' `recurring_service_periods` to the
-  receiving client's cadence — pre-existing behaviour, unchanged by this card, and visible as the
-  invoicing screen's repair path rather than as a wrong amount.
+- Three paths write `clients.billing_cycle` directly, outside the in-product billing-cycle actions
+  that call `applyClientCadenceChange`: the REST client update
+  (`PUT /api/v1/clients`, `ClientService.update`), the service-request account mapping
+  (`accountDestinationProvider`, field `billing_cycle`) and the client merge (which moves contracts
+  to a client with another cycle). They get neither the recurring-period regeneration nor the
+  frequency relabel this card adds, so after one of them every client-cadence line of that client
+  whose stored frequency was the old cycle now disagrees with the new one: it shows the mismatch
+  chip in the contract's Lines tab and appears in the audit panel, while it keeps billing exactly
+  what it billed before (per client period). Routing them is deliberately left out of this card.
 - MRR still ignores pricing schedules and discounts; card f5a2b52d owns that. This card changed
   only which frequency a client-cadence line is normalised by.
 - A subject that holds `billing:create` but not `billing:read` receives client rows without their
@@ -264,11 +296,16 @@ Added suites (new unless noted):
 - `packages/billing/tests/contractWizardResume.test.tsx` — a resumed draft whose line frequency the
   client's schedule will not bill is asked about and cannot advance until it is answered, and saves
   once its lines state the cycle.
-- `packages/billing/tests/clientCadenceFrequencyLocalization.ui.test.tsx` — cycle names and both
-  divergent-frequency prompts resolved against the REAL German resources, so a key read from a
-  namespace that does not carry it fails.
-- `packages/clients/src/lib/clientMergeEngine.test.ts` — a merge relabels only the moved lines that
-  agreed with the source client's cycle.
+- `packages/billing/tests/clientCadenceFrequencyLocalization.ui.test.tsx` — cycle names, both
+  divergent-frequency prompts, the wizard's recurring-preview sentence and the audit panel's rows
+  resolved against the REAL German resources, so a key read from a namespace that does not carry it
+  fails. Its portal counterpart is
+  `packages/client-portal/src/components/billing/billedCadenceLabel.test.ts` (every client cycle,
+  German and English, from the real locale files), and the cycle-change confirmation has a German
+  case in `server/src/test/unit/billing/ClientBillingSchedule.ui.test.tsx` that also fails on a
+  dot-decimal amount.
+- `packages/billing/tests/clientCadenceFrequencyAudit.query.test.ts` — the audit reads at most the
+  rows it was asked for, ordered, and counts the total without reading rows.
 - `ee/server/src/__tests__/unit/contractSimulator.cadencePrepaidBlockLedger.test.ts` — the
   simulator's cadence rule follows the client's cycle under client cadence and the line's frequency
   on the contract's own schedule.
@@ -277,12 +314,15 @@ Added suites (new unless noted):
   hands the select back on the contract's own schedule, and stores the client's cycle on the way
   back.
 
-Run on this branch: the billing card suites (12 files, 138 tests), the server unit suites for the
-card (9 files, 56 tests), the client-package suites (2 files, 46 tests) and the EE simulator
-prepaid-block suites (3 files, 14 tests) all pass; `tsc --noEmit` is clean for `packages/billing`,
-`packages/clients`, `packages/client-portal`, `packages/types`, `ee/temporal-workflows` and
-`server`; translation validation, the i18n audit, the glossary tests, the template-parity test and
-the untranslated-UI gate pass. The template client-cadence integration suite and the
+Run on this branch: the billing card suites (22 files, 205 tests), the server unit suites for the
+card (11 files, 79 tests), the client and client-portal package suites (26 files, 135 tests) and the
+EE simulator suites (2 files, 11 tests) all pass; so do the S20 coverage contracts
+(read-authorization, permission, write-admission, fixtures: 4 files, 20 tests) — the resumed draft's
+client-cycle read goes through the client read scope rather than reading `clients` directly, which
+is what that gate requires and the pinned list cannot absorb. `tsc --noEmit` is clean for
+`packages/billing`, `packages/clients`, `packages/client-portal`, `packages/types` and `server`
+(the last with `NODE_OPTIONS=--max-old-space-size=14336`); translation validation, the locale
+quality gates, the pseudo-locale sync and the translation-key resolution gate pass. The template client-cadence integration suite and the
 quote-conversion infrastructure suite are database suites run by their CI lanes. The slot's own
 database was used to preview the reproduction before the change: a quarterly 900.00 line and an
 annual 12,000.00 line on a monthly client each billed their full rate in every one of six monthly
