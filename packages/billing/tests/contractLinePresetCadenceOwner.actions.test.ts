@@ -6,6 +6,7 @@ const CONTRACT_CADENCE_ROLLOUT_BLOCK_MESSAGE =
 
 const createTenantKnex = vi.fn();
 let currentTrx: any;
+let ownerCycle: string | undefined;
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
@@ -132,7 +133,7 @@ const makeTrx = () => {
     if (table === 'contracts as ct') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => undefined);
+      builder.first = vi.fn(async () => ownerCycle ? { contract_id: 'contract-1', billing_cycle: ownerCycle } : undefined);
       return builder;
     }
 
@@ -152,6 +153,7 @@ const makeTrx = () => {
 describe('contract line cadence_owner action persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    ownerCycle = undefined;
     vi.mocked(hasPermission).mockReturnValue(true);
     const { trx } = makeTrx();
     currentTrx = trx;
@@ -176,6 +178,45 @@ describe('contract line cadence_owner action persistence', () => {
       enable_proration: false,
       billing_cycle_alignment: 'start',
     });
+  });
+
+  it.each([
+    ['quarterly', 'choice-required', true],
+    ['weekly', 'unsupported', false],
+    ['bi-weekly', 'unsupported', false],
+  ])('returns a serializable %s preset refusal before any write', async (frequency, status, supported) => {
+    ownerCycle = 'monthly';
+    presetFindById.mockResolvedValue({
+      preset_id: 'preset-1', preset_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: frequency, cadence_owner: 'client',
+    });
+    presetFixedConfigGetByPresetId.mockResolvedValue({ base_rate: 90000 });
+    const { copyPresetToContractLine } = await import('../src/actions/contractLinePresetActions');
+    const { isClientCadenceFrequencyActionError } = await import('../src/lib/billing/clientCadenceFrequencyActionError');
+    const result = JSON.parse(JSON.stringify(await copyPresetToContractLine('contract-1', 'preset-1')));
+    expect(isClientCadenceFrequencyActionError(result)).toBe(true);
+    expect(result).toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED', status,
+      authoredFrequency: frequency, authoredRate: 90000, clientBillingCycle: 'monthly',
+      contractCadenceSupported: supported, choiceRequired: supported,
+      resolutions: supported ? ['contract-cadence', 'client-period'] : ['client-period'],
+      messageKey: expect.any(String),
+    });
+    expect(contractLineCreate).not.toHaveBeenCalled();
+    expect(fixedConfigUpsert).not.toHaveBeenCalled();
+    expect(syncRecurringServicePeriods).not.toHaveBeenCalled();
+  });
+
+  it('keeps an explicit zero rate in the typed preset choice', async () => {
+    ownerCycle = 'monthly';
+    presetFindById.mockResolvedValue({
+      preset_id: 'preset-1', preset_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: 'quarterly', cadence_owner: 'client',
+    });
+    const { copyPresetToContractLine } = await import('../src/actions/contractLinePresetActions');
+    expect(await copyPresetToContractLine('contract-1', 'preset-1', { base_rate: 0 }))
+      .toMatchObject({ status: 'choice-required', authoredRate: 0 });
+    expect(contractLineCreate).not.toHaveBeenCalled();
   });
 
   it.each(['weekly', 'bi-weekly'])('refuses an unsupported %s custom contract-cadence line before writing', async (frequency) => {

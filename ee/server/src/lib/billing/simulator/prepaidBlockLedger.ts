@@ -27,6 +27,7 @@ import { normalizeAnchorSettingsForCycle } from "@alga-psa/shared/billingClients
 import type { ResolvedBillingTiming } from "@alga-psa/billing/lib/billing/domain";
 import {
   normalizeBillingCycle,
+  normalizeClientBillingCycle,
   type SimulatedInvoicePeriodWindow,
 } from "./hypotheticalPeriods";
 import {
@@ -59,7 +60,7 @@ export function cadenceRuleForLine(
     // CLIENT's billing cycle and never reads the line's own frequency, so
     // stepping the ledger by that frequency simulated periods — and so block
     // validity and rollover — that invoicing would never produce.
-    const billingCycle = normalizeBillingCycle(
+    const billingCycle = normalizeClientBillingCycle(
       scenario.invoice_schedule.billing_cycle ?? line.billing_frequency,
     );
     return {

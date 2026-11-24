@@ -152,6 +152,7 @@ export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
   client_id: string;
   client_name: string | null;
   client_billing_cycle: string | null;
+  currency_code: string;
 };
 
 /**
@@ -216,10 +217,12 @@ export async function countClientCadenceFrequencyMismatches(
  */
 export async function listClientCadenceFrequencyMismatches(
   conn: Knex | Knex.Transaction,
-  params: ClientCadenceFrequencyMismatchFilter & { limit?: number },
+  params: ClientCadenceFrequencyMismatchFilter & { limit?: number; offset?: number },
 ): Promise<ClientCadenceFrequencyMismatchRow[]> {
   const query = clientCadenceFrequencyMismatchQuery(conn, params);
-  if (params.limit) query.orderBy('cl.contract_line_id').limit(params.limit);
+  query.orderBy('cl.contract_line_id');
+  if (params.limit) query.limit(params.limit);
+  if (params.offset) query.offset(params.offset);
 
   const rows = (await query.select({
     contract_line_id: 'cl.contract_line_id',
@@ -232,6 +235,7 @@ export async function listClientCadenceFrequencyMismatches(
     client_id: 'cli.client_id',
     client_name: 'cli.client_name',
     client_billing_cycle: 'cli.billing_cycle',
+    currency_code: 'ct.currency_code',
   })) as ClientCadenceFrequencyMismatchRow[];
 
   // Compared in JS so the canonical spelling rule ('semi_annually' folds into

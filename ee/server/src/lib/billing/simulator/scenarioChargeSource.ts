@@ -921,6 +921,10 @@ function usageUnitForPool(line: ScenarioLine, serviceId: string | undefined): st
 
 function cadenceQuantityLabel(lineCycle: string): string {
   switch (lineCycle) {
+    case "weekly":
+      return "1 week";
+    case "bi-weekly":
+      return "2 weeks";
     case "quarterly":
       return "3 months";
     case "semi-annually":

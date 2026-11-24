@@ -135,12 +135,14 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
    * mistake. Callers surface it as a choice instead of a plain refusal.
    */
   readonly choiceRequired: boolean;
+  readonly authoredRate: number | null;
 
   constructor(input: {
     authoredFrequency: string;
     clientBillingCycle: string;
     message?: string;
     choiceRequired?: boolean;
+    authoredRate?: number | null;
   }) {
     const contractCadenceSupported = isSupportedContractCadenceFrequency(input.authoredFrequency);
     super(
@@ -149,6 +151,7 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
         ? clientCadenceFrequencyNotAllowedMessage(input.authoredFrequency, input.clientBillingCycle)
         : unsupportedContractCadenceFrequencyMessage(input.authoredFrequency, input.clientBillingCycle)),
     );
+    this.authoredRate = input.authoredRate ?? null;
     this.name = 'ClientCadenceFrequencyNotAllowedError';
     this.authoredFrequency = input.authoredFrequency;
     this.clientBillingCycle = input.clientBillingCycle;
@@ -159,6 +162,7 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
   /** Structured payload the REST error envelope carries alongside the message. */
   get details(): {
     authoredFrequency: string;
+    authoredRate: number | null;
     clientBillingCycle: string;
     contractCadenceSupported: boolean;
     choiceRequired: boolean;
@@ -166,6 +170,7 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
   } {
     return {
       authoredFrequency: this.authoredFrequency,
+      authoredRate: this.authoredRate,
       clientBillingCycle: this.clientBillingCycle,
       contractCadenceSupported: this.contractCadenceSupported,
       choiceRequired: this.choiceRequired,
@@ -312,6 +317,7 @@ export type CopiedRecurringLineCadence = {
 export function resolveCopiedClientCadenceFrequency(input: {
   sourceCadenceOwner: string | null | undefined;
   sourceBillingFrequency: string | null | undefined;
+  authoredRate?: number | null;
   clientBillingCycle: string | null | undefined;
   resolution?: DivergentFrequencyResolution | null;
 }): CopiedRecurringLineCadence {
@@ -337,6 +343,7 @@ export function resolveCopiedClientCadenceFrequency(input: {
   if (intent.status === 'unsupported') {
     throw new ClientCadenceFrequencyNotAllowedError({
       authoredFrequency: intent.authoredFrequency,
+      authoredRate: input.authoredRate,
       clientBillingCycle: intent.clientCycle,
       message: intent.message,
     });
@@ -344,6 +351,7 @@ export function resolveCopiedClientCadenceFrequency(input: {
   if (!input.resolution) {
     throw new ClientCadenceFrequencyNotAllowedError({
       authoredFrequency: intent.authoredFrequency,
+      authoredRate: input.authoredRate,
       clientBillingCycle: intent.clientCycle,
       message: intent.message,
       choiceRequired: true,

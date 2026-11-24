@@ -38,7 +38,7 @@ import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa
 
 import { ClientCadenceFrequencyNotice } from '../ClientCadenceFrequencyNotice';
 import { DraftFrequencyChoice } from './DraftFrequencyChoice';
-import { draftClientCadenceFrequencyDivergence } from './draftLineFrequency';
+import { draftClientCadenceFrequencyDivergence, keepDraftLineFrequenciesOnContractCadence } from './draftLineFrequency';
 import { templatePickerLabel } from './templatePickerOption';
 
 type TemplateOption = {
@@ -448,7 +448,7 @@ export function ContractBasicsStep({
             clientName={summaryClient?.client_name ?? null}
             onResolve={(resolution) =>
               resolution === 'contract-cadence'
-                ? updateData({ cadence_owner: 'contract' })
+                ? updateData(keepDraftLineFrequenciesOnContractCadence(data))
                 : updateData(clearedLineFrequencies)
             }
           />

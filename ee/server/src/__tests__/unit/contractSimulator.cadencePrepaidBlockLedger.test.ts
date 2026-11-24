@@ -4,6 +4,7 @@
  * draws, and the share of demand the blocks absorbed. No database access.
  */
 
+import { nthCadenceBoundaryAfter } from '@alga-psa/shared/billingClients/cadenceBoundaryAdvance';
 import { describe, expect, it } from 'vitest';
 import { buildCadencePrepaidBlockLedger, cadenceRuleForLine } from '@ee/lib/billing/simulator/prepaidBlockLedger';
 
@@ -147,4 +148,19 @@ describe('cadenceRuleForLine', () => {
 
     expect(rule).toMatchObject({ owner: 'client', billingCycle: 'quarterly' });
   });
+});
+
+it.each([
+  ['weekly', '2026-11-09', '2026-11-16'],
+  ['bi-weekly', '2026-11-16', '2026-11-30'],
+])('preserves %s client block validity and rollover boundaries', (cycle, next, rollover) => {
+  const scenario = {
+    invoice_schedule: { billing_cycle: cycle, anchor: {
+      day_of_month: null, month_of_year: null, day_of_week: 1, reference_date: '2026-11-02',
+    } },
+  } as any;
+  const rule = cadenceRuleForLine(scenario, { cadence_owner: 'client', billing_frequency: 'quarterly' } as any);
+  expect(rule.billingCycle).toBe(cycle);
+  expect(nthCadenceBoundaryAfter('2026-11-02', 1, rule)).toBe(next);
+  expect(nthCadenceBoundaryAfter('2026-11-02', 2, rule)).toBe(rollover);
 });

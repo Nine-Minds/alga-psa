@@ -123,7 +123,10 @@ billing exactly what they bill today, and keep their stored frequency.
   and as a flag on the line in the contract's Lines tab. The list is always capped — the panel asks
   for the five rows it shows — and the total comes back as a count that reads no row, so a tenant
   with hundreds of mismatches does not ship them all, client names included, on every dashboard
-  load.
+  load. MSP principals with billing read permission can load successive pages to review every
+  mismatch and open its contract. Rows show the per-period rate and both monthly valuations in
+  the contract currency when a line rate is available; otherwise they link to rate details.
+  Portal principals cannot query this tenant-wide commercial audit, even with billing read.
 - An unrelated edit of such a line (rename, re-rate) saves with the frequency column byte-identical
   — through the line editor, which sends `cadence_owner` on every save, and through REST, where API
   clients send whole objects back.
@@ -344,3 +347,30 @@ confirmation, Overview and Review UI suites; the real German server-action local
 22 REST frequency tests; and simulator cadence/draft tests. `packages/billing` TypeScript and
 `git diff --check` passed. Database parity/Overview integration assertions were updated for the
 pipeline; database reproduction and the full browser check were not repeated in this round.
+
+
+## Remaining review findings resolved
+
+- The audit now applies the existing MSP principal/tenant/billing-read guard before querying,
+  displays available amounts in contract currency, and offers paginated access to every row.
+- Preset and template copy refusals preserve a serializable status, authored rate, frequency,
+  client cycle, choice flag, and supported resolutions alongside their localized message.
+- Keeping a resumed draft's authored frequencies updates the affected fixed-line cadence owners,
+  preserves matching client-owned lines, and no longer hides an unresolved explicit client line
+  when the wizard default changes.
+- Simulator service-period generation and the prepaid-block ledger retain weekly and bi-weekly
+  client cycles for charges, validity and rollover. Client lines no longer receive a false monthly
+  fallback diagnostic; contract cadence retains its existing normalization.
+- Legacy `semi_annually` mismatch badges use the canonical, localized cadence formatter.
+
+These corrections do not change the REST request schema, engine amounts, or stored customer data.
+The direct client-cycle writers remain the known excluded gap described above. OpenAPI and MCP
+artifacts from the earlier schema change remain current; no generator rerun is required here.
+
+
+Verification for these corrections: 202 focused tests across 16 suites passed (billing policy,
+UI, audit authorization/query/pagination, preset refusals, REST updates/copies, and simulator
+periods/ledger/coverage). Billing TypeScript, translation validation across all 11 locales,
+pseudo-locale regeneration, and `git diff --check` passed. Database and browser reproduction
+were not repeated in this round; the earlier slot evidence above remains the reproduction.
+No external resources were created, and the pre-existing browser evidence directory was untouched.

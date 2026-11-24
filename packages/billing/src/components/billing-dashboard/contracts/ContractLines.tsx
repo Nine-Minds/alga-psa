@@ -1496,7 +1496,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                           >
                             {t('contractLines.frequencyMismatch', {
                               defaultValue: 'Authored {{frequency}} — bills every {{cycle}}',
-                              frequency: formatBillingFrequency(line.billing_frequency),
+                              frequency: formatClientBillingCycle(line.billing_frequency),
                               cycle: formatClientBillingCycle(clientBillingCycle),
                             })}
                           </Badge>

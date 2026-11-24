@@ -50,7 +50,7 @@ describe('client-cadence frequency: every write path is wired', () => {
     const basics = read('../src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx');
     // The question sits next to the cadence control that answers it.
     expect(basics).toContain('draftFrequencyDivergence ? (\n          <DraftFrequencyChoice');
-    expect(basics).toContain("? updateData({ cadence_owner: 'contract' })");
+    expect(basics).toContain("? updateData(keepDraftLineFrequenciesOnContractCadence(data))");
     expect(basics).toContain(': updateData(clearedLineFrequencies)');
     const wizard = read('../src/components/billing-dashboard/contracts/ContractWizard.tsx');
     expect(wizard).toContain('const draftFrequency = draftFrequencyUnansweredMessage();');
@@ -190,12 +190,14 @@ describe('client-cadence frequency: every write path is wired', () => {
   // count. Behaviour: clientCadenceFrequencyAudit.query.test.ts.
   it('the audit is capped and reports the total separately', () => {
     const source = read('../src/actions/contractCadenceFrequencyAudit.ts');
-    expect(source).toContain('listClientCadenceFrequencyMismatches(knex, { ...scope, limit })');
+    expect(source).toContain('listClientCadenceFrequencyMismatches(knex, { ...scope, limit, offset })');
     expect(source).toContain('countClientCadenceFrequencyMismatches(knex, scope)');
     expect(source).toContain('return { mismatches, totalCount };');
     const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
     expect(rule).toContain('export async function countClientCadenceFrequencyMismatches(');
-    expect(rule).toContain("query.orderBy('cl.contract_line_id').limit(params.limit)");
+    expect(rule).toContain("query.orderBy('cl.contract_line_id')");
+    expect(rule).toContain("query.limit(params.limit)");
+    expect(rule).toContain("query.offset(params.offset)");
   });
 
   it('the billing dashboard is the entry point to that list', () => {

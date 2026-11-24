@@ -52,8 +52,8 @@ import {
   buildInvoicePeriods,
   generateLineServicePeriods,
   isSupportedBillingFrequency,
-  monthsPerCycle,
   normalizeBillingCycle,
+  normalizeClientBillingCycle,
   type SimulatedInvoicePeriodWindow,
 } from "./hypotheticalPeriods";
 import {
@@ -232,7 +232,9 @@ export async function loadSimulationCalculationInput(
   for (const line of scenario.lines) {
     simulateLineDiagnostics(line, diagnostics, currencyCode);
 
-    const lineCycle = normalizeBillingCycle(line.billing_frequency);
+    const lineCycle = line.cadence_owner === "contract"
+      ? normalizeBillingCycle(line.billing_frequency)
+      : normalizeClientBillingCycle(scenario.invoice_schedule.billing_cycle);
 
     const lineFacts = buildResolvedContractLineFacts(
       tenant,
@@ -399,7 +401,7 @@ function simulateLineDiagnostics(
   diagnostics: SimulationDiagnostic[],
   currencyCode: string,
 ): void {
-  if (!isSupportedBillingFrequency(line.billing_frequency)) {
+  if (line.cadence_owner === "contract" && !isSupportedBillingFrequency(line.billing_frequency)) {
     diagnostics.push({
       severity: "info",
       line_key: line.key,

@@ -151,7 +151,7 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Badge', () => ({
-  Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Badge: ({ children, variant, ...props }: any) => <span {...props}>{children}</span>,
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
@@ -279,6 +279,17 @@ describe('ContractLines arrears first-invoice hint', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('canonicalizes a legacy semi_annually frequency in the mismatch badge', async () => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([line({ billing_frequency: 'semi_annually' })]);
+    render(<ContractLines
+      contract={{ contract_id: 'contract-1', contract_name: 'Managed', currency_code: 'USD', is_template: false } as any}
+      clientId="client-1"
+    />);
+    const badge = await screen.findByTestId('contract-line-frequency-mismatch-line-1');
+    expect(badge.textContent).toBe('Authored semi-annually — bills every monthly');
+    expect(badge.textContent).not.toContain('semi_annually');
   });
 
   it('follows the pending Billing Timing select', async () => {

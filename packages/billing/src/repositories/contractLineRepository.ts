@@ -681,6 +681,7 @@ export async function cloneTemplateLineToContract(
   const copiedCadence = resolveCopiedClientCadenceFrequency({
     sourceCadenceOwner: templateLine.cadence_owner,
     sourceBillingFrequency: edits.billing_frequency ?? templateLine.billing_frequency,
+    authoredRate: effectiveLineRate,
     clientBillingCycle: options.clientBillingCycle ?? null,
     resolution: edits.divergent_frequency_resolution ?? options.divergentFrequencyResolution,
   });

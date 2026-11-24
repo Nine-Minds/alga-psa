@@ -43,6 +43,7 @@ const interpolate = (template: string, options?: Record<string, unknown>) =>
   template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? `{{${name}}}`));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => ({ locale: 'de' }),
   useTranslation: (namespace: string) => ({
     t: (key: string, options?: Record<string, unknown>) => {
       const translated = readKey(namespace, key);
@@ -103,6 +104,7 @@ vi.mock('@alga-psa/billing/actions/contractCadenceFrequencyAudit', () => ({
         clientName: 'Acme',
         authoredFrequency: 'semi-annually',
         clientBillingCycle: 'bi-weekly',
+        currencyCode: 'EUR',
         periodCents: 90000,
         billedMonthlyCents: 195000,
         authoredMonthlyCents: 15000,
@@ -228,6 +230,9 @@ describe('client-cadence frequency copy in German', () => {
     // Six of seven rows are not shipped; the count still names all of them.
     expect(text).toContain('7 Vertragsposition(en)');
     expect(text).toContain('und 6 weitere');
+    expect(text).toContain('900,00');
+    expect(text).toContain('monatlicher Wert 1.950,00');
+    expect(text).toContain('erfasste Häufigkeit: 150,00');
     expectNoEnglishCadenceName(text);
   });
 

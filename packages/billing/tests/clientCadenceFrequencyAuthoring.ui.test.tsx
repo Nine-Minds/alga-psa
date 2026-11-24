@@ -56,8 +56,10 @@ import { DivergentPresetFrequencyChoice } from '../src/components/billing-dashbo
 
 import { ClientCadenceFrequencyNotice } from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
 import { ContractLineFrequencyResolution } from '../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution';
+import { resolveRecurringAuthoringPolicy } from '../../../shared/billingClients/recurringAuthoringPolicy';
+import { projectFixedLinesForSubmission } from '../src/lib/contractWizardFixedLines';
 import { DraftFrequencyChoice } from '../src/components/billing-dashboard/contracts/wizard-steps/DraftFrequencyChoice';
-import { draftClientCadenceFrequencyDivergence } from '../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency';
+import { draftClientCadenceFrequencyDivergence, keepDraftLineFrequenciesOnContractCadence } from '../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency';
 
 describe('ClientCadenceFrequencyNotice', () => {
   it('names the client cycle instead of offering a frequency', () => {
@@ -300,4 +302,34 @@ it('confirms the effective overridden preset rate, including an explicit zero', 
   selection.buildPresetOverrides = () => ({ base_rate: 0 });
   rerender(<DivergentPresetFrequencyChoice presetSelection={selection} clientBillingCycle="monthly" />);
   expect(screen.getByText('Bill 0.00 every monthly (client schedule)')).toBeTruthy();
+});
+
+it('the draft keep-frequency choice updates the submitted line owner and passes authoring validation', () => {
+  const draft = {
+    cadence_owner: 'client' as const,
+    client_billing_cycle: 'monthly',
+    fixed_lines: [
+      { line_key: 'legacy', cadence_owner: 'client' as const, billing_frequency: 'quarterly', base_rate: 90000, services: [{ service_id: 'svc', quantity: 1 }], enable_proration: false },
+      { line_key: 'matching', billing_frequency: 'monthly', base_rate: 30000, services: [{ service_id: 'svc', quantity: 1 }], enable_proration: false },
+      { line_key: 'contract', cadence_owner: 'contract' as const, billing_frequency: 'annually', base_rate: 120000, services: [{ service_id: 'svc', quantity: 1 }], enable_proration: false },
+    ],
+  };
+  const onResolve = vi.fn();
+  render(<DraftFrequencyChoice divergence={draftClientCadenceFrequencyDivergence(draft)!} onResolve={onResolve} />);
+  fireEvent.click(screen.getByText("Keep quarterly billing on the contract's own schedule"));
+  expect(onResolve).toHaveBeenCalledWith('contract-cadence');
+  const resolved = { ...draft, ...keepDraftLineFrequenciesOnContractCadence(draft) };
+  const submitted = projectFixedLinesForSubmission(resolved.fixed_lines);
+  expect(submitted.map((line) => [line.cadence_owner, line.billing_frequency])).toEqual([
+    ['contract', 'quarterly'], ['client', 'monthly'], ['contract', 'annually'],
+  ]);
+  for (const line of submitted) {
+    expect(() => resolveRecurringAuthoringPolicy({
+      lineType: 'Fixed', cadenceOwner: line.cadence_owner ?? resolved.cadence_owner,
+      billingFrequency: line.billing_frequency, clientBillingCycle: 'monthly',
+    })).not.toThrow();
+  }
+  expect(draftClientCadenceFrequencyDivergence(resolved)).toBeNull();
+  // A default-only change must not hide an unresolved explicit client line.
+  expect(draftClientCadenceFrequencyDivergence({ ...draft, cadence_owner: 'contract' })).not.toBeNull();
 });

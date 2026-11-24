@@ -7,7 +7,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-type Call = { table: string; limited: number | null; ordered: string | null; counted: boolean };
+type Call = { table: string; limited: number | null; ordered: string | null; counted: boolean; offset: number | null };
 
 const calls: Call[] = [];
 const ROWS = [
@@ -27,7 +27,7 @@ const ROWS = [
 
 vi.mock('@alga-psa/db', () => {
   const makeBuilder = (table: string) => {
-    const call: Call = { table, limited: null, ordered: null, counted: false };
+    const call: Call = { table, limited: null, ordered: null, counted: false, offset: null };
     calls.push(call);
     const builder: any = {};
     for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere']) {
@@ -41,6 +41,7 @@ vi.mock('@alga-psa/db', () => {
       call.limited = value;
       return builder;
     };
+    builder.offset = (value: number) => { call.offset = value; return builder; };
     builder.count = () => {
       call.counted = true;
       return builder;
@@ -73,6 +74,12 @@ describe('client-cadence frequency mismatch audit queries', () => {
     // A limit without an order is an arbitrary five rows on every reload.
     expect(calls[0].ordered).toBe('cl.contract_line_id');
     expect(calls[0].counted).toBe(false);
+  });
+
+  it('pages past the preview without removing its cap or ordering', async () => {
+    calls.length = 0;
+    await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5, offset: 5 });
+    expect(calls[0]).toMatchObject({ limited: 5, offset: 5, ordered: 'cl.contract_line_id' });
   });
 
   it('counts the total without reading the rows', async () => {

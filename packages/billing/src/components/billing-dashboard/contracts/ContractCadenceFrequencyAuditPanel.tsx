@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Button } from '@alga-psa/ui/components/Button';
+import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -26,6 +29,9 @@ const PREVIEW_ROWS = 5;
  */
 export function ContractCadenceFrequencyAuditPanel() {
   const { t } = useTranslation('msp/billing');
+  const { money } = useCurrencyFormat();
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const formatCadence = useFormatClientBillingCycle();
   const [rows, setRows] = useState<ContractCadenceFrequencyMismatch[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -50,6 +56,24 @@ export function ContractCadenceFrequencyAuditPanel() {
     };
   }, []);
 
+  async function loadMore() {
+    setLoadingMore(true);
+    setLoadError(false);
+    try {
+      const result = await listContractCadenceFrequencyMismatches({ limit: PREVIEW_ROWS, offset: rows.length });
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        setLoadError(true);
+        return;
+      }
+      setRows((current) => [...current, ...result.mismatches]);
+      setTotalCount(result.totalCount);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   if (totalCount === 0) return null;
 
   return (
@@ -70,28 +94,48 @@ export function ContractCadenceFrequencyAuditPanel() {
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
           {rows.map((row) => (
             <li key={row.contractLineId}>
-              {t('cadenceFrequencyAudit.row', {
-                client: row.clientName ?? '',
-                contract: row.contractName ?? '',
-                line: row.contractLineName ?? '',
-                // Cadence names are translated: a raw token leaves English
-                // inside this sentence for every other language.
-                frequency: formatCadence(row.authoredFrequency),
-                cycle: formatCadence(row.clientBillingCycle),
-                defaultValue:
-                  '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills every {{cycle}}',
-              })}
+              <Link href={`/msp/billing?tab=contracts&contractId=${encodeURIComponent(row.contractId)}`} className="underline">
+                {t('cadenceFrequencyAudit.row', {
+                  client: row.clientName ?? '',
+                  contract: row.contractName ?? '',
+                  line: row.contractLineName ?? '',
+                  // Cadence names are translated: a raw token leaves English
+                  // inside this sentence for every other language.
+                  frequency: formatCadence(row.authoredFrequency),
+                  cycle: formatCadence(row.clientBillingCycle),
+                  defaultValue:
+                    '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills every {{cycle}}',
+                })}
+              </Link>
+              <p>
+                {row.periodCents != null && row.billedMonthlyCents != null && row.authoredMonthlyCents != null
+                  ? t('cadenceFrequencyAudit.amount', {
+                      amount: money(row.periodCents, row.currencyCode),
+                      cycle: formatCadence(row.clientBillingCycle),
+                      billedMonthly: money(row.billedMonthlyCents, row.currencyCode),
+                      authoredMonthly: money(row.authoredMonthlyCents, row.currencyCode),
+                      defaultValue: '{{amount}} per {{cycle}} period; monthly value {{billedMonthly}} (authored frequency: {{authoredMonthly}}/month).',
+                    })
+                  : t('cadenceFrequencyAudit.amountUnavailable', {
+                      defaultValue: 'Per-period amount unavailable; open the contract line for rate details.',
+                    })}
+              </p>
             </li>
           ))}
           {totalCount > rows.length ? (
             <li>
-              {t('cadenceFrequencyAudit.more', {
-                count: totalCount - rows.length,
-                defaultValue: 'and {{count}} more',
-              })}
+              <Button id="contract-cadence-audit-more" variant="link" disabled={loadingMore} onClick={loadMore}>
+                {t('cadenceFrequencyAudit.more', {
+                  count: totalCount - rows.length,
+                  defaultValue: 'and {{count}} more',
+                })}
+              </Button>
             </li>
           ) : null}
         </ul>
+        {loadError ? <p role="alert">{t('cadenceFrequencyAudit.loadError', {
+          defaultValue: 'Could not load more contract lines. Please try again.',
+        })}</p> : null}
       </AlertDescription>
     </Alert>
   );

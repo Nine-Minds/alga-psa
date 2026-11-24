@@ -2,7 +2,7 @@
 
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth/withAuth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { assertMspContractBillingPermission, ContractScopeError } from '../lib/billing/contractAuthorization';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   canonicalCadenceName,
@@ -26,6 +26,7 @@ export type ContractCadenceFrequencyMismatch = {
   authoredFrequency: string;
   /** What the engine actually bills it on. */
   clientBillingCycle: string;
+  currencyCode: string;
   /** Line rate in minor units, charged once per CLIENT billing period. */
   periodCents: number | null;
   /** That rate normalized to a month — what the line really costs today. */
@@ -68,12 +69,15 @@ const MAX_MISMATCH_LIMIT = 100;
 export const listContractCadenceFrequencyMismatches = withAuth(async (
   user,
   { tenant },
-  filter?: { contractId?: string; clientId?: string; limit?: number },
+  filter?: { contractId?: string; clientId?: string; limit?: number; offset?: number },
 ): Promise<ContractCadenceFrequencyAudit | ReturnType<typeof permissionError>> => {
-  const { knex } = await createTenantKnex();
-  if (!await hasPermission(user, 'billing', 'read', knex)) {
-    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+  try {
+    await assertMspContractBillingPermission(user, tenant, 'read', 'read the contract frequency audit');
+  } catch (error) {
+    if (!(error instanceof ContractScopeError)) throw error;
+    return permissionError(error.message, 'msp/billing:errors.permissions.billingRead');
   }
+  const { knex } = await createTenantKnex();
 
   const scope = {
     tenant,
@@ -81,11 +85,12 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
     clientId: filter?.clientId,
   };
   const limit = Math.min(
-    Math.max(1, filter?.limit ?? DEFAULT_MISMATCH_LIMIT),
+    Math.max(1, Number.isFinite(filter?.limit) ? Math.floor(filter!.limit!) : DEFAULT_MISMATCH_LIMIT),
     MAX_MISMATCH_LIMIT,
   );
+  const offset = Number.isFinite(filter?.offset) ? Math.max(0, Math.floor(filter!.offset!)) : 0;
   const [rows, totalCount] = await Promise.all([
-    listClientCadenceFrequencyMismatches(knex, { ...scope, limit }),
+    listClientCadenceFrequencyMismatches(knex, { ...scope, limit, offset }),
     countClientCadenceFrequencyMismatches(knex, scope),
   ]);
 
@@ -104,6 +109,7 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
       clientName: row.client_name,
       authoredFrequency,
       clientBillingCycle,
+      currencyCode: row.currency_code,
       periodCents: hasRate ? periodCents : null,
       billedMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, clientBillingCycle) : null,
       authoredMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, authoredFrequency) : null,

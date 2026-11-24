@@ -809,6 +809,9 @@
     }
   },
   "cadenceFrequencyAudit": {
+    "amount": "{{amount}} per periodo {{cycle}}; valore mensile {{billedMonthly}} (frequenza inserita: {{authoredMonthly}}/mese).",
+    "amountUnavailable": "Importo per periodo non disponibile; apri la riga del contratto per i dettagli delle tariffe.",
+    "loadError": "Impossibile caricare altre righe di contratto. Riprova.",
     "title": "Righe di contratto fatturate con una frequenza diversa da quella impostata",
     "description": "{{count}} riga/e di contratto vengono fatturate sulla pianificazione di fatturazione del cliente ma indicano un'altra frequenza di fatturazione. Ciascuna addebita la tariffa completa una volta per periodo di fatturazione del cliente. Aprire la riga di contratto e fatturarla sulla pianificazione propria del contratto oppure confermare la tariffa per periodo del cliente.",
     "row": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fattura per ogni periodo {{cycle}}",

@@ -579,6 +579,7 @@ export const copyPresetToContractLine = withAuth(async (
             const copiedCadence = resolveCopiedClientCadenceFrequency({
                 sourceCadenceOwner: overrides?.cadence_owner ?? preset.cadence_owner,
                 sourceBillingFrequency: preset.billing_frequency,
+                authoredRate: overrides?.base_rate !== undefined ? overrides.base_rate : presetFixedConfig?.base_rate,
                 clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenantId, contractId),
                 resolution: overrides?.divergent_frequency_resolution,
             });
