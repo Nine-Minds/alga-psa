@@ -24,6 +24,7 @@ import {
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
+import { getClientBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -2743,6 +2744,13 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
 
 export type DraftContractWizardData = {
   client_id: string;
+  /**
+   * `clients.billing_cycle` of the draft's client. Carried on resume so the
+   * wizard knows, before any step renders, what a client-cadence line will
+   * actually bill per period — and so it can ask about a stored frequency that
+   * is not that cycle instead of letting the save be refused.
+   */
+  client_billing_cycle?: string | null;
   billing_profile_id?: string | null;
   contract_name: string;
   start_date: string;
@@ -3176,12 +3184,14 @@ export const getDraftContractForResume = withAuth(async (
           line_name: line.contract_line_name,
           billing_frequency: line.billing_frequency,
           overtime_rate: centsOrNull(overtimeByLineId.get(line.contract_line_id)),
-          // Which cadence this line was created with answers the question the
-          // step asks when the template's frequency is not the client's cycle.
-          // Without it a resumed draft would be refused on re-save, or would
-          // quietly lose a line that bills on the contract's own schedule.
-          divergent_frequency_resolution:
-            cadenceOwnerByLineId.get(line.contract_line_id) === 'contract' ? 'contract-cadence' : 'client-period',
+          // A line created on the contract's OWN schedule has already answered
+          // the question the step asks, and dropping that answer would quietly
+          // move it onto the client's schedule. A client-cadence line is left
+          // unanswered: the step asks the user when the template's frequency is
+          // not the client's cycle, and asks nothing when it is.
+          ...(cadenceOwnerByLineId.get(line.contract_line_id) === 'contract'
+            ? { divergent_frequency_resolution: 'contract-cadence' as const }
+            : {}),
         };
 
         const lineLivePools = livePools.filter((pool) => pool.contract_line_id === line.contract_line_id).sort(poolOrder);
@@ -3240,6 +3250,7 @@ export const getDraftContractForResume = withAuth(async (
 
   const resumed: DraftContractWizardData = {
     client_id: clientContract.client_id,
+    client_billing_cycle: await getClientBillingCycle(knex, tenant, clientContract.client_id),
     billing_profile_id: clientContract.billing_profile_id ?? null,
     contract_name: contract.contract_name,
     start_date: startDate,

@@ -922,6 +922,115 @@ describe('ContractWizard resume behavior', () => {
     expect(options).toBeUndefined();
   });
 
+  it('asks what a resumed draft bills when its line frequency is not the client cycle', async () => {
+    // Resume puts the stored frequency back on wizard state and the submission
+    // sends it; under client cadence the server refuses it. The selects for it
+    // are hidden, so the wizard asks on the basics step and does not advance
+    // until the question is answered.
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+
+    render(
+      <ContractWizard
+        open={true}
+        onOpenChange={vi.fn()}
+        editingContract={{
+          contract_id: 'contract-1',
+          is_draft: true,
+          client_id: 'client-1',
+          client_billing_cycle: 'monthly',
+          contract_name: 'Draft Alpha',
+          start_date: '2026-01-01',
+          billing_frequency: 'monthly',
+          currency_code: 'USD',
+          enable_proration: false,
+          fixed_lines: [
+            {
+              line_key: 'line-1',
+              billing_frequency: 'quarterly',
+              enable_proration: false,
+              base_rate: 90000,
+              services: [{ service_id: 'svc-1', quantity: 1, pricing_basis: 'bundle' }],
+            },
+          ],
+          product_services: [],
+          hourly_services: [],
+          usage_services: [],
+        }}
+      />,
+    );
+
+    await screen.findByTestId('step-contract-basics');
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(screen.getByText('Next'));
+    });
+
+    // This file's t() mock returns the raw default, placeholders included; the
+    // interpolated sentence is asserted in clientCadenceFrequencyAuthoring.ui.
+    expect(screen.getByText(/Choose what the .* lines bill on the .* client billing schedule\./)).toBeInTheDocument();
+    expect(screen.getByTestId('step-contract-basics')).toBeInTheDocument();
+    expect(createClientContractFromWizard).not.toHaveBeenCalled();
+  });
+
+  it('saves a resumed draft once its lines state the client cycle', async () => {
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+    (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-1' });
+
+    render(
+      <ContractWizard
+        open={true}
+        onOpenChange={vi.fn()}
+        editingContract={{
+          contract_id: 'contract-1',
+          is_draft: true,
+          client_id: 'client-1',
+          client_billing_cycle: 'monthly',
+          contract_name: 'Draft Alpha',
+          start_date: '2026-01-01',
+          billing_frequency: 'monthly',
+          currency_code: 'USD',
+          enable_proration: false,
+          fixed_lines: [
+            {
+              line_key: 'line-1',
+              billing_frequency: 'quarterly',
+              enable_proration: false,
+              base_rate: 90000,
+              services: [{ service_id: 'svc-1', quantity: 1, pricing_basis: 'bundle' }],
+            },
+          ],
+          product_services: [],
+          hourly_services: [],
+          usage_services: [],
+        }}
+      />,
+    );
+
+    await screen.findByTestId('step-contract-basics');
+    const user = userEvent.setup();
+    // What the "bill per client period" answer does to the state: the line no
+    // longer authors a frequency, so the save writes the client's cycle.
+    await act(async () => {
+      await user.click(screen.getByText('Seed valid basics'));
+    });
+    for (let i = 0; i < 5; i++) {
+      await act(async () => {
+        await user.click(screen.getByText('Next'));
+      });
+    }
+    await screen.findByTestId('step-review');
+    await act(async () => {
+      await user.click(screen.getByText('Finish'));
+    });
+
+    await waitFor(() => {
+      expect(createClientContractFromWizard).toHaveBeenCalled();
+    });
+    const [submission] = (createClientContractFromWizard as any).mock.calls[0];
+    expect(submission.fixed_lines[0].billing_frequency).toBeUndefined();
+    expect(submission.billing_frequency).toBe('monthly');
+  });
+
   it('submits the client cadence default for newly created recurring lines (T112)', async () => {
     const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
     (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-new' });

@@ -3172,7 +3172,8 @@
     "draftFrequencyPrompt": "This draft was saved with {{frequency}} lines, but {{client}} bills {{cycle}}. Choose what these lines bill before finishing.",
     "draftFollowClientSchedule": "Bill every {{cycle}} on the client's billing schedule",
     "draftKeepOwnFrequency": "Keep {{frequency}} billing on the contract's own schedule",
-    "draftFrequencyUnanswered": "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule."
+    "draftFrequencyUnanswered": "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule.",
+    "draftClientFallback": "this client"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Bill {{rate}} {{frequency}} on the contract’s own schedule",

@@ -47,7 +47,11 @@ import {
   missingTemplateAmountsMessage,
 } from "./wizard-steps/templateLineAmounts";
 import { divergentTemplateLineBlocker } from "./wizard-steps/templateLineFrequency";
-import { useClientCadenceFrequencyIntentMessage } from "./ClientCadenceFrequencyNotice";
+import { draftClientCadenceFrequencyDivergence } from "./wizard-steps/draftLineFrequency";
+import {
+  useClientCadenceFrequencyIntentMessage,
+  useFormatClientBillingCycle,
+} from "./ClientCadenceFrequencyNotice";
 import {
   createClientContractFromWizard,
   listContractTemplatesForWizard,
@@ -390,6 +394,7 @@ export function ContractWizard({
 }: ContractWizardProps) {
   const { t } = useTranslation("msp/contracts");
   const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const formatCadenceName = useFormatClientBillingCycle();
   const { formatCurrency } = useFormatters();
   const money = (minorUnits: number, currencyCode: string) =>
     formatCurrency(minorUnits / 100, currencyCode || "USD", {
@@ -902,6 +907,22 @@ export function ContractWizard({
     });
   };
 
+  /**
+   * A resumed draft holding line frequencies the client's schedule will not
+   * bill. The basics step offers the two answers; until one is given the save
+   * would be refused by the server with no control on screen to fix it.
+   */
+  const draftFrequencyUnansweredMessage = (): string | null => {
+    const divergence = draftClientCadenceFrequencyDivergence(wizardData);
+    if (!divergence) return null;
+    return t("clientCadenceFrequency.draftFrequencyUnanswered", {
+      defaultValue:
+        "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule.",
+      frequency: divergence.authoredFrequencies.map(formatCadenceName).join(", "),
+      cycle: formatCadenceName(divergence.clientCycle),
+    });
+  };
+
   // `stepIndex` selects the validation logic (logical step); `errorKey` is the
   // visible step index the dialog renders errors from (they differ in template mode).
   const validateStep = (stepIndex: number, errorKey: number = currentStep): boolean => {
@@ -935,6 +956,13 @@ export function ContractWizard({
             }),
           }));
           return false;
+        }
+        {
+          const draftFrequency = draftFrequencyUnansweredMessage();
+          if (draftFrequency) {
+            setErrors((prev) => ({ ...prev, [errorKey]: draftFrequency }));
+            return false;
+          }
         }
         if (!wizardData.start_date) {
           setErrors((prev) => ({
@@ -1134,6 +1162,15 @@ export function ContractWizard({
             }
           }
           return true;
+        }
+        {
+          // The same question the basics step asks, re-checked at Finish: the
+          // server refuses a divergent frequency under client cadence.
+          const draftFrequency = draftFrequencyUnansweredMessage();
+          if (draftFrequency) {
+            setErrors((prev) => ({ ...prev, [errorKey]: draftFrequency }));
+            return false;
+          }
         }
         const hasServices =
           meaningfulFixedLines(wizardData.fixed_lines).length > 0 ||

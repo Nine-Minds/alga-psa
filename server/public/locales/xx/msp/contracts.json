@@ -3172,7 +3172,8 @@
     "draftFrequencyPrompt": "⟦Ŧħīş ḓřȧƒŧ ẇȧş şȧṽḗḓ ẇīŧħ {{frequency}} ŀīƞḗş, ƀŭŧ {{client}} ƀīŀŀş {{cycle}}. Ƈħȯȯşḗ ẇħȧŧ ŧħḗşḗ ŀīƞḗş ƀīŀŀ ƀḗƒȯřḗ ƒīƞīşħīƞɠ.⟧",
     "draftFollowClientSchedule": "⟦Ɓīŀŀ ḗṽḗřẏ {{cycle}} ȯƞ ŧħḗ ƈŀīḗƞŧ'ş ƀīŀŀīƞɠ şƈħḗḓŭŀḗ⟧",
     "draftKeepOwnFrequency": "⟦Ķḗḗƥ {{frequency}} ƀīŀŀīƞɠ ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ⟧",
-    "draftFrequencyUnanswered": "⟦Ƈħȯȯşḗ ẇħȧŧ ŧħḗ {{frequency}} ŀīƞḗş ƀīŀŀ ȯƞ ŧħḗ {{cycle}} ƈŀīḗƞŧ ƀīŀŀīƞɠ şƈħḗḓŭŀḗ.⟧"
+    "draftFrequencyUnanswered": "⟦Ƈħȯȯşḗ ẇħȧŧ ŧħḗ {{frequency}} ŀīƞḗş ƀīŀŀ ȯƞ ŧħḗ {{cycle}} ƈŀīḗƞŧ ƀīŀŀīƞɠ şƈħḗḓŭŀḗ.⟧",
+    "draftClientFallback": "⟦ŧħīş ƈŀīḗƞŧ⟧"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "⟦Ɓīŀŀ {{rate}} {{frequency}} ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ’ş ȯẇƞ şƈħḗḓŭŀḗ⟧",

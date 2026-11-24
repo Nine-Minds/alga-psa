@@ -3172,7 +3172,8 @@
     "draftFrequencyPrompt": "Det här utkastet sparades med {{frequency}} rader, men {{client}} faktureras {{cycle}}. Välj vad raderna ska fakturera innan du slutför.",
     "draftFollowClientSchedule": "Fakturera varje {{cycle}} period enligt kundens faktureringsschema",
     "draftKeepOwnFrequency": "Behåll {{frequency}} fakturering enligt avtalets eget schema",
-    "draftFrequencyUnanswered": "Välj vad {{frequency}}-raderna ska fakturera på kundens faktureringsschema ({{cycle}})."
+    "draftFrequencyUnanswered": "Välj vad {{frequency}}-raderna ska fakturera på kundens faktureringsschema ({{cycle}}).",
+    "draftClientFallback": "denna kund"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fakturera {{rate}} {{frequency}} enligt avtalets eget schema",

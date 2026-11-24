@@ -3172,7 +3172,8 @@
     "draftFrequencyPrompt": "Questa bozza è stata salvata con righe {{frequency}}, ma {{client}} fattura {{cycle}}. Scegli cosa fatturano queste righe prima di completare.",
     "draftFollowClientSchedule": "Fattura ogni periodo {{cycle}} secondo il calendario di fatturazione del cliente",
     "draftKeepOwnFrequency": "Mantieni la fatturazione {{frequency}} secondo il calendario proprio del contratto",
-    "draftFrequencyUnanswered": "Scegli cosa fatturano le righe {{frequency}} nel calendario di fatturazione del cliente ({{cycle}})."
+    "draftFrequencyUnanswered": "Scegli cosa fatturano le righe {{frequency}} nel calendario di fatturazione del cliente ({{cycle}}).",
+    "draftClientFallback": "questo cliente"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fatturare {{rate}} {{frequency}} sulla pianificazione propria del contratto",

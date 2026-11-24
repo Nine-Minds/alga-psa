@@ -3172,7 +3172,8 @@
     "draftFrequencyPrompt": "Ce brouillon a été enregistré avec des lignes {{frequency}}, mais {{client}} facture {{cycle}}. Choisissez ce que ces lignes facturent avant de terminer.",
     "draftFollowClientSchedule": "Facturer chaque période {{cycle}} selon le calendrier de facturation du client",
     "draftKeepOwnFrequency": "Conserver la facturation {{frequency}} selon le calendrier propre au contrat",
-    "draftFrequencyUnanswered": "Choisissez ce que les lignes {{frequency}} facturent sur le calendrier de facturation du client ({{cycle}})."
+    "draftFrequencyUnanswered": "Choisissez ce que les lignes {{frequency}} facturent sur le calendrier de facturation du client ({{cycle}}).",
+    "draftClientFallback": "ce client"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturer {{rate}} {{frequency}} selon le calendrier propre au contrat",

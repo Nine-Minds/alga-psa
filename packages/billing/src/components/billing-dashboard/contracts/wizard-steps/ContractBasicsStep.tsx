@@ -37,6 +37,8 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 
 import { ClientCadenceFrequencyNotice } from '../ClientCadenceFrequencyNotice';
+import { DraftFrequencyChoice } from './DraftFrequencyChoice';
+import { draftClientCadenceFrequencyDivergence } from './draftLineFrequency';
 import { templatePickerLabel } from './templatePickerOption';
 
 type TemplateOption = {
@@ -176,6 +178,17 @@ export function ContractBasicsStep({
       updateData({ billing_frequency: clientBillingCycle });
     }
   }, [followsClientSchedule, clientBillingCycle, data.billing_frequency, updateData]);
+
+  // Dropping the authored frequencies leaves the submission with nothing to
+  // request, so each line is written with the cycle the engine bills on.
+  const clearedLineFrequencies: Partial<ContractWizardData> = {
+    hourly_billing_frequency: undefined,
+    usage_billing_frequency: undefined,
+    fixed_lines: (data.fixed_lines ?? []).map((line) =>
+      line.billing_frequency === undefined ? line : { ...line, billing_frequency: undefined },
+    ),
+  };
+  const draftFrequencyDivergence = draftClientCadenceFrequencyDivergence(data);
 
   const selectedTemplate = selectedTemplateId
     ? templates.find((template) => template.contract_id === selectedTemplateId)
@@ -421,14 +434,25 @@ export function ContractBasicsStep({
             }
             updateData({
               cadence_owner: cadenceOwner,
-              hourly_billing_frequency: undefined,
-              usage_billing_frequency: undefined,
-              fixed_lines: (data.fixed_lines ?? []).map((line) =>
-                line.billing_frequency === undefined ? line : { ...line, billing_frequency: undefined },
-              ),
+              ...clearedLineFrequencies,
             });
           }}
         />
+        {/* A resumed draft (a converted quote, or a draft saved before this
+            rule) can hold line frequencies the client's schedule will not
+            bill. The selects for them are hidden here, so the question is
+            asked next to the cadence control that answers it. */}
+        {draftFrequencyDivergence ? (
+          <DraftFrequencyChoice
+            divergence={draftFrequencyDivergence}
+            clientName={summaryClient?.client_name ?? null}
+            onResolve={(resolution) =>
+              resolution === 'contract-cadence'
+                ? updateData({ cadence_owner: 'contract' })
+                : updateData(clearedLineFrequencies)
+            }
+          />
+        ) : null}
       </div>
 
       <div className="space-y-2">

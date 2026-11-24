@@ -29,9 +29,11 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain(
       'const contractWideBillingFrequency = templateId ? undefined : submission.billing_frequency;',
     );
-    // A resumed template draft carries the answer its lines were created with.
+    // A resumed template draft carries an answer only for the lines that were
+    // created on the contract's own schedule; a client-cadence line is left
+    // unanswered so the step asks rather than pre-answering for the user.
     expect(source).toContain(
-      "cadenceOwnerByLineId.get(line.contract_line_id) === 'contract' ? 'contract-cadence' : 'client-period'",
+      "...(cadenceOwnerByLineId.get(line.contract_line_id) === 'contract'\n            ? { divergent_frequency_resolution: 'contract-cadence' as const }\n            : {}),",
     );
   });
 
@@ -42,6 +44,20 @@ describe('client-cadence frequency: every write path is wired', () => {
     );
     // A template's default frequency never overwrites that cycle.
     expect(source).toContain('billing_frequency: followsClientSchedule');
+  });
+
+  it('a resumed draft is asked about, not refused, and the cycle comes back with it', () => {
+    const basics = read('../src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx');
+    // The question sits next to the cadence control that answers it.
+    expect(basics).toContain('draftFrequencyDivergence ? (\n          <DraftFrequencyChoice');
+    expect(basics).toContain("? updateData({ cadence_owner: 'contract' })");
+    expect(basics).toContain(': updateData(clearedLineFrequencies)');
+    const wizard = read('../src/components/billing-dashboard/contracts/ContractWizard.tsx');
+    expect(wizard).toContain('const draftFrequency = draftFrequencyUnansweredMessage();');
+    const actions = read('../src/actions/contractWizardActions.ts');
+    expect(actions).toContain(
+      'client_billing_cycle: await getClientBillingCycle(knex, tenant, clientContract.client_id),',
+    );
   });
 
   it('the central line update resolves the frequency against the owning client cycle', () => {

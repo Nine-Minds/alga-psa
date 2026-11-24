@@ -3172,7 +3172,8 @@
     "draftFrequencyPrompt": "Este rascunho foi salvo com linhas {{frequency}}, mas {{client}} fatura {{cycle}}. Escolha o que estas linhas faturam antes de concluir.",
     "draftFollowClientSchedule": "Faturar a cada período {{cycle}} no calendário de faturamento do cliente",
     "draftKeepOwnFrequency": "Manter o faturamento {{frequency}} no calendário próprio do contrato",
-    "draftFrequencyUnanswered": "Escolha o que as linhas {{frequency}} faturam no calendário de faturamento do cliente ({{cycle}})."
+    "draftFrequencyUnanswered": "Escolha o que as linhas {{frequency}} faturam no calendário de faturamento do cliente ({{cycle}}).",
+    "draftClientFallback": "este cliente"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Faturar {{rate}} {{frequency}} na programação do próprio contrato",

@@ -51,6 +51,8 @@ vi.mock('@alga-psa/ui/components/RadioGroup', () => ({
 
 import { ClientCadenceFrequencyNotice } from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
 import { ContractLineFrequencyResolution } from '../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution';
+import { DraftFrequencyChoice } from '../src/components/billing-dashboard/contracts/wizard-steps/DraftFrequencyChoice';
+import { draftClientCadenceFrequencyDivergence } from '../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency';
 
 describe('ClientCadenceFrequencyNotice', () => {
   it('names the client cycle instead of offering a frequency', () => {
@@ -174,5 +176,105 @@ describe('ContractLineFrequencyResolution', () => {
       />,
     );
     expect(screen.queryByTestId('contract-line-frequency-resolution-radio-line-1')).toBeNull();
+  });
+});
+
+describe('resumed draft whose line frequencies are not the client cycle', () => {
+  const monthlyClientDraft = {
+    cadence_owner: 'client' as const,
+    client_billing_cycle: 'monthly',
+    fixed_lines: [{ billing_frequency: 'quarterly' }, {}],
+  };
+
+  it('finds nothing to ask when every line already states the cycle', () => {
+    expect(
+      draftClientCadenceFrequencyDivergence({
+        cadence_owner: 'client',
+        client_billing_cycle: 'monthly',
+        fixed_lines: [{ billing_frequency: 'monthly' }, {}],
+        hourly_billing_frequency: 'monthly',
+      }),
+    ).toBeNull();
+  });
+
+  it('finds nothing to ask on the contract’s own schedule, where the frequency is honoured', () => {
+    expect(
+      draftClientCadenceFrequencyDivergence({ ...monthlyClientDraft, cadence_owner: 'contract' }),
+    ).toBeNull();
+  });
+
+  it('leaves template mode to its per-line step', () => {
+    expect(
+      draftClientCadenceFrequencyDivergence({ ...monthlyClientDraft, template_id: 'tpl-1' }),
+    ).toBeNull();
+  });
+
+  it('collects the divergent frequencies of every line type once', () => {
+    expect(
+      draftClientCadenceFrequencyDivergence({
+        ...monthlyClientDraft,
+        hourly_billing_frequency: 'quarterly',
+        usage_billing_frequency: 'annually',
+      }),
+    ).toEqual({
+      clientCycle: 'monthly',
+      authoredFrequencies: ['quarterly', 'annually'],
+      contractCadenceSupported: true,
+    });
+  });
+
+  it('reports a weekly draft as unschedulable on the contract cadence', () => {
+    expect(
+      draftClientCadenceFrequencyDivergence({
+        ...monthlyClientDraft,
+        fixed_lines: [{ billing_frequency: 'weekly' }],
+      })?.contractCadenceSupported,
+    ).toBe(false);
+  });
+
+  it('names the client, the cycle and the authored frequency, and offers both answers', () => {
+    const onResolve = vi.fn();
+    render(
+      <DraftFrequencyChoice
+        divergence={draftClientCadenceFrequencyDivergence(monthlyClientDraft)!}
+        clientName="Emerald City IT"
+        onResolve={onResolve}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'This draft was saved with quarterly lines, but Emerald City IT bills monthly. Choose what these lines bill before finishing.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText("Keep quarterly billing on the contract's own schedule"));
+    expect(onResolve).toHaveBeenCalledWith('contract-cadence');
+    fireEvent.click(screen.getByText("Bill every monthly on the client's billing schedule"));
+    expect(onResolve).toHaveBeenLastCalledWith('client-period');
+  });
+
+  it('offers only the client-period answer for a frequency the contract cadence cannot bill', () => {
+    render(
+      <DraftFrequencyChoice
+        divergence={
+          draftClientCadenceFrequencyDivergence({
+            ...monthlyClientDraft,
+            fixed_lines: [{ billing_frequency: 'bi-weekly' }],
+          })!
+        }
+        onResolve={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/on the contract's own schedule/)).toBeNull();
+    expect(screen.getByText("Bill every monthly on the client's billing schedule")).toBeTruthy();
+  });
+
+  it('reads sensibly before the client name has loaded', () => {
+    render(
+      <DraftFrequencyChoice
+        divergence={draftClientCadenceFrequencyDivergence(monthlyClientDraft)!}
+        onResolve={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/but this client bills monthly/)).toBeTruthy();
   });
 });

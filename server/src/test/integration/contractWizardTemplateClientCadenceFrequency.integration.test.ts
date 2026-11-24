@@ -364,6 +364,33 @@ describe('create a contract from a template whose frequency is not the client cy
     expect(line).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly' });
   });
 
+  it('leaves the per-client-period answer to be made again, and never pre-answers it', async () => {
+    const fixture = await seedQuarterlyTemplateAndMonthlyClient();
+
+    const draft = (await createClientContractFromWizard(
+      submissionFor(fixture, 'client-period', 'quarterly') as any,
+      { isDraft: true },
+    )) as any;
+    expect(draft.contract_id).toBeDefined();
+    created.contractIds.push(draft.contract_id);
+
+    const resumed = (await getDraftContractForResume(draft.contract_id)) as any;
+    // A client-cadence line carries no answer: the step asks the user when the
+    // frequency still differs from the cycle. Here the stored line already
+    // states the cycle, so the edit answers it and nothing is asked.
+    expect(resumed.template_lines[0].divergent_frequency_resolution).toBeUndefined();
+    expect(resumed.template_lines[0].billing_frequency).toBe('monthly');
+
+    const resaved = (await createClientContractFromWizard({
+      ...(submissionFor(fixture, undefined, 'quarterly') as any),
+      contract_id: draft.contract_id,
+      template_lines: resumed.template_lines,
+    })) as any;
+    expect(resaved.actionError ?? null).toBeNull();
+    const line = await t('contract_lines').where({ contract_id: draft.contract_id }).first();
+    expect(line).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+
   it('refuses the copy and writes nothing when the question was not answered', async () => {
     const fixture = await seedQuarterlyTemplateAndMonthlyClient();
 
