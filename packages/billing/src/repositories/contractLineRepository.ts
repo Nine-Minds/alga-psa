@@ -31,6 +31,7 @@ import {
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveClonedRate } from '../lib/billing/pricing/resolveFixedLineRate';
 import { hourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from '@alga-psa/shared/billingClients/fixedMemberRate';
 
 export type DetailedContractLine = IContractLineMapping & {
@@ -960,11 +961,11 @@ export async function cloneTemplateLineToContract(
         const hourlyMinimum =
           edits.minimum_billable_time !== undefined
             ? edits.minimum_billable_time
-            : templateHourly?.minimum_billable_time ?? templateLine.minimum_billable_time ?? 15;
+            : templateHourly?.minimum_billable_time ?? templateLine.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
         const hourlyRoundUp =
           edits.round_up_to_nearest !== undefined
             ? edits.round_up_to_nearest
-            : templateHourly?.round_up_to_nearest ?? templateLine.round_up_to_nearest ?? 15;
+            : templateHourly?.round_up_to_nearest ?? templateLine.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
 
         // Overtime precedence: edit > resolved slot amount > the line's resolved
         // overtime rate (same fallback the template columns had).
