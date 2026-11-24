@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import knexLib from 'knex';
-import { processRenewalQueueHandler } from '../src/lib/handlers/processRenewalQueueHandler';
+import {
+  processRenewalQueueHandler,
+  runAutoRenewalExtensionPass,
+} from '../src/lib/handlers/processRenewalQueueHandler';
 import { expiredHourBlocksHandler } from '../src/lib/handlers/expiredHourBlocksHandler';
 
 // Guarded DB tests for auto-renew that actually renews: a fixed-term assignment whose effective
@@ -38,6 +41,17 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishBuiltWorkflowPayload: vi.fn(async () => undefined),
   publishNonCatalogEventByName: vi.fn(async () => undefined),
   publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+// The queue-label case below reads the renewals queue through its own action.
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: '00000000-0000-4000-8000-000000000001', user_type: 'internal', tenant }, { tenant }, ...args),
+  getSession: vi.fn(async () => ({ user: { id: '00000000-0000-4000-8000-000000000001' } })),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/formatting/avatarUtils', () => ({
+  getClientLogoUrlsBatch: vi.fn(async () => new Map()),
+  getClientLogoUrl: vi.fn(async () => null),
 }));
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
@@ -409,6 +423,86 @@ describe.runIf(enabled)('auto-renew and the prepaid forfeiture pass', () => {
     const third = await assignment(w.clientContractId);
     expect(dateOnly(third.renewal_cycle_start)).toBe(shiftDays(1));
     expect(daysBetween(shiftDays(1), dateOnly(third.end_date))).toBe(firstTermDays);
+  });
+
+  // Two renewals were covered; the third is where a term that measured itself from the
+  // assignment start instead of the term that is ending would already have drifted (12, then
+  // 24, then 48 months). Driven by the pass's own business date, so the row's dates are moved
+  // only by the pass and the case does not depend on today's calendar.
+  it('renews a 12-month assignment three times running, 12 months each time', async () => {
+    const w = await setup({ renewalTermMonths: null });
+    const firstTerm = { start: '2026-01-01', end: '2026-12-31' };
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      start_date: firstTerm.start,
+      end_date: firstTerm.end,
+      renewal_cycle_start: firstTerm.start,
+      renewal_cycle_end: firstTerm.end,
+      renewal_cycle_key: `fixed-term:${firstTerm.end}`,
+      decision_due_date: '2026-12-01',
+    });
+
+    const terms = [
+      { businessDate: '2026-12-31', start: '2027-01-01', end: '2027-12-31' },
+      { businessDate: '2027-12-31', start: '2028-01-01', end: '2028-12-31' },
+      { businessDate: '2028-12-31', start: '2029-01-01', end: '2029-12-31' },
+    ];
+    for (const term of terms) {
+      const outcomes = await runAutoRenewalExtensionPass(db, tenant, term.businessDate);
+      expect(outcomes, `renewal on ${term.businessDate}`).toEqual([
+        expect.objectContaining({
+          clientContractId: w.clientContractId,
+          action: 'extended',
+          newEndDate: term.end,
+          termMonths: 12,
+        }),
+      ]);
+      const row = await assignment(w.clientContractId);
+      expect(dateOnly(row.renewal_cycle_start)).toBe(term.start);
+      expect(dateOnly(row.end_date)).toBe(term.end);
+      // The assignment start never moves, and no stored term figure appears out of nowhere.
+      expect(dateOnly(row.start_date)).toBe(firstTerm.start);
+      expect(row.renewal_term_months).toBeNull();
+    }
+
+    // Three renewals, three audit rows, each naming the term it rolled into.
+    const audits = await db('audit_logs')
+      .where({ tenant, operation: 'contract_auto_renewal_extension', record_id: w.clientContractId })
+      .orderBy('timestamp', 'asc');
+    expect(audits).toHaveLength(3);
+  });
+
+  // The queue has to show the renewal that is coming BEFORE it happens, and keep showing the
+  // next one after an extension: "Auto-renews <date> · N mo" reads from these three fields.
+  it('shows the next auto-renewal in the queue after an extension', async () => {
+    const w = await setup({ renewalTermMonths: 1, noticePeriodDays: 0 });
+    const { listRenewalQueueRows } = await import('@alga-psa/billing/actions/renewalsQueueActions');
+
+    const before: any = await listRenewalQueueRows();
+    const beforeRow = before.rows.find((row: any) => row.client_contract_id === w.clientContractId);
+    expect(beforeRow).toMatchObject({
+      contract_type: 'fixed-term',
+      effective_renewal_mode: 'auto',
+      end_date: w.endDate,
+      auto_renews_on: w.newCycleStart,
+      auto_renews_until: w.newEndDate,
+      renewal_term_months: 1,
+    });
+
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+
+    const after: any = await listRenewalQueueRows();
+    const afterRow = after.rows.find((row: any) => row.client_contract_id === w.clientContractId);
+    const termAfter = addMonthsMinusADay(shiftDate(w.newEndDate, 1), 1);
+    expect(afterRow).toMatchObject({
+      contract_type: 'fixed-term',
+      effective_renewal_mode: 'auto',
+      end_date: w.newEndDate,
+      // The label now names the term the extension rolled into, not the one it left.
+      auto_renews_on: shiftDate(w.newEndDate, 1),
+      auto_renews_until: termAfter,
+      renewal_term_months: 1,
+    });
   });
 
   it('extends even when a contract list read has already flipped the header to expired', async () => {
