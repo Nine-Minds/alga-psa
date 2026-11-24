@@ -8,13 +8,10 @@
  * the schedule unless it says why.
  */
 import { describe, expect, it } from "vitest";
-import type {
-  ContractScenario,
-  ResolvedChargeTaxPolicy,
-  ScenarioLine,
-} from "@alga-psa/types";
+import type { ContractScenario, ScenarioLine } from "@alga-psa/types";
 import type {
   ContractBillingCalculationResult,
+  ResolvedChargeTaxPolicy,
   UnpricedContractBillingObligation,
 } from "@alga-psa/billing/lib/billing/domain";
 import { inertPricingScheduleNotes } from "@ee/lib/billing/simulator/inertPricingScheduleNotes";

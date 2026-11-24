@@ -142,7 +142,7 @@ async function simulatedFixedFacts(
       startDate: timing.servicePeriodStartExclusive,
       endDate: timing.servicePeriodEndExclusive,
     },
-    timings: { recurring: timing },
+    timings: { line: timing },
     periodIndex: 0,
     taxPorts: TAX_PORTS,
     currencyCode: scenario.currency_code,
