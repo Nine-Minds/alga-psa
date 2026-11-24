@@ -6,8 +6,12 @@ import type {
   ScenarioLine,
   ScenarioLineService,
   ScenarioPricingSchedule,
+  ScenarioDiscount,
+  IBillingCharge,
 } from "@alga-psa/types";
 import ScenarioPanel from "@ee/components/billing/simulator/ScenarioPanel";
+import { calculateContractBilling } from '@alga-psa/billing/lib/billing/domain';
+import { applyScenarioDiscounts } from '../../lib/billing/simulator/applyScenarioDiscounts';
 
 vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
   useOptionalI18n: () => ({ locale: "en" }),
@@ -80,12 +84,19 @@ const initialLine: ScenarioLine = {
 function Harness({
   initialSchedules = [],
   onSchedules,
+  initialLines = [initialLine],
+  initialDiscounts = [],
+  onDiscounts,
 }: {
   initialSchedules?: ScenarioPricingSchedule[];
   onSchedules?: (schedules: ScenarioPricingSchedule[]) => void;
+  initialLines?: ScenarioLine[];
+  initialDiscounts?: ScenarioDiscount[];
+  onDiscounts?: (discounts: ScenarioDiscount[]) => void;
 } = {}) {
-  const pristine = useMemo(() => [structuredClone(initialLine)], []);
+  const pristine = useMemo(() => structuredClone(initialLines), []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
+  const [discounts, setDiscounts] = useState(initialDiscounts);
   const [schedules, setSchedulesState] =
     useState<ScenarioPricingSchedule[]>(initialSchedules);
   const setSchedules = (next: ScenarioPricingSchedule[]) => {
@@ -141,7 +152,7 @@ function Harness({
         },
       ]}
       pricingSchedules={schedules}
-      discounts={[]}
+      discounts={discounts}
       adjustments={[]}
       currencyCode="USD"
       modifiedLineKeys={modified}
@@ -157,13 +168,41 @@ function Harness({
       }}
       onLinesChange={setLines}
       onPricingSchedulesChange={setSchedules}
-      onDiscountsChange={vi.fn()}
+      onDiscountsChange={(next) => { setDiscounts(next); onDiscounts?.(next); }}
       onAdjustmentsChange={vi.fn()}
     />
   );
 }
 
 describe("contract simulator ScenarioPanel", () => {
+  it.each([
+    ['percentage', 0.1, 90000, 95000],
+    ['fixed', 10000, 90000, 90000],
+  ] as const)("settles a saved %s line discount after selecting all lines and back", (discountType, value, allLinesNet, oneLineNet) => {
+    const lines = ['a', 'b'].map((key) => ({ ...initialLine, key, contract_line_type: 'Fixed' as const,
+      contract_line_name: key, custom_rate: 50000, services: [] }));
+    let discounts: ScenarioDiscount[] = [{ discount_id: 'saved', source_identity: 'quote-converted',
+      discount_name: 'Converted discount', discount_type: discountType, value, scope: 'line',
+      contract_line_keys: ['a'], start_date: '2026-01-01T00:00:00Z', end_date: null }];
+    const gross = calculateContractBilling({
+      schemaVersion: 1, execution: { mode: 'simulate', tenantId: 'tenant', calculationId: 'test', asOf: '2026-01-15' },
+      document: { clientId: 'client', currencyCode: 'USD', invoiceWindow: { start: '2026-01-01', endExclusive: '2026-02-01' } },
+      obligations: [], taxContexts: {}, supplementalCharges: lines.map((line) => ({
+        type: 'fixed', serviceId: 'service', serviceName: 'Fee', client_contract_line_id: line.key,
+        client_contract_id: 'cc', quantity: 1, rate: 50000, total: 50000, tax_amount: 0, is_taxable: false,
+        servicePeriodStart: '2026-01-01', servicePeriodEnd: '2026-01-31',
+      } as IBillingCharge)),
+    });
+    render(<Harness initialLines={lines} initialDiscounts={discounts} onDiscounts={(next) => { discounts = next; }} />);
+    fireEvent.click(screen.getByText('Advanced contract changes'));
+    fireEvent.change(screen.getByLabelText('Discount line'), { target: { value: '' } });
+    expect(discounts[0]).toMatchObject({ scope: 'contract', contract_line_keys: ['a', 'b'], source_identity: 'quote-converted' });
+    expect(applyScenarioDiscounts(gross, discounts, 'tenant').subtotal).toBe(allLinesNet);
+    fireEvent.change(screen.getByLabelText('Discount line'), { target: { value: 'b' } });
+    expect(discounts[0]).toMatchObject({ scope: 'line', contract_line_keys: ['b'] });
+    expect(applyScenarioDiscounts(gross, discounts, 'tenant').subtotal).toBe(oneLineNet);
+  });
+
   it("T016 edits and resets the complete in-memory scenario surface", () => {
     render(<Harness />);
 

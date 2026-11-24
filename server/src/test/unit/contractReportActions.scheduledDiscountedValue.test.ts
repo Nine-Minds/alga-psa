@@ -10,7 +10,7 @@
  *
  * Schedule selection, discount scope and the discount arithmetic are pure
  * TypeScript, so they are exercised here with a stubbed knex. The SQL-side
- * discount window (`is_active` / `start_date` / `end_date`) is covered by the
+ * active-definition filter (`is_active`) is covered by the
  * DB-backed cases in
  * `server/src/test/infrastructure/billing/invoices/contractRecurringValueReporting.test.ts`.
  */
@@ -109,7 +109,7 @@ function buildKnex(fixture: Fixture) {
       case 'invoice_charges as ic':
         return buildThenableQuery([]);
       case 'client_contracts as cc':
-        return buildThenableQuery([assignment]);
+        return buildThenableQuery(fixture.assignments?.map((row) => ({ ...assignment, ...row })) ?? [assignment]);
       // Shared valuation inputs.
       case 'contract_lines as cln':
         return buildThenableQuery(fixture.lines);
@@ -136,9 +136,9 @@ function buildKnex(fixture: Fixture) {
       case 'default_billing_settings':
         return buildThenableQuery([{ default_currency_code: 'USD' }]);
       case 'discounts as d':
-        return buildThenableQuery((fixture.lineDiscounts ?? []).map((row, i) => ({ discount_id: `line-discount-${i}`, ...row })));
+        return buildThenableQuery((fixture.lineDiscounts ?? []).map((row, i) => ({ discount_id: `line-discount-${i}`, start_date: '2026-01-01', end_date: null, ...row })));
       case 'contract_discount_assignments as a':
-        return buildThenableQuery((fixture.assignmentDiscounts ?? []).map((row, i) => ({ discount_id: `assignment-discount-${i}`, ...row })));
+        return buildThenableQuery((fixture.assignmentDiscounts ?? []).map((row, i) => ({ discount_id: `assignment-discount-${i}`, start_date: '2026-01-01', end_date: null, ...row })));
       default:
         throw new Error(`Unexpected table ${table}`);
     }
@@ -420,6 +420,54 @@ describe('contract reports value a contract at the engine rate', () => {
       assignmentDiscounts: [{ client_contract_id: 'old', scope: 'contract', discount_type: 'fixed', value: 100 }],
     }), 'tenant-1', [CONTRACT_ID], '2026-06-15');
     expect(values.get(CONTRACT_ID)?.monthlyValueCents).toBe(50000);
+  });
+
+  it.each(['line', 'contract'] as const)('nets %s discounts overlapping service coverage, not just the as-of day', async (scope) => {
+    for (const [start, end, expected] of [
+      ['2026-06-01', '2026-06-10', 45000],
+      ['2026-06-20', null, 45000],
+      ['2026-05-01', '2026-06-01', 50000],
+      ['2026-07-01', null, 50000],
+    ] as const) {
+      const row = { client_contract_id: CLIENT_CONTRACT_ID, scope, discount_type: 'percentage', value: 0.1,
+        start_date: start, end_date: end };
+      expect(await reportedMonthlyRecurring({
+        lines: [bundleLine()],
+        ...(scope === 'line' ? { lineDiscounts: [{ ...row, contract_line_id: 'line-1' }] } : { assignmentDiscounts: [row] }),
+      })).toBe(expected);
+    }
+  });
+
+  it('checks discount overlap against each line service period', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine(), bundleLine({ contract_line_id: 'line-2', cadence_owner: 'contract' })],
+      assignments: [{ client_contract_id: CLIENT_CONTRACT_ID, contract_id: CONTRACT_ID, client_id: 'client-1',
+        start_date: '2026-01-15', is_active: true }],
+      assignmentDiscounts: [{ client_contract_id: CLIENT_CONTRACT_ID, scope: 'contract', discount_type: 'percentage',
+        value: 0.1, start_date: '2026-06-01', end_date: '2026-06-10' }],
+      // Only the calendar June line overlaps; the anniversary starts June 15.
+    })).toBe(95000);
+  });
+
+  it.each([
+    ['inactive', { is_active: false }],
+    ['future', { start_date: '2026-07-01' }],
+    ['expired', { end_date: '2026-05-31' }],
+  ])('keeps a sole %s assignment net in both overview and report', async (_label, overrides) => {
+    const { getContractMonthlyFixedValuesByContract, getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const fixture: Fixture = {
+      lines: [bundleLine()],
+      assignments: [{ client_contract_id: CLIENT_CONTRACT_ID, contract_id: CONTRACT_ID, client_id: 'client-1',
+        start_date: '2026-01-01', is_active: true, ...overrides }],
+      assignmentDiscounts: [{ client_contract_id: CLIENT_CONTRACT_ID, scope: 'contract', discount_type: 'percentage', value: 0.1 }],
+    };
+    const overview = await getContractMonthlyFixedValuesByContract(buildKnex(fixture), 'tenant-1', [CONTRACT_ID], '2026-06-15');
+    const assignments = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', [CLIENT_CONTRACT_ID], '2026-06-15');
+    expect(overview.get(CONTRACT_ID)?.monthlyValueCents).toBe(45000);
+    expect(assignments.get(CLIENT_CONTRACT_ID)?.monthlyValueCents).toBe(45000);
+    // Revenue excludes inactive assignments; its shared value map still nets them.
+    if (_label !== 'inactive') expect(await reportedMonthlyRecurring(fixture)).toBe(45000);
+    expect(overview.get(CONTRACT_ID)?.linePeriodCentsByLine.get('line-1')).toBe(50000);
   });
 
 });

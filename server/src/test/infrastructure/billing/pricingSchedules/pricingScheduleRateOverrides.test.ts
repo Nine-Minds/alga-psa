@@ -864,6 +864,9 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       ['contract fixed', 80000],
       ['overlapping priority', 81000],
       ['product service', 99000],
+      ['line discount ending mid-period', 99000],
+      ['contract discount ending mid-period', 90000],
+      ['contract discount starting mid-period', 90000],
       ['non-calendar expired schedule', 100000],
       ['non-calendar overlapping schedule', 180000],
     ] as const)('agrees invoice, simulator and MRR on %s', async (kind, expected) => {
@@ -904,8 +907,15 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
         await context.db('discounts').insert({
           tenant: context.tenantId, discount_id: id, discount_name: kind, discount_type: type, value,
           scope, priority, scope_service_id: scope === 'service' ? services[0] : null,
-          start_date: '2023-01-01', end_date: null, is_active: true,
+          start_date: kind === 'contract discount starting mid-period' ? '2023-01-20' : '2023-01-01',
+          end_date: kind.endsWith('ending mid-period') ? '2023-01-10' : null, is_active: true,
         });
+        if (kind.startsWith('contract discount')) {
+          await context.db('contract_discount_assignments').insert({
+            tenant: context.tenantId, assignment_id: uuidv4(), client_contract_id: clientContractId, discount_id: id,
+          });
+          return;
+        }
         for (const lineId of linked) await context.db('contract_line_discounts').insert({
           tenant: context.tenantId, client_contract_id: clientContractId, contract_line_id: lineId, discount_id: id,
         });
@@ -916,6 +926,7 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
         end_date: kind === 'non-calendar expired schedule' ? '2023-01-10' : null,
       });
       else if (kind === 'contract fixed') await addDiscount('contract', 'fixed', 200, 1, [lines[0]]);
+      else if (kind.startsWith('contract discount')) await addDiscount('contract', 'percentage', 0.1, 1, []);
       else if (kind === 'overlapping priority') {
         await addDiscount('contract', 'percentage', 0.1, 1, [lines[1]]);
         await addDiscount('line', 'percentage', 1, 2, [lines[0]]);

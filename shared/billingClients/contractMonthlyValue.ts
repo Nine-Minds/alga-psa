@@ -126,6 +126,7 @@ export const resolveRecurringDiscountScope = (scope: string | null | undefined):
  */
 interface RecurringDiscountRow {
   discountId: string;
+  effectivePeriod: { start: string; end: string };
   serviceId: string | null;
   priority: number | null;
   clientContractId: string;
@@ -265,9 +266,13 @@ async function computeContractValuations(
     schedulesByContract.set(row.contract_id, contractSchedules);
   }
 
-  const discountRows = await loadRecurringDiscountRows(db, contractIds, asOf);
+  const discountRows = await loadRecurringDiscountRows(db, contractIds);
+  const discountedContracts = new Set(discountRows.assignments
+    .filter((assignment) => discountRows.rows.some((row) => row.clientContractId === assignment.clientContractId))
+    .map((assignment) => assignment.contractId));
   const periods = await loadContractValuationPeriods(conn, tenant,
-    lines.filter((line) => line.contract_line_type === 'Fixed' && schedulesByContract.has(line.contract_id)),
+    lines.filter((line) => (line.contract_line_type === 'Fixed' && schedulesByContract.has(line.contract_id))
+      || (line.contract_line_type !== 'Usage' && discountedContracts.has(line.contract_id))),
     discountRows.assignments, asOf);
   let currentAssignmentId = '';
   // Invoice persistence keeps product service IDs but groups fixed services
@@ -669,6 +674,10 @@ async function computeContractValuations(
         // must not introduce extra monthly rounding.
         const monthly = allocateByLargestRemainder(normalizeToMonthlyCents(periodGross, line.billing_frequency),
           components.map(([, amount], index) => ({ key: String(index), weight: amount })));
+        const period = periods.get(`${assignment.clientContractId}:${line.contract_line_id}`);
+        // Outside an assignment's dates there is no billed coverage. Keep its
+        // displayed terms valued as of the requested day, as for a draft.
+        const coverage = period && period.start < period.end ? period : valuationDay(asOf);
         return components.map(([serviceId, amount], index) => ({
           item_id: `${line.contract_line_id}:${index}`,
           client_contract_id: assignment.clientContractId,
@@ -676,6 +685,7 @@ async function computeContractValuations(
           service_id: serviceId,
           description: '', quantity: 1, unit_price: Number(amount),
           net_amount: monthly.get(String(index)) ?? 0,
+          service_periods: [coverage],
         }));
       });
       const policies = new Map<string, AutomaticDiscountPolicy>();
@@ -707,6 +717,7 @@ async function computeContractValuations(
           client_contract_id: assignment.clientContractId,
           contract_line_id: row.contractLineId,
           applies_to_service_id: row.serviceId, priority: row.priority,
+          effective_period: row.effectivePeriod,
         });
       }
       const net = evaluateContractInvoiceAdjustments({ charges, automaticDiscounts: [...policies.values()] }).netAmount;
@@ -724,9 +735,9 @@ async function computeContractValuations(
         if (rolledUp) rolledUp.monthlyValueCents += net;
         else rolledUp = value;
       } else if (!valueByContract.has(contractId)) {
-        // Draft/expired overview headers remain useful, but historical
-        // assignment discounts must not leak into a current assignment.
-        valueByContract.set(contractId, { ...value, monthlyValueCents: charges.reduce((sum, charge) => sum + charge.net_amount, 0) });
+        // Keep the same net value as the assignment report when no assignment
+        // is current. An active rollup below replaces this fallback entirely.
+        valueByContract.set(contractId, value);
       }
     }
     if (rolledUp) valueByContract.set(contractId, rolledUp);
@@ -736,7 +747,7 @@ async function computeContractValuations(
 }
 
 /**
- * Recurring contract discounts active as of `asOf`, with the assignments they
+ * Active recurring contract discount definitions, with the assignments they
  * belong to.
  *
  * Which discount constructs are recurring (billing audit, 2026-11-21): the
@@ -751,9 +762,9 @@ async function computeContractValuations(
  * one-off or invoice-level — manual discount items, credits, `contract_change`
  * adjustments — and is never read here.
  *
- * The window is the one production uses: `is_active`, `start_date <= asOf`, and
- * `end_date` null or `> asOf` (half-open, as in `resolveInvoiceDiscounts` /
- * `loadApplicableDiscountRows`).
+ * Load active definitions with their half-open effective windows. Settlement
+ * checks overlap with each charge's service coverage, not the as-of day: a
+ * discount ending mid-period still reduces that period's invoice.
  *
  * `discounts.scope` is read with the rows because it, not the attachment,
  * decides the base the invoice reduces: the dialog offers invoice / contract /
@@ -765,7 +776,6 @@ async function computeContractValuations(
 async function loadRecurringDiscountRows(
   db: ReturnType<typeof tenantDb>,
   contractIds: string[],
-  asOf: string,
 ): Promise<{
   assignments: ValuationAssignment[];
   rows: RecurringDiscountRow[];
@@ -791,19 +801,13 @@ async function loadRecurringDiscountRows(
   if (assignments.length === 0) return { assignments, rows: [] };
 
   const assignmentIds = assignments.map((assignment) => assignment.clientContractId);
-  const activeAsOf = (query: Knex.QueryBuilder, alias: string): Knex.QueryBuilder =>
-    query
-      .where(`${alias}.is_active`, true)
-      .where(`${alias}.start_date`, '<=', asOf)
-      .andWhere(function (this: Knex.QueryBuilder) {
-        this.whereNull(`${alias}.end_date`).orWhere(`${alias}.end_date`, '>', asOf);
-      });
-
   const lineQuery = db.table('discounts as d');
   db.tenantJoin(lineQuery, 'contract_line_discounts as cld', 'd.discount_id', 'cld.discount_id');
-  const lineRows = (await activeAsOf(lineQuery, 'd')
+  const lineRows = (await lineQuery.where('d.is_active', true)
     .whereIn('cld.client_contract_id', assignmentIds)
-    .select('cld.client_contract_id', 'cld.contract_line_id', 'd.discount_id', 'd.scope', 'd.scope_service_id', 'd.priority', 'd.discount_type', 'd.value')) as Array<{
+    .select('cld.client_contract_id', 'cld.contract_line_id', 'd.discount_id', 'd.scope', 'd.scope_service_id', 'd.priority', 'd.discount_type', 'd.value', 'd.start_date', 'd.end_date')) as Array<{
+      start_date: string | Date;
+      end_date: string | Date | null;
       client_contract_id: string;
       contract_line_id: string | null;
       discount_id: string;
@@ -816,9 +820,11 @@ async function loadRecurringDiscountRows(
 
   const assignmentQuery = db.table('contract_discount_assignments as a');
   db.tenantJoin(assignmentQuery, 'discounts as d', 'd.discount_id', 'a.discount_id');
-  const attachedRows = (await activeAsOf(assignmentQuery, 'd')
+  const attachedRows = (await assignmentQuery.where('d.is_active', true)
     .whereIn('a.client_contract_id', assignmentIds)
-    .select('a.client_contract_id', 'a.assignment_id as source_identity', 'd.discount_id', 'd.scope', 'd.scope_service_id', 'd.priority', 'd.discount_type', 'd.value')) as Array<{
+    .select('a.client_contract_id', 'a.assignment_id as source_identity', 'd.discount_id', 'd.scope', 'd.scope_service_id', 'd.priority', 'd.discount_type', 'd.value', 'd.start_date', 'd.end_date')) as Array<{
+      start_date: string | Date;
+      end_date: string | Date | null;
       client_contract_id: string;
       discount_id: string;
       source_identity: string;
@@ -833,6 +839,7 @@ async function loadRecurringDiscountRows(
   for (const row of lineRows) {
     rows.push({
       discountId: row.discount_id,
+      effectivePeriod: { start: valuationDateOnly(row.start_date), end: row.end_date ? valuationDateOnly(row.end_date) : '9999-12-31' },
       serviceId: row.scope === 'service' ? row.scope_service_id ?? null : null,
       priority: row.priority == null ? null : Number(row.priority),
       clientContractId: row.client_contract_id,
@@ -845,6 +852,7 @@ async function loadRecurringDiscountRows(
   for (const row of attachedRows) {
     rows.push({
       discountId: row.source_identity ?? row.discount_id,
+      effectivePeriod: { start: valuationDateOnly(row.start_date), end: row.end_date ? valuationDateOnly(row.end_date) : '9999-12-31' },
       serviceId: row.scope === 'service' ? row.scope_service_id ?? null : null,
       priority: row.priority == null ? null : Number(row.priority),
       clientContractId: row.client_contract_id,

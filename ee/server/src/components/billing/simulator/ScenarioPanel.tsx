@@ -1781,6 +1781,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               contract_line_keys: event.target.value
                                 ? [event.target.value]
                                 : lines.map((line) => line.key),
+                              scope: event.target.value ? "line" : "contract",
+                              scope_service_id: null,
                             }
                           : candidate,
                       ),

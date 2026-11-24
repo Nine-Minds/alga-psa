@@ -890,6 +890,45 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     expect(await monthlyValueOf(clientContractId, '2023-06-15')).toBe(40000);
   });
 
+  it.each(['line', 'contract'] as const)('nets %s discounts by service-period overlap', async (scope) => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId, startDate: '2023-01-01',
+    });
+    const discountId = await addContractDiscount({
+      clientContractId, contractLineId: scope === 'line' ? bundleLineId : null,
+      scope, discountType: 'percentage', value: 0.1, endDate: '2023-01-10',
+    });
+    expect(await monthlyValueOf(clientContractId)).toBe(45000);
+    await context.db('discounts').where({ tenant: context.tenantId, discount_id: discountId })
+      .update({ start_date: '2023-01-20', end_date: null });
+    expect(await monthlyValueOf(clientContractId)).toBe(45000);
+    await context.db('discounts').where({ tenant: context.tenantId, discount_id: discountId })
+      .update({ start_date: '2023-02-01' });
+    expect(await monthlyValueOf(clientContractId)).toBe(50000);
+    await context.db('discounts').where({ tenant: context.tenantId, discount_id: discountId })
+      .update({ start_date: '2022-12-01', end_date: '2023-01-01' });
+    expect(await monthlyValueOf(clientContractId)).toBe(50000);
+  });
+
+  it.each([
+    ['inactive', { is_active: false }],
+    ['future', { start_date: '2023-02-01' }],
+    ['expired', { end_date: '2022-12-31' }],
+  ])('keeps a sole %s assignment net in the overview', async (_label, changes) => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId, startDate: '2022-01-01',
+    });
+    await addContractDiscount({ clientContractId, discountType: 'percentage', value: 0.1 });
+    await context.db('client_contracts').where({ tenant: context.tenantId, client_contract_id: clientContractId }).update(changes);
+    const overview = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [contractId], '2023-01-15');
+    expect(overview.get(contractId)?.monthlyValueCents).toBe(45000);
+    expect(await monthlyValueOf(clientContractId)).toBe(45000);
+  });
+
   it('floors a discount larger than the line at zero', async () => {
     const bundleLineId = await createBundleFixedLine(50000);
     const contractId = uuidv4();
