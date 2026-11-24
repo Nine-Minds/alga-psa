@@ -1595,3 +1595,50 @@ written. That object is not available in the local Git store (`git show`: `bad o
 cannot update read-only Git metadata. The host must fetch/merge that or newer main and repeat the
 migration-order check; the order above is verified through `c8cc796b5d`, not through the unfetched
 head. The three renamed bodies were compared byte-for-byte with HEAD and are unchanged.
+
+### T180 stale assertion follow-up (2026-11-24)
+
+Confirmed the reported regression before editing: the priority-picker contract failed only T180;
+the shared SQL predicate's two cases and the client helper's fourteen cases passed. The webhook
+lookup now calls `applyPriorityKindFilter(query, boardFieldKind(priorityBoard.priority_type))`
+at `server/src/lib/actions/inboundWebhookLookups.ts:141`, but T180 still required the removed
+inline boolean equality. Updated that wiring assertion, retaining the shared helper unchanged.
+No feature description, decision or implementation flag changes.
+
+`shared/lib/tickets/boardFieldRules.priorityKind.test.ts` calls the real helper and compiles its
+Knex query: ITIL requires `true`; custom accepts `false OR NULL` inside parentheses, after the
+tenant and ticket item predicates. Both cases check bindings and that the same query builder is
+returned. The existing database-backed webhook test also includes a legacy NULL custom priority;
+the prior pipeline run passed it. This round does not claim a new database-backed run.
+
+Checks run from `server/`:
+
+```sh
+../node_modules/.bin/vitest run \
+  src/test/unit/itilPriorityPickersContract.test.ts \
+  ../shared/lib/tickets/boardFieldRules.priorityKind.test.ts \
+  ../packages/tickets/src/lib/boardDefaultPriority.test.ts \
+  src/test/unit/itilBoardFieldRulesGuard.test.ts \
+  src/test/unit/product/permissionCoverage.contract.test.ts \
+  src/test/unit/product/readAuthorizationCoverage.contract.test.ts
+```
+
+All 59 tests passed across six files. Also passed: `npm run guard:ticket-board-field-rules`,
+`npm run lint:migrations` (zero violations, 21 annotations honoured, none stale),
+`node scripts/ci/artifact-drift.mjs --no-generate`, `npm run test:i18n` (81 tests, all ten locale
+packs valid, no new unwired components), and `git diff --check`. Pseudo-locale regeneration left
+no changes. The three ITIL migrations still sort after main's last migration,
+`20261124000000_create_client_portal_notices.cjs`.
+
+Remote main was `07a0034db9` at both the initial and final check, with 16 commits not in this
+branch. `git merge --no-edit origin/main` failed creating `ORIG_HEAD.lock` with
+`Operation not permitted`. Staging the fix for the requested commit likewise failed creating
+`index.lock` with `Operation not permitted`. The sandbox makes the shared Git metadata read-only;
+approval is unavailable. The host must merge main and commit the two-file test/documentation fix.
+No push, shared-infrastructure action, external resource, stash or background agent was used.
+
+This test-only follow-up needs no application rebuild or browser load. Full-suite, database,
+production-build and interactive checks remain with the pipeline per the current operator scope.
+The earlier slot synchronization/migration-history handoff still belongs to the host. The PR
+Testing section can use this run record after the host commit; no external PR edit was made from
+this repository-only session.

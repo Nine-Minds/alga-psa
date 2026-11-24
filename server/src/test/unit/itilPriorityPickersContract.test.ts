@@ -130,8 +130,10 @@ describe('ITIL priority picker wiring', () => {
     const webhook = source('server/src/lib/actions/inboundWebhookLookups.ts');
     const priorityCase = webhook.slice(webhook.indexOf("case 'ticket_priority': {"));
     expect(priorityCase.slice(0, 1_200)).toContain("where({ item_type: 'ticket' })");
+    // Keep the shared family rule: custom priorities include legacy NULL flags, not just false.
+    // boardFieldRules.priorityKind.test.ts checks its grouping; the integration suite drives the lookup.
     expect(priorityCase.slice(0, 1_200)).toContain(
-      "query.andWhere('is_from_itil_standard', boardFieldKind(priorityBoard.priority_type) === 'itil')"
+      'applyPriorityKindFilter(query, boardFieldKind(priorityBoard.priority_type))'
     );
 
     const rmm = source('packages/integrations/src/actions/integrations/rmmAlertRuleActions.ts');
