@@ -44,6 +44,9 @@ export type DetailedContractLine = IContractLineMapping & {
   start_date?: string | null;
   end_date?: string | null;
   billing_cycle_alignment?: 'start' | 'end' | 'prorated';
+  /** The line's own hourly terms; null = the per-service copy applies. */
+  minimum_billable_time?: number | null;
+  round_up_to_nearest?: number | null;
 };
 
 type TenantScopedKnex = Knex | Knex.Transaction;

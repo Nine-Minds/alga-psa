@@ -1,0 +1,287 @@
+/**
+ * The simulator must bill an hourly line's minimum / round-up terms exactly as
+ * the engine does: the LINE's value wins (an explicit 0 included), the
+ * per-service configuration applies only when the line carries none. Before
+ * the scenario line carried the two columns, the simulator saw the per-service
+ * copy only, so a line edited to 0/0 still simulated 15/15 while the invoice
+ * billed raw minutes.
+ *
+ * Pure: the scenario is built in memory and the tax ports are fakes.
+ */
+
+import { describe, expect, it } from "vitest";
+import type {
+  ContractScenario,
+  IBillingPeriod,
+  ScenarioLine,
+  ScenarioLineService,
+  SimulationDiagnostic,
+} from "@alga-psa/types";
+import type {
+  ChargeComputeTaxContext,
+  HourlyServiceConfigEntry,
+} from "@alga-psa/billing/lib/billing/compute";
+import { computeTimeBasedCharges } from "@alga-psa/billing/lib/billing/compute";
+import type { ResolvedBillingTiming } from "@alga-psa/billing/lib/billing/domain";
+import { calculateNormalizedContractCharge } from "@alga-psa/billing/lib/billing/domain/calculateContractCharge";
+import {
+  ScenarioChargeSource,
+  createScenarioRunState,
+} from "./scenarioChargeSource";
+import { assumptionKey } from "./syntheticActivity";
+
+const SERVICE_ID = "svc-remote-support";
+const LINE_KEY = "line-hourly";
+/** 0.1 h of assumed demand = 6 billable minutes, under every minimum tested. */
+const ASSUMED_HOURS = 0.1;
+const HOURLY_RATE = 12_000;
+
+const NO_TAX: ChargeComputeTaxContext = {
+  getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
+  getLocationTaxRegionCode: () => null,
+  getClientDefaultTaxRegionCode: () => null,
+  isTaxExemptForProfile: () => false,
+  calculateTax: () => ({ taxRate: 0, taxAmount: 0 }),
+};
+
+const TIMING: ResolvedBillingTiming = {
+  duePosition: "arrears",
+  servicePeriodStart: "2026-08-01",
+  servicePeriodEnd: "2026-08-31",
+  servicePeriodStartExclusive: "2026-08-01",
+  servicePeriodEndExclusive: "2026-09-01",
+  coverageRatio: 1,
+};
+
+const BILLING_PERIOD: IBillingPeriod = {
+  tenant: "tenant-1",
+  startDate: "2026-08-01",
+  endDate: "2026-09-01",
+};
+
+function hourlyService(terms: {
+  minimum: number;
+  roundUp: number;
+}): ScenarioLineService {
+  return {
+    configuration_id: "cfg-hourly",
+    service_id: SERVICE_ID,
+    service_name: "Remote support",
+    quantity: 1,
+    custom_rate: null,
+    default_rate: HOURLY_RATE,
+    legacy_default_rate: HOURLY_RATE,
+    tax_rate_id: null,
+    item_kind: "service",
+    is_license: false,
+    configuration: {
+      configuration_type: "Hourly",
+      hourly_rate: HOURLY_RATE,
+      minimum_billable_time: terms.minimum,
+      round_up_to_nearest: terms.roundUp,
+      user_type_rates: [],
+    },
+  };
+}
+
+function scenarioLine(overrides: Partial<ScenarioLine>): ScenarioLine {
+  return {
+    key: LINE_KEY,
+    origin_contract_line_id: LINE_KEY,
+    contract_line_name: "Hourly services",
+    contract_line_type: "Hourly",
+    billing_frequency: "monthly",
+    billing_timing: "arrears",
+    cadence_owner: "client",
+    custom_rate: null,
+    enable_proration: false,
+    location_id: null,
+    enable_overtime: false,
+    overtime_threshold: null,
+    overtime_rate: null,
+    services: [hourlyService({ minimum: 15, roundUp: 15 })],
+    ...overrides,
+  };
+}
+
+function scenarioFor(line: ScenarioLine): ContractScenario {
+  return {
+    scenario_id: "scenario-1",
+    name: "Hourly terms",
+    contract_id: "contract-1",
+    is_system_managed_default: false,
+    client_binding: { client_id: "client-1", client_name: "Emerald City" },
+    invoice_schedule: {
+      billing_cycle: "monthly",
+      anchor: {
+        day_of_month: 1,
+        month_of_year: null,
+        day_of_week: null,
+        reference_date: null,
+      },
+    },
+    billing_frequency: "monthly",
+    contract_start_date: "2026-01-01",
+    contract_end_date: null,
+    currency_code: "USD",
+    lines: [line],
+    pricing_schedules: [],
+    assumptions: {
+      [assumptionKey(LINE_KEY, SERVICE_ID)]: { flat: ASSUMED_HOURS },
+    },
+    horizon: { start_date: "2026-08-01", period_count: 1 },
+  };
+}
+
+/** The charge the simulator produces for one invoice window of this line. */
+async function simulatedHourlyCharge(line: ScenarioLine) {
+  const diagnostics: SimulationDiagnostic[] = [];
+  const source = new ScenarioChargeSource({
+    scenario: scenarioFor(line),
+    line,
+    lineFacts: {
+      tenantId: "tenant-1",
+      clientId: "client-1",
+      clientContractId: "contract-1",
+      clientContractLineId: line.key,
+      contractLineId: line.key,
+      contractLineName: line.contract_line_name,
+      contractLineType: line.contract_line_type,
+      billingTiming: line.billing_timing,
+      currencyCode: "USD",
+      locationId: null,
+      customRate: null,
+      endDate: null,
+      enableProration: false,
+      isSystemManagedDefault: false,
+    },
+    client: { client_id: "client-1", is_tax_exempt: false },
+    billingPeriod: BILLING_PERIOD,
+    timings: { line: TIMING },
+    periodIndex: 0,
+    taxPorts: NO_TAX,
+    currencyCode: "USD",
+    lineCycle: "monthly",
+    diagnostics,
+    run: createScenarioRunState(),
+  });
+
+  const supplied = await source.hourly(TIMING, null);
+  if (!supplied) throw new Error("the scenario produced no hourly charge");
+  const result = calculateNormalizedContractCharge(
+    supplied.facts,
+    "simulate",
+    supplied.taxContext,
+  );
+  if (result.kind !== "hourly") throw new Error("expected an hourly charge");
+  return { facts: supplied.facts, charges: result.charges };
+}
+
+/**
+ * The same window billed the way the engine bills it: `plan` is the
+ * contract_lines row, serviceConfigMap the per-service rows.
+ */
+function engineHourlyCharge(
+  lineTerms: { minimum: number | null; roundUp: number | null },
+  serviceTerms: { minimum: number; roundUp: number },
+) {
+  const config: HourlyServiceConfigEntry = {
+    config: {
+      config_id: "cfg-hourly",
+      hourly_rate: HOURLY_RATE,
+      minimum_billable_time: serviceTerms.minimum,
+      round_up_to_nearest: serviceTerms.roundUp,
+    },
+    userTypeRates: new Map<string, number>(),
+  };
+  const start = new Date("2026-08-01T00:00:00Z");
+  return computeTimeBasedCharges(
+    {
+      billingPeriod: BILLING_PERIOD,
+      clientContractLine: {
+        client_contract_line_id: "ccl-1",
+        contract_line_id: LINE_KEY,
+        client_id: "client-1",
+        contract_line_type: "Hourly",
+      } as never,
+      timing: TIMING,
+      client: { client_id: "client-1", is_tax_exempt: false },
+      plan: {
+        minimum_billable_time: lineTerms.minimum,
+        round_up_to_nearest: lineTerms.roundUp,
+      },
+      serviceConfigMap: new Map([[SERVICE_ID, config]]),
+      timeEntries: [
+        {
+          entry_id: `sim-${LINE_KEY}-${SERVICE_ID}-0`,
+          user_id: "simulated-user",
+          user_type: null,
+          start_time: start,
+          end_time: new Date(start.getTime() + ASSUMED_HOURS * 3_600_000),
+          service_id: SERVICE_ID,
+          service_name: "Remote support",
+          tax_rate_id: null,
+          custom_rate: HOURLY_RATE,
+          currency_rate: HOURLY_RATE,
+          billable_duration: ASSUMED_HOURS * 60,
+        },
+      ],
+      contractCurrency: "USD",
+    },
+    NO_TAX,
+  ).charges;
+}
+
+/** What the terms decide: the billed time and the money. Identities differ by construction. */
+const billedShape = (charges: Awaited<ReturnType<typeof simulatedHourlyCharge>>["charges"]) =>
+  charges.map((charge) => ({
+    duration: charge.duration,
+    rate: charge.rate,
+    total: charge.total,
+    billedMinutes: charge.workItemSnapshot?.billedMinutes,
+  }));
+
+describe("simulated hourly minimum / rounding", () => {
+  it("carries the line's own terms into the charge facts", async () => {
+    const { facts } = await simulatedHourlyCharge(
+      scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 0 }),
+    );
+    if (facts.kind !== "hourly") throw new Error("expected hourly facts");
+    expect(facts.lineTerms).toEqual({
+      minimumBillableTime: 0,
+      roundUpToNearest: 0,
+    });
+  });
+
+  it("bills raw minutes for a line set to 0/0 over services carrying 15/15", async () => {
+    const line = scenarioLine({
+      minimum_billable_time: 0,
+      round_up_to_nearest: 0,
+      services: [hourlyService({ minimum: 15, roundUp: 15 })],
+    });
+    const { charges } = await simulatedHourlyCharge(line);
+
+    expect(charges).toHaveLength(1);
+    expect(charges[0].workItemSnapshot?.billedMinutes).toBe(6);
+    expect(charges[0].total).toBe(Math.round((6 / 60) * HOURLY_RATE));
+    expect(billedShape(charges)).toEqual(
+      billedShape(engineHourlyCharge({ minimum: 0, roundUp: 0 }, { minimum: 15, roundUp: 15 })),
+    );
+  });
+
+  it("falls back to the per-service 30/10 when the line carries no terms", async () => {
+    const line = scenarioLine({
+      minimum_billable_time: null,
+      round_up_to_nearest: null,
+      services: [hourlyService({ minimum: 30, roundUp: 10 })],
+    });
+    const { charges } = await simulatedHourlyCharge(line);
+
+    expect(charges).toHaveLength(1);
+    expect(charges[0].workItemSnapshot?.billedMinutes).toBe(30);
+    expect(charges[0].total).toBe(Math.round(0.5 * HOURLY_RATE));
+    expect(billedShape(charges)).toEqual(
+      billedShape(engineHourlyCharge({ minimum: null, roundUp: null }, { minimum: 30, roundUp: 10 })),
+    );
+  });
+});

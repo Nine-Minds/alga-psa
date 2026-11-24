@@ -647,6 +647,13 @@ export class ScenarioChargeSource implements ContractChargeSource {
           threshold: line.overtime_threshold,
           rate: line.overtime_rate,
         },
+        // The line's own minimum/rounding, carried as the engine's facts carry
+        // them, so resolveHourlyContractTerms applies the same precedence here
+        // (line wins, 0 included; per-service only when the line has none).
+        lineTerms: {
+          minimumBillableTime: line.minimum_billable_time ?? null,
+          roundUpToNearest: line.round_up_to_nearest ?? null,
+        },
         serviceConfigurations: Array.from(configs, ([serviceId, value]) => ({
           serviceId,
           configurationId: value.config.config_id,

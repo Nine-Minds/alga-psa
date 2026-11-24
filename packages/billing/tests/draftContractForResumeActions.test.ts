@@ -519,6 +519,68 @@ describe('getDraftContractForResume action', () => {
     });
   });
 
+  // The resumed minimum/rounding must be the ones the line bills under:
+  // resolveHourlyMinutes (line value first, an explicit 0 included), not the
+  // per-service copy alone.
+  it.each([
+    {
+      name: 'a line set to 0/0 over services carrying 15/15',
+      line: { minimum_billable_time: 0, round_up_to_nearest: 0 },
+      service: { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      expected: { minimum: 0, roundUp: 0 },
+    },
+    {
+      name: 'the per-service 30/10 when the line carries none',
+      line: { minimum_billable_time: null, round_up_to_nearest: null },
+      service: { minimum_billable_time: 30, round_up_to_nearest: 10 },
+      expected: { minimum: 30, roundUp: 10 },
+    },
+  ])('resumes $name', async ({ line, service, expected }) => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'contract-1',
+        contract_name: 'Draft Alpha',
+        contract_description: null,
+        status: 'draft',
+        billing_frequency: 'monthly',
+        currency_code: 'USD',
+      },
+      client_contracts: {
+        contract_id: 'contract-1',
+        client_id: 'client-1',
+        start_date: '2026-01-01T00:00:00.000Z',
+        end_date: null,
+        po_required: false,
+        po_number: null,
+        po_amount: null,
+        template_contract_id: null,
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    fetchDetailedContractLines.mockResolvedValue([
+      {
+        contract_line_id: 'hourly-1',
+        contract_line_type: 'Hourly',
+        billing_frequency: 'monthly',
+        ...line,
+      },
+    ]);
+    getContractLineServicesWithConfigurations.mockResolvedValue([
+      {
+        service: { service_id: 'svc-hourly', service_name: 'Hourly Service', item_kind: 'service' },
+        configuration: {},
+        typeConfig: { hourly_rate: 12500, ...service },
+        bucketConfig: null,
+      },
+    ]);
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = await getDraftContractForResume('contract-1');
+
+    expect(result.minimum_billable_time).toBe(expected.minimum);
+    expect(result.round_up_to_nearest).toBe(expected.roundUp);
+  });
+
   it('T026: resume preserves decoupled selections and mode-default prefills when stored rates are empty', async () => {
     const knex = makeKnex({
       contracts: {

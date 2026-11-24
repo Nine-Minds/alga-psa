@@ -1,0 +1,42 @@
+/**
+ * The one precedence rule for an hourly line's minimum billable time and
+ * round-up interval.
+ *
+ * Both terms live in two places: on the contract line (`contract_lines`, since
+ * migration 20251104112815) and on each per-service hourly configuration row.
+ * `resolveHourlyContractTerms` (computeTimeBasedCharges) bills the LINE value
+ * when it is set — an explicit 0 included — otherwise the per-service value,
+ * otherwise none at all. Every screen that shows the terms, the simulator and
+ * the draft-resume read go through the helpers below so none of them can drift
+ * from what the engine will actually bill. A hardcoded 15 is only ever a
+ * default for a line being authored (DEFAULT_HOURLY_MINUTES), never a fallback
+ * for a stored line.
+ */
+
+/** null/undefined mean "unset"; an explicit 0 is a real value ("none"). */
+export const hourlyMinutesOrNull = (value: unknown): number | null => {
+  if (value == null) return null;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
+};
+
+/** Minutes one line+service pair bills under: line value, else service value, else none. */
+export const resolveHourlyMinutes = (lineValue: unknown, serviceValue: unknown): number =>
+  hourlyMinutesOrNull(lineValue) ?? hourlyMinutesOrNull(serviceValue) ?? 0;
+
+/**
+ * What to display for a whole line, whose services may each carry their own
+ * copy: the resolved minutes when every service resolves the same way (the
+ * usual case, and always so when the line carries a value), or null when they
+ * disagree and no single number is honest ("varies by service").
+ */
+export const resolveLineHourlyMinutes = (
+  lineValue: unknown,
+  serviceValues: readonly unknown[],
+): number | null => {
+  const lineMinutes = hourlyMinutesOrNull(lineValue);
+  if (lineMinutes !== null) return lineMinutes;
+  if (serviceValues.length === 0) return 0;
+  const resolved = new Set(serviceValues.map((value) => resolveHourlyMinutes(null, value)));
+  return resolved.size === 1 ? [...resolved][0] : null;
+};

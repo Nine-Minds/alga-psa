@@ -36,6 +36,7 @@ import {
   type ClientContractServiceConfigDetails,
 } from "@alga-psa/billing/services/clientContractServiceConfigurationService";
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
+import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { assumptionKey } from "./syntheticActivity";
 
 const DEFAULT_HORIZON_PERIOD_COUNT = 6;
@@ -69,6 +70,9 @@ interface ContractLineRow {
   enable_overtime: boolean | null;
   overtime_threshold: number | string | null;
   overtime_rate: number | string | null;
+  /** The line's own hourly terms; null = the per-service copy applies. */
+  minimum_billable_time: number | string | null;
+  round_up_to_nearest: number | string | null;
 }
 
 interface CatalogRateRow {
@@ -141,6 +145,21 @@ function toCents(value: number | string | null | undefined): number | null {
   }
   const parsed = typeof value === "string" ? parseFloat(value) : Number(value);
   return Number.isFinite(parsed) ? Math.round(parsed) : null;
+}
+
+/**
+ * The line's own minimum/rounding, carried onto the scenario line unchanged so
+ * the simulator bills them under the engine's precedence (line wins, an
+ * explicit 0 included; per-service only when the line carries none). Never
+ * coerced to 0: that would silence the per-service copy.
+ */
+function lineHourlyTerms(
+  lineRow: Pick<ContractLineRow, "minimum_billable_time" | "round_up_to_nearest">,
+): Pick<ScenarioLine, "minimum_billable_time" | "round_up_to_nearest"> {
+  return {
+    minimum_billable_time: hourlyMinutesOrNull(lineRow.minimum_billable_time),
+    round_up_to_nearest: hourlyMinutesOrNull(lineRow.round_up_to_nearest),
+  };
 }
 
 interface PrepaidBlockRow {
@@ -274,6 +293,8 @@ export async function snapshotContractToScenario(
         "lines.enable_overtime",
         "lines.overtime_threshold",
         "lines.overtime_rate",
+        "lines.minimum_billable_time",
+        "lines.round_up_to_nearest",
       );
     lineRows = rows.map((row) => ({
       contract_line_id: row.template_line_id,
@@ -288,6 +309,8 @@ export async function snapshotContractToScenario(
       enable_overtime: row.enable_overtime,
       overtime_threshold: row.overtime_threshold,
       overtime_rate: row.overtime_rate,
+      minimum_billable_time: row.minimum_billable_time ?? null,
+      round_up_to_nearest: row.round_up_to_nearest ?? null,
     }));
   } else {
     lineRows = (await db
@@ -308,6 +331,8 @@ export async function snapshotContractToScenario(
         "enable_overtime",
         "overtime_threshold",
         "overtime_rate",
+        "minimum_billable_time",
+        "round_up_to_nearest",
       )) as ContractLineRow[];
   }
 
@@ -710,6 +735,7 @@ async function buildScenarioLine(
         ? Number(lineRow.overtime_threshold)
         : null,
     overtime_rate: toCents(lineRow.overtime_rate),
+    ...lineHourlyTerms(lineRow),
     ...(prepaidBlock ? { prepaid_block: prepaidBlock } : {}),
     services,
     ...withPools(
@@ -905,6 +931,7 @@ function buildTemplateScenarioLine(
         ? Number(lineRow.overtime_threshold)
         : null,
     overtime_rate: toCents(lineRow.overtime_rate),
+    ...lineHourlyTerms(lineRow),
     ...(prepaidBlock ? { prepaid_block: prepaidBlock } : {}),
     services,
     ...withPools(toScenarioPools(templatePoolRows, poolMembersByBucket), services),

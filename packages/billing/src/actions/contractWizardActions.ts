@@ -31,6 +31,7 @@ import {
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { cloneTemplateDefaultDiscounts } from '../lib/billing/utils/templateClone';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
+import { resolveHourlyMinutes } from '../lib/billing/compute/hourlyTerms';
 import {
   toStoredDiscountValue,
   validateDiscountInput,
@@ -2924,8 +2925,10 @@ export const getDraftContractForResume = withAuth(async (
           pricing_basis: fixedTypeConfig?.pricing_basis ?? null,
           unit_rate: fixedTypeConfig?.base_rate != null ? Math.round(Number(fixedTypeConfig.base_rate)) : null,
           resolved_rate: resolvedRate ?? null,
-          minimum_billable_time: hourlyCfg?.minimum_billable_time != null ? Number(hourlyCfg.minimum_billable_time) : null,
-          round_up_to_nearest: hourlyCfg?.round_up_to_nearest != null ? Number(hourlyCfg.round_up_to_nearest) : null,
+          // The terms this member bills under, resolved line-first like the engine,
+          // so the fidelity diff below compares what bills against what the wizard shows.
+          minimum_billable_time: resolveHourlyMinutes(line.minimum_billable_time, hourlyCfg?.minimum_billable_time),
+          round_up_to_nearest: resolveHourlyMinutes(line.round_up_to_nearest, hourlyCfg?.round_up_to_nearest),
           unit_of_measure: usageCfg?.unit_of_measure || service.unit_of_measure || null,
           bucket: bucketOverlayFromConfig(bucketConfig) ?? null,
         };
@@ -2958,16 +2961,17 @@ export const getDraftContractForResume = withAuth(async (
           service.default_rate
         );
 
-        const minimumBillable =
-          hourlyConfig && hourlyConfig.minimum_billable_time != null
-            ? Number(hourlyConfig.minimum_billable_time)
-            : minimumBillableTime;
-        const roundUp =
-          hourlyConfig && hourlyConfig.round_up_to_nearest != null
-            ? Number(hourlyConfig.round_up_to_nearest)
-            : roundUpToNearest;
-        minimumBillableTime = minimumBillable;
-        roundUpToNearest = roundUp;
+        // Resumed terms are the ones the line bills under: the line's own value
+        // (an explicit 0 included), else the per-service copy, else none — the
+        // engine's precedence, not the per-service copy alone.
+        minimumBillableTime = resolveHourlyMinutes(
+          line.minimum_billable_time,
+          hourlyConfig?.minimum_billable_time,
+        );
+        roundUpToNearest = resolveHourlyMinutes(
+          line.round_up_to_nearest,
+          hourlyConfig?.round_up_to_nearest,
+        );
 
         hourlyServices.push({
           service_id: service.service_id,

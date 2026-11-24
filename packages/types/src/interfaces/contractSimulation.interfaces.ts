@@ -205,6 +205,15 @@ export interface ScenarioLine {
   overtime_threshold: number | null;
   /** Cents per hour. */
   overtime_rate: number | null;
+  /**
+   * The LINE's own hourly terms (`contract_lines.minimum_billable_time` /
+   * `round_up_to_nearest`). null/absent means the line carries none, and the
+   * per-service configuration's copy applies — the precedence the engine's
+   * resolveHourlyContractTerms bills under. An explicit 0 is "none" and wins
+   * over any per-service value.
+   */
+  minimum_billable_time?: number | null;
+  round_up_to_nearest?: number | null;
   /** Prepaid Block config when this Hourly line sells prepaid blocks. */
   prepaid_block?: ScenarioPrepaidBlockConfig | null;
   services: ScenarioLineService[];
