@@ -1,3 +1,4 @@
+import { buildTicketAssignedPayload } from './ticketWorkflowEventPayloads';
 import type { Knex } from 'knex';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import type { IEventPublisher, WorkflowActor } from '@alga-psa/types';
@@ -25,12 +26,16 @@ export type TicketTransitionSnapshot = {
   statusId: string;
   priorityId: string | null;
   assignedTo: string | null;
+  assignedTeamId?: string | null;
   boardId: string;
   escalated?: boolean | null;
 };
 
 export type TicketTransitionContext = {
   occurredAt: string;
+  /** Opt in only when this caller does not already publish assignment events. */
+  publishAssignment?: boolean;
+  assignmentPayloadExtras?: Record<string, unknown>;
   /** Extra TICKET_STATUS_CHANGED payload fields. */
   statusChangedPayloadExtras?: Record<string, unknown>;
   actorUserId?: string;
@@ -49,6 +54,7 @@ type TicketTransitionWorkflowMeta = {
 type TicketTransitionEventType =
   | 'TICKET_STATUS_CHANGED'
   | 'TICKET_PRIORITY_CHANGED'
+  | 'TICKET_ASSIGNED'
   | 'TICKET_UNASSIGNED'
   | 'TICKET_REOPENED'
   | 'TICKET_ESCALATED'
@@ -82,6 +88,8 @@ export async function publishTicketTransitionWorkflowEvent(
     case 'TICKET_STATUS_CHANGED':
       return publishWorkflowEvent({ eventType: ev.eventType, payload: ev.payload, ...meta });
     case 'TICKET_PRIORITY_CHANGED':
+      return publishWorkflowEvent({ eventType: ev.eventType, payload: ev.payload, ...meta });
+    case 'TICKET_ASSIGNED':
       return publishWorkflowEvent({ eventType: ev.eventType, payload: ev.payload, ...meta });
     case 'TICKET_UNASSIGNED':
       return publishWorkflowEvent({ eventType: ev.eventType, payload: ev.payload, ...meta });
@@ -163,6 +171,28 @@ export function buildTicketTransitionEvents(params: {
       workflow: {
         eventName: 'Ticket Priority Changed',
       },
+    });
+  }
+
+  if (ctx.publishAssignment && newAssignedTo && (
+    previousAssignedTo !== newAssignedTo ||
+    (after.assignedTeamId && normalizeUuid(before.assignedTeamId) !== after.assignedTeamId)
+  )) {
+    events.push({
+      eventType: 'TICKET_ASSIGNED',
+      payload: buildTicketAssignedPayload({
+        ticketId: after.ticketId,
+        userId: newAssignedTo,
+        assignedTeamId: after.assignedTeamId ?? undefined,
+        assignedByUserId: ctx.actorUserId,
+        previousAssigneeId: previousAssignedTo,
+        previousAssigneeType: previousAssignedTo ? 'user' : undefined,
+        newAssigneeId: newAssignedTo,
+        newAssigneeType: 'user',
+        assignedAt: occurredAt,
+        extras: ctx.assignmentPayloadExtras,
+      }),
+      workflow: { eventName: 'Ticket Assigned' },
     });
   }
 
@@ -353,7 +383,7 @@ export async function captureTicketTransitionSnapshot(
 ): Promise<TicketTransitionSnapshot | null> {
   const row = await tenantDb(conn, tenant)
     .table('tickets')
-    .select('ticket_id', 'status_id', 'priority_id', 'assigned_to', 'board_id', 'escalated')
+    .select('ticket_id', 'status_id', 'priority_id', 'assigned_to', 'assigned_team_id', 'board_id', 'escalated')
     .where({ ticket_id: ticketId })
     .first();
   if (!row) return null;
@@ -362,12 +392,16 @@ export async function captureTicketTransitionSnapshot(
     statusId: row.status_id,
     priorityId: row.priority_id ?? null,
     assignedTo: row.assigned_to ?? null,
+    assignedTeamId: row.assigned_team_id ?? null,
     boardId: row.board_id,
     escalated: row.escalated ?? null,
   };
 }
 
 export interface PublishTicketTransitionsParams {
+  /** Callers that already publish assignment events must leave this disabled. */
+  publishAssignment?: boolean;
+  assignmentPayloadExtras?: Record<string, unknown>;
   tenant: string;
   /** Snapshot taken before the write; null (ticket did not exist) publishes nothing. */
   before: TicketTransitionSnapshot | null;
@@ -427,6 +461,8 @@ export async function publishTicketTransitionsAfterCommit(
     ctx: {
       occurredAt,
       actorUserId: params.actorUserId,
+      publishAssignment: params.publishAssignment,
+      assignmentPayloadExtras: params.assignmentPayloadExtras,
       statusChangedPayloadExtras: params.statusChangedPayloadExtras,
       previousStatusIsClosed: isClosed(before.statusId),
       newStatusIsClosed: isClosed(after.statusId),

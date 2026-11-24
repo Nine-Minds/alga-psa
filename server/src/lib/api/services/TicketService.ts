@@ -2606,11 +2606,14 @@ export class TicketService extends BaseService<ITicket> {
       // Transition events (TICKET_STATUS_CHANGED etc.), published after commit.
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: context.tenant,
+        publishAssignment: true,
+        assignmentPayloadExtras: { suppressContactNotifications, suppressInternalNotifications },
         before: {
           ticketId: id,
           statusId: currentTicket.status_id,
           priorityId: currentTicket.priority_id ?? null,
           assignedTo: currentTicket.assigned_to ?? null,
+          assignedTeamId: currentTicket.assigned_team_id ?? null,
           boardId: currentTicket.board_id,
           escalated: currentTicket.escalated,
         },
@@ -2619,6 +2622,7 @@ export class TicketService extends BaseService<ITicket> {
           statusId: ticket.status_id,
           priorityId: ticket.priority_id ?? null,
           assignedTo: ticket.assigned_to ?? null,
+          assignedTeamId: ticket.assigned_team_id ?? null,
           boardId: ticket.board_id,
           escalated: ticket.escalated,
         },

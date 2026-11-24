@@ -19,12 +19,21 @@ vi.mock('@shared/lib/tickets/ticketLifecycleEvents', () => ({
 }));
 vi.mock('@alga-psa/shared/workflow/adapters/workflowEventPublisher', () => ({ WorkflowEventPublisher: class {} }));
 
+import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import { ticketInboundActions } from './inboundActions';
 const ctx = { tenant: 'tenant', webhookSlug: 'team-rule', deliveryId: 'delivery', headers: {}, rawBody: {}, idempotencyKey: null };
 
 beforeEach(() => vi.clearAllMocks());
 
 describe('inbound team assignment refusals', () => {
+  it.each([{ assigned_team_id: 'team' }, { assigned_to: 'lead' }])('wires update and assignment publication in the transaction (%j)', async fields => {
+    state.update.mockResolvedValueOnce({ ticket_id: 'ticket', assigned_to: 'lead', assigned_team_id: 'team' });
+    const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
+    expect(await action.handle(ctx, { external_id: 'external', ...fields } as any)).toMatchObject({ success: true });
+    expect(state.update).toHaveBeenCalledExactlyOnceWith('ticket', fields, 'tenant', expect.anything(), {}, expect.any(WorkflowEventPublisher));
+    expect(state.transitions).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ publishAssignment: true }));
+  });
+
   it.each(['createTicket', 'updateTicketByExternalId'])('%s reports the readable reason after transaction rollback', async name => {
     const error = new TeamAssignmentError('team_lead_missing');
     state.create.mockRejectedValue(error);

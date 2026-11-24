@@ -9,6 +9,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
 import { TeamAssignmentError } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 
 const locale = vi.hoisted(() => ({ current: 'en' }));
@@ -248,6 +249,22 @@ describe('importTickets contact cache after a per-row rollback', () => {
     expect(result.errors[0]).not.toMatch(/Team (lead )?not found|Row 7|Failed to create/);
     expect(fake.store.tickets).toEqual([]);
   });
+  it.each([
+    [new HumanWorkAssigneeInvalidError(['lead']), 'aktive interne Agenten'],
+    [new HumanWorkAssigneeInvalidError(['lead'], 'seat_out_of_scope'), 'Zuständigkeitsbereichs'],
+    [new Error('unexpected storage failure'), 'Pflichtfelder'],
+  ])('localizes guard refusals and unexpected row failures (%s)', async (error, reason) => {
+    locale.current = 'de';
+    fake.store.teams = [{ team_id: 'team-1', team_name: 'Support', manager_id: 'lead' }];
+    createTicketMock.mockRejectedValue(error);
+    const result: any = await importTickets([ticketRow({ rowNumber: 7, title: 'Printer', contact_id: null, assigned_team_id: 'team-1' })] as any, [], [], [], [], [], 'board-1');
+    expect(result).toMatchObject({ ticketsCreated: 0, ticketsSkipped: 1 });
+    expect(result.errors[0]).toContain('Zeile 7:');
+    expect(result.errors[0]).toContain(reason);
+    expect(result.errors[0]).not.toMatch(/Unable to save|One or more|outside their scope/);
+    expect(fake.store.tickets).toEqual([]);
+  });
+
   it('reports a leadless team as a skipped row before attempting ticket creation', async () => {
     fake.store.teams = [{ team_id: 'team-1', team_name: 'Support', manager_id: null }];
     const result: any = await importTickets(

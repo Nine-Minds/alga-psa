@@ -1833,6 +1833,8 @@
     "validateDeletionFailed": "Impossibile convalidare l'eliminazione. Riprova.",
     "deleteTicketUnexpected": "Si è verificato un errore imprevisto durante l'eliminazione del ticket.",
     "action": {
+      "assigneeOutOfScope": "Questo lascerebbe un tecnico IT del cliente su attività fuori dal suo ambito. Questi tecnici lavorano solo sui ticket del proprio cliente, nelle bacheche condivise con loro.",
+      "assigneeInvalid": "Non è possibile assegnare uno o più agenti selezionati. Scegli agenti interni attivi e riprova.",
       "ticketNotFound": "Ticket non trovato. Potrebbe essere stato eliminato o spostato. Aggiornare la pagina e riprovare.",
       "ticketResourceNotFound": "Risorsa del ticket non trovata. Aggiornare la pagina e riprovare.",
       "agentAlreadyAssigned": "Questo utente è già assegnato come operatore aggiuntivo.",
@@ -1923,6 +1925,7 @@
       "invalidValue": "Uno dei valori della categoria non è valido. Aggiornare la pagina e riprovare."
     },
     "import": {
+      "saveRowFailed": "Impossibile salvare questa riga di importazione. Controlla i campi obbligatori e i riferimenti associati.",
       "teamLeadMissingRow": "Riga {{row}}: il team \"{{team}}\" non ha un responsabile",
       "rowCreateFailed": "Riga {{row}}: impossibile creare il ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Uno dei valori del ticket importati non è valido. Aggiornare i dati di riferimento e riprovare.",

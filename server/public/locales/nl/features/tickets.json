@@ -1833,6 +1833,8 @@
     "validateDeletionFailed": "Verwijderen kon niet worden gevalideerd. Probeer het opnieuw.",
     "deleteTicketUnexpected": "Er is een onverwachte fout opgetreden bij het verwijderen van het ticket.",
     "action": {
+      "assigneeOutOfScope": "Hierdoor zou een IT-technicus van de klant werk buiten diens bereik krijgen. Deze technici werken alleen aan tickets van hun eigen klant, op borden die met hen zijn gedeeld.",
+      "assigneeInvalid": "Een of meer geselecteerde agents kunnen niet worden toegewezen. Kies actieve interne agents en probeer het opnieuw.",
       "ticketNotFound": "Ticket niet gevonden. Het is mogelijk verwijderd of verplaatst. Vernieuw de pagina en probeer het opnieuw.",
       "ticketResourceNotFound": "Ticketresource niet gevonden. Vernieuw de pagina en probeer het opnieuw.",
       "agentAlreadyAssigned": "Deze gebruiker is al toegewezen als extra behandelaar.",
@@ -1923,6 +1925,7 @@
       "invalidValue": "Een van de categoriewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw."
     },
     "import": {
+      "saveRowFailed": "Deze importrij kan niet worden opgeslagen. Controleer de verplichte velden en gekoppelde verwijzingen.",
       "teamLeadMissingRow": "Rij {{row}}: team \"{{team}}\" heeft geen teamleider",
       "rowCreateFailed": "Rij {{row}}: ticket \"{{title}}\" kon niet worden aangemaakt: {{reason}}",
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",

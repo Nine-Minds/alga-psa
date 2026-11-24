@@ -265,6 +265,7 @@ describe.sequential('addTicket create extras (integration)', () => {
       expect(assignedEvents).toHaveLength(expectedAssignee ? 1 : 0);
       if (expectedAssignee) {
         expect(assignedEvents[0].payload).toMatchObject({ ticketId: result.ticket_id, userId: expectedAssignee });
+        expect(assignedEvents[0].payload).not.toHaveProperty('assignedTeamId');
       }
       await flushAfterCommitHooks(context.db);
       expect(vi.mocked(publishWorkflowEvent).mock.calls

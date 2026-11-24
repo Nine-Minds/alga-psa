@@ -884,7 +884,9 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
             payload: buildTicketAssignedPayload({
               ticketId: ticketResult.ticket_id,
               userId: assignedTo,  // The user being assigned to the ticket
-              assignedTeamId: fullTicket.assigned_team_id ?? undefined,
+              // Only explicit teams replace the former post-create team action.
+              // Board defaults retain the individual creation-time notification policy.
+              assignedTeamId: createTicketInput.assigned_team_id ? fullTicket.assigned_team_id : undefined,
               assignedByUserId: user.user_id  // The user who created and assigned the ticket
             }),
             ctx: {

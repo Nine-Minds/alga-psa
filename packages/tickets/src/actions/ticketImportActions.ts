@@ -45,7 +45,10 @@ import {
 type TicketImportActionError = ActionMessageError | ActionPermissionError;
 
 function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | null {
-  if (error instanceof TeamAssignmentError) return ticketActionErrorFrom(error);
+  if (error instanceof TeamAssignmentError ||
+      (error as { code?: string } | null)?.code === 'HUMAN_WORK_ASSIGNEE_INVALID') {
+    return ticketActionErrorFrom(error);
+  }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
@@ -102,21 +105,10 @@ async function ticketImportRowErrorMessage(error: unknown): Promise<string> {
     return localizeTicketImportError(expected);
   }
 
-  const dbError = error as { code?: string; column?: string; constraint?: string };
-  if (dbError?.code === '23505') {
-    return 'A matching record already exists.';
-  }
-  if (dbError?.code === '23503') {
-    return 'A referenced client, contact, board, status, priority, category, team, or user was not found.';
-  }
-  if (dbError?.code === '23502') {
-    return `Missing required value${dbError.column ? `: ${dbError.column}` : ''}.`;
-  }
-  if (dbError?.code === '23514') {
-    return 'One of the imported values is invalid for this field.';
-  }
-
-  return 'Unable to save this import row. Check required fields and mapped references.';
+  return localizeTicketImportError(actionError(
+    'Unable to save this import row. Check required fields and mapped references.',
+    'features/tickets:errors.import.saveRowFailed',
+  ));
 }
 
 // ---------------------------------------------------------------------------

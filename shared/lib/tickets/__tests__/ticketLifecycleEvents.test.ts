@@ -75,6 +75,16 @@ function createKnex() {
 }
 
 describe('buildTicketTransitionEvents', () => {
+  it.each([null, 'u1'])('announces a team change once with resolved principal (before: %s)', assignedTo => {
+    const before = { ...base, assignedTo, assignedTeamId: null };
+    const after = { ...base, assignedTeamId: 'team' };
+    const events = buildTicketTransitionEvents({ before, after, ctx: { ...ctx, publishAssignment: true } });
+    expect(types(events)).toEqual(['TICKET_ASSIGNED']);
+    expect(events[0].payload).toMatchObject({ userId: 'u1', assignedTeamId: 'team', newAssigneeId: 'u1' });
+    expect(buildTicketTransitionEvents({ before: after, after, ctx: { ...ctx, publishAssignment: true } })).toEqual([]);
+    expect(buildTicketTransitionEvents({ before, after, ctx })).toEqual([]);
+  });
+
   it('builds TICKET_STATUS_CHANGED with previous/new ids', () => {
     const evs = buildTicketTransitionEvents({ before: base, after: { ...base, statusId: 's-2' }, ctx });
     expect(types(evs)).toEqual(['TICKET_STATUS_CHANGED']);
@@ -124,6 +134,29 @@ describe('publishTicketTransitionsAfterCommit', () => {
       { status_id: 's-closed', is_closed: true },
     ];
     ticketRow = null;
+  });
+
+  it.each([false, true])('publishes one resolved team assignment only on commit (rollback: %s)', async rollback => {
+    const run = withTransaction(createKnex(), async trx => {
+      await publishTicketTransitionsAfterCommit(trx, {
+        tenant: 'tn', before: { ...base, assignedTo: null },
+        after: { ...base, assignedTeamId: 'team' }, publishAssignment: true,
+        assignmentPayloadExtras: { suppressContactNotifications: true, suppressInternalNotifications: true },
+      });
+      expect(publishWorkflowEvent).not.toHaveBeenCalled();
+      if (rollback) throw new Error('rollback');
+    });
+    if (rollback) {
+      await expect(run).rejects.toThrow('rollback');
+      expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    } else {
+      await run;
+      expect(publishWorkflowEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        eventType: 'TICKET_ASSIGNED', payload: expect.objectContaining({
+          userId: 'u1', assignedTeamId: 'team', suppressContactNotifications: true, suppressInternalNotifications: true,
+        }),
+      }));
+    }
   });
 
   it('publishes status change after commit only', async () => {
@@ -270,7 +303,7 @@ describe('captureTicketTransitionSnapshot', () => {
   it('maps the row and returns null when missing', async () => {
     ticketRow = { ticket_id: 't9', status_id: 's', priority_id: undefined, assigned_to: null, board_id: 'b', escalated: undefined };
     expect(await captureTicketTransitionSnapshot({} as any, 'tn', 't9')).toEqual({
-      ticketId: 't9', statusId: 's', priorityId: null, assignedTo: null, boardId: 'b', escalated: null,
+      ticketId: 't9', statusId: 's', priorityId: null, assignedTo: null, assignedTeamId: null, boardId: 'b', escalated: null,
     });
     ticketRow = null;
     expect(await captureTicketTransitionSnapshot({} as any, 'tn', 't9')).toBeNull();

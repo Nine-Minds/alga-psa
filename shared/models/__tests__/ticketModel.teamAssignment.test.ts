@@ -76,7 +76,7 @@ beforeEach(() => {
 });
 
 describe('model team column enforcement', () => {
-  it.each([explicit, member, null])('re-keys team resources on a later principal-only update (%s)', async nextAssignee => {
+  it.each([explicit, member])('re-keys team resources on a later principal-only update (%s)', async nextAssignee => {
     const { trx, rows } = fixture();
     await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
     const publishTicketUpdated = vi.fn();
@@ -89,6 +89,35 @@ describe('model team column enforcement', () => {
       changes: expect.objectContaining({ assigned_to: { old: lead, new: nextAssignee } }),
     }));
   });
+  it('restores the guarded lead when clearing a principal while retaining its team', async () => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: explicit }, id(20), trx);
+    const publishTicketUpdated = vi.fn();
+    await TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), trx, {}, { publishTicketUpdated } as any);
+    expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: lead });
+    expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, assigned_to: lead })]);
+    expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      changes: expect.objectContaining({ assigned_to: { old: explicit, new: lead } }),
+    }));
+  });
+
+  it('allows clearing both the team and principal together', async () => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: null, assigned_to: null }, id(20), trx);
+    expect(rows.tickets[0]).toMatchObject({ assigned_team_id: null, assigned_to: null });
+  });
+
+  it('refuses principal clearing if the retained team no longer has a lead', async () => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    rows.teams[0].manager_id = null;
+    const publishTicketUpdated = vi.fn();
+    await expect(TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), trx, {}, { publishTicketUpdated } as any))
+      .rejects.toMatchObject({ kind: 'team_lead_missing' });
+    expect(publishTicketUpdated).not.toHaveBeenCalled();
+  });
+
   it.each([null, explicit])('resolves a team patch with assignee %s before publishing', async (assignedTo) => {
     const { trx, rows, writes } = fixture();
     const publishTicketUpdated = vi.fn(async () => {

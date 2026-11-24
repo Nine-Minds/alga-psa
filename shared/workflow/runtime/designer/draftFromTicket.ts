@@ -125,10 +125,10 @@ function buildCreateTicketInput(
 
   if (include.assignment) {
     // additional_user_ids is only valid alongside a primary assignment.
-    const primary = blueprint.assigned_to
-      ? { type: 'user', id: blueprint.assigned_to }
-      : blueprint.assigned_team_id
-        ? { type: 'team', id: blueprint.assigned_team_id }
+    const primary = blueprint.assigned_team_id
+      ? { type: 'team', id: blueprint.assigned_team_id }
+      : blueprint.assigned_to
+        ? { type: 'user', id: blueprint.assigned_to }
         : null;
     if (primary) {
       input.assignment = {

@@ -89,8 +89,8 @@ describe('buildWorkflowDraftFromTicket', () => {
     expect(createInput(build(blueprint(), { ...NONE, customFields: true }))).toHaveProperty('custom_fields');
   });
 
-  it('uses a team primary when only a team is assigned', () => {
-    const input = createInput(build(blueprint({ assigned_to: null, assigned_team_id: U(20) })));
+  it.each([null, U(9)])('preserves a team primary with resolved principal %s', assignedTo => {
+    const input = createInput(build(blueprint({ assigned_to: assignedTo, assigned_team_id: U(20) })));
     expect(input.assignment.primary).toEqual({ type: 'team', id: U(20) });
   });
 

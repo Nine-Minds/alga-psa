@@ -1527,10 +1527,13 @@ export class TicketModel {
       updatedTicket.assigned_to = null;
     }
 
-    if (teamWasSupplied) {
+    // Clearing the principal alone must not leave an existing team ownerless.
+    // Resolve its lead through the same guarded core as an explicit team write.
+    const restoreTeamPrincipal = reassigning && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
+    if (teamWasSupplied || restoreTeamPrincipal) {
       await applyTicketTeamColumnChange(trx, tenant, input.updated_by ?? userId ?? null, ticketId, {
         currentTeamId: currentTicket.assigned_team_id ?? null,
-        nextTeamId,
+        nextTeamId: teamWasSupplied ? nextTeamId : currentTicket.assigned_team_id,
       });
       Object.assign(updatedTicket, await db.table('tickets').where({ ticket_id: ticketId }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;

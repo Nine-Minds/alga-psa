@@ -1695,6 +1695,8 @@
     "validateDeletionFailed": "Det gick inte att validera raderingen. Försök igen.",
     "deleteTicketUnexpected": "Ett oväntat fel uppstod när ärendet skulle raderas.",
     "action": {
+      "assigneeOutOfScope": "Detta skulle ge en kunds IT-tekniker arbete utanför sitt ansvarsområde. Dessa tekniker arbetar endast med sin egen kunds ärenden, på tavlor som delas med dem.",
+      "assigneeInvalid": "En eller flera valda agenter kan inte tilldelas. Välj aktiva interna agenter och försök igen.",
       "ticketNotFound": "Ärendet hittades inte. Det kan ha raderats eller flyttats. Ladda om sidan och försök igen.",
       "ticketResourceNotFound": "Ärenderesursen hittades inte. Ladda om sidan och försök igen.",
       "agentAlreadyAssigned": "Den här användaren är redan tilldelad som ytterligare handläggare.",
@@ -1785,6 +1787,7 @@
       "invalidValue": "Ett av kategorivärdena är ogiltigt. Ladda om sidan och försök igen."
     },
     "import": {
+      "saveRowFailed": "Det gick inte att spara denna importrad. Kontrollera obligatoriska fält och mappade referenser.",
       "teamLeadMissingRow": "Rad {{row}}: teamet ”{{team}}” har ingen teamledare",
       "rowCreateFailed": "Rad {{row}}: det gick inte att skapa ärendet ”{{title}}”: {{reason}}",
       "invalidValue": "Ett av de importerade ärendevärdena är ogiltigt. Uppdatera referensdata och försök igen.",

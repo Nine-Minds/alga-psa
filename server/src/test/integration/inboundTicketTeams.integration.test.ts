@@ -131,7 +131,8 @@ describe('inbound and composed ticket team writes with the real TicketModel', ()
       // Inbound create has the same event policy as a manually assigned user:
       // one TICKET_CREATED per ticket, no separate TICKET_ASSIGNED.
       expect(runtime.published.filter(event => event.eventType === 'TICKET_CREATED')).toHaveLength(2);
-      expect(runtime.published.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
+      expect(runtime.published.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+      expect(runtime.published.filter(event => event.eventType === 'TICKET_UPDATED')).toHaveLength(1);
     } finally { lookup.mockRestore(); }
   });
 

@@ -1833,6 +1833,8 @@
     "validateDeletionFailed": "Failed to validate deletion. Please try again.",
     "deleteTicketUnexpected": "An unexpected error occurred while deleting the ticket.",
     "action": {
+      "assigneeOutOfScope": "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
+      "assigneeInvalid": "One or more selected agents cannot be assigned. Choose active internal agents and try again.",
       "ticketNotFound": "Ticket not found. It may have been deleted or moved. Please refresh and try again.",
       "ticketResourceNotFound": "Ticket resource not found. Please refresh and try again.",
       "agentAlreadyAssigned": "This user is already assigned as an additional agent.",
@@ -1923,6 +1925,7 @@
       "invalidValue": "One of the category values is invalid. Please refresh and try again."
     },
     "import": {
+      "saveRowFailed": "Unable to save this import row. Check required fields and mapped references.",
       "teamLeadMissingRow": "Row {{row}}: team \"{{team}}\" has no team lead",
       "rowCreateFailed": "Row {{row}}: Failed to create ticket \"{{title}}\": {{reason}}",
       "invalidValue": "One of the imported ticket values is invalid. Please refresh reference data and try again.",

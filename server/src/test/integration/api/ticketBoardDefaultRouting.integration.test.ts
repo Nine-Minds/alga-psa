@@ -1,3 +1,4 @@
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -172,7 +173,16 @@ describe('REST ticket creation applies board-default routing', () => {
     const patch = { assigned_team_id: teamId, assigned_to: explicitUser ? actorId : null };
     const created = await createTicket(patch);
     const unassigned = await createTicket({ assigned_to: null, assigned_team_id: null });
+    vi.mocked(publishWorkflowEvent).mockClear();
     const updated = await service.update(unassigned.ticket_id!, patch, { tenant, userId: actorId } as any);
+    const assignments = vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0][0].payload).toMatchObject({
+      ticketId: unassigned.ticket_id, userId: explicitUser ? actorId : otherUserId, assignedTeamId: teamId,
+    });
+    vi.mocked(publishWorkflowEvent).mockClear();
+    await service.update(unassigned.ticket_id!, patch, { tenant, userId: actorId } as any);
+    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
     for (const ticket of [created, updated]) {
       expect(ticket).toMatchObject({ assigned_team_id: teamId, assigned_to: explicitUser ? actorId : otherUserId });
       const members = await table('ticket_resources').where({ ticket_id: ticket.ticket_id }).pluck('additional_user_id');

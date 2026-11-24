@@ -244,10 +244,12 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
       }
 
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
-      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx);
+      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx, {},
+        new WorkflowEventPublisher({ transaction: trx }));
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: ctx.tenant,
         before: transitionBefore,
+        publishAssignment: true,
         correlationId: ctx.deliveryId,
       });
       return updated;
