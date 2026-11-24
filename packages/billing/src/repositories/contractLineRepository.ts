@@ -30,6 +30,7 @@ import {
   type TemplateAmountSlotKind,
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveClonedRate } from '../lib/billing/pricing/resolveFixedLineRate';
+import { hourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from '@alga-psa/shared/billingClients/fixedMemberRate';
 
 export type DetailedContractLine = IContractLineMapping & {
@@ -1090,6 +1091,13 @@ export interface TemplateLineServiceView {
   /** Any `service_prices` row exists for this service in the client's currency. */
   has_currency_price: boolean;
   unit_of_measure: string | null;
+  /**
+   * Per-service hourly terms (Hourly lines). These are what the cloned line
+   * bills under when the template line itself carries none — which is the
+   * usual case for a wizard-built template — so the wizard shows them.
+   */
+  minimum_billable_time: number | null;
+  round_up_to_nearest: number | null;
 }
 
 export interface TemplateLinePoolView {
@@ -1185,6 +1193,11 @@ export async function fetchTemplateLineViews(
             .where('config_id', configuration.config_id)
             .first()
         : undefined;
+      const hourly = configuration && lineType === 'Hourly'
+        ? await tenantScopedTable(knex, tenant, 'contract_template_line_service_hourly_config')
+            .where('config_id', configuration.config_id)
+            .first('minimum_billable_time', 'round_up_to_nearest')
+        : undefined;
       const currencyRate =
         lineType === 'Fixed'
           ? rates.modeDefaults.get(service.service_id) ?? null
@@ -1201,6 +1214,8 @@ export async function fetchTemplateLineViews(
         bucket_overage_rate: field('legacy_bucket_overage_rate', ids),
         has_currency_price: rates.pricedServiceIds.has(service.service_id) || currencyRate !== null,
         unit_of_measure: usage?.unit_of_measure ?? catalogRow?.unit_of_measure ?? null,
+        minimum_billable_time: hourlyMinutesOrNull(hourly?.minimum_billable_time),
+        round_up_to_nearest: hourlyMinutesOrNull(hourly?.round_up_to_nearest),
       });
     }
 

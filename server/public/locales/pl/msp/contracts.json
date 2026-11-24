@@ -898,6 +898,7 @@
       "summaryNoMinimum": "Brak minimum",
       "summaryNoRounding": "Brak zaokrąglania",
       "summaryRounding": "Zaokrągla do {{count}} min",
+      "summaryVariesByService": "Zależnie od usługi",
       "title": "Konfiguracja rozliczeń czasowych",
       "zeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Data rozpoczęcia wiersza",
     "endDateLabel": "Data zakończenia wiersza",
     "prepaidBlockTitle": "Blok przedpłacony",
-    "prepaidBlockDescription": "Ustaw rozmiar i cenę bloku. Cena domyślnie to godziny x stawka usługi i jest zapisywana jako jawna kwota."
+    "prepaidBlockDescription": "Ustaw rozmiar i cenę bloku. Cena domyślnie to godziny x stawka usługi i jest zapisywana jako jawna kwota.",
+    "hourlyTermsZeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Cena katalogowa w walucie klienta",
       "unitAmountLabel": "Kwota cykliczna:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Blok przedpłacony"
+      "prepaidBlockKind": "Blok przedpłacony",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania"
     },
     "editBasicsTitle": "Edytuj podstawy szablonu",
     "editGuidanceTitle": "Edytuj wskazówki szablonu",
@@ -1950,6 +1954,8 @@
         "everyMinutes": "Co {{count}} minut",
         "hours": "{{count}} godz.",
         "minutes": "{{count}} min",
+        "noMinimum": "Brak minimum",
+        "noRounding": "Brak zaokrąglania",
         "overageRatePerHour": "{{rate}}/godz.",
         "rolloverDisabled": "Wyłączone",
         "rolloverEnabled": "Włączone"
@@ -2197,7 +2203,8 @@
     "fromTemplatePriceSet": "Ze stawek szablonu w {{currency}}",
     "noCurrencyAmount": "Brak kwoty w {{currency}}. Wprowadź ją, w przeciwnym razie umowa nie może zostać utworzona.",
     "overtimeRate": "Stawka za nadgodziny",
-    "bucketOverageRate": "Stawka za przekroczenie"
+    "bucketOverageRate": "Stawka za przekroczenie",
+    "hourlyTermsZeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
   },
   "templateWizard": {
     "title": {

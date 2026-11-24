@@ -1,0 +1,392 @@
+// @vitest-environment jsdom
+
+/**
+ * A contract line created from a wizard-built template carries no hourly terms
+ * of its own (the template line stores null) while its services carry the
+ * authored ones, so the page used to print the 15/15 default for a line that
+ * bills 30/10 — or raw minutes. The page now states what the engine will bill.
+ */
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const actionMocks = vi.hoisted(() => ({
+  saveContractLineEdit: vi.fn(),
+  getContractLineEditVersion: vi.fn(),
+  applyContractLineServiceMembershipChanges: vi.fn(),
+  checkContractHasInvoices: vi.fn(),
+  deleteBucketOverlay: vi.fn(),
+  listBucketPoolsForLine: vi.fn(),
+  getActiveClientLocationsForBilling: vi.fn(),
+  getContractLineServicesWithConfigurations: vi.fn(),
+  getDetailedContractLines: vi.fn(),
+  getServices: vi.fn(),
+  getTemplateLineServicesWithConfigurations: vi.fn(),
+  removeContractLine: vi.fn(),
+  updateConfiguration: vi.fn(),
+  getConfigurationWithDetails: vi.fn(),
+  updateContractLine: vi.fn(),
+  updateContractLineAssociation: vi.fn(),
+  upsertBucketConfiguration: vi.fn(),
+}));
+
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: true, loading: false, error: null }),
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineSemanticsActions', () => ({
+  getNextContractServiceBoundary: vi.fn(async () => null),
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineUnitPricingActions', () => ({
+  getEffectiveRecurringUnitPricing: vi.fn(async () => null),
+  scheduleRecurringUnitPricingRevision: vi.fn(async () => null),
+  listRecurringUnitPricingRevisions: vi.fn(async () => []),
+  listRecurringUnitPricingRevisionHistory: vi.fn(async () => []),
+  resolveRecurringUnitMidPeriod: vi.fn(async () => null),
+}));
+vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({
+  previewRecurringRevisionInvoiceImpact: vi.fn(async () => ({ success: false, error: 'not used' })),
+}));
+
+vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getServices: actionMocks.getServices,
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
+  applyContractLineServiceMembershipChanges: actionMocks.applyContractLineServiceMembershipChanges,
+  getContractLineServicesWithConfigurations: actionMocks.getContractLineServicesWithConfigurations,
+  getTemplateLineServicesWithConfigurations: actionMocks.getTemplateLineServicesWithConfigurations,
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineSaveAction', () => ({
+  saveContractLineEdit: actionMocks.saveContractLineEdit,
+  getContractLineEditVersion: actionMocks.getContractLineEditVersion,
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineAction', () => ({
+  updateContractLine: actionMocks.updateContractLine,
+  // No billed history: the lines stay editable.
+  hasContractLineProtectedHistory: vi.fn(async () => false),
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineMappingActions', () => ({
+  getDetailedContractLines: actionMocks.getDetailedContractLines,
+  removeContractLine: actionMocks.removeContractLine,
+  updateContractLineAssociation: actionMocks.updateContractLineAssociation,
+}));
+
+vi.mock('@alga-psa/billing/actions/contractActions', () => ({
+  checkContractHasInvoices: actionMocks.checkContractHasInvoices,
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineServiceConfigurationActions', () => ({
+  updateConfiguration: actionMocks.updateConfiguration,
+  getConfigurationWithDetails: actionMocks.getConfigurationWithDetails,
+  upsertPlanServiceBucketConfigurationAction: actionMocks.upsertBucketConfiguration,
+}));
+
+vi.mock('@alga-psa/billing/actions/bucketOverlayActions', () => ({
+  deleteBucketOverlay: actionMocks.deleteBucketOverlay,
+}));
+
+vi.mock('@alga-psa/billing/actions/bucketPoolActions', () => ({
+  listBucketBusinessHoursSchedules: vi.fn(async () => []),
+  listBucketPoolsForLine: actionMocks.listBucketPoolsForLine,
+}));
+
+vi.mock('@alga-psa/billing/actions/billingClientLocationActions', () => ({
+  getActiveClientLocationsForBilling: actionMocks.getActiveClientLocationsForBilling,
+}));
+
+const translate = (_key: string, second?: string | Record<string, unknown>) => {
+  const options = typeof second === 'object' && second ? second : {};
+  let value = String((typeof second === 'string' ? second : options.defaultValue) ?? _key);
+  for (const [name, replacement] of Object.entries(options)) {
+    value = value.replace(`{{${name}}}`, String(replacement));
+  }
+  return value;
+};
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({ t: translate }),
+  useOptionalI18n: () => ({ locale: 'en' }),
+  useFormatters: () => ({
+    formatCurrency: (value: number, currency: string) => `${currency} ${value}`,
+    formatDate: (value: string) => value,
+  }),
+}));
+
+vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
+  useFormatBillingFrequency: () => (value: string) => value,
+  useFormatContractLineType: () => (value: string) => value,
+}));
+
+vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
+  getErrorMessage: () => 'action error',
+  isActionMessageError: () => false,
+  isActionPermissionError: () => false,
+}));
+
+vi.mock('@alga-psa/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core')>()),
+  getCurrencySymbol: () => '$',
+}));
+
+vi.mock('@radix-ui/themes', () => ({
+  Card: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
+  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock('@alga-psa/ui/components/Button', () => ({
+  Button: ({ children, variant: _variant, size: _size, ...props }: any) => <button {...props}>{children}</button>,
+}));
+
+vi.mock('@alga-psa/ui/components/Badge', () => ({
+  Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+}));
+
+vi.mock('@alga-psa/ui/components/Input', () => ({
+  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+}));
+
+vi.mock('@alga-psa/ui/components/Label', () => ({
+  Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
+}));
+
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
+
+vi.mock('@alga-psa/ui/components/Alert', () => ({
+  Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({
+  default: ({ text }: { text?: React.ReactNode }) => <div>{text}</div>,
+}));
+
+// Rendered as a real checkbox so the suite can toggle the bucket switch.
+vi.mock('@alga-psa/ui/components/SwitchWithLabel', () => ({
+  SwitchWithLabel: ({ label, checked, onCheckedChange }: any) => (
+    <label>
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={(event) => onCheckedChange(event.target.checked)}
+      />
+      {label}
+    </label>
+  ),
+}));
+
+vi.mock('@alga-psa/ui/components/Table', () => ({
+  Table: ({ children }: { children: React.ReactNode }) => <table>{children}</table>,
+  TableHeader: ({ children }: { children: React.ReactNode }) => <thead>{children}</thead>,
+  TableBody: ({ children }: { children: React.ReactNode }) => <tbody>{children}</tbody>,
+  TableRow: ({ children, ...props }: React.HTMLAttributes<HTMLTableRowElement>) => <tr {...props}>{children}</tr>,
+  TableHead: ({ children }: { children?: React.ReactNode }) => <th>{children}</th>,
+  TableCell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
+}));
+
+vi.mock('../src/components/billing-dashboard/contracts/AddContractLinesDialog', () => ({
+  AddContractLinesDialog: () => null,
+}));
+
+vi.mock('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog', () => ({
+  CreateCustomContractLineDialog: () => null,
+}));
+
+vi.mock('../src/components/billing-dashboard/contracts/BucketOverlayFields', () => ({
+  BucketOverlayFields: () => null,
+}));
+
+vi.mock('../src/components/billing-dashboard/contracts/BucketPoolEditor', () => ({
+  BucketPoolEditor: () => null,
+}));
+
+import ContractLines from '../src/components/billing-dashboard/contracts/ContractLines';
+import { computeTimeBasedCharges } from '../src/lib/billing/compute/computeTimeBasedCharges';
+
+/** One hourly service of the cloned line, carrying the template's per-service terms. */
+const hourlyService = (terms: { minimum: number | null; roundUp: number | null }) => ({
+  service: {
+    service_id: 'svc-support',
+    service_name: 'Remote support',
+    service_type_name: 'Support',
+    unit_of_measure: 'hour',
+    default_rate: 12000,
+    billing_method: 'per_unit',
+    item_kind: 'service',
+    is_active: true,
+  },
+  configuration: {
+    config_id: 'config-support',
+    contract_line_id: 'line-1',
+    service_id: 'svc-support',
+    configuration_type: 'Hourly',
+    custom_rate: 12000,
+    quantity: 1,
+  },
+  typeConfig: {
+    hourly_rate: 12000,
+    minimum_billable_time: terms.minimum,
+    round_up_to_nearest: terms.roundUp,
+  },
+  bucketConfig: null,
+});
+
+const NO_TAX = {
+  getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
+  getLocationTaxRegionCode: () => null,
+  getClientDefaultTaxRegionCode: () => null,
+  isTaxExemptForProfile: () => false,
+  calculateTax: () => ({ taxAmount: 0, taxRate: 0 }),
+};
+
+/** Minutes the engine bills a 6-minute entry under the line + per-service terms. */
+function billedMinutes(
+  line: { minimum: number | null; roundUp: number | null },
+  service: { minimum: number | null; roundUp: number | null },
+): number {
+  const start = '2026-08-01T00:00:00Z';
+  const result = computeTimeBasedCharges(
+    {
+      billingPeriod: { startDate: start, endDate: '2026-09-01T00:00:00Z' },
+      clientContractLine: { client_contract_line_id: 'ccl-1', contract_line_type: 'Hourly' } as any,
+      timing: {
+        duePosition: 'arrears',
+        servicePeriodStart: start,
+        servicePeriodEnd: '2026-08-31',
+        servicePeriodStartExclusive: start,
+        servicePeriodEndExclusive: '2026-09-01T00:00:00Z',
+        coverageRatio: 1,
+      },
+      client: { client_id: 'client-1' },
+      plan: { minimum_billable_time: line.minimum, round_up_to_nearest: line.roundUp },
+      serviceConfigMap: new Map([[
+        'svc-support',
+        {
+          config: {
+            config_id: 'config-support',
+            hourly_rate: 12000,
+            minimum_billable_time: service.minimum,
+            round_up_to_nearest: service.roundUp,
+          },
+          userTypeRates: new Map<string, number>(),
+        } as any,
+      ]]),
+      timeEntries: [{
+        entry_id: 'entry-1',
+        user_id: 'user-1',
+        start_time: new Date(start),
+        end_time: new Date('2026-08-01T00:06:00Z'),
+        service_id: 'svc-support',
+        service_name: 'Remote support',
+        custom_rate: 12000,
+        currency_rate: 12000,
+        billable_duration: 6,
+      }],
+      contractCurrency: 'USD',
+    } as any,
+    NO_TAX as any,
+  );
+  return result.charges[0].workItemSnapshot?.billedMinutes ?? 0;
+}
+
+const renderContractLines = () => render(
+  <ContractLines
+    contract={{
+      contract_id: 'contract-1',
+      contract_name: 'Managed Services',
+      currency_code: 'USD',
+      is_template: false,
+    } as any}
+  />
+);
+
+describe('hourly terms shown on a template-cloned contract line', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    actionMocks.getContractLineEditVersion.mockResolvedValue('v1');
+    actionMocks.checkContractHasInvoices.mockResolvedValue(false);
+    actionMocks.getActiveClientLocationsForBilling.mockResolvedValue([]);
+    actionMocks.getTemplateLineServicesWithConfigurations.mockResolvedValue([]);
+    actionMocks.listBucketPoolsForLine.mockResolvedValue([]);
+    actionMocks.getServices.mockResolvedValue({ services: [], totalCount: 0 });
+    // The clone leaves the line's own terms null; the template's values live on
+    // the per-service configuration rows.
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      tenant: 'tenant-1',
+      contract_id: 'contract-1',
+      contract_line_id: 'line-1',
+      display_order: 1,
+      created_at: new Date(),
+      contract_line_name: 'Hourly services',
+      billing_frequency: 'monthly',
+      billing_timing: 'arrears',
+      cadence_owner: 'client',
+      contract_line_type: 'Hourly',
+      default_rate: 12000,
+      location_id: null,
+      minimum_billable_time: null,
+      round_up_to_nearest: null,
+    }]);
+  });
+
+  it('states no minimum and no rounding for a template authored with 0/0', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      hourlyService({ minimum: 0, roundUp: 0 }),
+    ]);
+
+    renderContractLines();
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+
+    expect(await screen.findByText('No minimum')).not.toBeNull();
+    expect(screen.getByText('No rounding')).not.toBeNull();
+    // Which is what the engine bills: raw minutes.
+    expect(billedMinutes({ minimum: null, roundUp: null }, { minimum: 0, roundUp: 0 })).toBe(6);
+  });
+
+  it('states the template values for a template authored with 30/10', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      hourlyService({ minimum: 30, roundUp: 10 }),
+    ]);
+
+    renderContractLines();
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+
+    expect(await screen.findByText('30 minutes')).not.toBeNull();
+    expect(screen.getByText('10 minutes')).not.toBeNull();
+    expect(billedMinutes({ minimum: null, roundUp: null }, { minimum: 30, roundUp: 10 })).toBe(30);
+  });
+
+  it('shows the line\'s own 0 over a per-service 15', async () => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      tenant: 'tenant-1',
+      contract_id: 'contract-1',
+      contract_line_id: 'line-1',
+      display_order: 1,
+      created_at: new Date(),
+      contract_line_name: 'Hourly services',
+      billing_frequency: 'monthly',
+      billing_timing: 'arrears',
+      cadence_owner: 'client',
+      contract_line_type: 'Hourly',
+      default_rate: 12000,
+      location_id: null,
+      minimum_billable_time: 0,
+      round_up_to_nearest: 0,
+    }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      hourlyService({ minimum: 15, roundUp: 15 }),
+    ]);
+
+    renderContractLines();
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+
+    expect(await screen.findByText('No minimum')).not.toBeNull();
+    expect(screen.getByText('No rounding')).not.toBeNull();
+    expect(billedMinutes({ minimum: 0, roundUp: 0 }, { minimum: 15, roundUp: 15 })).toBe(6);
+  });
+});

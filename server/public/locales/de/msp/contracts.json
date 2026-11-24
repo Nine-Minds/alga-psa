@@ -898,6 +898,7 @@
       "summaryNoMinimum": "Kein Minimum",
       "summaryNoRounding": "Keine Rundung",
       "summaryRounding": "Rundet auf {{count}} Min.",
+      "summaryVariesByService": "Je Service unterschiedlich",
       "title": "Konfiguration der Zeitabrechnung",
       "zeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Startdatum der Zeile",
     "endDateLabel": "Enddatum der Zeile",
     "prepaidBlockTitle": "Prepaid-Block",
-    "prepaidBlockDescription": "Legen Sie Blockgröße und Preis fest. Der Preis ist standardmäßig Stunden x Leistungssatz und wird als expliziter Betrag gespeichert."
+    "prepaidBlockDescription": "Legen Sie Blockgröße und Preis fest. Der Preis ist standardmäßig Stunden x Leistungssatz und wird als expliziter Betrag gespeichert.",
+    "hourlyTermsZeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Katalogpreis in der Währung des Kunden",
       "unitAmountLabel": "Wiederkehrender Betrag:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid-Block"
+      "prepaidBlockKind": "Prepaid-Block",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "editBasicsTitle": "Vorlagengrundlagen bearbeiten",
     "editGuidanceTitle": "Vorlagenhinweise bearbeiten",
@@ -1946,6 +1950,8 @@
         "everyMinutes": "Alle {{count}} Minuten",
         "hours": "{{count}} Stunden",
         "minutes": "{{count}} Minuten",
+        "noMinimum": "Kein Minimum",
+        "noRounding": "Keine Rundung",
         "overageRatePerHour": "{{rate}}/Stunde",
         "rolloverDisabled": "Deaktiviert",
         "rolloverEnabled": "Aktiviert"
@@ -2187,7 +2193,8 @@
     "fromTemplatePriceSet": "Aus den {{currency}}-Preisen der Vorlage",
     "noCurrencyAmount": "Kein Betrag in {{currency}}. Geben Sie einen ein, sonst kann der Vertrag nicht erstellt werden.",
     "overtimeRate": "Überstundentarif",
-    "bucketOverageRate": "Überschreitungstarif"
+    "bucketOverageRate": "Überschreitungstarif",
+    "hourlyTermsZeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
   },
   "templateWizard": {
     "title": {

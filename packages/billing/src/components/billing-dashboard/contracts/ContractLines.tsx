@@ -79,7 +79,7 @@ import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedul
 import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib/billing/compute/recurringMemberRate';
 import { productUnitMarginCents } from '../../../lib/productUnitMargin';
-import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import { resolveLineHourlyMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 
 interface ContractLinesProps {
@@ -192,6 +192,15 @@ interface PendingServiceAddition {
 
 const DRAFT_SERVICE_CONFIG_PREFIX = 'draft-service-config:';
 
+/** The per-service copy of one hourly term, for every Hourly configuration on the line. */
+const hourlyServiceMinutes = (
+  services: ServiceConfiguration[],
+  field: 'minimum_billable_time' | 'round_up_to_nearest',
+): Array<number | null | undefined> =>
+  services
+    .filter((service) => service.configuration.configuration_type === 'Hourly')
+    .map((service) => service.typeConfig?.[field] as number | null | undefined);
+
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
 const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null, startDate = null, onContractLinesChanged, isReadOnly = false, focusContractLineId = null, editIntentLineId = null, onEditIntentConsumed }) => {
@@ -215,16 +224,37 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   const { formatCurrency } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   const formatContractLineType = useFormatContractLineType();
-  // Stored hourly terms read honestly: an explicit 0 is "none", and only a line
-  // with no value at all falls back to the default a new line is created with.
-  const hourlyMinutesDisplay = (minutes: number | null | undefined, noneLabel: string): string => {
-    const effective = minutes ?? DEFAULT_HOURLY_MINUTES;
+  // What the engine will bill this line under: the line's own value (an
+  // explicit 0 is "none"), else the per-service copy, else none at all. A
+  // template-cloned line carries no line value while its services do, so the
+  // default a new line is created with is never shown for a stored line.
+  const hourlyMinutesDisplay = (
+    lineMinutes: number | null | undefined,
+    serviceMinutes: ReadonlyArray<number | null | undefined>,
+    noneLabel: string,
+  ): string => {
+    const effective = resolveLineHourlyMinutes(lineMinutes, serviceMinutes);
+    if (effective === null) {
+      return t('addLines.hourlyConfig.summaryVariesByService', {
+        defaultValue: 'Varies by service',
+      });
+    }
     return effective === 0
       ? noneLabel
       : t('contractLines.configuration.minutesValue', {
           count: effective,
           defaultValue: '{{count}} minutes',
         });
+  };
+  // A line with no value of its own bills the per-service copy: the edit field
+  // stays empty (saving it must not pin a value) but hints what applies, never
+  // a hardcoded 15.
+  const hourlyMinutesPlaceholder = (
+    lineMinutes: number | null | undefined,
+    serviceMinutes: ReadonlyArray<number | null | undefined>,
+  ): string => {
+    const effective = resolveLineHourlyMinutes(lineMinutes, serviceMinutes);
+    return effective === null ? '' : String(effective);
   };
   const [bucketSchedules, setBucketSchedules] = useState<Array<{
     schedule_id: string;
@@ -1954,7 +1984,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                           ...editLineData,
                                           minimum_billable_time: e.target.value ? parseInt(e.target.value) : undefined
                                         })}
-                                        placeholder="15"
+                                        placeholder={hourlyMinutesPlaceholder(
+                                          line.minimum_billable_time,
+                                          hourlyServiceMinutes(services, 'minimum_billable_time'),
+                                        )}
                                         onWheel={(e) => (e.target as HTMLInputElement).blur()}
                                         className="mt-1"
                                       />
@@ -1962,6 +1995,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
                                         {hourlyMinutesDisplay(
                                           line.minimum_billable_time,
+                                          hourlyServiceMinutes(services, 'minimum_billable_time'),
                                           t('contractLines.configuration.noMinimum', { defaultValue: 'No minimum' }),
                                         )}
                                       </p>
@@ -1983,7 +2017,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                           ...editLineData,
                                           round_up_to_nearest: e.target.value ? parseInt(e.target.value) : undefined
                                         })}
-                                        placeholder="15"
+                                        placeholder={hourlyMinutesPlaceholder(
+                                          line.round_up_to_nearest,
+                                          hourlyServiceMinutes(services, 'round_up_to_nearest'),
+                                        )}
                                         onWheel={(e) => (e.target as HTMLInputElement).blur()}
                                         className="mt-1"
                                       />
@@ -1991,6 +2028,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
                                         {hourlyMinutesDisplay(
                                           line.round_up_to_nearest,
+                                          hourlyServiceMinutes(services, 'round_up_to_nearest'),
                                           t('contractLines.configuration.noRounding', { defaultValue: 'No rounding' }),
                                         )}
                                       </p>

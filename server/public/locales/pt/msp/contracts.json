@@ -898,6 +898,7 @@
       "summaryNoMinimum": "Sem mínimo",
       "summaryNoRounding": "Sem arredondamento",
       "summaryRounding": "Arredonda para {{count}} min",
+      "summaryVariesByService": "Varia por serviço",
       "title": "Configuração de cobrança por tempo",
       "zeroHint": "Informe 0 para não aplicar mínimo nem arredondamento."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Data de início da linha",
     "endDateLabel": "Data de término da linha",
     "prepaidBlockTitle": "Bloco pré-pago",
-    "prepaidBlockDescription": "Defina o tamanho e o preço do bloco. O preço por predefinição é horas x tarifa do serviço e é guardado como valor explícito."
+    "prepaidBlockDescription": "Defina o tamanho e o preço do bloco. O preço por predefinição é horas x tarifa do serviço e é guardado como valor explícito.",
+    "hourlyTermsZeroHint": "Informe 0 para não aplicar mínimo nem arredondamento."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Preço de catálogo na moeda do cliente",
       "unitAmountLabel": "Valor recorrente:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Bloco pré-pago"
+      "prepaidBlockKind": "Bloco pré-pago",
+      "noMinimum": "Sem mínimo",
+      "noRounding": "Sem arredondamento"
     },
     "editBasicsTitle": "Editar princípios básicos do modelo",
     "editGuidanceTitle": "Editar orientação do modelo",
@@ -1946,6 +1950,8 @@
         "everyMinutes": "A cada {{count}} minutos",
         "hours": "Horas {{count}}",
         "minutes": "{{count}} minutos",
+        "noMinimum": "Sem mínimo",
+        "noRounding": "Sem arredondamento",
         "overageRatePerHour": "{{rate}}/hora",
         "rolloverDisabled": "Desabilitado",
         "rolloverEnabled": "Habilitado"
@@ -2187,7 +2193,8 @@
     "fromTemplatePriceSet": "Das tarifas em {{currency}} do modelo",
     "noCurrencyAmount": "Sem valor em {{currency}}. Introduza um, caso contrário o contrato não pode ser criado.",
     "overtimeRate": "Tarifa de horas extra",
-    "bucketOverageRate": "Tarifa de excedente"
+    "bucketOverageRate": "Tarifa de excedente",
+    "hourlyTermsZeroHint": "Informe 0 para não aplicar mínimo nem arredondamento."
   },
   "templateWizard": {
     "title": {

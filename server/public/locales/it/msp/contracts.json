@@ -898,6 +898,7 @@
       "summaryNoMinimum": "Nessun minimo",
       "summaryNoRounding": "Nessun arrotondamento",
       "summaryRounding": "Arrotonda a {{count}} min",
+      "summaryVariesByService": "Variabile per servizio",
       "title": "Configurazione fatturazione a tempo",
       "zeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Data di inizio riga",
     "endDateLabel": "Data di fine riga",
     "prepaidBlockTitle": "Blocco prepagato",
-    "prepaidBlockDescription": "Imposta dimensione e prezzo del blocco. Il prezzo predefinito è ore x tariffa del servizio e viene salvato come importo esplicito."
+    "prepaidBlockDescription": "Imposta dimensione e prezzo del blocco. Il prezzo predefinito è ore x tariffa del servizio e viene salvato come importo esplicito.",
+    "hourlyTermsZeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Prezzo di catalogo nella valuta del cliente",
       "unitAmountLabel": "Importo ricorrente:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Blocco prepagato"
+      "prepaidBlockKind": "Blocco prepagato",
+      "noMinimum": "Nessun minimo",
+      "noRounding": "Nessun arrotondamento"
     },
     "editBasicsTitle": "Modifica nozioni di base del modello",
     "editGuidanceTitle": "Modifica indicazioni del modello",
@@ -1946,6 +1950,8 @@
         "everyMinutes": "Ogni {{count}} minuti",
         "hours": "{{count}} ore",
         "minutes": "{{count}} minuti",
+        "noMinimum": "Nessun minimo",
+        "noRounding": "Nessun arrotondamento",
         "overageRatePerHour": "{{rate}}/ora",
         "rolloverDisabled": "Disabilitato",
         "rolloverEnabled": "Abilitato"
@@ -2187,7 +2193,8 @@
     "fromTemplatePriceSet": "Dalle tariffe in {{currency}} del modello",
     "noCurrencyAmount": "Nessun importo in {{currency}}. Ne inserisca uno, altrimenti il contratto non può essere creato.",
     "overtimeRate": "Tariffa straordinari",
-    "bucketOverageRate": "Tariffa di superamento"
+    "bucketOverageRate": "Tariffa di superamento",
+    "hourlyTermsZeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
   },
   "templateWizard": {
     "title": {

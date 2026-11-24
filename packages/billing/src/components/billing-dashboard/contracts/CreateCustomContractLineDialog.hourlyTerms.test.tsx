@@ -64,9 +64,12 @@ vi.mock('./ServiceCatalogPicker', () => ({
   ),
 }));
 
-const createCustomContractLine = vi.fn(async () => ({ contract_line_id: 'cl-1' }));
+const createCustomContractLine = vi.fn(
+  async (_contractId: string, _input: Record<string, unknown>) => ({ contract_line_id: 'cl-1' }),
+);
 vi.mock('@alga-psa/billing/actions/contractLinePresetActions', () => ({
-  createCustomContractLine: (...args: unknown[]) => createCustomContractLine(...(args as [])),
+  createCustomContractLine: (contractId: string, input: Record<string, unknown>) =>
+    createCustomContractLine(contractId, input),
 }));
 
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';

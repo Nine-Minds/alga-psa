@@ -898,6 +898,7 @@
       "summaryNoMinimum": "Geen minimum",
       "summaryNoRounding": "Geen afronding",
       "summaryRounding": "Rondt af op {{count}} min",
+      "summaryVariesByService": "Verschilt per service",
       "title": "Configuratie tijdfacturatie",
       "zeroHint": "Voer 0 in voor geen minimum of geen afronding."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Startdatum regel",
     "endDateLabel": "Einddatum regel",
     "prepaidBlockTitle": "Prepaid blok",
-    "prepaidBlockDescription": "Stel de blokgrootte en prijs in. De prijs is standaard uren x tarief van de dienst en wordt opgeslagen als expliciet bedrag."
+    "prepaidBlockDescription": "Stel de blokgrootte en prijs in. De prijs is standaard uren x tarief van de dienst en wordt opgeslagen als expliciet bedrag.",
+    "hourlyTermsZeroHint": "Voer 0 in voor geen minimum of geen afronding."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Catalogusprijs in de valuta van de klant",
       "unitAmountLabel": "Terugkerend bedrag:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid blok"
+      "prepaidBlockKind": "Prepaid blok",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding"
     },
     "editBasicsTitle": "Sjabloonbasis bewerken",
     "editGuidanceTitle": "Sjabloonrichtlijnen bewerken",
@@ -1946,6 +1950,8 @@
         "everyMinutes": "Elke {{count}} minuten",
         "hours": "{{count}} uur",
         "minutes": "{{count}} minuten",
+        "noMinimum": "Geen minimum",
+        "noRounding": "Geen afronding",
         "overageRatePerHour": "{{rate}}/uur",
         "rolloverDisabled": "Uitgeschakeld",
         "rolloverEnabled": "Ingeschakeld"
@@ -2187,7 +2193,8 @@
     "fromTemplatePriceSet": "Uit de {{currency}}-tarieven van de sjabloon",
     "noCurrencyAmount": "Geen bedrag in {{currency}}. Voer er een in, anders kan het contract niet worden aangemaakt.",
     "overtimeRate": "Overwerktarief",
-    "bucketOverageRate": "Overschrijdingstarief"
+    "bucketOverageRate": "Overschrijdingstarief",
+    "hourlyTermsZeroHint": "Voer 0 in voor geen minimum of geen afronding."
   },
   "templateWizard": {
     "title": {

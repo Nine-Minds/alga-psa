@@ -1913,6 +1913,10 @@ export class ContractLineService extends BaseService<IContractLine> {
         overtime_threshold: templateLine.overtime_threshold,
         enable_after_hours_rate: templateLine.enable_after_hours_rate,
         after_hours_multiplier: templateLine.after_hours_multiplier,
+        // Carried explicitly: the column defaults to 15, so omitting these
+        // would override a source line that says "no minimum" / "no rounding".
+        minimum_billable_time: templateLine.minimum_billable_time ?? null,
+        round_up_to_nearest: templateLine.round_up_to_nearest ?? null,
       }, context);
 
       const [newContractLine] = await tenantDb(trx, context.tenant).table('contract_lines')

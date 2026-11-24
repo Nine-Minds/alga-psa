@@ -898,6 +898,7 @@
       "summaryNoMinimum": "No minimum",
       "summaryNoRounding": "No rounding",
       "summaryRounding": "Rounds to {{count}} min",
+      "summaryVariesByService": "Varies by service",
       "title": "Time Billing Configuration",
       "zeroHint": "Enter 0 for no minimum or no rounding."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Line start date",
     "endDateLabel": "Line end date",
     "prepaidBlockTitle": "Prepaid Block",
-    "prepaidBlockDescription": "Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount."
+    "prepaidBlockDescription": "Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.",
+    "hourlyTermsZeroHint": "Enter 0 for no minimum or no rounding."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Catalog price in the client's currency",
       "unitAmountLabel": "Recurring amount:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid Block"
+      "prepaidBlockKind": "Prepaid Block",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "editBasicsTitle": "Edit Template Basics",
     "editGuidanceTitle": "Edit Template Guidance",
@@ -1946,6 +1950,8 @@
         "everyMinutes": "Every {{count}} minutes",
         "hours": "{{count}} hours",
         "minutes": "{{count}} minutes",
+        "noMinimum": "No minimum",
+        "noRounding": "No rounding",
         "overageRatePerHour": "{{rate}}/hour",
         "rolloverDisabled": "Disabled",
         "rolloverEnabled": "Enabled"
@@ -2187,7 +2193,8 @@
     "fromTemplatePriceSet": "From the template's {{currency}} rates",
     "noCurrencyAmount": "No {{currency}} amount. Enter one or the contract cannot be created.",
     "overtimeRate": "Overtime rate",
-    "bucketOverageRate": "Overage rate"
+    "bucketOverageRate": "Overage rate",
+    "hourlyTermsZeroHint": "Enter 0 for no minimum or no rounding."
   },
   "templateWizard": {
     "title": {

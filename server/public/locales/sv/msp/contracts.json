@@ -898,6 +898,7 @@
       "summaryNoMinimum": "Inget minimum",
       "summaryNoRounding": "Ingen avrundning",
       "summaryRounding": "Avrundar till {{count}} min",
+      "summaryVariesByService": "Varierar per tjänst",
       "title": "Inställningar för tidsdebitering",
       "zeroHint": "Ange 0 för inget minimum eller ingen avrundning."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Radens startdatum",
     "endDateLabel": "Radens slutdatum",
     "prepaidBlockTitle": "Förbetalt block",
-    "prepaidBlockDescription": "Ange blockets storlek och pris. Priset är som standard timmar x tjänstens pris och sparas som ett uttryckligt belopp."
+    "prepaidBlockDescription": "Ange blockets storlek och pris. Priset är som standard timmar x tjänstens pris och sparas som ett uttryckligt belopp.",
+    "hourlyTermsZeroHint": "Ange 0 för inget minimum eller ingen avrundning."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Katalogpris i kundens valuta",
       "unitAmountLabel": "Återkommande belopp:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Förbetalt block"
+      "prepaidBlockKind": "Förbetalt block",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "editBasicsTitle": "Redigera mallens grunduppgifter",
     "editGuidanceTitle": "Redigera mallens vägledning",
@@ -1946,6 +1950,8 @@
         "everyMinutes": "Intervall: {{count}} min",
         "hours": "{{count}} h",
         "minutes": "{{count}} min",
+        "noMinimum": "Inget minimum",
+        "noRounding": "Ingen avrundning",
         "overageRatePerHour": "{{rate}}/timme",
         "rolloverDisabled": "Inaktiverad",
         "rolloverEnabled": "Aktiverad"
@@ -2187,7 +2193,8 @@
     "fromTemplatePriceSet": "Från mallens {{currency}}-priser",
     "noCurrencyAmount": "Inget belopp i {{currency}}. Ange ett, annars kan avtalet inte skapas.",
     "overtimeRate": "Övertidspris",
-    "bucketOverageRate": "Överskridandepris"
+    "bucketOverageRate": "Överskridandepris",
+    "hourlyTermsZeroHint": "Ange 0 för inget minimum eller ingen avrundning."
   },
   "templateWizard": {
     "title": {

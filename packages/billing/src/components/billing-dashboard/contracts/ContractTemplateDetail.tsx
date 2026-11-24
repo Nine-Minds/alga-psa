@@ -2016,13 +2016,18 @@ const ContractTemplateDetail: React.FC = () => {
                                       },
                                     )}{" "}
                                     <span className="font-medium">
-                                      {t(
-                                        "templateDetail.composition.minutesValue",
-                                        {
-                                          count: service.minimum_billable_time,
-                                          defaultValue: "{{count}} min",
-                                        },
-                                      )}
+                                      {/* A stored 0 is "none", not "0 min". */}
+                                      {Number(service.minimum_billable_time) === 0
+                                        ? t("templateDetail.composition.noMinimum", {
+                                            defaultValue: "No minimum",
+                                          })
+                                        : t(
+                                            "templateDetail.composition.minutesValue",
+                                            {
+                                              count: service.minimum_billable_time,
+                                              defaultValue: "{{count}} min",
+                                            },
+                                          )}
                                     </span>
                                   </span>
                                 )}
@@ -2033,13 +2038,17 @@ const ContractTemplateDetail: React.FC = () => {
                                       { defaultValue: "Round Up:" },
                                     )}{" "}
                                     <span className="font-medium">
-                                      {t(
-                                        "templateDetail.composition.minutesValue",
-                                        {
-                                          count: service.round_up_to_nearest,
-                                          defaultValue: "{{count}} min",
-                                        },
-                                      )}
+                                      {Number(service.round_up_to_nearest) === 0
+                                        ? t("templateDetail.composition.noRounding", {
+                                            defaultValue: "No rounding",
+                                          })
+                                        : t(
+                                            "templateDetail.composition.minutesValue",
+                                            {
+                                              count: service.round_up_to_nearest,
+                                              defaultValue: "{{count}} min",
+                                            },
+                                          )}
                                     </span>
                                   </span>
                                 )}

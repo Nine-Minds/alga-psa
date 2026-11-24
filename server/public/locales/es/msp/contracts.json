@@ -898,6 +898,7 @@
       "summaryNoMinimum": "Sin mínimo",
       "summaryNoRounding": "Sin redondeo",
       "summaryRounding": "Redondea a {{count}} min",
+      "summaryVariesByService": "Varía según el servicio",
       "title": "Configuración de facturación por tiempo",
       "zeroHint": "Introduzca 0 para no aplicar mínimo ni redondeo."
     },
@@ -1031,7 +1032,8 @@
     "startDateLabel": "Fecha de inicio de la línea",
     "endDateLabel": "Fecha de fin de la línea",
     "prepaidBlockTitle": "Bloque prepagado",
-    "prepaidBlockDescription": "Defina el tamaño y el precio del bloque. El precio por defecto es horas x tarifa del servicio y se guarda como un importe explícito."
+    "prepaidBlockDescription": "Defina el tamaño y el precio del bloque. El precio por defecto es horas x tarifa del servicio y se guarda como un importe explícito.",
+    "hourlyTermsZeroHint": "Introduzca 0 para no aplicar mínimo ni redondeo."
   },
   "pricingSchedules": {
     "list": {
@@ -1378,7 +1380,9 @@
       "unitRateFromCatalog": "Precio de catálogo en la moneda del cliente",
       "unitAmountLabel": "Importe recurrente:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Bloque prepagado"
+      "prepaidBlockKind": "Bloque prepagado",
+      "noMinimum": "Sin mínimo",
+      "noRounding": "Sin redondeo"
     },
     "editBasicsTitle": "Editar información básica de la plantilla",
     "editGuidanceTitle": "Editar orientación de la plantilla",
@@ -1946,6 +1950,8 @@
         "everyMinutes": "Cada {{count}} minutos",
         "hours": "{{count}} horas",
         "minutes": "{{count}} minutos",
+        "noMinimum": "Sin mínimo",
+        "noRounding": "Sin redondeo",
         "overageRatePerHour": "{{rate}}/hora",
         "rolloverDisabled": "Deshabilitado",
         "rolloverEnabled": "Habilitado"
@@ -2187,7 +2193,8 @@
     "fromTemplatePriceSet": "De las tarifas en {{currency}} de la plantilla",
     "noCurrencyAmount": "Sin importe en {{currency}}. Introduzca uno o no se podrá crear el contrato.",
     "overtimeRate": "Tarifa de horas extra",
-    "bucketOverageRate": "Tarifa de exceso"
+    "bucketOverageRate": "Tarifa de exceso",
+    "hourlyTermsZeroHint": "Introduzca 0 para no aplicar mínimo ni redondeo."
   },
   "templateWizard": {
     "title": {
