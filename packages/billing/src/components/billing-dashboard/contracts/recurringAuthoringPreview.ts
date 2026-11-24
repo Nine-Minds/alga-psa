@@ -119,6 +119,14 @@ function buildMaterializedPreviewPeriods(input: {
 export function getRecurringAuthoringPreview(
   input: RecurringAuthoringPreviewInput,
   t: TFunction,
+  /**
+   * Renders a cadence token ('monthly', 'bi-weekly') for the middle of a
+   * sentence in the reader's language. A client cycle interpolated raw left
+   * "(monthly)" inside German copy, so the callers that know a client cycle
+   * pass `useFormatClientBillingCycle()`; the identity default is for the
+   * template preview, which has no client and never reaches that sentence.
+   */
+  formatCycle: (cycle: string) => string = (cycle) => cycle,
 ): RecurringAuthoringPreview {
   const cadenceOwner = input.cadenceOwner === 'contract' ? 'contract' : 'client';
   const billingTiming = input.billingTiming === 'advance' ? 'advance' : 'arrears';
@@ -143,7 +151,7 @@ export function getRecurringAuthoringPreview(
           ? t('recurringPreview.cadenceOwner.client.summaryWithCycle', {
               defaultValue:
                 "Service periods and invoice windows follow the client's billing schedule ({{cycle}}); the rate is charged once per {{cycle}} period.",
-              cycle: input.clientBillingCycle,
+              cycle: formatCycle(input.clientBillingCycle),
             })
           : t('recurringPreview.cadenceOwner.client.summary', {
               defaultValue: 'Service periods and invoice windows stay aligned to the client billing calendar.',

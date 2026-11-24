@@ -22,7 +22,7 @@ import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalo
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { BillingTimingField } from '../BillingTimingField';
 import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';
-import { useClientCadencePeriodRateLabel } from '../ClientCadenceFrequencyNotice';
+import { useClientCadencePeriodRateLabel, useFormatClientBillingCycle } from '../ClientCadenceFrequencyNotice';
 import { FixedServiceConfigPanel } from '../../service-configurations/FixedServiceConfigPanel';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
 import { isServicelessFixedLine } from '../../../../lib/contractWizardFixedLines';
@@ -266,6 +266,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   // offer: the rate is simply per client period.
   const followsClientSchedule = (contract.cadence_owner ?? 'client') === 'client';
   const clientPeriodRateLabel = useClientCadencePeriodRateLabel(contract.client_billing_cycle);
+  const formatClientBillingCycle = useFormatClientBillingCycle();
   const effectiveFrequency = followsClientSchedule
     ? (contract.client_billing_cycle ?? contract.billing_frequency)
     : (line.billing_frequency ?? contract.billing_frequency);
@@ -287,6 +288,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       clientBillingCycle: contract.client_billing_cycle,
     },
     t,
+    formatClientBillingCycle,
   );
 
   return (

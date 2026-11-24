@@ -10,6 +10,7 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { X, Package } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { formatBilledCadence } from './billedCadenceLabel';
 
 interface ContractLineDetailsDialogProps {
   contractLine: IClientContractLine | null;
@@ -71,7 +72,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.frequency')}</p>
-            <p className="mt-1">{t(`frequency.${billedCadence}`, { defaultValue: billedCadence })}</p>
+            <p className="mt-1">{formatBilledCadence(t, billedCadence)}</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.startDate')}</p>

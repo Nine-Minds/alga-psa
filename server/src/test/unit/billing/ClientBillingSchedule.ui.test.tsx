@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ClientBillingSchedule } from '../../../../../packages/clients/src/components/clients/ClientBillingSchedule';
@@ -100,6 +102,65 @@ const mockPreviewBillingHistoryBootstrap = vi.fn(async () => ({
 
 const mockCreateNextBillingCycle = vi.fn(async () => ({ success: true }));
 
+/**
+ * German only where a test asks for it: the other cases assert the English
+ * copy, which comes from each call's `defaultValue` on the real hook. In German
+ * mode `t` resolves against the REAL `msp/clients` resources and numbers are
+ * formatted for `de`, so an English cadence name or a dot-decimal amount inside
+ * translated copy fails.
+ */
+let germanMode = false;
+
+const GERMAN_CLIENTS = JSON.parse(
+  readFileSync(
+    path.resolve(__dirname, '../../../../public/locales/de/msp/clients.json'),
+    'utf8',
+  ),
+) as Record<string, unknown>;
+
+const germanValue = (namespace: string, key: string): string | undefined => {
+  if (namespace !== 'msp/clients') return undefined;
+  let node: unknown = GERMAN_CLIENTS;
+  for (const segment of key.split('.')) {
+    if (typeof node !== 'object' || node === null) return undefined;
+    node = (node as Record<string, unknown>)[segment];
+  }
+  return typeof node === 'string' ? node : undefined;
+};
+
+vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    useTranslation: (namespace?: any, options?: any) => {
+      const real = actual.useTranslation(namespace, options);
+      if (!germanMode) return real;
+      return {
+        ...real,
+        t: (key: string, opts?: any) => {
+          const template = germanValue(String(namespace), key)
+            ?? (typeof opts?.defaultValue === 'string' ? opts.defaultValue : key);
+          return template.replace(
+            /\{\{(\w+)\}\}/g,
+            (_match: string, name: string) => String(opts?.[name] ?? `{{${name}}}`),
+          );
+        },
+        i18n: { ...(real.i18n ?? {}), language: 'de' },
+      };
+    },
+    useFormatters: () => {
+      const real = actual.useFormatters();
+      if (!germanMode) return real;
+      return {
+        ...real,
+        locale: 'de',
+        formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
+          new Intl.NumberFormat('de-DE', options).format(value),
+      };
+    },
+  };
+});
+
 vi.mock('../../../../../packages/clients/src/lib/billingHelpers', () => ({
   getClientBillingCycleAnchorAsync: (...args: any[]) => mockGetClientBillingCycleAnchor(...args),
   previewBillingPeriodsForScheduleAsync: (...args: any[]) => mockPreviewBillingPeriodsForSchedule(...args),
@@ -114,12 +175,14 @@ describe('ClientBillingSchedule', () => {
   // test starts from no recorded calls (implementations are kept).
   beforeEach(() => {
     vi.clearAllMocks();
+    germanMode = false;
   });
 
   // RTL auto-cleanup only registers for the first test file in the shared fork,
   // so clean up explicitly to avoid this file's render leaking into the next file.
   afterEach(() => {
     cleanup();
+    germanMode = false;
   });
 
   it('saves a monthly day-of-month anchor via updateClientBillingSchedule', async () => {
@@ -246,5 +309,46 @@ describe('ClientBillingSchedule', () => {
 
     // Said before anything is written: the cycle change is still unsaved.
     expect(mockUpdateClientBillingSchedule).not.toHaveBeenCalled();
+  });
+
+  // Same sentence in German: the cycle name is translated (not the stored
+  // 'monthly' token) and the amount is a German number, not an en-US one.
+  it('states that effect in the reader language, with no English cadence name', async () => {
+    germanMode = true;
+    mockPreviewClientCadenceChange.mockResolvedValueOnce({
+      billingCycle: 'monthly',
+      unbilledPeriodsToRegenerate: 2,
+      linesAffected: 4,
+      regenerationStart: '2026-02-01T00:00:00Z',
+      billedPeriodsInRange: false,
+      affectedScheduleKeys: [],
+      clientCadenceLineCount: 4,
+      exampleLinePeriodCents: 30000,
+    });
+
+    render(<ClientBillingSchedule clientId="client-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Zeitplan bearbeiten')).toBeTruthy();
+    });
+    fireEvent.click(screen.getByText('Zeitplan bearbeiten'));
+    await waitFor(() => {
+      expect(screen.getByText('Änderungen prüfen')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByText('Änderungen prüfen'));
+
+    const impact = await waitFor(() => {
+      const node = document.querySelector('[data-automation-id="client-billing-cadence-impact-lines"]');
+      expect(node).toBeTruthy();
+      return node as HTMLElement;
+    });
+
+    const text = impact.textContent ?? '';
+    expect(text).toContain('pro Kundenabrechnungszeitraum');
+    expect(text).toContain('in jedem monatlich Zeitraum');
+    expect(text.toLowerCase()).not.toContain('monthly');
+    expect(text).toContain('300,00');
+    expect(text).not.toContain('300.00');
   });
 });

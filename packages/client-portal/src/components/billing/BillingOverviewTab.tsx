@@ -18,6 +18,7 @@ import CreditsSummaryCard from './CreditsSummaryCard';
 import HourBlocksCard from './HourBlocksCard';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getRecurringServicePeriodSummary } from './recurringServicePeriodSummary';
+import { formatBilledCadence } from './billedCadenceLabel';
 
 // Flag to control visibility of bucket usage metrics
 const SHOW_USAGE_FEATURES = true;
@@ -74,7 +75,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           {contractLine ? (
             <>
               <p className="mt-2 text-3xl font-semibold">{contractLine.contract_line_name}</p>
-              <p className="mt-1 text-sm text-gray-500">{t(`frequency.${billedCadence}`, { defaultValue: billedCadence })}</p>
+              <p className="mt-1 text-sm text-gray-500">{formatBilledCadence(t, billedCadence)}</p>
               <p className="mt-2 text-sm text-gray-500">{cadenceOwnerDescription}</p>
             </>
           ) : (

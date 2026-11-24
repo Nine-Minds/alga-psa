@@ -25,6 +25,7 @@ import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClient
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
 import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';
+import { useFormatClientBillingCycle } from '../ClientCadenceFrequencyNotice';
 import { FirstInvoiceNotice } from './FirstInvoiceNotice';
 import { fixedLineDisplayName } from './firstInvoiceLines';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -113,6 +114,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     : null;
 
   const currencyCode = data.currency_code || 'USD';
+  const formatClientBillingCycle = useFormatClientBillingCycle();
   const fixedLines = meaningfulFixedLines(data.fixed_lines);
   const previewForLine = (line: (typeof fixedLines)[number]) =>
     getRecurringAuthoringPreview({
@@ -121,7 +123,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
       billingFrequency: line.billing_frequency ?? data.billing_frequency,
       enableProration: line.enable_proration,
       clientBillingCycle: data.client_billing_cycle,
-    }, t);
+    }, t, formatClientBillingCycle);
 
   // Same resolver the server uses. Hourly/usage lines are always arrears (never "inherited");
   // others show where the value came from when the line has no timing of its own.

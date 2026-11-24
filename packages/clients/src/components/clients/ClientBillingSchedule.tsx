@@ -35,7 +35,7 @@ interface BillingCyclePeriodPreview {
 import type { ISO8601String } from '@alga-psa/types';
 import type { ClientCadenceScheduleContext } from '@alga-psa/shared/billingClients';
 import type { BillingHistoryBootstrapPreview } from '@alga-psa/shared/billingClients';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const BILLING_CYCLE_OPTIONS: BillingCycleType[] = [
   'weekly',
@@ -56,6 +56,13 @@ type AnchorDraft = {
   dayOfWeek: number | null;
   referenceDate: string | null; // YYYY-MM-DD
 };
+
+/** English fallback for a cycle name, shared by the picker and the copy below. */
+function cycleLabelFallback(cycle: BillingCycleType): string {
+  if (cycle === 'bi-weekly') return 'Bi-Weekly';
+  if (cycle === 'semi-annually') return 'Semi-Annually';
+  return cycle.charAt(0).toUpperCase() + cycle.slice(1);
+}
 
 function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft {
   switch (billingCycle) {
@@ -94,8 +101,11 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
 
   // A bare amount on purpose: this dialog has no contract in hand, so it has
   // no currency to claim. The example only has to show that the SAME number is
-  // billed per period, whatever the period is.
-  const formatAmount = (cents: number) => (cents / 100).toFixed(2);
+  // billed per period, whatever the period is — but it is still a number in the
+  // reader's locale, not an en-US one inside German or Swedish copy.
+  const { formatNumber } = useFormatters();
+  const formatAmount = (cents: number) =>
+    formatNumber(cents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [billingCycle, setBillingCycle] = useState<BillingCycleType>('monthly');
   const [anchorDraft, setAnchorDraft] = useState<AnchorDraft>(defaultAnchorDraftForCycle('monthly'));
 
@@ -104,16 +114,18 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
       BILLING_CYCLE_OPTIONS.map((value) => ({
         value,
         label: t(`clientBillingSchedule.cycleOptions.${value}`, {
-          defaultValue:
-            value === 'bi-weekly'
-              ? 'Bi-Weekly'
-              : value === 'semi-annually'
-                ? 'Semi-Annually'
-                : value.charAt(0).toUpperCase() + value.slice(1)
+          defaultValue: cycleLabelFallback(value)
         })
       })),
     [t]
   );
+
+  // The cycle name inside a sentence, from the same keys the picker uses:
+  // interpolating the stored token left "every monthly period" in German copy.
+  // Lowercased for mid-sentence use, like the contracts screens' cycle label.
+  const formatCycleName = (cycle: BillingCycleType) =>
+    t(`clientBillingSchedule.cycleOptions.${cycle}`, { defaultValue: cycleLabelFallback(cycle) })
+      .toLowerCase();
 
   const monthOptions = useMemo(
     () =>
@@ -506,14 +518,14 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
                   <li data-automation-id="client-billing-cadence-impact-lines">
                     {t('clientBillingSchedule.impact.perPeriodRates', {
                       count: cadenceImpact.clientCadenceLineCount,
-                      cycle: billingCycle,
+                      cycle: formatCycleName(billingCycle),
                       defaultValue:
                         '{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.',
                     })}
                     {cadenceImpact.exampleLinePeriodCents != null
                       ? ' ' + t('clientBillingSchedule.impact.perPeriodExample', {
                           amount: formatAmount(cadenceImpact.exampleLinePeriodCents),
-                          cycle: billingCycle,
+                          cycle: formatCycleName(billingCycle),
                           defaultValue:
                             'For example, a {{amount}} line will bill {{amount}} every {{cycle}} period.',
                         })
