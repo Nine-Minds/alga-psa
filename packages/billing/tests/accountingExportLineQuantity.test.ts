@@ -95,6 +95,17 @@ describe('authoritative fixed-plan seat quantities', () => {
     expect(seats(3, 1866, 5599, 4, 2)).toEqual({ quantity: 3, unitPriceCents: 1866.3333, strategy: 'repriced' });
   });
 
+  it.each([[105, 2], [1050, 3], [105000, 5]])(
+    'lumps ambiguous half-cent products for %i seats at %i fractional minor-unit digits',
+    (quantity, digits) => {
+      for (const amount of [913, -913]) {
+        expect(seats(quantity, null, amount, digits)).toEqual({
+          quantity: 1, unitPriceCents: amount, strategy: 'lump',
+        });
+      }
+    },
+  );
+
   it('reconciles JPY at the target two-decimal amount precision', () => {
     // 600 × 9.3317 rounds to 5599 yen, but the target calculates 5599.02.
     expect(seats(600, 9, 5599, 4, 2)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });

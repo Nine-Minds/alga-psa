@@ -48,8 +48,16 @@ export function reconcileExportLineQuantity(input: ExportLineQuantityInput): Exp
         return { quantity: storedQuantity, unitPriceCents, strategy: 'stored' };
       }
       const price = roundTo(amountCents / storedQuantity, input.maxUnitPriceFractionDigits ?? 0);
+      const product = storedQuantity * price;
+      // Stay strictly inside the target's rounding interval. Binary arithmetic
+      // can put a decimal half-cent just below the boundary (105 × 8.7 cents
+      // is 913.4999999999999), while the serialized 105 × 0.087 rounds up.
+      // Leave room for multiplication and major-unit serialization error, and
+      // conservatively lump either boundary rather than depend on tie rules.
+      const roundingMargin = Number.EPSILON * Math.max(1, Math.abs(product), Math.abs(amountCents)) * 8;
+      const halfAmountUnit = 0.5 / 10 ** (input.lineAmountFractionDigits ?? 0);
       if (Number.isFinite(price)
-        && roundTo(storedQuantity * price, input.lineAmountFractionDigits ?? 0) === amountCents) {
+        && Math.abs(product - amountCents) < halfAmountUnit - roundingMargin) {
         return { quantity: storedQuantity, unitPriceCents: price, strategy: 'repriced' };
       }
     }
