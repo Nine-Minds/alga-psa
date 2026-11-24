@@ -168,6 +168,8 @@ export async function fetchDetailedContractLines(
         'lines.invoice_line_subtitle',
         'lines.line_type as contract_line_type',
         'lines.billing_frequency',
+        'lines.minimum_billable_time',
+        'lines.round_up_to_nearest',
         'fixed.base_rate as default_rate',
         'fixed.enable_proration as template_enable_proration',
         'fixed.billing_cycle_alignment as template_billing_cycle_alignment',
@@ -187,6 +189,10 @@ export async function fetchDetailedContractLines(
       invoice_line_description: row.invoice_line_description ?? null,
       invoice_line_subtitle: row.invoice_line_subtitle ?? null,
       billing_frequency: row.billing_frequency,
+      // The line's own hourly terms; null means the per-service copy applies.
+      // Readers resolve line-first like the engine, so they have to be carried.
+      minimum_billable_time: hourlyMinutesOrNull(row.minimum_billable_time),
+      round_up_to_nearest: hourlyMinutesOrNull(row.round_up_to_nearest),
       rate:
         row.custom_rate !== undefined && row.custom_rate !== null
           ? Number(row.custom_rate)
@@ -226,6 +232,8 @@ export async function fetchDetailedContractLines(
       'cl.billing_frequency',
       'cl.enable_proration',
       'cl.billing_cycle_alignment',
+      'cl.minimum_billable_time',
+      'cl.round_up_to_nearest',
     ])
     .orderBy('cl.display_order', 'asc');
 
@@ -242,6 +250,10 @@ export async function fetchDetailedContractLines(
       invoice_line_description: row.invoice_line_description ?? null,
       invoice_line_subtitle: row.invoice_line_subtitle ?? null,
       billing_frequency: row.billing_frequency,
+      // Same as the template branch: the line-level terms the engine bills
+      // first, so a reader resolving line-first sees the stored value.
+      minimum_billable_time: hourlyMinutesOrNull(row.minimum_billable_time),
+      round_up_to_nearest: hourlyMinutesOrNull(row.round_up_to_nearest),
       rate: row.custom_rate !== undefined && row.custom_rate !== null ? Number(row.custom_rate) : null,
       enable_proration: row.enable_proration ?? false,
       start_date: row.start_date ?? null,

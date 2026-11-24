@@ -31,7 +31,7 @@ import {
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { cloneTemplateDefaultDiscounts } from '../lib/billing/utils/templateClone';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
-import { resolveHourlyMinutes } from '../lib/billing/compute/hourlyTerms';
+import { resolveHourlyMinutes, resolveHourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
 import {
   toStoredDiscountValue,
   validateDiscountInput,
@@ -2962,16 +2962,16 @@ export const getDraftContractForResume = withAuth(async (
         );
 
         // Resumed terms are the ones the line bills under: the line's own value
-        // (an explicit 0 included), else the per-service copy, else none — the
-        // engine's precedence, not the per-service copy alone.
-        minimumBillableTime = resolveHourlyMinutes(
-          line.minimum_billable_time,
-          hourlyConfig?.minimum_billable_time,
-        );
-        roundUpToNearest = resolveHourlyMinutes(
-          line.round_up_to_nearest,
-          hourlyConfig?.round_up_to_nearest,
-        );
+        // (an explicit 0 included), else the per-service copy — the engine's
+        // precedence, not the per-service copy alone. When neither side states
+        // a term the field stays unset, so the wizard shows the authoring
+        // default and finishing cannot silently switch the line to raw minutes.
+        minimumBillableTime =
+          resolveHourlyMinutesOrNull(line.minimum_billable_time, hourlyConfig?.minimum_billable_time) ??
+          minimumBillableTime;
+        roundUpToNearest =
+          resolveHourlyMinutesOrNull(line.round_up_to_nearest, hourlyConfig?.round_up_to_nearest) ??
+          roundUpToNearest;
 
         hourlyServices.push({
           service_id: service.service_id,

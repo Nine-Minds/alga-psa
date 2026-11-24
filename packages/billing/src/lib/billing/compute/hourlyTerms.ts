@@ -32,9 +32,18 @@ export const wholeMinutes = (value: unknown): number => {
   return Math.trunc(numeric);
 };
 
+/**
+ * Minutes one line+service pair states, or null when neither side states a
+ * term. Callers that must distinguish "nothing stored" from "explicitly none"
+ * — resuming a draft into the wizard, where an unset field takes the authoring
+ * default rather than switching the line to raw minutes — use this.
+ */
+export const resolveHourlyMinutesOrNull = (lineValue: unknown, serviceValue: unknown): number | null =>
+  hourlyMinutesOrNull(lineValue) ?? hourlyMinutesOrNull(serviceValue);
+
 /** Minutes one line+service pair bills under: line value, else service value, else none. */
 export const resolveHourlyMinutes = (lineValue: unknown, serviceValue: unknown): number =>
-  hourlyMinutesOrNull(lineValue) ?? hourlyMinutesOrNull(serviceValue) ?? 0;
+  resolveHourlyMinutesOrNull(lineValue, serviceValue) ?? 0;
 
 /**
  * What to display for a whole line, whose services may each carry their own

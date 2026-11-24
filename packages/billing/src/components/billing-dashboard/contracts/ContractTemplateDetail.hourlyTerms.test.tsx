@@ -160,8 +160,12 @@ describe('ContractTemplateDetail hourly terms wording', () => {
   });
 
   // The engine bills the template line's own value over the per-service copy
-  // (resolveHourlyMinutes). No live writer sets a template line's value today;
-  // this keeps the list from lying the moment one does.
+  // (resolveHourlyMinutes). Saving a contract as a template snapshots the live
+  // line's own terms onto the template line (contractLineMappingActions), so a
+  // template line really can carry a value its services disagree with. That
+  // the rows this page receives carry those columns at all is covered by
+  // tests/contractLineDetailedHourlyTermsProjection.test.ts — the action is
+  // mocked here.
   it("prefers the template line's own terms over the per-service copy", async () => {
     primeTemplate({ minimum: 15, roundUp: 15 }, { minimum: 45, roundUp: 5 });
 

@@ -521,19 +521,30 @@ describe('getDraftContractForResume action', () => {
 
   // The resumed minimum/rounding must be the ones the line bills under:
   // resolveHourlyMinutes (line value first, an explicit 0 included), not the
-  // per-service copy alone.
+  // per-service copy alone. That the line's columns actually reach this action
+  // is covered by contractLineDetailedHourlyTermsProjection.test.ts — the
+  // repository is mocked here.
   it.each([
     {
       name: 'a line set to 0/0 over services carrying 15/15',
       line: { minimum_billable_time: 0, round_up_to_nearest: 0 },
       service: { minimum_billable_time: 15, round_up_to_nearest: 15 },
-      expected: { minimum: 0, roundUp: 0 },
+      expected: { minimum: 0 as number | undefined, roundUp: 0 as number | undefined },
     },
     {
       name: 'the per-service 30/10 when the line carries none',
       line: { minimum_billable_time: null, round_up_to_nearest: null },
       service: { minimum_billable_time: 30, round_up_to_nearest: 10 },
       expected: { minimum: 30, roundUp: 10 },
+    },
+    {
+      // Neither side states a term: the field stays unset so the wizard shows
+      // the authoring default and finishing cannot quietly turn the line into
+      // "no minimum, no rounding" (raw minutes).
+      name: 'a line and services that both state nothing as unset, not as 0',
+      line: { minimum_billable_time: null, round_up_to_nearest: null },
+      service: { minimum_billable_time: null, round_up_to_nearest: null },
+      expected: { minimum: undefined, roundUp: undefined },
     },
   ])('resumes $name', async ({ line, service, expected }) => {
     const knex = makeKnex({
