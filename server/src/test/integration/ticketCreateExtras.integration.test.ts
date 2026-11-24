@@ -272,6 +272,35 @@ describe.sequential('addTicket create extras (integration)', () => {
     },
   );
 
+  it.each([false, true])('creates a team atomically with one assignment event (explicit user: %s)', async explicitUser => {
+    const teamId = uuidv4();
+    await tt('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'Atomic team', manager_id: primaryAgentId });
+    await tt('team_members').insert([primaryAgentId, additionalAgentId].map(user_id => ({ tenant: tenantId, team_id: teamId, user_id })));
+    const form = createForm({ assigned_team_id: teamId, assigned_to: explicitUser ? watcherUserId : '' });
+    // The same member may also have been selected as an additional agent.
+    form.set('additional_agent_ids', JSON.stringify([additionalAgentId]));
+    vi.mocked(publishWorkflowEvent).mockClear();
+    const result: any = await ticketActions.addTicket(form);
+    expect(result?.ticket_id).toBeTruthy();
+    expect(await tt('tickets').where({ ticket_id: result.ticket_id }).first()).toMatchObject({
+      assigned_team_id: teamId, assigned_to: explicitUser ? watcherUserId : primaryAgentId,
+    });
+    const members = await tt('ticket_resources').where({ ticket_id: result.ticket_id }).pluck('additional_user_id');
+    expect(members.sort()).toEqual((explicitUser ? [primaryAgentId, additionalAgentId] : [additionalAgentId]).sort());
+    await flushAfterCommitHooks(context.db);
+    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+  });
+
+  it('rolls quick add back when the selected team has no lead', async () => {
+    const teamId = uuidv4();
+    await tt('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'No lead', manager_id: null });
+    const before = await countTickets();
+    const result: any = await ticketActions.addTicket(createForm({ assigned_team_id: teamId }));
+    expect(result.ticket_id).toBeUndefined();
+    expect(JSON.stringify(result)).toContain('team lead');
+    expect(await countTickets()).toBe(before);
+  });
+
   it('rolls the whole create back when an asset belongs to another client', async () => {
     const before = await countTickets();
     // TestContext runs everything inside one outer transaction, so addTicket's withTransaction would

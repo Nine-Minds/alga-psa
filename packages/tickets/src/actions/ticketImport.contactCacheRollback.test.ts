@@ -210,6 +210,18 @@ beforeEach(() => {
 });
 
 describe('importTickets contact cache after a per-row rollback', () => {
+  it('reports a leadless team as a skipped row before attempting ticket creation', async () => {
+    fake.store.teams = [{ team_id: 'team-1', team_name: 'Support', manager_id: null }];
+    const result: any = await importTickets(
+      [ticketRow({ rowNumber: 7, assigned_team_id: 'team-1' })] as any,
+      [], [], [], [], [], 'board-1',
+    );
+    expect(result).toMatchObject({ ticketsCreated: 0, ticketsSkipped: 1, errors: ['Row 7: team "Support" has no team lead'] });
+    expect(createTicketMock).not.toHaveBeenCalled();
+    expect(fake.store.tickets).toHaveLength(0);
+    delete fake.store.teams;
+  });
+
   it('lets a later row reuse a contact name after an earlier row rolled back', async () => {
     const result: any = await importTickets(
       [

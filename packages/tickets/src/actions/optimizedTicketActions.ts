@@ -1,5 +1,6 @@
 'use server';
 
+import { applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -3027,7 +3028,10 @@ export async function updateTicketInTransaction(
     }
 
     // Clean up the data before update
+    const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+    const nextTeamId = validatedData.assigned_team_id ?? null;
     const updateData = { ...validatedData };
+    delete updateData.assigned_team_id;
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it
@@ -3192,7 +3196,7 @@ export async function updateTicketInTransaction(
     if (clearsResponseStateOnClose) {
       updateData.response_state = null;
     }
-    const updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+    let updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
 
     // Sync-mode bundle masters require an explicit propagation choice before a
     // boundary-crossing status write. Nothing is written when we bail here.
@@ -3305,6 +3309,17 @@ export async function updateTicketInTransaction(
       updatedTicket.assigned_to = null;
     }
 
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+      Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+      updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+    }
+
     // Emit expanded domain transition events for workflow v2 triggers.
     const occurredAt = new Date().toISOString();
     const workflowCtx = {
@@ -3373,6 +3388,13 @@ export async function updateTicketInTransaction(
       structuredChanges.assigned_to = {
         old: currentTicket.assigned_to,
         new: updateData.assigned_to
+      };
+    }
+
+    if (teamWasSupplied && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id) {
+      structuredChanges.assigned_team_id = {
+        old: currentTicket.assigned_team_id,
+        new: updatedTicket.assigned_team_id,
       };
     }
 

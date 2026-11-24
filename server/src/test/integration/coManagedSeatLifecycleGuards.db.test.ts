@@ -394,6 +394,18 @@ describe('a ticket that leaves its seat arrangement returns to the MSP (F094)', 
     }, HOOK_TIMEOUT);
   });
 
+  it('refuses a team lead who is a seat technician outside the ticket board scope', async () => {
+    const ticketId = await insertTicket(db, fixture, { board_id: notShared.boardId, status_id: notShared.statusId, assigned_to: null });
+    const teamId = randomUUID();
+    // Legacy team membership is possible in stored data; every ticket writer
+    // must still run the human-work guard when defaulting this lead.
+    await db('teams').insert({ tenant: tenant(), team_id: teamId, team_name: 'Legacy seat lead', manager_id: technician });
+    await expect(db.transaction(trx => TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, tenant(), trx)))
+      .rejects.toMatchObject({ code: 'HUMAN_WORK_ASSIGNEE_INVALID', reason: 'seat_out_of_scope' });
+    expect(await ticket(ticketId)).toMatchObject({ assigned_team_id: null, assigned_to: null });
+    expect(await agents(ticketId)).toEqual([]);
+  }, HOOK_TIMEOUT);
+
   it('a technician who is only an additional agent is dropped, and the MSP assignee stays', async () => {
     const ticketId = await insertTicket(db, fixture, { assigned_to: otherStaff });
     await db('ticket_resources').insert({ tenant: tenant(), assignment_id: randomUUID(), ticket_id: ticketId,

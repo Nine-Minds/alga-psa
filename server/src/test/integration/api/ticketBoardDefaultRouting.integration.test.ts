@@ -130,7 +130,7 @@ describe('REST ticket creation applies board-default routing', () => {
     { name: 'explicit assignments', input: { assigned_to: 'actor', assigned_team_id: 'explicit-team' }, assignedTo: 'actor', team: 'explicit-team' },
     { name: 'explicit nulls', input: { assigned_to: null, assigned_team_id: null }, assignedTo: null, team: null },
     { name: 'explicit user suppresses team default', input: { assigned_to: 'actor' }, assignedTo: 'actor', team: null },
-    { name: 'explicit team keeps omitted user default', input: { assigned_team_id: 'explicit-team' }, assignedTo: 'default-user', team: 'explicit-team' },
+    { name: 'explicit team uses its lead', input: { assigned_team_id: 'explicit-team' }, assignedTo: 'actor', team: 'explicit-team' },
   ] as const)('POST route validates and persists $name', async ({ input, assignedTo, team }) => {
     const resolvedInput = {
       ...input,
@@ -163,6 +163,35 @@ describe('REST ticket creation applies board-default routing', () => {
     const persisted = await table('tickets').where({ ticket_id: ticket.ticket_id }).first();
     expect(persisted.assigned_to).toBe(ticket.assigned_to);
     expect(persisted.assigned_team_id).toBe(ticket.assigned_team_id);
+  });
+
+  it.each([false, true])('enforces explicit teams for REST create and update (explicit user: %s)', async explicitUser => {
+    const teamId = uuidv4();
+    await table('teams').insert({ tenant, team_id: teamId, team_name: 'Explicit team rule', manager_id: otherUserId });
+    await table('team_members').insert([otherUserId, defaultTeamMemberId, inactiveUserId].map(user_id => ({ tenant, team_id: teamId, user_id })));
+    const patch = { assigned_team_id: teamId, assigned_to: explicitUser ? actorId : null };
+    const created = await createTicket(patch);
+    const unassigned = await createTicket({ assigned_to: null, assigned_team_id: null });
+    const updated = await service.update(unassigned.ticket_id!, patch, { tenant, userId: actorId } as any);
+    for (const ticket of [created, updated]) {
+      expect(ticket).toMatchObject({ assigned_team_id: teamId, assigned_to: explicitUser ? actorId : otherUserId });
+      const members = await table('ticket_resources').where({ ticket_id: ticket.ticket_id }).pluck('additional_user_id');
+      expect(members.sort()).toEqual((explicitUser ? [otherUserId, defaultTeamMemberId] : [defaultTeamMemberId]).sort());
+    }
+  });
+
+  it('maps leadless explicit teams to 400 and rolls REST writes back', async () => {
+    const teamId = uuidv4();
+    await table('teams').insert({ tenant, team_id: teamId, team_name: 'Rejected explicit team', manager_id: null });
+    const title = `Rejected REST ${uuidv4()}`;
+    await expect(createTicket({ title, assigned_team_id: teamId })).rejects.toMatchObject({
+      statusCode: 400, message: 'The selected team does not have a team lead',
+    });
+    expect(await table('tickets').where({ title })).toHaveLength(0);
+    const ticket = await createTicket({ assigned_to: null, assigned_team_id: null });
+    await expect(service.update(ticket.ticket_id!, { title, assigned_team_id: teamId }, { tenant, userId: actorId } as any))
+      .rejects.toMatchObject({ statusCode: 400, message: 'The selected team does not have a team lead' });
+    expect(await table('tickets').where({ ticket_id: ticket.ticket_id }).first()).toMatchObject({ title: ticket.title, assigned_to: null, assigned_team_id: null });
   });
 
   it('preserves explicit user and team values', async () => {

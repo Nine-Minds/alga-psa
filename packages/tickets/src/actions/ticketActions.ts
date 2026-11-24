@@ -1,5 +1,6 @@
 'use server';
 
+import { applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -699,6 +700,9 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         assigned_to: data.has('assigned_to')
           ? ((data.get('assigned_to') as string) || null)
           : undefined,
+        assigned_team_id: data.has('assigned_team_id')
+          ? ((data.get('assigned_team_id') as string) || null)
+          : undefined,
         description: description as string,
         category_id: category_id === '' ? undefined : (category_id as string),
         subcategory_id: subcategory_id === '' ? undefined : (subcategory_id as string),
@@ -860,7 +864,12 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       // Additional agents are part of the authorized create operation. Validate and persist
       // them before commit so a caller lacking later ticket-update access cannot lose staffing.
       const creationAuthorization = { kind: 'creation' as const, ticketId: ticketResult.ticket_id };
+      const teamResourceIds = fullTicket.assigned_team_id
+        ? new Set(await tenantScopedTable(trx, 'ticket_resources', tenant)
+          .where({ ticket_id: ticketResult.ticket_id }).pluck('additional_user_id'))
+        : new Set<string>();
       for (const additionalAgentId of extras.additionalAgentIds) {
+        if (teamResourceIds.has(additionalAgentId) || (fullTicket.assigned_team_id && additionalAgentId === assignedTo)) continue;
         const { event } = await addTicketResourceCore(
           trx, tenant, user.user_id, ticketResult.ticket_id, additionalAgentId, 'support', creationAuthorization,
         );
@@ -1561,7 +1570,10 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       await assertTicketUpdateAllowed(trx, tenant, user, currentTicket, validatedData);
 
       // Clean up the data before update
+      const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+      const nextTeamId = validatedData.assigned_team_id ?? null;
       const updateData = { ...validatedData };
+      delete updateData.assigned_team_id;
 
       // Handle null values for category, subcategory, location, and due_date
       if ('category_id' in updateData && !updateData.category_id) {
@@ -1776,6 +1788,16 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       updatedTicket.assigned_to = null;
     }
 
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+      Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+    }
+
       // Get the new status if it was updated
       const newStatus = updateData.status_id ?
         await tenantScopedTable(trx, 'statuses', tenant)
@@ -1850,6 +1872,13 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         structuredChanges.assigned_to = {
           old: currentTicket.assigned_to,
           new: updateData.assigned_to
+        };
+      }
+
+      if (teamWasSupplied && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id) {
+        structuredChanges.assigned_team_id = {
+          old: currentTicket.assigned_team_id,
+          new: updatedTicket.assigned_team_id,
         };
       }
 

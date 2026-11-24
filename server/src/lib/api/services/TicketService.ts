@@ -83,6 +83,7 @@ import {
 } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import {
   TeamAssignmentError,
+  applyTicketTeamColumnChange,
   assignTeamToTicketCore,
   removeTeamFromTicketCore,
   type RemoveTeamFromTicketOptions,
@@ -2042,7 +2043,7 @@ export class TicketService extends BaseService<ITicket> {
           analyticsTracker,
           context.userId,
           3 // max retries
-        ).catch(throwTicketModelCreateApiError);
+        ).catch((error) => throwTicketModelCreateApiError(this.mapTeamAssignmentError(error)));
 
         // Handle tags if provided (API service specific functionality)
         if (data.tags && data.tags.length > 0) {
@@ -2229,7 +2230,10 @@ export class TicketService extends BaseService<ITicket> {
       }
 
       // Remove undefined values from data object
+      const teamWasSupplied = data.assigned_team_id !== undefined;
+      const nextTeamId = data.assigned_team_id ?? null;
       const cleanedData = { ...data };
+      delete cleanedData.assigned_team_id;
       Object.keys(cleanedData).forEach(key => {
         if ((cleanedData as any)[key] === undefined) {
           delete (cleanedData as any)[key];
@@ -2517,6 +2521,16 @@ export class TicketService extends BaseService<ITicket> {
         ticket.assigned_to = null;
       }
 
+      if (teamWasSupplied) {
+        await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
+          currentTeamId: currentTicket.assigned_team_id ?? null,
+          nextTeamId,
+        }).catch((error) => { throw this.mapTeamAssignmentError(error); });
+        Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
+        cleanedData.assigned_team_id = ticket.assigned_team_id;
+        cleanedData.assigned_to = ticket.assigned_to;
+      }
+
       if (clearsResponseStateOnClose) {
         publishResponseStateChange(trx, {
           tenant: context.tenant,
@@ -2617,6 +2631,7 @@ export class TicketService extends BaseService<ITicket> {
         'status_id',
         'priority_id',
         'assigned_to',
+        'assigned_team_id',
         'board_id',
         'category_id',
         'subcategory_id',

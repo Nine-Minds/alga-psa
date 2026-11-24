@@ -146,7 +146,7 @@ export async function assignTeamToTicketCore(
 export async function removeTeamFromTicketCore(
   trx: Knex.Transaction,
   tenant: string,
-  actorUserId: string,
+  actorUserId: string | null,
   ticketId: string,
   options: RemoveTeamFromTicketOptions
 ): Promise<void> {
@@ -180,4 +180,19 @@ export async function removeTeamFromTicketCore(
       updated_by: actorUserId,
       updated_at: new Date()
     });
+}
+
+/** Apply a ticket column patch using the screen's non-destructive team semantics. */
+export async function applyTicketTeamColumnChange(
+  trx: Knex.Transaction,
+  tenant: string,
+  actorUserId: string | null,
+  ticketId: string,
+  change: { currentTeamId: string | null; nextTeamId: string | null },
+): Promise<void> {
+  if (change.nextTeamId) {
+    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, change.nextTeamId);
+  } else if (change.currentTeamId) {
+    await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'keep_all' });
+  }
 }

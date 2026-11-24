@@ -1,5 +1,6 @@
 'use server';
 
+import { TeamAssignmentError } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { Knex } from 'knex';
@@ -84,6 +85,7 @@ function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | 
 // Reported as a bare string rather than returned as a payload, so withAuth's
 // boundary never sees the messageKey. Localize before flattening.
 async function ticketImportRowErrorMessage(error: unknown): Promise<string> {
+  if (error instanceof TeamAssignmentError) return error.message;
   const expected = ticketImportActionErrorFrom(error);
   if (expected) {
     const candidate = (await localizeActionError(expected)) as unknown as {
@@ -638,8 +640,20 @@ export const importTickets = withAuth(async (
       isClosed: boolean;
     }
     const resolvedTickets: ResolvedTicket[] = [];
+    const requestedTeamIds = [...new Set(processedTickets.map((ticket) => ticket.assigned_team_id).filter(Boolean))];
+    const teams = requestedTeamIds.length > 0
+      ? await tenantScopedTable('teams').whereIn('team_id', requestedTeamIds).select('team_id', 'team_name', 'manager_id')
+      : [];
+    const teamsById = new Map(teams.map((team) => [team.team_id, team]));
 
     for (const ticket of processedTickets) {
+      const team = ticket.assigned_team_id ? teamsById.get(ticket.assigned_team_id) : undefined;
+      if (team && !team.manager_id) {
+        ticketsSkipped++;
+        errors.push(`Row ${ticket.rowNumber}: team "${team.team_name}" has no team lead`);
+        continue;
+      }
+
       if (!ticket.title) {
         ticketsSkipped++;
         warnings.push(`Row ${ticket.rowNumber}: Skipped — title is missing`);

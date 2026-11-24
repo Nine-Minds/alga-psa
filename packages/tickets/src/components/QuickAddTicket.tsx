@@ -52,7 +52,6 @@ import { createTagsForEntity } from '@alga-psa/tags/actions/tagActions';
 import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions/team-actions/avatarActions';
 import { isTeamActionError } from '@alga-psa/teams/actions/team-actions/teamActionErrors';
-import { assignTeamToTicket } from '../actions/teamAssignmentActions';
 import type { ITeam } from '@alga-psa/types';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -1258,6 +1257,7 @@ export function QuickAddTicket({
 
     try {
       const formData = new FormData();
+      if (assignedTeamId) formData.append('assigned_team_id', assignedTeamId);
       formData.append('title', title);
       const stagedClipboardImageUrls = new Set(
         descriptionUploadSession.stagedClipboardImages.map((image) => image.url)
@@ -1381,21 +1381,6 @@ export function QuickAddTicket({
             defaultValue: 'Ticket created, but these files could not be attached: {{files}}. Add them from the ticket.',
             files: failedFiles.join(', '),
           }), { duration: 10000 });
-        }
-      }
-
-      // Assign team if selected
-      if (assignedTeamId && newTicket.ticket_id) {
-        try {
-          const assignResult = await assignTeamToTicket(newTicket.ticket_id, assignedTeamId);
-          if (isReturnedActionError(assignResult)) {
-            throw new Error(getErrorMessage(assignResult));
-          }
-        } catch (teamError) {
-          console.error('Failed to assign team:', teamError);
-          toast.error(teamError instanceof Error
-            ? teamError.message
-            : t('quickAdd.teamAssignmentPartialFailure', 'Ticket created but team assignment failed'));
         }
       }
 
