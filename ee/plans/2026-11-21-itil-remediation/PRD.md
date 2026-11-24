@@ -333,6 +333,26 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   earlier round) left its own status loop clearing the default the create had just written. Fixed
   with the F111 work.
 
+### Checks that came from main and had to change
+
+Two pins written before this card describe behaviour the card deliberately changes. Both were
+updated rather than worked around, and both now pin the new rule:
+
+- **`shared/workflow/runtime/actions/__tests__/registerTicketActionPickerMetadata.test.ts`** held
+  `tickets.create`'s `priority_id` to having no picker dependencies. R3 gives it `['board_id']`,
+  the dependency its `status_id`, `category_id` and `subcategory_id` siblings already carry, so the
+  assertion now expects `['board_id']`. `tickets.update_fields` is unchanged: its patch names a
+  ticket, not a board.
+- **`packages/integrations/src/actions/email-actions/emailTenantScoped.contract.test.ts`** required
+  a `boards` query root in `emailActions.ts`. That root was `createBoardFromEmail`, which this card
+  deleted as callerless; the file is now pinned to having no `table('boards')` at all, which is the
+  stronger statement of "there is one board create".
+
+One i18n hole of the card's own was found with them: the board-type-switch dialog's loading line
+used `t('common.loading', …)` with an inline English default, a key that resolves in neither of
+`BoardsSettings.tsx`'s namespaces. It is now `ticketing.boards.dialog.changeBoardTypeLoading` in
+every locale, and `itilBoardTypeSwitchContract.test.ts` pins it with the dialog's other strings.
+
 ### Tests that pin source text rather than behaviour
 
 Converted in the earlier round: T194 (the board import is driven end to end; only "reference-data

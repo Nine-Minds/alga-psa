@@ -48,7 +48,20 @@ policy to an existing board.
 
 ## Testing
 
-Suites run on this branch, in this round (after merging current `origin/main`):
+Suites run on this branch, in this round:
+
+- `registerTicketActionPickerMetadata.test.ts` (3 passed): the pre-existing picker-metadata
+  contract now expects `tickets.create`'s `priority_id` to depend on `board_id`, the dependency R3
+  gave it and the one its status and category siblings already carry.
+- `emailTenantScoped.contract.test.ts` (6 passed): `emailActions.ts` no longer has a `boards`
+  query root, because the callerless `createBoardFromEmail` is gone; the file is pinned to having
+  none at all.
+- `translationKeyResolution.test.ts` (5 passed): the board-type-switch dialog's loading line is a
+  real key in every locale instead of an inline English default.
+- `itilBoardTypeSwitchContract.test.ts` (5 passed, the new key in the dialog's locale list),
+  `BoardsSettings.boardTypeSwitch.test.tsx` (3 passed) and `npm run test:i18n` (81 passed).
+
+Suites run in the previous round (after merging current `origin/main`):
 
 - `ticketQuerySchema.test.ts`: 36 passed. R9's "any board's copy of this standard category"
   subquery now builds its tenant scope the way every other computed resolver does, so with a tenant

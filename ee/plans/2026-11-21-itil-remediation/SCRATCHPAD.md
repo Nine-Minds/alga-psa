@@ -1386,6 +1386,37 @@ list-view schema, and that reads real constants (`TICKET_ASSIGNEE_ME`) out of th
 file stopped collecting. The mock is partial (`importOriginal`) and all four cases assert what they
 asserted before.
 
+### Three main-side checks the card's own changes outgrew (2026-11-24)
+
+A full run found three failures that are the card's doing and were in no list. All three are now
+fixed; none of them changes a feature.
+
+- **`shared/workflow/runtime/actions/__tests__/registerTicketActionPickerMetadata.test.ts`** pinned
+  `tickets.create`'s `priority_id` as having no picker dependencies. R3 gave it `['board_id']`
+  (`shared/workflow/runtime/actions/businessOperations/tickets.ts`), the same dependency the test
+  already expects on `status_id`, `category_id` and `subcategory_id`, and both designer copies
+  consume it (`WorkflowPriorityPicker.test.tsx` and the `ee/packages/workflows` copy, T173). The
+  assertion now reads `['board_id']` and says why. `patch.priority_id` on `tickets.update_fields`
+  is untouched: a patch names a ticket, not a board, and the designer has no ticket→board hop.
+
+- **`packages/integrations/src/actions/email-actions/emailTenantScoped.contract.test.ts`** required
+  a `tenantDb(trx, tenant).table('boards')` root in `emailActions.ts`. `createBoardFromEmail` was
+  that file's only board root and the "one board create" work deleted it (callerless, PR gate
+  second pass item 4). The table is off the list and the file is now pinned the other way — it must
+  contain no `table('boards')` at all — so nothing can quietly grow a second board path there.
+
+- **`packages/tickets/src/components/settings/BoardsSettings.tsx`** reached for
+  `t('common.loading', { defaultValue: 'Loading...' })` while the board-type-switch summary loads.
+  `common.loading` resolves in neither of the file's namespaces (`msp/settings`,
+  `features/tickets`), so it rendered inline English in all ten locales — the very hole
+  `server/src/test/unit/app/translationKeyResolution.test.ts` exists to catch, and one
+  `npm run test:i18n` cannot see because a key missing from `en` too leaves the packs in parity.
+  The dialog now has its own `ticketing.boards.dialog.changeBoardTypeLoading` in the nine real
+  locales (glossary terms for "board": tablero/tableau/Board/bacheca/bord/tablica/quadro/tavla; the
+  string has no second person, so `es` stays usted-safe), xx/yy regenerated with
+  `scripts/generate-pseudo-locales.cjs`, and the key joined the dialog list in
+  `itilBoardTypeSwitchContract.test.ts` so a locale cannot ship without it.
+
 ### Groups
 
 All 16 commit groups are implemented; `features.json` and `tests.json` hold no
