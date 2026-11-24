@@ -1313,6 +1313,23 @@ Pins that had to follow the code: `itilBoardLifecycleContract` (now reads the sh
 pins the worker's call and the absence of the deleted creates) and
 `searchEventPublishing.contract` (BOARD_CREATED is published by the shared core).
 
+### The three small things (PR gate, second pass, item 5)
+
+- The `explicitClear` comment in `shared/lib/tickets/boardFieldRules.ts` claimed workflow
+  `tickets.update_fields` can send "both halves empty". It cannot — neither that action's patch
+  schema nor the REST ticket update carries `itil_impact`/`itil_urgency`. The comment now says
+  what is true: the shape arrives through `TicketModel.updateTicket`, the funnel both use (T240).
+- `findTicketPatchBoardFieldProblems` stays, with the reason in the PRD's deviations: it is F005
+  (R5 at the patch level) and the delegate for PR #3880's public
+  `findTicketUpdatePriorityBoardTypeProblem`, which this plan's non-goals keep. Deleting it would
+  give that helper a second copy of the rule.
+- The category migration journalled an `unflag` for a row that held a standard link without the
+  flag, so `down()` set a flag that was never there; and step 3a could turn a flag *on* without
+  journalling it at all. Now a flag change is journalled in whichever direction it happened —
+  `unflag` and the new `flag` kind, with the CHECK constraint reconciled on every run rather than
+  only at creation, because a database may already hold the journal from an earlier run. T245
+  drives it and fails on the old migration (`expected true to be false`).
+
 ### Groups
 
 All 16 commit groups are implemented; `features.json` and `tests.json` hold no

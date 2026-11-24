@@ -100,6 +100,7 @@ async function addSchema(knex) {
       //   insert   — new_category_id was created as `board_id`'s copy of standard_category_id
       //   reparent — old_category_id's parent moved from old_parent_category to new_category_id
       //   unflag   — old_category_id lost is_from_itil_standard
+      //   flag     — old_category_id gained is_from_itil_standard (a re-run relinking a row)
       table.text('kind').notNullable();
       table.uuid('board_id').nullable();
       table.uuid('standard_category_id').nullable();
@@ -110,15 +111,19 @@ async function addSchema(knex) {
       table.primary(['tenant', 'remap_id']);
     });
     await knex.raw(`
-      ALTER TABLE ${REMAP_TABLE}
-      ADD CONSTRAINT itil_category_remap_kind_check
-      CHECK (kind IN ('replace', 'insert', 'reparent', 'unflag'))
-    `);
-    await knex.raw(`
       CREATE INDEX itil_category_remap_lookup_idx
       ON ${REMAP_TABLE} (tenant, board_id, old_category_id)
     `);
   }
+
+  // Reconciled rather than created with the table: a database that already holds the journal from
+  // an earlier run of this migration knows nothing of the 'flag' kind.
+  await knex.raw(`ALTER TABLE ${REMAP_TABLE} DROP CONSTRAINT IF EXISTS itil_category_remap_kind_check`);
+  await knex.raw(`
+    ALTER TABLE ${REMAP_TABLE}
+    ADD CONSTRAINT itil_category_remap_kind_check
+    CHECK (kind IN ('replace', 'insert', 'reparent', 'unflag', 'flag'))
+  `);
 
   const { ensureTenantDistribution } = require('./utils/citusDistribution.cjs');
   await ensureTenantDistribution(knex, REMAP_TABLE);
@@ -286,6 +291,15 @@ async function buildBoardSet(knex, db, tenant, boardId, categories, byId, mapped
     if (copies.has(copyKey(boardId, standardId))) continue;
     copies.set(copyKey(boardId, standardId), row.category_id);
     if (row.standard_category_id !== standardId || row.is_from_itil_standard !== true) {
+      // down() restores exactly what up() changed, so a flag this step turns on is journalled.
+      if (row.is_from_itil_standard !== true) {
+        await journal(db, tenant, {
+          kind: 'flag',
+          board_id: boardId,
+          standard_category_id: standardId,
+          old_category_id: row.category_id,
+        });
+      }
       // migration-lint: allow R5 - one row by primary key: the category this board already holds
       await db
         .table('categories')
@@ -389,12 +403,16 @@ async function reconcileFlags(db, tenant, categories, copies, itilBoards) {
     const keeps = keptLink.has(row.category_id) && itilBoardIds.has(row.board_id);
     if (keeps) continue;
     if (!row.is_from_itil_standard && !row.standard_category_id) continue;
-    await journal(db, tenant, {
-      kind: 'unflag',
-      board_id: row.board_id ?? null,
-      standard_category_id: row.standard_category_id ?? null,
-      old_category_id: row.category_id,
-    });
+    // Only a flag that was really set is journalled: a row that held a link without the flag has
+    // nothing for down() to restore, and the link's column is dropped with the journal table.
+    if (row.is_from_itil_standard) {
+      await journal(db, tenant, {
+        kind: 'unflag',
+        board_id: row.board_id ?? null,
+        standard_category_id: row.standard_category_id ?? null,
+        old_category_id: row.category_id,
+      });
+    }
     // migration-lint: allow R5 - one row by primary key: one category of one tenant
     await db
       .table('categories')
@@ -766,6 +784,15 @@ async function revertTenant(knex, tenant) {
       .table('categories')
       .where({ category_id: entry.old_category_id })
       .update({ is_from_itil_standard: true });
+  }
+
+  for (const entry of entries) {
+    if (entry.kind !== 'flag') continue;
+    // migration-lint: allow R5 - one row by primary key: one journal entry's category
+    await db
+      .table('categories')
+      .where({ category_id: entry.old_category_id })
+      .update({ is_from_itil_standard: false });
   }
 
   // Children before parents: the inserted rows are ordered newest first, which is the order they

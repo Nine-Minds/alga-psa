@@ -286,6 +286,17 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   and the `createBoardFromEmail` chain had no callers by import or by name and are deleted. There
   is one board create.
 
+- **`findTicketPatchBoardFieldProblems` (F005) has no direct product caller, and stays.** It is
+  R5 stated at the patch level — "check the priority only when the patch changes the priority or
+  the board, the category only when it changes the category, the subcategory or the board" — and
+  it is what PR #3880's public `findTicketUpdatePriorityBoardTypeProblem` in
+  `packages/tickets/src/lib/ticketFieldReferences.ts` delegates to (F004). That helper is the one
+  this plan's non-goals keep rather than merge away, and its own suite
+  (`priorityBoardType.integration.test.ts`, T136's "existing tests pass") drives it. The writers
+  go through `prepareTicketFieldPatch`, which decides what a patch touches for itself because it
+  also rewrites the patch; the two are not interchangeable. Deleting F005 would leave F004's
+  helper with a second copy of the rule, which is the drift this plan exists to remove.
+
 - **T227 ("closing a ticket through the server action cancels its SLA timer").** The hook hangs
   off the delete, not the close — there is no close path that cancels — so the test drives
   `deleteTicket` with a cancellation hook registered from outside the action's module. The

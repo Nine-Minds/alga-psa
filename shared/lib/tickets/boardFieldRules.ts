@@ -675,7 +675,9 @@ export async function resolveTicketPriorityFields(
   const storedUrgency = normaliseLevel(input.current?.itil_urgency);
   // A write that names both halves and empties them is an explicit clear: the ticket becomes "Not
   // assessed" and keeps its priority. Without this the stored pair below would be handed back and
-  // the clear silently lost (the shape workflow `tickets.update_fields` can send).
+  // the clear silently lost. The shape reaches here through `TicketModel.updateTicket`, the funnel
+  // every writer uses; neither the workflow `tickets.update_fields` patch schema nor the REST
+  // ticket update carries `itil_impact`/`itil_urgency`, so neither can send it on its own.
   const explicitClear = supplied(input, 'itilImpact') && supplied(input, 'itilUrgency');
   const keepAssessment = !priorityChanged && !explicitClear && resolved.problems.length === 0;
   return {

@@ -2200,5 +2200,14 @@
     ],
     "implemented": true,
     "description": "A co-managed workspace's provisioned board goes through the one create: standard statuses with a default, a default priority of the board's family, and the same columns as a board made the way settings makes one"
+  },
+  {
+    "id": "T245",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F037"
+    ],
+    "implemented": true,
+    "description": "down() restores exactly the flags up() changed: a flag cleared on a non-ITIL board comes back, a row that held a link without the flag does not gain one, and a never-flagged row is untouched"
   }
 ]

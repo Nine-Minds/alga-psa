@@ -1006,6 +1006,47 @@ describe('ITIL per-board category migration', () => {
     expect(await db.schema.hasTable('itil_category_remap')).toBe(false);
   });
 
+  it('T245: down() restores exactly the flags up() changed, and no others', async () => {
+    const scenario = await newTenant();
+    const itil = await addBoard(scenario, 'ITIL One', 'itil');
+    await addLegacySet(scenario, itil);
+    const own = await addBoard(scenario, 'Own Work', 'custom');
+    // A row of a non-ITIL board that the old name match flagged: up() clears the flag, so down()
+    // puts it back.
+    const flaggedElsewhere = await addCategory(scenario, 'Hardware on own board', {
+      name: 'Hardware', boardId: own, flagged: true,
+    });
+    // The board's own category, never flagged: up() leaves it alone, and so must down().
+    const neverFlagged = await addCategory(scenario, 'Printers', {
+      name: 'Printers', boardId: own, flagged: false,
+    });
+
+    await up();
+
+    // The board stops using the standard set, and one of its rows loses the flag while keeping
+    // the link — the shape a half-run leaves behind. The next run clears that link, which is not
+    // a flag change, so down() must not invent one.
+    await db('boards')
+      .where({ tenant: scenario.tenant, board_id: itil })
+      .update({ category_type: 'custom', priority_type: 'custom' });
+    await db('categories')
+      .where({ tenant: scenario.tenant, category_id: scenario.categories.Hardware })
+      .update({ is_from_itil_standard: false });
+
+    // Re-runnable by design, so its up() is called again directly (the helper above runs once).
+    const migration = createRequire(__filename)(path.join(migrationsRoot, MIGRATION));
+    await migration.up(db);
+    await down();
+
+    const flagOf = async (categoryId: string) =>
+      (await db('categories').where({ tenant: scenario.tenant, category_id: categoryId }).first())
+        ?.is_from_itil_standard ?? null;
+
+    expect(await flagOf(scenario.categories.Hardware)).toBe(false);
+    expect(await flagOf(flaggedElsewhere)).toBe(true);
+    expect(await flagOf(neverFlagged)).toBe(false);
+  });
+
   it('T073: up, down, up yields the same set as a single up', async () => {
     const scenario = await newTenant();
     const first = await addBoard(scenario, 'ITIL One', 'itil');
