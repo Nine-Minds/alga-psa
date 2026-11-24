@@ -8,12 +8,14 @@ import {
   blockedSimulationResult,
   simulationRefusalToDiagnostic,
   type ContractSimulationResult,
+  type SimulationDiagnostic,
 } from "@alga-psa/types";
 import { calculateContractBilling } from "@alga-psa/billing/lib/billing/domain";
 import {
   buildSimulatedPeriod,
   loadSimulationCalculationInput,
 } from "./loadSimulationCalculationInput";
+import { inertPricingScheduleNotes } from "./inertPricingScheduleNotes";
 import { asSimulationRefusal } from "./simulationRefusal";
 
 /**
@@ -44,6 +46,7 @@ async function priceContractScenario(
   scenario: Parameters<typeof loadSimulationCalculationInput>[2],
 ): Promise<ContractSimulationResult> {
   const input = await loadSimulationCalculationInput(knex, tenant, scenario);
+  const scheduleNotes: SimulationDiagnostic[] = [];
   const periods = input.periods.map((period) => {
     const calculation = calculateContractBilling({
       schemaVersion: 1,
@@ -95,19 +98,30 @@ async function priceContractScenario(
         ),
       },
     });
-    return buildSimulatedPeriod(
+    const simulated = buildSimulatedPeriod(
       period,
       input.scenario,
       input.contractEndDate,
       input.invoiceParties,
       calculation,
     );
+    // A schedule in force that priced nothing is reported, not left silent.
+    scheduleNotes.push(
+      ...inertPricingScheduleNotes({
+        scenario: input.scenario,
+        period,
+        calculation,
+        currencyCode: input.currencyCode,
+        periodLabel: simulated.label,
+      }),
+    );
+    return simulated;
   });
   return {
     scenario_id: input.scenario.scenario_id,
     currency_code: input.currencyCode,
     horizon: input.scenario.horizon,
     periods,
-    diagnostics: input.diagnostics,
+    diagnostics: [...input.diagnostics, ...scheduleNotes],
   };
 }

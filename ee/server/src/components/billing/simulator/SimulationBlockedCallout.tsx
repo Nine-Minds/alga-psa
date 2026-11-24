@@ -8,9 +8,10 @@ import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 const NAMESPACE_PREFIX = "msp/contracts:";
 
 /**
- * The localized sentence for a blocking diagnostic. `message_key` is a
- * namespaced key (`msp/contracts:contractSimulator.errors.…`); the English
- * `message` is the fallback if a locale lacks it.
+ * The localized sentence for a diagnostic — blocking ones here, and the run's
+ * notes in the workspace. `message_key` is a namespaced key
+ * (`msp/contracts:contractSimulator.…`); the English `message` is the fallback
+ * if a locale lacks it.
  */
 export function useBlockingDiagnosticMessage(): (
   diagnostic: SimulationDiagnostic,
