@@ -41,12 +41,18 @@ class FakeQuery {
         whereNull: vi.fn(() => builder),
         orWhere: vi.fn(() => builder),
       };
-      arg(builder);
+      // Knex binds the grouped builder to `this` as well as passing it.
+      (arg as (this: unknown, nested: unknown) => void).call(builder, builder);
     }
     return this;
   }
 
+  // The fake models no joins; both join types resolve to the base table's rows.
   leftJoin() {
+    return this;
+  }
+
+  join() {
     return this;
   }
 
