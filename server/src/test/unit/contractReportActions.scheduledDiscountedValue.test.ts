@@ -48,7 +48,11 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 function buildThenableQuery(result: any[]) {
   const builder: any = {};
   builder.where = vi.fn(() => builder);
-  builder.whereIn = vi.fn(() => builder);
+  builder.whereIn = vi.fn((column: string, values: unknown[]) => {
+    const key = column.split('.').at(-1)!;
+    result = result.filter((row) => !(key in row) || values.includes(row[key]));
+    return builder;
+  });
   builder.whereNotIn = vi.fn(() => builder);
   builder.whereRaw = vi.fn(() => builder);
   builder.whereNull = vi.fn(() => builder);
@@ -83,6 +87,10 @@ interface Fixture {
   lines: Array<Record<string, unknown>>;
   members?: Array<Record<string, unknown>>;
   assignments?: Array<Record<string, unknown>>;
+  clients?: Array<Record<string, unknown>>;
+  settings?: Array<Record<string, unknown>>;
+  prepaidBlocks?: Array<Record<string, unknown>>;
+  contracts?: Array<Record<string, unknown>>;
   cycles?: Array<Record<string, unknown>>;
   schedules?: Array<Record<string, unknown>>;
   lineDiscounts?: Array<Record<string, unknown>>;
@@ -120,23 +128,28 @@ function buildKnex(fixture: Fixture) {
       case 'contract_line_services':
       case 'service_prices':
       case 'recurring_service_periods':
-      case 'client_billing_settings':
       case 'contract_line_service_configuration':
       case 'contract_line_unit_pricing_revisions as rev':
-      case 'contract_line_prepaid_blocks':
         return buildThenableQuery([]);
+      case 'contract_line_prepaid_blocks':
+        return buildThenableQuery(fixture.prepaidBlocks ?? []);
+      case 'client_billing_settings':
+        return buildThenableQuery(fixture.settings ?? []);
       case 'client_contracts':
         return buildThenableQuery(fixture.assignments ?? [assignment]);
       case 'clients':
-        return buildThenableQuery([{ client_id: 'client-1', billing_cycle: 'monthly' }]);
+        return buildThenableQuery(fixture.clients ?? [{ client_id: 'client-1', billing_cycle: 'monthly' }]);
       case 'client_billing_cycles':
         return buildThenableQuery(fixture.cycles ?? []);
       case 'contracts':
-        return buildThenableQuery([{ contract_id: CONTRACT_ID, currency_code: 'USD' }]);
+        return buildThenableQuery(fixture.contracts ?? [{ contract_id: CONTRACT_ID, currency_code: 'USD' }]);
       case 'default_billing_settings':
         return buildThenableQuery([{ default_currency_code: 'USD' }]);
       case 'discounts as d':
         return buildThenableQuery((fixture.lineDiscounts ?? []).map((row, i) => ({ discount_id: `line-discount-${i}`, start_date: '2026-01-01', end_date: null, ...row })));
+      case 'discounts as legacy_d':
+        return buildThenableQuery((fixture.assignments ?? [assignment]).filter((assignment) =>
+          fixture.lineDiscounts?.some((row) => row.scope == null && row.client_contract_id === assignment.client_contract_id)));
       case 'contract_discount_assignments as a':
         return buildThenableQuery((fixture.assignmentDiscounts ?? []).map((row, i) => ({ discount_id: `assignment-discount-${i}`, start_date: '2026-01-01', end_date: null, ...row })));
       default:
@@ -356,6 +369,85 @@ describe('contract reports value a contract at the engine rate', () => {
     })).toBe(99000);
   });
 
+  const legacyFixture = (scope: string | null = null): Fixture => ({
+    lines: [bundleLine({ custom_rate: 10000 }), bundleLine({ contract_id: 'contract-2', contract_line_id: 'line-2', custom_rate: 10000 })],
+    assignments: [
+      { client_contract_id: CLIENT_CONTRACT_ID, contract_id: CONTRACT_ID, client_id: 'client-1', start_date: '2026-01-01', is_active: true },
+      { client_contract_id: 'cc-2', contract_id: 'contract-2', client_id: 'client-1', start_date: '2026-01-01', is_active: true },
+    ],
+    contracts: [{ contract_id: CONTRACT_ID, currency_code: 'USD' }, { contract_id: 'contract-2', currency_code: 'USD' }],
+    lineDiscounts: [{ discount_id: 'legacy', client_contract_id: CLIENT_CONTRACT_ID, contract_line_id: 'line-1',
+      scope, discount_type: 'percentage', value: 0.1 }],
+  });
+
+  it.each([['percentage', 0.1, 9000], ['fixed', 30, 8500]] as const)(
+    'allocates a legacy %s discount once across the client, including single-contract reads', async (discountType, value, expected) => {
+      const fixture = legacyFixture();
+      Object.assign(fixture.lineDiscounts![0], { discount_type: discountType, value });
+      const { getContractMonthlyFixedValuesByContract, getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+      const values = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', undefined, '2026-06-15');
+      expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([expected, expected]);
+      const { buildAutomaticDiscountPolicies } = await import('@alga-psa/billing/services/invoiceAutomaticAdjustments');
+      const { evaluateContractInvoiceAdjustments } = await import('@alga-psa/shared/billingClients/contractInvoiceAdjustments');
+      const invoice = evaluateContractInvoiceAdjustments({
+        charges: [CLIENT_CONTRACT_ID, 'cc-2'].map((assignmentId, index) => ({
+          item_id: `invoice-item-${index}`, client_contract_id: assignmentId,
+          description: '', quantity: 1, unit_price: 10000, net_amount: 10000,
+        })),
+        automaticDiscounts: buildAutomaticDiscountPolicies(fixture.lineDiscounts!),
+      });
+      expect([...values.values()].reduce((sum, row) => sum + row.monthlyValueCents, 0)).toBe(invoice.netAmount);
+      for (const [contractId, assignmentId] of [[CONTRACT_ID, CLIENT_CONTRACT_ID], ['contract-2', 'cc-2']]) {
+        const overview = await getContractMonthlyFixedValuesByContract(buildKnex(fixture), 'tenant-1', [contractId], '2026-06-15');
+        expect([...overview.keys()]).toEqual([contractId]);
+        expect(overview.get(contractId)?.monthlyValueCents).toBe(expected);
+        const report = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', [assignmentId], '2026-06-15');
+        expect([...report.keys()]).toEqual([assignmentId]);
+        expect(report.get(assignmentId)?.monthlyValueCents).toBe(expected);
+      }
+    },
+  );
+
+  it.each(['invoice', 'contract'])('keeps explicit %s discounts assignment-restricted', async (scope) => {
+    const { getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyValuesByAssignment(buildKnex(legacyFixture(scope)), 'tenant-1', undefined, '2026-06-15');
+    expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([9000, 10000]);
+  });
+
+  it('preserves the assignment restriction on a legacy assignment attachment', async () => {
+    const fixture = legacyFixture();
+    fixture.assignmentDiscounts = [{ ...fixture.lineDiscounts![0], source_identity: 'assignment-discount' }];
+    fixture.lineDiscounts = [];
+    const { getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', undefined, '2026-06-15');
+    expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([9000, 10000]);
+  });
+
+  it.each([
+    ['2026-06-01', '2026-06-10', 9000],
+    ['2026-06-20', null, 9000],
+    ['2026-05-01', '2026-06-01', 10000],
+    ['2026-07-01', null, 10000],
+  ])('admits legacy discounts by invoice window (%s to %s), without charge-window narrowing', async (start, end, expected) => {
+    const fixture = legacyFixture();
+    fixture.lines![1].cadence_owner = 'contract';
+    fixture.assignments![1].start_date = '2026-01-15';
+    Object.assign(fixture.lineDiscounts![0], { start_date: start, end_date: end });
+    const { getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', undefined, '2026-06-15');
+    expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([expected, expected]);
+  });
+
+  it.each(['client', 'currency', 'inactive'])('does not spread a legacy discount to a different %s invoice base', async (boundary) => {
+    const fixture = legacyFixture();
+    if (boundary === 'client') fixture.assignments![1].client_id = 'client-2';
+    if (boundary === 'currency') fixture.contracts![1].currency_code = 'EUR';
+    if (boundary === 'inactive') fixture.assignments![1].is_active = false;
+    const { getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', undefined, '2026-06-15');
+    expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([9000, 10000]);
+  });
+
   it('leaves an undiscounted, unscheduled contract on its line rate', async () => {
     expect(await reportedMonthlyRecurring({ lines: [bundleLine()] })).toBe(50000);
   });
@@ -407,6 +499,38 @@ describe('contract reports value a contract at the engine rate', () => {
         item_kind: 'product', pricing_basis: 'unit', custom_rate: 10000, default_rate: 10000 }],
       assignmentDiscounts: [{ client_contract_id: CLIENT_CONTRACT_ID, scope: 'service', scope_service_id: 'product', discount_type: 'percentage', value: 0.1 }],
     })).toBe(9000);
+  });
+
+  it.each([0, 20000])('nets only the sold service prepaid fee with a %i fixed fee alongside', async (fixedFee) => {
+    const fixture: Fixture = {
+      lines: [bundleLine({ custom_rate: fixedFee })],
+      prepaidBlocks: [{ contract_line_id: 'line-1', block_price: 10000, sold_as_service_id: 'prepaid-service' }],
+      assignmentDiscounts: [{ client_contract_id: CLIENT_CONTRACT_ID, scope: 'service',
+        scope_service_id: 'prepaid-service', discount_type: 'percentage', value: 0.1 }],
+    };
+    expect(await reportedMonthlyRecurring(fixture)).toBe(fixedFee + 9000);
+    const { getContractMonthlyFixedValuesByContract } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyFixedValuesByContract(buildKnex(fixture), 'tenant-1', [CONTRACT_ID], '2026-06-15');
+    expect(values.get(CONTRACT_ID)?.linePeriodCentsByLine.get('line-1')).toBe(fixedFee + 10000);
+  });
+
+  it.each(['America/New_York', 'Asia/Tokyo'])('reconstructs UTC coverage in %s, including reference anchors', async (timezone) => {
+    const original = process.env.TZ;
+    process.env.TZ = timezone;
+    try {
+      for (const cadenceOwner of ['client', 'contract']) {
+        expect(await reportedMonthlyRecurring({
+          lines: [bundleLine({ cadence_owner: cadenceOwner })],
+          schedules: [schedule()],
+          clients: [{ client_id: 'client-1', billing_cycle: 'bi-weekly' }],
+          settings: [{ client_id: 'client-1', billing_cycle_anchor_day_of_week: 1,
+            billing_cycle_anchor_reference_date: '2026-01-05' }],
+        })).toBe(90000);
+      }
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
   });
 
   it('keeps historical assignment discounts out of the current overview rollup', async () => {

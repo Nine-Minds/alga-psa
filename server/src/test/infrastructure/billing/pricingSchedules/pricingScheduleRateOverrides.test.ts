@@ -864,6 +864,7 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       ['contract fixed', 80000],
       ['overlapping priority', 81000],
       ['product service', 99000],
+      ['legacy invoice', 90000],
       ['line discount ending mid-period', 99000],
       ['contract discount ending mid-period', 90000],
       ['contract discount starting mid-period', 90000],
@@ -902,7 +903,7 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
         lines.push(line.contractLineId);
         services.push(serviceId);
       }
-      const addDiscount = async (scope: string, type: string, value: number, priority: number, linked: string[]) => {
+      const addDiscount = async (scope: string | null, type: string, value: number, priority: number, linked: string[]) => {
         const id = uuidv4();
         await context.db('discounts').insert({
           tenant: context.tenantId, discount_id: id, discount_name: kind, discount_type: type, value,
@@ -926,6 +927,7 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
         end_date: kind === 'non-calendar expired schedule' ? '2023-01-10' : null,
       });
       else if (kind === 'contract fixed') await addDiscount('contract', 'fixed', 200, 1, [lines[0]]);
+      else if (kind === 'legacy invoice') await addDiscount(null, 'percentage', 0.1, 1, [lines[0]]);
       else if (kind.startsWith('contract discount')) await addDiscount('contract', 'percentage', 0.1, 1, []);
       else if (kind === 'overlapping priority') {
         await addDiscount('contract', 'percentage', 0.1, 1, [lines[1]]);
@@ -943,6 +945,7 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       const net = charges.reduce((sum: number, row: { net_amount: number | string }) => sum + Number(row.net_amount), 0);
       expect(net).toBe(expected);
       const scenario = await snapshotContractToScenario(context.db, context.tenantId, { contractId, clientContractId });
+      if (kind === 'legacy invoice') expect(scenario.discounts?.[0].scope).toBeNull();
       scenario.horizon = { start_date: `${start}T00:00:00Z`, period_count: 1 };
       const simulated = await simulateContractScenario(context.db, context.tenantId, scenario);
       expect(simulated.periods[0]?.subtotal).toBe(net);

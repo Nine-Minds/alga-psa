@@ -23,6 +23,9 @@ export interface ValuationAssignment {
 export const valuationDateOnly = (value: string | Date): string =>
   value instanceof Date ? dbDateObjectToDateOnly(value) : value.slice(0, 10);
 
+// The cadence helpers accept UTC-midnight instants, not local date-only input.
+const valuationUtcMidnight = (date: string | Date): string => `${valuationDateOnly(date)}T00:00:00Z`;
+
 export const valuationDay = (asOf: string) => ({
   start: asOf,
   end: Temporal.PlainDate.from(asOf).add({ days: 1 }).toString(),
@@ -35,8 +38,14 @@ export async function loadContractValuationPeriods(
   lines: Array<{ contract_line_id: string; contract_id: string; cadence_owner?: string; billing_frequency: string | null; start_date?: string | Date | null; end_date?: string | Date | null }>,
   assignments: ValuationAssignment[],
   asOf: string,
-): Promise<Map<string, { start: string; end: string }>> {
-  const result = new Map<string, { start: string; end: string }>();
+): Promise<{
+  servicePeriods: Map<string, { start: string; end: string }>;
+  invoicePeriods: Map<string, { start: string; end: string }>;
+}> {
+  const result = {
+    servicePeriods: new Map<string, { start: string; end: string }>(),
+    invoicePeriods: new Map<string, { start: string; end: string }>(),
+  };
   if (!lines.length) return result;
   const db = tenantDb(conn, tenant);
   // Materialized service coverage is authoritative, including edited and
@@ -56,6 +65,29 @@ export async function loadContractValuationPeriods(
   const cycles = clientIds.length ? await db.table('client_billing_cycles').whereIn('client_id', clientIds)
     .where('is_active', true).where('period_start_date', '<=', asOf).where('period_end_date', '>', asOf)
     .select('client_id', 'period_start_date', 'period_end_date') : [];
+  for (const clientId of clientIds) {
+    const cycle = cycles.find((row) => row.client_id === clientId);
+    if (cycle) {
+      result.invoicePeriods.set(clientId, {
+        start: valuationDateOnly(cycle.period_start_date), end: valuationDateOnly(cycle.period_end_date),
+      });
+    } else {
+      const client = clients.find((row) => row.client_id === clientId);
+      const setting = settings.find((row) => row.client_id === clientId);
+      const frequency = (client?.billing_cycle ?? 'monthly') as BillingCycleType;
+      const anchor = normalizeAnchorSettingsForCycle(frequency, {
+        dayOfMonth: setting?.billing_cycle_anchor_day_of_month,
+        monthOfYear: setting?.billing_cycle_anchor_month_of_year,
+        dayOfWeek: setting?.billing_cycle_anchor_day_of_week,
+        referenceDate: setting?.billing_cycle_anchor_reference_date
+          ? valuationUtcMidnight(setting.billing_cycle_anchor_reference_date) : null,
+      });
+      const generated = getBillingPeriodForDate(valuationUtcMidnight(asOf), frequency, anchor);
+      result.invoicePeriods.set(clientId, {
+        start: generated.periodStartDate.slice(0, 10), end: generated.periodEndDate.slice(0, 10),
+      });
+    }
+  }
   const generators = {
     monthly: generateMonthlyContractCadenceServicePeriods,
     quarterly: generateQuarterlyContractCadenceServicePeriods,
@@ -72,30 +104,14 @@ export async function loadContractValuationPeriods(
       if (!period && line.cadence_owner === 'contract' && assignment.startDate) {
         const generator = generators[line.billing_frequency as keyof typeof generators];
         const generated = generator?.({
-          rangeStart: asOf, rangeEnd: valuationDay(asOf).end,
-          anchorDate: assignment.startDate, duePosition: 'advance',
+          rangeStart: valuationUtcMidnight(asOf), rangeEnd: valuationUtcMidnight(valuationDay(asOf).end),
+          anchorDate: valuationUtcMidnight(assignment.startDate), duePosition: 'advance',
           sourceObligation: { obligationId: line.contract_line_id, chargeFamily: 'fixed' },
         })[0];
         if (generated) period = { start: generated.start.slice(0, 10), end: generated.end.slice(0, 10) };
       }
       if (!period && line.cadence_owner !== 'contract' && assignment.clientId) {
-        const cycle = cycles.find((row) => row.client_id === assignment.clientId);
-        if (cycle) {
-          period = { start: valuationDateOnly(cycle.period_start_date), end: valuationDateOnly(cycle.period_end_date) };
-        } else {
-          const client = clients.find((row) => row.client_id === assignment.clientId);
-          const setting = settings.find((row) => row.client_id === assignment.clientId);
-          const frequency = (client?.billing_cycle ?? 'monthly') as BillingCycleType;
-          const anchor = normalizeAnchorSettingsForCycle(frequency, {
-            dayOfMonth: setting?.billing_cycle_anchor_day_of_month,
-            monthOfYear: setting?.billing_cycle_anchor_month_of_year,
-            dayOfWeek: setting?.billing_cycle_anchor_day_of_week,
-            referenceDate: setting?.billing_cycle_anchor_reference_date
-              ? valuationDateOnly(setting.billing_cycle_anchor_reference_date) : null,
-          });
-          const generated = getBillingPeriodForDate(asOf, frequency, anchor);
-          period = { start: generated.periodStartDate.slice(0, 10), end: generated.periodEndDate.slice(0, 10) };
-        }
+        period = result.invoicePeriods.get(assignment.clientId);
       }
       // Unassigned drafts have no invoice period: use the approved as-of day.
       period ??= valuationDay(asOf);
@@ -103,7 +119,7 @@ export async function loadContractValuationPeriods(
       const starts = [period.start, assignment.startDate, line.start_date && valuationDateOnly(line.start_date)].filter(Boolean) as string[];
       const ends = [period.end, assignment.endDate && valuationDay(assignment.endDate).end,
         line.end_date && valuationDateOnly(line.end_date)].filter(Boolean) as string[];
-      result.set(`${assignment.clientContractId}:${line.contract_line_id}`, {
+      result.servicePeriods.set(`${assignment.clientContractId}:${line.contract_line_id}`, {
         start: starts.sort().at(-1) ?? period.start, end: ends.sort()[0],
       });
     }

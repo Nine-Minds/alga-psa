@@ -1296,7 +1296,9 @@ async function loadScenarioDiscounts(
     start_date: toMidnightIso(row.start_date),
     end_date: row.end_date ? toMidnightIso(row.end_date) : null,
     contract_line_keys: contractLineKeys,
-    scope: resolveRecurringDiscountScope(row.scope),
+    // Preserve legacy scope: settlement admits it by invoice window and does
+    // not narrow its base to individual charge coverage.
+    scope: row.scope == null ? null : resolveRecurringDiscountScope(row.scope),
     scope_service_id: row.scope_service_id ?? null,
     priority: row.priority == null ? null : Number(row.priority),
     source_identity: row.source_identity ?? row.discount_id,

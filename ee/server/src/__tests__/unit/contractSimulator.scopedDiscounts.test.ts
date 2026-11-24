@@ -44,6 +44,16 @@ describe('simulated discounts use invoice settlement scope', () => {
     expect(simulate([charge('a', 10000, 'product', 'product'), charge('b', 90000)], [discount({ scope: 'service', scope_service_id: 'product', contract_line_keys: [] })]).subtotal).toBe(99000);
     expect(simulate([charge('a', 10000)], [discount({ scope: 'service', scope_service_id: 'service' })]).subtotal).toBe(10000);
   });
+  it('nets service discounts on recurring prepaid fees', () => {
+    expect(simulate([charge('a', 10000, 'prepaid', 'block-service'), charge('b', 20000)], [
+      discount({ scope: 'service', scope_service_id: 'block-service', contract_line_keys: [] }),
+    ]).subtotal).toBe(29000);
+  });
+  it.each([null, 'invoice'] as const)('preserves %s scope when charge coverage differs from the invoice window', (scope) => {
+    const laterCharge = { ...charge('b', 10000), servicePeriodStart: '2026-01-15', servicePeriodEnd: '2026-02-14' };
+    expect(simulate([charge('a', 10000), laterCharge], [discount({ scope, end_date: '2026-01-10T00:00:00Z' })]).subtotal)
+      .toBe(scope === null ? 18000 : 19000);
+  });
   it('leaves item and unattached line scopes without a recurring discount base', () => {
     expect(simulate([charge('a', 10000)], [discount({ scope: 'item' }), discount({ discount_id: 'unattached', contract_line_keys: [] })]).subtotal).toBe(10000);
   });

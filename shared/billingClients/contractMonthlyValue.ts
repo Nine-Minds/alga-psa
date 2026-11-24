@@ -127,6 +127,10 @@ export const resolveRecurringDiscountScope = (scope: string | null | undefined):
 interface RecurringDiscountRow {
   discountId: string;
   effectivePeriod: { start: string; end: string };
+  /** Legacy definitions have invoice-window eligibility, not charge windows. */
+  hasExplicitScope: boolean;
+  /** Only legacy line attachments are unrestricted across assignments. */
+  legacyInvoiceWide: boolean;
   serviceId: string | null;
   priority: number | null;
   clientContractId: string;
@@ -166,8 +170,8 @@ export interface ContractFixedMonthlyValue {
 interface ContractValuation {
   byContract: Map<string, ContractFixedMonthlyValue>;
   /**
-   * Net monthly value per client-contract assignment: the contract's fixed
-   * monthly value less THAT assignment's own recurring discounts.
+   * Net monthly value per client-contract assignment, including its allocation
+   * of any legacy invoice-wide recurring discounts.
    */
   monthlyValueCentsByAssignment: Map<string, number>;
 }
@@ -218,6 +222,12 @@ async function computeContractValuations(
 
   const asOf = asOfDate ?? new Date().toISOString().slice(0, 10);
   const db = tenantDb(conn, tenant);
+  const requestedContractIds = contractIds;
+  const discountRows = await loadRecurringDiscountRows(db, contractIds);
+  // A legacy invoice-wide discount can originate on a sibling contract. Load
+  // its recurring base even for a single-contract overview, then return only
+  // requested contracts. Otherwise the report and overview would disagree.
+  contractIds = [...new Set([...contractIds, ...discountRows.assignments.map((row) => row.contractId)])];
 
   const lines = (await db.table('contract_lines as cln')
     .whereIn('cln.contract_id', contractIds)
@@ -266,22 +276,21 @@ async function computeContractValuations(
     schedulesByContract.set(row.contract_id, contractSchedules);
   }
 
-  const discountRows = await loadRecurringDiscountRows(db, contractIds);
   const discountedContracts = new Set(discountRows.assignments
     .filter((assignment) => discountRows.rows.some((row) => row.clientContractId === assignment.clientContractId))
     .map((assignment) => assignment.contractId));
-  const periods = await loadContractValuationPeriods(conn, tenant,
+  const { servicePeriods: periods, invoicePeriods } = await loadContractValuationPeriods(conn, tenant,
     lines.filter((line) => (line.contract_line_type === 'Fixed' && schedulesByContract.has(line.contract_id))
       || (line.contract_line_type !== 'Usage' && discountedContracts.has(line.contract_id))),
     discountRows.assignments, asOf);
   let currentAssignmentId = '';
-  // Invoice persistence keeps product service IDs but groups fixed services
-  // into a serviceless parent. Preserve that distinction for discount scope.
-  let productCentsByLine = new Map<string, Map<string, number>>();
-  const addProduct = (lineId: string, serviceId: string, cents: number) => {
-    const products = productCentsByLine.get(lineId) ?? new Map<string, number>();
-    products.set(serviceId, (products.get(serviceId) ?? 0) + cents);
-    productCentsByLine.set(lineId, products);
+  // Invoice persistence keeps product and prepaid service IDs but groups fixed
+  // services into a serviceless parent. Preserve that distinction for scope.
+  let serviceCentsByLine = new Map<string, Map<string, number>>();
+  const addServiceComponent = (lineId: string, serviceId: string, cents: number) => {
+    const services = serviceCentsByLine.get(lineId) ?? new Map<string, number>();
+    services.set(serviceId, (services.get(serviceId) ?? 0) + cents);
+    serviceCentsByLine.set(lineId, services);
   };
 
   const membersByLine = new Map<string, FixedMemberValuationRow[]>();
@@ -313,11 +322,11 @@ async function computeContractValuations(
   }
 
   // Contract currency drives the currency-specific catalog price, matching the
-  // invoice engine's `service_prices` join. Only member rate resolution reads
-  // it, so a valuation with no Fixed-line members skips these lookups.
+  // invoice engine's `service_prices` join. It also keeps legacy invoice-wide
+  // discounts from combining recurring bases in different currencies.
   const contractCurrencies = new Map<string, string>();
   let tenantDefaultCurrency = 'USD';
-  if (membersByLine.size > 0) {
+  if (membersByLine.size > 0 || discountRows.rows.some((row) => row.legacyInvoiceWide)) {
     const contractRows = (await db.table('contracts')
       .whereIn('contract_id', contractIds)
       .select('contract_id', 'currency_code')) as Array<{
@@ -458,16 +467,19 @@ async function computeContractValuations(
   // A cadence-mode Prepaid Block bills its block fee in advance every billing
   // period of its line, on top of whatever the line itself bills.
   const cadenceBlockFeeByLine = new Map<string, number>();
+  const cadenceBlockServiceByLine = new Map<string, string>();
   if (lines.length > 0) {
     const blockRows = (await db.table('contract_line_prepaid_blocks')
       .where('issue_mode', 'cadence')
       .whereIn('contract_line_id', lines.map((line) => line.contract_line_id))
-      .select('contract_line_id', 'block_price')) as Array<{
+      .select('contract_line_id', 'block_price', 'sold_as_service_id')) as Array<{
       contract_line_id: string;
       block_price: number | string | null;
+      sold_as_service_id: string | null;
     }>;
     for (const row of blockRows) {
       cadenceBlockFeeByLine.set(row.contract_line_id, toCents(row.block_price) ?? 0);
+      if (row.sold_as_service_id) cadenceBlockServiceByLine.set(row.contract_line_id, row.sold_as_service_id);
     }
   }
 
@@ -553,7 +565,7 @@ async function computeContractValuations(
         }
         const cents = Math.round(quantity * rateCents);
         totalCents += cents;
-        if (member.item_kind === 'product') addProduct(line.contract_line_id, member.service_id, cents);
+        if (member.item_kind === 'product') addServiceComponent(line.contract_line_id, member.service_id, cents);
       }
 
       // The engine applies an active pricing schedule BEFORE the line rate, and
@@ -603,7 +615,7 @@ async function computeContractValuations(
           for (const product of bundleProducts) {
             const cents = productMembersRecurringTotalCents([toRateInput(product)]);
             totalCents += cents;
-            addProduct(line.contract_line_id, product.service_id, cents);
+            addServiceComponent(line.contract_line_id, product.service_id, cents);
           }
           const deriveFrom = (contributionOf: (member: FixedMemberValuationRow, quantity: number) => number | null): number | null => {
             let derived = 0;
@@ -656,21 +668,29 @@ async function computeContractValuations(
   };
   const valueByContract = new Map<string, ContractFixedMonthlyValue>();
   const monthlyValueCentsByAssignment = new Map<string, number>();
+  const projections: Array<{
+    assignment: ValuationAssignment;
+    value: ContractFixedMonthlyValue;
+    charges: InvoiceAdjustmentCharge[];
+    policies: AutomaticDiscountPolicy[];
+    active: boolean;
+  }> = [];
   for (const contractId of contractIds) {
     const contractLines = lines.filter((line) => line.contract_id === contractId);
     const assignments = discountRows.assignments.filter((row) => row.contractId === contractId);
     const contexts = assignments.length ? assignments : [{ clientContractId: '', contractId }];
-    let rolledUp: ContractFixedMonthlyValue | undefined;
     for (const assignment of contexts) {
       currentAssignmentId = assignment.clientContractId;
-      productCentsByLine = new Map();
+      serviceCentsByLine = new Map();
       const grossPeriods = new Map(contractLines.map((line) => [line.contract_line_id, line.contract_line_type === 'Usage' ? 0 : linePeriodCents(line)]));
       const charges: InvoiceAdjustmentCharge[] = contractLines.flatMap((line) => {
         const periodGross = grossPeriods.get(line.contract_line_id) ?? 0;
-        const products = productCentsByLine.get(line.contract_line_id) ?? new Map<string, number>();
-        const productTotal = [...products.values()].reduce((sum, cents) => sum + cents, 0);
-        const components: Array<[string | null, number]> = [[null, periodGross - productTotal], ...products.entries()];
-        // Keep normalization at the line boundary; splitting product scope
+        const blockService = cadenceBlockServiceByLine.get(line.contract_line_id);
+        if (blockService) addServiceComponent(line.contract_line_id, blockService, cadenceBlockFeeByLine.get(line.contract_line_id) ?? 0);
+        const services = serviceCentsByLine.get(line.contract_line_id) ?? new Map<string, number>();
+        const serviceTotal = [...services.values()].reduce((sum, cents) => sum + cents, 0);
+        const components: Array<[string | null, number]> = [[null, periodGross - serviceTotal], ...services.entries()];
+        // Keep normalization at the line boundary; splitting service scope
         // must not introduce extra monthly rounding.
         const monthly = allocateByLargestRemainder(normalizeToMonthlyCents(periodGross, line.billing_frequency),
           components.map(([, amount], index) => ({ key: String(index), weight: amount })));
@@ -679,7 +699,7 @@ async function computeContractValuations(
         // displayed terms valued as of the requested day, as for a draft.
         const coverage = period && period.start < period.end ? period : valuationDay(asOf);
         return components.map(([serviceId, amount], index) => ({
-          item_id: `${line.contract_line_id}:${index}`,
+          item_id: `${assignment.clientContractId}:${line.contract_line_id}:${index}`,
           client_contract_id: assignment.clientContractId,
           contract_line_ids: [line.contract_line_id],
           service_id: serviceId,
@@ -695,6 +715,12 @@ async function computeContractValuations(
         // Attachment is eligibility, not scope. A usage-only line has no
         // recurring charge on this projection and cannot trigger a discount.
         if (row.contractLineId && (!attachedLine || (grossPeriods.get(row.contractLineId) ?? 0) <= 0)) continue;
+        if (!row.hasExplicitScope) {
+          // Settlement admits legacy rows by the invoice window once, then
+          // applies them without narrowing individual charge coverage.
+          const window = invoicePeriods.get(assignment.clientId ?? '') ?? valuationDay(asOf);
+          if (row.effectivePeriod.start >= window.end || row.effectivePeriod.end <= window.start) continue;
+        }
         let value = row.discountType === 'fixed' ? Math.round(row.value * 100) : row.value;
         let discountType = row.discountType;
         if (attachedLine && row.scope === 'line') {
@@ -714,16 +740,14 @@ async function computeContractValuations(
         policies.set(row.discountId, {
           discount_id: row.discountId, discount_name: row.discountId,
           discount_type: discountType, value, scope: row.scope,
-          client_contract_id: assignment.clientContractId,
+          client_contract_id: row.legacyInvoiceWide ? null : assignment.clientContractId,
           contract_line_id: row.contractLineId,
           applies_to_service_id: row.serviceId, priority: row.priority,
-          effective_period: row.effectivePeriod,
+          effective_period: row.hasExplicitScope ? row.effectivePeriod : null,
         });
       }
-      const net = evaluateContractInvoiceAdjustments({ charges, automaticDiscounts: [...policies.values()] }).netAmount;
-      if (assignment.clientContractId) monthlyValueCentsByAssignment.set(assignment.clientContractId, net);
       const value: ContractFixedMonthlyValue = {
-        contractId, monthlyValueCents: net,
+        contractId, monthlyValueCents: charges.reduce((sum, charge) => sum + Math.max(0, charge.net_amount), 0),
         hasVariableUsage: contractLines.some((line) => line.contract_line_type === 'Usage' || lineIdsWithUsageConfigs.has(line.contract_line_id)),
         hasCadencePrepaidBlock: contractLines.some((line) => cadenceBlockFeeByLine.has(line.contract_line_id)),
         linePeriodCentsByLine: new Map(contractLines.filter((line) => line.contract_line_type !== 'Usage')
@@ -731,16 +755,64 @@ async function computeContractValuations(
       };
       const active = assignment.isActive !== false && (!assignment.startDate || assignment.startDate <= asOf)
         && (!assignment.endDate || assignment.endDate >= asOf);
-      if (active) {
-        if (rolledUp) rolledUp.monthlyValueCents += net;
-        else rolledUp = value;
-      } else if (!valueByContract.has(contractId)) {
-        // Keep the same net value as the assignment report when no assignment
-        // is current. An active rollup below replaces this fallback entirely.
-        valueByContract.set(contractId, value);
+      projections.push({ assignment, value, charges, policies: [...policies.values()], active });
+    }
+  }
+
+  // Settle once per client's currency, just as on a combined invoice. The
+  // evaluator supplies exact allocations so fixed legacy discounts are neither
+  // duplicated per contract nor lost from a single-contract request. Historical
+  // assignments and drafts keep their standalone terms and cannot reduce a
+  // current client's base.
+  const invoiceKey = (assignment: ValuationAssignment) =>
+    `client:${assignment.clientId}:${contractCurrencies.get(assignment.contractId) ?? 'USD'}`;
+  const sharedInvoices = new Set(projections.filter((projection) => projection.active && projection.assignment.clientId
+    && projection.policies.some((policy) => policy.scope === 'invoice' && policy.client_contract_id == null))
+    .map((projection) => invoiceKey(projection.assignment)));
+  const groups = new Map<string, typeof projections>();
+  for (const projection of projections) {
+    const { assignment, active } = projection;
+    const key = active && assignment.clientId && sharedInvoices.has(invoiceKey(assignment))
+      ? invoiceKey(assignment)
+      : `assignment:${assignment.clientContractId || assignment.contractId}`;
+    const group = groups.get(key) ?? [];
+    group.push(projection);
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) {
+    const policies = new Map<string, AutomaticDiscountPolicy>();
+    for (const projection of group) {
+      for (const policy of projection.policies) {
+        if (!policies.has(policy.discount_id)) policies.set(policy.discount_id, policy);
       }
     }
-    if (rolledUp) valueByContract.set(contractId, rolledUp);
+    const charges = group.flatMap((projection) => projection.charges);
+    const evaluated = evaluateContractInvoiceAdjustments({ charges, automaticDiscounts: [...policies.values()] });
+    const owners = new Map(group.flatMap((projection) => projection.charges.map((charge) => [charge.item_id, projection] as const)));
+    for (const discount of evaluated.discounts) {
+      for (const allocation of discount.allocations) {
+        const owner = owners.get(allocation.item_id);
+        if (owner) owner.value.monthlyValueCents -= allocation.amount;
+      }
+    }
+  }
+  const activeContracts = new Set<string>();
+  for (const { assignment, value, active } of projections) {
+    if (assignment.clientContractId) monthlyValueCentsByAssignment.set(assignment.clientContractId, value.monthlyValueCents);
+    if (active) {
+      if (activeContracts.has(value.contractId)) {
+        valueByContract.get(value.contractId)!.monthlyValueCents += value.monthlyValueCents;
+      } else {
+        // Keep the per-assignment amount separate from its contract rollup.
+        valueByContract.set(value.contractId, { ...value });
+        activeContracts.add(value.contractId);
+      }
+    } else if (!valueByContract.has(value.contractId)) {
+      valueByContract.set(value.contractId, { ...value });
+    }
+  }
+  for (const contractId of valueByContract.keys()) {
+    if (!requestedContractIds.includes(contractId)) valueByContract.delete(contractId);
   }
 
   return { byContract: valueByContract, monthlyValueCentsByAssignment };
@@ -780,7 +852,7 @@ async function loadRecurringDiscountRows(
   assignments: ValuationAssignment[];
   rows: RecurringDiscountRow[];
 }> {
-  const assignmentRows = (await db.table('client_contracts')
+  let assignmentRows = (await db.table('client_contracts')
     .whereIn('contract_id', contractIds)
     .select('client_contract_id', 'contract_id', 'client_id', 'start_date', 'end_date', 'is_active')) as Array<{
       client_contract_id: string;
@@ -790,6 +862,22 @@ async function loadRecurringDiscountRows(
       end_date: string | Date | null;
       is_active: boolean;
     }>;
+  const clientIds = [...new Set(assignmentRows.map((row) => row.client_id).filter(Boolean))];
+  if (clientIds.length) {
+    // Explicit scopes stay assignment-local. Only pre-scope line definitions
+    // require the rest of the client's recurring invoice base.
+    const legacyQuery = db.table('discounts as legacy_d');
+    db.tenantJoin(legacyQuery, 'contract_line_discounts as legacy_cld', 'legacy_d.discount_id', 'legacy_cld.discount_id');
+    db.tenantJoin(legacyQuery, 'client_contracts as legacy_cc', 'legacy_cld.client_contract_id', 'legacy_cc.client_contract_id');
+    const legacyClients = await legacyQuery.where('legacy_d.is_active', true).whereNull('legacy_d.scope')
+      .whereIn('legacy_cc.client_id', clientIds).select('legacy_cc.client_id');
+    if (legacyClients.length) {
+      const peers = await db.table('client_contracts')
+        .whereIn('client_id', [...new Set(legacyClients.map((row) => row.client_id))])
+        .select('client_contract_id', 'contract_id', 'client_id', 'start_date', 'end_date', 'is_active');
+      assignmentRows = [...new Map([...assignmentRows, ...peers].map((row) => [row.client_contract_id, row])).values()];
+    }
+  }
   const assignments = assignmentRows.map((row) => ({
     clientContractId: row.client_contract_id,
     contractId: row.contract_id,
@@ -839,6 +927,8 @@ async function loadRecurringDiscountRows(
   for (const row of lineRows) {
     rows.push({
       discountId: row.discount_id,
+      hasExplicitScope: row.scope != null,
+      legacyInvoiceWide: row.scope == null,
       effectivePeriod: { start: valuationDateOnly(row.start_date), end: row.end_date ? valuationDateOnly(row.end_date) : '9999-12-31' },
       serviceId: row.scope === 'service' ? row.scope_service_id ?? null : null,
       priority: row.priority == null ? null : Number(row.priority),
@@ -852,6 +942,8 @@ async function loadRecurringDiscountRows(
   for (const row of attachedRows) {
     rows.push({
       discountId: row.source_identity ?? row.discount_id,
+      hasExplicitScope: row.scope != null,
+      legacyInvoiceWide: false,
       effectivePeriod: { start: valuationDateOnly(row.start_date), end: row.end_date ? valuationDateOnly(row.end_date) : '9999-12-31' },
       serviceId: row.scope === 'service' ? row.scope_service_id ?? null : null,
       priority: row.priority == null ? null : Number(row.priority),
@@ -868,7 +960,7 @@ async function loadRecurringDiscountRows(
 /**
  * Assignment-keyed rollup of {@link getContractMonthlyFixedValuesByContract}
  * used by reports that present one row per client contract assignment. Each
- * row is net of that assignment's own recurring discounts.
+ * row includes its allocated share of legacy invoice-wide recurring discounts.
  */
 export async function getContractMonthlyValuesByAssignment(
   conn: Knex | Knex.Transaction,
@@ -902,7 +994,7 @@ export async function getContractMonthlyValuesByAssignment(
       assignment.client_contract_id,
       {
         clientContractId: assignment.client_contract_id,
-        // This assignment's own discounts, not every assignment's.
+        // Includes this assignment's share of legacy invoice-wide discounts.
         monthlyValueCents: valuations.monthlyValueCentsByAssignment.get(assignment.client_contract_id)
           ?? contractValue?.monthlyValueCents
           ?? 0,

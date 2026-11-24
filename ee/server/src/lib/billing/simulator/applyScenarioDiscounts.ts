@@ -52,6 +52,14 @@ export function applyScenarioDiscounts(
   for (const discount of discounts) {
     const id = discount.source_identity ?? discount.discount_id;
     if (policies.has(id)) continue;
+    const effectivePeriod = {
+      start: discount.start_date.slice(0, 10),
+      end: discount.end_date?.slice(0, 10) ?? '9999-12-31',
+    };
+    // Legacy definitions retain invoice-wide coverage after admission by the
+    // invoice window; explicit scopes additionally restrict charge periods.
+    if (effectivePeriod.start >= calculation.invoiceWindow.endExclusive
+      || effectivePeriod.end <= calculation.invoiceWindow.start) continue;
     const eligibleLine = discount.contract_line_keys.find((key) =>
       [...charges.values()].some((charge) => charge.net_amount > 0 && charge.contract_line_ids?.includes(key)));
     if (discount.contract_line_keys.length && !eligibleLine) continue;
@@ -59,13 +67,11 @@ export function applyScenarioDiscounts(
       discount_id: id, discount_name: discount.discount_name,
       discount_type: discount.discount_type, value: discount.value,
       scope: resolveRecurringDiscountScope(discount.scope),
-      contract_line_id: eligibleLine ?? null, client_contract_id: assignmentId,
+      contract_line_id: eligibleLine ?? null,
+      client_contract_id: discount.scope == null && discount.contract_line_keys.length ? null : assignmentId,
       applies_to_service_id: discount.scope === 'service' ? discount.scope_service_id : null,
       priority: discount.priority,
-      effective_period: {
-        start: discount.start_date.slice(0, 10),
-        end: discount.end_date?.slice(0, 10) ?? '9999-12-31',
-      },
+      effective_period: discount.scope == null ? null : effectivePeriod,
     });
   }
   const evaluated = evaluateContractInvoiceAdjustments({

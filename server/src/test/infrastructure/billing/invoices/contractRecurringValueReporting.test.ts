@@ -1042,4 +1042,38 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     expect(totals.get(contractId)!.linePeriodCentsByLine.get(contractLineId)).toBe(10000);
   });
 
+  it('preserves the sold service on cadence prepaid fees for discount scope', async () => {
+    const line = await createBundleFixedLine(20000);
+    const { clientContractId, contractId } = await assignContractLineToClient(context, line, { startDate: '2023-01-01' });
+    const serviceId = await createTestService(context, {
+      service_name: 'Recurring prepaid support', billing_method: 'fixed', default_rate: 10000, unit_of_measure: 'block',
+    });
+    await context.db('contract_line_prepaid_blocks').insert({
+      tenant: context.tenantId, contract_line_id: line, sold_as_service_id: serviceId,
+      block_minutes: 600, block_price: 10000, issue_mode: 'cadence', trigger_on_exhaustion: false,
+    });
+    await addContractDiscount({ clientContractId, scope: 'service', serviceId, discountType: 'percentage', value: 0.1 });
+    expect(await monthlyValueOf(clientContractId)).toBe(29000);
+    const values = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [contractId], '2023-01-15');
+    expect(values.get(contractId)?.linePeriodCentsByLine.get(line)).toBe(30000);
+  });
+
+  it.each(['percentage', 'fixed'] as const)('allocates a legacy %s across sibling contracts even when reading one', async (discountType) => {
+    const firstLine = await createBundleFixedLine(10000);
+    const secondLine = await createBundleFixedLine(10000);
+    const first = await assignContractLineToClient(context, firstLine, { startDate: '2023-01-01' });
+    const second = await assignContractLineToClient(context, secondLine, { startDate: '2023-01-01' });
+    await addContractDiscount({ clientContractId: first.clientContractId, contractLineId: firstLine,
+      scope: null, discountType, value: discountType === 'percentage' ? 0.1 : 30 });
+    const expected = discountType === 'percentage' ? 9000 : 8500;
+    expect(await monthlyValueOf(first.clientContractId)).toBe(expected);
+    expect(await monthlyValueOf(second.clientContractId)).toBe(expected);
+    const values = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [second.contractId], '2023-01-15');
+    expect([...values.keys()]).toEqual([second.contractId]);
+    expect(values.get(second.contractId)?.monthlyValueCents).toBe(expected);
+    const combined = await getContractMonthlyValuesByAssignment(context.db, context.tenantId,
+      [first.clientContractId, second.clientContractId], '2023-01-15');
+    expect([...combined.values()].reduce((sum, row) => sum + row.monthlyValueCents, 0)).toBe(2 * expected);
+  });
+
 });
