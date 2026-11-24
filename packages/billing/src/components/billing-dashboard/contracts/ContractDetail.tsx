@@ -965,19 +965,19 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         setIsSaving(false);
         return;
       }
-      // Build contract update payload. With every line on the client's schedule
-      // the header frequency IS the client's cycle — the card above says so —
-      // so a save records that rather than leaving a stored value the engine
-      // never reads and no screen can correct. Same rule the wizard applies.
+      // Build contract update payload. The header frequency is sent only when
+      // the user edited it: with every line on the client's schedule the select
+      // is hidden (the card above states the cycle instead), so saving a name
+      // or a description must not quietly rewrite a stored frequency nobody
+      // touched.
       const contractUpdatePayload: any = {
         contract_name: editContractName,
         contract_description: editDescription || undefined,
-        billing_frequency:
-          headerFrequencyFollowsClient && contractClientBillingCycle
-            ? contractClientBillingCycle
-            : editBillingFrequency,
         tenant
       };
+      if (!headerFrequencyFollowsClient && editBillingFrequency !== formBaseline?.billingFrequency) {
+        contractUpdatePayload.billing_frequency = editBillingFrequency;
+      }
 
       // Only include status if the contract is not expired
       // Expired contracts cannot have their status changed manually

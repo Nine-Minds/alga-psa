@@ -253,9 +253,10 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(detail).toContain('headerFrequencyFollowsClient ? (\n                          <ClientCadenceFrequencyNotice');
     expect(detail).toContain('pointerTarget="contract-lines-tab"');
     expect(detail).toContain('billedClientBillingCycle={headerFrequencyFollowsClient ? contractClientBillingCycle : null}');
-    // Saving the card records the cycle the card states, as the wizard does.
+    // Saving the card never rewrites a frequency the user did not edit: with
+    // the select hidden, a name or description save leaves the stored value.
     expect(detail).toContain(
-      'headerFrequencyFollowsClient && contractClientBillingCycle\n            ? contractClientBillingCycle\n            : editBillingFrequency,',
+      'if (!headerFrequencyFollowsClient && editBillingFrequency !== formBaseline?.billingFrequency) {',
     );
     const header = read('../src/components/billing-dashboard/contracts/ContractHeader.tsx');
     // A client cycle is read from the cycle namespace, which carries the

@@ -157,6 +157,29 @@ describe('updateContractLineInTransaction: client-cadence billing frequency', ()
     expect(written).not.toHaveProperty('billing_frequency');
   });
 
+  // The notice on the client-cadence line tells the reader to switch the line
+  // to the contract's own schedule and choose the frequency there, so that
+  // switch plus a frequency has to be writable in one save.
+  it("switching a line to the contract's own schedule stores the frequency chosen with it", async () => {
+    // Stored is the legacy quarterly-on-monthly mismatch; the reader switches
+    // the line to the contract's schedule and picks annually there.
+    await update({ cadence_owner: 'contract', billing_frequency: 'annually' });
+
+    const written = contractLineUpdate.mock.calls[0][2];
+    expect(written.cadence_owner).toBe('contract');
+    expect(written.billing_frequency).toBe('annually');
+  });
+
+  it("switching a divergent line onto the client's schedule stores the cycle it bills on", async () => {
+    storedLine = { ...STORED_LINE, cadence_owner: 'contract' };
+
+    await update({ cadence_owner: 'client', billing_frequency: 'monthly' });
+
+    const written = contractLineUpdate.mock.calls[0][2];
+    expect(written.cadence_owner).toBe('client');
+    expect(written.billing_frequency).toBe('monthly');
+  });
+
   it('with no owning client there is no rule to apply', async () => {
     clientBillingCycle = null;
 

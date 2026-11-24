@@ -133,7 +133,12 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     let latest: any[] = [];
     render(<Harness view={view} onEdits={(e) => (latest = e)} />);
     expect(screen.getByText("Lines follow the client's billing schedule (bi-weekly).")).toBeTruthy();
-    expect(divergentTemplateLineBlocker(view, latest)).toContain('Managed Support');
+    // The blocker now returns the line and its intent, so the wizard can render
+    // the sentence in the reader's language instead of printing shared English.
+    expect(divergentTemplateLineBlocker(view, latest)).toMatchObject({
+      lineName: 'Managed Support',
+      intent: { status: 'choice-required', clientCycle: 'bi-weekly' },
+    });
     fireEvent.click(screen.getByText(/every bi-weekly \(client schedule\)/));
     expect(divergentTemplateLineBlocker(view, latest)).toBeNull();
   });
@@ -143,7 +148,9 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     const { container } = render(<Harness view={view} />);
     expect(container.querySelector('#tpl-line-frequency-unsupported-l1')).not.toBeNull();
     expect(screen.getByText(/supports monthly, quarterly, semi-annually, and annual/)).toBeTruthy();
-    expect(divergentTemplateLineBlocker(view, [])).toContain('weekly');
+    expect(divergentTemplateLineBlocker(view, [])).toMatchObject({
+      intent: { status: 'unsupported', authoredFrequency: 'weekly' },
+    });
   });
 
   it('keeps the frequency select for a line that bills on the contract schedule', () => {
