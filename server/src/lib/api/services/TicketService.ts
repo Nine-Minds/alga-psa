@@ -2523,10 +2523,11 @@ export class TicketService extends BaseService<ITicket> {
         ticket.assigned_to = null;
       }
 
-      if (teamWasSupplied) {
+      const restoreTeamPrincipal = isChangingAssignment && !ticket.assigned_to && currentTicket.assigned_team_id;
+      if (teamWasSupplied || restoreTeamPrincipal) {
         await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
           currentTeamId: currentTicket.assigned_team_id ?? null,
-          nextTeamId,
+          nextTeamId: teamWasSupplied ? nextTeamId : currentTicket.assigned_team_id,
         }).catch((error) => { throw this.mapTeamAssignmentError(error); });
         Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
         cleanedData.assigned_team_id = ticket.assigned_team_id;

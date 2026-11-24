@@ -78,6 +78,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
+    tenantJoin: (query: any) => query,
   }),
   withTransaction: async (...args: any[]) => {
     try {
@@ -101,6 +102,11 @@ vi.mock('@alga-psa/db', () => ({
   },
   // After-commit publication dispatch re-reads the comment on a fresh connection.
   getConnection: async () => lastTrx,
+}));
+
+// The resource helper imports the facade directly rather than the db barrel.
+vi.mock('../../../db/src/lib/tenantDb', () => ({
+  tenantDb: (conn: any) => ({ table: (table: string) => conn(table) }),
 }));
 
 let lastTrx: any;
@@ -315,8 +321,11 @@ function buildTrx(params: {
   childTickets?: Array<Record<string, unknown>>;
   boards?: Array<{ board_id: string; is_inactive: boolean }>;
   tenantSettings?: Record<string, unknown>;
+  resources?: Array<Record<string, unknown>>;
+  teamLead?: string | null;
 }) {
   const currentTicket = { ...makeTicket(), ...(params.currentTicket ?? {}) };
+  const resources = params.resources ?? [];
   const boards = params.boards ?? [{ board_id: 'board-1', is_inactive: false }, { board_id: 'board-2', is_inactive: false }];
   let childTickets = (params.childTickets ?? []).map((child) => ({ ...child }));
   const bundleSettings = params.bundleSettings;
@@ -332,10 +341,11 @@ function buildTrx(params: {
     where(whereArgs: Record<string, unknown>) {
       if ('ticket_id' in whereArgs) {
         return {
-          first: vi.fn(async () => currentTicket),
+          first: vi.fn(async () => ({ ...currentTicket })),
           update: vi.fn((data: Record<string, unknown>) => {
             ticketUpdates.push(data);
-            return makeUpdateResult(1, [{ ...currentTicket, ...data, updated_at: '2026-05-07T12:00:00.000Z' }]);
+            Object.assign(currentTicket, data, { updated_at: '2026-05-07T12:00:00.000Z' });
+            return makeUpdateResult(1, [{ ...currentTicket }]);
           }),
         };
       }
@@ -433,12 +443,45 @@ function buildTrx(params: {
       return bundleSettingsTable;
     }
 
+    if (table === 'teams') {
+      return { where: () => ({ first: async () => ({ manager_id: params.teamLead === undefined ? 'lead-1' : params.teamLead }) }) };
+    }
+
+    if (table === 'team_members') {
+      const query: any = {
+        where: () => query,
+        andWhere: () => query,
+        select: async () => [{ user_id: 'lead-1' }, { user_id: 'member-1' }],
+      };
+      return query;
+    }
+
     if (table === 'ticket_resources') {
       return {
-        where: vi.fn(() => ({
-          delete: vi.fn(async () => 0),
-          select: vi.fn(async () => []),
-        })),
+        where: (where: Record<string, unknown>) => {
+          let matches = (row: Record<string, unknown>) => Object.entries(where).every(([key, value]) => row[key] === value);
+          const query: any = {
+            whereIn: (key: string, values: unknown[]) => {
+              const previous = matches;
+              matches = row => previous(row) && values.includes(row[key]);
+              return query;
+            },
+            delete: async () => {
+              const remaining = resources.filter(row => !matches(row));
+              resources.splice(0, resources.length, ...remaining);
+            },
+            select: async () => resources.filter(matches).map(row => ({ ...row })),
+          };
+          return query;
+        },
+        insert: async (input: Record<string, unknown> | Array<Record<string, unknown>>) => {
+          for (const row of Array.isArray(input) ? input : [input]) {
+            if (!row.assigned_to) throw new Error('ticket_resources.assigned_to is NOT NULL');
+            expect(row.assigned_to).toBe(currentTicket.assigned_to);
+            expect(row.additional_user_id).not.toBe(row.assigned_to);
+            resources.push(row);
+          }
+        },
       };
     }
 
@@ -540,6 +583,59 @@ describe('updateTicketWithCache live updates', () => {
       'alga-psa:ticket-updates:tenant-1:ticket-1',
       expect.stringContaining('"updatedFields":["status_id"]')
     );
+  });
+
+  it.each([false, true])('resolves a cleared principal with existing resources (explicit team: %s)', async (explicitTeam) => {
+    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1', role: 'team_member' }];
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }),
+      resources,
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', {
+      assigned_to: null,
+      ...(explicitTeam ? { assigned_team_id: 'team-2' } : {}),
+    })).toBe('success');
+    expect(resources).toEqual([expect.objectContaining({ assigned_to: 'lead-1', additional_user_id: 'member-1' })]);
+    const assignments = publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0].payload).toMatchObject({ newAssigneeId: 'lead-1', assignedTeamId: explicitTeam ? 'team-2' : 'team-1' });
+  });
+
+  it('announces a team change once while preserving the principal and old resources', async () => {
+    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'explicit-user', additional_user_id: 'old-member', role: 'support' }];
+    const trx = buildTrx({ currentTicket: makeTicket({ assigned_to: 'explicit-user', assigned_team_id: 'team-1' }), resources });
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-2' })).toBe('success');
+    expect(resources.map(row => row.additional_user_id).sort()).toEqual(['lead-1', 'member-1', 'old-member']);
+    expect(resources.every(row => row.assigned_to === 'explicit-user')).toBe(true);
+    const assignments = () => publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments()).toHaveLength(1);
+    expect(assignments()[0].payload).toMatchObject({ newAssigneeId: 'explicit-user', assignedTeamId: 'team-2' });
+    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-2' })).toBe('success');
+    expect(assignments()).toHaveLength(1);
+    expect(resources).toHaveLength(3);
+  });
+
+  it('allows explicitly clearing both team and principal', async () => {
+    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1' }];
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }), resources,
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: null, assigned_team_id: null })).toBe('success');
+    expect(resources).toEqual([]);
+    expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
+  });
+
+  it('refuses clearing the principal of a leadless team without announcing the write', async () => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }), teamLead: null,
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: null })).toMatchObject({ messageKey: 'features/tickets:errors.action.teamLeadNotFound' });
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 
   it('refuses a team-only assignment on an unassigned sync child before writes or events', async () => {

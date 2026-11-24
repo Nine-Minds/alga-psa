@@ -1791,10 +1791,11 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       updatedTicket.assigned_to = null;
     }
 
-    if (teamWasSupplied) {
+    const restoreTeamPrincipal = isChangingAssignment && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
+    if (teamWasSupplied || restoreTeamPrincipal) {
       await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
         currentTeamId: currentTicket.assigned_team_id ?? null,
-        nextTeamId,
+        nextTeamId: teamWasSupplied ? nextTeamId : currentTicket.assigned_team_id,
       });
       Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
@@ -2056,17 +2057,21 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           category_id: updatedTicket.category_id,
           had_assignment: !!updatedTicket.assigned_to,
         }, user.user_id);
-      } else if (updateData.assigned_to && updateData.assigned_to !== currentTicket.assigned_to) {
+      } else if (updatedTicket.assigned_to && (
+        updatedTicket.assigned_to !== currentTicket.assigned_to ||
+        (updatedTicket.assigned_team_id && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id)
+      )) {
         // Ticket was assigned - userId should be the user being assigned, not the one making the update
         await publishWorkflowEvent({
           eventType: 'TICKET_ASSIGNED',
           payload: buildTicketAssignedPayload({
             ticketId: id,
-            userId: updateData.assigned_to, // Legacy: assigned user
+            userId: updatedTicket.assigned_to, // Legacy: assigned user
             assignedByUserId: user.user_id,
+            assignedTeamId: updatedTicket.assigned_team_id ?? undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
-            newAssigneeId: updateData.assigned_to,
+            newAssigneeId: updatedTicket.assigned_to,
             newAssigneeType: 'user',
             assignedAt: occurredAt,
             changes: structuredChanges,

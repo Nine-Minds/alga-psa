@@ -1,5 +1,6 @@
 'use server';
 
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -3233,75 +3234,25 @@ export async function updateTicketInTransaction(
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
 
-    let updatedTicket;
-    
-    // If we're changing the assigned_to field, we need to handle the ticket_resources table
-    if (isChangingAssignment) {
-      // Use the existing transaction instead of creating a nested one
-        // Step 1: Delete any ticket_resources where the new assigned_to is an additional_user_id
-        // to avoid constraint violations after the update
-        await tenantScopedTable(trx, 'ticket_resources', tenant)
-          .where({
-            ticket_id: id,
-            additional_user_id: updateData.assigned_to
-          })
-          .delete();
-        
-        // Step 2: Get existing resources with the old assigned_to value
-        const existingResources = await tenantScopedTable(trx, 'ticket_resources', tenant)
-          .where({
-            ticket_id: id,
-            assigned_to: currentTicket.assigned_to
-          })
-          .select('*');
-          
-        // Step 3: Store resources for recreation, excluding those that would violate constraints
-        const resourcesToRecreate: any[] = [];
-        for (const resource of existingResources) {
-          // Skip resources where additional_user_id would equal the new assigned_to
-          if (resource.additional_user_id !== updateData.assigned_to) {
-            // Clone the resource but exclude the primary key fields
-            const { assignment_id, ...resourceData } = resource;
-            resourcesToRecreate.push(resourceData);
-          }
-        }
-        
-        // Step 4: Delete the existing resources with the old assigned_to
-        if (existingResources.length > 0) {
-          await tenantScopedTable(trx, 'ticket_resources', tenant)
-            .where({
-              ticket_id: id,
-              assigned_to: currentTicket.assigned_to
-            })
-            .delete();
-        }
-        
-        // Step 5: Update the ticket with the new assigned_to
-        // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-        const [updated] = await tenantScopedTable(trx, 'tickets', tenant)
-          .where({ ticket_id: id })
-          .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
-          .returning('*');
-          
-        // Step 6: Re-create the resources with the new assigned_to
-        for (const resourceData of resourcesToRecreate) {
-          await tenantScopedTable(trx, 'ticket_resources', tenant).insert({
-            ...resourceData,
-            assigned_to: updateData.assigned_to
-          });
-        }
-        
-        // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-        await recordTicketAssigneeChange(trx, tenant, id);
+    // Remove resource foreign keys before changing the principal. A null
+    // principal drops the old resources; team enforcement below adds its members
+    // against the resolved lead, never a null resource assignee.
+    const finalizeResourceReassignment = isChangingAssignment
+      ? await prepareTicketResourceReassignment(
+        trx, tenant, id, currentTicket.assigned_to, updateData.assigned_to,
+      )
+      : null;
 
-        updatedTicket = updated;
-    } else {
-      // Regular update without changing assignment
-      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-      [updatedTicket] = await tenantScopedTable(trx, 'tickets', tenant)
-        .where({ ticket_id: id })
-        .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
-        .returning('*');
+    // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
+    const [updatedTicket] = await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ ticket_id: id })
+      .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
+      .returning('*');
+
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment();
+      // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+      await recordTicketAssigneeChange(trx, tenant, id);
     }
 
     if (!updatedTicket) {
@@ -3313,10 +3264,11 @@ export async function updateTicketInTransaction(
       updatedTicket.assigned_to = null;
     }
 
-    if (teamWasSupplied) {
+    const restoreTeamPrincipal = isChangingAssignment && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
+    if (teamWasSupplied || restoreTeamPrincipal) {
       await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
         currentTeamId: currentTicket.assigned_team_id ?? null,
-        nextTeamId,
+        nextTeamId: teamWasSupplied ? nextTeamId : currentTicket.assigned_team_id,
       });
       Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
@@ -3519,9 +3471,12 @@ export async function updateTicketInTransaction(
           `${slaCompletionEvent.eventType} ticket=${id}`
         );
       }
-    } else if (updateData.assigned_to && updateData.assigned_to !== currentTicket.assigned_to) {
+    } else if (updatedTicket.assigned_to && (
+      updatedTicket.assigned_to !== currentTicket.assigned_to ||
+      (updatedTicket.assigned_team_id && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id)
+    )) {
       // Ticket was assigned - userId should be the user being assigned, not the one making the update
-      const newAssigneeId = updateData.assigned_to;
+      const newAssigneeId = updatedTicket.assigned_to;
       registerAfterCommit(trx, () =>
         publishWorkflowEvent({
           eventType: 'TICKET_ASSIGNED',
@@ -3529,6 +3484,7 @@ export async function updateTicketInTransaction(
             ticketId: id,
             userId: newAssigneeId, // Legacy: assigned user
             assignedByUserId: user.user_id,
+            assignedTeamId: updatedTicket.assigned_team_id ?? undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
             newAssigneeId,

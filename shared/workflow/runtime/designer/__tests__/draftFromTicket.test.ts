@@ -89,9 +89,12 @@ describe('buildWorkflowDraftFromTicket', () => {
     expect(createInput(build(blueprint(), { ...NONE, customFields: true }))).toHaveProperty('custom_fields');
   });
 
-  it.each([null, U(9)])('preserves a team primary with resolved principal %s', assignedTo => {
+  it.each([null, U(9)])('preserves the stored principal %s when a team is also assigned', assignedTo => {
     const input = createInput(build(blueprint({ assigned_to: assignedTo, assigned_team_id: U(20) })));
-    expect(input.assignment.primary).toEqual({ type: 'team', id: U(20) });
+    expect(input.assignment.primary).toEqual(assignedTo
+      ? { type: 'user', id: assignedTo }
+      : { type: 'team', id: U(20) });
+    expect(input.assignment.additional_user_ids).toEqual([U(10)]);
   });
 
   it('omits assignment when there is no primary (additional agents need one)', () => {
