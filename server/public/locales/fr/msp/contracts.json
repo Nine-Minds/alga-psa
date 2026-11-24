@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "La relance manuelle n’est possible que pour les cycles de renouvellement échus.",
       "draftDatesNotComputable": "Ce contrat n’a pas de dates de durée exploitables ; un brouillon de renouvellement ne peut donc pas être daté. Définissez d’abord sa date de début.",
       "draftSystemManaged": "Les contrats par défaut gérés par le système servent uniquement à l’attribution et ne peuvent donc pas être renouvelés.",
-      "draftStatusNotEligible": "Un brouillon de renouvellement ne peut être créé que si le renouvellement est ouvert (celui-ci est {{status}}).",
+      "draftStatusNotEligible": "Un brouillon de renouvellement ne peut être créé que si le renouvellement est ouvert.",
       "activation": {
         "startsBeforeSourceStart": "Le contrat de renouvellement commence le {{successorStart}}, à la date de début de la durée qui expire ou avant ({{sourceStart}}). Ajustez la date de début du brouillon de renouvellement pour qu’elle suive la durée renouvelée.",
+        "assignmentActivationRequired": "Utilisez « Définir comme actif » sur l’affectation du brouillon de renouvellement.",
+        "ambiguousSourceAssignment": "Plusieurs affectations sources correspondent à ce renouvellement. Liez le brouillon à un seul élément de renouvellement avant de l’activer.",
         "sourceInvoicedPastBoundary": "Le contrat qui expire a déjà une facture couvrant des services à partir du {{successorStart}} (facture {{invoice}}). Ajustez la date de début du brouillon de renouvellement pour qu’elle commence après la période facturée.",
         "successorAssignmentInactive": "Ce contrat de renouvellement n’a pas encore d’affectation client active. Activez son affectation pour finaliser le renouvellement.",
         "notLinked": "Ce contrat n’est pas le renouvellement de ce contrat. Veuillez actualiser la page et réessayer."

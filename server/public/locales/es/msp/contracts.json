@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "El reintento manual solo está disponible para los ciclos de renovación vencidos.",
       "draftDatesNotComputable": "Este contrato no tiene fechas de plazo utilizables, por lo que no se puede fechar un borrador de renovación. Primero establezca su fecha de inicio.",
       "draftSystemManaged": "Los contratos predeterminados gestionados por el sistema solo sirven para la atribución, por lo que no se pueden renovar.",
-      "draftStatusNotEligible": "Un borrador de renovación solo se puede crear mientras la renovación está abierta (esta está en {{status}}).",
+      "draftStatusNotEligible": "Un borrador de renovación solo se puede crear mientras la renovación está abierta.",
       "activation": {
         "startsBeforeSourceStart": "El contrato de renovación comienza el {{successorStart}}, en la fecha de inicio del plazo que vence o antes ({{sourceStart}}). Ajuste la fecha de inicio del borrador de renovación para que siga al plazo que renueva.",
+        "assignmentActivationRequired": "Utilice «Establecer como activo» en la asignación del borrador de renovación.",
+        "ambiguousSourceAssignment": "Varias asignaciones de origen coinciden con esta renovación. Vincule el borrador a un único elemento de renovación antes de activarlo.",
         "sourceInvoicedPastBoundary": "El contrato que vence ya tiene una factura que cubre servicio a partir del {{successorStart}} (factura {{invoice}}). Ajuste la fecha de inicio del borrador de renovación para que comience después del periodo facturado.",
         "successorAssignmentInactive": "Este contrato de renovación aún no tiene una asignación de cliente activa. Active su asignación para completar la renovación.",
         "notLinked": "Ese contrato no es la renovación de este contrato. Actualice la página e inténtelo de nuevo."

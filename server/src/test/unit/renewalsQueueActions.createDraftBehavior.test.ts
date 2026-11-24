@@ -155,6 +155,18 @@ describe('renewalsQueueActions create draft behavior', () => {
       .mockReturnValueOnce('draft-client-contract-id');
   });
 
+  it.each(['non_renewing', 'completed'])('returns a localized status refusal without exposing %s', async (status) => {
+    const { knex } = buildKnexForDraftCreation({
+      client_contract_id: 'source', client_id: 'client-1', contract_id: 'contract-1',
+      start_date: '2026-01-01', end_date: '2027-01-01', status,
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    const { createRenewalDraftForQueueItem } = await import('@alga-psa/billing/actions/renewalsQueueActions');
+    const result = await createRenewalDraftForQueueItem('source');
+    expect(JSON.stringify(result)).toContain('msp/contracts:errors.renewals.draftStatusNotEligible');
+    expect(JSON.stringify(result)).not.toContain(status);
+  });
+
   it('T043: still creates and links a renewal draft contract after owner-client enforcement', async () => {
     const sourceRow = {
       client_contract_id: 'source-client-contract-id',

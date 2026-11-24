@@ -33,6 +33,7 @@ import {
 import {
   createRenewalDraftForQueueItem,
   listRenewalQueueRows,
+  listLapsedAutoRenewAssignments,
   markRenewalQueueItemNonRenewing,
   markRenewalQueueItemRenewing,
   replaceRenewalDraftForQueueItem,
@@ -105,6 +106,23 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     lookbackDays: 365,
     truncated: false,
   });
+  const [loadingLapsed, setLoadingLapsed] = useState(false);
+  const loadMoreLapsed = async () => {
+    setLoadingLapsed(true);
+    try {
+      const result = await listLapsedAutoRenewAssignments(lapsedAutoRenewRows.length);
+      if (isActionPermissionError(result)) {
+        handleError(result.permissionError);
+        return;
+      }
+      setLapsedAutoRenewRows((rows) => [...rows, ...result.rows]);
+      setLapsedAutoRenewBounds((bounds) => ({ ...bounds, truncated: result.truncated }));
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setLoadingLapsed(false);
+    }
+  };
   const [renewalDraftToReplace, setRenewalDraftToReplace] = useState<{
     clientContractId: string;
     contractName: string;
@@ -1247,6 +1265,11 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                     onRowClick={(record) => navigateToContract(record.contract_id, record.client_contract_id)}
                     rowClassName={() => 'cursor-pointer'}
                   />
+                  {lapsedAutoRenewBounds.truncated && (
+                    <Button id="load-more-lapsed-renewals" disabled={loadingLapsed} onClick={loadMoreLapsed}>
+                      {t('common:actions.next')}
+                    </Button>
+                  )}
                 </section>
               )}
             </TabsContent>

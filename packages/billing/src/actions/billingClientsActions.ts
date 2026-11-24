@@ -1,5 +1,6 @@
 'use server';
 
+import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
 import { projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -42,6 +43,10 @@ import {
 export type BillingClientsActionError = ActionMessageError | ActionPermissionError;
 
 function billingClientsActionErrorFrom(error: unknown): BillingClientsActionError | null {
+  if (error instanceof RenewalAssignmentActivationRequiredError) {
+    return actionError(error.message, 'msp/contracts:errors.renewals.activation.assignmentActivationRequired');
+  }
+
   // "Set to Active" on a renewal draft completes the renewal; a refusal there is the
   // operator's to act on (adjust the draft's dates), so it is shown where they clicked.
   const activationRefusal = describeRenewalActivationRefusal(error);
@@ -446,7 +451,18 @@ export const updateClientContractForBilling = withAuth(async (
 
   const updated = await withTransaction(knex, async (trx: Knex.Transaction) => {
     await assertClientContractAssignmentIsAuthorable(trx, tenant, clientContractId);
-    const updatedAssignment = await updateClientContractAssignment(trx, tenant, clientContractId, updateData);
+    await assertClientContractAssignmentInClientScope(trx, tenant, user, clientContractId);
+    const { is_active, ...fields } = updateData;
+    let updatedAssignment = await updateClientContractAssignment(trx, tenant, clientContractId, {
+      ...fields, ...(is_active === false ? { is_active: false } : {}),
+    });
+    if (is_active === true) {
+      updatedAssignment = await activateClientContractAssignment(trx, tenant, clientContractId);
+      await completeRenewalActivation(trx, tenant, {
+        activatedContractId: updatedAssignment.contract_id,
+        actorUserId: typeof user.user_id === 'string' ? user.user_id : null,
+      });
+    }
     // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
     await syncRecurringServicePeriodsForContract(trx, {
       tenant,

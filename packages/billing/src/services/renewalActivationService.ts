@@ -1,5 +1,9 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { truncateRenewalServicePeriodRemainders } from './renewalServicePeriodRemainder';
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { registerAfterCommit, tenantDb } from '@alga-psa/db';
+import { publishNonCatalogWorkflowEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildContractUpdatedPayload } from '@alga-psa/workflow-streams';
 import type { RenewalWorkItemStatus } from '@alga-psa/types';
 import { reownBlocksForRenewalActivation } from './prepaidBlockRenewalService';
 import { syncRecurringServicePeriodsForContract } from '../actions/recurringServicePeriodSync';
@@ -70,6 +74,7 @@ export async function completeRenewalActivation(
   tenant: string,
   params: { activatedContractId: string; actorUserId: string | null; note?: string | null },
 ): Promise<RenewalActivationCompletion> {
+  await lockTenantBilling(trx, tenant);
   const db = tenantDb(trx, tenant);
 
   const activated = await db.table('contracts')
@@ -79,7 +84,7 @@ export async function completeRenewalActivation(
     activated && typeof activated.renewal_of_contract_id === 'string' && activated.renewal_of_contract_id.length > 0
       ? activated.renewal_of_contract_id
       : null;
-  if (!sourceContractId) {
+  if (!sourceContractId || activated.status !== 'active') {
     return { completed: false, reason: 'not_a_renewal' };
   }
 
@@ -99,17 +104,27 @@ export async function completeRenewalActivation(
     };
   }
 
-  // The source's current term, for the client this successor belongs to: one contract can be
-  // assigned to several clients, and only the renewing client's term may be truncated and
-  // completed. Latest start when that client holds more than one live assignment of it.
-  const sourceAssignment = await db.table('client_contracts')
+  // The draft link identifies the work item even when several assignments remain active.
+  // Legacy unlinked renewals are safe only when exactly one source assignment exists.
+  const sourceAssignments = await db.table('client_contracts')
     .where({
       contract_id: sourceContractId,
       client_id: successorAssignment.client_id,
       is_active: true,
     })
-    .orderBy('start_date', 'desc')
-    .first('client_contract_id', 'status', 'start_date', 'end_date', 'contract_id');
+    .forUpdate()
+    .select('client_contract_id', 'status', 'start_date', 'end_date', 'contract_id', 'created_draft_contract_id');
+  const linkedSources = sourceAssignments.filter((row) => row.created_draft_contract_id === params.activatedContractId);
+  const candidates = linkedSources.length ? linkedSources : sourceAssignments;
+  if (candidates.length > 1) {
+    throw new RenewalActivationError(
+      'ambiguous_source_assignment',
+      'More than one source assignment matches this renewal. Link the draft to one renewal work item before activating it.',
+      'msp/contracts:errors.renewals.activation.ambiguousSourceAssignment',
+      {},
+    );
+  }
+  const sourceAssignment = candidates[0];
   if (!sourceAssignment) {
     return { completed: false, reason: 'no_source_work_item', source_contract_id: sourceContractId };
   }
@@ -167,7 +182,40 @@ export async function completeRenewalActivation(
       .where({ client_contract_id: sourceAssignment.client_contract_id })
       .update({ end_date: newEnd, updated_at: new Date().toISOString() });
     truncatedTo = newEnd;
+    const occurredAt = new Date().toISOString();
+    const changes = { end_date: { previous: sourceEnd, new: newEnd } };
+    const ctx = {
+      tenantId: tenant, occurredAt,
+      actor: params.actorUserId
+        ? { actorType: 'USER' as const, actorUserId: params.actorUserId }
+        : { actorType: 'SYSTEM' as const },
+    };
+    registerAfterCommit(trx, async () => {
+      await publishWorkflowEvent({
+        eventType: 'CONTRACT_UPDATED',
+        payload: buildContractUpdatedPayload({
+          contractId: sourceContractId, clientId: successorAssignment.client_id,
+          updatedAt: occurredAt, updatedFields: ['end_date'], changes,
+        }),
+        ctx,
+        idempotencyKey: `renewal_activation_source:${sourceAssignment.client_contract_id}:${params.activatedContractId}`,
+      });
+    }, 'renewal activation source contract updated');
+    registerAfterCommit(trx, async () => {
+      await publishNonCatalogWorkflowEvent({
+        eventType: 'CLIENT_CONTRACT_UPDATED',
+        payload: {
+          clientContractId: sourceAssignment.client_contract_id,
+          contractId: sourceContractId, clientId: successorAssignment.client_id,
+          ...(params.actorUserId ? { userId: params.actorUserId } : {}),
+          changes, timestamp: occurredAt,
+        },
+        ctx,
+        idempotencyKey: `renewal_activation_assignment:${sourceAssignment.client_contract_id}:${params.activatedContractId}`,
+      });
+    }, 'renewal activation source assignment updated');
 
+    await truncateRenewalServicePeriodRemainders(trx, tenant, sourceContractId, successorStart);
     await syncRecurringServicePeriodsForContract(trx, {
       tenant,
       contractId: sourceContractId,
@@ -234,7 +282,7 @@ async function findInvoicedPeriodPastBoundary(
   const period = await db.table('recurring_service_periods')
     .whereIn('obligation_id', lineIds)
     .whereNotNull('invoice_id')
-    .andWhere('service_period_end', '>', params.boundary)
+    .andWhereRaw('COALESCE(activity_window_end, service_period_end) > ?', [params.boundary])
     .first('invoice_id');
   if (!period?.invoice_id) return null;
 

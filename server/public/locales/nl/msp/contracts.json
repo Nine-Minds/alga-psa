@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "Handmatig opnieuw proberen is alleen mogelijk voor vervallen verlengingscycli.",
       "draftDatesNotComputable": "Dit contract heeft geen bruikbare looptijddatums, dus een verlengingsconcept kan niet worden gedateerd. Stel eerst de startdatum in.",
       "draftSystemManaged": "Door het systeem beheerde standaardcontracten dienen alleen voor toewijzing en kunnen daarom niet worden verlengd.",
-      "draftStatusNotEligible": "Een verlengingsconcept kan alleen worden gemaakt zolang de verlenging openstaat (deze is {{status}}).",
+      "draftStatusNotEligible": "Een verlengingsconcept kan alleen worden gemaakt zolang de verlenging openstaat.",
       "activation": {
         "startsBeforeSourceStart": "Het verlengingscontract begint op {{successorStart}}, op of voor de start van de aflopende looptijd ({{sourceStart}}). Pas de startdatum van het verlengingsconcept aan zodat deze na de verlengde looptijd valt.",
+        "assignmentActivationRequired": "Gebruik ‘Actief maken’ voor de toewijzing van het verlengingsconcept.",
+        "ambiguousSourceAssignment": "Meerdere oorspronkelijke toewijzingen komen overeen met deze verlenging. Koppel het concept aan één verlengingsitem voordat u het activeert.",
         "sourceInvoicedPastBoundary": "Voor het aflopende contract bestaat al een factuur die dienstverlening vanaf {{successorStart}} dekt (factuur {{invoice}}). Pas de startdatum van het verlengingsconcept aan zodat deze na de gefactureerde periode begint.",
         "successorAssignmentInactive": "Dit verlengingscontract heeft nog geen actieve klanttoewijzing. Zet de toewijzing op actief om de verlenging te voltooien.",
         "notLinked": "Dat contract is niet de verlenging van dit contract. Vernieuw de pagina en probeer het opnieuw."

@@ -1,3 +1,4 @@
+import { assignmentEndExclusive } from '@alga-psa/shared/billingClients/assignmentEndBoundary';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { getConnection, tenantDb, withTransaction } from '@alga-psa/db';
@@ -488,7 +489,9 @@ async function syncContractCadenceStream(
     return emptyObligationSyncResult(true);
   }
 
-  const assignmentEnd = normalizeDateOnlyValue(params.obligation.assignment_end_date);
+  const assignmentEnd = normalizeDateOnlyValue(
+    assignmentEndExclusive(normalizeDateOnlyValue(params.obligation.assignment_end_date)),
+  );
   // The authored line window narrows the assignment window. The cadence anchor
   // stays at the assignment start so period boundaries do not shift; clipping
   // trims coverage to the line bounds instead.
@@ -818,7 +821,7 @@ async function loadEligibleContractCadenceObligationsForReplenishment(
     )
     .whereNotNull('cc.start_date')
     .andWhere('cc.start_date', '<=', asOfDate)
-    .andWhere((builder) => builder.whereNull('cc.end_date').orWhere('cc.end_date', '>', asOfDate))
+    .andWhere((builder) => builder.whereNull('cc.end_date').orWhere('cc.end_date', '>=', asOfDate))
     .select(
       'cl.contract_line_id',
       'cl.contract_line_type',

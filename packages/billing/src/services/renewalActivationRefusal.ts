@@ -8,7 +8,8 @@
 
 export type RenewalActivationRefusalCode =
   | 'successor_starts_before_source_start'
-  | 'source_invoiced_past_boundary';
+  | 'source_invoiced_past_boundary'
+  | 'ambiguous_source_assignment';
 
 /**
  * A refusal the operator has to act on (adjust the draft's dates), not a bug: it carries a

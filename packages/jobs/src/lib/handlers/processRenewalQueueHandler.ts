@@ -1,3 +1,5 @@
+import { lockTenantBilling } from '@shared/billingClients/billingMutationLock';
+import { materializeRenewalServicePeriodRemainders } from '@alga-psa/billing/services/renewalServicePeriodRemainder';
 import { randomUUID } from 'node:crypto';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -108,7 +110,7 @@ export type AutoRenewalExtensionOutcome =
  *
  * NO LOOKBACK: an assignment whose `end_date` already passed is never extended here — it is
  * on the read-only lapsed list and reviving it is the operator's decision, per client.
- * Idempotent by structure: after an extension the row's end date is months outside the window.
+ * A rolled term must have begun before it can roll again, including short day-based terms.
  */
 export async function runAutoRenewalExtensionPass(
   knex: Knex,
@@ -178,6 +180,10 @@ export async function runAutoRenewalExtensionPass(
     // 12, then 24, then 48.
     const currentTermStartDate =
       normalizeOptionalDateOnly(normalized.current_term_start_date) ?? startDate;
+    if (currentTermStartDate > businessDate) {
+      outcomes.push({ clientContractId, action: 'skipped', reason: 'next_term_not_started' });
+      continue;
+    }
     const term = computeRenewalTermEndDate({
       currentStartDate: currentTermStartDate,
       currentEndDate: endDate,
@@ -196,6 +202,7 @@ export async function runAutoRenewalExtensionPass(
 
     try {
       const renewalIssuances = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        await lockTenantBilling(trx, tenantId);
         const locked = await tenantScopedTable(trx, 'client_contracts', tenantId)
           .where({ client_contract_id: clientContractId })
           .forUpdate()
@@ -243,6 +250,11 @@ export async function runAutoRenewalExtensionPass(
           contractId: (row as any).contract_id,
           endDate: term.endDate,
           newCycleStart: term.startDate,
+        });
+
+        await materializeRenewalServicePeriodRemainders(trx, {
+          tenant: tenantId, contractId: (row as any).contract_id,
+          termStart: term.startDate, newEnd: term.endDate,
         });
 
         // The new term has to have service periods to bill.
@@ -632,8 +644,11 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
   // retried on the next run; it never blocks the queue processing.
   const prepaidBlockBusinessDate = extensionBusinessDate;
   for (const row of candidateRows) {
+    if ((row as any).status === 'completed') continue;
     const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
-    const cycleStart = normalizeOptionalDateOnly(normalized.renewal_cycle_start);
+    const cycleStart = normalizeOptionalDateOnly(
+      normalized.end_date ? normalized.current_term_start_date : normalized.renewal_cycle_start,
+    );
     const assignmentStart = toPrepaidBlockDateOnly((row as any).start_date);
     if (!cycleStart || !assignmentStart || cycleStart <= assignmentStart || cycleStart > prepaidBlockBusinessDate) {
       continue;

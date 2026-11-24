@@ -4,13 +4,15 @@ import knexLib from 'knex';
 import type { Knex } from 'knex';
 import { computeRenewalTermEndDate } from '@alga-psa/shared/billingClients/clientContracts';
 import { BillingEngine } from '../src/lib/billing/billingEngine';
+import { runAutoRenewalExtensionPass } from '../../jobs/src/lib/handlers/processRenewalQueueHandler';
+import { createRenewalDraftForQueueItem } from '../src/actions/renewalsQueueActions';
+import { activateClientContractForBilling } from '../src/actions/billingClientsActions';
 import { syncRecurringServicePeriodsForContract } from '../src/actions/recurringServicePeriodSync';
 
 // Guarded DB test for the money claim behind auto-renew: once the term has been extended by the
 // renewal queue job, the billing engine bills the period AFTER the old end date, which it refuses
-// to do while the assignment still ends there. The extension itself is covered by
-// packages/jobs/tests/autoRenewalExtension.db.test.ts; this suite applies the same shared
-// end-date rule (computeRenewalTermEndDate) and asks the engine.
+// to do while the assignment still ends there. The partial-cycle and draft handoff cases
+// run the actual extension pass; the date helper also seeds expected successor dates.
 // Run with HOUR_BLOCK_DB_TESTS=1 (see prepaidBlockInvoicing.db.test.ts for the env vars).
 const enabled = process.env.HOUR_BLOCK_DB_TESTS === '1';
 
@@ -26,6 +28,11 @@ let db: Knex;
 let tenant: string;
 let userId: string;
 
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishWorkflowEvent: vi.fn(), publishNonCatalogWorkflowEvent: vi.fn(),
+  publishEvent: vi.fn(), publishStoredWorkflowEvent: vi.fn(), publishBuiltWorkflowPayload: vi.fn(),
+  publishNonCatalogEventByName: vi.fn(), publishUnregisteredEventType: vi.fn(),
+}));
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db, tenant })) };
@@ -137,7 +144,7 @@ async function setup(options: { endDate?: string } = {}): Promise<World> {
 afterEach(async () => {
   if (!db) return;
   for (const table of [
-    'recurring_service_periods', 'contract_line_service_fixed_config', 'contract_line_service_configuration',
+    'audit_logs', 'recurring_service_periods', 'contract_line_service_fixed_config', 'contract_line_service_configuration',
     'contract_line_services', 'contract_lines', 'client_billing_cycles',
   ]) {
     await db(table).where({ tenant }).delete();
@@ -165,10 +172,10 @@ const livePeriods = async (w: World): Promise<Array<{ start: string; end: string
   const rows = await db('recurring_service_periods')
     .where({ tenant, obligation_id: w.lineId })
     .whereNotIn('lifecycle_state', ['superseded', 'archived'])
-    .select('service_period_start', 'service_period_end', 'invoice_id');
+    .select('service_period_start', 'service_period_end', 'activity_window_start', 'activity_window_end', 'invoice_id');
   return rows.map((row: any) => ({
-    start: toDateOnly(row.service_period_start)!,
-    end: toDateOnly(row.service_period_end)!,
+    start: toDateOnly(row.activity_window_start ?? row.service_period_start)!,
+    end: toDateOnly(row.activity_window_end ?? row.service_period_end)!,
     invoiceId: row.invoice_id ?? null,
   }));
 };
@@ -218,55 +225,57 @@ describe.runIf(enabled)('billing after an auto-renew extension', () => {
     });
   });
 
-  // A term that ends mid-period (15 Jan), billed in advance: the period that straddles the
-  // old end is already invoiced when the extension fires, and regeneration starts at that
-  // billed boundary. Service periods are whole billing cycles — they are never split at the
-  // end date — so the days between the old end and the next cycle boundary sit INSIDE the
-  // invoiced period: the extension must neither leave them unclaimed nor let a regenerated
-  // period claim them a second time.
-  it('bills a mid-period old end exactly once across the extension', async () => {
+  it.each(['client', 'contract'] as const)('bills the newly renewed %s-cadence tail exactly once', async (cadenceOwner) => {
     const w = await setup({ endDate: '2027-01-15' });
+    await db('contract_lines').where({ tenant, contract_line_id: w.lineId })
+      .update({ cadence_owner: cadenceOwner, enable_proration: true });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ renewal_mode: 'auto', use_tenant_renewal_defaults: false, renewal_term_months: 12, notice_period_days: 30 });
     await db.transaction((trx) => syncRecurringServicePeriodsForContract(trx, {
       tenant, contractId: w.contractId, sourceRunPrefix: 'auto-renew-billing-test',
     }));
-
-    // The straddling period, as the invoice run left it: a whole cycle, billed and linked.
+    const before = await chargesForLine({ ...w, newTermStart: NEXT_PERIOD_START });
+    expect(before[0].total).toBe(Math.round(150000 * 15 / 31));
     const invoicedId = uuidv4();
-    const straddlingUpdated = await db('recurring_service_periods')
-      .where({ tenant, obligation_id: w.lineId })
-      .andWhere('service_period_start', '<=', w.oldEndDate)
-      .andWhere('service_period_end', '>', w.oldEndDate)
+    await db('recurring_service_periods').where({ tenant, obligation_id: w.lineId })
+      .andWhere('service_period_start', '=', NEXT_PERIOD_START)
       .update({ lifecycle_state: 'billed', invoice_id: invoicedId, invoice_linked_at: new Date().toISOString() });
-    expect(straddlingUpdated).toBe(1);
-    const straddling = (await livePeriods(w)).find((p) => p.invoiceId === invoicedId)!;
-    expect(straddling).toMatchObject({ start: NEXT_PERIOD_START, end: NEXT_PERIOD_END });
-    // The old end really is inside it, which is what makes the tail days interesting.
-    expect(straddling.start < w.oldEndDate && w.oldEndDate < straddling.end).toBe(true);
-
-    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
-      .update({ end_date: w.newTermEnd });
-    await db.transaction((trx) => syncRecurringServicePeriodsForContract(trx, {
-      tenant, contractId: w.contractId, sourceRunPrefix: 'auto_renewal_extension',
-    }));
-
-    expect(w.newTermStart).toBe('2027-01-16');
-    expect(w.newTermEnd).toBe('2028-01-15');
-
+    expect((await runAutoRenewalExtensionPass(db, tenant, '2027-01-12'))[0].action).toBe('extended');
+    await runAutoRenewalExtensionPass(db, tenant, '2027-01-12');
+    const result = await db.transaction((trx) => BillingEngine.forTransaction(trx, tenant)
+      .calculateBilling(w.clientId, '2027-01-16', '2027-02-01', w.billingCycleId));
+    const tail = result.charges.filter((charge: any) => charge.client_contract_line_id === w.lineId);
+    expect(tail).toHaveLength(1);
+    expect(tail[0].total).toBe(Math.round(150000 * 16 / 31));
+    expect(before[0].total + tail[0].total).toBe(150000);
     const periods = await livePeriods(w);
-    // Every day of the straddling cycle — the tail past the old end included — is claimed by
-    // exactly one live period, the invoiced one: billed once, never re-billed.
-    for (const day of daysBetween(straddling.start, straddling.end)) {
-      const covering = periods.filter((p) => p.start <= day && day < p.end);
-      expect(covering, `day ${day} is claimed by exactly one live service period`).toHaveLength(1);
-      expect(covering[0].invoiceId).toBe(invoicedId);
+    for (const day of daysBetween(NEXT_PERIOD_START, NEXT_PERIOD_END)) {
+      expect(periods.filter(p => p.start <= day && day < p.end), day).toHaveLength(1);
     }
-    // And the new term continues from the billed boundary with no gap and no overlap.
-    const afterBoundary = periods
-      .filter((p) => p.start >= straddling.end)
-      .sort((a, b) => a.start.localeCompare(b.start));
-    expect(afterBoundary[0]?.start).toBe(straddling.end);
-    for (let index = 1; index < afterBoundary.length; index += 1) {
-      expect(afterBoundary[index].start).toBe(afterBoundary[index - 1].end);
+    expect(periods.find(p => p.invoiceId === invoicedId)?.end).toBe('2027-01-16');
+  });
+
+  it('creates a draft, extends the real source, and activates the re-dated linked successor without a billing gap', async () => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ renewal_mode: 'auto', use_tenant_renewal_defaults: false, renewal_term_months: 12, notice_period_days: 30 });
+    const draft: any = await createRenewalDraftForQueueItem(w.clientContractId);
+    expect(draft.created_draft_contract_id).toBeTruthy();
+    await db('client_contracts').where({ tenant, client_contract_id: draft.draft_client_contract_id })
+      .update({ start_date: '2027-01-10' });
+    expect((await runAutoRenewalExtensionPass(db, tenant, '2026-12-29'))[0].action).toBe('extended');
+    const returned: any = await createRenewalDraftForQueueItem(w.clientContractId);
+    expect(returned.created_draft_contract_id).toBe(draft.created_draft_contract_id);
+    const activated: any = await activateClientContractForBilling(draft.draft_client_contract_id);
+    expect(activated.is_active).toBe(true);
+    const source = await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first();
+    expect(source.status).toBe('completed');
+    expect(toDateOnly(source.end_date)).toBe('2027-01-09');
+    const successorLineId = await db('contract_lines').where({ tenant, contract_id: draft.created_draft_contract_id }).first('contract_line_id');
+    const sourceCoverage = await livePeriods(w);
+    const successorCoverage = await livePeriods({ ...w, lineId: successorLineId.contract_line_id });
+    for (const day of daysBetween('2026-12-30', '2027-02-01')) {
+      expect([...sourceCoverage, ...successorCoverage].filter(p => p.start <= day && day < p.end), day).toHaveLength(1);
     }
   });
 });

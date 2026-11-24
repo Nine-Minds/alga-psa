@@ -699,3 +699,26 @@ describe.runIf(enabled)('renewal draft linkage', () => {
     expect(source.last_action).toBe('replace_renewal_draft');
   });
 });
+
+
+describe.runIf(enabled)('lapsed auto-renew listing pages', () => {
+  it('filters before limiting and exposes all eligible rows across continuation pages', async () => {
+    const w = await setup();
+    const ago = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const rows = Array.from({ length: 606 }, (_, index) => ({
+      tenant, client_contract_id: uuidv4(), contract_id: w.contractId, client_id: w.clientId,
+      start_date: ago(60), end_date: ago(index < 501 ? 1 : 2), is_active: true,
+      renewal_mode: index < 501 ? 'manual' : 'auto', use_tenant_renewal_defaults: false, status: 'pending',
+    }));
+    await db.batchInsert('client_contracts', rows, 100);
+    const { listLapsedAutoRenewAssignments } = await import('../src/actions/renewalsQueueActions');
+    const first: any = await listLapsedAutoRenewAssignments();
+    expect(first.rows).toHaveLength(100);
+    expect(first.truncated).toBe(true);
+    const second: any = await listLapsedAutoRenewAssignments(100);
+    expect(second.rows).toHaveLength(5);
+    expect(second.truncated).toBe(false);
+    expect(new Set([...first.rows, ...second.rows].map((r: any) => r.client_contract_id)).size).toBe(105);
+    expect([...first.rows, ...second.rows].every((r: any) => r.end_date === ago(2))).toBe(true);
+  });
+});

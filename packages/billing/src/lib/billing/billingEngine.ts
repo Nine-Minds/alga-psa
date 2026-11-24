@@ -295,6 +295,7 @@ type PersistedRecurringTimingSelectionRecord = Pick<
   | "duePosition"
   | "servicePeriod"
   | "activityWindow"
+  | "timingMetadata"
 >;
 
 type ContractCadenceGenerator =
@@ -1439,6 +1440,7 @@ export class BillingEngine {
         "service_period_end",
         "activity_window_start",
         "activity_window_end",
+        "timing_metadata",
       );
 
     if (dueRows.length === 0) {
@@ -1454,6 +1456,7 @@ export class BillingEngine {
     return this.buildRecurringTimingSelectionsFromPersistedRecords(
       dueRows.map((row) => ({
         recordId: row.record_id,
+        timingMetadata: row.timing_metadata ?? undefined,
         sourceObligation: {
           tenant: this.tenant!,
           obligationId: row.obligation_id,
@@ -5352,8 +5355,10 @@ export class BillingEngine {
           cadenceOwner: record.cadenceOwner,
           duePosition: record.duePosition,
           sourceObligation: record.sourceObligation,
-          start: record.servicePeriod.start,
-          end: record.servicePeriod.end,
+          start: typeof record.timingMetadata?.renewal_proration_start === 'string'
+            ? record.timingMetadata.renewal_proration_start : record.servicePeriod.start,
+          end: typeof record.timingMetadata?.renewal_proration_end === 'string'
+            ? record.timingMetadata.renewal_proration_end : record.servicePeriod.end,
           semantics: RECURRING_RANGE_SEMANTICS,
         },
         coveragePeriod,

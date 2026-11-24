@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "A nova tentativa manual só está disponível para ciclos de renovação vencidos.",
       "draftDatesNotComputable": "Este contrato não tem datas de prazo utilizáveis, portanto não é possível definir as datas de um rascunho de renovação. Defina primeiro a data de início.",
       "draftSystemManaged": "Os contratos padrão gerenciados pelo sistema servem apenas para atribuição, portanto não podem ser renovados.",
-      "draftStatusNotEligible": "Um rascunho de renovação só pode ser criado enquanto a renovação estiver aberta (esta está em {{status}}).",
+      "draftStatusNotEligible": "Um rascunho de renovação só pode ser criado enquanto a renovação estiver aberta.",
       "activation": {
         "startsBeforeSourceStart": "O contrato de renovação começa em {{successorStart}}, na data de início do prazo que está terminando ou antes dela ({{sourceStart}}). Ajuste a data de início do rascunho de renovação para que ela venha depois do prazo renovado.",
+        "assignmentActivationRequired": "Use «Definir como ativo» na atribuição do rascunho de renovação.",
+        "ambiguousSourceAssignment": "Mais de uma atribuição de origem corresponde a esta renovação. Vincule o rascunho a um único item de renovação antes de ativá-lo.",
         "sourceInvoicedPastBoundary": "O contrato que está terminando já tem uma fatura que cobre serviços a partir de {{successorStart}} (fatura {{invoice}}). Ajuste a data de início do rascunho de renovação para que comece após o período faturado.",
         "successorAssignmentInactive": "Este contrato de renovação ainda não tem uma atribuição de cliente ativa. Ative a atribuição para concluir a renovação.",
         "notLinked": "Esse contrato não é a renovação deste contrato. Atualize a página e tente novamente."

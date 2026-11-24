@@ -17,8 +17,8 @@ describe('resolveContractLineBillingWindow', () => {
     ).toEqual({
       anchorStart: '2026-01-01',
       coverageStart: '2026-01-01',
-      inclusiveEnd: '2026-12-30',
-      coverageEndExclusive: '2026-12-31',
+      inclusiveEnd: '2026-12-31',
+      coverageEndExclusive: '2027-01-01',
     });
   });
 
@@ -68,8 +68,8 @@ describe('resolveContractLineBillingWindow', () => {
     ).toEqual({
       anchorStart: '2026-01-01',
       coverageStart: '2026-03-01',
-      inclusiveEnd: '2026-09-29',
-      coverageEndExclusive: '2026-09-30',
+      inclusiveEnd: '2026-09-30',
+      coverageEndExclusive: '2026-10-01',
     });
   });
 
@@ -125,6 +125,18 @@ describe('resolveContractLineBillingWindow', () => {
       window.coverageEndExclusive as never,
     );
     expect(dropped).toHaveLength(0);
+  });
+});
+
+describe('renewal handoff coverage', () => {
+  it('bills every day exactly once across an inclusive assignment handoff', () => {
+    const source = resolveContractLineBillingWindow({ start_date: '2026-01-01', end_date: '2026-12-31' }, {});
+    const successor = resolveContractLineBillingWindow({ start_date: '2027-01-01', end_date: '2027-12-31' }, {});
+    expect(source.inclusiveEnd).toBe('2026-12-31');
+    expect(source.coverageEndExclusive).toBe(successor.coverageStart);
+    for (const day of ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']) {
+      expect([source, successor].filter((w) => w.coverageStart! <= day && day < w.coverageEndExclusive!)).toHaveLength(1);
+    }
   });
 });
 

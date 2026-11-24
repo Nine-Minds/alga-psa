@@ -24,6 +24,14 @@ export class ClientContractError extends Error {
   }
 }
 
+/** Generic field updates cannot perform the transactional renewal handoff. */
+export class RenewalAssignmentActivationRequiredError extends ClientContractError {
+  constructor() {
+    super('CONFLICT', 'Use Set to Active on the renewal draft assignment.');
+    this.name = 'RenewalAssignmentActivationRequiredError';
+  }
+}
+
 type RenewalMode = NonNullable<IClientContract['renewal_mode']>;
 
 const DEFAULT_RENEWAL_MODE: RenewalMode = 'manual';
@@ -765,6 +773,10 @@ export async function createClientContractAssignment(
     throw new ClientContractError('NOT_FOUND', `Contract ${input.contract_id} not found or inactive`);
   }
 
+  if (input.is_active && contractExists.renewal_of_contract_id) {
+    throw new RenewalAssignmentActivationRequiredError();
+  }
+
   if (input.is_active) {
     const targetCurrencyCode =
       typeof (contractExists as { currency_code?: string | null }).currency_code === 'string'
@@ -884,11 +896,22 @@ export async function updateClientContractAssignment(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   clientContractId: string,
-  updateData: Partial<IClientContract>
+  updateData: Partial<IClientContract>,
+  options: { renewalActivationHandled?: boolean } = {}
 ): Promise<IClientContract> {
   const existing = await getClientContractById(knexOrTrx, tenant, clientContractId);
   if (!existing) {
     throw new ClientContractError('NOT_FOUND', `Client contract ${clientContractId} not found`);
+  }
+
+  // Generic field writers must not make a renewal bill without completing its source.
+  // Only the dedicated activation paths own that transaction and may opt in.
+  if (updateData.is_active === true && !existing.is_active && !options.renewalActivationHandled) {
+    const header = await tenantDb(knexOrTrx, tenant).table('contracts')
+      .where({ contract_id: existing.contract_id }).first('renewal_of_contract_id');
+    if (header?.renewal_of_contract_id) {
+      throw new RenewalAssignmentActivationRequiredError();
+    }
   }
 
   // Re-pointing a contract at another profile moves every charge it produces,
@@ -1029,5 +1052,5 @@ export async function activateClientContractAssignment(
       });
   }
 
-  return updateClientContractAssignment(knexOrTrx, tenant, clientContractId, { is_active: true });
+  return updateClientContractAssignment(knexOrTrx, tenant, clientContractId, { is_active: true }, { renewalActivationHandled: true });
 }

@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "Manual retry is only available for due renewal cycles.",
       "draftDatesNotComputable": "This contract has no usable term dates, so a renewal draft cannot be dated. Set its start date first.",
       "draftSystemManaged": "System-managed default contracts are attribution-only, so they cannot be renewed.",
-      "draftStatusNotEligible": "A renewal draft can only be created while the renewal is open (this one is {{status}}).",
+      "draftStatusNotEligible": "A renewal draft can only be created while the renewal is open.",
       "activation": {
         "startsBeforeSourceStart": "The renewal contract starts on {{successorStart}}, on or before the expiring term's start ({{sourceStart}}). Adjust the renewal draft's start date so it follows the term it renews.",
+        "assignmentActivationRequired": "Use Set to Active on the renewal draft assignment.",
+        "ambiguousSourceAssignment": "More than one source assignment matches this renewal. Link the draft to one renewal work item before activating it.",
         "sourceInvoicedPastBoundary": "The expiring contract already has an invoice covering service on or after {{successorStart}} (invoice {{invoice}}). Adjust the renewal draft's start date so it begins after the billed period.",
         "successorAssignmentInactive": "This renewal contract has no active client assignment yet. Set its assignment to active to complete the renewal.",
         "notLinked": "That contract is not the renewal of this contract. Please refresh and try again."

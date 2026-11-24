@@ -50,6 +50,10 @@ vi.mock('@alga-psa/billing/services/prepaidBlockRenewalService', () => ({
   scheduleRenewalIssuancesForRolledCycle: mocks.scheduleRenewalIssuances,
 }));
 
+vi.mock('@alga-psa/billing/services/renewalServicePeriodRemainder', () => ({
+  materializeRenewalServicePeriodRemainders: vi.fn(async () => undefined),
+}));
+
 vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
   syncRecurringServicePeriodsForContract: mocks.syncRecurringServicePeriods,
 }));
@@ -65,7 +69,7 @@ vi.mock('@shared/services/tickets/createTicketWithSideEffects', () => ({
   createTicketWithSideEffects: mocks.createTicketWithSideEffects,
 }));
 
-import { processRenewalQueueHandler } from '@alga-psa/jobs/handlers/processRenewalQueueHandler';
+import { processRenewalQueueHandler, runAutoRenewalExtensionPass } from '@alga-psa/jobs/handlers/processRenewalQueueHandler';
 
 const TENANT = 'b7e7a1f2-0000-4000-8000-000000000001';
 const CLIENT_ID = 'b7e7a1f2-0000-4000-8000-0000000000c1';
@@ -422,6 +426,38 @@ describe('processRenewalQueueHandler', () => {
 
     const extensionUpdate = (updates: { table: string; payload: Record<string, unknown> }[]) =>
       updates.find((update) => update.payload.last_action === 'system_auto_renewal_extension');
+
+    it('extends a two-day fallback term only once on the same business date', async () => {
+      const row = buildAutoRenewRow({
+        start_date: futureDateOnly(-1), renewal_term_months: null,
+      });
+      const first = buildFakeKnex({ candidateRows: [row] });
+      expect((await runAutoRenewalExtensionPass(first.knex, TENANT, todayDateOnly()))[0].action).toBe('extended');
+      const rolled = extensionUpdate(first.updates)!.payload;
+      expect(rolled.end_date).toBe(futureDateOnly(2));
+      const second = buildFakeKnex({ candidateRows: [{
+        ...row, ...rolled, current_term_start_date: rolled.renewal_cycle_start,
+      }] });
+      expect((await runAutoRenewalExtensionPass(second.knex, TENANT, todayDateOnly()))[0]).toMatchObject({
+        action: 'skipped', reason: 'next_term_not_started',
+      });
+      expect(extensionUpdate(second.updates)).toBeUndefined();
+    });
+
+    it('retries a blocked renewal block from the recorded fixed-term start', async () => {
+      const row = buildAutoRenewRow({
+        end_date: futureDateOnly(30), decision_due_date: futureDateOnly(20),
+        renewal_cycle_start: '2026-01-01', current_term_start_date: todayDateOnly(),
+      });
+      const { knex } = buildFakeKnex({ candidateRows: [row] });
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+      mocks.scheduleRenewalIssuances.mockResolvedValueOnce([{ action: 'skipped_pending_block', contractLineId: 'line' }] as any);
+      await processRenewalQueueHandler({ tenantId: TENANT });
+      mocks.scheduleRenewalIssuances.mockResolvedValueOnce([{ action: 'scheduled', contractLineId: 'line' }] as any);
+      await processRenewalQueueHandler({ tenantId: TENANT });
+      expect(mocks.scheduleRenewalIssuances).toHaveBeenCalledTimes(2);
+      expect(mocks.scheduleRenewalIssuances).toHaveBeenLastCalledWith(knex, TENANT, expect.objectContaining({ newCycleStart: todayDateOnly() }));
+    });
 
     it('extends a fixed-term auto-renew assignment on the last day of its term, as a system action', async () => {
       const row = buildAutoRenewRow();

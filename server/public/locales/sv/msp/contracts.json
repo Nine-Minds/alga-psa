@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "Manuellt återförsök är bara tillgängligt för förnyelsecykler vars förnyelsedatum har nåtts.",
       "draftDatesNotComputable": "Det här avtalet har inga användbara avtalstidsdatum, så ett förnyelseutkast kan inte dateras. Ange först dess startdatum.",
       "draftSystemManaged": "Systemhanterade standardavtal används bara för härledning och kan därför inte förnyas.",
-      "draftStatusNotEligible": "Ett förnyelseutkast kan bara skapas medan förnyelsen är öppen (den här är {{status}}).",
+      "draftStatusNotEligible": "Ett förnyelseutkast kan bara skapas medan förnyelsen är öppen.",
       "activation": {
         "startsBeforeSourceStart": "Förnyelseavtalet börjar {{successorStart}}, på eller före startdatumet för avtalstiden som löper ut ({{sourceStart}}). Justera förnyelseutkastets startdatum så att det följer efter avtalstiden det förnyar.",
+        "assignmentActivationRequired": "Använd ”Ange som aktiv” för förnyelseutkastets tilldelning.",
+        "ambiguousSourceAssignment": "Flera ursprungliga tilldelningar matchar den här förnyelsen. Koppla utkastet till ett enda förnyelseärende innan du aktiverar det.",
         "sourceInvoicedPastBoundary": "Avtalet som löper ut har redan en faktura som täcker tjänster från och med {{successorStart}} (faktura {{invoice}}). Justera förnyelseutkastets startdatum så att det börjar efter den fakturerade perioden.",
         "successorAssignmentInactive": "Det här förnyelseavtalet har ännu ingen aktiv kundtilldelning. Aktivera tilldelningen för att slutföra förnyelsen.",
         "notLinked": "Det avtalet är inte förnyelsen av det här avtalet. Ladda om sidan och försök igen."

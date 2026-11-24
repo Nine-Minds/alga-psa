@@ -328,6 +328,41 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     expect(kept.status).toBe('invoiced');
   });
 
+  it('uses the linked source assignment instead of a later active row', async () => {
+    const w = await setup();
+    const extraId = uuidv4();
+    await db('client_contracts').insert({ tenant, client_contract_id: extraId, client_id: w.clientId,
+      contract_id: w.sourceContractId, start_date: '2027-02-01', end_date: '2028-01-31', is_active: true, status: 'pending' });
+    const result = await activateViaUiAction(w.successorClientContractId);
+    expect(result.is_active).toBe(true);
+    expect((await sourceRow(w)).status).toBe('completed');
+    const extra = await db('client_contracts').where({ tenant, client_contract_id: extraId }).first();
+    expect(dateOnly(extra.end_date)).toBe('2028-01-31');
+    expect(extra.status).toBe('pending');
+  });
+
+  it('completes through the generic billing assignment update after header activation', async () => {
+    const w = await setup({ sourceStatus: 'pending' });
+    const blockId = await insertBlock(w);
+    await activateViaHeaderUpdate(w.successorContractId);
+    const { updateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+    const result: any = await updateClientContractForBilling(w.successorClientContractId, { is_active: true });
+    expect(result.is_active).toBe(true);
+    expect((await sourceRow(w)).status).toBe('completed');
+    expect(dateOnly((await sourceRow(w)).end_date)).toBe('2026-12-31');
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).contract_line_id).toBe(w.successorLineId);
+  });
+
+  it('refuses the generic clients model activation instead of bypassing completion', async () => {
+    const w = await setup();
+    await activateViaHeaderUpdate(w.successorContractId);
+    const { default: ClientContract } = await import('../../clients/src/models/clientContract');
+    await expect(ClientContract.updateClientContract(w.successorClientContractId, { is_active: true }, tenant))
+      .rejects.toMatchObject({ name: 'RenewalAssignmentActivationRequiredError' });
+    expect((await db('client_contracts').where({ tenant, client_contract_id: w.successorClientContractId }).first()).is_active).toBe(false);
+    expect((await sourceRow(w)).status).toBe('renewing');
+  });
+
   it('does not truncate a term that already ends before the successor starts', async () => {
     const w = await setup({ sourceEnd: '2026-12-31' });
     await activateViaUiAction(w.successorClientContractId);

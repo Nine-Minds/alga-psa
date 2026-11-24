@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "Il nuovo tentativo manuale è disponibile solo per i cicli di rinnovo in scadenza.",
       "draftDatesNotComputable": "Questo contratto non ha date di durata utilizzabili, quindi non è possibile datare una bozza di rinnovo. Impostare prima la data di inizio.",
       "draftSystemManaged": "I contratti predefiniti gestiti dal sistema servono solo per l’attribuzione, quindi non possono essere rinnovati.",
-      "draftStatusNotEligible": "Una bozza di rinnovo può essere creata solo se il rinnovo è aperto (questo è {{status}}).",
+      "draftStatusNotEligible": "Una bozza di rinnovo può essere creata solo se il rinnovo è aperto.",
       "activation": {
         "startsBeforeSourceStart": "Il contratto di rinnovo inizia il {{successorStart}}, alla data di inizio della durata in scadenza o prima ({{sourceStart}}). Modificare la data di inizio della bozza di rinnovo perché segua la durata che rinnova.",
+        "assignmentActivationRequired": "Usare «Imposta come attivo» sull’assegnazione della bozza di rinnovo.",
+        "ambiguousSourceAssignment": "Più assegnazioni di origine corrispondono a questo rinnovo. Collegare la bozza a una sola attività di rinnovo prima di attivarla.",
         "sourceInvoicedPastBoundary": "Il contratto in scadenza ha già una fattura che copre il servizio dal {{successorStart}} (fattura {{invoice}}). Modificare la data di inizio della bozza di rinnovo perché inizi dopo il periodo fatturato.",
         "successorAssignmentInactive": "Questo contratto di rinnovo non ha ancora un’assegnazione cliente attiva. Attivare l’assegnazione per completare il rinnovo.",
         "notLinked": "Quel contratto non è il rinnovo di questo contratto. Aggiornare la pagina e riprovare."

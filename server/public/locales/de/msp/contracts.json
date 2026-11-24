@@ -2925,9 +2925,11 @@
       "manualRetryDueOnly": "Ein manueller Wiederholungsversuch ist nur für fällige Verlängerungszyklen möglich.",
       "draftDatesNotComputable": "Dieser Vertrag hat keine verwertbaren Laufzeitdaten, daher kann ein Verlängerungsentwurf nicht datiert werden. Legen Sie zuerst das Startdatum fest.",
       "draftSystemManaged": "Systemverwaltete Standardverträge dienen nur der Zuordnung und können daher nicht verlängert werden.",
-      "draftStatusNotEligible": "Ein Verlängerungsentwurf kann nur erstellt werden, solange die Verlängerung offen ist (diese ist {{status}}).",
+      "draftStatusNotEligible": "Ein Verlängerungsentwurf kann nur erstellt werden, solange die Verlängerung offen ist.",
       "activation": {
         "startsBeforeSourceStart": "Der Verlängerungsvertrag beginnt am {{successorStart}}, also am oder vor dem Beginn der auslaufenden Laufzeit ({{sourceStart}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es auf die verlängerte Laufzeit folgt.",
+        "assignmentActivationRequired": "Verwenden Sie „Auf aktiv setzen“ für die Zuordnung des Verlängerungsentwurfs.",
+        "ambiguousSourceAssignment": "Mehrere ursprüngliche Zuordnungen passen zu dieser Verlängerung. Verknüpfen Sie den Entwurf vor der Aktivierung mit genau einem Verlängerungsvorgang.",
         "sourceInvoicedPastBoundary": "Für den auslaufenden Vertrag gibt es bereits eine Rechnung, die Leistungen ab dem {{successorStart}} abdeckt (Rechnung {{invoice}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es nach dem abgerechneten Zeitraum beginnt.",
         "successorAssignmentInactive": "Dieser Verlängerungsvertrag hat noch keine aktive Kundenzuweisung. Setzen Sie die Zuweisung auf aktiv, um die Verlängerung abzuschließen.",
         "notLinked": "Dieser Vertrag ist nicht die Verlängerung dieses Vertrags. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."

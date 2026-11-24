@@ -51,6 +51,10 @@ vi.mock('@alga-psa/billing/services/prepaidBlockRenewalService', () => ({
   scheduleRenewalIssuancesForRolledCycle: vi.fn(async () => []),
 }));
 
+vi.mock('@alga-psa/billing/services/renewalServicePeriodRemainder', () => ({
+  materializeRenewalServicePeriodRemainders: vi.fn(async () => undefined),
+}));
+
 vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
   syncRecurringServicePeriodsForContract: vi.fn(async () => undefined),
 }));

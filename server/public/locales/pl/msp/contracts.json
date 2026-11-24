@@ -2935,9 +2935,11 @@
       "manualRetryDueOnly": "Ręczne ponowienie jest dostępne tylko dla wymagalnych cykli odnowienia.",
       "draftDatesNotComputable": "Ta umowa nie ma użytecznych dat okresu, więc nie można ustalić dat wersji roboczej odnowienia. Najpierw ustaw datę rozpoczęcia.",
       "draftSystemManaged": "Domyślne umowy zarządzane przez system służą tylko do przypisania, więc nie można ich odnowić.",
-      "draftStatusNotEligible": "Wersję roboczą odnowienia można utworzyć tylko wtedy, gdy odnowienie jest otwarte (to ma stan {{status}}).",
+      "draftStatusNotEligible": "Wersję roboczą odnowienia można utworzyć tylko wtedy, gdy odnowienie jest otwarte.",
       "activation": {
         "startsBeforeSourceStart": "Umowa odnowienia zaczyna się {{successorStart}}, czyli w dniu rozpoczęcia kończącego się okresu lub wcześniej ({{sourceStart}}). Dostosuj datę rozpoczęcia wersji roboczej odnowienia, aby następowała po odnawianym okresie.",
+        "assignmentActivationRequired": "Użyj opcji „Ustaw jako aktywną” dla przypisania wersji roboczej odnowienia.",
+        "ambiguousSourceAssignment": "Do tego odnowienia pasuje więcej niż jedno przypisanie źródłowe. Przed aktywacją połącz wersję roboczą z jednym zadaniem odnowienia.",
         "sourceInvoicedPastBoundary": "Kończąca się umowa ma już fakturę obejmującą usługi od {{successorStart}} (faktura {{invoice}}). Dostosuj datę rozpoczęcia wersji roboczej odnowienia, aby rozpoczynała się po rozliczonym okresie.",
         "successorAssignmentInactive": "Ta umowa odnowienia nie ma jeszcze aktywnego przypisania klienta. Ustaw przypisanie jako aktywne, aby zakończyć odnowienie.",
         "notLinked": "Ta umowa nie jest odnowieniem tej umowy. Odśwież stronę i spróbuj ponownie."

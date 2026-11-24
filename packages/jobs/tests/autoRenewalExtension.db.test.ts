@@ -218,6 +218,7 @@ async function setup(opts: {
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   for (const table of [
     'recurring_service_periods', 'hour_block_time_allocations', 'hour_block_audit', 'hour_blocks',
@@ -285,6 +286,34 @@ describe.runIf(enabled)('auto-renew extension', () => {
     const second = await assignment(w.clientContractId);
     expect(dateOnly(second.end_date)).toBe(w.newEndDate);
     expect(await issuancesOf(w.lineId)).toHaveLength(1);
+  });
+
+  it('keeps a two-day fallback renewal idempotent on repeat runs', async () => {
+    const w = await setup({ renewalTermMonths: null });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ start_date: shiftDays(-1) });
+    await runAutoRenewalExtensionPass(db, tenant, w.endDate);
+    const first = await assignment(w.clientContractId);
+    expect(dateOnly(first.end_date)).toBe(shiftDate(w.endDate, 2));
+    await runAutoRenewalExtensionPass(db, tenant, w.endDate);
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(dateOnly(first.end_date));
+  });
+
+  it('retries a renewal issuance after the pending block is finalized', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w, 600, shiftDays(200));
+    await db('hour_blocks').where({ tenant, block_id: blockId }).update({ status: 'pending' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+    await db('hour_blocks').where({ tenant, block_id: blockId }).update({ status: 'active' });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${w.newCycleStart}T12:00:00Z`));
+    await processRenewalQueueHandler({ tenantId: tenant });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const issuances = await issuancesOf(w.lineId);
+    expect(issuances).toHaveLength(1);
+    expect(dateOnly(issuances[0].due_date)).toBe(w.newCycleStart);
   });
 
   it('issues exactly one renewal block for the new term, due on its first day, and none without the trigger', async () => {
@@ -559,7 +588,9 @@ describe.runIf(enabled)('auto-renew and the prepaid forfeiture pass', () => {
     await processRenewalQueueHandler({ tenantId: tenant });
     expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).status).toBe('active');
 
-    // And the day after, with the term already extended, in both orders.
+    // Advance the tenant business date, not just the order of calls on the same day.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${w.newCycleStart}T12:00:00Z`));
     await expiredHourBlocksHandler({ tenantId: tenant });
     await processRenewalQueueHandler({ tenantId: tenant });
     await processRenewalQueueHandler({ tenantId: tenant });

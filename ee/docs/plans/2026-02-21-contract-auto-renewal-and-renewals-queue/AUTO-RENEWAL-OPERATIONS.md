@@ -86,10 +86,24 @@ The pass runs inside the renewal queue job (05:00) and fires in the window
 `[max(decision due date, end date − 3 days), end date]`, in the **tenant business date**. It never
 looks back: an assignment whose `end_date` has already passed is never extended.
 
-A term that ends mid-billing-period keeps billing exactly once across the extension: service periods
-are whole billing cycles and are never split at the end date, so the days between the old end and
-the next cycle boundary sit inside the period the invoice run already claimed, and regeneration
-(which starts at the billed boundary) neither drops them nor claims them again.
+Assignment end dates include their last calendar day. The engine and both cadence materializers
+convert them to an exclusive boundary of end + 1 day; authored line ends remain exclusive.
+A source ending 31 December therefore covers that day, and a successor starting 1 January
+continues coverage with no gap. No stored dates or historical invoices are rewritten.
+
+An advance invoice can own a whole cycle while charging only its clipped activity window. On
+extension, an already-invoiced, prorated cycle gets a separate due period for the newly renewed
+remainder, with the original cycle retained as its proration denominator. Its invoice window is
+the remainder itself, beginning on the first day of the renewed term. Already charged activity
+is preserved; an unprorated full-cycle fee gets no additional charge. Ordinary synchronization
+preserves these corrective periods. Successor activation clips or retires unbilled remainders
+that the successor takes over and refuses invoice-linked overlapping activity, including draft
+invoices. Historical billing gaps are never filled by this mechanism.
+
+For day-length fallback terms shorter than the three-day lead, the recorded term must have
+started before it can be extended again. A repeat run on the same business date cannot extend
+several short terms. A renewal-block issuance temporarily blocked by a pending block or an open
+issuance is retried using that recorded term's start, independently of queue normalization.
 
 With a **notice period of 0** the window collapses to the last day of the term. A single missed
 05:00 run then costs:
@@ -170,6 +184,19 @@ The two shared writers that can set a contract active are covered: `activateClie
 `checkAndReactivateExpiredContract` (`shared/billingClients/contracts.ts`) only moves an **expired**
 contract back to active and so can never take a draft live.
 
+Additional assignment-writer inventory:
+
+- `updateClientContractForBilling(..., { is_active: true })` now routes through the shared
+  activation helper and completion, in one transaction with the client-scope check.
+- `ClientContract.updateClientContract` in the clients package reaches the generic shared
+  assignment writer. That writer refuses activation of a renewal without the dedicated
+  transactional handoff; the action returns a translated instruction to use Set to Active.
+- REST generic field updates exclude `is_active: true` and route it through path (b).
+- Creating an already-active assignment for a renewal header is refused by the shared creation
+  writer; activate its existing draft assignment instead.
+- `checkAndReactivateExpiredContract` only reactivates expired headers, never draft headers.
+  The wizard still refuses to rebuild a live-contract renewal clone, as documented above.
+
 Completion waits for the successor's **own assignment** to be active, because only an active
 assignment bills (`whereLiveRecurringContractLine`). Paths (c) and (d) can move the contract header
 on its own and leave `client_contracts.is_active = false`; completion there returns
@@ -179,7 +206,13 @@ completes the renewal in full. Closing the item on the header flip alone would h
 untruncated for good and billed the whole new term twice.
 
 Completion is scoped to the client the successor belongs to: one contract can be assigned to several
-clients, and renewing it for one of them must not truncate or complete another's term.
+clients, and renewing it for one of them must not truncate or complete another's term. The source
+assignment whose `created_draft_contract_id` matches the successor wins over later active rows.
+For legacy unlinked renewals, exactly one active source assignment must exist; ambiguity refuses
+activation with a translated message rather than choosing an arbitrary term.
+
+Source truncation publishes both `CLIENT_CONTRACT_UPDATED` and `CONTRACT_UPDATED` after commit,
+so search indexes and subscribed workflows see the changed source end date as well as the successor.
 
 Completion re-owns prepaid blocks to the successor's matching lines, cancels the expiring term's
 `renewal`/`contract_start` block issuances that fall past its new end — the extension scheduled one
@@ -197,8 +230,8 @@ translated action errors too, in all 11 locales.
 
 Because that work reads client-owned tables, every entry point that can start it checks the caller's
 client scope (`createClientScopeContext().permits('client', …)`) first: the two contract-update
-paths (c, d), "Set to Active" and the REST assignment activation (a, b), and creating or replacing a
-renewal draft. Each refusal carries a translation key and arrives where the user acted (HTTP 403 on
+paths (c, d), "Set to Active" and the REST assignment activation (a, b), the generic billing
+assignment update, the compatibility completion action, and creating or replacing a renewal draft. Each refusal carries a translation key and arrives where the user acted (HTTP 403 on
 the REST paths). The REST contract-update gate resolves its subject from the request's verified
 `userId` (`subjectFromServiceContext`), so a context that carries only ids is gated rather than
 waved through. **Contract line edits are deliberately not gated here**: they are a pre-existing
@@ -229,7 +262,9 @@ Every renewals-queue action now requires an **MSP** principal in the same tenant
 billing read/update permission: the permission catalog grants `billing:update` to the client-portal
 Admin role, and this queue reads every client's terms and can stop or start a renewal for any of
 them. The read-only lapsed list is bounded as a review queue, not an archive — terms that ended in
-the last 365 days, at most 100 rows, newest first, and it says so when there was more.
+the last 365 days, in pages of 100 eligible rows, newest first. Eligibility is filtered before
+pagination, and the Next button loads remaining rows. Manual or closed rows cannot consume
+the limit and hide an older auto-renewal.
 
 ## Operator decisions (not performed by this change)
 
@@ -248,3 +283,15 @@ the last 365 days, at most 100 rows, newest first, and it says so when there was
   old end date; the truncation guard refuses that outright once any invoice (draft invoices
   included) already covers the source past that day, which is the usual case for a term's last
   month.
+
+
+## Verification of the review corrections
+
+Focused unit and rendered-component tests cover handoff coverage, prorated remainder coverage,
+short-term repeat runs, issuance retry, source selection, after-commit notifications, completion
+client-scope refusal, overdue rows, linked drafts, draft navigation and lapsed pagination.
+The PostgreSQL suites additionally exercise create → extend → re-date → activate, generic
+assignment activation, a pending block that later finalizes, actual next-day forfeiture ordering,
+and more than 500 ineligible lapsed rows ahead of eligible results. This revision does not run
+those suites locally: the operator excludes shared infrastructure from this session. They remain
+for the isolated database CI lane. No deployment, revival, backfill, or hosted PR update is performed.

@@ -46,14 +46,12 @@ const addDaysToDateOnly = (dateOnly: string, days: number): string =>
   new Date(new Date(`${dateOnly}T00:00:00.000Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
 /**
  * The lapsed list is a review queue, not an archive: it reaches back a year from the
- * tenant's today and shows at most 100 rows (newest lapse first). An older silent stop is
+ * tenant's today and pages 100 eligible rows at a time (newest lapse first). An older silent stop is
  * still visible on the contract itself; unbounded, this scan would grow with every ended
  * term a long-lived tenant ever had.
  */
 const LAPSED_AUTO_RENEW_LOOKBACK_DAYS = 365;
 const LAPSED_AUTO_RENEW_MAX_ROWS = 100;
-/** Scan one page wider than the cap so "there is more" needs no second query. */
-const LAPSED_AUTO_RENEW_SCAN_LIMIT = 500;
 /**
  * The renewals queue is an MSP surface: it reads every client's terms and its actions stop
  * or start a renewal for any of them. `billing:update` alone is not enough — the permission
@@ -272,6 +270,9 @@ function renewalQueueActionErrorFrom(error: unknown): RenewalQueueActionError | 
     if (error.message === RENEWAL_DRAFT_CLIENT_SCOPE_DENIED) {
       return permissionError(error.message, 'msp/contracts:errors.renewals.permissions.clientScope');
     }
+    if (error.message === 'Permission denied: Cannot change renewal work items for this client') {
+      return permissionError(error.message, 'msp/contracts:errors.contract.clientScopeDenied');
+    }
     if (error.message.startsWith('Permission denied')) {
       return permissionError(error.message);
     }
@@ -330,9 +331,8 @@ function renewalQueueActionErrorFrom(error: unknown): RenewalQueueActionError | 
       .exec(error.message);
     if (draftStatusRefusal) {
       return actionError(
-        `A renewal draft can only be created while the renewal is open (this one is ${draftStatusRefusal[1]}).`,
-        'msp/contracts:errors.renewals.draftStatusNotEligible',
-        { status: draftStatusRefusal[1] }
+        'A renewal draft can only be created while the renewal is open.',
+        'msp/contracts:errors.renewals.draftStatusNotEligible'
       );
     }
     if (error.message.startsWith('Renewal draft can only be created')) {
@@ -565,12 +565,13 @@ export const listRenewalQueueRows = withAuth(async (
  *
  * Bounded on both axes, because every long-lived tenant accumulates old ended terms that
  * were never meant to renew: the scan reaches back LAPSED_AUTO_RENEW_LOOKBACK_DAYS from the
- * tenant's today (newest first) and the list is capped at LAPSED_AUTO_RENEW_MAX_ROWS, with
+ * tenant's today (newest first) and each page is capped at LAPSED_AUTO_RENEW_MAX_ROWS, with
  * `lapsed_auto_renewals_truncated` telling the UI there was more.
  */
 async function loadLapsedAutoRenewAssignments(
   db: ReturnType<typeof tenantDb>,
-  today: string
+  today: string,
+  offset = 0,
 ): Promise<{ rows: LapsedAutoRenewRow[]; truncated: boolean }> {
   const lookbackStart = addDaysToDateOnly(today, -LAPSED_AUTO_RENEW_LOOKBACK_DAYS);
   let query = db.table('client_contracts as cc')
@@ -580,7 +581,9 @@ async function loadLapsedAutoRenewAssignments(
     .andWhere('cc.end_date', '>=', lookbackStart)
     .orderBy('cc.end_date', 'desc')
     // One row over the cap, so the truncation flag is honest without a second count query.
-    .limit(LAPSED_AUTO_RENEW_SCAN_LIMIT)
+    .orderBy('cc.client_contract_id', 'asc')
+    .offset(offset)
+    .limit(LAPSED_AUTO_RENEW_MAX_ROWS + 1)
     .select([
       'cc.*',
       'c.contract_name',
@@ -594,6 +597,12 @@ async function loadLapsedAutoRenewAssignments(
   db.tenantJoin(query, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
   query = db.tenantJoin(query, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
 
+  // Apply effective-default and decision filters before pagination: manual rows must
+  // never consume a page and hide older eligible auto-renewals.
+  query.whereRaw(`(CASE WHEN COALESCE(cc.use_tenant_renewal_defaults, true)
+    THEN COALESCE(dbs.default_renewal_mode, 'manual')
+    ELSE COALESCE(cc.renewal_mode, dbs.default_renewal_mode, 'manual') END) = ?`, ['auto'])
+    .andWhere((q) => q.whereNull('cc.status').orWhereNotIn('cc.status', ['non_renewing', 'completed']));
   const rows = await query;
   const lapsed = rows
     .map((row) => normalizeClientContract(row))
@@ -645,9 +654,20 @@ async function loadLapsedAutoRenewAssignments(
 
   return {
     rows: lapsedRows.slice(0, LAPSED_AUTO_RENEW_MAX_ROWS),
-    truncated: rows.length >= LAPSED_AUTO_RENEW_SCAN_LIMIT || lapsedRows.length > LAPSED_AUTO_RENEW_MAX_ROWS,
+    truncated: rows.length > LAPSED_AUTO_RENEW_MAX_ROWS,
   };
 }
+
+/** Read-only continuation pages; loading these never wakes or edits queue work items. */
+export const listLapsedAutoRenewAssignments = withAuth(async (
+  user, { tenant }, offset = 0,
+): Promise<{ rows: LapsedAutoRenewRow[]; truncated: boolean } | ActionPermissionError> => {
+  const denied = await requireBillingReadPermission(user, tenant);
+  if (denied) return denied;
+  const { knex } = await createTenantKnex();
+  return loadLapsedAutoRenewAssignments(tenantDb(knex, tenant), await getTenantLocalToday(knex, tenant),
+    Number.isSafeInteger(offset) && offset > 0 ? offset : 0);
+});
 
 export const markRenewalQueueItemRenewing = withAuth(async (
   user,
@@ -1477,7 +1497,7 @@ export const completeRenewalQueueItemForActivation = withAuth(async (
   const actorUserId = resolveActorUserId(user);
   const normalizedNote = normalizeActionNote(note);
 
-  return await knex.transaction(async (trx) => {
+  return await withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
     const sourceRow = await db.table('client_contracts')
       .where({
@@ -1487,12 +1507,18 @@ export const completeRenewalQueueItemForActivation = withAuth(async (
       .select([
         'client_contract_id',
         'status',
+        'client_id',
         'created_draft_contract_id',
       ])
       .first();
 
     if (!sourceRow) {
       throw new Error('Renewal work item not found');
+    }
+
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!await clientScope.permits('client', sourceRow.client_id)) {
+      throw new Error('Permission denied: Cannot change renewal work items for this client');
     }
 
     // Activation is itself the renewal decision: it completes the item from any open
