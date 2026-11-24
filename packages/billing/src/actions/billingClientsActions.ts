@@ -154,7 +154,8 @@ async function assertClientContractAssignmentIsAuthorable(
  * Thrown rather than returned so it travels the action's own error mapper, which turns it
  * into a translated permission error.
  */
-export const CLIENT_CONTRACT_CLIENT_SCOPE_DENIED =
+// Not exported: this module is `'use server'`, where only async functions may be.
+const CLIENT_CONTRACT_CLIENT_SCOPE_DENIED =
   'Permission denied: Cannot change contract assignments for this client';
 
 async function assertClientContractAssignmentInClientScope(
