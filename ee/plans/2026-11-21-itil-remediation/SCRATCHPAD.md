@@ -1702,3 +1702,91 @@ The requested commit was attempted as `fix: group onboarding standard categories
 failed creating `index.lock` with `Operation not permitted`, so the commit command could not run.
 The six-file implementation/test/plan diff is left for Mission Control's host commit. No push
 was attempted.
+
+### SLA tracking browser failure investigation (2026-11-24)
+
+Kept the accepted groups and previous review fixes. T180 already calls the shared family helper;
+its contract and the false-or-NULL custom-priority tests passed again. The new browser finding is
+about starting a ticket's SLA, not assigning a policy to a newly created board.
+
+Confirmed the current path: `server/src/lib/eventBus/subscribers/slaSubscriber.ts` registers
+`TICKET_CREATED`, reads the stored ticket, calls `startSlaForTicket` inside `withTransaction`,
+registers the real-deadline stage event after commit, then dispatches backend actions. The service
+in `packages/sla/src/services/slaService.ts` resolves client, board, then default policy as before.
+No resolution order, board policy, existing ticket or migration was changed.
+
+**Evidence from this worktree's existing log, without querying shared infrastructure:** the
+process serving port 3115 writes `.mc-dev.log`; its database configuration names this slot's clone.
+The log records successful SLA subscriber registration and successful global ticket-created
+publications. It also records later subscriber deliveries failing with `Ticket not found for
+TICKET_CREATED`. The Redis configuration in that same log uses the defaults `alga-psa:`,
+`event-stream:` and `event-processors`, with no slot namespace. Separate cloned databases using
+those same Redis streams/groups can consume one another's events. That is a plausible explanation,
+not proof of which process consumed the reported browser tickets. The failed delivery IDs have no
+corresponding ticket-detail URL in this local log. No tenant identifiers, event payloads or auth
+logs have been copied into repository evidence.
+
+**A separate defect reproduced and fixed (F144, T253):** when `startSlaForTicket` returned
+`success: false`, the subscriber logged it but resolved its transaction and handler. The bus could
+mark that delivery complete, leaving the ticket without tracking and with no retry. Both new
+failure cases failed before the fix (`promise resolved "undefined" instead of rejecting`). The
+subscriber now throws the service error, or `startSlaForTicket failed` if none was supplied. This
+exits the transaction through rollback and leaves recovery to the existing event bus/inbound
+delivery machinery. The same log-and-return branch exists at the operator's baseline
+`0dcabca5e4`; it was not introduced by an earlier round of this card. It is fixed here because it
+can leave the same untracked-ticket outcome. The slot log does not show that branch causing the
+reported failure, so this change is not presented as a verified browser fix.
+
+The subscriber suite also distinguishes a successful no-policy lookup from a failure, and T254
+drives the actual SLA stage builder/publisher with a returned deadline. It asserts the stored
+board, priority and creation time passed to the service; no stage or timer work before transaction
+completion; and stage publication followed by backend dispatch. DB/service and transaction
+boundaries are mocked in this unit suite. It does not replace a database or browser acceptance run.
+
+Testing for this round (also the proposed PR Testing update), from `server/`:
+
+```sh
+../node_modules/.bin/vitest run \
+  src/test/unit/sla/slaSubscriber.test.ts \
+  ../shared/services/tickets/__tests__/ticketSlaStageEvents.test.ts \
+  ../packages/sla/src/services/__tests__/slaCeLifecycle.test.ts \
+  ../packages/sla/src/services/__tests__/slaBackendIntegration.test.ts \
+  ../packages/sla/src/services/__tests__/slaBackendSignals.test.ts \
+  ../packages/sla/src/services/__tests__/slaLock.test.ts
+../node_modules/.bin/vitest run \
+  src/test/unit/itilPriorityPickersContract.test.ts \
+  ../shared/lib/tickets/boardFieldRules.priorityKind.test.ts \
+  ../packages/tickets/src/lib/boardDefaultPriority.test.ts \
+  src/test/unit/itilBoardFieldRulesGuard.test.ts \
+  src/test/unit/product/permissionCoverage.contract.test.ts \
+  src/test/unit/product/readAuthorizationCoverage.contract.test.ts \
+  ../packages/event-bus/src/index.pending.test.ts
+../node_modules/.bin/vitest run ../packages/event-bus/src/index.poison.test.ts
+```
+
+Results: 41/41 SLA tests, 60/60 rule/guard/authorization/recovery tests, and 2/2 poison-message
+tests (including a failed handler's redelivery without repeating successful siblings). Also
+passed: `npm run test:i18n` (81/81 plus locale audits), `npm run guard:ticket-board-field-rules`,
+`npm run lint:migrations` (zero violations, 21 annotations honoured),
+`node scripts/ci/artifact-drift.mjs --no-generate`, and `git diff --check`. No generated files
+changed. No shared-module implementation or API schema changed, so no shared build or API
+regeneration is needed for this diff. All 144 feature and 254 test entries retain their commit
+groups and implemented flags; these are implementation records, not a fresh acceptance pass.
+
+**Still blocked:** remote main remains `0bfe5f7a79`, with 21 commits absent from this branch.
+`git fetch origin main` failed writing `FETCH_HEAD`, and `git merge --no-edit origin/main` failed
+creating `ORIG_HEAD.lock`, both with `Operation not permitted`. Git metadata is read-only in this
+sandbox; host merge and resulting slot install/build/migration/restart remain outstanding. The
+existing three ITIL migrations still follow the last migration in the available main ref.
+The final remote check returned the same main revision. The requested commit,
+`fix: retry failed ticket SLA initialization`, was attempted with the required message format;
+`git add` failed creating `index.lock` with `Operation not permitted`, so no commit was created.
+The six-file diff remains for Mission Control's host commit; nothing was pushed.
+
+No shared Redis/Postgres commands, production actions, browser walkthrough, background agents,
+scheduled follow-ups, stashes, containers or databases were used or created. The latest scope
+assigns the full suites and browser check to the pipeline, so those and the production-build
+check were not repeated. Isolating the slot's event delivery and reproducing ticket SLA tracking
+on the running application remain required before the browser finding can be closed. The PR body
+was not edited externally under the repository-only scope; the Testing section above is ready for
+that update without claiming a pass the evidence does not support.

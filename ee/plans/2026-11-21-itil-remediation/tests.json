@@ -2273,5 +2273,19 @@
     ],
     "implemented": true,
     "description": "Render onboarding Current Categories with two ITIL boards: standard parents and children appear once with the displayed count, same-named custom rows remain separate regardless of legacy flags, children follow their parent representative across boards, and the wizard source rows stay unchanged"
+  },
+  {
+    "id": "T253",
+    "commitGroup": "sla",
+    "featureIds": ["F144"],
+    "implemented": true,
+    "description": "The ticket-created subscriber rejects an unsuccessful SLA start with its service error or a fallback error, exits the transaction through rollback and dispatches no timer or stage event; a successful no-policy result resolves without pause or stage work"
+  },
+  {
+    "id": "T254",
+    "commitGroup": "sla",
+    "featureIds": ["F129"],
+    "implemented": true,
+    "description": "The ticket-created subscriber passes the stored board, priority and creation time to the SLA service, publishes the returned resolution deadline as a stage-entered event only after transaction completion, and then dispatches the timer"
   }
 ]

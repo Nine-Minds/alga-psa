@@ -14,12 +14,15 @@ const recordResolutionMock = vi.hoisted(() => vi.fn());
 const startSlaForTicketMock = vi.hoisted(() => vi.fn());
 const syncPauseStateMock = vi.hoisted(() => vi.fn());
 const dispatchSlaBackendActionsMock = vi.hoisted(() => vi.fn());
+const registerAfterCommitMock = vi.hoisted(() => vi.fn());
+const publishWorkflowEventMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: loggerMock,
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  registerAfterCommit: (...args: unknown[]) => registerAfterCommitMock(...args),
   createTenantKnex: (...args: unknown[]) => createTenantKnexMock(...args),
   runWithTenant: vi.fn(async (_tenantId: string, fn: () => Promise<unknown>) => fn()),
   withTransaction: (knex: unknown, callback: (trx: unknown) => Promise<unknown>) =>
@@ -31,6 +34,10 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
   }),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishWorkflowEvent: (...args: unknown[]) => publishWorkflowEventMock(...args),
 }));
 
 vi.mock('@alga-psa/sla', () => ({
@@ -118,6 +125,8 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
     startSlaForTicketMock.mockReset();
     syncPauseStateMock.mockReset();
     dispatchSlaBackendActionsMock.mockReset();
+    registerAfterCommitMock.mockReset();
+    publishWorkflowEventMock.mockReset();
     createTenantKnexMock.mockResolvedValue({ knex: createCreatedTicketKnex() });
     withTransactionMock.mockImplementation(async (_knex, callback) => callback('trx'));
   });
@@ -144,6 +153,104 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
 
     expect(syncPauseStateMock).toHaveBeenCalledWith('trx', TENANT_ID, TICKET_ID, USER_ID);
     expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith([startAction, pauseAction]);
+  });
+
+  it.each(['policy lookup failed', undefined])(
+    'rejects an unsuccessful SLA start (%s) so the event bus can retry',
+    async (error) => {
+      startSlaForTicketMock.mockResolvedValue({
+        success: false,
+        sla_policy_id: null,
+        sla_started_at: null,
+        sla_response_due_at: null,
+        sla_resolution_due_at: null,
+        error,
+      });
+      const rolledBack = vi.fn();
+      withTransactionMock.mockImplementation(async (_knex, callback) => {
+        try {
+          return await callback('trx');
+        } catch (failure) {
+          rolledBack();
+          throw failure;
+        }
+      });
+
+      await expect(__testHooks.handleTicketCreatedEvent(createdEvent()))
+        .rejects.toThrow(error || 'startSlaForTicket failed');
+
+      expect(rolledBack).toHaveBeenCalledOnce();
+      expect(syncPauseStateMock).not.toHaveBeenCalled();
+      expect(registerAfterCommitMock).not.toHaveBeenCalled();
+      expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+      expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it('treats a successful lookup with no policy as untracked, not a retryable failure', async () => {
+    startSlaForTicketMock.mockResolvedValue({
+      success: true,
+      sla_policy_id: null,
+      sla_started_at: null,
+      sla_response_due_at: null,
+      sla_resolution_due_at: null,
+    });
+
+    await expect(__testHooks.handleTicketCreatedEvent(createdEvent())).resolves.toBeUndefined();
+
+    expect(syncPauseStateMock).not.toHaveBeenCalled();
+    expect(registerAfterCommitMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith([]);
+    expect(loggerMock.error).not.toHaveBeenCalled();
+  });
+
+  it('publishes the ticket’s actual SLA deadline after commit, then dispatches its timer', async () => {
+    const startedAt = new Date('2026-04-28T22:00:00Z');
+    const resolutionDueAt = new Date('2026-04-29T22:00:00Z');
+    startSlaForTicketMock.mockResolvedValue({
+      success: true,
+      sla_policy_id: startAction.policyId,
+      sla_started_at: startedAt,
+      sla_response_due_at: new Date('2026-04-28T23:00:00Z'),
+      sla_resolution_due_at: resolutionDueAt,
+      backendActions: [startAction],
+    });
+    syncPauseStateMock.mockResolvedValue({ success: true, is_now_paused: false });
+    const order: string[] = [];
+    withTransactionMock.mockImplementation(async (_knex, callback) => {
+      const actions = await callback('trx');
+      expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+      expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+      order.push('commit');
+      for (const [, hook] of registerAfterCommitMock.mock.calls) await hook();
+      return actions;
+    });
+    publishWorkflowEventMock.mockImplementation(async () => { order.push('stage'); });
+    dispatchSlaBackendActionsMock.mockImplementation(async () => { order.push('timer'); });
+
+    await __testHooks.handleTicketCreatedEvent(createdEvent());
+
+    expect(startSlaForTicketMock).toHaveBeenCalledWith(
+      'trx', TENANT_ID, TICKET_ID,
+      '00000000-0000-0000-0000-000000000010',
+      '00000000-0000-0000-0000-000000000011',
+      '00000000-0000-0000-0000-000000000012', startedAt
+    );
+    expect(registerAfterCommitMock).toHaveBeenCalledOnce();
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'TICKET_SLA_STAGE_ENTERED',
+      payload: expect.objectContaining({
+        ticketId: TICKET_ID,
+        slaPolicyId: startAction.policyId,
+        stage: 'resolution',
+        enteredAt: startedAt.toISOString(),
+        targetAt: resolutionDueAt.toISOString(),
+      }),
+      ctx: expect.objectContaining({ tenantId: TENANT_ID }),
+    }));
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith([startAction]);
+    expect(order).toEqual(['commit', 'stage', 'timer']);
   });
 
   it('does not start or pause a timer for a ticket created closed', async () => {

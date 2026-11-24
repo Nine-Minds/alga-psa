@@ -263,6 +263,10 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
                 ticketId,
                 error: startResult.error
               });
+              // Roll back partial SLA writes and let the event bus (or inbound
+              // delivery ledger) retry. Returning would acknowledge a ticket
+              // whose SLA never started, unlike a successful no-policy result.
+              throw new Error(startResult.error || 'startSlaForTicket failed');
             }
             // If no policy assigned, that's normal - just log at debug level
             return collected;

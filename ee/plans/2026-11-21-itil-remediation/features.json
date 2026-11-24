@@ -1276,5 +1276,11 @@
     "commitGroup": "category-rules",
     "implemented": true,
     "description": "Co-managed portable category exports preserve standard_category_id so restored categories keep their standard identity"
+  },
+  {
+    "id": "F144",
+    "commitGroup": "sla",
+    "implemented": true,
+    "description": "A failed SLA start rejects the ticket-created subscriber transaction so delivery can retry; a successful lookup with no policy remains a normal untracked ticket"
   }
 ]

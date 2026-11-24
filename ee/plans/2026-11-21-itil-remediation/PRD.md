@@ -323,6 +323,20 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Added beyond the feature list
 
+- **SLA start failure delivery (F144, T253–T254).** Investigation of the browser's untracked
+  tickets found a separate failure path: `startSlaForTicket` returns `success: false` on errors,
+  but the ticket-created subscriber logged the failure and resolved. The event bus could then
+  acknowledge delivery permanently. It now rejects inside the transaction, rolling back partial
+  writes and allowing existing delivery recovery to retry, as the resolution handler already
+  does. A successful lookup with no policy still resolves normally. Subscriber tests also drive
+  post-commit stage publication using the actual deadline returned by the SLA service.
+
+  This does **not** establish the cause of the reported browser failure. The slot log records
+  successful event publication, unscoped Redis streams, and later ticket-not-found deliveries.
+  Shared-infrastructure inspection or changes are outside this session's scope; delivery
+  isolation and a fresh browser acceptance run remain outstanding. No policy resolution order,
+  board assignment, backfill or migration is changed.
+
 - **Final category consumer audit (F141–F143, T246–T251).** Reference-data category import now
   checks the target board in its transaction; onboarding excludes ITIL targets. Project ticket
   linking/prefill filters and checklist options de-duplicate standard categories and translate
