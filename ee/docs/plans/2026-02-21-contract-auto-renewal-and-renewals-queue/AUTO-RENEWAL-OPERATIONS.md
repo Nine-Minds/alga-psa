@@ -292,6 +292,14 @@ short-term repeat runs, issuance retry, source selection, after-commit notificat
 client-scope refusal, overdue rows, linked drafts, draft navigation and lapsed pagination.
 The PostgreSQL suites additionally exercise create → extend → re-date → activate, generic
 assignment activation, a pending block that later finalizes, actual next-day forfeiture ordering,
-and more than 500 ineligible lapsed rows ahead of eligible results. This revision does not run
-those suites locally: the operator excludes shared infrastructure from this session. They remain
-for the isolated database CI lane. No deployment, revival, backfill, or hosted PR update is performed.
+and more than 500 ineligible lapsed rows ahead of eligible results.
+
+The follow-up verification reproduced the three reported PostgreSQL failures, then passed all
+25 tests in `autoRenewedTermBilling.db.test.ts` and `renewalDraftClone.db.test.ts` against an
+isolated `repro-pg-mc9` container and `renewal_check_mc9` database. The remainder tests now use
+invoice generation's persisted-period selection and execution-window API, rather than the legacy
+API that always uses the stored client cycle's dates. They also verify that an invoiced remainder
+cannot be charged again. The draft-refusal test now matches the localized message without a raw
+status interpolation and covers both closed statuses. Production behavior is unchanged by these
+test corrections. The container and database were removed after verification; no shared
+infrastructure, deployment, revival, backfill, or hosted PR update was involved.

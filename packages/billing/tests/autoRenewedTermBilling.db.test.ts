@@ -242,8 +242,21 @@ describe.runIf(enabled)('billing after an auto-renew extension', () => {
       .update({ lifecycle_state: 'billed', invoice_id: invoicedId, invoice_linked_at: new Date().toISOString() });
     expect((await runAutoRenewalExtensionPass(db, tenant, '2027-01-12'))[0].action).toBe('extended');
     await runAutoRenewalExtensionPass(db, tenant, '2027-01-12');
-    const result = await db.transaction((trx) => BillingEngine.forTransaction(trx, tenant)
-      .calculateBilling(w.clientId, '2027-01-16', '2027-02-01', w.billingCycleId));
+    // Invoice generation selects persisted due periods by their own execution window.
+    // calculateBilling uses the stored client cycle's full-month dates instead, so it
+    // cannot select this separate, mid-cycle renewal remainder.
+    const billTail = () => db.transaction(async (trx) => {
+      const engine = BillingEngine.forTransaction(trx, tenant);
+      const recurringTimingSelections = await engine.selectDueRecurringServicePeriodsForBillingWindow(
+        w.clientId, w.newTermStart, w.nextPeriodEnd,
+      );
+      return engine.calculateBillingForExecutionWindow(w.clientId, w.newTermStart, w.nextPeriodEnd, {
+        recurringTimingSelections,
+        recurringTimingSelectionSource: 'persisted',
+      });
+    });
+    const result = await billTail();
+    expect(result.error).toBeUndefined();
     const tail = result.charges.filter((charge: any) => charge.client_contract_line_id === w.lineId);
     expect(tail).toHaveLength(1);
     expect(tail[0].total).toBe(Math.round(150000 * 16 / 31));
@@ -253,6 +266,15 @@ describe.runIf(enabled)('billing after an auto-renew extension', () => {
       expect(periods.filter(p => p.start <= day && day < p.end), day).toHaveLength(1);
     }
     expect(periods.find(p => p.invoiceId === invoicedId)?.end).toBe('2027-01-16');
+
+    // Once an invoice claims the remainder, another generation must not charge it again.
+    const claimedTails = await db('recurring_service_periods')
+      .where({ tenant, obligation_id: w.lineId, source_rule_version: 'renewal_unbilled_remainder_v1' })
+      .update({ lifecycle_state: 'billed', invoice_id: uuidv4(), invoice_linked_at: new Date().toISOString() });
+    expect(claimedTails).toBe(1);
+    const repeated = await billTail();
+    expect(repeated.error).toBeUndefined();
+    expect(repeated.charges.filter((charge: any) => charge.client_contract_line_id === w.lineId)).toHaveLength(0);
   });
 
   it('creates a draft, extends the real source, and activates the re-dated linked successor without a billing gap', async () => {

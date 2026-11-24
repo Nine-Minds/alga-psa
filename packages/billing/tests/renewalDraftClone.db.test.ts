@@ -499,13 +499,14 @@ describe.runIf(enabled)('renewal draft content', () => {
     });
   });
 
-  it('refuses to draft from a closed work item, naming the status', async () => {
+  it.each(['non_renewing', 'completed'])('refuses to draft from a %s work item with localized copy', async (status) => {
     const w = await setup();
     await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
-      .update({ status: 'non_renewing' });
-    await expect(createDraft(w.clientContractId)).resolves.toMatchObject({
+      .update({ status });
+    // The localized refusal describes the rule without interpolating a raw status enum.
+    await expect(createDraft(w.clientContractId)).resolves.toEqual({
+      actionError: 'A renewal draft can only be created while the renewal is open.',
       messageKey: 'msp/contracts:errors.renewals.draftStatusNotEligible',
-      messageParams: { status: 'non_renewing' },
     });
   });
 
