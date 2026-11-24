@@ -232,6 +232,12 @@ export interface ScenarioPricingSchedule {
 }
 
 export interface ScenarioDiscount {
+  /** Calculation scope; line keys below are attachment eligibility only. */
+  scope?: 'invoice' | 'contract' | 'line' | 'service' | 'item';
+  scope_service_id?: string | null;
+  priority?: number | null;
+  /** Assignment attachments settle independently of line-linked definitions. */
+  source_identity?: string;
   discount_id: string;
   discount_name: string;
   discount_type: "percentage" | "fixed";

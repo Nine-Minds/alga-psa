@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatScheduleDiagnosticParams } from "./formatScheduleDiagnosticParams";
 import type { SimulationDiagnostic } from "@alga-psa/types";
 import { Alert, AlertDescription, AlertTitle } from "@alga-psa/ui/components/Alert";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
@@ -16,7 +17,7 @@ const NAMESPACE_PREFIX = "msp/contracts:";
 export function useBlockingDiagnosticMessage(): (
   diagnostic: SimulationDiagnostic,
 ) => string {
-  const { t } = useTranslation("msp/contracts");
+  const { t, i18n } = useTranslation("msp/contracts");
   return (diagnostic) => {
     if (!diagnostic.message_key) return diagnostic.message;
     const key = diagnostic.message_key.startsWith(NAMESPACE_PREFIX)
@@ -24,7 +25,7 @@ export function useBlockingDiagnosticMessage(): (
       : diagnostic.message_key;
     return t(key, {
       defaultValue: diagnostic.message,
-      ...(diagnostic.message_params ?? {}),
+      ...formatScheduleDiagnosticParams(diagnostic.message_params ?? {}, i18n?.resolvedLanguage ?? i18n?.language ?? "en"),
     });
   };
 }

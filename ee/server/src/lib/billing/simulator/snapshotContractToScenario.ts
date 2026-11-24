@@ -38,7 +38,6 @@ import {
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
 import { storedDiscountValueToPolicyValue } from "@alga-psa/billing/lib/billing/compute/contractInvoiceAdjustments";
 import {
-  recurringDiscountReducesFixedCharges,
   resolveRecurringDiscountScope,
 } from "@alga-psa/shared/billingClients/contractMonthlyValue";
 import { assumptionKey } from "./syntheticActivity";
@@ -1212,6 +1211,8 @@ const DISCOUNT_DEFINITION_COLUMNS: string[] = [
   "d.start_date",
   "d.end_date",
   "d.scope",
+  "d.scope_service_id",
+  "d.priority",
 ];
 
 /** A `discounts` definition row, however it is attached to the contract. */
@@ -1224,38 +1225,12 @@ interface DiscountDefinitionRow {
   end_date: ISO8601String | null;
   /** Null for a legacy unversioned row, which keeps its invoice-wide base. */
   scope: string | null;
+  scope_service_id: string | null;
+  priority: number | null;
+  source_identity?: string;
 }
 
-/**
- * Both recurring discount constructs the invoice settles every period: the
- * `discounts` definitions attached to a contract line
- * (`contract_line_discounts`) and those attached to the client-contract
- * assignment (`contract_discount_assignments`, read by
- * `loadApplicableDiscountRows` and netted by `contractMonthlyValue`). Missing
- * the second one, the simulator reported "0 discounts" and a gross total beside
- * a netted MRR. An assignment row has no line scope — empty
- * `contract_line_keys` is the contract-wide settlement `simulateContractScenario`
- * maps to one `contract_line_id: null` candidate, as a wizard draft does.
- * Line rows of other assignments are excluded; legacy rows with no assignment
- * are kept, as the engine's own query keeps them. `discounts.value` means a
- * fraction for a percentage and decimal currency for a fixed amount, so it
- * crosses into the evaluator's units through the one shared adapter.
- *
- * `discounts.scope` decides the base — not the attachment — so it is read with
- * the row and resolved by the same shared rule the monthly value nets with
- * (`recurringDiscountReducesFixedCharges`), rather than a second copy of it.
- * A simulated period prices every candidate invoice-wide
- * (`computeDiscountsAndAdjustments` builds each policy with `scope: "invoice"`),
- * so a scope whose base holds none of the contract's recurring charges must be
- * dropped here or it would reduce the whole period: a service-scoped row finds
- * no charge, because a recurring fixed charge is persisted serviceless, an
- * item-scoped row targets a single invoice item, and a line-scoped row attached
- * to no line has no line to reduce. Those are exactly the rows the invoice
- * settles to nothing and the monthly value leaves gross. The one case this
- * costs: a service-scoped discount that reduces a per-unit charge for that same
- * service on the real invoice is not simulated either — narrowing a simulated
- * policy to one service would mean changing the engine's compute step.
- */
+/** Carry policy identity, scope and priority through to shared settlement. */
 async function loadScenarioDiscounts(
   db: ReturnType<typeof tenantDb>,
   contractId: string,
@@ -1306,7 +1281,7 @@ async function loadScenarioDiscounts(
     attachedRows = (await attachedQuery
       .whereIn("a.client_contract_id", assignmentIds)
       .where("d.is_active", true)
-      .select(...DISCOUNT_DEFINITION_COLUMNS)) as DiscountDefinitionRow[];
+      .select(...DISCOUNT_DEFINITION_COLUMNS, "a.assignment_id as source_identity")) as DiscountDefinitionRow[];
   }
 
   const grouped = new Map<string, ScenarioDiscount>();
@@ -1321,20 +1296,13 @@ async function loadScenarioDiscounts(
     start_date: toMidnightIso(row.start_date),
     end_date: row.end_date ? toMidnightIso(row.end_date) : null,
     contract_line_keys: contractLineKeys,
+    scope: resolveRecurringDiscountScope(row.scope),
+    scope_service_id: row.scope_service_id ?? null,
+    priority: row.priority == null ? null : Number(row.priority),
+    source_identity: row.source_identity ?? row.discount_id,
   });
 
-  /** The shared scope rule, read against the line the row is attached to. */
-  const reducesContractCharges = (
-    row: DiscountDefinitionRow,
-    contractLineId: string | null,
-  ): boolean =>
-    recurringDiscountReducesFixedCharges(
-      resolveRecurringDiscountScope(row.scope),
-      contractLineId,
-    );
-
   for (const row of rows) {
-    if (!reducesContractCharges(row, row.contract_line_id)) continue;
     const existing = grouped.get(row.discount_id);
     if (existing) {
       if (!existing.contract_line_keys.includes(row.contract_line_id)) {
@@ -1345,10 +1313,9 @@ async function loadScenarioDiscounts(
     grouped.set(row.discount_id, toScenarioDiscount(row, [row.contract_line_id]));
   }
   for (const row of attachedRows) {
-    // A definition attached both ways keeps its line scope: the narrower one.
-    if (grouped.has(row.discount_id)) continue;
-    if (!reducesContractCharges(row, null)) continue;
-    grouped.set(row.discount_id, toScenarioDiscount(row, []));
+    const identity = row.source_identity ?? row.discount_id;
+    if (grouped.has(identity)) continue;
+    grouped.set(identity, toScenarioDiscount(row, []));
   }
   return Array.from(grouped.values());
 }

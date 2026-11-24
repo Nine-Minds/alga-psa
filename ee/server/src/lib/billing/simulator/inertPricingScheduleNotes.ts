@@ -18,7 +18,6 @@ import type {
   SimulationDiagnostic,
 } from "@alga-psa/types";
 import type { ContractBillingCalculationResult } from "@alga-psa/billing/lib/billing/domain";
-import { formatCurrencyFromMinorUnits } from "@alga-psa/core/formatters";
 import type { SimulationCalculationPeriodInput } from "./loadSimulationCalculationInput";
 
 /** The marker `computeFixedCharges` puts on a charge priced off a schedule. */
@@ -47,9 +46,9 @@ export function inertPricingScheduleNotes(params: {
   period: SimulationCalculationPeriodInput;
   calculation: ContractBillingCalculationResult;
   currencyCode: string;
-  periodLabel: string;
 }): SimulationDiagnostic[] {
-  const { scenario, period, calculation, currencyCode, periodLabel } = params;
+  const { scenario, period, calculation, currencyCode } = params;
+  const periodLabel = `${period.window.startDate} – ${period.window.endDateExclusive}`;
   const notes: SimulationDiagnostic[] = [];
   const seen = new Set<string>();
 
@@ -82,12 +81,12 @@ export function inertPricingScheduleNotes(params: {
       scenarioLine?.contract_line_name ??
       facts.line.contractLineName ??
       "this line";
-    const rate = formatCurrencyFromMinorUnits(rateCents, "en-US", currencyCode);
+    const rate = `${rateCents / 100} ${currencyCode}`;
     notes.push({
       severity: "info",
       message: MESSAGE_TEMPLATE[reason](rate, periodLabel, lineName),
       message_key: MESSAGE_KEY[reason],
-      message_params: { rate, period: periodLabel, line: lineName },
+      message_params: { rateCents, currencyCode, periodStart: period.window.startDate, periodEnd: period.window.endDateExclusive, line: lineName },
       ...(lineKey ? { line_key: lineKey } : {}),
       ...(scenarioLine ? { line_name: scenarioLine.contract_line_name } : {}),
     });

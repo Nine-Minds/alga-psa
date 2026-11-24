@@ -246,7 +246,7 @@ describe("contract simulator ScenarioPanel", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows a pricing schedule's line scope and keeps it through an edit", () => {
+  it("preserves a pricing schedule's line scope through a rate edit", () => {
     // A scoped schedule prices its own line and outranks contract-wide rows, so
     // the scenario must never quietly widen one to the whole contract.
     const saved: ScenarioPricingSchedule[][] = [];
@@ -265,12 +265,7 @@ describe("contract simulator ScenarioPanel", () => {
     );
 
     fireEvent.click(screen.getByText("Advanced contract changes"));
-    const scope = screen.getByLabelText("Schedule line") as HTMLSelectElement;
-    // The scope names the line it belongs to.
-    expect(scope.value).toBe("line-1");
-    expect(
-      within(scope).getByRole("option", { name: "Usage plan" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Schedule line")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Schedule rate"), {
       target: { value: "950" },
@@ -282,10 +277,6 @@ describe("contract simulator ScenarioPanel", () => {
       }),
     ]);
 
-    // And it can be widened only deliberately.
-    fireEvent.change(scope, { target: { value: "" } });
-    expect(saved.at(-1)).toEqual([
-      expect.objectContaining({ contract_line_key: null }),
-    ]);
+
   });
 });

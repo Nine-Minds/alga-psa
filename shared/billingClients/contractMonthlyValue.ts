@@ -1,4 +1,6 @@
 import type { Knex } from 'knex';
+import { allocateByLargestRemainder, evaluateContractInvoiceAdjustments, type AutomaticDiscountPolicy, type DiscountScope, type InvoiceAdjustmentCharge } from './contractInvoiceAdjustments';
+import { loadContractValuationPeriods, valuationDateOnly, valuationDay, type ValuationAssignment } from './contractValuationPeriods';
 import { tenantDb } from '@alga-psa/db';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
@@ -101,38 +103,11 @@ const toCents = (value: number | string | null | undefined): number | null => {
 };
 
 /**
- * The valuation period containing `asOf`: the calendar month, half-open
- * `[first of month, first of next month)`.
- *
- * Schedule selection is period-based in the engine — a schedule governs a
- * charge when it OVERLAPS the service period being billed, not when it covers
- * one particular day (`billingEngine.ts`: `effective_date <
- * servicePeriodEndExclusive AND (end_date IS NULL OR end_date >
- * servicePeriodStartExclusive)`). Valuing a single day therefore disagreed with
- * the invoice whenever a schedule started or ended mid-period: a rate effective
- * the 1st to the 10th is billed for the whole month, while a value taken on the
- * 22nd saw no schedule at all.
- *
- * A monthly value's period is the calendar month, which is also the service
- * period of the monthly, calendar-aligned cadence this figure is stated in.
- * A contract billed on another cadence or anchor can still have a service
- * period that straddles two months; aligning this window to the line's own
- * cadence belongs to the cadence card that owns period derivation here.
- */
-const monthPeriodOf = (asOf: string): { start: string; end: string } => {
-  const start = `${asOf.slice(0, 7)}-01`;
-  const next = new Date(Date.parse(`${start}T00:00:00.000Z`));
-  next.setUTCMonth(next.getUTCMonth() + 1);
-  return { start, end: next.toISOString().slice(0, 10) };
-};
-
-/**
  * `discounts.scope` — the base a configured discount reduces. Mirrors
- * `DiscountScope` in packages/billing's `contractInvoiceAdjustments.ts`, which
- * shared code cannot import; the values are pinned by the
+ * `DiscountScope` in the shared invoice evaluator; the values are pinned by the
  * `discounts_scope_check` constraint.
  */
-export type RecurringDiscountScope = 'invoice' | 'contract' | 'line' | 'service' | 'item';
+export type RecurringDiscountScope = DiscountScope;
 
 /**
  * Same rule as the engine's `resolveDiscountScope`: an unknown or missing scope
@@ -145,36 +120,14 @@ export const resolveRecurringDiscountScope = (scope: string | null | undefined):
     : 'invoice';
 
 /**
- * Whether a recurring discount of this scope reduces a contract's recurring
- * fixed charges at all — the one copy of the rule, shared with the simulator's
- * snapshot so a simulated period nets exactly what the invoice settles and
- * this valuation reports. Exactly as `chargesInScope` narrows the base on the
- * invoice:
- *  - 'service' reduces charges carrying that service, and a recurring fixed
- *    charge is persisted serviceless (one `service_id: null` parent per
- *    assignment + line), so it never touches a fixed charge, whichever
- *    attachment carries it.
- *  - 'item' targets one invoice item — a one-off base by construction.
- *  - 'line' is based on the line the definition is attached to; an
- *    assignment-attached row supplies none, and the evaluator then finds
- *    nothing in scope, so it reduces nothing.
- * 'invoice' and 'contract' both contain the contract's fixed charges.
- */
-export const recurringDiscountReducesFixedCharges = (
-  scope: RecurringDiscountScope,
-  contractLineId: string | null,
-): boolean => {
-  if (scope === 'service' || scope === 'item') return false;
-  if (scope === 'line' && contractLineId === null) return false;
-  return true;
-};
-
-/**
  * One recurring contract discount as the valuation reads it: a `discounts` row
  * attached either to a contract line (`contract_line_discounts`) or to the
  * client-contract assignment (`contract_discount_assignments`).
  */
 interface RecurringDiscountRow {
+  discountId: string;
+  serviceId: string | null;
+  priority: number | null;
   clientContractId: string;
   /** Null for an assignment-attached (contract-wide) discount. */
   contractLineId: string | null;
@@ -204,7 +157,7 @@ export interface ContractFixedMonthlyValue {
   /**
    * Recurring amount of one billing period of each non-Usage line, in the
    * line's own cadence (what a line header printed next to its frequency
-   * should show). Same numbers the monthly value is built from.
+   * should show), gross of discounts. Discounts settle as separate items.
    */
   linePeriodCentsByLine: Map<string, number>;
 }
@@ -240,7 +193,7 @@ interface ContractValuation {
  *  - Each line is normalized to a monthly cadence via its billing_frequency.
  *  - Active recurring contract discounts are netted, each against the base its
  *    `discounts.scope` gives it on the invoice; a scope that reduces no
- *    recurring fixed charge ('service', 'item') reduces nothing here either
+ *    recurring charge reduces nothing here either
  *    (see {@link loadRecurringDiscountRows}).
  */
 export async function getContractMonthlyFixedValuesByContract(
@@ -263,9 +216,6 @@ async function computeContractValuations(
   }
 
   const asOf = asOfDate ?? new Date().toISOString().slice(0, 10);
-  // The billing period `asOf` falls in; pricing schedules are selected against
-  // it, exactly as the engine selects them against the service period it bills.
-  const valuationPeriod = monthPeriodOf(asOf);
   const db = tenantDb(conn, tenant);
 
   const lines = (await db.table('contract_lines as cln')
@@ -276,12 +226,18 @@ async function computeContractValuations(
       'cln.contract_line_type',
       'cln.billing_frequency',
       'cln.custom_rate',
+      'cln.cadence_owner',
+      'cln.start_date',
+      'cln.end_date',
     )) as Array<{
       contract_line_id: string;
       contract_id: string;
       contract_line_type: string | null;
       billing_frequency: string | null;
       custom_rate: number | string | null;
+      cadence_owner?: string;
+      start_date?: string | Date | null;
+      end_date?: string | Date | null;
     }>;
 
   const fixedLineIds = lines
@@ -308,6 +264,20 @@ async function computeContractValuations(
     contractSchedules.push(row);
     schedulesByContract.set(row.contract_id, contractSchedules);
   }
+
+  const discountRows = await loadRecurringDiscountRows(db, contractIds, asOf);
+  const periods = await loadContractValuationPeriods(conn, tenant,
+    lines.filter((line) => line.contract_line_type === 'Fixed' && schedulesByContract.has(line.contract_id)),
+    discountRows.assignments, asOf);
+  let currentAssignmentId = '';
+  // Invoice persistence keeps product service IDs but groups fixed services
+  // into a serviceless parent. Preserve that distinction for discount scope.
+  let productCentsByLine = new Map<string, Map<string, number>>();
+  const addProduct = (lineId: string, serviceId: string, cents: number) => {
+    const products = productCentsByLine.get(lineId) ?? new Map<string, number>();
+    products.set(serviceId, (products.get(serviceId) ?? 0) + cents);
+    productCentsByLine.set(lineId, products);
+  };
 
   const membersByLine = new Map<string, FixedMemberValuationRow[]>();
   if (fixedLineIds.length > 0) {
@@ -576,7 +546,9 @@ async function computeContractValuations(
           // valid unit rate bills nothing (mirrors the engine's unit branch).
           continue;
         }
-        totalCents += Math.round(quantity * rateCents);
+        const cents = Math.round(quantity * rateCents);
+        totalCents += cents;
+        if (member.item_kind === 'product') addProduct(line.contract_line_id, member.service_id, cents);
       }
 
       // The engine applies an active pricing schedule BEFORE the line rate, and
@@ -593,13 +565,11 @@ async function computeContractValuations(
       // Selection is the shared resolver's: line-scoped rows before
       // contract-wide, newest effective date first, and a null rate on the
       // selected row blocks older rows and falls through to the chain below.
-      // The period is the month containing asOf (see monthPeriodOf), so a
-      // schedule that overlaps the period the engine is billing is applied by
-      // both, whichever day of that period the value is taken on.
+      // Use actual service coverage; normalization does not define a period.
       const activeSchedule = selectActivePricingSchedule(
         schedulesByContract.get(line.contract_id) ?? [],
         line.contract_line_id,
-        valuationPeriod,
+        periods.get(`${currentAssignmentId}:${line.contract_line_id}`) ?? valuationDay(asOf),
       );
       const scheduledRateCents = activeSchedule ? toCents(activeSchedule.custom_rate) : null;
 
@@ -625,7 +595,11 @@ async function computeContractValuations(
         } else {
           const bundleProducts = bundleMembers.filter((member) => member.item_kind === 'product');
           const bundleOthers = bundleMembers.filter((member) => member.item_kind !== 'product');
-          totalCents += productMembersRecurringTotalCents(bundleProducts.map(toRateInput));
+          for (const product of bundleProducts) {
+            const cents = productMembersRecurringTotalCents([toRateInput(product)]);
+            totalCents += cents;
+            addProduct(line.contract_line_id, product.service_id, cents);
+          }
           const deriveFrom = (contributionOf: (member: FixedMemberValuationRow, quantity: number) => number | null): number | null => {
             let derived = 0;
             let hasRate = false;
@@ -675,124 +649,87 @@ async function computeContractValuations(
     // valuation (minor units).
     return toCents(line.custom_rate) ?? 0;
   };
-  const lineMonthlyCents = (line: (typeof lines)[number]): number =>
-    normalizeToMonthlyCents(linePeriodCents(line), line.billing_frequency);
-
   const valueByContract = new Map<string, ContractFixedMonthlyValue>();
-  const grossPeriodCentsByLine = new Map<string, number>();
-  for (const line of lines) {
-    const existing = valueByContract.get(line.contract_id)
-      ?? { contractId: line.contract_id, monthlyValueCents: 0, hasVariableUsage: false, hasCadencePrepaidBlock: false, linePeriodCentsByLine: new Map<string, number>() };
-    if (line.contract_line_type === 'Usage' || lineIdsWithUsageConfigs.has(line.contract_line_id)) {
-      existing.hasVariableUsage = true;
-    }
-    if (cadenceBlockFeeByLine.has(line.contract_line_id)) {
-      existing.hasCadencePrepaidBlock = true;
-    }
-    if (line.contract_line_type !== 'Usage') {
-      existing.monthlyValueCents += lineMonthlyCents(line);
-      // `linePeriodCentsByLine` stays GROSS of discounts: a line header prints
-      // the line fee the engine bills, and the engine bills gross charges and
-      // records discounts as separate invoice items.
-      const periodCents = linePeriodCents(line);
-      existing.linePeriodCentsByLine.set(line.contract_line_id, periodCents);
-      grossPeriodCentsByLine.set(line.contract_line_id, periodCents);
-    }
-    valueByContract.set(line.contract_id, existing);
-  }
-
-  // Recurring contract discounts reduce what the engine bills every period, so
-  // the recurring value is stated net of them.
-  const discountRows = await loadRecurringDiscountRows(db, contractIds, asOf);
   const monthlyValueCentsByAssignment = new Map<string, number>();
-  if (discountRows.assignments.length > 0) {
-    const rowsByAssignment = new Map<string, RecurringDiscountRow[]>();
-    for (const row of discountRows.rows) {
-      const assignmentRows = rowsByAssignment.get(row.clientContractId) ?? [];
-      assignmentRows.push(row);
-      rowsByAssignment.set(row.clientContractId, assignmentRows);
-    }
-    const frequencyByLine = new Map(lines.map((line) => [line.contract_line_id, line.billing_frequency]));
-    const contractIdByLine = new Map(lines.map((line) => [line.contract_line_id, line.contract_id]));
-    const grossMonthlyByContract = new Map(
-      [...valueByContract].map(([contractId, value]) => [contractId, value.monthlyValueCents]),
-    );
-
-    /** Monthly reduction one assignment's discounts make to its contract. */
-    const monthlyReductionFor = (assignmentId: string, contractId: string): number => {
-      const rows = rowsByAssignment.get(assignmentId) ?? [];
-      if (rows.length === 0) return 0;
-      const grossMonthly = grossMonthlyByContract.get(contractId) ?? 0;
-      // A fixed amount lands once per invoice, so a line-attached one is
-      // subtracted in the LINE's own cadence, before the monthly normalization
-      // (the quote-conversion carry-over's rule), and never takes a line below
-      // zero. Under a wider scope the invoice spreads that one amount over more
-      // charges than the fixed value contains, which this cannot see.
-      const linePeriodReduction = new Map<string, number>();
-      let monthlyReduction = 0;
-      for (const row of rows) {
-        // The configured scope decides the base, exactly as `chargesInScope`
-        // narrows it on the invoice: only the scopes whose base contains the
-        // contract's recurring fixed charges reduce this value, by the one rule
-        // the simulator's snapshot reads too.
-        if (!recurringDiscountReducesFixedCharges(row.scope, row.contractLineId)) continue;
-        // Eligibility is line-level for a line-attached row, as in
-        // `loadApplicableDiscountRows`: the line must belong to this
-        // assignment's contract.
-        if (row.contractLineId !== null && contractIdByLine.get(row.contractLineId) !== contractId) continue;
-        // A percentage reduces every charge of its base by the same fraction,
-        // so the fixed value's share is that fraction of the base's fixed
-        // gross: the attached line under 'line' scope, the whole contract
-        // under 'contract' and 'invoice' (a line attachment is an eligibility
-        // trigger there, never an implicit narrowing — `resolveDiscountScope`).
-        if (row.discountType === 'percentage' && row.scope !== 'line') {
-          monthlyReduction += Math.round(grossMonthly * row.value);
-          continue;
+  for (const contractId of contractIds) {
+    const contractLines = lines.filter((line) => line.contract_id === contractId);
+    const assignments = discountRows.assignments.filter((row) => row.contractId === contractId);
+    const contexts = assignments.length ? assignments : [{ clientContractId: '', contractId }];
+    let rolledUp: ContractFixedMonthlyValue | undefined;
+    for (const assignment of contexts) {
+      currentAssignmentId = assignment.clientContractId;
+      productCentsByLine = new Map();
+      const grossPeriods = new Map(contractLines.map((line) => [line.contract_line_id, line.contract_line_type === 'Usage' ? 0 : linePeriodCents(line)]));
+      const charges: InvoiceAdjustmentCharge[] = contractLines.flatMap((line) => {
+        const periodGross = grossPeriods.get(line.contract_line_id) ?? 0;
+        const products = productCentsByLine.get(line.contract_line_id) ?? new Map<string, number>();
+        const productTotal = [...products.values()].reduce((sum, cents) => sum + cents, 0);
+        const components: Array<[string | null, number]> = [[null, periodGross - productTotal], ...products.entries()];
+        // Keep normalization at the line boundary; splitting product scope
+        // must not introduce extra monthly rounding.
+        const monthly = allocateByLargestRemainder(normalizeToMonthlyCents(periodGross, line.billing_frequency),
+          components.map(([, amount], index) => ({ key: String(index), weight: amount })));
+        return components.map(([serviceId, amount], index) => ({
+          item_id: `${line.contract_line_id}:${index}`,
+          client_contract_id: assignment.clientContractId,
+          contract_line_ids: [line.contract_line_id],
+          service_id: serviceId,
+          description: '', quantity: 1, unit_price: Number(amount),
+          net_amount: monthly.get(String(index)) ?? 0,
+        }));
+      });
+      const policies = new Map<string, AutomaticDiscountPolicy>();
+      for (const row of discountRows.rows) {
+        if (row.clientContractId !== assignment.clientContractId || policies.has(row.discountId)) continue;
+        const attachedLine = contractLines.find((line) => line.contract_line_id === row.contractLineId);
+        // Attachment is eligibility, not scope. A usage-only line has no
+        // recurring charge on this projection and cannot trigger a discount.
+        if (row.contractLineId && (!attachedLine || (grossPeriods.get(row.contractLineId) ?? 0) <= 0)) continue;
+        let value = row.discountType === 'fixed' ? Math.round(row.value * 100) : row.value;
+        let discountType = row.discountType;
+        if (attachedLine && row.scope === 'line') {
+          // Take the nominal reduction in the line cadence BEFORE monthly
+          // normalization, including its rounding. Settlement still caps it
+          // against the remaining eligible monthly charge capacity.
+          const gross = grossPeriods.get(attachedLine.contract_line_id) ?? 0;
+          const reduction = row.discountType === 'fixed' ? value : Math.round(gross * value);
+          value = normalizeToMonthlyCents(gross, attachedLine.billing_frequency)
+            - normalizeToMonthlyCents(Math.max(0, gross - reduction), attachedLine.billing_frequency);
+          discountType = 'fixed';
+        } else if (attachedLine && row.discountType === 'fixed') {
+          value = normalizeToMonthlyCents(value, attachedLine.billing_frequency);
         }
-        if (row.contractLineId !== null) {
-          const grossPeriod = grossPeriodCentsByLine.get(row.contractLineId);
-          // A discount on a Usage line has no fixed amount to reduce.
-          if (grossPeriod === undefined) continue;
-          const reduction = row.discountType === 'fixed'
-            ? Math.round(row.value * 100)
-            : Math.round(grossPeriod * row.value);
-          linePeriodReduction.set(
-            row.contractLineId,
-            (linePeriodReduction.get(row.contractLineId) ?? 0) + reduction,
-          );
-          continue;
-        }
-        // Assignment-attached fixed amount: treated as a MONTHLY amount — the
-        // valuation has no invoice-cadence concept, so a contract invoiced on
-        // another cadence over-states the reduction by that cadence's factor.
-        monthlyReduction += Math.round(row.value * 100);
+        // Assignment fixed discounts are monthly approximations: $30 per
+        // quarterly invoice is valued as $30/month, rather than $10/month.
+        policies.set(row.discountId, {
+          discount_id: row.discountId, discount_name: row.discountId,
+          discount_type: discountType, value, scope: row.scope,
+          client_contract_id: assignment.clientContractId,
+          contract_line_id: row.contractLineId,
+          applies_to_service_id: row.serviceId, priority: row.priority,
+        });
       }
-      for (const [lineId, reduction] of linePeriodReduction) {
-        const grossPeriod = grossPeriodCentsByLine.get(lineId) ?? 0;
-        const frequency = frequencyByLine.get(lineId) ?? null;
-        monthlyReduction += normalizeToMonthlyCents(grossPeriod, frequency)
-          - normalizeToMonthlyCents(Math.max(0, grossPeriod - reduction), frequency);
+      const net = evaluateContractInvoiceAdjustments({ charges, automaticDiscounts: [...policies.values()] }).netAmount;
+      if (assignment.clientContractId) monthlyValueCentsByAssignment.set(assignment.clientContractId, net);
+      const value: ContractFixedMonthlyValue = {
+        contractId, monthlyValueCents: net,
+        hasVariableUsage: contractLines.some((line) => line.contract_line_type === 'Usage' || lineIdsWithUsageConfigs.has(line.contract_line_id)),
+        hasCadencePrepaidBlock: contractLines.some((line) => cadenceBlockFeeByLine.has(line.contract_line_id)),
+        linePeriodCentsByLine: new Map(contractLines.filter((line) => line.contract_line_type !== 'Usage')
+          .map((line) => [line.contract_line_id, grossPeriods.get(line.contract_line_id) ?? 0])),
+      };
+      const active = assignment.isActive !== false && (!assignment.startDate || assignment.startDate <= asOf)
+        && (!assignment.endDate || assignment.endDate >= asOf);
+      if (active) {
+        if (rolledUp) rolledUp.monthlyValueCents += net;
+        else rolledUp = value;
+      } else if (!valueByContract.has(contractId)) {
+        // Draft/expired overview headers remain useful, but historical
+        // assignment discounts must not leak into a current assignment.
+        valueByContract.set(contractId, { ...value, monthlyValueCents: charges.reduce((sum, charge) => sum + charge.net_amount, 0) });
       }
-      return monthlyReduction;
-    };
-
-    const reductionByContract = new Map<string, number>();
-    for (const assignment of discountRows.assignments) {
-      const reduction = monthlyReductionFor(assignment.clientContractId, assignment.contractId);
-      monthlyValueCentsByAssignment.set(
-        assignment.clientContractId,
-        Math.max(0, (grossMonthlyByContract.get(assignment.contractId) ?? 0) - reduction),
-      );
-      // A contract with several assignments (pre client-owned-contracts) nets
-      // every assignment's rows into its single contract-level value.
-      reductionByContract.set(
-        assignment.contractId,
-        (reductionByContract.get(assignment.contractId) ?? 0) + reduction,
-      );
     }
-    for (const [contractId, value] of valueByContract) {
-      value.monthlyValueCents = Math.max(0, value.monthlyValueCents - (reductionByContract.get(contractId) ?? 0));
-    }
+    if (rolledUp) valueByContract.set(contractId, rolledUp);
   }
 
   return { byContract: valueByContract, monthlyValueCentsByAssignment };
@@ -830,18 +767,26 @@ async function loadRecurringDiscountRows(
   contractIds: string[],
   asOf: string,
 ): Promise<{
-  assignments: Array<{ clientContractId: string; contractId: string }>;
+  assignments: ValuationAssignment[];
   rows: RecurringDiscountRow[];
 }> {
   const assignmentRows = (await db.table('client_contracts')
     .whereIn('contract_id', contractIds)
-    .select('client_contract_id', 'contract_id')) as Array<{
+    .select('client_contract_id', 'contract_id', 'client_id', 'start_date', 'end_date', 'is_active')) as Array<{
       client_contract_id: string;
       contract_id: string;
+      client_id: string;
+      start_date: string | Date;
+      end_date: string | Date | null;
+      is_active: boolean;
     }>;
   const assignments = assignmentRows.map((row) => ({
     clientContractId: row.client_contract_id,
     contractId: row.contract_id,
+    clientId: row.client_id,
+    startDate: row.start_date ? valuationDateOnly(row.start_date) : undefined,
+    endDate: row.end_date ? valuationDateOnly(row.end_date) : null,
+    isActive: row.is_active,
   }));
   if (assignments.length === 0) return { assignments, rows: [] };
 
@@ -858,9 +803,12 @@ async function loadRecurringDiscountRows(
   db.tenantJoin(lineQuery, 'contract_line_discounts as cld', 'd.discount_id', 'cld.discount_id');
   const lineRows = (await activeAsOf(lineQuery, 'd')
     .whereIn('cld.client_contract_id', assignmentIds)
-    .select('cld.client_contract_id', 'cld.contract_line_id', 'd.scope', 'd.discount_type', 'd.value')) as Array<{
+    .select('cld.client_contract_id', 'cld.contract_line_id', 'd.discount_id', 'd.scope', 'd.scope_service_id', 'd.priority', 'd.discount_type', 'd.value')) as Array<{
       client_contract_id: string;
       contract_line_id: string | null;
+      discount_id: string;
+      scope_service_id: string | null;
+      priority: number | null;
       scope: string | null;
       discount_type: string;
       value: number | string | null;
@@ -870,8 +818,12 @@ async function loadRecurringDiscountRows(
   db.tenantJoin(assignmentQuery, 'discounts as d', 'd.discount_id', 'a.discount_id');
   const attachedRows = (await activeAsOf(assignmentQuery, 'd')
     .whereIn('a.client_contract_id', assignmentIds)
-    .select('a.client_contract_id', 'd.scope', 'd.discount_type', 'd.value')) as Array<{
+    .select('a.client_contract_id', 'a.assignment_id as source_identity', 'd.discount_id', 'd.scope', 'd.scope_service_id', 'd.priority', 'd.discount_type', 'd.value')) as Array<{
       client_contract_id: string;
+      discount_id: string;
+      source_identity: string;
+      scope_service_id: string | null;
+      priority: number | null;
       scope: string | null;
       discount_type: string;
       value: number | string | null;
@@ -880,6 +832,9 @@ async function loadRecurringDiscountRows(
   const rows: RecurringDiscountRow[] = [];
   for (const row of lineRows) {
     rows.push({
+      discountId: row.discount_id,
+      serviceId: row.scope === 'service' ? row.scope_service_id ?? null : null,
+      priority: row.priority == null ? null : Number(row.priority),
       clientContractId: row.client_contract_id,
       contractLineId: row.contract_line_id ?? null,
       scope: resolveRecurringDiscountScope(row.scope),
@@ -889,6 +844,9 @@ async function loadRecurringDiscountRows(
   }
   for (const row of attachedRows) {
     rows.push({
+      discountId: row.source_identity ?? row.discount_id,
+      serviceId: row.scope === 'service' ? row.scope_service_id ?? null : null,
+      priority: row.priority == null ? null : Number(row.priority),
       clientContractId: row.client_contract_id,
       contractLineId: null,
       scope: resolveRecurringDiscountScope(row.scope),

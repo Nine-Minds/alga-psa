@@ -158,7 +158,6 @@ function notesFor(
     },
     calculation,
     currencyCode: "USD",
-    periodLabel: "Nov 2026",
   });
 }
 
@@ -176,10 +175,10 @@ describe("simulator notes for a schedule that prices nothing", () => {
       severity: "info",
       message_key: "contractSimulator.diagnostics.scheduleWithoutFixedFee",
       line_key: "line-products",
-      message_params: { rate: "$200.00", period: "Nov 2026" },
+      message_params: { rateCents: 20000, currencyCode: "USD", periodStart: "2026-11-01", periodEnd: "2026-12-01" },
     });
-    expect(notes[0].message).toContain("$200.00");
-    expect(notes[0].message).toContain("Nov 2026");
+    expect(notes[0].message).toContain("200 USD");
+    expect(notes[0].message).toContain("2026-11-01");
   });
 
   it("says a per-unit line has no fixed fee for the schedule either", async () => {
@@ -208,7 +207,7 @@ describe("simulator notes for a schedule that prices nothing", () => {
       message_key: "contractSimulator.diagnostics.scheduleWithoutService",
       line_key: "line-no-service",
     });
-    expect(notes[0].message).toContain("$200.00");
+    expect(notes[0].message).toContain("200 USD");
   });
 
   it("stays quiet when a charge was priced off the schedule", async () => {

@@ -508,6 +508,8 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
      * so it is overridable here; null is a legacy row written before the
      * column existed. Defaults to the attachment's own scope.
      */
+    priority?: number;
+    serviceId?: string;
     scope?: 'invoice' | 'contract' | 'line' | 'service' | 'item' | null;
   }): Promise<string> {
     const discountId = uuidv4();
@@ -517,6 +519,8 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
       discount_name: `${params.discountType} discount`,
       discount_type: params.discountType,
       value: params.value,
+      priority: params.priority ?? null,
+      scope_service_id: params.serviceId ?? null,
       start_date: `${params.startDate ?? '2023-01-01'}T00:00:00.000Z`,
       end_date: params.endDate ? `${params.endDate}T00:00:00.000Z` : null,
       is_active: params.isActive ?? true,
@@ -963,4 +967,40 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
       { currencyCode: 'USD', totalCents: 25000 },
     ]);
   });
+  it('uses an anniversary period rather than the calendar month for schedules', async () => {
+    const line = await createBundleFixedLine(50000);
+    const { clientContractId, contractId } = await assignContractLineToClient(context, line, { startDate: '2023-01-15' });
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: line }).update({ cadence_owner: 'contract' });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', endDate: '2023-01-10', customRate: 90000 });
+    expect(await monthlyValueOf(clientContractId, '2023-01-22')).toBe(50000);
+  });
+
+  it('caps a contract-scoped fixed reduction across the whole contract', async () => {
+    const { clientContractId, firstLineId, secondLineId } = await twoFixedLineContract();
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: firstLineId }).update({ custom_rate: 10000 });
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: secondLineId }).update({ custom_rate: 90000 });
+    await addContractDiscount({ clientContractId, contractLineId: firstLineId, scope: 'contract', discountType: 'fixed', value: 200 });
+    expect(await monthlyValueOf(clientContractId)).toBe(80000);
+  });
+
+  it('settles overlapping scopes by priority and remaining eligible capacity', async () => {
+    const { clientContractId, firstLineId, secondLineId } = await twoFixedLineContract();
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: firstLineId }).update({ custom_rate: 10000 });
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: secondLineId }).update({ custom_rate: 90000 });
+    await addContractDiscount({ clientContractId, contractLineId: firstLineId, scope: 'line', discountType: 'percentage', value: 1, priority: 2 });
+    await addContractDiscount({ clientContractId, scope: 'contract', discountType: 'percentage', value: 0.1, priority: 1 });
+    expect(await monthlyValueOf(clientContractId)).toBe(81000);
+  });
+
+  it('nets a service discount on a recurring product while keeping its header gross', async () => {
+    const { contractLineId, members } = await createUnitPricedFixedLine([{ name: 'Discounted Product', quantity: 1, unitRateCents: 10000 }]);
+    const serviceId = members[0].serviceId;
+    await context.db('service_catalog').where({ tenant: context.tenantId, service_id: serviceId }).update({ item_kind: 'product' });
+    const { clientContractId, contractId } = await assignContractLineToClient(context, contractLineId, { startDate: '2023-01-01' });
+    await addContractDiscount({ clientContractId, scope: 'service', serviceId, discountType: 'percentage', value: 0.1 });
+    expect(await monthlyValueOf(clientContractId)).toBe(9000);
+    const totals = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [contractId], '2023-01-15');
+    expect(totals.get(contractId)!.linePeriodCentsByLine.get(contractLineId)).toBe(10000);
+  });
+
 });

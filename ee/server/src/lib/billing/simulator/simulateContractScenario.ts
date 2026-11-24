@@ -3,6 +3,7 @@
  * shared domain once per document, and map its canonical result for display.
  * It contains no charge-family dispatch, pricing, or production-record shape.
  */
+import { applyScenarioDiscounts } from "./applyScenarioDiscounts";
 import type { Knex } from "knex";
 import {
   blockedSimulationResult,
@@ -48,7 +49,7 @@ async function priceContractScenario(
   const input = await loadSimulationCalculationInput(knex, tenant, scenario);
   const scheduleNotes: SimulationDiagnostic[] = [];
   const periods = input.periods.map((period) => {
-    const calculation = calculateContractBilling({
+    const grossCalculation = calculateContractBilling({
       schemaVersion: 1,
       execution: {
         mode: "simulate",
@@ -75,22 +76,7 @@ async function priceContractScenario(
           startDate: period.window.startDate,
           endDate: period.window.endDateExclusive,
         },
-        discountCandidates: (input.scenario.discounts ?? []).flatMap(
-          (discount) =>
-            (discount.contract_line_keys.length
-              ? discount.contract_line_keys
-              : [null]
-            ).map((contractLineId) => ({
-              discount_id: discount.discount_id,
-              discount_name: discount.discount_name,
-              discount_type: discount.discount_type,
-              value: discount.value,
-              start_date: discount.start_date,
-              end_date: discount.end_date,
-              contract_line_id: contractLineId,
-              tenant: input.tenant,
-            })),
-        ),
+        discountCandidates: [],
         adjustments: (input.scenario.adjustments ?? []).filter(
           (adjustment) =>
             adjustment.period_index == null ||
@@ -98,6 +84,7 @@ async function priceContractScenario(
         ),
       },
     });
+    const calculation = applyScenarioDiscounts(grossCalculation, input.scenario.discounts ?? [], input.tenant);
     const simulated = buildSimulatedPeriod(
       period,
       input.scenario,
@@ -112,7 +99,6 @@ async function priceContractScenario(
         period,
         calculation,
         currencyCode: input.currencyCode,
-        periodLabel: simulated.label,
       }),
     );
     return simulated;

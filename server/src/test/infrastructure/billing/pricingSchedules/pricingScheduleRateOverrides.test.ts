@@ -838,14 +838,13 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       );
       expect(invoicedNet).toBe(90000);
 
-      // The scenario carries neither row: a simulated period prices every
-      // candidate invoice-wide, so a scope the invoice settles to nothing has
-      // to be left out of the snapshot.
+      // Both policies survive the snapshot; shared settlement finds no charge
+      // in either scope, so neither produces a simulated discount.
       const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
         contractId,
         clientContractId
       });
-      expect(scenario.discounts ?? []).toEqual([]);
+      expect(scenario.discounts).toHaveLength(2);
       scenario.horizon = { start_date: '2023-01-01T00:00:00Z', period_count: 1 };
       const simulated = await simulateContractScenario(context.db, context.tenantId, scenario);
       expect(simulated.periods[0]!.lines.filter((line) => line.charge_type === 'discount')).toEqual([]);
@@ -858,6 +857,86 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
         '2023-01-15'
       );
       expect(values.get(clientContractId)!.monthlyValueCents).toBe(invoicedNet);
+    });
+
+    it.each([
+      ['line percentage', 99000],
+      ['contract fixed', 80000],
+      ['overlapping priority', 81000],
+      ['product service', 99000],
+      ['non-calendar expired schedule', 100000],
+      ['non-calendar overlapping schedule', 180000],
+    ] as const)('agrees invoice, simulator and MRR on %s', async (kind, expected) => {
+      const anniversary = kind.startsWith('non-calendar');
+      const start = anniversary ? '2023-01-15' : '2023-01-01';
+      const end = anniversary ? '2023-02-15' : '2023-02-01';
+      const { simulateContractScenario, snapshotContractToScenario } = await import('@ee/lib/billing/simulator');
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Scoped Discount Parity', billing_frequency: 'monthly',
+        is_active: true, owner_client_id: context.clientId, status: 'active',
+      }, 'contract_id');
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId, contract_id: contractId,
+        start_date: start, end_date: null, is_active: true,
+      }, 'client_contract_id');
+      const lines: string[] = [];
+      const services: string[] = [];
+      for (const amount of [10000, 90000]) {
+        const serviceId = await createTestService(context, {
+          service_name: `Scope ${amount}`, billing_method: 'fixed', default_rate: amount, tax_region: 'US-NY',
+        });
+        const line = await createFixedPlanAssignment(context, serviceId, {
+          contractId, clientContractId,
+          planName: `Scope ${amount}`, billingFrequency: 'monthly', baseRateCents: amount,
+          detailBaseRateCents: amount, quantity: 1, startDate: `${start}T00:00:00Z`, billingTiming: 'advance',
+          cadenceOwner: anniversary ? 'contract' : 'client',
+        });
+        await attachPlanToContract({ ...line, contractId, clientContractId });
+        if (kind === 'product service' && amount === 10000) {
+          await context.db('service_catalog').where({ tenant: context.tenantId, service_id: serviceId }).update({ item_kind: 'product' });
+        }
+        await materializeRecurringServicePeriods(context, line.contractLineId);
+        lines.push(line.contractLineId);
+        services.push(serviceId);
+      }
+      const addDiscount = async (scope: string, type: string, value: number, priority: number, linked: string[]) => {
+        const id = uuidv4();
+        await context.db('discounts').insert({
+          tenant: context.tenantId, discount_id: id, discount_name: kind, discount_type: type, value,
+          scope, priority, scope_service_id: scope === 'service' ? services[0] : null,
+          start_date: '2023-01-01', end_date: null, is_active: true,
+        });
+        for (const lineId of linked) await context.db('contract_line_discounts').insert({
+          tenant: context.tenantId, client_contract_id: clientContractId, contract_line_id: lineId, discount_id: id,
+        });
+      };
+      if (anniversary) await context.db('contract_pricing_schedules').insert({
+        tenant: context.tenantId, schedule_id: uuidv4(), contract_id: contractId, custom_rate: 90000,
+        effective_date: kind === 'non-calendar expired schedule' ? '2023-01-01' : '2023-02-10',
+        end_date: kind === 'non-calendar expired schedule' ? '2023-01-10' : null,
+      });
+      else if (kind === 'contract fixed') await addDiscount('contract', 'fixed', 200, 1, [lines[0]]);
+      else if (kind === 'overlapping priority') {
+        await addDiscount('contract', 'percentage', 0.1, 1, [lines[1]]);
+        await addDiscount('line', 'percentage', 1, 2, [lines[0]]);
+      } else if (kind === 'product service') await addDiscount('service', 'percentage', 0.1, 1, [lines[0]]);
+      else await addDiscount('line', 'percentage', 0.1, 1, [lines[0]]);
+      const billingCycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId, billing_cycle: 'monthly', effective_date: start,
+        period_start_date: start, period_end_date: end,
+      }, 'billing_cycle_id');
+      const invoice = await generateInvoiceForCycle(billingCycleId);
+      expect(invoice).not.toBeNull();
+      const charges = await context.db('invoice_charges')
+        .where({ tenant: context.tenantId, invoice_id: invoice!.invoice_id }).select('net_amount');
+      const net = charges.reduce((sum: number, row: { net_amount: number | string }) => sum + Number(row.net_amount), 0);
+      expect(net).toBe(expected);
+      const scenario = await snapshotContractToScenario(context.db, context.tenantId, { contractId, clientContractId });
+      scenario.horizon = { start_date: `${start}T00:00:00Z`, period_count: 1 };
+      const simulated = await simulateContractScenario(context.db, context.tenantId, scenario);
+      expect(simulated.periods[0]?.subtotal).toBe(net);
+      const values = await getContractMonthlyValuesByAssignment(context.db, context.tenantId, [clientContractId], anniversary ? '2023-01-22' : '2023-01-15');
+      expect(values.get(clientContractId)?.monthlyValueCents).toBe(net);
     });
 
     it('snapshots both recurring discount constructs in the evaluator units', async () => {

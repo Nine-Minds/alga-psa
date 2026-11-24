@@ -81,6 +81,9 @@ const CLIENT_CONTRACT_ID = 'cc-1';
 
 interface Fixture {
   lines: Array<Record<string, unknown>>;
+  members?: Array<Record<string, unknown>>;
+  assignments?: Array<Record<string, unknown>>;
+  cycles?: Array<Record<string, unknown>>;
   schedules?: Array<Record<string, unknown>>;
   lineDiscounts?: Array<Record<string, unknown>>;
   assignmentDiscounts?: Array<Record<string, unknown>>;
@@ -113,18 +116,29 @@ function buildKnex(fixture: Fixture) {
       case 'contract_pricing_schedules':
         return buildThenableQuery(fixture.schedules ?? []);
       case 'contract_line_service_configuration as clsc':
+        return buildThenableQuery(fixture.members ?? []);
+      case 'contract_line_services':
+      case 'service_prices':
+      case 'recurring_service_periods':
+      case 'client_billing_settings':
       case 'contract_line_service_configuration':
       case 'contract_line_unit_pricing_revisions as rev':
       case 'contract_line_prepaid_blocks':
         return buildThenableQuery([]);
       case 'client_contracts':
-        return buildThenableQuery([
-          { client_contract_id: CLIENT_CONTRACT_ID, contract_id: CONTRACT_ID },
-        ]);
+        return buildThenableQuery(fixture.assignments ?? [assignment]);
+      case 'clients':
+        return buildThenableQuery([{ client_id: 'client-1', billing_cycle: 'monthly' }]);
+      case 'client_billing_cycles':
+        return buildThenableQuery(fixture.cycles ?? []);
+      case 'contracts':
+        return buildThenableQuery([{ contract_id: CONTRACT_ID, currency_code: 'USD' }]);
+      case 'default_billing_settings':
+        return buildThenableQuery([{ default_currency_code: 'USD' }]);
       case 'discounts as d':
-        return buildThenableQuery(fixture.lineDiscounts ?? []);
+        return buildThenableQuery((fixture.lineDiscounts ?? []).map((row, i) => ({ discount_id: `line-discount-${i}`, ...row })));
       case 'contract_discount_assignments as a':
-        return buildThenableQuery(fixture.assignmentDiscounts ?? []);
+        return buildThenableQuery((fixture.assignmentDiscounts ?? []).map((row, i) => ({ discount_id: `assignment-discount-${i}`, ...row })));
       default:
         throw new Error(`Unexpected table ${table}`);
     }
@@ -345,4 +359,67 @@ describe('contract reports value a contract at the engine rate', () => {
   it('leaves an undiscounted, unscheduled contract on its line rate', async () => {
     expect(await reportedMonthlyRecurring({ lines: [bundleLine()] })).toBe(50000);
   });
+  it('uses the non-calendar service period containing the valuation date', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      cycles: [{ client_id: 'client-1', period_start_date: '2026-06-15', period_end_date: '2026-07-15' }],
+      schedules: [schedule({ end_date: '2026-06-10' })],
+    })).toBe(50000);
+  });
+
+  it('uses contract-anniversary boundaries independently of normalization', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine({ cadence_owner: 'contract' })],
+      assignments: [{ client_contract_id: CLIENT_CONTRACT_ID, contract_id: CONTRACT_ID, start_date: '2026-01-15', is_active: true }],
+      schedules: [schedule({ end_date: '2026-06-10' })],
+    })).toBe(50000);
+  });
+
+  it('does not cap a contract-scoped fixed discount at its attachment line', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine({ custom_rate: 10000 }), bundleLine({ contract_line_id: 'line-2', custom_rate: 90000 })],
+      lineDiscounts: [{ client_contract_id: CLIENT_CONTRACT_ID, contract_line_id: 'line-1', scope: 'contract', discount_type: 'fixed', value: 200 }],
+    })).toBe(80000);
+  });
+
+  it('honors priority and remaining capacity for overlapping scopes', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine({ custom_rate: 10000 }), bundleLine({ contract_line_id: 'line-2', custom_rate: 90000 })],
+      lineDiscounts: [
+        { client_contract_id: CLIENT_CONTRACT_ID, contract_line_id: 'line-1', scope: 'line', discount_type: 'percentage', value: 1, priority: 2 },
+        { client_contract_id: CLIENT_CONTRACT_ID, contract_line_id: 'line-2', scope: 'contract', discount_type: 'percentage', value: 0.1, priority: 1 },
+      ],
+    })).toBe(81000);
+  });
+
+  it('settles a definition linked to two lines only once', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine({ custom_rate: 10000 }), bundleLine({ contract_line_id: 'line-2', custom_rate: 90000 })],
+      lineDiscounts: ['line-1', 'line-2'].map((line) => ({ discount_id: 'same', client_contract_id: CLIENT_CONTRACT_ID,
+        contract_line_id: line, scope: 'contract', discount_type: 'percentage', value: 0.1 })),
+    })).toBe(90000);
+  });
+
+  it('nets service-scoped recurring product discounts', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine({ custom_rate: null })],
+      members: [{ contract_line_id: 'line-1', service_id: 'product', config_id: 'config', quantity: 1,
+        item_kind: 'product', pricing_basis: 'unit', custom_rate: 10000, default_rate: 10000 }],
+      assignmentDiscounts: [{ client_contract_id: CLIENT_CONTRACT_ID, scope: 'service', scope_service_id: 'product', discount_type: 'percentage', value: 0.1 }],
+    })).toBe(9000);
+  });
+
+  it('keeps historical assignment discounts out of the current overview rollup', async () => {
+    const { getContractMonthlyFixedValuesByContract } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyFixedValuesByContract(buildKnex({
+      lines: [bundleLine()],
+      assignments: [
+        { client_contract_id: CLIENT_CONTRACT_ID, contract_id: CONTRACT_ID, start_date: '2026-01-01', is_active: true },
+        { client_contract_id: 'old', contract_id: CONTRACT_ID, start_date: '2025-01-01', end_date: '2025-12-31', is_active: false },
+      ],
+      assignmentDiscounts: [{ client_contract_id: 'old', scope: 'contract', discount_type: 'fixed', value: 100 }],
+    }), 'tenant-1', [CONTRACT_ID], '2026-06-15');
+    expect(values.get(CONTRACT_ID)?.monthlyValueCents).toBe(50000);
+  });
+
 });

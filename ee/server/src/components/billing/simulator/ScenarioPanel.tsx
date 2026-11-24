@@ -1508,8 +1508,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       effective_date: `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
                       end_date: null,
                       custom_rate: null,
-                      // A new schedule is contract-wide until a line is picked,
-                      // the same default the saved table uses (NULL scope).
+                      // New schedules retain the saved table's contract-wide default.
                       contract_line_key: null,
                     },
                   ])
@@ -1521,18 +1520,17 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               </button>
             </div>
             {pricingSchedules.length > 0 && (
-              <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
                 <span>Starts</span>
                 <span>Ends</span>
                 <span>{t("contractSimulator.scenario.columns.rate", { defaultValue: "Rate" })}</span>
-                <span>{t("contractSimulator.scenario.columns.appliesTo", { defaultValue: "Applies to" })}</span>
                 <span className="w-3" />
               </div>
             )}
             {pricingSchedules.map((schedule, index) => (
               <div
                 key={index}
-                className="mt-1 grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-1"
+                className="mt-1 grid grid-cols-[1fr_1fr_1fr_auto] gap-1"
               >
                 <DatePicker
                   label={t(
@@ -1611,54 +1609,6 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     }
                   />
                 </CurrencyAdornment>
-                {/*
-                 * Scope is part of the rate chain: a schedule scoped to a line
-                 * prices that line only and outranks contract-wide rows. It is
-                 * shown and kept on every edit, so a scenario never turns a
-                 * scoped schedule into a contract-wide one behind the user's back.
-                 */}
-                <select
-                  aria-label={t(
-                    "contractSimulator.scenario.fields.scheduleLine",
-                    { defaultValue: "Schedule line" },
-                  )}
-                  className={fieldClass}
-                  value={schedule.contract_line_key ?? ""}
-                  onChange={(event) =>
-                    onPricingSchedulesChange(
-                      pricingSchedules.map((candidate, candidateIndex) =>
-                        candidateIndex === index
-                          ? {
-                              ...candidate,
-                              contract_line_key: event.target.value || null,
-                            }
-                          : candidate,
-                      ),
-                    )
-                  }
-                >
-                  <option value="">
-                    {t("contractSimulator.scenario.allLines", {
-                      defaultValue: "all lines",
-                    })}
-                  </option>
-                  {lines.map((line) => (
-                    <option key={line.key} value={line.key}>
-                      {line.contract_line_name}
-                    </option>
-                  ))}
-                  {/* A scope whose line left the scenario stays scoped, visibly. */}
-                  {schedule.contract_line_key &&
-                    !lines.some(
-                      (line) => line.key === schedule.contract_line_key,
-                    ) && (
-                      <option value={schedule.contract_line_key}>
-                        {t("contractSimulator.scenario.scheduleLineMissing", {
-                          defaultValue: "line not in this scenario",
-                        })}
-                      </option>
-                    )}
-                </select>
                 <button
                   type="button"
                   aria-label={t("contractSimulator.scenario.removeSchedule", {
@@ -1716,7 +1666,6 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                 <span>{t("contractSimulator.scenario.columns.name", { defaultValue: "Name" })}</span>
                 <span>{t("contractSimulator.scenario.columns.type", { defaultValue: "Type" })}</span>
                 <span>{t("contractSimulator.scenario.columns.value", { defaultValue: "Value" })}</span>
-                <span>{t("contractSimulator.scenario.columns.appliesTo", { defaultValue: "Applies to" })}</span>
                 <span className="w-3" />
               </div>
             )}
