@@ -50,6 +50,7 @@ import {
 import { toast } from 'react-hot-toast';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 
 interface ClientContractsTabProps {
   onRefreshNeeded?: () => void;
@@ -82,6 +83,9 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   const { t } = useTranslation('msp/contracts');
   const { formatDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
+  // A client cycle has spellings (bi-weekly, semi-annually) the line-frequency
+  // enum does not carry; same helper the contract header uses.
+  const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const router = useRouter();
   const [clientContracts, setClientContracts] = useState<IContractWithClient[]>([]);
   const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);
@@ -377,7 +381,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       width: '9rem',
       headerClassName: 'min-w-[9rem]',
       cellClassName: 'min-w-[9rem] max-w-none whitespace-nowrap',
-      render: (value: string | null, record) => formatBillingFrequency(value ?? record.billing_frequency),
+      // The cadence the engine bills this contract on, which is what the
+      // contract's own header shows: with no line on the contract's own
+      // schedule every line follows the owning client's billing cycle, and the
+      // stored contract frequency is never read.
+      render: (value: string | null, record) =>
+        (record.contract_cadence_line_count ?? 0) === 0 && record.owner_client_billing_cycle
+          ? formatClientBillingCycleLabel(record.owner_client_billing_cycle)
+          : formatBillingFrequency(value ?? record.billing_frequency),
     },
     {
       title: t('clientContracts.columns.poIndicator', { defaultValue: 'PO' }),

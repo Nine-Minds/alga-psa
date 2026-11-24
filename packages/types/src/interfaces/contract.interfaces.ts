@@ -44,6 +44,14 @@ export interface IContractWithClient extends IContract {
   /** Real uploaded client logo URL (batched); null when none. */
   logoUrl?: string | null;
   owner_client_name?: string | null;
+  /** `clients.billing_cycle` of the owning client: what client-cadence lines bill on. */
+  owner_client_billing_cycle?: string | null;
+  /**
+   * Lines billing on the contract's OWN schedule. Zero means every line follows
+   * the owning client's cycle, so the contract-level billing frequency is a
+   * value the engine never reads.
+   */
+  contract_cadence_line_count?: number;
   client_contract_id?: string;
   assignment_status?: ClientContractDerivedStatus;
   contract_header_status?: ContractStatus;

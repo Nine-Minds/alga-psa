@@ -342,11 +342,27 @@ const Contract = {
           'c.client_id',
           'c.client_name',
           'owner.client_name as owner_client_name',
+          'owner.billing_cycle as owner_client_billing_cycle',
           'cc.start_date',
           'cc.end_date',
           'template.template_name as template_contract_name'
         )
         .orderBy('cc.created_at', 'desc');
+
+      // How many lines bill on the contract's OWN schedule. With none, every
+      // line follows the owning client's billing cycle and the contract-level
+      // billing_frequency is a value the engine never reads — the list has to
+      // show the same cadence the contract's header does. Grouped on its own
+      // rather than as a SELECT-list EXISTS, which Citus refuses on a
+      // distributed table.
+      const contractCadenceCounts = (await db.table('contract_lines')
+        .where('cadence_owner', 'contract')
+        .groupBy('contract_id')
+        .select('contract_id')
+        .count({ total: 'contract_line_id' })) as Array<{ contract_id: string; total: number | string }>;
+      const contractCadenceLineCounts = new Map(
+        contractCadenceCounts.map((row) => [row.contract_id, Number(row.total ?? 0)]),
+      );
 
       const tenantToday = await getTenantLocalToday(knexOrTrx, tenant);
       return rows.map((row: any) => {
@@ -363,6 +379,7 @@ const Contract = {
           status: assignmentStatus,
           assignment_status: assignmentStatus,
           contract_header_status: row.contract_header_status ?? row.status,
+          contract_cadence_line_count: contractCadenceLineCounts.get(row.contract_id) ?? 0,
         };
       });
     } catch (error) {

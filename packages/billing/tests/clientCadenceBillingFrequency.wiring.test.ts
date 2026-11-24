@@ -56,8 +56,11 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(wizard).toContain('const draftFrequency = draftFrequencyUnansweredMessage();');
     const actions = read('../src/actions/contractWizardActions.ts');
     expect(actions).toContain(
-      'client_billing_cycle: await getClientBillingCycle(knex, tenant, clientContract.client_id),',
+      'client_billing_cycle: await readScopedClientBillingCycle(knex, tenant, user, clientContract.client_id),',
     );
+    // The cycle comes from a scoped read: a client the caller may not read
+    // reads as not found rather than handing its cadence to the wizard.
+    expect(actions).toContain("createClientScopeContext(knex, tenant, user)).narrowing('client', 'c')");
   });
 
   it('the central line update resolves the frequency against the owning client cycle', () => {
@@ -184,12 +187,38 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).not.toMatch(/\.update\(/);
   });
 
+  // A tenant full of mismatches must not ship the whole list, client names
+  // included, on every dashboard load: the rows are capped and the total is a
+  // count. Behaviour: clientCadenceFrequencyAudit.query.test.ts.
+  it('the audit is capped and reports the total separately', () => {
+    const source = read('../src/actions/contractCadenceFrequencyAudit.ts');
+    expect(source).toContain('listClientCadenceFrequencyMismatches(knex, { ...scope, limit })');
+    expect(source).toContain('countClientCadenceFrequencyMismatches(knex, scope)');
+    expect(source).toContain('return { mismatches, totalCount };');
+    const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
+    expect(rule).toContain('export async function countClientCadenceFrequencyMismatches(');
+    expect(rule).toContain("query.orderBy('cl.contract_line_id').limit(params.limit)");
+  });
+
   it('the billing dashboard is the entry point to that list', () => {
     const overview = read('../src/components/billing-dashboard/Overview.tsx');
     expect(overview).toContain('<ContractCadenceFrequencyAuditPanel />');
     const panel = read('../src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel.tsx');
-    expect(panel).toContain('listContractCadenceFrequencyMismatches');
+    expect(panel).toContain('listContractCadenceFrequencyMismatches({ limit: PREVIEW_ROWS })');
     expect(panel).toContain("t('cadenceFrequencyAudit.description'");
+    expect(panel).toContain('count: totalCount');
+  });
+
+  // The contract list and the contract header answer "what is this billed on"
+  // with the same value, from the same rule: no line on the contract's own
+  // schedule means the owning client's cycle.
+  it('the contract list states the cycle the header states', () => {
+    const model = read('../src/models/contract.ts');
+    expect(model).toContain("'owner.billing_cycle as owner_client_billing_cycle'");
+    expect(model).toContain('contract_cadence_line_count: contractCadenceLineCounts.get(row.contract_id) ?? 0');
+    const tab = read('../src/components/billing-dashboard/contracts/ClientContractsTab.tsx');
+    expect(tab).toContain('formatClientBillingCycleLabel(record.owner_client_billing_cycle)');
+    expect(tab).toContain("(record.contract_cadence_line_count ?? 0) === 0 && record.owner_client_billing_cycle");
   });
 });
 
@@ -279,10 +308,19 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(source).toContain("follow that client's billing cycle");
   });
 
-  it('the preview names the client cycle under client cadence', () => {
+  it('the preview names the client cycle under client cadence, translated', () => {
     const source = read('../src/components/billing-dashboard/contracts/recurringAuthoringPreview.ts');
     expect(source).toContain('clientBillingCycle');
     expect(source).toContain('recurringPreview.cadenceOwner.client.summaryWithCycle');
+    // The cycle goes through the reader's language, never the raw token
+    // (behaviour: clientCadenceFrequencyLocalization.ui.test.tsx).
+    expect(source).toContain('cycle: formatCycle(input.clientBillingCycle)');
+    for (const relative of [
+      '../src/components/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx',
+      '../src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep.tsx',
+    ]) {
+      expect(read(relative)).toContain('formatClientBillingCycle');
+    }
   });
 
   it('the line list shows the billed cycle, flags a mismatch and offers the resolution', () => {
