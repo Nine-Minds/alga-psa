@@ -101,6 +101,12 @@ export async function refreshClientCadenceLineFrequencies(
     clientId: string;
     previousBillingCycle: string | null | undefined;
     nextBillingCycle: string;
+    /**
+     * Limit the refresh to these contracts. Used when contracts change OWNER
+     * (a client merge): only the moved contracts' lines start following the new
+     * client's cycle, and the receiving client's own lines must be left alone.
+     */
+    contractIds?: readonly string[];
   },
 ): Promise<string[]> {
   const previous = canonicalCadenceName(params.previousBillingCycle);
@@ -108,8 +114,10 @@ export async function refreshClientCadenceLineFrequencies(
   if (previous === null || next === null || previous === next) return [];
 
   const lines = await listClientCadenceLinesForClient(trx, params);
+  const movedContracts = params.contractIds ? new Set(params.contractIds) : null;
   const lineIds = lines
     .filter((line) => canonicalCadenceName(line.billing_frequency) === previous)
+    .filter((line) => movedContracts === null || movedContracts.has(line.contract_id))
     .map((line) => line.contract_line_id);
   if (lineIds.length === 0) return [];
 

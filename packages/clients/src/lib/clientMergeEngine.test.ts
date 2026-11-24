@@ -64,7 +64,15 @@ class FakeBuilder {
   private conflictMerge: string[] | null = null;
   private conflictIgnore = false;
 
-  constructor(private readonly tableName: string) {}
+  private readonly tableName: string;
+  /** `contract_lines as cl` reads the same rows as `contract_lines`. */
+  private readonly alias: string;
+
+  constructor(name: string) {
+    const [tableName, alias] = name.split(' as ');
+    this.tableName = tableName;
+    this.alias = alias ?? tableName;
+  }
 
   addJoin(join: Join) {
     this.joins.push(join);
@@ -240,16 +248,18 @@ class FakeBuilder {
         const merged: Row = { ...row };
         for (const [column, value] of Object.entries(row)) {
           merged[`${this.tableName}.${column}`] = value;
+          merged[`${this.alias}.${column}`] = value;
         }
         for (const join of this.joins) {
-          const joinedTable = join.left.split('.')[0];
-          const leftColumn = join.left.split('.')[1];
-          const rightColumn = join.right.split('.')[1];
+          const [joinedTable, joinAlias] = join.table.split(' as ');
+          const leftColumn = join.left.split('.').pop()!;
+          const rightColumn = join.right.split('.').pop()!;
           const match = table(joinedTable).find(
             (joinedRow) => joinedRow[leftColumn] === row[rightColumn]);
           if (match) {
             for (const [column, value] of Object.entries(match)) {
               merged[`${joinedTable}.${column}`] = value;
+              merged[`${joinAlias ?? joinedTable}.${column}`] = value;
               if (!(column in merged)) merged[column] = value;
             }
           }
@@ -420,6 +430,42 @@ describe('executeClientMerge', () => {
     const sourceProfiles = table('client_billing_profiles').filter((row) => row.client_id === 'source');
     expect(sourceProfiles).toHaveLength(1);
     expect(sourceProfiles[0]).toMatchObject({ is_default: true, is_system_managed_default: true, name: 'Acme North' });
+  });
+
+  it('relabels only the moved lines that agreed with the source cycle', async () => {
+    // A client-cadence line's rate is per CLIENT billing period, so a moved
+    // contract now bills on the target's cycle. The frequency has to say so —
+    // without erasing a legacy mismatch or touching the target's own lines.
+    table('clients')[0].billing_cycle = 'monthly';
+    table('clients')[1].billing_cycle = 'quarterly';
+    table('contracts').push(
+      { tenant: TENANT, contract_id: 'moved-contract', owner_client_id: 'source', is_system_managed_default: false },
+      { tenant: TENANT, contract_id: 'target-contract', owner_client_id: 'target', is_system_managed_default: false },
+    );
+    state['contract_lines'] = [];
+    installedTables.add('contract_lines');
+    table('contract_lines').push(
+      { tenant: TENANT, contract_line_id: 'agreed', contract_id: 'moved-contract', cadence_owner: 'client', billing_frequency: 'monthly', custom_rate: 30000 },
+      { tenant: TENANT, contract_line_id: 'legacy-mismatch', contract_id: 'moved-contract', cadence_owner: 'client', billing_frequency: 'annually', custom_rate: 120000 },
+      { tenant: TENANT, contract_line_id: 'own-contract-cadence', contract_id: 'moved-contract', cadence_owner: 'contract', billing_frequency: 'monthly', custom_rate: 10000 },
+      { tenant: TENANT, contract_line_id: 'target-own', contract_id: 'target-contract', cadence_owner: 'client', billing_frequency: 'monthly', custom_rate: 20000 },
+    );
+
+    await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+
+    const frequencyOf = (lineId: string) =>
+      table('contract_lines').find((row) => row.contract_line_id === lineId)!.billing_frequency;
+    // Agreed with the source's monthly cycle: now states the target's quarterly one.
+    expect(frequencyOf('agreed')).toBe('quarterly');
+    // Already disagreed: left alone, so it stays on the mismatch audit.
+    expect(frequencyOf('legacy-mismatch')).toBe('annually');
+    // Bills on the contract's own schedule: its frequency is honoured as is.
+    expect(frequencyOf('own-contract-cadence')).toBe('monthly');
+    // The receiving client's own line is none of this merge's business.
+    expect(frequencyOf('target-own')).toBe('monthly');
   });
 
   it('re-stamps billing history onto the target without touching its profile', async () => {

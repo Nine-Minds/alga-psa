@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
+import { applyClientBillingCycleChangeWithStoredAnchor } from '@alga-psa/shared/billingClients/applyClientCadenceChange';
 import type {
   ApplyFieldResult,
   MappingApplyFieldContext,
@@ -243,6 +244,17 @@ export const accountDestinationProvider: MappingDestinationProvider = {
           { url: afterValue as string, properties: merged },
           tenant,
           knex as Knex.Transaction
+        );
+      } else if (field.fieldKey === 'billing_cycle') {
+        // A cadence change is more than a column: the cycle windows, the
+        // recurring-period ledger and the frequency label on the lines that
+        // agreed with the old cycle move with it. Mapping writes already run in
+        // the submission's transaction, like updateClient above.
+        await applyClientBillingCycleChangeWithStoredAnchor(
+          knex as Knex.Transaction,
+          tenant,
+          targetRef,
+          afterValue as Parameters<typeof applyClientBillingCycleChangeWithStoredAnchor>[3],
         );
       } else {
         await ClientModel.updateClient(

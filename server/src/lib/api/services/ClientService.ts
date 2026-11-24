@@ -27,6 +27,7 @@ import {
 } from '@alga-psa/clients/models';
 import type { ClientBillingProfileResponse } from '../schemas/client';
 import { withClientSinceDateString } from '@alga-psa/clients/lib/clientSince';
+import { applyClientBillingCycleChangeWithStoredAnchor } from '@alga-psa/shared/billingClients/applyClientCadenceChange';
 import {
   CreateClientData,
   UpdateClientData,
@@ -739,6 +740,25 @@ export class ClientService extends BaseService<IClient> {
       await assertClientPatchKeepsSeatArrangement(trx, context.tenant, id, updateData).catch((error: unknown) => {
         throw error instanceof ClientSeatArrangementError ? new ConflictError(error.message) : error;
       });
+
+      // A cadence change is more than a column: it regenerates the cycle
+      // windows and the recurring-period ledger, and re-labels the frequency of
+      // the client-cadence lines that agreed with the old cycle (their rate is
+      // per client period and does not scale). Written through the shared entry
+      // point BEFORE the generic update, which no longer carries the column.
+      const requestedBillingCycle = updateData.billing_cycle;
+      delete updateData.billing_cycle;
+      if (
+        typeof requestedBillingCycle === 'string'
+        && requestedBillingCycle !== before.billing_cycle
+      ) {
+        await applyClientBillingCycleChangeWithStoredAnchor(
+          trx,
+          context.tenant,
+          id,
+          requestedBillingCycle as Parameters<typeof applyClientBillingCycleChangeWithStoredAnchor>[3],
+        );
+      }
 
       // Update client
       const [client] = await db.table('clients')

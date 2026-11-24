@@ -82,3 +82,47 @@ export async function applyClientCadenceChange(
     nextBillingCycle: input.billingCycle,
   });
 }
+
+/**
+ * A cycle change from a path that does not author anchor settings (the REST
+ * client update, the service-request account mapping): the client's stored
+ * anchor is preserved and `applyClientCadenceChange` adapts it to the new
+ * cycle. Without this, those paths wrote `clients.billing_cycle` alone and left
+ * the cycle windows, the recurring-period ledger and the line frequencies
+ * behind.
+ */
+export async function applyClientBillingCycleChangeWithStoredAnchor(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  billingCycle: BillingCycleType,
+): Promise<void> {
+  const settings = (await tenantDb(trx, tenant).table('client_billing_settings')
+    .where({ client_id: clientId })
+    .first(
+      'billing_cycle_anchor_day_of_month',
+      'billing_cycle_anchor_month_of_year',
+      'billing_cycle_anchor_day_of_week',
+      'billing_cycle_anchor_reference_date',
+    )) as
+      | {
+          billing_cycle_anchor_day_of_month?: number | null;
+          billing_cycle_anchor_month_of_year?: number | null;
+          billing_cycle_anchor_day_of_week?: number | null;
+          billing_cycle_anchor_reference_date?: string | Date | null;
+        }
+      | undefined;
+
+  await applyClientCadenceChange(trx, tenant, {
+    clientId,
+    billingCycle,
+    anchor: {
+      dayOfMonth: settings?.billing_cycle_anchor_day_of_month ?? null,
+      monthOfYear: settings?.billing_cycle_anchor_month_of_year ?? null,
+      dayOfWeek: settings?.billing_cycle_anchor_day_of_week ?? null,
+      referenceDate: settings?.billing_cycle_anchor_reference_date
+        ? new Date(settings.billing_cycle_anchor_reference_date).toISOString()
+        : null,
+    },
+  });
+}
