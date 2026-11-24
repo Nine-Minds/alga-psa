@@ -1496,7 +1496,7 @@ export const createClientContractFromWizard = withAuth(async (
       const existing = await tenantDb(trx, tenant).table('contracts')
         .where({ contract_id: existingContractId })
         .andWhere((builder) => builder.whereNull('is_template').orWhere('is_template', false))
-        .first('contract_id', 'status');
+        .first('contract_id', 'status', 'renewal_of_contract_id');
 
       if (!existing) {
         throw new Error('Draft contract not found');
@@ -1504,6 +1504,20 @@ export const createClientContractFromWizard = withAuth(async (
 
       if (existing.status !== 'draft') {
         throw new Error('Only draft contracts can be updated via the wizard');
+      }
+
+      // A renewal draft is a clone of a LIVE contract, and this save deletes its assignment
+      // and every line below and rebuilds them from the wizard's smaller model. Refusing it
+      // here too (not only where the wizard LOADS a draft) means calling the save directly
+      // cannot throw the clone away: nothing has been written at this point.
+      if (
+        typeof existing.renewal_of_contract_id === 'string' &&
+        existing.renewal_of_contract_id.length > 0
+      ) {
+        return actionError(
+          'This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.',
+          'msp/contracts:errors.wizard.renewalDraftNotResumable',
+        );
       }
 
       // The wizard rebuilds assignments and lines. Once standing terms exist,
