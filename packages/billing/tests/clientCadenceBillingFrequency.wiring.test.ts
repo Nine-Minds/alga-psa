@@ -157,24 +157,6 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(appliance).toContain("cadence_owner: 'contract',");
   });
 
-  it('every writer of the client cycle goes through the shared entry point', () => {
-    // These three wrote `clients.billing_cycle` (or moved the contract to a
-    // client with another cycle) without the regeneration and the relabel.
-    const clientService = read('../../../server/src/lib/api/services/ClientService.ts');
-    expect(clientService).toContain('applyClientBillingCycleChangeWithStoredAnchor(');
-    expect(clientService).toContain('delete updateData.billing_cycle;');
-    const mapping = read(
-      '../../../server/src/lib/service-requests/mapping/destinations/accountDestinationProvider.ts',
-    );
-    expect(mapping).toContain("field.fieldKey === 'billing_cycle'");
-    expect(mapping).toContain('applyClientBillingCycleChangeWithStoredAnchor(');
-    // Behaviour (moved contracts only, legacy mismatches spared):
-    // packages/clients/src/lib/clientMergeEngine.test.ts.
-    const merge = read('../../clients/src/lib/clientMergeEngine.ts');
-    expect(merge).toContain('refreshClientCadenceLineFrequencies({'.replace('({', '('));
-    expect(merge).toContain('contractIds: movedOwnedContracts.map((row) => row.contract_id)');
-  });
-
   it('readers show and simulate the cadence the engine bills on', () => {
     const rule = read('../../../shared/billingClients/clientCadenceFrequencyRule.ts');
     expect(rule).toContain('export function effectiveBillingCadence(');

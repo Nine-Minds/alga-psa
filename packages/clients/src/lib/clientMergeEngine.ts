@@ -3,7 +3,6 @@ import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspac
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
-import { refreshClientCadenceLineFrequencies } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import {
   CLIENT_OWNED_MOVE_TABLES,
   PROFILE_HISTORY_TABLES,
@@ -1061,36 +1060,9 @@ export async function executeClientMerge(
       .where({ owner_client_id: source.clientId, is_system_managed_default: true })
       .update({ is_system_managed_default: false });
   }
-  // Which contracts are about to change owner: their client-cadence lines stop
-  // following the source client's billing cycle and start following the
-  // target's, and their stored frequency has to say so.
-  const movedOwnedContracts = (await scoped(trx, tenant, 'contracts')
-    .where({ owner_client_id: source.clientId })
-    .select('contract_id')) as Array<{ contract_id: string }>;
   counts['owned contract'] = await scoped(trx, tenant, 'contracts')
     .where({ owner_client_id: source.clientId })
     .update({ owner_client_id: target.clientId });
-
-  // A client-cadence line's rate is per CLIENT billing period, so a moved
-  // contract now bills on the target's cycle. Lines that agreed with the
-  // source's cycle are re-labelled to the target's; a line that already
-  // disagreed keeps its frequency and stays on the mismatch audit, and the
-  // target's own lines are untouched (see refreshClientCadenceLineFrequencies).
-  if (movedOwnedContracts.length > 0) {
-    const cycles = (await scoped(trx, tenant, 'clients')
-      .whereIn('client_id', [source.clientId, target.clientId])
-      .select('client_id', 'billing_cycle')) as Array<{ client_id: string; billing_cycle: string | null }>;
-    const targetCycle = cycles.find((row) => row.client_id === target.clientId)?.billing_cycle ?? null;
-    if (targetCycle) {
-      await refreshClientCadenceLineFrequencies(trx, {
-        tenant,
-        clientId: target.clientId,
-        previousBillingCycle: cycles.find((row) => row.client_id === source.clientId)?.billing_cycle ?? null,
-        nextBillingCycle: targetCycle,
-        contractIds: movedOwnedContracts.map((row) => row.contract_id),
-      });
-    }
-  }
 
   // --- 4. Visibility groups (renamed on collision, then moved) -----------
   const sourceGroups = await scoped(trx, tenant, 'client_portal_visibility_groups')
