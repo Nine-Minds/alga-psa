@@ -6,6 +6,15 @@
  * The helper's own behaviour is `packages/tickets/src/lib/boardDefaultPriority.test.ts`; the
  * server listers run against a database in `src/test/integration/itilPriorityPickers.integration.test.ts`.
  * What this file keeps honest is that no picker has a second copy of the rule.
+ *
+ * The pickers whose own list is driven rather than pinned, each with the board handed in:
+ *
+ * - T173 — `ee/server/src/components/workflow-designer/__tests__/WorkflowPriorityPicker.test.tsx`
+ *   and `ee/packages/workflows/src/components/automation-hub/WorkflowActionInputFixedPicker.priority.test.tsx`;
+ * - T175 — `server/src/test/integration/itilCoManagedTicketEdit.db.test.ts`;
+ * - T176 — `server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage.priorities.test.tsx`;
+ * - T177 — `packages/assets/src/components/CreateTicketFromAssetButton.priorities.test.tsx`;
+ * - T179 — `packages/tickets/src/components/TicketImportDialog.priorities.test.tsx`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,20 +76,10 @@ describe('ITIL priority picker wiring', () => {
     }
   });
 
-  it('T173: both workflow designer pickers carry the family and narrow by the fixed board', () => {
-    for (const file of [
-      'ee/server/src/components/workflow-designer/WorkflowActionInputFixedPicker.tsx',
-      'ee/packages/workflows/src/components/automation-hub/WorkflowActionInputFixedPicker.tsx',
-    ]) {
-      const text = source(file);
-      expect(text).toContain('isFromItilStandard: priority.is_from_itil_standard ?? null');
-      const narrowing = text.slice(text.indexOf("case 'ticket-priority': {"));
-      expect(narrowing.slice(0, 900)).toContain("dependencyValues.get('board_id')");
-      expect(narrowing.slice(0, 900)).toContain(
-        "Boolean(option.isFromItilStandard) === (board.priority_type === 'itil')"
-      );
-    }
-    // The option payload carries both halves of the rule.
+  it('T173: the option payload and the action schemas carry what the two pickers narrow by', () => {
+    // The narrowing itself is rendered in WorkflowPriorityPicker.test.tsx (designer copy) and
+    // WorkflowActionInputFixedPicker.priority.test.tsx (automation-hub copy). What cannot be seen
+    // from a render is that the payload and the action schema carry the two halves it needs.
     expect(source('packages/types/src/lib/email.ts')).toContain('priority_type?: string | null');
     expect(source('packages/types/src/lib/email.ts')).toContain('is_from_itil_standard?: boolean | null');
     expect(source('packages/integrations/src/actions/email-actions/ticketFieldOptionsActions.ts')).toContain(
@@ -104,29 +103,18 @@ describe('ITIL priority picker wiring', () => {
     expect(screen).toContain('filterPrioritiesForBoard(');
   });
 
-  it('T175: co-managed lists and accepts only the priorities of the ticket’s board', () => {
-    const editing = source('packages/co-managed/src/ticketEditing.ts');
-    expect(editing).toContain(
-      "query.where('is_from_itil_standard', boardFieldKind(board?.priority_type) === 'itil')"
-    );
-    const write = editing.slice(editing.indexOf('if (request.patch.priority_id)'));
-    expect(write.slice(0, 700)).toContain('findBoardFieldProblems(context.trx, resource.tenant, {');
-    expect(write.slice(0, 700)).toContain("throw new CoManagedTicketEditError('INVALID_TICKET_EDIT')");
-  });
-
-  it('T176, T177: the service request editor and the from-asset dialog filter by the selected board', () => {
+  it('T176, T177: neither screen keeps its own board-default rule, and assets stays below tickets', () => {
+    // Both lists are rendered with an ITIL board and a custom board in
+    // ServiceRequestDefinitionEditorPage.priorities.test.tsx and
+    // CreateTicketFromAssetButton.priorities.test.tsx. These two facts are not visible there:
+    // the editor dropped its own copy of the board-default rule, and the from-asset dialog takes
+    // the shared helper from `shared`, because importing the tickets copy closes a build cycle
+    // (@alga-psa/tickets depends on assets through inventory) and nx refuses the build.
     const editor = source('server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage.tsx');
-    expect(editor).toContain(
-      'filterPrioritiesForBoard(ticketRoutingPriorities, ticketRoutingBoardConfig?.priority_type)'
-    );
-    // Its own copy of the board-default rule is gone; it uses the shared one.
     expect(editor).not.toContain('function getDefaultPriorityId(');
     expect(editor).toContain("from '@alga-psa/tickets/lib/boardDefaultPriority'");
 
     const asset = source('packages/assets/src/components/CreateTicketFromAssetButton.tsx');
-    expect(asset).toContain('boards.find((candidate) => candidate.board_id === board)?.priority_type');
-    // @alga-psa/tickets depends on assets through inventory, so the dialog reaches the one helper
-    // through shared. Importing the tickets copy closes a build cycle and nx refuses the build.
     expect(asset).toContain("from '@alga-psa/shared/lib/tickets/boardPriorityOptions'");
     expect(importedPackages('packages/assets/src')).not.toContain('@alga-psa/tickets');
   });
@@ -136,16 +124,6 @@ describe('ITIL priority picker wiring', () => {
     expect(picker).toContain("getPrioritiesByBoardType(boardId, 'ticket')");
     // The cache cannot serve one board's list to another.
     expect(picker).toContain('const key = `${itemType}:${boardId ?? \'\'}`');
-  });
-
-  it('T179: the CSV import dialog maps each priority against the boards its rows target', () => {
-    const dialog = source('packages/tickets/src/components/TicketImportDialog.tsx');
-    expect(dialog).toContain('const priorityBoardKindsByName = useMemo(');
-    expect(dialog).toContain('const rowKinds = priorityBoardKinds(info.name);');
-    expect(dialog).toContain("const createRefused = rowKinds.has('itil');");
-    // The mapping list and the "create new" option both follow the rows, not the default board.
-    expect(dialog).toContain('options={mappable.map(p => ({ value: p.priority_id, label: p.priority_name }))}');
-    expect(dialog).toContain('...(!createRefused ?');
   });
 
   it('T180: the webhook and RMM rule lookups offer ticket priorities only', () => {

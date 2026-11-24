@@ -270,6 +270,18 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   description's point (a server action reaches what startup registered, with no page rendered) is
   what the test checks.
 
+- **F099 ("CSV import dialog maps priorities using each row's board, not the default board").**
+  The dialog has no per-row board to map against: it drops a `board` column on purpose (step 2
+  says "All tickets will be imported to this board", and the mapping step does not offer the
+  field), so every row of one import goes to the board chosen there. The first round's per-row
+  machinery could therefore never fire — it always fell back to the selected board — and has been
+  replaced by the rule applied once for that board: its family is offered, and "Create new" is
+  refused when it uses ITIL priorities. A row that *does* name its own board is honoured by
+  `validateTicketImportData` and `processTicketRows`, which the API and data-migration paths use;
+  that per-row rule is covered in `packages/tickets/src/lib/ticketImportUtils.test.ts` and
+  `server/src/test/integration/itilCategoryBoardRules.integration.test.ts`. T179 is driven through
+  the dialog for both board kinds.
+
 - **The explicit clear of an assessment, and workflow `tickets.update_fields`.** The defect was
   real and is fixed in the shared rule. The shape cannot arrive from `tickets.update_fields`
   itself: that action's patch schema carries no `itil_impact`/`itil_urgency`, and neither does the
@@ -290,8 +302,32 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Tests that pin source text rather than behaviour
 
-Converted in this round: T194 (the board import is driven end to end; only "reference-data must
-not import the tickets package" and "startup registers the create" stay as text) and T227 (above).
+Converted in the earlier round: T194 (the board import is driven end to end; only "reference-data
+must not import the tickets package" and "startup registers the create" stay as text) and T227
+(above).
+
+Converted in this round, each driven with an ITIL board and with a custom board:
+
+- **T173** — both copies of the workflow picker are rendered:
+  `ee/server/src/components/workflow-designer/__tests__/WorkflowPriorityPicker.test.tsx` and
+  `ee/packages/workflows/src/components/automation-hub/WorkflowActionInputFixedPicker.priority.test.tsx`
+  (a fixed ITIL board offers only ITIL priorities, a fixed custom board only the tenant's own, and
+  a board that is absent or bound to an expression keeps every priority).
+- **T175** — `server/src/test/integration/itilCoManagedTicketEdit.db.test.ts` drives
+  `searchCoManagedTicketEditOptions` for a ticket on each board kind against real Postgres, and
+  then `editCoManagedTicket` with a priority of the other family (refused, ticket unchanged) and
+  one of the board's own (applied).
+- **T176** — `server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage.priorities.test.tsx`
+  renders the editor and switches the routing board: a custom board lists its own priorities and no
+  ITIL one, an ITIL board replaces the list with Impact and Urgency.
+- **T177** — `packages/assets/src/components/CreateTicketFromAssetButton.priorities.test.tsx`
+  renders the dialog and changes the board.
+- **T179** — `packages/tickets/src/components/TicketImportDialog.priorities.test.tsx` drives the
+  dialog from the upload step to the resolve step for both board kinds (see the F099 deviation).
+- **T109, the client profile tab** — `packages/msp-composition/src/clients/MspClientTickets.standardCategories.test.tsx`
+  renders the tab: the filter offers the standard category once, a ticket holding another ITIL
+  board's copy shows the category's name, and without the alias map the same row reads "Unknown
+  Category". Only the thread from the detail screen through the two providers stays as text.
 
 Still pinned as text, with the reason:
 
@@ -300,28 +336,22 @@ Still pinned as text, with the reason:
 - **T133, T209** — "every new key exists in every locale and passes the glossary checks". The
   tests read the locale files, which is the data they are about, and `npm run test:i18n` is the
   gate.
-- **T173, T176, T177, T179** — a picker component filtering by the board's family. The filtering
-  itself is one shared client helper with its own behaviour tests
-  (`packages/tickets/src/lib/boardDefaultPriority.test.ts`), and these items pin that each
-  component calls it with the board it is editing: a call that must be registered, which is what a
-  structure pin is for. A render test per component would re-test the helper through six screens.
-- **T175** — the co-managed edit path. Its refusal half is behaviour and is driven by
-  `itilUpdateWriters.integration.test.ts` through the shared rule the co-managed editor calls; the
-  contract pins the call.
+- **T174, T178, T180–T183** — what is left of them after the conversions above is structure: an
+  option payload that must carry the family, a lookup that must stay keyed by board, a cache key,
+  a build-graph edge that must not exist. The lists themselves are driven by
+  `itilPriorityPickers.integration.test.ts` (server listers), the two render suites above and
+  `boardDefaultPriority.test.ts` (the shared client helper).
 - **The remaining entries of `itilCreateWritersContract`, `itilUpdateWritersContract`,
   `itilImpactUrgencyContract`, `itilBoardLifecycleContract`, `itilBoardTypeSwitchContract` and
   `itilSlaContract`** — each names a writer that must reach the shared rules, or a lookup that
   must no longer exist (the P-number name pattern). The behaviour of every one of them is in the
   matching integration suite; these files are the wiring, and F136 asks for exactly that.
-- **`MspClientTickets.standardCategories.contract.test.ts` (T109, the client/contact profile tab
-  half).** Pins that the alias map a ticket needs to resolve another ITIL board's copy of a
-  standard category reaches `createTicketColumns` through four React layers
-  (`ClientDetails` → `ClientCrossFeatureContext` → the two providers → `MspClientTickets` /
-  `MspContactTickets`). The resolution itself is driven, not pinned, in
+- **`MspClientTickets.standardCategories.contract.test.ts`, what is left of it (T109).** The tab
+  itself is now rendered (above). This file keeps only the layers a render of a list cannot see:
+  that the loader's alias map reaches both lists through `ClientDetails` →
+  `ClientCrossFeatureContext` → the two providers. The resolution is also driven in
   `ticketListPresentation.test.ts` (`formatCategoryLabel`) and in
-  `itilCategoryFilters.integration.test.ts` (T107, the de-duplication). A render test of the
-  profile tab would exercise that same resolver again through a data-fetching table, not add
-  coverage.
+  `itilCategoryFilters.integration.test.ts` (T107, the de-duplication).
 - **`TicketList.standardCategories.contract.test.ts` (T109, the client portal half).** Mostly
   text (the import and the two setter calls), but its last case drives
   `standardCategoryFilterOptions` directly against five rows and asserts the kept list and the

@@ -1249,6 +1249,41 @@ section entirely:
 
 Both are added to the PRD's deviations section so the audit covers every suite the chore named.
 
+### Source-text tests converted to behaviour (PR gate, second pass, item 2)
+
+The five picker items and the client profile tab are now driven with a board handed in, not pinned:
+
+- The two workflow picker copies render (`WorkflowPriorityPicker.test.tsx`,
+  `WorkflowActionInputFixedPicker.priority.test.tsx`). `ticket-priority` is not in
+  `DEDICATED_PICKER_KINDS`, so the list is the fallback `SearchableSelect`/`CustomSelect` under
+  `<idPrefix>-literal-picker` — the same id the existing `WorkflowContractPicker.test.tsx` asserts
+  on. A fixed board narrows the list; `{ $expr: … }` resolves as `dynamic`, which keeps every
+  priority.
+- Co-managed: shared work is admitted only from the **sponsor** side —
+  `withCoManagedSharedPrincipal` denies when `actor.tenant === resource.tenant` — so the new DB
+  suite drives the MSP technician, not the customer admin, with `board_scope` +
+  `can_collaborate` and no escalation needed for an update.
+- The service request editor renders with `./actions` mocked; the priority list only exists while
+  the routing board uses the tenant's own priorities (an ITIL board shows Impact and Urgency), so
+  the test asserts both shapes across a board switch.
+- `CreateTicketFromAssetButton` and `TicketImportDialog` both depend on `t` inside an effect's
+  dependency list: a `useTranslation` mock that returns a fresh object per render loops for ever
+  and ends in an OOM worker crash. Both tests hold one stable translation object (the pattern
+  `AssetContactDrawers.test.tsx` already uses). jsdom's `File` has no `Blob.text()`, which the
+  import dialog calls, so the test defines it on the file it uploads.
+- `packages/msp-composition/vitest.config.ts` needed `@alga-psa/tags/*` and `@enterprise/*`
+  aliases (the same two the tickets package has) for the client tab's imports to resolve from
+  source. The tickets lib barrel re-exports server-coupled modules that drag `auth` and
+  `next-auth` into a browser test, so the tab's `@alga-psa/tickets/lib` import is partially mocked
+  with the two real modules it uses (`ticket-columns`, `ticketStatusFilter`).
+  `MspClientCrossFeatureProvider.hourBlocksInjection.test.tsx` fails in this package with or
+  without that change (`@alga-psa/workflow-streams` has no built entry): pre-existing.
+- F099: the CSV import dialog cannot see a row's board. It strips the `board` field when it builds
+  the rows (`mapping.ticketField !== 'board'`, there since April 2026) and the mapping step does
+  not offer the field, so the first round's per-row kind map always fell back to the selected
+  board. Replaced by the rule for the selected board; the per-row rule stays in the utils, where
+  the API and data-migration paths use it and where it is tested. Recorded in the PRD's deviations.
+
 ### Groups
 
 All 16 commit groups are implemented; `features.json` and `tests.json` hold no

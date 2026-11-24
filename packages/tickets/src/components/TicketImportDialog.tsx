@@ -663,40 +663,18 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   }, [initialBoards, defaultBoardId]);
 
   /**
-   * R3/F099: a priority mapping is offered per row's own board, not per the import's default
-   * board. One CSV can carry rows for several boards, so each unmatched priority name is mapped
-   * against the kinds of the boards its rows actually target: one kind offers that family, two
-   * kinds offer nothing (no single priority fits both) and "Create new" is refused as soon as one
-   * of them uses ITIL priorities.
+   * R3/F099: every row of one import goes to the board chosen in step 2 — the dialog drops a
+   * `board` column on purpose — so the priority mapping is offered for that board's family, and
+   * "Create new" is refused on a board with ITIL priorities (only ITIL seeding may add one).
+   * A row that does name its own board is honoured by `validateTicketImportData` and
+   * `processTicketRows`, which the API and data-migration paths use; the per-row rule is covered
+   * there.
    */
-  const priorityBoardKindsByName = useMemo(() => {
-    const boardKindByName = new Map<string, 'custom' | 'itil'>();
-    for (const board of initialBoards) {
-      if (!board.board_name) continue;
-      boardKindByName.set(
-        board.board_name.toLowerCase().trim(),
-        (board as { priority_type?: string }).priority_type === 'itil' ? 'itil' : 'custom'
-      );
-    }
-    const defaultKind: 'custom' | 'itil' = isItilBoard ? 'itil' : 'custom';
-
-    const kindsByName = new Map<string, Set<'custom' | 'itil'>>();
-    for (const result of validationResults) {
-      const priorityName = result.data.priority?.trim();
-      if (!priorityName) continue;
-      const rowBoardName = result.data.board?.trim()?.toLowerCase();
-      const kind = (rowBoardName && boardKindByName.get(rowBoardName)) || defaultKind;
-      const key = priorityName.toLowerCase();
-      const kinds = kindsByName.get(key) ?? new Set<'custom' | 'itil'>();
-      kinds.add(kind);
-      kindsByName.set(key, kinds);
-    }
-    return kindsByName;
-  }, [initialBoards, isItilBoard, validationResults]);
-
-  const priorityBoardKinds = (priorityName: string): Set<'custom' | 'itil'> =>
-    priorityBoardKindsByName.get(priorityName.toLowerCase().trim())
-      ?? new Set<'custom' | 'itil'>([isItilBoard ? 'itil' : 'custom']);
+  const importBoardPriorityKind: 'custom' | 'itil' = isItilBoard ? 'itil' : 'custom';
+  const mappablePriorities = useMemo(
+    () => filterPrioritiesForBoard(referenceData?.priorities ?? [], importBoardPriorityKind),
+    [referenceData?.priorities, importBoardPriorityKind]
+  );
 
   // R2: a board with the standard ITIL categories owns exactly its copy of the standard set, so
   // an unmatched category there is mapped or skipped, never created.
@@ -1359,11 +1337,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       {unmatchedPriorityInfo.map(info => {
                         const res = priorityResolutions.find(r => r.originalPriorityName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
-                        const rowKinds = priorityBoardKinds(info.name);
-                        const createRefused = rowKinds.has('itil');
-                        const mappable = rowKinds.size === 1
-                          ? filterPrioritiesForBoard(referenceData?.priorities ?? [], [...rowKinds][0])
-                          : [];
+                        const createRefused = importBoardPriorityKind === 'itil';
                         return (
                           <div key={info.name} className="pt-3 space-y-2">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
@@ -1380,7 +1354,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'map_to_existing' && referenceData && (
-                              <div className="ml-1 w-fit"><CustomSelect options={mappable.map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
+                              <div className="ml-1 w-fit"><CustomSelect id={`import-priority-map-${info.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} options={mappablePriorities.map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
                             )}
                           </div>
                         );
