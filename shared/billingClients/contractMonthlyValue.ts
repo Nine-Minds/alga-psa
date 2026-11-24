@@ -100,11 +100,30 @@ const toCents = (value: number | string | null | undefined): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** `YYYY-MM-DD` shifted by whole days, for the one-day valuation period. */
-const addDays = (dateString: string, days: number): string => {
-  const date = new Date(Date.parse(`${dateString}T00:00:00.000Z`));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+/**
+ * The valuation period containing `asOf`: the calendar month, half-open
+ * `[first of month, first of next month)`.
+ *
+ * Schedule selection is period-based in the engine — a schedule governs a
+ * charge when it OVERLAPS the service period being billed, not when it covers
+ * one particular day (`billingEngine.ts`: `effective_date <
+ * servicePeriodEndExclusive AND (end_date IS NULL OR end_date >
+ * servicePeriodStartExclusive)`). Valuing a single day therefore disagreed with
+ * the invoice whenever a schedule started or ended mid-period: a rate effective
+ * the 1st to the 10th is billed for the whole month, while a value taken on the
+ * 22nd saw no schedule at all.
+ *
+ * A monthly value's period is the calendar month, which is also the service
+ * period of the monthly, calendar-aligned cadence this figure is stated in.
+ * A contract billed on another cadence or anchor can still have a service
+ * period that straddles two months; aligning this window to the line's own
+ * cadence belongs to the cadence card that owns period derivation here.
+ */
+const monthPeriodOf = (asOf: string): { start: string; end: string } => {
+  const start = `${asOf.slice(0, 7)}-01`;
+  const next = new Date(Date.parse(`${start}T00:00:00.000Z`));
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return { start, end: next.toISOString().slice(0, 10) };
 };
 
 /**
@@ -192,6 +211,9 @@ async function computeContractValuations(
   }
 
   const asOf = asOfDate ?? new Date().toISOString().slice(0, 10);
+  // The billing period `asOf` falls in; pricing schedules are selected against
+  // it, exactly as the engine selects them against the service period it bills.
+  const valuationPeriod = monthPeriodOf(asOf);
   const db = tenantDb(conn, tenant);
 
   const lines = (await db.table('contract_lines as cln')
@@ -519,12 +541,13 @@ async function computeContractValuations(
       // Selection is the shared resolver's: line-scoped rows before
       // contract-wide, newest effective date first, and a null rate on the
       // selected row blocks older rows and falls through to the chain below.
-      // The valuation covers the single day [asOf, asOf+1), the same
-      // inclusive→exclusive conversion the deferred-revenue report uses.
+      // The period is the month containing asOf (see monthPeriodOf), so a
+      // schedule that overlaps the period the engine is billing is applied by
+      // both, whichever day of that period the value is taken on.
       const activeSchedule = selectActivePricingSchedule(
         schedulesByContract.get(line.contract_id) ?? [],
         line.contract_line_id,
-        { start: asOf, end: addDays(asOf, 1) },
+        valuationPeriod,
       );
       const scheduledRateCents = activeSchedule ? toCents(activeSchedule.custom_rate) : null;
 

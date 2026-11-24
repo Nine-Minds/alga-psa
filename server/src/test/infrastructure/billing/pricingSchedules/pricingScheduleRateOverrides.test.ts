@@ -413,6 +413,93 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       expect(values.get(contractId)!.monthlyValueCents).toBe(invoicedFixedTotal);
     });
 
+    it('agrees with the invoice when the schedule ends mid-period', async () => {
+      // The engine selects a schedule that OVERLAPS the service period, so a
+      // rate effective the 1st to the 10th is billed for all of January. A
+      // value taken on the 22nd — after the schedule's end date, inside the
+      // billed period — has to state the same figure.
+      const serviceId = await createTestService(context, {
+        service_name: 'Mid Period Parity Service',
+        billing_method: 'fixed',
+        default_rate: 10000,
+        tax_region: 'US-NY'
+      });
+
+      const { contractLineId, clientContractLineId } = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Mid Period Parity Plan',
+        billingFrequency: 'monthly',
+        baseRateCents: 10000,
+        detailBaseRateCents: 10000,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Mid Period Parity Contract',
+        billing_frequency: 'monthly',
+        is_active: true,
+        owner_client_id: context.clientId,
+        status: 'active'
+      }, 'contract_id');
+
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId,
+        contract_id: contractId,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true
+      }, 'client_contract_id');
+
+      await attachPlanToContract({
+        contractId,
+        clientContractId,
+        contractLineId,
+        clientContractLineId
+      });
+
+      await materializeRecurringServicePeriods(context, contractLineId);
+
+      await context.db('contract_pricing_schedules').insert({
+        schedule_id: uuidv4(),
+        contract_id: contractId,
+        tenant: context.tenantId,
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: createTestDateISO({ year: 2023, month: 1, day: 10 }),
+        custom_rate: 15000,
+        notes: 'Ends inside the billed period'
+      });
+
+      const billingCycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId,
+        billing_cycle: 'monthly',
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_end_date: createTestDateISO({ year: 2023, month: 2, day: 1 })
+      }, 'billing_cycle_id');
+
+      const result = await generateInvoiceForCycle(billingCycleId);
+      expect(result).not.toBeNull();
+
+      const fixedCharges = await context.db('invoice_charges')
+        .where({ invoice_id: result!.invoice_id, tenant: context.tenantId })
+        .select('net_amount');
+      const invoicedFixedTotal = fixedCharges.reduce(
+        (sum: number, charge: { net_amount: number | string }) => sum + Number(charge.net_amount),
+        0
+      );
+      expect(invoicedFixedTotal).toBe(15000);
+
+      const values = await getContractMonthlyFixedValuesByContract(
+        context.db,
+        context.tenantId,
+        [contractId],
+        '2023-01-22'
+      );
+
+      expect(values.get(contractId)!.monthlyValueCents).toBe(invoicedFixedTotal);
+    });
+
     it('agrees with the invoice: a schedule adds nothing when the line has no fixed bundle part', async () => {
       // A Fixed line whose only member is a product has no plan-level base rate,
       // so computeFixedCharges returns no fixed charge and the schedule rate

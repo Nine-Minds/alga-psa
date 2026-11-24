@@ -572,6 +572,43 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     expect(await monthlyValueOf(clientContractId, '2023-06-15')).toBe(70000);
   });
 
+  it('applies a schedule that overlaps the period containing the valuation date', async () => {
+    // Engine parity is period-based, not day-based: a schedule overlapping the
+    // service period governs the whole period's charge. A 900.00 rate effective
+    // the 1st to the 10th is billed for all of January, so the monthly value on
+    // the 22nd must read 900.00 too (it read the 500.00 line rate before).
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, {
+      effectiveDate: '2023-01-01', endDate: '2023-01-10', customRate: 90000,
+    });
+
+    expect(await monthlyValueOf(clientContractId, '2023-01-05')).toBe(90000);
+    expect(await monthlyValueOf(clientContractId, '2023-01-22')).toBe(90000);
+    // The next period is outside the schedule, and so is its value.
+    expect(await monthlyValueOf(clientContractId, '2023-02-01')).toBe(50000);
+  });
+
+  it('applies a schedule starting later in the period containing the valuation date', async () => {
+    // The mirror case: a rate effective the 23rd is billed for the whole month,
+    // so a value taken on the 15th of that month states it.
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-23', customRate: 20000 });
+
+    expect(await monthlyValueOf(clientContractId, '2023-01-15')).toBe(20000);
+    // The period before it is unaffected.
+    expect(await monthlyValueOf(clientContractId, '2022-12-15')).toBe(50000);
+  });
+
   it('prefers a line-scoped schedule over the contract-wide one, per line', async () => {
     const scopedLineId = await createBundleFixedLine(50000);
     const otherLineId = await createBundleFixedLine(10000);
