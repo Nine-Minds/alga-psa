@@ -127,6 +127,24 @@ const monthPeriodOf = (asOf: string): { start: string; end: string } => {
 };
 
 /**
+ * `discounts.scope` — the base a configured discount reduces. Mirrors
+ * `DiscountScope` in packages/billing's `contractInvoiceAdjustments.ts`, which
+ * shared code cannot import; the values are pinned by the
+ * `discounts_scope_check` constraint.
+ */
+type RecurringDiscountScope = 'invoice' | 'contract' | 'line' | 'service' | 'item';
+
+/**
+ * Same rule as the engine's `resolveDiscountScope`: an unknown or missing scope
+ * is a legacy unversioned discount, which keeps its invoice-wide base — the
+ * contract-line link stays an eligibility trigger, never an implicit narrowing.
+ */
+const resolveRecurringDiscountScope = (scope: string | null | undefined): RecurringDiscountScope =>
+  scope === 'contract' || scope === 'line' || scope === 'service' || scope === 'item'
+    ? scope
+    : 'invoice';
+
+/**
  * One recurring contract discount as the valuation reads it: a `discounts` row
  * attached either to a contract line (`contract_line_discounts`) or to the
  * client-contract assignment (`contract_discount_assignments`).
@@ -135,6 +153,13 @@ interface RecurringDiscountRow {
   clientContractId: string;
   /** Null for an assignment-attached (contract-wide) discount. */
   contractLineId: string | null;
+  /**
+   * Configured scope, which decides the base the engine reduces. The
+   * attachment only decides eligibility: either attachment can carry any
+   * scope (the Contract Discounts dialog offers both independently), and a
+   * legacy row with no scope keeps its invoice-wide base.
+   */
+  scope: RecurringDiscountScope;
   discountType: 'percentage' | 'fixed';
   /** `discounts.value`: a fraction for percentage, decimal currency for fixed. */
   value: number;
@@ -188,8 +213,10 @@ interface ContractValuation {
  *  - Usage lines are record-driven variable revenue: excluded from the fixed
  *    amount and surfaced through hasVariableUsage, never encoded as zero.
  *  - Each line is normalized to a monthly cadence via its billing_frequency.
- *  - Active recurring contract discounts are netted (see
- *    {@link loadRecurringDiscountRows}).
+ *  - Active recurring contract discounts are netted, each against the base its
+ *    `discounts.scope` gives it on the invoice; a scope that reduces no
+ *    recurring fixed charge ('service', 'item') reduces nothing here either
+ *    (see {@link loadRecurringDiscountRows}).
  */
 export async function getContractMonthlyFixedValuesByContract(
   conn: Knex | Knex.Transaction,
@@ -671,16 +698,41 @@ async function computeContractValuations(
       const rows = rowsByAssignment.get(assignmentId) ?? [];
       if (rows.length === 0) return 0;
       const grossMonthly = grossMonthlyByContract.get(contractId) ?? 0;
-      // Line-attached rows reduce their own line in the LINE's cadence, before
-      // the monthly normalization (the quote-conversion carry-over's rule), and
-      // never take a line below zero.
+      // A fixed amount lands once per invoice, so a line-attached one is
+      // subtracted in the LINE's own cadence, before the monthly normalization
+      // (the quote-conversion carry-over's rule), and never takes a line below
+      // zero. Under a wider scope the invoice spreads that one amount over more
+      // charges than the fixed value contains, which this cannot see.
       const linePeriodReduction = new Map<string, number>();
       let monthlyReduction = 0;
       for (const row of rows) {
+        // The configured scope decides the base, exactly as `chargesInScope`
+        // narrows it on the invoice. Only the scopes whose base contains the
+        // contract's recurring fixed charges can reduce this value:
+        //  - 'service' reduces charges carrying that service, and a recurring
+        //    fixed charge is persisted serviceless (one `service_id: null`
+        //    parent per assignment + line), so it never touches the fixed
+        //    value, whichever attachment carries it.
+        //  - 'item' targets one invoice item — a one-off base by construction.
+        if (row.scope === 'service' || row.scope === 'item') continue;
+        // 'line' is based on the line the definition is attached to; an
+        // assignment-attached row supplies none, and the evaluator then finds
+        // nothing in scope, so it reduces nothing.
+        if (row.scope === 'line' && row.contractLineId === null) continue;
+        // Eligibility is line-level for a line-attached row, as in
+        // `loadApplicableDiscountRows`: the line must belong to this
+        // assignment's contract.
+        if (row.contractLineId !== null && contractIdByLine.get(row.contractLineId) !== contractId) continue;
+        // A percentage reduces every charge of its base by the same fraction,
+        // so the fixed value's share is that fraction of the base's fixed
+        // gross: the attached line under 'line' scope, the whole contract
+        // under 'contract' and 'invoice' (a line attachment is an eligibility
+        // trigger there, never an implicit narrowing — `resolveDiscountScope`).
+        if (row.discountType === 'percentage' && row.scope !== 'line') {
+          monthlyReduction += Math.round(grossMonthly * row.value);
+          continue;
+        }
         if (row.contractLineId !== null) {
-          // Eligibility is line-level, as in `loadApplicableDiscountRows`: the
-          // line must belong to this assignment's contract.
-          if (contractIdByLine.get(row.contractLineId) !== contractId) continue;
           const grossPeriod = grossPeriodCentsByLine.get(row.contractLineId);
           // A discount on a Usage line has no fixed amount to reduce.
           if (grossPeriod === undefined) continue;
@@ -693,14 +745,10 @@ async function computeContractValuations(
           );
           continue;
         }
-        // Assignment-attached: a percentage applies to the contract's fixed
-        // monthly gross (the engine's base is the gross charges). A fixed
-        // amount is treated as a MONTHLY amount — the valuation has no
-        // invoice-cadence concept, so a contract invoiced on another cadence
-        // over-states the reduction by that cadence's factor.
-        monthlyReduction += row.discountType === 'fixed'
-          ? Math.round(row.value * 100)
-          : Math.round(grossMonthly * row.value);
+        // Assignment-attached fixed amount: treated as a MONTHLY amount — the
+        // valuation has no invoice-cadence concept, so a contract invoiced on
+        // another cadence over-states the reduction by that cadence's factor.
+        monthlyReduction += Math.round(row.value * 100);
       }
       for (const [lineId, reduction] of linePeriodReduction) {
         const grossPeriod = grossPeriodCentsByLine.get(lineId) ?? 0;
@@ -752,6 +800,13 @@ async function computeContractValuations(
  * The window is the one production uses: `is_active`, `start_date <= asOf`, and
  * `end_date` null or `> asOf` (half-open, as in `resolveInvoiceDiscounts` /
  * `loadApplicableDiscountRows`).
+ *
+ * `discounts.scope` is read with the rows because it, not the attachment,
+ * decides the base the invoice reduces: the dialog offers invoice / contract /
+ * line / service independently of which attachment carries the definition, and
+ * a legacy row written before `20260923010000` has no scope and keeps its
+ * invoice-wide base (`resolveDiscountScope`). Which scopes reduce a recurring
+ * fixed value is decided where the netting happens.
  */
 async function loadRecurringDiscountRows(
   db: ReturnType<typeof tenantDb>,
@@ -786,9 +841,10 @@ async function loadRecurringDiscountRows(
   db.tenantJoin(lineQuery, 'contract_line_discounts as cld', 'd.discount_id', 'cld.discount_id');
   const lineRows = (await activeAsOf(lineQuery, 'd')
     .whereIn('cld.client_contract_id', assignmentIds)
-    .select('cld.client_contract_id', 'cld.contract_line_id', 'd.discount_type', 'd.value')) as Array<{
+    .select('cld.client_contract_id', 'cld.contract_line_id', 'd.scope', 'd.discount_type', 'd.value')) as Array<{
       client_contract_id: string;
       contract_line_id: string | null;
+      scope: string | null;
       discount_type: string;
       value: number | string | null;
     }>;
@@ -797,8 +853,9 @@ async function loadRecurringDiscountRows(
   db.tenantJoin(assignmentQuery, 'discounts as d', 'd.discount_id', 'a.discount_id');
   const attachedRows = (await activeAsOf(assignmentQuery, 'd')
     .whereIn('a.client_contract_id', assignmentIds)
-    .select('a.client_contract_id', 'd.discount_type', 'd.value')) as Array<{
+    .select('a.client_contract_id', 'd.scope', 'd.discount_type', 'd.value')) as Array<{
       client_contract_id: string;
+      scope: string | null;
       discount_type: string;
       value: number | string | null;
     }>;
@@ -808,6 +865,7 @@ async function loadRecurringDiscountRows(
     rows.push({
       clientContractId: row.client_contract_id,
       contractLineId: row.contract_line_id ?? null,
+      scope: resolveRecurringDiscountScope(row.scope),
       discountType: row.discount_type === 'fixed' ? 'fixed' : 'percentage',
       value: Number(row.value) || 0,
     });
@@ -816,6 +874,7 @@ async function loadRecurringDiscountRows(
     rows.push({
       clientContractId: row.client_contract_id,
       contractLineId: null,
+      scope: resolveRecurringDiscountScope(row.scope),
       discountType: row.discount_type === 'fixed' ? 'fixed' : 'percentage',
       value: Number(row.value) || 0,
     });
