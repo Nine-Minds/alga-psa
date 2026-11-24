@@ -30,8 +30,12 @@ test differs from the plan as written are listed under "Deviations for the opera
 - Impact × Urgency decides the priority on an ITIL board; a direct priority change clears the
   assessment; a patch that empties both halves clears it too. A ticket's ITIL level is read from
   its priority, never stored.
-- One board create, update and delete for the settings screen, the REST API, onboarding and the
-  reference-data import, which now creates boards through a creator registered at startup.
+- One board create for every runtime: the core lives in `shared/lib/tickets/boardCreateCore.ts`,
+  below the packages that call it, so the settings screen, the REST API, onboarding, the
+  reference-data import (through a creator registered at startup) and the Temporal worker's
+  co-managed provisioning all produce the same board. `TicketModel.findOrCreateBoard` and the
+  `createBoardFromEmail` chain had no callers and are gone. Update and delete are shared by the web
+  and the REST API as before.
 - A board type switch behind `ticket_settings`, with a summary that counts what will no longer fit
   and states the board's SLA after the switch. No ticket, default, template or schedule is
   rewritten, and no SLA policy is assigned or removed.
@@ -44,45 +48,45 @@ policy to an existing board.
 
 ## Testing
 
-Suites run on this branch (after merging current `main`):
+Suites run on this branch, in this round:
 
-- ITIL integration suites, all 16 files together: 228 passed — board field rules, the category
-  board rules and filters, Impact/Urgency, create writers, update writers, priority pickers, board
-  lifecycle, board deletion cleanup, board type switch, the SLA policy, the dev seed, the mismatch
-  report, the second-ITIL-board surfaces, inbound defaults and the pre-existing priority/board
-  suite. No expected-fail rows remain.
-- `itilUpdateWriters.integration.test.ts`: 19 passed, including the new explicit-clear case at the
-  rule and through `TicketModel.updateTicket`.
-- `itilBoardLifecycle.integration.test.ts`: 13 passed, including the new board-import case (an
-  imported ITIL board gets the kind, statuses, default priority, its own categories, the SLA policy
-  and one `BOARD_CREATED`; with no creator registered the import refuses).
-- `itilSlaPolicy.integration.test.ts`: 9 passed, including the SLA cancellation driven through the
-  delete server action with the hook registered from outside the action's module.
-- Guard: `npm run guard:ticket-board-field-rules` passes, and
-  `itilBoardFieldRulesGuard.test.ts` 17 passed — one failing fixture per call shape (builder
-  method, `from()`, helper with leading arguments, the join family, an aliased `leftJoin`, a helper
-  ending in `Join`, a callable connection, a multi-line call), plus a compared string that is not a
-  read and a stale allow-list entry that is reported.
-- Contract and component suites: the ITIL contracts, the category picker's standard badge (new),
-  the board editor suites, the reference-data import suites and the onboarding board statuses
-  suite.
-- `npm run lint:migrations`: 0 violations, 20 annotations honoured, 3 files scanned.
-- `npm run test:i18n`: 81 passed.
-- Pinned permission and read-coverage contracts: passed (the merge resolution of the pinned list is
-  what they caught).
-- `npm run generate:artifacts`: the OpenAPI, MCP and chat-registry artifacts regenerate byte for
-  byte, so nothing was hand-merged.
+- Converted picker tests, each driven with an ITIL board and a custom board: both workflow designer
+  picker copies (7 render cases), the service request editor (2), the create-from-asset dialog (3),
+  the CSV import dialog driven from upload to the resolve step (2), the client profile ticket tab
+  (3, including the negative control without the alias map) and the co-managed ticket editor
+  against real Postgres (3: the picklist for each board kind, a refused patch of the other family,
+  and an accepted one).
+- `BoardsSettings.boardTypeSwitch.test.tsx`: 3 passed, including the new case that a successful
+  switch leaves no section marked unsaved. It fails on the previous commit.
+- Co-managed provisioning (`vitest.co-managed.config.ts`): 28 passed, including the new case that a
+  provisioned workspace's board comes out of the one create — standard statuses with a default, a
+  default priority of the board's family, and the same columns as a board made the way settings
+  makes one.
+- Category migration suite: 31 passed, including the new reversal case that `down()` restores
+  exactly the flags `up()` changed. It fails on the previous migration.
+- `itilBoardLifecycle.integration.test.ts`: 13 passed after the create core moved to `shared`.
+- Contracts that had to follow the moved code: the ITIL board lifecycle contract (now reads the
+  shared core and pins the worker's call and the absence of the deleted creates), the search event
+  publishing contract, the priority picker contract (9 passed, reduced to what a render cannot
+  see), the pinned permission coverage and read-authorization coverage contracts.
+- `npm run guard:ticket-board-field-rules` and `npm run lint:migrations` (0 violations, 21
+  annotations honoured) pass.
+
+Earlier rounds, unchanged by this one: the 16 ITIL integration files together (228 passed, no
+expected-fail rows), the guard's own 17 fixtures, `npm run test:i18n` (81 passed), the theme
+contract (74 passed) and `npm run generate:artifacts` reproducing the artifacts byte for byte.
 
 Production build: `npm run build`, then the built server started and
 `scripts/check-itil-sla-on-production-build.mjs` run against it. Without rendering any MSP page it
 creates an ITIL board through the `createBoard` server action and through `POST /api/v1/boards`;
 both came out with the tenant's ITIL Standard policy, their own categories and their statuses.
 
-Browser check on the review slot: a custom board with five open tickets switched to ITIL and an
-ITIL board switched back to custom, through the board type switch dialog. Both summaries matched
-the database on every count before the confirm; after each switch the board opens and lists, the
-tickets keep the priority they had, and no SLA assignment moved. Two runs were interrupted by the
-shared development database reaching its connection limit and succeeded on retry. Earlier rounds'
-browser findings — an assessment that survived a direct priority change, and a second ITIL board
-with an empty category list — are the behaviour of the impact-urgency, writers-update and
-category-rules groups, all committed here and covered by the suites above.
+Browser checks on the review slot: a custom board switched to ITIL and an ITIL board switched back
+to custom through the board type switch dialog, with both summaries matched against the database
+before the confirm; after each switch the board opens and lists, the tickets keep the priority they
+had, and no SLA assignment moved. This round's screenshot pass over the board editor's "Appearance
+& defaults" section in the light and the dark theme could not be completed: the shared development
+Postgres was refusing new connections ("sorry, too many clients already") for the whole attempt, so
+the boards list never loaded. Sign-in itself succeeded. The section's markup is identical to its
+sibling rows (same container, spacing, label and help text), and the palette-baseline contract that
+counts raw palette classes per file passes.

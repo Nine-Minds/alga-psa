@@ -1330,6 +1330,23 @@ pins the worker's call and the absence of the deleted creates) and
   only at creation, because a database may already hold the journal from an earlier run. T245
   drives it and fails on the old migration (`expected true to be false`).
 
+### The board editor screenshots (PR gate, second pass, item 6) — blocked on shared infrastructure
+
+Attempted three times on the slot (headless chromium against http://localhost:3115, signing in at
+`/auth/msp/signin` with the re-fill loop the slot's form needs, then
+`/msp/settings?tab=ticketing&section=boards`). Sign-in reached
+`/api/auth/callback/credentials` with 200, but the shared development Postgres answered every new
+connection with `FATAL: sorry, too many clients already` — `docker exec alga_psa_postgres psql`
+could not connect either, for the whole attempt — so the boards list never rendered and the editor
+never opened. By the third attempt sign-in itself could no longer complete. Nothing was killed to
+make room: the connections belong to other worktrees' servers.
+
+What can be said without the screenshots: the pin row's markup is now character-for-character the
+container, spacing, label and help-text shape of its sibling "Default board for client portal
+tickets" row (`BoardsSettings.tsx`, the `appearance` section), both painted from the theme tokens;
+the palette-baseline contract that counts raw palette classes per file passes at the lowered
+ceiling. The screenshots remain owed.
+
 ### Groups
 
 All 16 commit groups are implemented; `features.json` and `tests.json` hold no
