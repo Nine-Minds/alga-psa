@@ -116,9 +116,10 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
   const currencyCode = data.currency_code || 'USD';
   const formatClientBillingCycle = useFormatClientBillingCycle();
   const fixedLines = meaningfulFixedLines(data.fixed_lines);
+  const hasProductCadenceOverrides = data.product_services.some((product) => product.cadence_owner || product.billing_frequency);
   const previewForLine = (line: (typeof fixedLines)[number]) =>
     getRecurringAuthoringPreview({
-      cadenceOwner: data.cadence_owner,
+      cadenceOwner: line.cadence_owner ?? data.cadence_owner,
       billingTiming: line.billing_timing ?? data.billing_timing,
       billingFrequency: line.billing_frequency ?? data.billing_frequency,
       enableProration: line.enable_proration,
@@ -255,30 +256,30 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     ...fixedLines.map(
       (line): RecurringPeriodAmount => ({
         periodCents: fixedLinePeriodCents(line),
-        frequency: line.billing_frequency ?? data.billing_frequency,
+        frequency: (line.cadence_owner ?? data.cadence_owner ?? 'client') === 'client'
+          ? data.client_billing_cycle ?? line.billing_frequency ?? data.billing_frequency
+          : line.billing_frequency ?? data.billing_frequency,
       }),
     ),
     ...cadencePrepaidBlockPeriodAmounts(
       data.prepaid_block_drafts ?? [],
       data.hourly_billing_frequency ?? data.billing_frequency,
     ),
-    // Products carry the contract cadence and are valued as one line, like the engine.
-    {
-      periodCents:
-        resolveFixedLinePeriodTotal({
-          custom_rate: null,
-          members: data.product_services
-            .filter((product) => product.service_id)
-            .map((product) => ({
-              item_kind: 'product',
-              quantity: product.quantity,
-              configuration_custom_rate: product.custom_rate,
-              price_rate: productCatalogRates[product.service_id]?.currency_rate ?? null,
-              default_rate: productCatalogRates[product.service_id]?.default_rate ?? null,
-            })),
-        }) ?? 0,
-      frequency: data.billing_frequency,
-    },
+    ...data.product_services.filter((product) => product.service_id).map((product) => ({
+      periodCents: resolveFixedLinePeriodTotal({
+        custom_rate: null,
+        members: [{
+          item_kind: 'product',
+          quantity: product.quantity,
+          configuration_custom_rate: product.custom_rate,
+          price_rate: productCatalogRates[product.service_id]?.currency_rate ?? null,
+          default_rate: productCatalogRates[product.service_id]?.default_rate ?? null,
+        }],
+      }) ?? 0,
+      frequency: (product.cadence_owner ?? data.cadence_owner ?? 'client') === 'client'
+        ? data.client_billing_cycle ?? product.billing_frequency ?? data.billing_frequency
+        : product.billing_frequency ?? data.billing_frequency,
+    })),
   ]);
   const isMixedFrequency = recurringSummary.groups.length > 1;
   const headlineFrequency = recurringSummary.singleFrequency ?? 'monthly';
@@ -630,7 +631,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   </p>
                   <FirstInvoiceNotice
                     id={lineIndex === 0 ? "contract-wizard-review-first-invoice" : `contract-wizard-review-first-invoice-${lineIndex}`}
-                    cadenceOwner={data.cadence_owner}
+                    cadenceOwner={line.cadence_owner ?? data.cadence_owner}
                     billingTiming={line.billing_timing ?? data.billing_timing}
                     billingFrequency={line.billing_frequency ?? data.billing_frequency}
                     startDate={data.start_date}
@@ -727,6 +728,17 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     })}
                   </span>
                 ) : null}
+                {hasProductCadenceOverrides && (
+                  <FirstInvoiceNotice
+                    id={`contract-wizard-review-product-${idx}-first-invoice`}
+                    cadenceOwner={product.cadence_owner ?? data.cadence_owner}
+                    billingTiming={resolveEffectiveBillingTiming('Product', data.product_billing_timing ?? data.billing_timing)}
+                    billingFrequency={product.billing_frequency ?? data.billing_frequency}
+                    startDate={data.start_date}
+                    clientId={data.client_id}
+                    className="space-y-1 text-sm text-muted-foreground mt-2"
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -734,15 +746,17 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
             {reviewTimingLabel('Product', data.product_billing_timing)}
           </p>
-          <FirstInvoiceNotice
-            id="contract-wizard-review-products-first-invoice"
-            cadenceOwner={data.cadence_owner}
-            billingTiming={resolveEffectiveBillingTiming('Product', data.product_billing_timing ?? data.billing_timing)}
-            billingFrequency={data.billing_frequency}
-            startDate={data.start_date}
-            clientId={data.client_id}
-            className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-2"
-          />
+          {!hasProductCadenceOverrides && (
+            <FirstInvoiceNotice
+              id="contract-wizard-review-products-first-invoice"
+              cadenceOwner={data.cadence_owner}
+              billingTiming={resolveEffectiveBillingTiming('Product', data.product_billing_timing ?? data.billing_timing)}
+              billingFrequency={data.billing_frequency}
+              startDate={data.start_date}
+              clientId={data.client_id}
+              className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-2"
+            />
+          )}
         </Card>
       )}
 

@@ -130,7 +130,7 @@ export function ContractDialog({
   // The header is committed before the presets are copied, so submitting while
   // the client row is still in flight would strand it: the divergent-frequency
   // choice below cannot be asked without the cycle. Wait for the lookup.
-  const isClientCycleUnknown = Boolean(clientId) && isLoadingSelectedClient;
+  const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);
   // The "lines follow the client's billing schedule" notice is true only for the
   // presets that actually do. A preset stored `cadence_owner='contract'` copies
   // through at its own frequency (contractLinePresetActions), so the notice is
@@ -171,6 +171,7 @@ export function ContractDialog({
 
   const handleSubmit = async (e: React.FormEvent, saveAsActive: boolean = true) => {
     e.preventDefault();
+    if (isClientCycleUnknown) return;
     setHasAttemptedSubmit(true);
 
     // Validate form

@@ -219,6 +219,9 @@ export interface ContractWizardData {
   /** The products line's own billing timing; undefined inherits `billing_timing`. */
   product_billing_timing?: "arrears" | "advance";
   product_services: Array<{
+    cadence_owner?: "client" | "contract";
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     quantity: number;
@@ -229,6 +232,9 @@ export interface ContractWizardData {
   }>;
   enable_proration: boolean;
   hourly_services: Array<{
+    cadence_owner?: "client" | "contract";
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     hourly_rate?: number;
@@ -238,6 +244,9 @@ export interface ContractWizardData {
   minimum_billable_time?: number;
   round_up_to_nearest?: number;
   usage_services?: Array<{
+    cadence_owner?: "client" | "contract";
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     unit_rate?: number;
@@ -831,7 +840,7 @@ export function ContractWizard({
       ...meaningfulFixedLines(wizardData.fixed_lines).map((line) =>
         getUnsupportedRecurringAuthoringCombination({
           lineType: "Fixed",
-          cadenceOwner: wizardData.cadence_owner,
+          cadenceOwner: line.cadence_owner ?? wizardData.cadence_owner,
           billingTiming: line.billing_timing ?? wizardData.billing_timing,
           billingFrequency: line.billing_frequency ?? wizardData.billing_frequency,
         }),

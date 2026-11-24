@@ -1935,20 +1935,13 @@ describe('Quote conversion infrastructure', () => {
         const serviceShape = await cadenceShape(serviceContract.contract.contract_id);
         expect(await cadenceShape(runtimeContract.contract.contract_id)).toEqual(serviceShape);
         expect(serviceShape).toEqual([
-          // ONE cadence owner for the whole contract. A per-line decision gave
-          // this quote mixed owners, and the wizard cannot resume that: a
-          // contract converted from a quote has to stay editable. Each line
-          // keeps its own quoted frequency on the contract's own schedule, so
-          // the annual 200.00 is still charged annually, not every month.
-          { name: 'Managed endpoints Service', cadence_owner: 'contract', billing_frequency: clientCycle, rate: 100000 },
+          // Matching items keep the client's invoice windows.
+          { name: 'Managed endpoints Service', cadence_owner: 'client', billing_frequency: clientCycle, rate: 100000 },
           { name: 'Backup Service', cadence_owner: 'contract', billing_frequency: 'annually', rate: 20000 },
         ]);
       });
 
-      // An hourly or usage item is priced per hour or per unit: its frequency
-      // says only how often the arrears charge is invoiced, so it must not move
-      // the contract off the client's schedule.
-      it('leaves the client schedule when only a metered item names another frequency', async () => {
+      it('honours a divergent metered frequency without moving its matching sibling', async () => {
         const clientCycle = (await context.db('clients')
           .where({ tenant: context.tenantId, client_id: context.clientId })
           .first('billing_cycle'))?.billing_cycle ?? 'monthly';
@@ -1964,7 +1957,7 @@ describe('Quote conversion infrastructure', () => {
         }));
         expect(lines).toEqual([
           { cadence_owner: 'client', billing_frequency: clientCycle },
-          { cadence_owner: 'client', billing_frequency: clientCycle },
+          { cadence_owner: 'contract', billing_frequency: 'annually' },
         ]);
       });
 

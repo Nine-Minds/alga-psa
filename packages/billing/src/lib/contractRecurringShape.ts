@@ -78,8 +78,10 @@ export interface WizardRecurringInput {
   billing_timing?: string | null;
   cadence_owner?: string | null;
   fixed_lines?: ContractWizardFixedLine[];
-  product_services?: Array<{ service_id: string; service_name?: string; quantity: number; custom_rate?: number | null }>;
+  product_services?: Array<{ cadence_owner?: 'client' | 'contract'; billing_frequency?: string; service_id: string; service_name?: string; quantity: number; custom_rate?: number | null }>;
   hourly_services?: Array<{
+    cadence_owner?: 'client' | 'contract';
+    billing_frequency?: string;
     service_id: string;
     service_name?: string;
     hourly_rate?: number | null;
@@ -89,6 +91,8 @@ export interface WizardRecurringInput {
   minimum_billable_time?: number | null;
   round_up_to_nearest?: number | null;
   usage_services?: Array<{
+    cadence_owner?: 'client' | 'contract';
+    billing_frequency?: string;
     service_id: string;
     service_name?: string;
     unit_rate?: number | null;
@@ -191,6 +195,7 @@ export function recurringShapeFromStoredLines(
             quantity: qty(m.quantity),
             rate: roundOrNull(m.custom_rate),
             frequency,
+            cadence_owner: owner,
             location,
           },
         });
@@ -270,7 +275,7 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
         label: line.contract_line_name || `Fixed line ${index + 1}`,
         frequency: line.billing_frequency ?? contractFrequency,
         timing: line.billing_timing ? normTiming(line.billing_timing) : contractTiming,
-        cadenceOwner: owner,
+        cadenceOwner: normOwner(line.cadence_owner ?? owner),
         location: line.location_id ?? null,
         proration: Boolean(line.enable_proration),
         baseRate: line.base_rate ?? null,
@@ -290,7 +295,7 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       kind: 'product',
       label: p.service_name || p.service_id,
       identity: `product:${p.service_id}`,
-      attrs: { quantity: qty(p.quantity), rate: roundOrNull(p.custom_rate), frequency: contractFrequency, location: null },
+      attrs: { quantity: qty(p.quantity), rate: roundOrNull(p.custom_rate), frequency: p.billing_frequency ?? contractFrequency, cadence_owner: normOwner(p.cadence_owner ?? owner), location: null },
     });
   }
 
@@ -301,10 +306,10 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       identity: `hourly:${h.service_id}`,
       attrs: {
         rate: roundOrNull(h.hourly_rate),
-        frequency: data.hourly_billing_frequency ?? contractFrequency,
+        frequency: h.billing_frequency ?? data.hourly_billing_frequency ?? contractFrequency,
         // Creation stores hourly lines arrears-only (arrearsOnlyLinePolicy); project what it writes.
         timing: resolveEffectiveBillingTiming('Hourly', contractTiming),
-        cadence_owner: owner,
+        cadence_owner: normOwner(h.cadence_owner ?? owner),
         location: null,
         minimum: data.minimum_billable_time ?? 0,
         round_up: data.round_up_to_nearest ?? 0,
@@ -321,10 +326,10 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       attrs: {
         rate: roundOrNull(u.unit_rate),
         unit_of_measure: u.unit_of_measure ?? null,
-        frequency: data.usage_billing_frequency ?? contractFrequency,
+        frequency: u.billing_frequency ?? data.usage_billing_frequency ?? contractFrequency,
         // Creation stores usage lines arrears-only (arrearsOnlyLinePolicy); project what it writes.
         timing: resolveEffectiveBillingTiming('Usage', contractTiming),
-        cadence_owner: owner,
+        cadence_owner: normOwner(u.cadence_owner ?? owner),
         location: null,
         bucket: bucketKey(u.bucket_overlay),
       },

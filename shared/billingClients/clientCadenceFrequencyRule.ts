@@ -208,12 +208,16 @@ export function clientCadenceFrequencyErrorTranslation(
     ClientCadenceFrequencyNotAllowedError,
     'authoredFrequency' | 'clientBillingCycle' | 'contractCadenceSupported'
   >,
-): { key: string; params: { frequency: string; cycle: string } } {
+): { key: string; params: Record<'frequency' | 'cycle', { messageKey: string; defaultValue: string }> } {
+  const label = (value: string) => ({
+    messageKey: `features/billing:enums.billingFrequency.${canonicalCadenceName(value)}`,
+    defaultValue: value,
+  });
   return {
     key: error.contractCadenceSupported
       ? 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed'
       : 'msp/contract-lines:errors.line.clientCadenceFrequencyUnsupported',
-    params: { frequency: error.authoredFrequency, cycle: error.clientBillingCycle },
+    params: { frequency: label(error.authoredFrequency), cycle: label(error.clientBillingCycle) },
   };
 }
 

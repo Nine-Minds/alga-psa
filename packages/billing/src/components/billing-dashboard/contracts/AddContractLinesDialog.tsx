@@ -66,7 +66,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   }, [isOpen]);
 
   const handleAdd = async () => {
-    if (selectedPresetIds.size === 0) return;
+    if (selectedPresetIds.size === 0 || !clientBillingCycle) return;
 
     // Presets are copied in parallel, each in its own transaction, so a refusal
     // during the copy would add some and not others. Ask before the first write.
@@ -122,7 +122,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
           <Button
             id="confirm-add-contract-lines"
             onClick={handleAdd}
-            disabled={selectedPresetIds.size === 0 || isAdding}
+            disabled={selectedPresetIds.size === 0 || isAdding || !clientBillingCycle}
           >
             {isAdding
               ? t('addLines.actions.adding', { defaultValue: 'Adding...' })

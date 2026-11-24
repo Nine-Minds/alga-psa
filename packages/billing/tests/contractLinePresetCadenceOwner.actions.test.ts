@@ -178,6 +178,17 @@ describe('contract line cadence_owner action persistence', () => {
     });
   });
 
+  it.each(['weekly', 'bi-weekly'])('refuses an unsupported %s custom contract-cadence line before writing', async (frequency) => {
+    const { createCustomContractLine } = await import('../src/actions/contractLinePresetActions');
+    const result = await createCustomContractLine('contract-1', {
+      contract_line_name: 'Unsupported', contract_line_type: 'Fixed',
+      billing_frequency: frequency, cadence_owner: 'contract', base_rate: 90000,
+      services: [{ service_id: 'svc-1', quantity: 1 }],
+    });
+    expect(result).toMatchObject({ actionError: expect.stringContaining('is not supported yet') });
+    expect(contractLineCreate).not.toHaveBeenCalled();
+  });
+
   it('T106 and T233: createCustomContractLine persists explicit client cadence_owner and defaults missing cadence and timing values to the shared recurring authoring policy', async () => {
     const { createCustomContractLine } = await import('../src/actions/contractLinePresetActions');
 

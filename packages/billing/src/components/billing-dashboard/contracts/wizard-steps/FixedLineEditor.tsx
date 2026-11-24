@@ -264,7 +264,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   // Under client cadence the engine bills one CLIENT billing period at a time
   // and never reads the line frequency, so there is no alternate frequency to
   // offer: the rate is simply per client period.
-  const followsClientSchedule = (contract.cadence_owner ?? 'client') === 'client';
+  const followsClientSchedule = (line.cadence_owner ?? contract.cadence_owner ?? 'client') === 'client';
   const clientPeriodRateLabel = useClientCadencePeriodRateLabel(contract.client_billing_cycle);
   const formatClientBillingCycle = useFormatClientBillingCycle();
   const effectiveFrequency = followsClientSchedule
@@ -281,7 +281,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
 
   const recurringPreview = getRecurringAuthoringPreview(
     {
-      cadenceOwner: contract.cadence_owner,
+      cadenceOwner: line.cadence_owner ?? contract.cadence_owner,
       billingTiming: line.billing_timing ?? contract.billing_timing,
       billingFrequency: effectiveFrequency,
       enableProration: line.enable_proration,

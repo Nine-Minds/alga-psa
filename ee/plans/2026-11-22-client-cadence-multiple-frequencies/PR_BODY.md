@@ -55,21 +55,12 @@ not a rebase away.
   question for its client-cadence lines.
 - A header save never rewrites a frequency the user did not edit. `ContractDetail` sends
   `billing_frequency` only when the select is shown and its value changed.
-- Quote conversion decides cadence once for the WHOLE contract, in one shared function
-  (`resolveConvertedContractCadence` in `shared/billingClients/convertedRecurringLineCadence.ts`),
-  called from both implementations (`packages/billing/src/services/quoteConversionService.ts` and
-  the workflow copy in `shared/workflow/runtime/actions/businessOperations/crmWorkerDal.ts`). A
-  quoted price is a price per quoted period, so only a per-period price (a Fixed item) can move the
-  contract: when every one of them matches the client's cycle the contract stays on the client's
-  schedule with that cycle stored on every line; when one diverges the whole contract moves to its
-  own schedule, each per-period line at its quoted frequency and the hourly/usage lines invoicing
-  on the client's cycle length. A frequency that schedule cannot bill (weekly, bi-weekly) fails the
-  conversion cleanly before anything is written, naming the client's cycle and the supported
-  options. **One cadence owner per contract is deliberate:** the wizard holds a single cadence
-  owner, so a converted draft with mixed owners could not be resumed — a quote that mixes matching
-  and divergent items used to produce exactly that. An hourly or usage frequency no longer moves
-  anything: it carries no price. The function is standalone so the shared conversion builder (card
-  06e219d1) can adopt it unchanged.
+- Quote conversion decides cadence independently for every item with the shared
+  `resolveConvertedRecurringLineCadence` function, called from both converters. Matching items
+  retain client cadence; divergent supported items retain their frequency on contract cadence,
+  including hourly/usage items. Unsupported divergent items fail before any write. The wizard
+  preserves the resulting mixed cadences when reopening and saving the draft. The standalone
+  function is ready for the shared conversion builder (card 06e219d1).
 - No screen offers a frequency the engine will ignore. Under the client's schedule the wizard,
   quick-add, the add-lines dialog and the custom line dialog state the cycle ("Lines follow the
   client's billing schedule (monthly)") and say how to bill on a different one — choose the
@@ -128,7 +119,7 @@ Lines with `cadence_owner='client'` whose stored frequency differs from their cl
 billing exactly what they bill today, and keep their stored frequency.
 
 - `listContractCadenceFrequencyMismatches` lists them with what they invoice per period today
-  against the frequency they were authored at. It is surfaced as a panel on the billing dashboard
+  against the frequency they were authored at. It is surfaced as a panel on the billing dashboard’s Client Contracts tab
   and as a flag on the line in the contract's Lines tab. The list is always capped — the panel asks
   for the five rows it shows — and the total comes back as a count that reads no row, so a tenant
   with hundreds of mismatches does not ship them all, client names included, on every dashboard
@@ -219,24 +210,17 @@ of create, update and both copy endpoints describes `error.code`
 (`server/src/lib/mcp/registry.generated.ts`, `ee/server/src/chat/registry/apiRegistry.generated.ts`)
 are regenerated for the new schema field and the new descriptions.
 
-## Decision needed: where a converted quote's divergent line bills
+## Quote conversion preserves each item's schedule
 
-The card's plan stated the conversion rule per LINE: an item whose quoted frequency diverges from
-the client's cycle goes on the contract's own schedule, and the matching items stay on the client's.
-This branch instead decides once for the whole contract
-(`shared/billingClients/convertedRecurringLineCadence.ts`), because a per-line rule produces a draft
-with mixed cadence owners and the wizard holds a single one, so such a draft could not be reopened.
-The two options differ in three visible ways:
+Both quote converters call `resolveConvertedRecurringLineCadence` per item, before writing.
+Matching frequencies retain client cadence; divergent supported frequencies use contract cadence.
+This includes hourly and usage items. Divergent weekly/bi-weekly intents fail with a typed refusal
+naming the client cycle and supported options, leaving the quote unconverted. The server action
+returns this refusal through its localized error channel, including translated cadence labels.
 
-| | Whole contract (this branch) | Per line (the plan's wording) |
-| --- | --- | --- |
-| Invoice dates of the items that DID match the client's cycle | They move: the contract's own anniversary windows, anchored to the contract start, instead of the client's billing windows. Same frequency, different dates. | Unchanged — they keep the client's billing windows. |
-| A weekly or bi-weekly client with one divergent per-period item | Refused. Moving the contract would put its hourly/usage lines on a weekly or bi-weekly contract cadence, which that schedule cannot bill, so the conversion fails cleanly and the quote stays unconverted. | Converts. Only the divergent line moves, and it moves at its own (supported) quoted frequency; a weekly or bi-weekly QUOTED frequency is still refused. |
-| Reopening the converted draft in the contract wizard | Works: one cadence owner. | Refused with a toast whenever the quote mixed matching and divergent items. |
-
-Both are defensible; this branch ships the first. Changing to the second means either accepting that
-mixed-owner drafts cannot be resumed or giving the wizard a per-line cadence owner, which is a
-larger change than this card.
+The draft wizard retains per-line cadence and frequency through resume and save, grouping product
+and metered members by their source line and recurrence. A mixed monthly/annual quote therefore
+keeps its matching item's invoice dates when reopened. The simulator retains those same groups.
 
 ## Known gaps
 
@@ -251,12 +235,9 @@ larger change than this card.
   what it billed before (per client period). Routing them is deliberately left out of this card.
 - MRR still ignores pricing schedules and discounts; card f5a2b52d owns that. This card changed
   only which frequency a client-cadence line is normalised by.
-- A subject that holds `billing:create` but not `billing:read` receives client rows without their
-  billing columns (`projectClientForSubject`), so quick-add cannot name the client's cycle and its
-  pre-write divergent-frequency choice does not appear; the server still refuses the copy, which
-  leaves the just-created header behind. Reading the cycle for that subject would mean a new
-  `clients` read outside the kernel read scope, which the read-authorization coverage gate forbids,
-  and the stranding itself disappears when quick-add becomes one transaction (card 95115e6a).
+- Quick-add requires a resolved client billing cycle before enabling either save action or
+  submitting. A failed lookup or a billing-redacted client cannot strand a contract header.
+  Add Lines likewise refuses to submit without the client's cycle.
 - `ContractLineService.createFromTemplate` (the legacy `plan_templates` path) is deliberately not
   wired to the rule: it creates a `contract_lines` row with no `contract_id` and no
   `cadence_owner`, so there is no owning client whose cycle the frequency could diverge from. The
@@ -344,3 +325,22 @@ The new model regression test failed before the fix and passes afterwards. Targe
 matching and divergent client frequencies, contract cadence, custom/unreviewed/inherited rates,
 invoiced-contract refusal and wrong-contract refusal. No browser walkthrough, shared database
 write, schema change or artifact regeneration was needed for this fix.
+
+## Review corrections
+
+- Custom lines offer only supported contract-cadence frequencies and reject unsupported requests
+  before writing. Preset frequency confirmations show the selected rate, including overrides.
+- Untouched legacy frequencies retain their original stored spelling, including `semi_annually`.
+- Contract Overview now returns cadence ownership on both live and template lines, so a quarterly
+  contract-anniversary line remains labelled quarterly on a monthly client.
+- Collapsed simulator summaries use the same effective cadence as expanded rows.
+- Keyed server-action interpolation can translate enum labels as well as its containing sentence.
+
+No schema changed in these corrections, so previously committed OpenAPI and registry artifacts
+remain current. No production audit, billing-cycle writer expansion, or engine amount change was made.
+
+Focused review verification passed: billing policy/action and wizard suites; custom-line, preset
+confirmation, Overview and Review UI suites; the real German server-action localization test;
+22 REST frequency tests; and simulator cadence/draft tests. `packages/billing` TypeScript and
+`git diff --check` passed. Database parity/Overview integration assertions were updated for the
+pipeline; database reproduction and the full browser check were not repeated in this round.

@@ -82,17 +82,17 @@ const STORED_LINE = {
   billing_frequency: 'quarterly',
 };
 
-function makeTrx(updates: Array<Record<string, unknown>>) {
+function makeTrx(updates: Array<Record<string, unknown>>, storedLine = STORED_LINE) {
   return (table: string): any => {
     if (table === 'contract_lines') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => ({ ...STORED_LINE }));
+      builder.first = vi.fn(async () => ({ ...storedLine }));
       builder.update = vi.fn((payload: Record<string, unknown>) => {
         updates.push(payload);
         return builder;
       });
-      builder.returning = vi.fn(async () => [{ ...STORED_LINE, ...updates[updates.length - 1] }]);
+      builder.returning = vi.fn(async () => [{ ...storedLine, ...updates[updates.length - 1] }]);
       return builder;
     }
     if (table === 'contracts as ct') {
@@ -111,9 +111,9 @@ function makeTrx(updates: Array<Record<string, unknown>>) {
   };
 }
 
-async function updateLine(data: Record<string, unknown>) {
+async function updateLine(data: Record<string, unknown>, storedLine = STORED_LINE) {
   const updates: Array<Record<string, unknown>> = [];
-  const trx = makeTrx(updates);
+  const trx = makeTrx(updates, storedLine);
   withTransaction.mockImplementation(async (_knex: unknown, fn: any) => fn(trx));
   const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
   const service = new ContractLineService();
@@ -146,6 +146,14 @@ describe('ContractLineService: client-cadence billing frequency', () => {
     expect(updates).toHaveLength(1);
     expect(updates[0]).not.toHaveProperty('billing_frequency');
     expect(updates[0].cadence_owner).toBe('client');
+  });
+
+  it('keeps a legacy alias byte-identical when REST echoes its stored values', async () => {
+    const { updates } = await updateLine({
+      contract_line_name: 'Renamed', cadence_owner: 'client', billing_frequency: 'semi_annually',
+    }, { ...STORED_LINE, billing_frequency: 'semi_annually' });
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).not.toHaveProperty('billing_frequency');
   });
 
   it('rejects a newly requested divergent frequency, naming the client cycle', async () => {

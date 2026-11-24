@@ -126,6 +126,12 @@ describe('updateContractLineInTransaction: client-cadence billing frequency', ()
     expect(written).not.toHaveProperty('billing_frequency');
   });
 
+  it('keeps a stored alias byte-identical through the editor payload', async () => {
+    storedLine = { ...STORED_LINE, billing_frequency: 'semi_annually' };
+    await update({ contract_line_name: 'Renamed', cadence_owner: 'client', billing_timing: 'arrears' });
+    expect(contractLineUpdate.mock.calls[0][2]).not.toHaveProperty('billing_frequency');
+  });
+
   it('a re-rate of a legacy mismatched line leaves its frequency alone', async () => {
     await update({ custom_rate: 123400, cadence_owner: 'client' });
 

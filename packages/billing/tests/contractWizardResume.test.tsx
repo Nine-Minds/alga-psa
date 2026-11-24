@@ -922,6 +922,32 @@ describe('ContractWizard resume behavior', () => {
     expect(options).toBeUndefined();
   });
 
+  it('saves a mixed quote draft without moving matching lines or losing metered frequency', async () => {
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+    (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-1' });
+    const fixed = (line_key: string, cadence_owner: 'client' | 'contract', billing_frequency: string) => ({
+      line_key, cadence_owner, billing_frequency, enable_proration: false, base_rate: 90000,
+      services: [{ service_id: line_key, quantity: 1, pricing_basis: 'bundle' as const }],
+    });
+    render(<ContractWizard open onOpenChange={vi.fn()} editingContract={{
+      contract_id: 'contract-1', is_draft: true, client_id: 'client-1', client_billing_cycle: 'monthly',
+      contract_name: 'Mixed quote', start_date: '2026-01-01', billing_frequency: 'monthly',
+      currency_code: 'USD', cadence_owner: 'client', enable_proration: false,
+      fixed_lines: [fixed('monthly', 'client', 'monthly'), fixed('annual', 'contract', 'annually')],
+      product_services: [], usage_services: [],
+      hourly_services: [{ service_id: 'hours', cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 }],
+    }} />);
+    await screen.findByTestId('step-contract-basics');
+    await userEvent.click(screen.getByText('Save Draft'));
+    await waitFor(() => expect(createClientContractFromWizard).toHaveBeenCalled());
+    const payload = (createClientContractFromWizard as any).mock.calls.at(-1)[0];
+    expect(payload.fixed_lines).toMatchObject([
+      { cadence_owner: 'client', billing_frequency: 'monthly' },
+      { cadence_owner: 'contract', billing_frequency: 'annually' },
+    ]);
+    expect(payload.hourly_services[0]).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 });
+  });
+
   it('asks what a resumed draft bills when its line frequency is not the client cycle', async () => {
     // Resume puts the stored frequency back on wizard state and the submission
     // sends it; under client cadence the server refuses it. The selects for it

@@ -151,3 +151,24 @@ describe('localizeActionError', () => {
     expect(localized.actionError).toBe('Ticket not found');
   });
 });
+
+it('translates cadence interpolation with real German resources and stays idempotent', async () => {
+  const { createInstance } = await import('i18next');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const i18n = createInstance();
+  const resources = Object.fromEntries(['msp/contract-lines', 'features/billing'].map((ns) => [ns,
+    JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../server/public/locales/de', `${ns}.json`), 'utf8')),
+  ]));
+  await i18n.init({ lng: 'de', resources: { de: resources }, interpolation: { escapeValue: false } });
+  mocks.getServerTranslation.mockImplementation(async (_locale: unknown, ns: string) => ({ t: i18n.getFixedT('de', ns) }));
+  const { clientCadenceFrequencyErrorTranslation, ClientCadenceFrequencyNotAllowedError } =
+    await import('../../../../shared/billingClients/clientCadenceFrequencyRule');
+  const error = new ClientCadenceFrequencyNotAllowedError({ authoredFrequency: 'quarterly', clientBillingCycle: 'monthly' });
+  const { key, params } = clientCadenceFrequencyErrorTranslation(error);
+  const localized = await localizeActionError(actionError(error.message, key, params));
+  expect(localized.actionError).toContain('Monatlich');
+  expect(localized.actionError).toContain('Vierteljährlich');
+  expect(localized.actionError).not.toMatch(/monthly|quarterly/);
+  expect(await localizeActionError(localized)).toEqual(localized);
+});

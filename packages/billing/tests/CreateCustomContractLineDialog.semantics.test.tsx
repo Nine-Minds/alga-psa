@@ -112,6 +112,17 @@ describe('custom contract line semantic authoring in the active dialog', () => {
   beforeEach(() => {
     vi.clearAllMocks(); actionMocks.createCustomContractLine.mockResolvedValue('line-new'); });
 
+  it('offers only the supported frequencies on the contract schedule', () => {
+    open('Fixed');
+    expect(document.getElementById('billing-frequency')).toBeNull();
+    fireEvent.click(screen.getByText('Contract anniversary'));
+    expect(screen.queryByRole('button', { name: 'Weekly' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bi-Weekly' })).toBeNull();
+    for (const label of ['Monthly', 'Quarterly', 'Semi-Annually', 'Annually']) {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    }
+  });
+
   it('saves period-total measurement, minimum and tier prices from the visible controls', async () => {
     open('Usage');
     expect(screen.getByText('Minimum per entry')).toBeTruthy();

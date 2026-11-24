@@ -259,6 +259,7 @@ describe("contract simulator ScenarioPanel", () => {
         onLines={(lines) => seen.push(structuredClone(lines))}
       />,
     );
+    expect(screen.getByText(/Usage · Quarterly ·/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Edit rules"));
 
     // The line invoices on the client's schedule, which the simulation bills on

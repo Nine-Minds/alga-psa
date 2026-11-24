@@ -501,9 +501,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         defaultValue:
                           "{{type}} · {{frequency}} · {{timing}} · {{services}}",
                         type: line.contract_line_type,
-                        frequency: t(
-                          `contractSimulator.scenario.frequencies.${line.billing_frequency}`,
-                          { defaultValue: line.billing_frequency },
+                        frequency: formatClientBillingCycleLabel(
+                          (line.cadence_owner ?? "client") === "client" && clientBillingCycle
+                            ? clientBillingCycle
+                            : line.billing_frequency,
                         ),
                         timing:
                           resolveEffectiveBillingTiming(

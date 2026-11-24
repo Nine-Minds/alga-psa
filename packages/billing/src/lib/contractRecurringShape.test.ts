@@ -198,3 +198,22 @@ describe('contractRecurringShape', () => {
     });
   });
 });
+
+it('round-trips mixed quote cadences for fixed, hourly and usage lines', () => {
+  const stored = recurringShapeFromStoredLines([
+    storedFixed('monthly', { custom_rate: 90000, members: [member('svc-1')] }),
+    storedFixed('annual', { cadence_owner: 'contract', billing_frequency: 'annually', custom_rate: 120000, members: [member('svc-2')] }),
+    storedFixed('hourly', { contract_line_type: 'Hourly', cadence_owner: 'contract', billing_frequency: 'quarterly', members: [member('svc-3', { resolved_rate: 15000 })] }),
+    storedFixed('usage', { contract_line_type: 'Usage', cadence_owner: 'contract', billing_frequency: 'annually', members: [member('svc-4', { resolved_rate: 200 })] }),
+  ], ctx);
+  const resumed = recurringShapeFromWizard({
+    ...base,
+    fixed_lines: [
+      wizardLine('monthly', { base_rate: 90000, services: [svc('svc-1')] }),
+      wizardLine('annual', { cadence_owner: 'contract', billing_frequency: 'annually', base_rate: 120000, services: [svc('svc-2')] }),
+    ],
+    hourly_services: [{ service_id: 'svc-3', cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 }],
+    usage_services: [{ service_id: 'svc-4', cadence_owner: 'contract', billing_frequency: 'annually', unit_rate: 200 }],
+  });
+  expect(diffRecurringShapes(stored, resumed)).toEqual([]);
+});

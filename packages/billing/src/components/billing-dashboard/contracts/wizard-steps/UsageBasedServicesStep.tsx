@@ -3,6 +3,7 @@
 
 import { BillingTimingField } from '../BillingTimingField';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
+import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
 import React, { useState, useEffect } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -185,6 +186,16 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
                     index: index + 1,
                   })}
                 </Label>
+                {service.cadence_owner && (
+                  <ContractLineFrequencyResolution
+                    lineId={`draft-usage_services-${index}`}
+                    cadenceOwner={service.cadence_owner}
+                    storedBillingFrequency={service.billing_frequency}
+                    draftBillingFrequency={service.billing_frequency}
+                    clientBillingCycle={data.client_billing_cycle}
+                    onChange={(patch) => updateData({ usage_services: (data.usage_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                  />
+                )}
                 <ServiceCatalogPicker
                   id={`usage-service-${index}`}
                   value={service.service_id}

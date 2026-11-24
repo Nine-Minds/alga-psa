@@ -50,7 +50,13 @@ async function translate(
   const { namespace, key } = splitNamespacedKey(messageKey);
   try {
     const { t } = await getServerTranslation(undefined, namespace);
-    const translated = t(key, { defaultValue: fallback, ...(params ?? {}) });
+    const localizedParams: Record<string, string | number> = {};
+    for (const [name, value] of Object.entries(params ?? {})) {
+      localizedParams[name] = typeof value === 'object' && value !== null
+        ? await translate(value.messageKey, value.defaultValue, undefined)
+        : value;
+    }
+    const translated = t(key, { defaultValue: fallback, ...localizedParams });
     return typeof translated === 'string' && translated ? translated : fallback;
   } catch {
     // Never let a missing locale file turn a business-rule error into a crash.

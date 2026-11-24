@@ -1,6 +1,7 @@
 'use client';
 
 
+import { SUPPORTED_CONTRACT_CADENCE_FREQUENCIES } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -12,7 +13,6 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { Package, Clock, Activity, Plus, X, Coins, Layers } from 'lucide-react';
-import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
@@ -31,7 +31,7 @@ import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceC
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
-import { ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel } from './ClientCadenceFrequencyNotice';
+import { ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 import { PrepaidBlockConfigFields } from './PrepaidBlockConfigFields';
 import {
@@ -71,7 +71,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const { money: formatMoney, symbol: currencySymbol } = useCurrencyFormat();
   const money = (cents: number) => formatMoney(cents, currencyCode);
   const symbol = () => currencySymbol(currencyCode);
-  const billingFrequencyOptions = useBillingFrequencyOptions();
+  const formatFrequency = useFormatClientBillingCycleLabel();
   const [planName, setPlanName] = useState('');
   const [planType, setPlanType] = useState<PlanType | null>(null);
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
@@ -1173,7 +1173,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                       setBillingFrequency(value);
                       clearErrorIfSubmitted();
                     }}
-                    options={billingFrequencyOptions}
+                    options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((value) => ({ value, label: formatFrequency(value) }))}
                     placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
                       defaultValue: 'Select billing frequency',
                     })}

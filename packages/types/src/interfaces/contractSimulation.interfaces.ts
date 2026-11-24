@@ -402,6 +402,8 @@ export interface ContractWizardFixedLine {
   /** Muted line under the bundle title on invoices. */
   invoice_line_subtitle?: string | null;
   location_id?: string | null;
+  /** Explicit line cadence, retained when resuming a mixed-cadence draft. */
+  cadence_owner?: CadenceOwner;
   /** Falls back to the contract billing_frequency. */
   billing_frequency?: string;
   /** Falls back to the contract billing_timing. */
@@ -486,12 +488,18 @@ export interface ContractDraftSimulationInput {
   /** Products line's own timing; undefined inherits `billing_timing`. */
   product_billing_timing?: "arrears" | "advance";
   product_services: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     quantity: number;
     custom_rate?: number;
   }>;
   hourly_services: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     hourly_rate?: number;
@@ -501,6 +509,9 @@ export interface ContractDraftSimulationInput {
   minimum_billable_time?: number;
   round_up_to_nearest?: number;
   usage_services?: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     unit_rate?: number;

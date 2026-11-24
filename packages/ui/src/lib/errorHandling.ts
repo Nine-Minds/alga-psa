@@ -53,8 +53,10 @@ export function isAuthorizationThrow(error: unknown): boolean {
   return false;
 }
 
+/** A translated enum label can be interpolated without leaking its storage token. */
+export type ActionMessageParamTranslation = { messageKey: string; defaultValue: string };
 /** Interpolation values for a localized action-error message. */
-export type ActionMessageParams = Record<string, string | number>;
+export type ActionMessageParams = Record<string, string | number | ActionMessageParamTranslation>;
 
 /**
  * Represents a permission error returned from a server action.

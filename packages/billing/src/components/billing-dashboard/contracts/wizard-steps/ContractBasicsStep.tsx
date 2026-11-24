@@ -185,7 +185,7 @@ export function ContractBasicsStep({
     hourly_billing_frequency: undefined,
     usage_billing_frequency: undefined,
     fixed_lines: (data.fixed_lines ?? []).map((line) =>
-      line.billing_frequency === undefined ? line : { ...line, billing_frequency: undefined },
+      line.cadence_owner === 'contract' || line.billing_frequency === undefined ? line : { ...line, billing_frequency: undefined },
     ),
   };
   const draftFrequencyDivergence = draftClientCadenceFrequencyDivergence(data);

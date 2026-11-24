@@ -121,3 +121,40 @@ describe('draftContractToScenario timing invariant', () => {
     expect(assignments.find((a) => a.periodIndex === 0)).toBeUndefined();
   });
 });
+
+it('preserves independent quote cadences in a resumed draft simulation', async () => {
+  const scenario = await draftContractToScenario({} as any, 'tenant-1', {
+    ...draft, cadence_owner: 'client',
+    fixed_lines: [
+      { ...draft.fixed_lines[0], cadence_owner: 'client', billing_frequency: 'monthly' },
+      { ...draft.fixed_lines[0], line_key: 'annual', cadence_owner: 'contract', billing_frequency: 'annually' },
+    ],
+    hourly_services: [
+      { service_id: SERVICE_ID, cadence_owner: 'client', billing_frequency: 'monthly', hourly_rate: 10000 },
+      { service_id: SERVICE_ID, cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 },
+    ],
+    usage_services: [],
+  });
+  expect(scenario.lines.map(({ cadence_owner, billing_frequency }) => ({ cadence_owner, billing_frequency }))).toEqual([
+    { cadence_owner: 'client', billing_frequency: 'monthly' },
+    { cadence_owner: 'contract', billing_frequency: 'annually' },
+    { cadence_owner: 'client', billing_frequency: 'monthly' },
+    { cadence_owner: 'contract', billing_frequency: 'quarterly' },
+  ]);
+});
+
+it('keeps prepaid blocks on their existing default outside recurring service groups', async () => {
+  const scenario = await draftContractToScenario({} as any, 'tenant-1', {
+    ...draft, fixed_lines: [], hourly_services: [], usage_services: [],
+    hourly_billing_frequency: 'quarterly',
+    prepaid_block_lines: [{
+      services: [{ service_id: SERVICE_ID, hourly_rate: 15000 }],
+      block: { block_minutes: 600, block_price: 90000, issue_mode: "cadence" },
+    }],
+  });
+  expect(scenario.lines).toHaveLength(1);
+  expect(scenario.lines[0]).toMatchObject({
+    cadence_owner: 'contract', billing_frequency: 'quarterly',
+    prepaid_block: { block_minutes: 600, block_price: 90000 },
+  });
+});

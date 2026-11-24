@@ -57,7 +57,8 @@ export function DivergentPresetFrequencyChoice({
     <div className="space-y-3" data-automation-id="divergent-preset-frequency-choice">
       {entries.map(({ preset, intent }) => {
         const presetId = preset.preset_id;
-        const baseRate = presetSelection.presetFixedConfigs[presetId]?.base_rate;
+        const baseRate = presetSelection.buildPresetOverrides(presetId)?.base_rate
+          ?? presetSelection.presetFixedConfigs[presetId]?.base_rate;
         const rate = baseRate == null ? null : money(Number(baseRate), currencyCode);
         if (intent.status === 'unsupported') {
           return (

@@ -222,6 +222,7 @@ export async function draftContractToScenario(
     services: ScenarioLineService[],
     customRate: number | null = null,
     overrides: {
+      cadence_owner?: 'client' | 'contract';
       billing_timing?: "arrears" | "advance";
       enable_proration?: boolean;
     } = {},
@@ -233,7 +234,7 @@ export async function draftContractToScenario(
     billing_frequency: frequency,
     // Only Fixed lines may bill in advance; Hourly and Usage are always arrears.
     billing_timing: resolveEffectiveBillingTiming(type, overrides.billing_timing ?? timing),
-    cadence_owner: cadenceOwner,
+    cadence_owner: overrides.cadence_owner ?? cadenceOwner,
     custom_rate: customRate,
     enable_proration: overrides.enable_proration ?? draft.enable_proration,
     location_id: null,
@@ -278,32 +279,41 @@ export async function draftContractToScenario(
         services,
         fixedLine.base_rate == null ? null : Math.round(fixedLine.base_rate),
         {
+          cadence_owner: fixedLine.cadence_owner,
           billing_timing: fixedLine.billing_timing,
           enable_proration: fixedLine.enable_proration,
         },
       ),
     );
   });
-  if (draft.product_services.length > 0) {
+  const groups = <T extends { cadence_owner?: string; billing_frequency?: string; source_contract_line_id?: string }>(members: T[]): T[][] => {
+    const grouped = new Map<string, T[]>();
+    for (const member of members) {
+      const key = JSON.stringify([member.source_contract_line_id, member.cadence_owner, member.billing_frequency]);
+      grouped.set(key, [...(grouped.get(key) ?? []), member]);
+    }
+    return [...grouped.values()];
+  };
+  for (const [index, members] of groups(draft.product_services).entries()) {
     lines.push(
       line(
-        "draft-products",
+        index === 0 ? "draft-products" : `draft-products-${index}`,
         "Products and licenses",
         "Fixed",
-        draft.billing_frequency,
-        draft.product_services.map((item) =>
+        members[0].billing_frequency ?? draft.billing_frequency,
+        members.map((item) =>
           service(item.service_id, item.quantity, item.custom_rate ?? null, {
             configuration_type: "Fixed",
             base_rate: null,
           }),
         ),
         null,
-        { billing_timing: draft.product_billing_timing },
+        { billing_timing: draft.product_billing_timing, cadence_owner: members[0].cadence_owner },
       ),
     );
   }
-  if (draft.hourly_services.length > 0) {
-    const services = draft.hourly_services.flatMap((item) => {
+  for (const [index, members] of groups(draft.hourly_services ?? []).entries()) {
+    const services = members.flatMap((item) => {
       const primary = service(item.service_id, 1, item.hourly_rate ?? null, {
         configuration_type: "Hourly",
         hourly_rate: item.hourly_rate ?? null,
@@ -317,17 +327,19 @@ export async function draftContractToScenario(
     });
     lines.push(
       line(
-        "draft-hourly",
+        index === 0 ? "draft-hourly" : `draft-hourly-${index}`,
         "Hourly services",
         "Hourly",
-        draft.hourly_billing_frequency || draft.billing_frequency,
+        members[0].billing_frequency ?? draft.hourly_billing_frequency ?? draft.billing_frequency,
         services,
+        null,
+        { cadence_owner: members[0].cadence_owner },
       ),
     );
     withDraftPools(lines[lines.length - 1], "hourly");
   }
-  if ((draft.usage_services ?? []).length > 0) {
-    const services = (draft.usage_services ?? []).flatMap((item) => {
+  for (const [index, members] of groups(draft.usage_services ?? []).entries()) {
+    const services = members.flatMap((item) => {
       const primary = service(item.service_id, 1, item.unit_rate ?? null, {
         configuration_type: "Usage",
         unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
@@ -342,11 +354,13 @@ export async function draftContractToScenario(
     });
     lines.push(
       line(
-        "draft-usage",
+        index === 0 ? "draft-usage" : `draft-usage-${index}`,
         "Usage services",
         "Usage",
-        draft.usage_billing_frequency || draft.billing_frequency,
+        members[0].billing_frequency ?? draft.usage_billing_frequency ?? draft.billing_frequency,
         services,
+        null,
+        { cadence_owner: members[0].cadence_owner },
       ),
     );
     withDraftPools(lines[lines.length - 1], "usage");

@@ -49,6 +49,11 @@ vi.mock('@alga-psa/ui/components/RadioGroup', () => ({
   ),
 }));
 
+vi.mock('@alga-psa/ui/lib', () => ({
+  useCurrencyFormat: () => ({ money: (cents: number) => (cents / 100).toFixed(2) }),
+}));
+import { DivergentPresetFrequencyChoice } from '../src/components/billing-dashboard/contracts/DivergentPresetFrequencyChoice';
+
 import { ClientCadenceFrequencyNotice } from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
 import { ContractLineFrequencyResolution } from '../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution';
 import { DraftFrequencyChoice } from '../src/components/billing-dashboard/contracts/wizard-steps/DraftFrequencyChoice';
@@ -276,4 +281,23 @@ describe('resumed draft whose line frequencies are not the client cycle', () => 
     );
     expect(screen.getByText(/but this client bills monthly/)).toBeTruthy();
   });
+});
+
+it('confirms the effective overridden preset rate, including an explicit zero', () => {
+  const selection = {
+    presetFixedConfigs: { preset: { base_rate: 90000 } },
+    divergentPresetIntents: () => [{
+      preset: { preset_id: 'preset', preset_name: 'Quarterly support' },
+      intent: { status: 'choice-required', authoredFrequency: 'quarterly', clientCycle: 'monthly', contractCadenceSupported: true },
+    }],
+    divergentResolutions: {}, setDivergentResolution: vi.fn(),
+    buildPresetOverrides: () => ({ base_rate: 120000 }),
+  } as any;
+  const { rerender } = render(<DivergentPresetFrequencyChoice presetSelection={selection} clientBillingCycle="monthly" />);
+  expect(screen.getByText('Bill 1200.00 quarterly on the contract’s own schedule')).toBeTruthy();
+  expect(screen.getByText('Bill 1200.00 every monthly (client schedule)')).toBeTruthy();
+  expect(screen.queryByText(/900.00/)).toBeNull();
+  selection.buildPresetOverrides = () => ({ base_rate: 0 });
+  rerender(<DivergentPresetFrequencyChoice presetSelection={selection} clientBillingCycle="monthly" />);
+  expect(screen.getByText('Bill 0.00 every monthly (client schedule)')).toBeTruthy();
 });

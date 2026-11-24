@@ -27,7 +27,7 @@ type DraftFrequencyState = {
   client_billing_cycle?: string | null;
   /** Template mode asks the same question per template line, in its own step. */
   template_id?: string;
-  fixed_lines?: ReadonlyArray<{ billing_frequency?: string }>;
+  fixed_lines?: ReadonlyArray<{ billing_frequency?: string; cadence_owner?: string }>;
   hourly_billing_frequency?: string;
   usage_billing_frequency?: string;
 };
@@ -41,7 +41,7 @@ export function draftClientCadenceFrequencyDivergence(
   if (clientCycle === null) return null;
 
   const authored = [
-    ...(data.fixed_lines ?? []).map((line) => line.billing_frequency),
+    ...(data.fixed_lines ?? []).filter((line) => (line.cadence_owner ?? 'client') === 'client').map((line) => line.billing_frequency),
     data.hourly_billing_frequency,
     data.usage_billing_frequency,
   ]

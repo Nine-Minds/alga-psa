@@ -168,7 +168,7 @@ describe('ContractDialog preset override reset', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     actionMocks.getClientByIdForBilling.mockResolvedValue(
-      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD' },
+      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD', billing_cycle: 'monthly' },
     );
     actionMocks.getContractLinePresets.mockResolvedValue([hourlyPreset]);
     actionMocks.getContractLinePresetServiceCounts.mockResolvedValue({ 'preset-hourly': 1 });
@@ -210,6 +210,20 @@ describe('ContractDialog preset override reset', () => {
     fireEvent.click(document.getElementById('cancel-contract-btn')!);
   };
 
+  it('cannot write a header when the client lookup fails', async () => {
+    actionMocks.getClientByIdForBilling.mockRejectedValue(new Error('Lookup failed'));
+    renderDialog();
+    await openDialog();
+    fireEvent.change(document.getElementById('contract-name')!, { target: { value: 'Cannot save' } });
+    fireEvent.click(screen.getByTestId('client-picker'));
+    fireEvent.click(screen.getAllByTestId('date-picker')[0]);
+    await waitFor(() => expect(actionMocks.getClientByIdForBilling).toHaveBeenCalled());
+    expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    expect(actionMocks.createContract).not.toHaveBeenCalled();
+    expect(actionMocks.copyPresetToContractLine).not.toHaveBeenCalled();
+  });
+
   it('applies no overrides from an earlier contract when the preset is reselected', async () => {
     renderDialog();
     await editOverridesThenCancel();
@@ -221,6 +235,7 @@ describe('ContractDialog preset override reset', () => {
     fireEvent.click(screen.getByTestId('client-picker'));
     fireEvent.click(screen.getAllByTestId('date-picker')[0]);
 
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.submit(document.getElementById('contract-dialog-form')!);
 
     await waitFor(() => {

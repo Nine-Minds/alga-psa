@@ -143,7 +143,7 @@ function resolveAuthoringBillingFrequency(
 
   // An untouched legacy mismatch keeps its stored frequency; a new line with no
   // authored frequency normalizes to the cycle the engine will actually bill.
-  return storedFrequency ?? clientCycle;
+  return fallback ?? clientCycle;
 }
 
 // Authoring defaults stay explicit here so wizard, inline edit, preset, repository,

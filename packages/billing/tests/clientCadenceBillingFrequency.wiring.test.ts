@@ -15,9 +15,9 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain("const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')");
     expect(source).toContain('clientBillingCycle,');
     expect(source).toContain('billing_frequency: fixedLinePolicy.billingFrequency ?? \'monthly\'');
-    expect(source).toContain('billing_frequency: recurringAuthoringPolicy.billingFrequency ?? \'monthly\'');
+    expect(source).toContain('billing_frequency: groupPolicy.billingFrequency ?? \'monthly\'');
     expect(source).toContain('billing_frequency: arrearsOnlyLinePolicy.billingFrequency ?? \'monthly\'');
-    expect(source).toContain('billing_frequency: usageLinePolicy.billingFrequency ?? \'monthly\'');
+    expect(source).toContain('billing_frequency: groupPolicy.billingFrequency ?? \'monthly\'');
     // The contract header records the cadence that bills, so a template default
     // never lands as a frequency no screen offers and the engine ignores.
     expect(source).toContain('billing_frequency: headerBillingFrequency,');
@@ -56,7 +56,7 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(wizard).toContain('const draftFrequency = draftFrequencyUnansweredMessage();');
     const actions = read('../src/actions/contractWizardActions.ts');
     expect(actions).toContain(
-      'client_billing_cycle: await readScopedClientBillingCycle(knex, tenant, user, clientContract.client_id),',
+      'const resumedClientCycle = await readScopedClientBillingCycle(knex, tenant, user, clientContract.client_id);',
     );
     // The cycle comes from a scoped read: a client the caller may not read
     // reads as not found rather than handing its cadence to the wizard.
@@ -102,13 +102,11 @@ describe('client-cadence frequency: every write path is wired', () => {
       read('../src/services/quoteConversionService.ts'),
       read('../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal.ts'),
     ]) {
-      expect(source).toContain('resolveConvertedContractCadence({');
+      expect(source).toContain('resolveConvertedRecurringLineCadence({');
       expect(source).toContain('quotedBillingFrequency: item.billing_frequency || billingFrequency');
-      // Hourly/usage frequencies price nothing, so they never move the contract.
-      expect(source).toContain("pricedPerPeriod: mapQuoteItemToContractLineType(item) === 'Fixed'");
-      // One owner for the whole contract: the wizard cannot resume a mix.
-      expect(source).toContain('cadence_owner: convertedCadence.cadenceOwner');
-      expect(source).toContain('billing_frequency: convertedCadence.headerBillingFrequency');
+      expect(source).not.toContain('pricedPerPeriod');
+      expect(source).toContain('cadence_owner: convertedCadences[index].cadence_owner');
+      expect(source).toContain('billing_frequency: convertedCadences[0].billing_frequency');
     }
   });
 
@@ -256,7 +254,7 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(quickAdd).toContain("(preset.cadence_owner ?? 'client') === 'client'");
     // The header is committed before the presets are copied, so the pre-write
     // choice cannot be asked while the client's cycle is still in flight.
-    expect(quickAdd).toContain('const isClientCycleUnknown = Boolean(clientId) && isLoadingSelectedClient;');
+    expect(quickAdd).toContain('const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);');
     expect(quickAdd).toContain('disabled={isSaveBlocked}');
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
     expect(customLine).toContain('<ClientCadenceFrequencyNotice');
@@ -287,6 +285,12 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(actions).toContain('contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0)');
   });
 
+  it('mounts the mismatch inventory on the reachable client-contracts dashboard tab', () => {
+    const dashboard = read('../src/components/billing-dashboard/BillingDashboard.tsx');
+    const clientTab = dashboard.split('<Tabs.Content value="client-contracts">')[1].split('</Tabs.Content>')[0];
+    expect(clientTab).toContain('<ContractCadenceFrequencyAuditPanel />');
+  });
+
   it('the overview row states the cycle a client-cadence line bills on', () => {
     const overview = read('../src/components/billing-dashboard/contracts/ContractOverview.tsx');
     expect(overview).toContain("(line.cadence_owner ?? 'client') === 'client' && clientBillingCycle");
@@ -294,6 +298,7 @@ describe('client-cadence frequency: the authoring screens', () => {
     const actions = read('../src/actions/contractActions.ts');
     expect(actions).toContain('clientBillingCycle: await getClientBillingCycle(knex, tenant, clientId)');
     expect(actions).toContain("'cl.cadence_owner',");
+    expect(actions.match(/cadence_owner: line.cadence_owner \?\? 'client'/g)).toHaveLength(2);
   });
 
   it('the add-lines dialog asks before its parallel copies', () => {
