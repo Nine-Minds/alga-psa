@@ -8,6 +8,7 @@ import {
   listContractCadenceFrequencyMismatches,
   type ContractCadenceFrequencyMismatch,
 } from '@alga-psa/billing/actions/contractCadenceFrequencyAudit';
+import { useFormatClientBillingCycle } from './ClientCadenceFrequencyNotice';
 
 const PREVIEW_ROWS = 5;
 
@@ -25,15 +26,20 @@ const PREVIEW_ROWS = 5;
  */
 export function ContractCadenceFrequencyAuditPanel() {
   const { t } = useTranslation('msp/billing');
+  const formatCadence = useFormatClientBillingCycle();
   const [rows, setRows] = useState<ContractCadenceFrequencyMismatch[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const result = await listContractCadenceFrequencyMismatches();
+        // Only the rows this panel shows: a tenant full of mismatches must not
+        // ship the whole list, client names included, on every dashboard load.
+        const result = await listContractCadenceFrequencyMismatches({ limit: PREVIEW_ROWS });
         if (cancelled || isActionMessageError(result) || isActionPermissionError(result)) return;
-        setRows(result);
+        setRows(result.mismatches);
+        setTotalCount(result.totalCount);
       } catch (error) {
         // A failed audit must never take the dashboard down with it.
         console.error('Failed to load the contract cadence frequency audit', error);
@@ -44,7 +50,7 @@ export function ContractCadenceFrequencyAuditPanel() {
     };
   }, []);
 
-  if (rows.length === 0) return null;
+  if (totalCount === 0) return null;
 
   return (
     <Alert variant="destructive" data-automation-id="contract-cadence-frequency-audit">
@@ -56,29 +62,31 @@ export function ContractCadenceFrequencyAuditPanel() {
         </p>
         <p className="text-sm">
           {t('cadenceFrequencyAudit.description', {
-            count: rows.length,
+            count: totalCount,
             defaultValue:
               "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
           })}
         </p>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
-          {rows.slice(0, PREVIEW_ROWS).map((row) => (
+          {rows.map((row) => (
             <li key={row.contractLineId}>
               {t('cadenceFrequencyAudit.row', {
                 client: row.clientName ?? '',
                 contract: row.contractName ?? '',
                 line: row.contractLineName ?? '',
-                frequency: row.authoredFrequency,
-                cycle: row.clientBillingCycle,
+                // Cadence names are translated: a raw token leaves English
+                // inside this sentence for every other language.
+                frequency: formatCadence(row.authoredFrequency),
+                cycle: formatCadence(row.clientBillingCycle),
                 defaultValue:
                   '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills every {{cycle}}',
               })}
             </li>
           ))}
-          {rows.length > PREVIEW_ROWS ? (
+          {totalCount > rows.length ? (
             <li>
               {t('cadenceFrequencyAudit.more', {
-                count: rows.length - PREVIEW_ROWS,
+                count: totalCount - rows.length,
                 defaultValue: 'and {{count}} more',
               })}
             </li>

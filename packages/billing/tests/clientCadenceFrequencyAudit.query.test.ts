@@ -1,0 +1,87 @@
+// The mismatch audit is capped, and the total is a count.
+//
+// The dashboard panel shows five rows. An unlimited list shipped every
+// mismatched line in the tenant — client names, contract names and rates
+// included — to every billing dashboard load, so the list takes a limit and the
+// total arrives separately as a count that reads no row.
+
+import { describe, expect, it, vi } from 'vitest';
+
+type Call = { table: string; limited: number | null; ordered: string | null; counted: boolean };
+
+const calls: Call[] = [];
+const ROWS = [
+  {
+    contract_line_id: 'line-1',
+    contract_id: 'contract-1',
+    contract_line_name: 'Managed services',
+    contract_line_type: 'Fixed',
+    billing_frequency: 'quarterly',
+    custom_rate: 90000,
+    contract_name: 'Acme MSP',
+    client_id: 'client-1',
+    client_name: 'Acme',
+    client_billing_cycle: 'monthly',
+  },
+];
+
+vi.mock('@alga-psa/db', () => {
+  const makeBuilder = (table: string) => {
+    const call: Call = { table, limited: null, ordered: null, counted: false };
+    calls.push(call);
+    const builder: any = {};
+    for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere']) {
+      builder[method] = () => builder;
+    }
+    builder.orderBy = (column: string) => {
+      call.ordered = column;
+      return builder;
+    };
+    builder.limit = (value: number) => {
+      call.limited = value;
+      return builder;
+    };
+    builder.count = () => {
+      call.counted = true;
+      return builder;
+    };
+    builder.first = async () => ({ total: '7' });
+    builder.select = async () => ROWS;
+    return builder;
+  };
+  return {
+    tenantDb: () => ({
+      table: (name: string) => makeBuilder(name),
+      tenantJoin: (query: unknown) => query,
+    }),
+  };
+});
+
+import {
+  countClientCadenceFrequencyMismatches,
+  listClientCadenceFrequencyMismatches,
+} from '../../../shared/billingClients/clientCadenceLineFrequency';
+
+describe('client-cadence frequency mismatch audit queries', () => {
+  it('caps the rows it reads, deterministically ordered', async () => {
+    calls.length = 0;
+    const rows = await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5 });
+
+    expect(rows).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].limited).toBe(5);
+    // A limit without an order is an arbitrary five rows on every reload.
+    expect(calls[0].ordered).toBe('cl.contract_line_id');
+    expect(calls[0].counted).toBe(false);
+  });
+
+  it('counts the total without reading the rows', async () => {
+    calls.length = 0;
+    const total = await countClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1' });
+
+    expect(total).toBe(7);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].counted).toBe(true);
+    expect(calls[0].limited).toBeNull();
+  });
+});

@@ -79,11 +79,48 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   ),
 }));
 
+vi.mock('@alga-psa/ui/components/Alert', () => ({
+  Alert: ({ children, ...rest }: any) => <div {...rest}>{children}</div>,
+  AlertDescription: ({ children }: any) => <div>{children}</div>,
+}));
+
+vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
+  isActionMessageError: () => false,
+  isActionPermissionError: () => false,
+}));
+
+vi.mock('@alga-psa/billing/actions/contractCadenceFrequencyAudit', () => ({
+  listContractCadenceFrequencyMismatches: async () => ({
+    totalCount: 7,
+    mismatches: [
+      {
+        contractLineId: 'line-1',
+        contractId: 'contract-1',
+        contractName: 'Acme MSP',
+        contractLineName: 'Managed services',
+        contractLineType: 'Fixed',
+        clientId: 'client-1',
+        clientName: 'Acme',
+        authoredFrequency: 'semi-annually',
+        clientBillingCycle: 'bi-weekly',
+        periodCents: 90000,
+        billedMonthlyCents: 195000,
+        authoredMonthlyCents: 15000,
+        contractCadenceSupported: true,
+      },
+    ],
+  }),
+}));
+
 import {
   ClientCadenceFrequencyNotice,
+  useFormatClientBillingCycle,
   useFormatClientBillingCycleLabel,
 } from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
 import { ContractLineFrequencyResolution } from '../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution';
+import { ContractCadenceFrequencyAuditPanel } from '../src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel';
+import { getRecurringAuthoringPreview } from '../src/components/billing-dashboard/contracts/recurringAuthoringPreview';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /** Cadence words that must never survive into German copy. */
 const ENGLISH_CADENCE_NAMES = [
@@ -105,6 +142,18 @@ function expectNoEnglishCadenceName(text: string) {
 function CycleLabelProbe({ cycle }: { cycle: string }) {
   const format = useFormatClientBillingCycleLabel();
   return <span data-testid="cycle-label">{format(cycle)}</span>;
+}
+
+/** Exactly how FixedLineEditor and the Review step build the recurring preview. */
+function RecurringPreviewProbe({ cycle }: { cycle: string }) {
+  const { t } = useTranslation('msp/contracts');
+  const formatCycle = useFormatClientBillingCycle();
+  const preview = getRecurringAuthoringPreview(
+    { cadenceOwner: 'client', billingTiming: 'arrears', clientBillingCycle: cycle },
+    t as never,
+    formatCycle,
+  );
+  return <span data-testid="preview-summary">{preview.cadenceOwnerSummary}</span>;
 }
 
 describe('client-cadence frequency copy in German', () => {
@@ -158,6 +207,27 @@ describe('client-cadence frequency copy in German', () => {
     expect(text).toContain('Eine Frequenz von wöchentlich kann hier nicht abgerechnet werden');
     // The supported contract-cadence options are named in German, not English.
     expect(text).toContain('monatlich, vierteljährlich, halbjährlich und jährlich');
+    expectNoEnglishCadenceName(text);
+  });
+
+  it('names the cycle in German in the wizard recurring preview', () => {
+    render(<RecurringPreviewProbe cycle="monthly" />);
+    const text = screen.getByTestId('preview-summary').textContent ?? '';
+    expect(text).toContain('folgen dem Kundenabrechnungsplan (monatlich)');
+    expect(text).toContain('einmal pro monatlich Zeitraum');
+    expectNoEnglishCadenceName(text);
+  });
+
+  it('translates both cadence names in the mismatch audit panel', async () => {
+    const { container } = render(<ContractCadenceFrequencyAuditPanel />);
+    // The row is rendered once the read resolves.
+    await screen.findByText(/Acme MSP/);
+    const text = container.textContent ?? '';
+    expect(text).toContain('erfasst als halbjährlich');
+    expect(text).toContain('rechnet pro zweiwöchentlich Zeitraum ab');
+    // Six of seven rows are not shipped; the count still names all of them.
+    expect(text).toContain('7 Vertragsposition(en)');
+    expect(text).toContain('und 6 weitere');
     expectNoEnglishCadenceName(text);
   });
 

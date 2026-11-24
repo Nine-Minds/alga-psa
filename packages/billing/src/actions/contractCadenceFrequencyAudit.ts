@@ -8,7 +8,10 @@ import {
   canonicalCadenceName,
   isSupportedContractCadenceFrequency,
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
-import { listClientCadenceFrequencyMismatches } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import {
+  countClientCadenceFrequencyMismatches,
+  listClientCadenceFrequencyMismatches,
+} from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
 
 export type ContractCadenceFrequencyMismatch = {
@@ -33,6 +36,17 @@ export type ContractCadenceFrequencyMismatch = {
   contractCadenceSupported: boolean;
 };
 
+export type ContractCadenceFrequencyAudit = {
+  /** At most `limit` rows: what the caller is going to show. */
+  mismatches: ContractCadenceFrequencyMismatch[];
+  /** How many mismatched lines exist in total, counted without reading them. */
+  totalCount: number;
+};
+
+/** What the dashboard panel previews, and the ceiling on any one request. */
+const DEFAULT_MISMATCH_LIMIT = 5;
+const MAX_MISMATCH_LIMIT = 100;
+
 /**
  * Client-cadence contract lines whose stored `billing_frequency` is not the
  * billing cycle of the client that owns the contract.
@@ -45,25 +59,37 @@ export type ContractCadenceFrequencyMismatch = {
  * choice on the line (bill on the contract's own schedule at the authored
  * frequency, or confirm the rate per client period).
  *
+ * Always capped: a tenant with hundreds of mismatches must not ship them all —
+ * client names included — to every billing dashboard load, so the rows come
+ * back limited and the total arrives as a count.
+ *
  * Read-only.
  */
 export const listContractCadenceFrequencyMismatches = withAuth(async (
   user,
   { tenant },
-  filter?: { contractId?: string; clientId?: string },
-): Promise<ContractCadenceFrequencyMismatch[] | ReturnType<typeof permissionError>> => {
+  filter?: { contractId?: string; clientId?: string; limit?: number },
+): Promise<ContractCadenceFrequencyAudit | ReturnType<typeof permissionError>> => {
   const { knex } = await createTenantKnex();
   if (!await hasPermission(user, 'billing', 'read', knex)) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
 
-  const rows = await listClientCadenceFrequencyMismatches(knex, {
+  const scope = {
     tenant,
     contractId: filter?.contractId,
     clientId: filter?.clientId,
-  });
+  };
+  const limit = Math.min(
+    Math.max(1, filter?.limit ?? DEFAULT_MISMATCH_LIMIT),
+    MAX_MISMATCH_LIMIT,
+  );
+  const [rows, totalCount] = await Promise.all([
+    listClientCadenceFrequencyMismatches(knex, { ...scope, limit }),
+    countClientCadenceFrequencyMismatches(knex, scope),
+  ]);
 
-  return rows.map((row) => {
+  const mismatches = rows.map((row) => {
     const authoredFrequency = canonicalCadenceName(row.billing_frequency)!;
     const clientBillingCycle = canonicalCadenceName(row.client_billing_cycle)!;
     const periodCents = row.custom_rate == null ? null : Number(row.custom_rate);
@@ -84,4 +110,6 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
       contractCadenceSupported: isSupportedContractCadenceFrequency(authoredFrequency),
     };
   });
+
+  return { mismatches, totalCount };
 });

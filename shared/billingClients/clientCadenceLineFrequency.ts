@@ -163,26 +163,63 @@ export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
 const canonicalCadenceSql = (column: string): string =>
   `replace(lower(trim(${column})), 'semi_annually', 'semi-annually')`;
 
+export type ClientCadenceFrequencyMismatchFilter = {
+  tenant: string;
+  contractId?: string;
+  clientId?: string;
+};
+
 /**
- * Client-cadence lines whose stored `billing_frequency` differs from the owning
- * client's billing cycle. The engine bills these once per CLIENT period at the
- * line's full rate, so what they charge is not what their frequency says.
- * Read-only: nothing here rewrites a row.
+ * The mismatch predicate, built once so the list and the count cannot drift:
+ * a client-cadence line whose stored frequency is not the owning client's
+ * billing cycle. A matching frequency is the normal case, so it never leaves
+ * the database.
  */
-export async function listClientCadenceFrequencyMismatches(
+function clientCadenceFrequencyMismatchQuery(
   conn: Knex | Knex.Transaction,
-  params: { tenant: string; contractId?: string; clientId?: string; limit?: number },
-): Promise<ClientCadenceFrequencyMismatchRow[]> {
+  params: ClientCadenceFrequencyMismatchFilter,
+) {
   const db = tenantDb(conn, params.tenant);
   const query = db.table('contract_lines as cl');
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
   db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id');
   query.where('cl.cadence_owner', 'client').whereNotNull('ct.owner_client_id');
-  // A matching frequency is the normal case, so it never leaves the database.
   query.whereRaw(`${canonicalCadenceSql('cl.billing_frequency')} <> ${canonicalCadenceSql('cli.billing_cycle')}`);
   if (params.contractId) query.where('cl.contract_id', params.contractId);
   if (params.clientId) query.where('ct.owner_client_id', params.clientId);
-  if (params.limit) query.limit(params.limit);
+  return query;
+}
+
+/**
+ * How many mismatched lines there are, without reading any of them. A tenant
+ * with hundreds of them still only ships a number to the dashboard; the panel
+ * asks for the first few rows separately.
+ */
+export async function countClientCadenceFrequencyMismatches(
+  conn: Knex | Knex.Transaction,
+  params: ClientCadenceFrequencyMismatchFilter,
+): Promise<number> {
+  const row = (await clientCadenceFrequencyMismatchQuery(conn, params)
+    .count({ total: 'cl.contract_line_id' })
+    .first()) as { total?: number | string | null } | undefined;
+  return Number(row?.total ?? 0);
+}
+
+/**
+ * Client-cadence lines whose stored `billing_frequency` differs from the owning
+ * client's billing cycle. The engine bills these once per CLIENT period at the
+ * line's full rate, so what they charge is not what their frequency says.
+ * Read-only: nothing here rewrites a row.
+ *
+ * `limit` caps what crosses the wire; use
+ * {@link countClientCadenceFrequencyMismatches} for the total.
+ */
+export async function listClientCadenceFrequencyMismatches(
+  conn: Knex | Knex.Transaction,
+  params: ClientCadenceFrequencyMismatchFilter & { limit?: number },
+): Promise<ClientCadenceFrequencyMismatchRow[]> {
+  const query = clientCadenceFrequencyMismatchQuery(conn, params);
+  if (params.limit) query.orderBy('cl.contract_line_id').limit(params.limit);
 
   const rows = (await query.select({
     contract_line_id: 'cl.contract_line_id',
