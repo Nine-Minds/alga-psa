@@ -63,7 +63,11 @@ describe('renewal queue scheduling wiring', () => {
 
   it('T252: computes and persists decision_due_date plus renewal cycle boundaries for eligible contracts', () => {
     expect(renewalHandlerSource).toContain('const decisionDueDate = normalizeOptionalDateOnly(normalized.decision_due_date);');
-    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
+    // Fixed-term rows keep the current term's first day (recorded by the auto-renewal
+    // extension pass); only evergreen rows re-derive it from the stored annual cycle.
+    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.end_date)');
+    expect(renewalHandlerSource).toContain('? normalizeOptionalDateOnly(normalized.current_term_start_date)');
+    expect(renewalHandlerSource).toContain(': normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
     expect(renewalHandlerSource).toContain('const nextCycleEnd = normalizeOptionalDateOnly(normalized.renewal_cycle_end);');
     expect(renewalHandlerSource).toContain('updates.decision_due_date = decisionDueDate;');
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_start = nextCycleStart;');
@@ -209,7 +213,10 @@ describe('renewal queue scheduling wiring', () => {
 
   it('generates renewal queue entries for evergreen contracts via annual-cycle normalization', () => {
     expect(renewalHandlerSource).toContain('const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;');
-    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
+    // An evergreen row has no end date, so the cycle start comes from the normalized
+    // annual window rather than from the current fixed term's first day.
+    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.end_date)');
+    expect(renewalHandlerSource).toContain(': normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
     expect(renewalHandlerSource).toContain('const nextCycleEnd = normalizeOptionalDateOnly(normalized.renewal_cycle_end);');
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_key = nextCycleKey;');
     expect(renewalHandlerSource).toContain('if (!decisionDueDate || decisionDueDate < today || decisionDueDate > horizonDate) {');
