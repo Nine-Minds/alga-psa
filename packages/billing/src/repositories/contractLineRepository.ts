@@ -1301,6 +1301,8 @@ export interface CloneContractLineOptions {
    * where the source would have; omit it for a line that runs past the target term's end.
    */
   lineEndDate?: string | null;
+  /** Preserve an authored start later than the successor opening. */
+  lineStartDate?: string | null;
 }
 
 export interface CloneContractLineResult {
@@ -1319,9 +1321,8 @@ export interface CloneContractLineResult {
  * and members, the Prepaid Block overlay, line service defaults, and the unit-pricing
  * state in force as the successor's opening state.
  *
- * The authored line start (`contract_lines.start_date`) is deliberately NOT copied: it
- * narrows a line inside its own term, so carrying the expiring term's start would leave the
- * successor line covering nothing. The authored end is copied only when the caller passes
+ * An authored line start later than the successor opening is preserved via `lineStartDate`.
+ * Earlier starts are clipped by the successor assignment window. The authored end is copied only when the caller passes
  * `lineEndDate` — a line the MSP ended on a date that falls inside the NEW term has to stop
  * there on the successor too, exactly as it would have on an in-place extension.
  *
@@ -1392,6 +1393,7 @@ export async function cloneContractLineToContract(
     }),
     location_id: sourceLine.location_id ?? null,
     billing_profile_id: sourceLine.billing_profile_id ?? null,
+    ...(options.lineStartDate === undefined ? {} : { start_date: options.lineStartDate }),
     ...(options.lineEndDate === undefined ? {} : { end_date: options.lineEndDate }),
   }, now);
 

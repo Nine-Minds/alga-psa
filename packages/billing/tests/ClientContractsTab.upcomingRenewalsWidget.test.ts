@@ -110,13 +110,11 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain('id="client-contract-lapsed-auto-renewals-table"');
   });
 
-  // The lapsed list is a review queue, not an archive: it says how far back it looked and
-  // when it had more to show, so a long-lived tenant's old ended terms cannot hide the rest.
-  it('says how far back the lapsed list looks and when it is truncated', () => {
-    expect(source).toContain('const [lapsedAutoRenewBounds, setLapsedAutoRenewBounds] = useState<{ lookbackDays: number; truncated: boolean }>({');
+  it('shows pagination without advertising an age cutoff', () => {
+    expect(source).toContain('const [lapsedAutoRenewBounds, setLapsedAutoRenewBounds] = useState<{ lookbackDays: number | null; truncated: boolean }>({');
     expect(source).toContain('lookbackDays: renewalsView.lapsed_auto_renewals_lookback_days,');
     expect(source).toContain('truncated: renewalsView.lapsed_auto_renewals_truncated,');
-    expect(source).toContain("defaultValue: 'Terms that ended in the last {{days}} days.',");
+    expect(source).not.toContain("defaultValue: 'Terms that ended in the last {{days}} days.',");
     expect(source).toContain('data-testid="lapsed-auto-renewals-truncated"');
     expect(source).toContain("defaultValue: 'Only the most recent {{shown}} are listed.',");
   });

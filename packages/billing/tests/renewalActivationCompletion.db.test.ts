@@ -150,6 +150,7 @@ async function setup(opts: {
 afterEach(async () => {
   if (!db) return;
   for (const table of [
+    'hour_block_time_allocations', 'time_entries', 'tickets',
     'recurring_service_periods', 'invoice_charges', 'invoices', 'hour_block_audit', 'hour_blocks',
     'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_services', 'contract_lines',
   ]) {
@@ -209,6 +210,34 @@ const activateViaHeaderUpdate = async (contractId: string) => {
 const sourceRow = (w: World) => db('client_contracts').where({ tenant, client_contract_id: w.sourceClientContractId }).first();
 
 describe.runIf(enabled)('renewal completion through the UI activation path', () => {
+  it('keeps source work covered before a future handoff and successor work covered from its start', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w);
+    const ticketId = uuidv4();
+    await db('tickets').insert({ tenant, ticket_id: ticketId, client_id: w.clientId,
+      title: 'Renewal coverage', ticket_number: `RA-${ticketId.slice(0, 8)}` });
+    const { allocateTimeEntryDetailed, getAvailableHourBlockMinutes } = await import('@shared/billingClients/hourBlockService');
+    const draw = async (workDate: string, lineId: string) => {
+      const entry = { entry_id: uuidv4(), tenant, user_id: userId, service_id: w.serviceId,
+        work_item_id: ticketId, work_item_type: 'ticket', start_time: `${workDate}T08:00:00Z`,
+        end_time: `${workDate}T08:30:00Z`, work_date: workDate, work_timezone: 'UTC',
+        billable_duration: 30, approval_status: 'APPROVED', invoiced: false, contract_line_id: lineId };
+      await db('time_entries').insert(entry);
+      return db.transaction((trx) => allocateTimeEntryDetailed(trx, tenant, w.clientId, entry));
+    };
+    expect((await draw('2026-11-20', w.sourceLineId)).allocations).toHaveLength(1);
+    await activateViaUiAction(w.successorClientContractId);
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).remaining_minutes).toBe(90);
+    expect(await getAvailableHourBlockMinutes(db, tenant, w.clientId, undefined, { contractLineId: w.sourceLineId })).toBe(90);
+    expect(await getAvailableHourBlockMinutes(db, tenant, w.clientId, undefined, { contractLineId: w.successorLineId })).toBe(0);
+    // Late approval after activation must still use the source's dated ownership.
+    expect((await draw('2026-12-15', w.sourceLineId)).allocations).toHaveLength(1);
+    expect((await draw('2026-12-15', w.successorLineId)).allocations).toHaveLength(0);
+    expect((await draw('2027-01-01', w.sourceLineId)).allocations).toHaveLength(0);
+    expect((await draw('2027-01-01', w.successorLineId)).allocations).toHaveLength(1);
+    expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).remaining_minutes).toBe(30);
+  });
+
   it('re-owns blocks, truncates the extended source term and completes the work item', async () => {
     const w = await setup();
     const blockId = await insertBlock(w);

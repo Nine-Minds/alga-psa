@@ -422,7 +422,7 @@ describe.runIf(enabled)('Prepaid Block renewal draft activation', () => {
     expect(await db('hour_block_audit').where({ tenant, type: 'reassignment' })).toHaveLength(0);
   });
 
-  it('releases uninvoiced draws of source-line time from a re-owned block so it is billed normally, once', async () => {
+  it('preserves uninvoiced source-term draws after reownership', async () => {
     const w = await setup();
     const live = await insertBlock(w, w.lineId, w.clientContractId, { remaining: 540, expiration: '2027-06-30' });
     const entryId = uuidv4();
@@ -437,9 +437,8 @@ describe.runIf(enabled)('Prepaid Block renewal draft activation', () => {
     await db.transaction((trx) => reownBlocksForRenewalActivation(trx, tenant, {
       sourceClientContractId: w.clientContractId, renewalContractId: w.renewalContractId, userId,
     }));
-    // Contract A's time no longer draws a block owned by contract B; the block got the minutes back.
-    expect(await db('hour_block_time_allocations').where({ tenant, time_entry_id: entryId })).toHaveLength(0);
-    expect((await db('hour_blocks').where({ tenant, block_id: live }).first()).remaining_minutes).toBe(600);
+    expect(await db('hour_block_time_allocations').where({ tenant, time_entry_id: entryId })).toHaveLength(1);
+    expect((await db('hour_blocks').where({ tenant, block_id: live }).first()).remaining_minutes).toBe(540);
   });
 });
 

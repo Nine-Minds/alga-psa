@@ -19,7 +19,7 @@ describe('renewalsQueueActions permission wiring', () => {
     // Who may work the queue is not whose terms they may work: a draft action also passes
     // the bundle narrowing on the source assignment's client, as the contract header
     // update does, and refuses with its own translated key.
-    expect(source).toContain("import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';");
+    expect(source).toContain("import { createClientScopeContext, type ClientScopeNarrowing } from '@alga-psa/authorization/clientScopeAuthorization';");
     expect(source).toContain("const clientScope = await createClientScopeContext(trx, tenant, params.subject as IUserWithRoles);");
     expect(source).toContain("if (!await clientScope.permits('client', sourceClientId)) {");
     expect(source).toContain("throw new Error(RENEWAL_DRAFT_CLIENT_SCOPE_DENIED);");

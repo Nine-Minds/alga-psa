@@ -122,6 +122,7 @@ function buildFakeKnex(config: FakeKnexConfig) {
       whereIn: () => builder,
       andWhere: () => builder,
       forUpdate: () => builder,
+      forShare: () => builder,
       orderBy: () => builder,
       select: async () => {
         if (table === 'client_contracts as cc') return config.candidateRows ?? [];
@@ -134,7 +135,8 @@ function buildFakeKnex(config: FakeKnexConfig) {
             ? (config.candidateRows ?? [])[0]
             : config.lockedAssignment ?? undefined;
         }
-        if (table === 'contracts') return config.liveDraftContract;
+        if (table === 'contracts') return whereFilters.status === 'draft' ? config.liveDraftContract : { status: 'active' };
+        if (table === 'default_billing_settings') return {};
         throw new Error(`Unexpected first on ${table}`);
       },
       update: async (payload: Record<string, unknown>) => {
@@ -172,6 +174,7 @@ function buildCandidateRow(overrides: Record<string, unknown> = {}) {
     tenant: TENANT,
     client_name: 'Acme Corp',
     contract_name: 'Gold Support',
+    is_active: true,
     status: 'pending',
     decision_due_date: null,
     renewal_cycle_start: null,
@@ -268,6 +271,24 @@ describe('processRenewalQueueHandler', () => {
       'Renewal queue processing completed',
       expect.objectContaining({ eligibleRows: 1, queueOnlyPolicyCount: 1, createdTicketCount: 0 }),
     );
+  });
+
+  it.each([
+    { status: 'non_renewing', draft: null, cycle: null },
+    { status: 'non_renewing', draft: null, cycle: 'previous' },
+    { status: 'renewing', draft: 'draft-1', cycle: null },
+    { status: 'renewing', draft: 'draft-1', cycle: 'previous' },
+    { status: 'pending', draft: 'draft-1', cycle: null },
+  ])('maintains cycle metadata without erasing $status or its draft ($cycle)', async ({ status, draft, cycle }) => {
+    const row = buildCandidateRow({ status, created_draft_contract_id: draft, renewal_cycle_key: cycle,
+      decision_due_date: futureDateOnly(5), tenant_renewal_due_date_action_policy: 'queue_only' });
+    mocks.normalizeClientContract.mockImplementation((r) => ({ ...r, renewal_cycle_key: 'fixed-term:2027-12-31' }));
+    const { knex, updates } = buildFakeKnex({ candidateRows: [row] });
+    mocks.createTenantKnex.mockResolvedValue({ knex });
+    await processRenewalQueueHandler({ tenantId: TENANT });
+    expect(updates).toHaveLength(1);
+    expect(updates[0].payload).not.toHaveProperty('status');
+    expect(updates[0].payload).not.toHaveProperty('created_draft_contract_id');
   });
 
   it('should skip rows outside the processing horizon', async () => {

@@ -254,6 +254,53 @@ async function insertBlock(w: World, remaining: number, expiration: string | nul
 }
 
 describe.runIf(enabled)('auto-renew extension', () => {
+  it.each(['manual', 'none', 'inactive', 'header', 'tenant_default', 'notice', 'term'])('rechecks %s changed while waiting for the billing lock', async (change) => {
+    const w = await setup({ endsInDays: change === 'notice' ? 2 : 0,
+      useTenantDefaults: change === 'tenant_default', tenantDefaultRenewalMode: 'auto' });
+    const holder = await db.transaction();
+    const { lockTenantBilling } = await import('@shared/billingClients/billingMutationLock');
+    await lockTenantBilling(holder, tenant);
+    let scanned!: () => void;
+    const scan = new Promise<void>((resolve) => { scanned = resolve; });
+    const onResponse = (_response: unknown, query: any) => {
+      if (query.sql.includes('"client_contracts" as "cc"') && query.sql.includes('"dbs"')) scanned();
+    };
+    db.on('query-response', onResponse);
+    const pending = runAutoRenewalExtensionPass(db, tenant, shiftDays(0));
+    try {
+      await scan;
+      if (change === 'header') await holder('contracts').where({ tenant, contract_id: w.contractId }).update({ status: 'draft' });
+      else if (change === 'tenant_default') await holder('default_billing_settings').where({ tenant }).update({ default_renewal_mode: 'manual' });
+      else await holder('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update(
+        change === 'inactive' ? { is_active: false } : change === 'notice' ? { notice_period_days: 0 } :
+        change === 'term' ? { renewal_term_months: 1 } : { renewal_mode: change });
+      await holder.commit();
+      const result = await pending;
+      expect(result[0].action).toBe(change === 'term' ? 'extended' : 'skipped');
+      expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(
+        change === 'term' ? addMonthsMinusADay(w.newCycleStart, 1) : w.endDate);
+    } finally {
+      db.removeListener('query-response', onResponse);
+      if (!holder.isCompleted()) await holder.rollback();
+      await pending;
+    }
+  });
+
+  it('emits a decision occurrence for inherited auto with raw mode none', async () => {
+    const w = await setup({ useTenantDefaults: true, tenantDefaultRenewalMode: 'auto' });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({ renewal_mode: 'none' });
+    await runAutoRenewalExtensionPass(db, tenant, shiftDays(0));
+    const extended = await assignment(w.clientContractId);
+    const due = dateOnly(extended.decision_due_date);
+    const { contractRenewalDecisionSource } = await import('../src/lib/dateTriggers/sources/contractRenewalDecision');
+    const occurrences = await contractRenewalDecisionSource.findOccurrences(db, tenant, due, due);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0].payload.renewalMode).toBe('auto');
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ use_tenant_renewal_defaults: false, renewal_mode: 'none' });
+    expect(await contractRenewalDecisionSource.findOccurrences(db, tenant, due, due)).toHaveLength(0);
+  });
+
   it('extends the term once on its last day, records a system action, and is a no-op on the next run', async () => {
     const w = await setup();
 

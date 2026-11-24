@@ -146,75 +146,70 @@ export async function runAutoRenewalExtensionPass(
 
   for (const row of rows) {
     const clientContractId = (row as any).client_contract_id as string;
-    const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
-    const endDate = normalizeOptionalDateOnly(normalized.end_date);
-    const startDate = normalizeOptionalDateOnly(normalized.start_date);
-    if (!endDate || !startDate) {
-      outcomes.push({ clientContractId, action: 'skipped', reason: 'no_term_dates' });
-      continue;
-    }
-    if (normalized.effective_renewal_mode !== 'auto') {
-      outcomes.push({ clientContractId, action: 'skipped', reason: 'not_auto' });
-      continue;
-    }
-
-    const status = (row as any).status;
-    if (status === 'non_renewing' || status === 'completed') {
-      // "Mark non-renewing" always wins, right up to the moment the extension would fire.
-      outcomes.push({ clientContractId, action: 'skipped', reason: `status_${status}` });
-      continue;
-    }
-
-    // The window never opens before the notice period has elapsed.
-    const decisionDueDate = normalizeOptionalDateOnly(normalized.decision_due_date);
-    const leadStart = toDateOnly(addDays(new Date(`${endDate}T00:00:00.000Z`), -AUTO_RENEWAL_EXTENSION_LEAD_DAYS));
-    const windowStart = decisionDueDate && decisionDueDate > leadStart ? decisionDueDate : leadStart;
-    if (businessDate < windowStart || businessDate > endDate) {
-      outcomes.push({ clientContractId, action: 'skipped', reason: 'outside_window' });
-      continue;
-    }
-
-    // One term is one term: measured from the start of the CURRENT term (which this pass
-    // records in `renewal_cycle_start`), never from the assignment start, so a 12-month
-    // contract with no `renewal_term_months` renews for 12 months every time instead of
-    // 12, then 24, then 48.
-    const currentTermStartDate =
-      normalizeOptionalDateOnly(normalized.current_term_start_date) ?? startDate;
-    if (currentTermStartDate > businessDate) {
-      outcomes.push({ clientContractId, action: 'skipped', reason: 'next_term_not_started' });
-      continue;
-    }
-    const term = computeRenewalTermEndDate({
-      currentStartDate: currentTermStartDate,
-      currentEndDate: endDate,
-      renewalTermMonths: (normalized.renewal_term_months as number | undefined) ?? null,
-    });
-    if (!term) {
-      outcomes.push({ clientContractId, action: 'skipped', reason: 'term_not_computable' });
-      continue;
-    }
-
-    const effectiveNoticeDays =
-      typeof normalized.effective_notice_period_days === 'number' ? normalized.effective_notice_period_days : 0;
-    const newDecisionDueDate = toDateOnly(
-      addDays(new Date(`${term.endDate}T00:00:00.000Z`), -effectiveNoticeDays),
-    );
-
     try {
-      const renewalIssuances = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
         await lockTenantBilling(trx, tenantId);
+        // The scan is only a shortlist. Recompute from current settings after any lock wait.
         const locked = await tenantScopedTable(trx, 'client_contracts', tenantId)
-          .where({ client_contract_id: clientContractId })
-          .forUpdate()
-          .first('client_contract_id', 'end_date', 'status', 'created_draft_contract_id');
-        // Re-check under the lock: a concurrent run (or an operator) may have moved the
-        // term or recorded a decision since the scan.
-        if (!locked || normalizeOptionalDateOnly(toPrepaidBlockDateOnly(locked.end_date)) !== endDate) {
-          return -1;
+          .where({ client_contract_id: clientContractId }).forUpdate().first();
+        if (!locked || !locked.is_active) return { skipped: 'inactive' };
+        const header = await tenantScopedTable(trx, 'contracts', tenantId)
+          .where({ contract_id: locked.contract_id }).forShare().first('status');
+        const defaults = await tenantScopedTable(trx, 'default_billing_settings', tenantId)
+          .forShare().first('default_renewal_mode', 'default_notice_period_days');
+        if (!header || !['active', 'expired'].includes(header.status)) return { skipped: 'inactive_header' };
+        const row = {
+          ...locked,
+          tenant_default_renewal_mode: defaults?.default_renewal_mode,
+          tenant_default_notice_period_days: defaults?.default_notice_period_days,
+        };
+        const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
+        const endDate = normalizeOptionalDateOnly(normalized.end_date);
+        const startDate = normalizeOptionalDateOnly(normalized.start_date);
+        if (!endDate || !startDate) {
+          return { skipped: 'no_term_dates' };
         }
-        if (locked.status === 'non_renewing' || locked.status === 'completed') {
-          return -1;
+        if (normalized.effective_renewal_mode !== 'auto') {
+          return { skipped: 'not_auto' };
         }
+
+        const status = (row as any).status;
+        if (status === 'non_renewing' || status === 'completed') {
+          // "Mark non-renewing" always wins, right up to the moment the extension would fire.
+          return { skipped: `status_${status}` };
+        }
+
+        // The window never opens before the notice period has elapsed.
+        const decisionDueDate = normalizeOptionalDateOnly(normalized.decision_due_date);
+        const leadStart = toDateOnly(addDays(new Date(`${endDate}T00:00:00.000Z`), -AUTO_RENEWAL_EXTENSION_LEAD_DAYS));
+        const windowStart = decisionDueDate && decisionDueDate > leadStart ? decisionDueDate : leadStart;
+        if (businessDate < windowStart || businessDate > endDate) {
+          return { skipped: 'outside_window' };
+        }
+
+        // One term is one term: measured from the start of the CURRENT term (which this pass
+        // records in `renewal_cycle_start`), never from the assignment start, so a 12-month
+        // contract with no `renewal_term_months` renews for 12 months every time instead of
+        // 12, then 24, then 48.
+        const currentTermStartDate =
+          normalizeOptionalDateOnly(normalized.current_term_start_date) ?? startDate;
+        if (currentTermStartDate > businessDate) {
+          return { skipped: 'next_term_not_started' };
+        }
+        const term = computeRenewalTermEndDate({
+          currentStartDate: currentTermStartDate,
+          currentEndDate: endDate,
+          renewalTermMonths: (normalized.renewal_term_months as number | undefined) ?? null,
+        });
+        if (!term) {
+          return { skipped: 'term_not_computable' };
+        }
+
+        const effectiveNoticeDays =
+          typeof normalized.effective_notice_period_days === 'number' ? normalized.effective_notice_period_days : 0;
+        const newDecisionDueDate = toDateOnly(
+          addDays(new Date(`${term.endDate}T00:00:00.000Z`), -effectiveNoticeDays),
+        );
 
         const nextStatus = await resolveStatusAcrossExtension(trx, tenantId, locked);
         const nowIso = new Date().toISOString();
@@ -284,21 +279,23 @@ export async function runAutoRenewalExtensionPass(
           newStatus: nextStatus,
         });
 
-        return issuances.filter((outcome) => outcome.action === 'scheduled').length;
+        return { row, endDate, term, decisionDueDate, newDecisionDueDate, nextStatus,
+          renewalIssuances: issuances.filter((outcome) => outcome.action === 'scheduled').length };
       });
 
-      if (renewalIssuances < 0) {
-        outcomes.push({ clientContractId, action: 'skipped', reason: 'changed_before_extension' });
+      if ('skipped' in result) {
+        outcomes.push({ clientContractId, action: 'skipped', reason: result.skipped! });
         continue;
       }
 
+      const { row, endDate, term, decisionDueDate, newDecisionDueDate, nextStatus, renewalIssuances } = result;
       outcomes.push({
         clientContractId,
         action: 'extended',
         previousEndDate: endDate,
         newEndDate: term.endDate,
         termMonths: term.termMonths,
-        status: isKnownRenewalStatus(status) ? status : 'pending',
+        status: nextStatus,
         renewalIssuances,
       });
       logger.info('Auto-renew extended a fixed-term assignment', {
@@ -723,6 +720,7 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
     const cycleChanged =
       typeof nextCycleKey === 'string' &&
       nextCycleKey.length > 0 &&
+      previousCycleKey !== null &&
       previousCycleKey !== nextCycleKey;
     const dedupeCycleKey = nextCycleKey ?? decisionDueDate;
     const cycleDedupeIdentity = `${(row as any).client_contract_id}:${dedupeCycleKey}`;
@@ -732,7 +730,9 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
     }
     processedCycleKeys.add(cycleDedupeIdentity);
 
-    const shouldNormalizeStatus = !isKnownRenewalStatus(currentStatus) || cycleChanged;
+    // Decisions and linked drafts survive maintenance; only an explicit action replaces them.
+    const protectedDecision = currentStatus === 'non_renewing' || Boolean((row as any).created_draft_contract_id);
+    const shouldNormalizeStatus = !isKnownRenewalStatus(currentStatus) || (cycleChanged && !protectedDecision);
     const updates: Record<string, unknown> = {};
 
     if ((row as any).decision_due_date !== decisionDueDate) {
@@ -771,7 +771,6 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
 
     if (cycleChanged) {
       updates.created_ticket_id = null;
-      updates.created_draft_contract_id = null;
       newCycleCount += 1;
     }
 
@@ -864,6 +863,9 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
       .where({
         client_contract_id: (row as any).client_contract_id,
       })
+      .whereRaw('status IS NOT DISTINCT FROM ?', [(row as any).status ?? null])
+      .whereRaw('created_draft_contract_id IS NOT DISTINCT FROM ?', [(row as any).created_draft_contract_id ?? null])
+      .whereRaw('renewal_cycle_key IS NOT DISTINCT FROM ?', [previousCycleKey])
       .update({
         ...updates,
         updated_at: nowIso,

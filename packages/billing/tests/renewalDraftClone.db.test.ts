@@ -21,6 +21,17 @@ let db: Knex;
 let tenant: string;
 let userId: string;
 /** Overridable so a test can act as a client-portal principal. */
+let scopedClientId: string | null = null;
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return { ...actual, createClientScopeContext: async (...args: any[]) => scopedClientId ? {
+    permits: async (_resource: string, id: string) => id === scopedClientId,
+    narrowing: async (_resource: string, alias: string) => ({ narrowed: true,
+      apply: (query: any) => query.where(`${alias}.client_id`, scopedClientId) }),
+  } : actual.createClientScopeContext(...args) };
+});
+
 let principalOverride: Record<string, unknown> | null = null;
 
 vi.mock('@alga-psa/auth', () => ({
@@ -58,6 +69,7 @@ interface World {
 
 async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean } = {}): Promise<World> {
   principalOverride = null;
+  scopedClientId = null;
   db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
   tenant = uuidv4();
   userId = uuidv4();
@@ -302,6 +314,18 @@ describe.runIf(enabled)('renewal draft dates', () => {
     const result = await createDraft(w.clientContractId);
     expect(result.start_date).toBe('2027-01-01');
     expect(result.end_date).toBe('2027-12-31');
+  });
+
+  it('preserves a future authored line start after the evergreen review anchor', async () => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ end_date: null });
+    await db('contract_lines').where({ tenant, contract_line_id: w.fixedLineId }).update({ start_date: '2027-03-01' });
+    const result = await createDraft(w.clientContractId);
+    const source = await db('contract_lines').where({ tenant, contract_line_id: w.fixedLineId }).first();
+    const line = await db('contract_lines').where({ tenant, contract_id: result.created_draft_contract_id,
+      contract_line_name: source.contract_line_name }).first();
+    expect(dateOnly(line.start_date)).toBe('2027-03-01');
   });
 
   it('leaves an evergreen successor open-ended, starting at the next review anchor', async () => {
@@ -703,12 +727,35 @@ describe.runIf(enabled)('renewal draft linkage', () => {
 
 
 describe.runIf(enabled)('lapsed auto-renew listing pages', () => {
+  it('applies client scope to the initial view and continuation before pagination', async () => {
+    const w = await setup();
+    const hiddenClientId = uuidv4();
+    await db('clients').insert({ tenant, client_id: hiddenClientId, client_name: 'Outside scope' });
+    const ago = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const hidden = Array.from({ length: 101 }, () => ({ tenant, client_contract_id: uuidv4(),
+      contract_id: w.contractId, client_id: hiddenClientId, start_date: ago(800), end_date: ago(1),
+      is_active: true, renewal_mode: 'auto', use_tenant_renewal_defaults: false, status: 'pending' }));
+    await db.batchInsert('client_contracts', hidden, 100);
+    await db('client_contracts').insert({ ...hidden[0], client_contract_id: uuidv4(), client_id: w.clientId, end_date: ago(500) });
+    await db('client_contracts').insert({ ...hidden[0], client_contract_id: uuidv4(), end_date: '2026-12-31' });
+    scopedClientId = w.clientId;
+    const { listRenewalQueueRows, listLapsedAutoRenewAssignments } = await import('../src/actions/renewalsQueueActions');
+    const view: any = await listRenewalQueueRows();
+    expect(view.rows.length).toBeGreaterThan(0);
+    expect(view.rows.every((row: any) => row.client_id === w.clientId)).toBe(true);
+    expect(view.lapsed_auto_renewals).toHaveLength(1);
+    const page: any = await listLapsedAutoRenewAssignments();
+    expect(page.rows).toHaveLength(1);
+    expect(page.rows[0].client_id).toBe(w.clientId);
+    expect(page.truncated).toBe(false);
+  });
+
   it('filters before limiting and exposes all eligible rows across continuation pages', async () => {
     const w = await setup();
     const ago = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
     const rows = Array.from({ length: 606 }, (_, index) => ({
       tenant, client_contract_id: uuidv4(), contract_id: w.contractId, client_id: w.clientId,
-      start_date: ago(60), end_date: ago(index < 501 ? 1 : 2), is_active: true,
+      start_date: ago(800), end_date: ago(index < 501 ? 1 : 500), is_active: true,
       renewal_mode: index < 501 ? 'manual' : 'auto', use_tenant_renewal_defaults: false, status: 'pending',
     }));
     await db.batchInsert('client_contracts', rows, 100);
@@ -720,6 +767,6 @@ describe.runIf(enabled)('lapsed auto-renew listing pages', () => {
     expect(second.rows).toHaveLength(5);
     expect(second.truncated).toBe(false);
     expect(new Set([...first.rows, ...second.rows].map((r: any) => r.client_contract_id)).size).toBe(105);
-    expect([...first.rows, ...second.rows].every((r: any) => r.end_date === ago(2))).toBe(true);
+    expect([...first.rows, ...second.rows].every((r: any) => r.end_date === ago(500))).toBe(true);
   });
 });

@@ -214,7 +214,11 @@ activation with a translated message rather than choosing an arbitrary term.
 Source truncation publishes both `CLIENT_CONTRACT_UPDATED` and `CONTRACT_UPDATED` after commit,
 so search indexes and subscribed workflows see the changed source end date as well as the successor.
 
-Completion re-owns prepaid blocks to the successor's matching lines, cancels the expiring term's
+Completion records prepaid-block ownership at the successor's start date in each reassignment
+audit. Allocation uses the work date to resolve the owner, so activating a future successor
+preserves source-term coverage and uninvoiced draws, including time approved after the handoff.
+From the successor's first day, the same remaining minutes cover its matching line. No duplicate
+block balance is created. Completion also cancels the expiring term's
 `renewal`/`contract_start` block issuances that fall past its new end — the extension scheduled one
 for the term the successor has just taken over, and the successor issues its own — truncates the
 source term to the day before the successor starts when they would otherwise overlap (so a negotiated successor
@@ -261,10 +265,11 @@ Three readers were asked about explicitly; none needed changing, and each for a 
 Every renewals-queue action now requires an **MSP** principal in the same tenant, on top of the
 billing read/update permission: the permission catalog grants `billing:update` to the client-portal
 Admin role, and this queue reads every client's terms and can stop or start a renewal for any of
-them. The read-only lapsed list is bounded as a review queue, not an archive — terms that ended in
-the last 365 days, in pages of 100 eligible rows, newest first. Eligibility is filtered before
-pagination, and the Next button loads remaining rows. Manual or closed rows cannot consume
-the limit and hide an older auto-renewal.
+them. Client-scope restrictions apply to the initial queue view and every lapsed continuation
+page before pagination. The read-only lapsed list includes every past-end effective-auto
+assignment, with no age cutoff, in pages of 100 eligible rows, newest first. The Next button
+loads remaining rows. Manual, closed, or out-of-scope rows cannot consume the limit and hide
+an older eligible auto-renewal.
 
 ## Operator decisions (not performed by this change)
 
@@ -303,3 +308,28 @@ cannot be charged again. The draft-refusal test now matches the localized messag
 status interpolation and covers both closed statuses. Production behavior is unchanged by these
 test corrections. The container and database were removed after verification; no shared
 infrastructure, deployment, revival, backfill, or hosted PR update was involved.
+
+
+## Review corrections
+
+Renewal drafts retain authored line starts later than the successor opening. The extension
+pass locks and rereads the assignment, header and tenant defaults before computing eligibility
+and dates; concurrent mode, notice, term, activation or default changes are respected. Renewal
+decision workflow occurrences use the same effective-mode normalization as the extension.
+
+Initializing a missing cycle key is maintenance, not a new renewal decision. Maintenance
+preserves non-renewal decisions and linked drafts, including on cycle changes, and refuses
+to overwrite a decision or link changed after its scan. Only explicit replacement unlinks
+a live draft. No schema change, stored-data rewrite, catch-up renewal or back-billing is added.
+
+Review-fix verification: 96 PostgreSQL tests passed across `renewalDraftClone`,
+`renewalActivationCompletion`, `prepaidBlockRenewal`, `autoRenewalExtension` and
+`autoRenewedTermBilling` against disposable `repro-pg-mc9` / `renewal_check_mc9`.
+The new cases cover future authored starts, concurrent eligibility changes under a real
+billing lock, inherited-auto workflow occurrences, client-scoped pagination past 365 days,
+and prepaid allocations and available minutes on both sides of a future handoff. The
+null-mode legacy-read case is tested without a database write because the current schema
+requires a non-null mode. Seventy focused queue, activation-wiring, job and workflow-source
+tests passed; billing and jobs package TypeScript checks and `git diff --check` passed.
+The disposable database and container were removed. No browser walkthrough, live workflow
+delivery, Citus execution, production build, deployment or operator data action was performed.

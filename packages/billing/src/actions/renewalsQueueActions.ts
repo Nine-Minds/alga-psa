@@ -7,7 +7,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isMspPrincipalUserType, type IUserWithRoles, type RenewalWorkItemStatus } from '@alga-psa/types';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createClientScopeContext, type ClientScopeNarrowing } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   computeNextEvergreenReviewAnchorDate,
   computeRenewalTermEndDate,
@@ -45,12 +45,8 @@ const getTodayDateOnly = (): string => new Date().toISOString().slice(0, 10);
 const addDaysToDateOnly = (dateOnly: string, days: number): string =>
   new Date(new Date(`${dateOnly}T00:00:00.000Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
 /**
- * The lapsed list is a review queue, not an archive: it reaches back a year from the
- * tenant's today and pages 100 eligible rows at a time (newest lapse first). An older silent stop is
- * still visible on the contract itself; unbounded, this scan would grow with every ended
- * term a long-lived tenant ever had.
+ * Every silent lapse is discoverable, in pages of 100 eligible rows (newest first).
  */
-const LAPSED_AUTO_RENEW_LOOKBACK_DAYS = 365;
 const LAPSED_AUTO_RENEW_MAX_ROWS = 100;
 /**
  * The renewals queue is an MSP surface: it reads every client's terms and its actions stop
@@ -169,8 +165,8 @@ export type RenewalQueueView = {
   rows: RenewalQueueRow[];
   /** Read-only: effective-auto assignments whose term already ended. */
   lapsed_auto_renewals: LapsedAutoRenewRow[];
-  /** How far back the lapsed list looks, and whether it had more to show. */
-  lapsed_auto_renewals_lookback_days: number;
+  /** Null means no age cutoff; retained for queue-view compatibility. */
+  lapsed_auto_renewals_lookback_days: number | null;
   lapsed_auto_renewals_truncated: boolean;
 };
 
@@ -430,8 +426,12 @@ export const listRenewalQueueRows = withAuth(async (
       ? Math.trunc(horizonDays)
       : DEFAULT_RENEWALS_HORIZON_DAYS;
   const db = tenantDb(knex, tenant);
+  const scope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+  const clientNarrowing = await scope.narrowing('client', 'cl');
+  const scopedClientIds = clientNarrowing.apply(db.table('clients as cl').select('cl.client_id'));
 
   await db.table('client_contracts')
+    .whereIn('client_id', scopedClientIds)
     .where({
       is_active: true,
       status: 'snoozed',
@@ -464,6 +464,7 @@ export const listRenewalQueueRows = withAuth(async (
   db.tenantJoin(query, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
   query = db.tenantJoin(query, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
 
+  clientNarrowing.apply(query);
   const rows = await query;
   // The same business date the extension pass runs on, so a term's last day is still a
   // queue row (and not yet lapsed) for tenants west of UTC.
@@ -539,7 +540,7 @@ export const listRenewalQueueRows = withAuth(async (
   const clientIds = Array.from(
     new Set(queueRows.map((row) => row.client_id).filter((clientId): clientId is string => Boolean(clientId)))
   );
-  const lapsed = await loadLapsedAutoRenewAssignments(db, today);
+  const lapsed = await loadLapsedAutoRenewAssignments(db, today, clientNarrowing);
   const logoUrlsMap = await getClientLogoUrlsBatch(
     Array.from(new Set([...clientIds, ...lapsed.rows.map((row) => row.client_id)])),
     tenant
@@ -552,7 +553,7 @@ export const listRenewalQueueRows = withAuth(async (
   return {
     rows: queueRows.map(withLogo),
     lapsed_auto_renewals: lapsed.rows.map(withLogo),
-    lapsed_auto_renewals_lookback_days: LAPSED_AUTO_RENEW_LOOKBACK_DAYS,
+    lapsed_auto_renewals_lookback_days: null,
     lapsed_auto_renewals_truncated: lapsed.truncated,
   };
 });
@@ -563,22 +564,18 @@ export const listRenewalQueueRows = withAuth(async (
  * (the extension pass never looks back, by design). Mutates nothing — reviving a lapsed
  * contract is the operator's call, per client, from the renewal draft this row links to.
  *
- * Bounded on both axes, because every long-lived tenant accumulates old ended terms that
- * were never meant to renew: the scan reaches back LAPSED_AUTO_RENEW_LOOKBACK_DAYS from the
- * tenant's today (newest first) and each page is capped at LAPSED_AUTO_RENEW_MAX_ROWS, with
- * `lapsed_auto_renewals_truncated` telling the UI there was more.
+ * Pages are capped at 100 eligible, client-scoped rows, with no age cutoff.
  */
 async function loadLapsedAutoRenewAssignments(
   db: ReturnType<typeof tenantDb>,
   today: string,
+  scope: ClientScopeNarrowing,
   offset = 0,
 ): Promise<{ rows: LapsedAutoRenewRow[]; truncated: boolean }> {
-  const lookbackStart = addDaysToDateOnly(today, -LAPSED_AUTO_RENEW_LOOKBACK_DAYS);
   let query = db.table('client_contracts as cc')
     .where({ 'cc.is_active': true })
     .whereNotNull('cc.end_date')
     .andWhere('cc.end_date', '<', today)
-    .andWhere('cc.end_date', '>=', lookbackStart)
     .orderBy('cc.end_date', 'desc')
     // One row over the cap, so the truncation flag is honest without a second count query.
     .orderBy('cc.client_contract_id', 'asc')
@@ -597,6 +594,7 @@ async function loadLapsedAutoRenewAssignments(
   db.tenantJoin(query, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
   query = db.tenantJoin(query, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
 
+  scope.apply(query);
   // Apply effective-default and decision filters before pagination: manual rows must
   // never consume a page and hide older eligible auto-renewals.
   query.whereRaw(`(CASE WHEN COALESCE(cc.use_tenant_renewal_defaults, true)
@@ -660,12 +658,14 @@ async function loadLapsedAutoRenewAssignments(
 
 /** Read-only continuation pages; loading these never wakes or edits queue work items. */
 export const listLapsedAutoRenewAssignments = withAuth(async (
-  user, { tenant }, offset = 0,
+  user, { tenant }, offset: number = 0,
 ): Promise<{ rows: LapsedAutoRenewRow[]; truncated: boolean } | ActionPermissionError> => {
   const denied = await requireBillingReadPermission(user, tenant);
   if (denied) return denied;
   const { knex } = await createTenantKnex();
+  const scope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
   return loadLapsedAutoRenewAssignments(tenantDb(knex, tenant), await getTenantLocalToday(knex, tenant),
+    await scope.narrowing('client', 'cl'),
     Number.isSafeInteger(offset) && offset > 0 ? offset : 0);
 });
 
@@ -1101,7 +1101,7 @@ async function cloneContractLinesForRenewalDraft(
   const sourceLines = await db.table('contract_lines')
     .where({ contract_id: params.sourceContractId })
     .orderBy('display_order', 'asc')
-    .select('contract_line_id', 'display_order', 'end_date');
+    .select('contract_line_id', 'display_order', 'start_date', 'end_date');
   if (sourceLines.length === 0) return clonedLineIds;
 
   const schedules = await db.table('contract_pricing_schedules')
@@ -1118,10 +1118,12 @@ async function cloneContractLinesForRenewalDraft(
   for (const line of sourceLines as Array<{
     contract_line_id: string;
     display_order: number | null;
+    start_date: unknown;
     end_date: unknown;
   }>) {
     // Authored line windows are half-open: a line whose end date is on or before the
     // successor's first day covers nothing in the new term and stays ended.
+    const lineStartDate = toDateOnly(line.start_date);
     const lineEndDate = toDateOnly(line.end_date);
     if (lineEndDate && lineEndDate <= params.draftStartDate) continue;
 
@@ -1145,6 +1147,7 @@ async function cloneContractLinesForRenewalDraft(
         : {}),
       displayOrder: line.display_order ?? 0,
       unitPricingEffectiveDate: params.draftStartDate,
+      lineStartDate: lineStartDate && lineStartDate > params.draftStartDate ? lineStartDate : undefined,
       ...(carriedLineEndDate === undefined ? {} : { lineEndDate: carriedLineEndDate }),
     });
     clonedLineIds[line.contract_line_id] = cloned.contract_line_id;

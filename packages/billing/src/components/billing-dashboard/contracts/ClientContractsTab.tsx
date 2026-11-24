@@ -101,9 +101,9 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   const [clientContracts, setClientContracts] = useState<IContractWithClient[]>([]);
   const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);
   const [lapsedAutoRenewRows, setLapsedAutoRenewRows] = useState<LapsedAutoRenewRow[]>([]);
-  // The lapsed list is bounded (a year back, capped): say so when it had more to show.
-  const [lapsedAutoRenewBounds, setLapsedAutoRenewBounds] = useState<{ lookbackDays: number; truncated: boolean }>({
-    lookbackDays: 365,
+  // All lapses are accessible through bounded pages.
+  const [lapsedAutoRenewBounds, setLapsedAutoRenewBounds] = useState<{ lookbackDays: number | null; truncated: boolean }>({
+    lookbackDays: null,
     truncated: false,
   });
   const [loadingLapsed, setLoadingLapsed] = useState(false);
@@ -1242,10 +1242,6 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                       defaultValue: 'Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.',
                     })}
                     {' '}
-                    {t('clientContracts.lapsed.lookback', {
-                      defaultValue: 'Terms that ended in the last {{days}} days.',
-                      days: lapsedAutoRenewBounds.lookbackDays,
-                    })}
                     {lapsedAutoRenewBounds.truncated && (
                       <>
                         {' '}

@@ -190,9 +190,9 @@ async function lineServiceSet(trx: Knex.Transaction, tenant: string, lineIds: st
  *    line has trigger_on_expiry and no other open issuance; when the new line has an open renewal
  *    issuance it is superseded with the renewal reason (restored if the renewal block is voided);
  *    otherwise it is superseded.
- *  - Time drawn from a moved block by the source line's still-uninvoiced entries is released by the
- *    reconcile of the new line (a block of contract A is never drawn by other-contract time); the
- *    entries then bill normally and the block gets the minutes back. Invoiced draws are untouched.
+ *  - Ownership is effective at the successor start, recorded in the reassignment audit.
+ *    Allocation resolves ownership at the work date, preserving source-term draws and
+ *    late-approved work while permitting successor-term draws. Invoiced draws are untouched.
  *
  * Returns without writing when the renewal contract has no active assignment yet.
  */
@@ -206,7 +206,7 @@ export async function reownBlocksForRenewalActivation(
   const target = await table(trx, tenant, 'client_contracts')
     .where({ contract_id: input.renewalContractId, is_active: true })
     .orderBy('start_date', 'asc')
-    .first('client_contract_id', 'client_id');
+    .first('client_contract_id', 'client_id', 'start_date');
   if (!target || target.client_contract_id === input.sourceClientContractId) return result;
 
   const businessDate = await resolvePrepaidBlockBusinessDate(trx, tenant);
@@ -274,6 +274,7 @@ export async function reownBlocksForRenewalActivation(
       reason: 'Re-owned by contract renewal',
       created_by: input.userId,
       metadata: {
+        effective_start_date: toDateOnly(target.start_date),
         from_contract_line_id: block.contract_line_id,
         to_contract_line_id: toLineId,
         from_client_contract_id: input.sourceClientContractId,
