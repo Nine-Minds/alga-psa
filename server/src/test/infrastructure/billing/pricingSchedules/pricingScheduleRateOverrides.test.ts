@@ -721,6 +721,145 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       expect(values.get(clientContractId)!.monthlyValueCents).toBe(invoicedNet);
     });
 
+    it('agrees invoice, simulator and monthly value on a service-scoped recurring discount', async () => {
+      // The Contract Discounts dialog offers the scope independently of the
+      // attachment, so a discount can be attached to the client contract and
+      // scoped to a service or to a single invoice item. The invoice settles
+      // neither against a recurring fixed charge — that charge is persisted
+      // serviceless and an item scope needs a specific item — and the monthly
+      // value leaves both gross. The simulator priced every candidate
+      // invoice-wide, so it alone showed a discount line and a reduced total.
+      const { simulateContractScenario, snapshotContractToScenario } = await import(
+        '@ee/lib/billing/simulator'
+      );
+
+      const serviceId = await createTestService(context, {
+        service_name: 'Scope Parity Maintenance',
+        billing_method: 'fixed',
+        default_rate: 90000,
+        tax_region: 'US-NY'
+      });
+
+      const { contractLineId, clientContractLineId } = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Scope Parity Maintenance',
+        billingFrequency: 'monthly',
+        baseRateCents: 90000,
+        detailBaseRateCents: 90000,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Discount Scope Parity Contract',
+        billing_frequency: 'monthly',
+        is_active: true,
+        owner_client_id: context.clientId,
+        status: 'active'
+      }, 'contract_id');
+
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId,
+        contract_id: contractId,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true
+      }, 'client_contract_id');
+
+      await attachPlanToContract({
+        contractId,
+        clientContractId,
+        contractLineId,
+        clientContractLineId
+      });
+
+      await materializeRecurringServicePeriods(context, contractLineId);
+
+      // Both scopes whose base holds none of the contract's recurring charges:
+      // a service-scoped percentage naming this contract's own service, and an
+      // item-scoped fixed amount, attached both ways so neither attachment can
+      // smuggle one in.
+      const serviceScopedId = uuidv4();
+      await context.db('discounts').insert({
+        discount_id: serviceScopedId,
+        tenant: context.tenantId,
+        discount_name: 'Service Loyalty',
+        discount_type: 'percentage',
+        value: 0.1,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true,
+        scope: 'service',
+        scope_service_id: serviceId
+      });
+      await context.db('contract_discount_assignments').insert({
+        tenant: context.tenantId,
+        assignment_id: uuidv4(),
+        discount_id: serviceScopedId,
+        client_contract_id: clientContractId
+      });
+
+      const itemScopedId = uuidv4();
+      await context.db('discounts').insert({
+        discount_id: itemScopedId,
+        tenant: context.tenantId,
+        discount_name: 'Item Credit',
+        discount_type: 'fixed',
+        value: 25,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true,
+        scope: 'item'
+      });
+      await context.db('contract_line_discounts').insert({
+        tenant: context.tenantId,
+        discount_id: itemScopedId,
+        contract_line_id: contractLineId,
+        client_contract_id: clientContractId
+      });
+
+      const billingCycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId,
+        billing_cycle: 'monthly',
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_end_date: createTestDateISO({ year: 2023, month: 2, day: 1 })
+      }, 'billing_cycle_id');
+
+      const invoice = await generateInvoiceForCycle(billingCycleId);
+      expect(invoice).not.toBeNull();
+      const charges = await context.db('invoice_charges')
+        .where({ invoice_id: invoice!.invoice_id, tenant: context.tenantId })
+        .select('net_amount', 'is_discount');
+      expect(charges.filter((charge: { is_discount: boolean }) => charge.is_discount)).toEqual([]);
+      const invoicedNet = charges.reduce(
+        (sum: number, charge: { net_amount: number | string }) => sum + Number(charge.net_amount),
+        0
+      );
+      expect(invoicedNet).toBe(90000);
+
+      // The scenario carries neither row: a simulated period prices every
+      // candidate invoice-wide, so a scope the invoice settles to nothing has
+      // to be left out of the snapshot.
+      const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId,
+        clientContractId
+      });
+      expect(scenario.discounts ?? []).toEqual([]);
+      scenario.horizon = { start_date: '2023-01-01T00:00:00Z', period_count: 1 };
+      const simulated = await simulateContractScenario(context.db, context.tenantId, scenario);
+      expect(simulated.periods[0]!.lines.filter((line) => line.charge_type === 'discount')).toEqual([]);
+      expect(simulated.periods[0]!.subtotal).toBe(invoicedNet);
+
+      const values = await getContractMonthlyValuesByAssignment(
+        context.db,
+        context.tenantId,
+        [clientContractId],
+        '2023-01-15'
+      );
+      expect(values.get(clientContractId)!.monthlyValueCents).toBe(invoicedNet);
+    });
+
     it('snapshots both recurring discount constructs in the evaluator units', async () => {
       // `discounts.value` means different things per type — a fraction for a
       // percentage, decimal currency for a fixed amount — and the scenario model
