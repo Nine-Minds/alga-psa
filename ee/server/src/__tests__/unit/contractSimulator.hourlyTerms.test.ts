@@ -27,8 +27,8 @@ import { calculateNormalizedContractCharge } from "@alga-psa/billing/lib/billing
 import {
   ScenarioChargeSource,
   createScenarioRunState,
-} from "./scenarioChargeSource";
-import { assumptionKey } from "./syntheticActivity";
+} from "@ee/lib/billing/simulator/scenarioChargeSource";
+import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
 
 const SERVICE_ID = "svc-remote-support";
 const LINE_KEY = "line-hourly";
