@@ -413,6 +413,102 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       expect(values.get(contractId)!.monthlyValueCents).toBe(invoicedFixedTotal);
     });
 
+    it('agrees with the invoice: a schedule adds nothing when the line has no fixed bundle part', async () => {
+      // A Fixed line whose only member is a product has no plan-level base rate,
+      // so computeFixedCharges returns no fixed charge and the schedule rate
+      // never reaches an invoice. The valuation has to agree: it may not invent
+      // the scheduled fee (observed on a live contract whose simulator showed no
+      // fixed charge while the overview MRR showed the schedule).
+      const serviceId = await createTestService(context, {
+        service_name: 'Catalog Product',
+        billing_method: 'fixed',
+        default_rate: 200,
+        tax_region: 'US-NY'
+      });
+      await context.db('service_catalog')
+        .where({ tenant: context.tenantId, service_id: serviceId })
+        .update({ item_kind: 'product' });
+
+      const { contractLineId, clientContractLineId } = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Product Only Plan',
+        billingFrequency: 'monthly',
+        baseRateCents: 0,
+        detailBaseRateCents: 0,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+      // The wizard shape of a product line: no line rate, a placeholder 0 base.
+      await context.db('contract_lines')
+        .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+        .update({ custom_rate: null, rate_provenance: 'inherited' });
+
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Product Only Contract',
+        billing_frequency: 'monthly',
+        is_active: true,
+        owner_client_id: context.clientId,
+        status: 'active'
+      }, 'contract_id');
+
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId,
+        contract_id: contractId,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true
+      }, 'client_contract_id');
+
+      await attachPlanToContract({
+        contractId,
+        clientContractId,
+        contractLineId,
+        clientContractLineId
+      });
+
+      await materializeRecurringServicePeriods(context, contractLineId);
+
+      await context.db('contract_pricing_schedules').insert({
+        schedule_id: uuidv4(),
+        contract_id: contractId,
+        tenant: context.tenantId,
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        custom_rate: 20000,
+        notes: 'Contract-wide increase'
+      });
+
+      const billingCycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId,
+        billing_cycle: 'monthly',
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_end_date: createTestDateISO({ year: 2023, month: 2, day: 1 })
+      }, 'billing_cycle_id');
+
+      const result = await generateInvoiceForCycle(billingCycleId);
+
+      const charges = result
+        ? await context.db('invoice_charges')
+            .where({ invoice_id: result.invoice_id, tenant: context.tenantId })
+            .select('net_amount')
+        : [];
+      // The engine never bills the scheduled rate for this line shape.
+      expect(charges.map((charge: { net_amount: number | string }) => Number(charge.net_amount)))
+        .not.toContain(20000);
+      expect(result?.subtotal ?? 0).not.toBe(20000);
+
+      const values = await getContractMonthlyFixedValuesByContract(
+        context.db,
+        context.tenantId,
+        [contractId],
+        '2023-01-15'
+      );
+
+      // And neither does the valuation.
+      expect(values.get(contractId)?.monthlyValueCents ?? 0).not.toBe(20000);
+    });
+
     it('should fall back to contract rate when no pricing schedule exists', async () => {
       // Arrange
       const serviceId = await createTestService(context, {

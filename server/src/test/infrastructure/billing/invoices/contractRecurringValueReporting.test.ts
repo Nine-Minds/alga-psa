@@ -625,6 +625,51 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     expect(await monthlyValueOf(clientContractId)).toBe(1500);
   });
 
+  it('never lets a schedule create a fee on a line with no fixed bundle part', async () => {
+    // Observed on a live contract: a Fixed line whose only member is a product
+    // (base_rate 0, catalog-priced) with an active contract-wide schedule.
+    // `computeFixedCharges` resolves no planLevelBaseRate for such a line and
+    // returns no charge at all — the members bill through the product family —
+    // so the schedule has no fixed fee to override and the valuation must not
+    // invent one (the simulator shows no fixed charge for exactly this shape).
+    const { contractLineId } = await createProductLine([
+      { name: 'Product only member', quantity: 1, catalogRateCents: 200 },
+    ]);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, contractLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    expect(await monthlyValueOf(clientContractId)).toBe(200);
+
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 20000 });
+
+    // Unchanged: the product keeps its own recurring value and the 20000
+    // schedule rate attaches to nothing.
+    expect(await monthlyValueOf(clientContractId)).toBe(200);
+  });
+
+  it('never lets a schedule create a fee on a line with no rate and no members', async () => {
+    // Same rule with nothing to price at all: the engine's fixed family bails
+    // out before the schedule can override a base rate.
+    const contractLineId = await context.createEntity('contract_lines', {
+      contract_line_name: 'Rateless bundle',
+      billing_frequency: 'monthly',
+      is_custom: false,
+      contract_line_type: 'Fixed',
+      custom_rate: null,
+      rate_provenance: 'inherited',
+    }, 'contract_line_id');
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, contractLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 90000 });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(0);
+  });
+
   it('never lets a schedule override unit-priced seat charges', async () => {
     const { contractLineId } = await createUnitPricedFixedLine([
       { name: 'Standard Seat', quantity: 10, unitRateCents: 10000 },
