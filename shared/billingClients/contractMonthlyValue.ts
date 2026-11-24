@@ -509,6 +509,13 @@ async function computeContractValuations(
       // a schedule rate IS the whole bundle fee (`computeFixedCharges`'
       // `hasCustomRateOverride` short-circuits the bundle allocation) — it
       // replaces the line rate and the member-derived fallback alike.
+      // It REPLACES a fixed fee; it never creates one. A schedule is only an
+      // override of the engine's `planLevelBaseRate`, and when that base rate
+      // does not resolve (`computeFixedCharges` L616-629: no line rate and no
+      // priceable non-product fixed member) the fixed family returns no charge
+      // at all, whatever the schedule says — a line whose only members are
+      // products bills solely through the product family. Each use below is
+      // therefore gated on the fee the engine would have billed.
       // Selection is the shared resolver's: line-scoped rows before
       // contract-wide, newest effective date first, and a null rate on the
       // selected row blocks older rows and falls through to the chain below.
@@ -534,12 +541,12 @@ async function computeContractValuations(
       // keeps Σ quantity × rate and ignores both.
       if (bundleMembers.length > 0) {
         const productMembers = members.filter((member) => member.item_kind === 'product');
-        const lineRateCents = scheduledRateCents ?? resolveEffectiveLineRate(
+        const lineRateCents = resolveEffectiveLineRate(
           line.custom_rate,
           productMembers.map(toRateInput),
         );
         if (lineRateCents !== null) {
-          totalCents += lineRateCents;
+          totalCents += scheduledRateCents ?? lineRateCents;
         } else {
           const bundleProducts = bundleMembers.filter((member) => member.item_kind === 'product');
           const bundleOthers = bundleMembers.filter((member) => member.item_kind !== 'product');
@@ -569,14 +576,23 @@ async function computeContractValuations(
               return rate === null ? null : fixedMemberContributionCents(rate, 'per_unit', quantity);
             });
           if (derivedCents !== null) {
-            totalCents += derivedCents;
+            // A derived bundle fee is a `planLevelBaseRate` the schedule
+            // overrides. With no derivable fee (`derivedCents === null`, e.g. a
+            // line whose only members are products) the engine's fixed family
+            // bills nothing and the schedule has no fee to replace: the product
+            // members keep their own charges and the line is not revalued.
+            totalCents += scheduledRateCents ?? derivedCents;
           }
         }
       } else if (unitMembers.length === 0) {
-        // No members at all: the schedule rate, else the line-level rate — the
-        // engine's planServices-empty fallback bills `effectiveCustomRate`,
-        // which a schedule has already replaced by this point.
-        totalCents += scheduledRateCents ?? toCents(line.custom_rate) ?? 0;
+        // No members at all: the line-level rate, which a schedule overrides —
+        // the engine's planServices-empty fallback bills `effectiveCustomRate`.
+        // Without a line rate there is no base rate to override, so the fixed
+        // family bills nothing and a schedule alone adds no value.
+        const lineRateCents = toCents(line.custom_rate);
+        if (lineRateCents !== null) {
+          totalCents += scheduledRateCents ?? lineRateCents;
+        }
       }
       return totalCents;
     }
