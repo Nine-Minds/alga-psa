@@ -1063,5 +1063,45 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1users~1bulk~1deactivate/put/requestBody/content/application~1json/schema/$ref",
     "reason": "alga-2026-0003355: the body is now AccessBulkDeactivateUsersBodyV1 (user_ids[1..100] plus deactivate) instead of the single-user AccessUpdateUserBodyV1 the mis-wired route documented. That wiring read the literal path segment 'bulk' as {id} and rejected every request with 'Invalid user ID format' before it looked at the body, so no caller can have depended on the update shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/ContractLineBody/properties/minimum_billable_time/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/ContractLineBody/properties/round_up_to_nearest/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/UpdateContractLineBody/properties/minimum_billable_time/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/UpdateContractLineBody/properties/round_up_to_nearest/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/ContractLineBody/properties/minimum_billable_time/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/ContractLineBody/properties/round_up_to_nearest/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/UpdateContractLineBody/properties/minimum_billable_time/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/UpdateContractLineBody/properties/round_up_to_nearest/type",
+    "reason": "alga-2026-0003120: the contract-line hourly terms are whole-minute integer columns (contract_lines.minimum_billable_time / round_up_to_nearest), so the request schema now documents them as integers instead of numbers. A fractional value was never storable: Postgres rounded it on the way in, which silently billed a minimum the caller never asked for. Refusing it with a 400 and a readable message is the honest contract; every whole-minute caller is unaffected, and the same change relaxes the minimum from 1 to 0 so 'no rounding' can finally be expressed."
   }
 ]
