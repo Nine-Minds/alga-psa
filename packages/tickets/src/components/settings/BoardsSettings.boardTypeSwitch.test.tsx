@@ -1,5 +1,5 @@
 /**
- * T206, T207 — F119 of `ee/plans/2026-11-21-itil-remediation` (`board-type-switch`).
+ * T206, T207, T243 — F119 of `ee/plans/2026-11-21-itil-remediation` (`board-type-switch`).
  *
  * An existing board's kind is not an editable field: the editor shows what the board uses and
  * offers one action, which asks for a summary first and only switches on confirm. A legacy board
@@ -448,5 +448,26 @@ describe('BoardsSettings board type switch', () => {
 
     fireEvent.click(screen.getByTestId('board-change-type-button'));
     await waitFor(() => expect(getBoardTypeSwitchSummaryMock).toHaveBeenCalledWith('board-mixed', 'itil'));
+  });
+
+  it('T243: after a switch the editor holds the board as it now is, with nothing unsaved', async () => {
+    await openEditor('board-own');
+    // Nothing is unsaved on open.
+    expect(screen.queryAllByText('ticketing.boards.editor.unsaved')).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId('board-change-type-button'));
+    await waitFor(() => expect(document.getElementById('board-change-type-summary')).toBeTruthy());
+    fireEvent.click(screen.getByText('ticketing.boards.dialog.changeBoardTypeConfirm'));
+    await waitFor(() => expect(switchBoardTypeMock).toHaveBeenCalledWith('board-own', 'itil'));
+
+    // The switch is saved by the action, so the editor shows the new kind and the default
+    // priority it came back with, and no section invites the admin to save them again.
+    await waitFor(() =>
+      expect(document.getElementById('board-type-current')?.textContent).toBe(
+        'ticketing.boards.fields.boardType.itil'
+      )
+    );
+    await waitFor(() => expect(screen.queryAllByText('ticketing.boards.editor.unsaved')).toHaveLength(0));
+    expect(screen.queryByText('ticketing.boards.editor.unsavedShort')).toBeNull();
   });
 });

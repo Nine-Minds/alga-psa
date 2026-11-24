@@ -2181,6 +2181,15 @@
       "F054"
     ],
     "implemented": true,
-    "description": "The category picker badges a copy of a standard category (standard_category_id) and not a board’s own row that still carries the old is_from_itil_standard flag, for a parent and for a child"
+    "description": "The category picker badges a copy of a standard category (standard_category_id) and not a board\u2019s own row that still carries the old is_from_itil_standard flag, for a parent and for a child"
+  },
+  {
+    "id": "T243",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F119"
+    ],
+    "implemented": true,
+    "description": "After a successful switch the editor holds the board as it now is: the new kind and default priority show, and no section is marked unsaved"
   }
 ]

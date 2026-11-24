@@ -1578,6 +1578,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     }));
     setEditingBoard(updated);
     await fetchBoards();
+    // The switch is already stored, so the editor must hold the board as it now is: drop the
+    // on-open baseline and take it again from the switched board, the way saving does. Otherwise
+    // the kind and the default priority the switch wrote read as unsaved edits.
+    setFormSnapshot(null);
+    await reloadBoardEditorData(updated);
   };
 
   const closeEditor = () => {
