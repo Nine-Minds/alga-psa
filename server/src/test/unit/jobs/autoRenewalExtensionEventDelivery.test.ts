@@ -102,9 +102,21 @@ function buildFakeKnex(row: Record<string, unknown>) {
       whereIn: () => builder,
       andWhere: () => builder,
       forUpdate: () => builder,
+      forShare: () => builder,
       orderBy: () => builder,
       select: async () => (table === 'client_contracts as cc' ? [row] : []),
-      first: async () => (table === 'client_contracts' ? row : undefined),
+      first: async () => {
+        if (table === 'client_contracts') return row;
+        // The extension rechecks the header and tenant defaults under shared locks.
+        if (table === 'contracts') return { status: row.contract_status };
+        if (table === 'default_billing_settings') {
+          return {
+            default_renewal_mode: row.tenant_default_renewal_mode,
+            default_notice_period_days: row.tenant_default_notice_period_days,
+          };
+        }
+        throw new Error(`Unexpected first on ${table}`);
+      },
       update: async () => undefined,
       insert: async () => undefined,
       then: (resolve: any, reject: any) =>
