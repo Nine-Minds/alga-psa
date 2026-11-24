@@ -327,3 +327,20 @@ quote-conversion infrastructure suite are database suites run by their CI lanes.
 database was used to preview the reproduction before the change: a quarterly 900.00 line and an
 annual 12,000.00 line on a monthly client each billed their full rate in every one of six monthly
 windows, which is the behaviour this branch leaves alone and now states on screen.
+
+## Preset-line removal regression
+
+The browser check found that Remove failed for both a preset resolved to the client's cycle and
+an ordinary matching-frequency preset. Unlinking cleared `custom_rate` while keeping
+`rate_provenance='custom'`, violating `contract_lines_rate_provenance_rate_check` (23514). The
+unlink now sets provenance to `inherited` in the same update that clears the rate. It keeps the
+stored cadence and frequency, the tenant/contract/line scope, and the existing refusal to unlink
+from an invoiced contract.
+
+The new model regression test failed before the fix and passes afterwards. Targeted verification:
+`contractLineMapping.remove`, `contractLineMappingRecurringTiming.wiring`,
+`clientCadenceBillingFrequency.domain`, `contractLineUpdate.clientCadenceFrequency`, and
+`contractLinePresetCadenceOwner.actions`: **5 files, 56 tests passed**. The removal cases cover
+matching and divergent client frequencies, contract cadence, custom/unreviewed/inherited rates,
+invoiced-contract refusal and wrong-contract refusal. No browser walkthrough, shared database
+write, schema change or artifact regeneration was needed for this fix.

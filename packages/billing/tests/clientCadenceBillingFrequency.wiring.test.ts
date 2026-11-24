@@ -338,5 +338,10 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(source).toContain('Their rate does not scale');
     const preview = read('../../../shared/billingClients/clientCadenceScheduleRegeneration.ts');
     expect(preview).toContain('clientCadenceLineCount');
+    // Hourly and Usage lines are billed per hour / per unit, so neither the
+    // count nor the example amount may come from them: a per-hour rate shown as
+    // "a 150.00 line bills 150.00 every quarter" is a wrong number on screen.
+    expect(preview).toContain("line.contract_line_type !== 'Hourly' && line.contract_line_type !== 'Usage'");
+    expect(preview).toContain('clientCadenceLineCount: perPeriodRateLines.length');
   });
 });

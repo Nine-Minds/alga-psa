@@ -193,6 +193,30 @@ export function isClientCadenceFrequencyNotAllowedError(
   );
 }
 
+/**
+ * The i18n key and interpolation for this refusal.
+ *
+ * Lives beside the error rather than in a package helper because every package
+ * that surfaces it must name the same translated sentence, and `@alga-psa/
+ * clients` may not depend on `@alga-psa/billing` (where the `actionError`
+ * wrapper lives). The refusal has two shapes: contract cadence can schedule the
+ * authored frequency (the user picks), or it cannot — each key says the right
+ * thing, and both carry the cycle and frequency so every locale names them.
+ */
+export function clientCadenceFrequencyErrorTranslation(
+  error: Pick<
+    ClientCadenceFrequencyNotAllowedError,
+    'authoredFrequency' | 'clientBillingCycle' | 'contractCadenceSupported'
+  >,
+): { key: string; params: { frequency: string; cycle: string } } {
+  return {
+    key: error.contractCadenceSupported
+      ? 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed'
+      : 'msp/contract-lines:errors.line.clientCadenceFrequencyUnsupported',
+    params: { frequency: error.authoredFrequency, cycle: error.clientBillingCycle },
+  };
+}
+
 export type ClientCadenceFrequencyIntent =
   /** The authored frequency already is the client's cycle (or no frequency was authored). */
   | { status: 'ok-client-cycle'; billingFrequency: string }

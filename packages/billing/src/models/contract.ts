@@ -355,11 +355,15 @@ const Contract = {
       // show the same cadence the contract's header does. Grouped on its own
       // rather than as a SELECT-list EXISTS, which Citus refuses on a
       // distributed table.
-      const contractCadenceCounts = (await db.table('contract_lines')
-        .where('cadence_owner', 'contract')
-        .groupBy('contract_id')
-        .select('contract_id')
-        .count({ total: 'contract_line_id' })) as Array<{ contract_id: string; total: number | string }>;
+      const listedContractIds = [...new Set((rows as Array<{ contract_id: string }>).map((row) => row.contract_id))];
+      const contractCadenceCounts = listedContractIds.length === 0
+        ? []
+        : (await db.table('contract_lines')
+          .whereIn('contract_id', listedContractIds)
+          .where('cadence_owner', 'contract')
+          .groupBy('contract_id')
+          .select('contract_id')
+          .count({ total: 'contract_line_id' })) as Array<{ contract_id: string; total: number | string }>;
       const contractCadenceLineCounts = new Map(
         contractCadenceCounts.map((row) => [row.contract_id, Number(row.total ?? 0)]),
       );

@@ -645,12 +645,17 @@ export type ClientCadenceChangePreview = {
   billedPeriodsInRange: boolean;
   affectedScheduleKeys: string[];
   /**
-   * Contract lines that invoice on this client's billing schedule. Their rate
-   * is per client billing period and does NOT scale with the cycle, so this is
-   * how many lines change what they bill per month.
+   * Contract lines that invoice on this client's billing schedule AND carry a
+   * per-period rate. Their rate does NOT scale with the cycle, so this is how
+   * many lines change what they bill per month.
+   *
+   * Hourly and Usage lines are excluded: their service periods do follow the
+   * client's cycle, but their rate is per hour / per unit, so the copy's "each
+   * will bill its full amount every period" is not true of them and their
+   * `custom_rate` is not a per-period amount to use as the example.
    */
   clientCadenceLineCount: number;
-  /** An example of the non-scaling rate, for the confirmation copy. */
+  /** An example of the non-scaling per-period rate, for the confirmation copy. */
   exampleLinePeriodCents: number | null;
 };
 
@@ -694,7 +699,13 @@ export async function previewClientCadenceScheduleChange(
     tenant: params.tenant,
     clientId: params.clientId,
   });
-  const exampleRate = clientCadenceLines
+  // Only the lines whose rate IS a per-period amount: an Hourly line's rate is
+  // per hour and a Usage line's is per unit, so neither illustrates "the same
+  // amount every period" and neither changes what it bills when the cycle does.
+  const perPeriodRateLines = clientCadenceLines.filter(
+    (line) => line.contract_line_type !== 'Hourly' && line.contract_line_type !== 'Usage',
+  );
+  const exampleRate = perPeriodRateLines
     .map((line) => (line.custom_rate == null ? null : Number(line.custom_rate)))
     .find((rate): rate is number => rate !== null && Number.isFinite(rate) && rate > 0) ?? null;
 
@@ -705,7 +716,7 @@ export async function previewClientCadenceScheduleChange(
     regenerationStart,
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],
-    clientCadenceLineCount: clientCadenceLines.length,
+    clientCadenceLineCount: perPeriodRateLines.length,
     exampleLinePeriodCents: exampleRate,
   };
 }

@@ -12,6 +12,7 @@ import {
   resolveRecurringAuthoringPolicy,
 } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
 import {
+  clientCadenceFrequencyErrorTranslation,
   isClientCadenceFrequencyNotAllowedError,
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
@@ -39,9 +40,11 @@ function clientContractLineActionErrorFrom(error: unknown): ActionMessageError |
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }
   // The frequency rule's own sentence names the client's cycle and the way out,
-  // so it is surfaced rather than collapsed into "failed to add".
+  // so it is surfaced rather than collapsed into "failed to add" — and with the
+  // rule's own key, so a translated screen does not show shared English.
   if (isClientCadenceFrequencyNotAllowedError(error)) {
-    return actionError(error.message);
+    const { key, params } = clientCadenceFrequencyErrorTranslation(error);
+    return actionError(error.message, key, params);
   }
   if (error instanceof Error) {
     const message = error.message;

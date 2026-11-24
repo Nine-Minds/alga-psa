@@ -233,6 +233,9 @@ const ContractLineMapping = {
         .update({
           contract_id: null,
           custom_rate: null,
+          // Clearing the negotiated rate must also clear its custom provenance.
+          // Otherwise priced preset lines violate the rate/provenance CHECK.
+          rate_provenance: 'inherited',
           updated_at: db.fn.now()
         });
 

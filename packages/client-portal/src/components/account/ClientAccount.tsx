@@ -5,7 +5,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/component
 import { Table } from '@alga-psa/ui/components/Table';
 import { getClientClient } from '@alga-psa/client-portal/actions';
 import { getClientContractLine, getClientInvoices } from '@alga-psa/client-portal/actions';
+import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { formatBilledCadence } from '../billing/billedCadenceLabel';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -106,6 +108,13 @@ export default function ClientAccount() {
   //   toast('Cancel subscription is not implemented yet.');
   // };
 
+  // A line on the client's billing schedule is charged once per THIS client's
+  // billing cycle whatever its stored frequency says, so this card states the
+  // same cadence as the Billing tab's cards rather than the stored column.
+  const billedCadence = contractLine
+    ? effectiveBillingCadence(contractLine, contractLine.client_billing_cycle)
+    : null;
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
@@ -161,7 +170,9 @@ export default function ClientAccount() {
             <div className="flex items-center justify-between">
               <div className="space-y-1">
                 <div className="text-base font-medium">{contractLine.contract_line_name}</div>
-                <div className="text-sm text-gray-600">{contractLine.billing_frequency || '—'}</div>
+                <div className="text-sm text-gray-600">
+                  {billedCadence ? formatBilledCadence(tBilling, billedCadence) : '—'}
+                </div>
               </div>
               {/* <div className="flex items-center gap-2">
                 <Button id="cancel-subscription-button" variant="outline" onClick={onCancelSubscription}>

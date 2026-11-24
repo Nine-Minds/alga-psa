@@ -3,6 +3,10 @@ import type { BillingCycleType, IPersistedRecurringObligationRef } from '@alga-p
 
 import { materializeClientCadenceServicePeriods } from '@alga-psa/shared/billingClients/materializeClientCadenceServicePeriods';
 import { materializeContractCadenceServicePeriods } from '@alga-psa/shared/billingClients/materializeContractCadenceServicePeriods';
+import {
+  canonicalCadenceName,
+  isSupportedContractCadenceFrequency,
+} from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 
 const CLIENT_PREVIEW_AS_OF = '2025-04-01T00:00:00Z';
 const CONTRACT_PREVIEW_AS_OF = '2025-04-08T00:00:00Z';
@@ -38,19 +42,44 @@ export type RecurringAuthoringPreview = {
   materializedPeriods: RecurringAuthoringPreviewPeriod[];
 };
 
-function resolvePreviewBillingFrequency(value: string | null | undefined): Extract<
-  BillingCycleType,
-  'monthly' | 'quarterly' | 'annually'
-> {
-  switch (value) {
-    case 'quarterly':
-      return 'quarterly';
-    case 'annually':
-      return 'annually';
-    default:
-      return 'monthly';
-  }
+/** Every cycle a client can be on, and every one the client-cadence generator handles. */
+const CLIENT_PREVIEW_CYCLES: readonly BillingCycleType[] = [
+  'weekly',
+  'bi-weekly',
+  'monthly',
+  'quarterly',
+  'semi-annually',
+  'annually',
+];
+
+/**
+ * The cycle the sample periods are generated on.
+ *
+ * Collapsing anything unfamiliar to monthly made the panel contradict its own
+ * sentence: it named the client's weekly or semi-annual cycle and then listed
+ * monthly periods underneath. Both generators handle every cycle they are
+ * reachable with, so the preview uses the real one; only a cycle the chosen
+ * cadence genuinely cannot schedule falls back.
+ */
+function resolveClientPreviewCycle(value: string | null | undefined): BillingCycleType {
+  const canonical = canonicalCadenceName(value);
+  return canonical !== null && CLIENT_PREVIEW_CYCLES.includes(canonical as BillingCycleType)
+    ? (canonical as BillingCycleType)
+    : 'monthly';
 }
+
+/** Contract cadence schedules monthly, quarterly, semi-annually and annually only. */
+function resolveContractPreviewCycle(value: string | null | undefined): ContractPreviewCycle {
+  const canonical = canonicalCadenceName(value);
+  return canonical !== null && isSupportedContractCadenceFrequency(canonical)
+    ? (canonical as ContractPreviewCycle)
+    : 'monthly';
+}
+
+type ContractPreviewCycle = Extract<
+  BillingCycleType,
+  'monthly' | 'quarterly' | 'semi-annually' | 'annually'
+>;
 
 function formatPreviewRange(start: string, end: string, t: TFunction) {
   return t('recurringPreview.rangeSeparator', {
@@ -71,7 +100,7 @@ function buildPreviewSourceObligation(cadenceOwner: 'client' | 'contract'): IPer
 function buildMaterializedPreviewPeriods(input: {
   cadenceOwner: 'client' | 'contract';
   billingTiming: 'arrears' | 'advance';
-  billingFrequency: Extract<BillingCycleType, 'monthly' | 'quarterly' | 'annually'>;
+  billingFrequency: BillingCycleType;
   t: TFunction;
 }): RecurringAuthoringPreviewPeriod[] {
   const duePosition = input.billingTiming === 'advance' ? 'advance' : 'arrears';
@@ -81,7 +110,7 @@ function buildMaterializedPreviewPeriods(input: {
     ? materializeContractCadenceServicePeriods({
         asOf: CONTRACT_PREVIEW_AS_OF,
         materializedAt: CONTRACT_PREVIEW_AS_OF,
-        billingCycle: input.billingFrequency,
+        billingCycle: resolveContractPreviewCycle(input.billingFrequency),
         anchorDate: CONTRACT_PREVIEW_AS_OF,
         sourceObligation,
         duePosition,
@@ -133,9 +162,9 @@ export function getRecurringAuthoringPreview(
   const enableProration = Boolean(input.enableProration);
   // Under client cadence the periods come from the client's cycle, never the
   // line's frequency: preview exactly what the engine will do.
-  const billingFrequency = resolvePreviewBillingFrequency(
-    cadenceOwner === 'client' ? (input.clientBillingCycle ?? input.billingFrequency) : input.billingFrequency,
-  );
+  const billingFrequency = cadenceOwner === 'client'
+    ? resolveClientPreviewCycle(input.clientBillingCycle ?? input.billingFrequency)
+    : resolveContractPreviewCycle(input.billingFrequency);
 
   return {
     cadenceOwnerLabel:
