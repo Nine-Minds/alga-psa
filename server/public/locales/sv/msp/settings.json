@@ -759,6 +759,7 @@
         "removesIntro": "Om du raderar den här tavlan tas även följande bort:",
         "changeBoardTypeTitle": "Ändra tavltyp",
         "changeBoardTypeConfirm": "Ändra tavltyp",
+        "changeBoardTypeLoading": "Kontrollerar vad som finns på tavlan…",
         "changeBoardTypeToItil": "Tavlan ”{{board}}” kommer att använda ITIL:s standardkategorier och -prioriteringar.",
         "changeBoardTypeToCustom": "Tavlan ”{{board}}” kommer att använda arbetsytans egna kategorier och prioriteringar.",
         "changeBoardTypeKeeps": "Inget på tavlan skrivs om. Följande behåller en prioritering som tavlan inte längre erbjuder och behöver ses över:",

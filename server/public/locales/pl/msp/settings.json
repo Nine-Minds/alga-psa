@@ -759,6 +759,7 @@
         "removesIntro": "Usunięcie tej tablicy spowoduje również usunięcie:",
         "changeBoardTypeTitle": "Zmień typ tablicy",
         "changeBoardTypeConfirm": "Zmień typ tablicy",
+        "changeBoardTypeLoading": "Sprawdzanie zawartości tej tablicy…",
         "changeBoardTypeToItil": "Tablica „{{board}}” będzie używać standardowych kategorii i priorytetów ITIL.",
         "changeBoardTypeToCustom": "Tablica „{{board}}” będzie używać własnych kategorii i priorytetów tego obszaru roboczego.",
         "changeBoardTypeKeeps": "Nic na tablicy nie zostaje nadpisane. Poniższe elementy zachowują priorytet, którego tablica nie będzie już oferować, i wymagają uwagi:",

@@ -1952,7 +1952,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         confirmLabel={t('ticketing.boards.dialog.changeBoardTypeConfirm')}
         message={
           boardTypeSwitch?.loading
-            ? t('common.loading', { defaultValue: 'Loading...' })
+            ? t('ticketing.boards.dialog.changeBoardTypeLoading')
             : boardTypeSwitch?.error
               ? boardTypeSwitch.error
               : boardTypeSwitch?.summary

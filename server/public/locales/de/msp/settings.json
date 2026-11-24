@@ -759,6 +759,7 @@
         "removesIntro": "Beim Löschen dieses Boards wird außerdem Folgendes entfernt:",
         "changeBoardTypeTitle": "Board-Typ ändern",
         "changeBoardTypeConfirm": "Board-Typ ändern",
+        "changeBoardTypeLoading": "Inhalte dieses Boards werden geprüft…",
         "changeBoardTypeToItil": "Board „{{board}}“ verwendet künftig die standardmäßigen ITIL-Kategorien und -Prioritäten.",
         "changeBoardTypeToCustom": "Board „{{board}}“ verwendet künftig die eigenen Kategorien und Prioritäten dieses Arbeitsbereichs.",
         "changeBoardTypeKeeps": "Auf dem Board wird nichts überschrieben. Folgende Einträge behalten eine Priorität, die das Board nicht mehr anbietet, und erfordern Aufmerksamkeit:",

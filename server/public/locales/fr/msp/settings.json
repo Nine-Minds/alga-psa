@@ -759,6 +759,7 @@
         "removesIntro": "La suppression de ce tableau supprimera également :",
         "changeBoardTypeTitle": "Changer le type de tableau",
         "changeBoardTypeConfirm": "Changer le type de tableau",
+        "changeBoardTypeLoading": "Vérification du contenu de ce tableau…",
         "changeBoardTypeToItil": "Le tableau « {{board}} » utilisera les catégories et priorités ITIL standard.",
         "changeBoardTypeToCustom": "Le tableau « {{board}} » utilisera les catégories et priorités propres à cet espace de travail.",
         "changeBoardTypeKeeps": "Rien n'est réécrit sur le tableau. Les éléments suivants conservent une priorité que le tableau n'proposera plus et demandent votre attention :",

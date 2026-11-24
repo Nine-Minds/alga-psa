@@ -759,6 +759,7 @@
         "removesIntro": "Excluir este quadro também remove:",
         "changeBoardTypeTitle": "Alterar o tipo de quadro",
         "changeBoardTypeConfirm": "Alterar o tipo de quadro",
+        "changeBoardTypeLoading": "Verificando o conteúdo deste quadro…",
         "changeBoardTypeToItil": "O quadro “{{board}}” passará a usar as categorias e prioridades ITIL padrão.",
         "changeBoardTypeToCustom": "O quadro “{{board}}” passará a usar as categorias e prioridades próprias deste espaço de trabalho.",
         "changeBoardTypeKeeps": "Nada no quadro é reescrito. Estes mantêm uma prioridade que o quadro deixará de oferecer e precisam de atenção:",

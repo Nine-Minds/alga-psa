@@ -79,6 +79,7 @@ describe('ITIL board type switch wiring', () => {
     const dialogKeys = [
       'changeBoardTypeTitle',
       'changeBoardTypeConfirm',
+      'changeBoardTypeLoading',
       'changeBoardTypeToItil',
       'changeBoardTypeToCustom',
       'changeBoardTypeKeeps',

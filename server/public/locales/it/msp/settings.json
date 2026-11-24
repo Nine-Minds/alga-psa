@@ -759,6 +759,7 @@
         "removesIntro": "L’eliminazione di questa bacheca rimuoverà anche:",
         "changeBoardTypeTitle": "Cambia tipo di bacheca",
         "changeBoardTypeConfirm": "Cambia tipo di bacheca",
+        "changeBoardTypeLoading": "Verifica del contenuto di questa bacheca…",
         "changeBoardTypeToItil": "La bacheca «{{board}}» userà le categorie e le priorità ITIL standard.",
         "changeBoardTypeToCustom": "La bacheca «{{board}}» userà le categorie e le priorità proprie di questo spazio di lavoro.",
         "changeBoardTypeKeeps": "Nulla sulla bacheca viene riscritto. Questi elementi mantengono una priorità che la bacheca non offrirà più e richiedono attenzione:",

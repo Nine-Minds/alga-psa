@@ -759,6 +759,7 @@
         "removesIntro": "Al eliminar este tablero también se eliminará lo siguiente:",
         "changeBoardTypeTitle": "Cambiar el tipo de tablero",
         "changeBoardTypeConfirm": "Cambiar el tipo de tablero",
+        "changeBoardTypeLoading": "Comprobando lo que hay en este tablero…",
         "changeBoardTypeToItil": "El tablero «{{board}}» usará las categorías y prioridades ITIL estándar.",
         "changeBoardTypeToCustom": "El tablero «{{board}}» usará las categorías y prioridades propias de este espacio de trabajo.",
         "changeBoardTypeKeeps": "No se reescribe nada del tablero. Estos elementos conservan una prioridad que el tablero ya no ofrecerá y requieren su atención:",

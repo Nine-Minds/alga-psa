@@ -759,6 +759,7 @@
         "removesIntro": "Deleting this board will also remove:",
         "changeBoardTypeTitle": "Change board type",
         "changeBoardTypeConfirm": "Change board type",
+        "changeBoardTypeLoading": "Checking what is on this board…",
         "changeBoardTypeToItil": "Board “{{board}}” will use the standard ITIL categories and priorities.",
         "changeBoardTypeToCustom": "Board “{{board}}” will use this workspace’s own categories and priorities.",
         "changeBoardTypeKeeps": "Nothing on the board is rewritten. These keep a priority the board will no longer offer, and need attention:",
