@@ -3156,6 +3156,7 @@
     "followsClientSchedule": "Las líneas siguen el calendario de facturación del cliente ({{cycle}}).",
     "pointer": "Para facturar con otra frecuencia, elija a continuación «Facturar en el aniversario del contrato».",
     "pointerCadenceAbove": "Para facturar con otra frecuencia, establezca arriba «Propietario de la cadencia» en «Aniversario del contrato».",
+    "pointerCadenceField": "Para facturar con otra frecuencia, establezca «{{field}}» en «{{option}}».",
     "pointerContractLines": "Para facturar con otra frecuencia, abra la pestaña Líneas del contrato, establezca la línea en «Aniversario del contrato» y elija allí la frecuencia.",
     "pointerContractWizard": "Para facturar con otra frecuencia, cree el contrato en el asistente de contratos y elija «Facturar en el aniversario del contrato».",
     "unknownCycle": "el calendario de facturación del cliente",

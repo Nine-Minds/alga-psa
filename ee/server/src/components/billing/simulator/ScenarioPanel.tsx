@@ -12,6 +12,8 @@ import {
   isAdvanceTimingAllowedForLineType,
   resolveEffectiveBillingTiming,
 } from "@alga-psa/shared/billingClients/contractLineTimingRule";
+import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
+import { useFormatClientBillingCycleLabel } from "@alga-psa/billing/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useCurrencyFormat } from "@alga-psa/ui/lib";
 import type {
@@ -32,6 +34,13 @@ interface ScenarioPanelProps {
   discounts: ScenarioDiscount[];
   adjustments: ScenarioAdjustment[];
   currencyCode: string;
+  /**
+   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`).
+   * A line that invoices on the client's schedule is simulated on this cycle,
+   * exactly as the engine bills it, so the panel states the cycle instead of
+   * offering a frequency the simulation will not use.
+   */
+  clientBillingCycle?: string | null;
   modifiedLineKeys: Set<string>;
   hasModifications: boolean;
   focusedLineKey: string | null;
@@ -305,6 +314,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   discounts,
   adjustments,
   currencyCode,
+  clientBillingCycle = null,
   modifiedLineKeys,
   hasModifications,
   focusedLineKey,
@@ -316,6 +326,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   onAdjustmentsChange,
 }) => {
   const { t } = useTranslation("msp/contracts");
+  const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const [expandedLineKeys, setExpandedLineKeys] = useState<Set<string>>(
     new Set(),
   );
@@ -664,42 +675,78 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         </option>
                       </select>
                     </label>
-                    <label className={fieldLabelClass}>
-                      {t("contractSimulator.scenario.fields.billingFrequency", {
-                        defaultValue: "Billing frequency",
-                      })}
-                      <select
-                        aria-label={t(
-                          "contractSimulator.scenario.fields.billingFrequency",
-                          {
-                            defaultValue: "Billing frequency",
-                          },
-                        )}
-                        className={fieldClass}
-                        value={line.billing_frequency}
-                        onChange={(event) =>
-                          updateLine(line.key, (draft) => {
-                            draft.billing_frequency = event.target.value;
-                          })
-                        }
-                      >
-                        {[
-                          "monthly",
-                          "quarterly",
-                          "semi-annually",
-                          "annually",
-                        ].map((value) => (
-                          <option key={value} value={value}>
-                            {t(
-                              `contractSimulator.scenario.frequencies.${value}`,
-                              {
-                                defaultValue: value,
-                              },
-                            )}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    {resolveCadenceOwner(line.cadence_owner) === "client" ? (
+                      // The simulation bills this line once per CLIENT billing
+                      // period and never reads its frequency, so the panel
+                      // states the cycle and points at the control that does
+                      // let a frequency be chosen.
+                      <div className={fieldLabelClass}>
+                        {t("contractSimulator.scenario.fields.billingFrequency", {
+                          defaultValue: "Billing frequency",
+                        })}
+                        <span
+                          className="mt-1 block text-sm text-[rgb(var(--color-text-700))]"
+                          data-testid={`scenario-line-client-cycle-${line.key}`}
+                        >
+                          {clientBillingCycle
+                            ? formatClientBillingCycleLabel(clientBillingCycle)
+                            : t("contractSimulator.scenario.cadence.client", {
+                                defaultValue: "Use client billing schedule",
+                              })}
+                        </span>
+                        <span className="block font-normal text-[10px] text-[rgb(var(--color-text-500))]">
+                          {t("clientCadenceFrequency.pointerCadenceField", {
+                            defaultValue:
+                              'To bill on a different frequency, set "{{field}}" to "{{option}}".',
+                            field: t(
+                              "contractSimulator.scenario.fields.cadenceOwner",
+                              { defaultValue: "Billing schedule" },
+                            ),
+                            option: t(
+                              "contractSimulator.scenario.cadence.contract",
+                              { defaultValue: "Use contract line schedule" },
+                            ),
+                          })}
+                        </span>
+                      </div>
+                    ) : (
+                      <label className={fieldLabelClass}>
+                        {t("contractSimulator.scenario.fields.billingFrequency", {
+                          defaultValue: "Billing frequency",
+                        })}
+                        <select
+                          aria-label={t(
+                            "contractSimulator.scenario.fields.billingFrequency",
+                            {
+                              defaultValue: "Billing frequency",
+                            },
+                          )}
+                          className={fieldClass}
+                          value={line.billing_frequency}
+                          onChange={(event) =>
+                            updateLine(line.key, (draft) => {
+                              draft.billing_frequency = event.target.value;
+                            })
+                          }
+                        >
+                          {[
+                            "monthly",
+                            "quarterly",
+                            "semi-annually",
+                            "annually",
+                          ].map((value) => (
+                            <option key={value} value={value}>
+                              {t(
+                                `contractSimulator.scenario.frequencies.${value}`,
+                                {
+                                  defaultValue: value,
+                                },
+                              )}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {isAdvanceTimingAllowedForLineType(line.contract_line_type) ? (
                       <label className={fieldLabelClass}>
                         {t("contractSimulator.scenario.fields.billingTiming", {
@@ -761,9 +808,17 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         value={line.cadence_owner}
                         onChange={(event) =>
                           updateLine(line.key, (draft) => {
-                            draft.cadence_owner = event.target.value as
+                            const owner = event.target.value as
                               | "client"
                               | "contract";
+                            draft.cadence_owner = owner;
+                            // Moving onto the client's schedule stores that
+                            // cycle, like the contract line editor does, so the
+                            // line never carries a frequency the simulation
+                            // (and the engine) would ignore.
+                            if (owner === "client" && clientBillingCycle) {
+                              draft.billing_frequency = clientBillingCycle;
+                            }
                           })
                         }
                       >

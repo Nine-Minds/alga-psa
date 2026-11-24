@@ -3156,6 +3156,7 @@
     "followsClientSchedule": "Positionen folgen dem Kundenabrechnungsplan ({{cycle}}).",
     "pointer": "Um mit einer anderen Frequenz abzurechnen, wählen Sie unten „Rechnung zum Vertragsjubiläum“.",
     "pointerCadenceAbove": "Um mit einer anderen Frequenz abzurechnen, setzen Sie oben „Rhythmus-Eigentümer“ auf „Vertragsjubiläum“.",
+    "pointerCadenceField": "Um mit einer anderen Frequenz abzurechnen, setzen Sie „{{field}}“ auf „{{option}}“.",
     "pointerContractLines": "Um mit einer anderen Frequenz abzurechnen, öffnen Sie den Reiter „Vertragslinien“, setzen Sie die Linie auf „Vertragsjubiläum“ und wählen Sie dort die Frequenz.",
     "pointerContractWizard": "Um mit einer anderen Frequenz abzurechnen, erstellen Sie den Vertrag im Vertragsassistenten und wählen Sie „Rechnung zum Vertragsjubiläum“.",
     "unknownCycle": "dem Kundenabrechnungsplan",

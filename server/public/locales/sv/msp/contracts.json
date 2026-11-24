@@ -3156,6 +3156,7 @@
     "followsClientSchedule": "Raderna följer kundens faktureringsschema ({{cycle}}).",
     "pointer": "Välj \"Fakturera på avtalets årsdag\" nedan för att fakturera med ett annat intervall.",
     "pointerCadenceAbove": "Ställ in \"Styrande schema\" ovan på \"Avtalets årsdag\" för att fakturera med ett annat intervall.",
+    "pointerCadenceField": "Ställ in \"{{field}}\" på \"{{option}}\" för att fakturera med ett annat intervall.",
     "pointerContractLines": "För att fakturera med en annan frekvens, öppna fliken Avtalsrader, ställ raden på \"Avtalsårsdag\" och välj frekvensen där.",
     "pointerContractWizard": "Skapa avtalet i avtalsguiden och välj \"Fakturera på avtalets årsdag\" för att fakturera med ett annat intervall.",
     "unknownCycle": "kundens faktureringsschema",

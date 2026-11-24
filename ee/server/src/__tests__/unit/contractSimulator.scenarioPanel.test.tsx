@@ -13,7 +13,11 @@ vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
   useOptionalI18n: () => ({ locale: "en" }),
   useTranslation: () => ({
     t: (_key: string, options?: { defaultValue?: string }) =>
-      options?.defaultValue ?? _key,
+      (options?.defaultValue ?? _key).replace(
+        /\{\{(\w+)\}\}/g,
+        (match, name: string) =>
+          String((options as Record<string, unknown>)?.[name] ?? match),
+      ),
   }),
   useFormatters: () => ({
     formatCurrency: (value: number, currency: string) =>
@@ -77,7 +81,13 @@ const initialLine: ScenarioLine = {
   services: [usageService],
 };
 
-function Harness() {
+function Harness({
+  clientBillingCycle = null,
+  onLines,
+}: {
+  clientBillingCycle?: string | null;
+  onLines?: (lines: ScenarioLine[]) => void;
+} = {}) {
   const pristine = useMemo(() => [structuredClone(initialLine)], []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
   const [schedules, setSchedules] = useState<ScenarioPricingSchedule[]>([]);
@@ -133,6 +143,7 @@ function Harness() {
       discounts={[]}
       adjustments={[]}
       currencyCode="USD"
+      clientBillingCycle={clientBillingCycle}
       modifiedLineKeys={modified}
       hasModifications={
         JSON.stringify(lines) !== JSON.stringify(pristine) ||
@@ -144,7 +155,10 @@ function Harness() {
         setLines(structuredClone(pristine));
         setSchedules([]);
       }}
-      onLinesChange={setLines}
+      onLinesChange={(next) => {
+        onLines?.(next);
+        setLines(next);
+      }}
       onPricingSchedulesChange={setSchedules}
       onDiscountsChange={vi.fn()}
       onAdjustmentsChange={vi.fn()}
@@ -161,14 +175,16 @@ describe("contract simulator ScenarioPanel", () => {
     fireEvent.change(screen.getByLabelText("Contract line name"), {
       target: { value: "Edited usage plan" },
     });
-    fireEvent.change(screen.getByLabelText("Billing frequency"), {
-      target: { value: "quarterly" },
-    });
     // Usage lines always bill in arrears: no timing select, read-only value.
     expect(screen.queryByLabelText("Billing timing")).not.toBeInTheDocument();
     expect(screen.getByText("Bill in arrears")).toBeInTheDocument();
+    // The frequency is editable only once the line bills on the contract's own
+    // schedule: on the client's schedule the simulation uses the client cycle.
     fireEvent.change(screen.getByLabelText("Cadence owner"), {
       target: { value: "contract" },
+    });
+    fireEvent.change(screen.getByLabelText("Billing frequency"), {
+      target: { value: "quarterly" },
     });
     fireEvent.click(
       screen
@@ -233,5 +249,48 @@ describe("contract simulator ScenarioPanel", () => {
     expect(
       screen.queryByDisplayValue("Scenario line 1"),
     ).not.toBeInTheDocument();
+  });
+
+  it("states the client cycle instead of offering a frequency the simulation ignores", () => {
+    const seen: ScenarioLine[][] = [];
+    render(
+      <Harness
+        clientBillingCycle="quarterly"
+        onLines={(lines) => seen.push(structuredClone(lines))}
+      />,
+    );
+    fireEvent.click(screen.getByText("Edit rules"));
+
+    // The line invoices on the client's schedule, which the simulation bills on
+    // the client cycle (prepaidBlockLedger reads invoice_schedule.billing_cycle),
+    // so no frequency is offered and the cycle is named.
+    expect(screen.queryByLabelText("Billing frequency")).not.toBeInTheDocument();
+    expect(screen.getByTestId("scenario-line-client-cycle-line-1")).toHaveTextContent(
+      "Quarterly",
+    );
+    expect(
+      screen.getByText(
+        'To bill on a different frequency, set "Billing schedule" to "Use contract line schedule".',
+      ),
+    ).toBeInTheDocument();
+
+    // Moving the line onto the contract's own schedule hands the frequency back.
+    fireEvent.change(screen.getByLabelText("Cadence owner"), {
+      target: { value: "contract" },
+    });
+    expect(screen.getByLabelText("Billing frequency")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Billing frequency"), {
+      target: { value: "annually" },
+    });
+    expect(seen.at(-1)![0].billing_frequency).toBe("annually");
+
+    // Moving it back stores the client's cycle, like the contract line editor.
+    fireEvent.change(screen.getByLabelText("Cadence owner"), {
+      target: { value: "client" },
+    });
+    expect(seen.at(-1)![0]).toMatchObject({
+      cadence_owner: "client",
+      billing_frequency: "quarterly",
+    });
   });
 });

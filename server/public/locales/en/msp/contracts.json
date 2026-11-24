@@ -3156,6 +3156,7 @@
     "followsClientSchedule": "Lines follow the client's billing schedule ({{cycle}}).",
     "pointer": "To bill on a different frequency, choose \"Invoice on contract anniversary\" below.",
     "pointerCadenceAbove": "To bill on a different frequency, set Cadence Owner above to \"Contract anniversary\".",
+    "pointerCadenceField": "To bill on a different frequency, set \"{{field}}\" to \"{{option}}\".",
     "pointerContractLines": "To bill on a different frequency, open the Contract Lines tab, set the line to \"Contract anniversary\" and choose the frequency there.",
     "pointerContractWizard": "To bill on a different frequency, create the contract in the contract wizard and choose \"Invoice on contract anniversary\".",
     "unknownCycle": "the client's billing schedule",
