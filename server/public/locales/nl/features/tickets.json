@@ -1978,6 +1978,18 @@
       "actorNotAllowedMsp": "U kunt dit ticket niet aan de MSP overdragen.",
       "unavailableMsp": "Tickets overdragen aan de MSP is niet beschikbaar.",
       "unexpected": "Dit ticket kon niet worden overgedragen. Vernieuw de lijst om te zien hoe het ervoor staat en probeer het opnieuw."
+    },
+    "boardFields": {
+      "priorityMissing": "De geselecteerde prioriteit bestaat niet meer",
+      "notTicketPriority": "Prioriteit ‘{{priority}}’ is geen ticketprioriteit",
+      "subcategoryNeedsCategory": "Een subcategorie vereist een categorie",
+      "categoryMissing": "De geselecteerde categorie bestaat niet meer",
+      "categoryIsChild": "Categorie ‘{{category}}’ is een subcategorie",
+      "subcategoryMissing": "De geselecteerde subcategorie bestaat niet meer",
+      "subcategoryWrongParent": "Subcategorie ‘{{subcategory}}’ hoort niet bij de geselecteerde categorie",
+      "categoryBoardless": "Categorie ‘{{category}}’ hoort bij geen enkel bord",
+      "categoryWrongBoard": "Categorie ‘{{category}}’ hoort niet bij bord ‘{{board}}’",
+      "categoryWrongSelectedBoard": "Categorie ‘{{category}}’ hoort niet bij het geselecteerde bord"
     }
   },
   "ticketSection": {

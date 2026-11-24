@@ -626,9 +626,13 @@ export const updateCategory = withAuth(async (
       throw new Error('Category name cannot be empty');
     }
 
-    const updateData = data.category_name !== undefined
-      ? { ...data, category_name: data.category_name.trim() }
-      : data;
+    // Runtime callers can submit more than the TypeScript shape. Only these fields are editable;
+    // standard identity, tenant and parentage must never be mass-assigned.
+    const updateData = {
+      ...(data.category_name !== undefined ? { category_name: data.category_name.trim() } : {}),
+      ...(data.display_order !== undefined ? { display_order: data.display_order } : {}),
+      ...(data.board_id !== undefined ? { board_id: data.board_id } : {}),
+    };
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -648,6 +652,8 @@ export const updateCategory = withAuth(async (
       if (!currentCategory) {
         throw new Error('Category not found');
       }
+
+      if (Object.keys(updateData).length === 0) return currentCategory;
 
       // Update the category
       const [updatedCategory] = await tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)

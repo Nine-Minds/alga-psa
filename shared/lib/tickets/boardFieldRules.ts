@@ -200,10 +200,10 @@ export async function listPrioritiesForKind(
  * custom (`Boolean(is_from_itil_standard)`), so a picker matching only `false` would hide a row the
  * write would then accept — the picker and the rule have to agree on the same set.
  */
-export function applyPriorityKindFilter<T extends Knex.QueryBuilder>(query: T, kind: BoardFieldKind): T {
-  if (kind === 'itil') return query.where({ is_from_itil_standard: true }) as T;
+export function applyPriorityKindFilter<T extends Knex.QueryBuilder>(query: T, kind: BoardFieldKind, column = 'is_from_itil_standard'): T {
+  if (kind === 'itil') return query.where({ [column]: true }) as T;
   return query.where((builder) => {
-    builder.where({ is_from_itil_standard: false }).orWhereNull('is_from_itil_standard');
+    builder.where({ [column]: false }).orWhereNull(column);
   }) as T;
 }
 
@@ -344,11 +344,13 @@ export async function findBoardFieldProblems(
       problems.push({
         field: 'priority_id',
         message: 'The selected priority no longer exists',
+        messageKey: 'features/tickets:errors.boardFields.priorityMissing',
       });
     } else if (priority.item_type && priority.item_type !== 'ticket') {
       problems.push({
         field: 'priority_id',
         message: `Priority ‘${priority.priority_name}’ is not a ticket priority`,
+        messageKey: 'features/tickets:errors.boardFields.notTicketPriority',
         messageParams: { priority: priority.priority_name },
       });
     } else if (board) {
@@ -361,6 +363,7 @@ export async function findBoardFieldProblems(
     problems.push({
       field: 'subcategory_id',
       message: 'A subcategory requires a category',
+      messageKey: 'features/tickets:errors.boardFields.subcategoryNeedsCategory',
     });
   }
 
@@ -370,6 +373,7 @@ export async function findBoardFieldProblems(
       problems.push({
         field: 'category_id',
         message: 'The selected category no longer exists',
+        messageKey: 'features/tickets:errors.boardFields.categoryMissing',
       });
     } else {
       const boardProblem = describeCategoryBoardProblem(category, board, boardId);
@@ -378,6 +382,7 @@ export async function findBoardFieldProblems(
         problems.push({
           field: 'category_id',
           message: `Category ‘${category.category_name}’ is a subcategory`,
+          messageKey: 'features/tickets:errors.boardFields.categoryIsChild',
           messageParams: { category: category.category_name },
         });
       }
@@ -389,11 +394,13 @@ export async function findBoardFieldProblems(
         problems.push({
           field: 'subcategory_id',
           message: 'The selected subcategory no longer exists',
+          messageKey: 'features/tickets:errors.boardFields.subcategoryMissing',
         });
       } else if ((sub.parent_category ?? null) !== candidate.categoryId) {
         problems.push({
           field: 'subcategory_id',
           message: `Subcategory ‘${sub.category_name}’ does not belong to the selected category`,
+          messageKey: 'features/tickets:errors.boardFields.subcategoryWrongParent',
           messageParams: { subcategory: sub.category_name },
         });
       }
@@ -420,12 +427,14 @@ function describeCategoryBoardProblem(
     return {
       field: 'category_id',
       message: `Category ‘${category.category_name}’ belongs to no board`,
+      messageKey: 'features/tickets:errors.boardFields.categoryBoardless',
       messageParams: { category: category.category_name },
     };
   }
   return {
     field: 'category_id',
     message: `Category ‘${category.category_name}’ does not belong to ${board ? `board ‘${board.board_name}’` : 'the selected board'}`,
+    messageKey: board ? 'features/tickets:errors.boardFields.categoryWrongBoard' : 'features/tickets:errors.boardFields.categoryWrongSelectedBoard',
     messageParams: { category: category.category_name, board: board?.board_name ?? '' },
   };
 }

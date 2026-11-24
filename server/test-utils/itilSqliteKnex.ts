@@ -25,6 +25,11 @@ export function itilSqliteKnex() {
     query.response = { command: sql.trim().split(/\s/)[0].toUpperCase(), rows, rowCount: result.changes };
     return query;
   };
+  // Knex constructs transaction clients from the client's constructor prototype. Keep the same
+  // portable SQL executor there so BEGIN/COMMIT/ROLLBACK and transactional queries use SQLite too.
+  class FixtureClient extends (db.client.constructor as any) {}
+  FixtureClient.prototype._query = (db.client as any)._query;
+  Object.defineProperty(db.client, 'constructor', { value: FixtureClient });
   // The migration's data phase probes optional tables/columns. DDL and Citus distribution stay
   // covered by its PostgreSQL integration suite, not emulated by this fixture.
   Object.defineProperty(db, 'schema', { get: () => ({

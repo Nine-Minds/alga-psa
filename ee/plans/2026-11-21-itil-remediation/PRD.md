@@ -412,6 +412,23 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   the board action into the existing localization boundary. Every locale has the no-custom-priority
   message; the action test translates it to Spanish and the rendered dialog displays it.
 
+- **Review corrections: category and recurring boundaries (F027/F048/F056/F081).** Both public
+  category update actions project caller input onto their editable fields. Template/schedule
+  reference validation translates standard parent/child identities before checking ownership;
+  persistence still normalizes through TicketModel. T081 now also saves a template and schedule
+  and generates an occurrence on the second board in `recurringTicketTemplates.integration.test.ts`.
+  The migration resolves modern schedule boards from template → definition override → client
+  override before repointing grouped category fields; the same phases reverse those replacements.
+- **Review corrections: board events and switch summary (F103/F110/F117).** Create/update events
+  register with the existing after-commit hooks, retaining the final-row payload and emitting
+  nothing on rollback. The Temporal provisioning transaction uses the hook-flushing wrapper too.
+  The summary counts each schedule once if its default or any client override has a non-fitting
+  effective board/priority. Its SLA-target query uses the shared family predicate, including NULL
+  custom flags, and only ticket priorities.
+- **Review corrections: localized refusals (F016/F019/R2).** Inbound-default create/update preserve
+  message parameters; category-rule refusals carry locale keys and names. Behavioral tests pass
+  real action-error envelopes through the localization boundary with the Spanish locale pack.
+
 The focused connectionless SQL fixtures execute the real data/query functions using Node's
 in-memory SQLite and Knex's PostgreSQL DML compiler. They cover selection, normalization,
 idempotency and reversal, but do not claim to verify PostgreSQL DDL, Citus routing, row locks or

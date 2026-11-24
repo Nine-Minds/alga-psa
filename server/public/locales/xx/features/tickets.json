@@ -1978,6 +1978,18 @@
       "actorNotAllowedMsp": "⟦Ẏȯŭ ƈȧƞƞȯŧ ħȧƞḓ ŧħīş ŧīƈķḗŧ ŧȯ ŧħḗ ḾŞƤ.⟧",
       "unavailableMsp": "⟦Ħȧƞḓīƞɠ ŧīƈķḗŧş ŧȯ ŧħḗ ḾŞƤ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ.⟧",
       "unexpected": "⟦Ŧħīş ŧīƈķḗŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ħȧƞḓḗḓ ȯṽḗř. Řḗƒřḗşħ ŧħḗ ŀīşŧ ŧȯ şḗḗ ẇħḗřḗ īŧ şŧȧƞḓş, ŧħḗƞ ŧřẏ ȧɠȧīƞ.⟧"
+    },
+    "boardFields": {
+      "priorityMissing": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ƥřīȯřīŧẏ ƞȯ ŀȯƞɠḗř ḗẋīşŧş⟧",
+      "notTicketPriority": "⟦Ƥřīȯřīŧẏ ‘{{priority}}’ īş ƞȯŧ ȧ ŧīƈķḗŧ ƥřīȯřīŧẏ⟧",
+      "subcategoryNeedsCategory": "⟦Ȧ şŭƀƈȧŧḗɠȯřẏ řḗʠŭīřḗş ȧ ƈȧŧḗɠȯřẏ⟧",
+      "categoryMissing": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ƈȧŧḗɠȯřẏ ƞȯ ŀȯƞɠḗř ḗẋīşŧş⟧",
+      "categoryIsChild": "⟦Ƈȧŧḗɠȯřẏ ‘{{category}}’ īş ȧ şŭƀƈȧŧḗɠȯřẏ⟧",
+      "subcategoryMissing": "⟦Ŧħḗ şḗŀḗƈŧḗḓ şŭƀƈȧŧḗɠȯřẏ ƞȯ ŀȯƞɠḗř ḗẋīşŧş⟧",
+      "subcategoryWrongParent": "⟦Şŭƀƈȧŧḗɠȯřẏ ‘{{subcategory}}’ ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħḗ şḗŀḗƈŧḗḓ ƈȧŧḗɠȯřẏ⟧",
+      "categoryBoardless": "⟦Ƈȧŧḗɠȯřẏ ‘{{category}}’ ƀḗŀȯƞɠş ŧȯ ƞȯ ƀȯȧřḓ⟧",
+      "categoryWrongBoard": "⟦Ƈȧŧḗɠȯřẏ ‘{{category}}’ ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ƀȯȧřḓ ‘{{board}}’⟧",
+      "categoryWrongSelectedBoard": "⟦Ƈȧŧḗɠȯřẏ ‘{{category}}’ ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħḗ şḗŀḗƈŧḗḓ ƀȯȧřḓ⟧"
     }
   },
   "ticketSection": {

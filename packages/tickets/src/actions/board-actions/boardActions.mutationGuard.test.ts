@@ -12,6 +12,7 @@ const reads: string[] = [];
 
 const createTenantKnexMock = vi.fn();
 const withTransactionMock = vi.fn();
+let afterCommit: Array<() => unknown> = [];
 const publishEventMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
@@ -30,7 +31,15 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
-  withTransaction: (...args: any[]) => withTransactionMock(...args),
+  registerAfterCommit: (_trx: unknown, hook: () => unknown) => afterCommit.push(hook),
+  withTransaction: async (...args: any[]) => {
+    afterCommit = [];
+    try {
+      const result = await withTransactionMock(...args);
+      for (const hook of afterCommit) await hook();
+      return result;
+    } finally { afterCommit = []; }
+  },
   tenantDb: (conn: any, _tenant: string) => ({ table: (table: string) => conn(table) }),
 }));
 

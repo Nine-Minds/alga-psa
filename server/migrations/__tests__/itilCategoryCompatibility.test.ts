@@ -109,3 +109,41 @@ it('rewrites executable checklist predicates by branch board scope, preserves ot
   expect(await read()).toEqual(predicate);
   expect(await fixture.db('categories').where({ tenant }).pluck('category_id')).toEqual([old, oldChild]);
 });
+
+it('repoints template-inherited schedule and client categories through all board override layers, journals them and reverses exactly', async () => {
+  fixture.sqlite.exec(`
+    CREATE TABLE ticket_templates (tenant text, template_id text, board_id text, category_id text, subcategory_id text);
+    CREATE TABLE recurring_ticket_definitions (tenant text, definition_id text, ticket_template_id text, board_id text, category_id text, subcategory_id text, overrides text);
+    CREATE TABLE recurring_ticket_definition_clients (tenant text, definition_client_id text, definition_id text, overrides text);
+  `);
+  const category = { category_id: old, subcategory_id: oldChild };
+  await fixture.db('ticket_templates').insert({ tenant, template_id: 'template', board_id: board2 });
+  const definitions = [
+    { tenant, definition_id: 'inherited', ticket_template_id: 'template', board_id: null, overrides: JSON.stringify({ category }) },
+    { tenant, definition_id: 'custom', ticket_template_id: 'template', board_id: null, overrides: JSON.stringify({ board: { board_id: customBoard }, category }) },
+    { tenant, definition_id: 'other-itil', ticket_template_id: 'template', board_id: null, overrides: JSON.stringify({ board: { board_id: board1 }, category }) },
+  ];
+  const clients = [
+    { tenant, definition_client_id: 'inherit-template', definition_id: 'inherited', overrides: JSON.stringify({ category }) },
+    { tenant, definition_client_id: 'inherit-definition', definition_id: 'other-itil', overrides: JSON.stringify({ category }) },
+    { tenant, definition_client_id: 'override-custom', definition_id: 'inherited', overrides: JSON.stringify({ board: { board_id: customBoard }, category }) },
+    { tenant, definition_client_id: 'override-itil', definition_id: 'custom', overrides: JSON.stringify({ board: { board_id: board2 }, category }) },
+    { tenant: otherTenant, definition_client_id: 'foreign', definition_id: 'inherited', overrides: JSON.stringify({ category }) },
+  ];
+  await fixture.db('recurring_ticket_definitions').insert(definitions);
+  await fixture.db('recurring_ticket_definition_clients').insert(clients);
+  await up();
+  const read = async (table: string, key: string, id: string) => JSON.parse((await fixture.db(table).where(key, id).first()).overrides).category;
+  const expected = async (board: string) => ({ category_id: await copy(board), subcategory_id: await copy(board, childStandard) });
+  expect(await read('recurring_ticket_definitions', 'definition_id', 'inherited')).toEqual(await expected(board2));
+  expect(await read('recurring_ticket_definitions', 'definition_id', 'custom')).toEqual(category);
+  expect(await read('recurring_ticket_definitions', 'definition_id', 'other-itil')).toEqual(await expected(board1));
+  for (const [id, board] of [['inherit-template', board2], ['inherit-definition', board1], ['override-itil', board2]]) {
+    expect(await read('recurring_ticket_definition_clients', 'definition_client_id', id)).toEqual(await expected(board));
+  }
+  for (const id of ['override-custom', 'foreign']) expect(await read('recurring_ticket_definition_clients', 'definition_client_id', id)).toEqual(category);
+  expect(await fixture.db('itil_category_remap').where({ tenant, kind: 'replace', board_id: board2 }).pluck('old_category_id')).toEqual(expect.arrayContaining([old, oldChild]));
+  await migration.revertTenant(fixture.db, tenant);
+  for (const row of definitions) expect(await read('recurring_ticket_definitions', 'definition_id', row.definition_id)).toEqual(category);
+  for (const row of clients) expect(await read('recurring_ticket_definition_clients', 'definition_client_id', row.definition_client_id)).toEqual(category);
+});

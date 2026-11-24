@@ -433,7 +433,7 @@ describe('ITIL categories belong to a board (integration)', () => {
         })
       ).resolves.toEqual([]);
 
-      // The first board's copy of the same standard row is not this board's category.
+      // R2 translates the first board's standard identity before reference validation.
       const onOne = await listCategoriesForBoard(db, fixture.tenantId, fixture.boards['ITIL One']);
       const parentOnOne = onOne.find((category) => category.standard_category_id === parent.standard_category_id)!;
       const problems = await findTicketFieldReferenceProblems(db, fixture.tenantId, {
@@ -446,7 +446,7 @@ describe('ITIL categories belong to a board (integration)', () => {
         },
         schedule: true,
       });
-      expect(problems.map((problem) => problem.field)).toEqual(['category_id']);
+      expect(problems).toEqual([]);
     });
 
     it('T082: co-managed edit and the maintenance workflow action accept a standard category of the second board', async () => {

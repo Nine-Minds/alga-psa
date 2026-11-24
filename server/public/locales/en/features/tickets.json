@@ -1978,6 +1978,18 @@
       "actorNotAllowedMsp": "You cannot hand this ticket to the MSP.",
       "unavailableMsp": "Handing tickets to the MSP is not available.",
       "unexpected": "This ticket could not be handed over. Refresh the list to see where it stands, then try again."
+    },
+    "boardFields": {
+      "priorityMissing": "The selected priority no longer exists",
+      "notTicketPriority": "Priority ‘{{priority}}’ is not a ticket priority",
+      "subcategoryNeedsCategory": "A subcategory requires a category",
+      "categoryMissing": "The selected category no longer exists",
+      "categoryIsChild": "Category ‘{{category}}’ is a subcategory",
+      "subcategoryMissing": "The selected subcategory no longer exists",
+      "subcategoryWrongParent": "Subcategory ‘{{subcategory}}’ does not belong to the selected category",
+      "categoryBoardless": "Category ‘{{category}}’ belongs to no board",
+      "categoryWrongBoard": "Category ‘{{category}}’ does not belong to board ‘{{board}}’",
+      "categoryWrongSelectedBoard": "Category ‘{{category}}’ does not belong to the selected board"
     }
   },
   "ticketSection": {

@@ -13,6 +13,7 @@ const boardUpdates: Array<Record<string, unknown>> = [];
 const hasPermissionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 const withTransactionMock = vi.fn();
+let afterCommit: Array<() => unknown> = [];
 const saveBoardTicketStatusesForBoardMock = vi.fn();
 const publishEventMock = vi.fn();
 const escalationCount = vi.fn();
@@ -36,7 +37,15 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
-  withTransaction: (...args: any[]) => withTransactionMock(...args),
+  registerAfterCommit: (_trx: unknown, hook: () => unknown) => afterCommit.push(hook),
+  withTransaction: async (...args: any[]) => {
+    afterCommit = [];
+    try {
+      const result = await withTransactionMock(...args);
+      for (const hook of afterCommit) await hook();
+      return result;
+    } finally { afterCommit = []; }
+  },
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
   }),

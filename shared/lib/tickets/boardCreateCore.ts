@@ -19,7 +19,7 @@
  */
 
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, registerAfterCommit } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { boardFieldKind, defaultPriorityForBoardRow, type BoardFieldKind } from './boardFieldRules';
 import { seedBoardTicketStatusesFromStandards } from '../boardTicketDefaults';
@@ -239,7 +239,7 @@ export async function createBoardRecord<Row extends Record<string, any> = Record
   const createdBoard = ((await tenantScopedTable('boards').where({ board_id: newBoardId }).first()) ??
     newBoard) as Row;
 
-  await publishEvent({
+  registerAfterCommit(trx, () => publishEvent({
     eventType: 'BOARD_CREATED',
     payload: {
       tenantId: tenant,
@@ -248,7 +248,7 @@ export async function createBoardRecord<Row extends Record<string, any> = Record
       changes: { after: createdBoard },
       timestamp: new Date().toISOString(),
     },
-  });
+  }));
 
   return createdBoard;
 }

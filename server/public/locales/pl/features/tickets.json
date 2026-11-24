@@ -1988,6 +1988,18 @@
       "actorNotAllowedMsp": "Nie możesz przekazać tego zgłoszenia do MSP.",
       "unavailableMsp": "Przekazywanie zgłoszeń do MSP jest niedostępne.",
       "unexpected": "Nie udało się przekazać tego zgłoszenia. Odśwież listę, aby zobaczyć jego stan, i spróbuj ponownie."
+    },
+    "boardFields": {
+      "priorityMissing": "Wybrany priorytet już nie istnieje",
+      "notTicketPriority": "Priorytet „{{priority}}” nie jest priorytetem zgłoszenia",
+      "subcategoryNeedsCategory": "Podkategoria wymaga kategorii",
+      "categoryMissing": "Wybrana kategoria już nie istnieje",
+      "categoryIsChild": "Kategoria „{{category}}” jest podkategorią",
+      "subcategoryMissing": "Wybrana podkategoria już nie istnieje",
+      "subcategoryWrongParent": "Podkategoria „{{subcategory}}” nie należy do wybranej kategorii",
+      "categoryBoardless": "Kategoria „{{category}}” nie należy do żadnej tablicy",
+      "categoryWrongBoard": "Kategoria „{{category}}” nie należy do tablicy „{{board}}”",
+      "categoryWrongSelectedBoard": "Kategoria „{{category}}” nie należy do wybranej tablicy"
     }
   },
   "ticketSection": {

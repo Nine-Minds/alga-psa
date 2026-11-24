@@ -240,7 +240,7 @@
       "Category migration"
     ],
     "implemented": true,
-    "description": "Migration re-points ticket_templates, recurring definitions (columns, overrides and client overrides) and inbound_ticket_defaults the same way"
+    "description": "Migration re-points ticket_templates, recurring definitions (columns, grouped overrides and client overrides) and inbound_ticket_defaults the same way, resolving the effective board from template, definition and client overrides."
   },
   {
     "id": "F028",
@@ -429,7 +429,7 @@
       "Problem 6"
     ],
     "implemented": true,
-    "description": "updateTicketCategory accepts only name, display order and parent"
+    "description": "updateTicketCategory accepts only name, display order and parent; updateCategory accepts only name, display order and board. Neither public entry point accepts standard identity, flags or tenant fields."
   },
   {
     "id": "F049",
@@ -987,7 +987,7 @@
       "Problem 4"
     ],
     "implemented": true,
-    "description": "Board create returns, and BOARD_CREATED carries, the row as it is after setup"
+    "description": "Board create returns, and BOARD_CREATED carries, the row as it is after setup; board create and update events publish only after the owning transaction commits."
   },
   {
     "id": "F111",

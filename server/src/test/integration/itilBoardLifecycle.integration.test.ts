@@ -40,7 +40,7 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   }),
 }));
 
-import { tenantDb } from '@alga-psa/db';
+import { withTransaction, tenantDb } from '@alga-psa/db';
 import { configureItilSlaForBoard } from '../../../../packages/sla/src/services/itilSlaService';
 import {
   clearSlaIntegrationHooksForTest,
@@ -121,7 +121,7 @@ describe('ITIL board lifecycle (integration)', () => {
   }
 
   async function create(input: Record<string, unknown>) {
-    return db.transaction((trx) => createBoardCore(trx, fixture.tenantId, actor(), input as never));
+    return withTransaction(db, (trx) => createBoardCore(trx, fixture.tenantId, actor(), input as never));
   }
 
   describe('create (F105, F109, F110)', () => {

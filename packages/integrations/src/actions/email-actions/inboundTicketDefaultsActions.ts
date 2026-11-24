@@ -16,15 +16,15 @@ type InboundTicketDefaultsActionError = ActionMessageError;
 class ExpectedInboundTicketDefaultsError extends Error {
   readonly messageKey?: string;
 
-  constructor(message: string, messageKey?: string) {
+  constructor(message: string, messageKey?: string, readonly messageParams?: Record<string, string>) {
     super(message);
     this.name = 'ExpectedInboundTicketDefaultsError';
     this.messageKey = messageKey;
   }
 }
 
-function expectedInboundTicketDefaultsError(message: string, messageKey?: string): never {
-  throw new ExpectedInboundTicketDefaultsError(message, messageKey);
+function expectedInboundTicketDefaultsError(message: string, messageKey?: string, messageParams?: Record<string, string>): never {
+  throw new ExpectedInboundTicketDefaultsError(message, messageKey, messageParams);
 }
 
 type DefaultsKnex = Awaited<ReturnType<typeof createTenantKnex>>['knex'];
@@ -95,7 +95,8 @@ const assertPriorityFitsBoard = async (
   if (problem) {
     expectedInboundTicketDefaultsError(
       problem.message,
-      problem.messageKey ?? 'msp/email-providers:errors.inboundDefaults.priorityNotValidForBoard'
+      problem.messageKey ?? 'msp/email-providers:errors.inboundDefaults.priorityNotValidForBoard',
+      problem.messageParams
     );
   }
 };
@@ -231,7 +232,7 @@ export const createInboundTicketDefaults = withAuth(async (
     return { defaults };
   } catch (error) {
     if (error instanceof ExpectedInboundTicketDefaultsError) {
-      return actionError(error.message, error.messageKey);
+      return actionError(error.message, error.messageKey, error.messageParams);
     }
     if (error instanceof Error && error.message.includes('unique')) {
       return actionError('A configuration with this short name already exists', 'msp/email-providers:errors.inboundDefaults.duplicateShortName');
@@ -355,7 +356,7 @@ export const updateInboundTicketDefaults = withAuth(async (
     return { defaults };
   } catch (error) {
     if (error instanceof ExpectedInboundTicketDefaultsError) {
-      return actionError(error.message, error.messageKey);
+      return actionError(error.message, error.messageKey, error.messageParams);
     }
     if (error instanceof Error && error.message.includes('unique')) {
       return actionError('A configuration with this short name already exists', 'msp/email-providers:errors.inboundDefaults.duplicateShortName');

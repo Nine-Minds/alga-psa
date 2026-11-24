@@ -1977,3 +1977,100 @@ required body and Wonderland closing. `git add` failed creating `index.lock` wit
 `Operation not permitted`, so no commit was created. The implementation, behavioral tests,
 translations and plan updates remain in the worktree for Mission Control's host commit. No push
 was attempted. The temporary worktree-local NX build cache was removed.
+
+### Review corrections on mc15 (2026-11-24)
+
+Read all four plan files and confirmed the review's paths against committed HEAD before editing.
+The original sixteen groups remain implemented; this round corrects the eight reported behavioral
+exceptions. No decision D1–D10 changed.
+
+- **Category mutation (F048/T262):** `updateCategory` projects name, display order and board.
+  Standard identity, flags, tenant, id and parent cannot be mass-assigned. A protected-fields-only
+  patch is a no-op. The regression calls the actual action with authenticated mocks and real SQL.
+- **Template/recurring validation (F056/F081/T081):** `findTicketFieldReferenceProblems` translates
+  standard parent/child ids before ownership validation without mutating the stored template.
+  Removed T081's contrary expectation. The connectionless regression saves through the recurring
+  action and calls `instantiateTicketTemplate`, using real normalization at its persistence seam.
+  `recurringTicketTemplates.integration.test.ts` now also saves through template/schedule actions
+  and drives the full generator, asserting the occurrence and destination parent/child ids. That
+  PostgreSQL case is written but was not executed in this round.
+- **Recurring migration (F027/T263):** `repointRecurringOverrides` resolves template → definition
+  override → client override; legacy columns are the fallback only without a template. Both up
+  and down use this resolution. `itilCategoryCompatibility.test.ts` executes the actual data phases
+  for inherited and overridden boards, untouched custom/foreign-tenant values, journal and reversal.
+  No ticket priority, assessment, board SLA or unrelated migration behavior changed.
+- **Board events (F103/F110/T264):** create/update and standalone type-switch events register
+  through `registerAfterCommit` with the final-row payload. REST already owns its transaction
+  through mutationTransaction/withTransaction. Temporal provisioning's raw transaction now uses
+  the hook-flushing wrapper too. Existing action harnesses and onboarding/lifecycle tests model
+  that boundary. The regression executes commit and rollback with the real wrapper and hooks.
+  The SQLite fixture now supports Knex transaction clients; it does not prove PostgreSQL isolation.
+- **Switch summary (F117/T265):** schedules resolve template/definition/client fields and count
+  once if any effective variant on the board will not fit. Queries remain tenant scoped. SLA
+  targets use applyPriorityKindFilter's optional qualified-column argument, include false/NULL
+  custom flags and exclude project-task priorities. The count helper also uses that predicate.
+- **Localization (F016/F019/T266–T267):** inbound-default create/update preserve messageParams
+  through the error class into actionError. Shared category and missing/non-ticket-priority refusals
+  have keys in every real locale, with regenerated pseudo-locales. Behavioral tests drive actual
+  actions/shared rules, ticketActionErrorFrom and localizeActionError with Spanish data and i18next.
+
+The PRD records these corrections. F027/F048/F110 descriptions are clarified; T262–T267 are added
+under their owning groups. All 146 features and 267 tests retain commitGroup and implemented=true.
+These flags describe code/test availability, not a claim that the pending runtime gates pass.
+
+Verification (focused work, no full repository suite or CI watching):
+
+- `cd server && npx vitest run src/test/unit/itil
+  src/test/unit/onboarding/onboardingTicketPriorityOrder.test.ts
+  ../shared/lib/tickets/boardFieldRules.priorityKind.test.ts --maxWorkers=1 --coverage.enabled=false`:
+  **19 files / 132 passed**, including T180, guard fixtures, SLA contracts, docs and OpenAPI.
+- Final rerun of `itilReviewCategoryMutations`, `itilReviewBoardLifecycle`,
+  `itilReviewLocalizedErrors`, and migration `itilCategoryCompatibility`: **4 files / 23 passed**,
+  including two localization cases added after the preceding run.
+- Compatibility run: **11 files / 64 passed**, including permission/read coverage, co-managed
+  provisioning idempotency, template instantiation, inbound-default authz/delete, family predicate
+  and guard fixtures. Board mutation/portal/co-managed guards also passed (28/4/4 tests), as did
+  all 9 inbound-default location cases.
+- `npm run test:i18n`: **81 passed**, with parity, glossary, templates and untranslated-component
+  audits green. Spanish introduces no second-person form.
+- `npm run build:shared` passed with NX_DAEMON=false and worktree-local NX data/cache directories.
+  `npm run typecheck --workspace=@alga-psa/tickets`, integrations and co-managed all passed.
+- Board-field guard passed. Migration lint over the three card migrations: **0 violations**, 22
+  annotations honored, none stale. They still sort after available origin/main's latest migration,
+  `20261124000000_create_client_portal_notices.cjs`, in the required order.
+- `npm run generate:artifacts` completed. OpenAPI and MCP/chat registries have no diff. Artifact
+  drift reports only the two expected, uncommitted pseudo-locale files; include them in the host
+  commit with their source strings. `git diff --check` passed.
+
+Host/pipeline work remains; the card is **not passed**:
+
+- `git merge origin/main` failed before mutation: `update_ref failed for ref 'ORIG_HEAD'` /
+  `ORIG_HEAD.lock: Operation not permitted`. Metadata is outside the writable worktree. The final
+  remote check still returns `329e63f4c2`, with 35 commits absent from HEAD. Host must merge (not
+  rebase), resolve conflicts and repeat affected checks. Staging/commit outcome is recorded below.
+- Slot install/rebuild/migration/restart after that merge remains host work. No shared PostgreSQL,
+  Redis, container, slot process or production state was changed. No database connection attempt
+  was made or claimed to have failed here. PostgreSQL/Citus and the full second-board surface suite
+  remain pipeline checks; connectionless regressions are not substitutes.
+- Real-SLA tracking remains unisolated and unverified; no cause is invented. Accepted production-build,
+  board-switch/assessment and theme checks were not reopened. No browser walkthrough was repeated.
+- External PR text was not changed under repository-only scope. The verified commands/results above
+  provide the Testing update for the host, with the pending database/runtime checks explicitly named.
+
+No agent, scheduled follow-up, stash, external database or container was created; nothing was pushed.
+Temporary logs and the worktree-local build cache are removed before handoff.
+
+Staging failed with `git add -A`: `index.lock: Operation not permitted` in the same external
+worktree metadata directory. No commit could be made and no push was attempted. The verified
+changes remain in this worktree for Mission Control's explicitly authorized host commit.
+Suggested commit message (the failed staging operation created no commit):
+
+```
+Fix ITIL category and lifecycle boundaries
+
+Protect category identity, resolve recurring board inheritance, and
+publish board events after commit. Preserve localized error parameters
+and cover the corrected boundaries with behavioral regressions.
+
+The Cheshire Cat waits for COMMIT before ringing the board bell. 🐈 🔔
+```

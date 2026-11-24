@@ -586,9 +586,16 @@ async function repointRecurringOverrides(knex, db, boardId, repoint) {
   const replaced = new Set();
   if (!(await knex.schema.hasTable('recurring_ticket_definitions'))) return replaced;
 
+  const hasTemplate = await knex.schema.hasColumn('recurring_ticket_definitions', 'ticket_template_id');
   const definitions = await db
     .table('recurring_ticket_definitions')
-    .select('definition_id', 'board_id', 'overrides');
+    .select('definition_id', 'board_id', 'overrides', ...(hasTemplate ? ['ticket_template_id'] : []));
+  const templates = hasTemplate && await knex.schema.hasTable('ticket_templates')
+    ? await db.table('ticket_templates').select('template_id', 'board_id') : [];
+  const templateBoards = new Map(templates.map((row) => [row.template_id, row.board_id]));
+  // Modern definitions inherit the template's board; legacy columns are used only without a template.
+  const inheritedBoard = (definition) => definition.ticket_template_id
+    ? templateBoards.get(definition.ticket_template_id) : definition.board_id;
 
   const boardOf = (definitionBoardId, overrides) => {
     const board = asObject(overrides)?.board;
@@ -599,7 +606,7 @@ async function repointRecurringOverrides(knex, db, boardId, repoint) {
   for (const definition of definitions) {
     const overrides = asObject(definition.overrides);
     if (!overrides) continue;
-    if (boardOf(definition.board_id, overrides) !== boardId) continue;
+    if (boardOf(inheritedBoard(definition), overrides) !== boardId) continue;
     const category = asObject(overrides.category);
     if (!category) continue;
     if (!swapCategoryKeys(category, repoint, replaced, OVERRIDE_CATEGORY_KEYS)) continue;
@@ -622,7 +629,7 @@ async function repointRecurringOverrides(knex, db, boardId, repoint) {
     if (!overrides) continue;
     const definition = definitionBoards.get(row.definition_id);
     if (!definition) continue;
-    const effectiveBoard = boardOf(boardOf(definition.board_id, definition.overrides), overrides);
+    const effectiveBoard = boardOf(boardOf(inheritedBoard(definition), definition.overrides), overrides);
     if (effectiveBoard !== boardId) continue;
     const category = asObject(overrides.category);
     if (!category) continue;

@@ -1840,6 +1840,18 @@
       "actorNotAllowedMsp": "Sie können dieses Ticket nicht an den MSP übergeben.",
       "unavailableMsp": "Das Übergeben von Tickets an den MSP ist nicht verfügbar.",
       "unexpected": "Dieses Ticket konnte nicht übergeben werden. Aktualisieren Sie die Liste, um den Stand zu sehen, und versuchen Sie es erneut."
+    },
+    "boardFields": {
+      "priorityMissing": "Die ausgewählte Priorität existiert nicht mehr",
+      "notTicketPriority": "Die Priorität „{{priority}}“ ist keine Ticketpriorität",
+      "subcategoryNeedsCategory": "Eine Unterkategorie erfordert eine Kategorie",
+      "categoryMissing": "Die ausgewählte Kategorie existiert nicht mehr",
+      "categoryIsChild": "Die Kategorie „{{category}}“ ist eine Unterkategorie",
+      "subcategoryMissing": "Die ausgewählte Unterkategorie existiert nicht mehr",
+      "subcategoryWrongParent": "Die Unterkategorie „{{subcategory}}“ gehört nicht zur ausgewählten Kategorie",
+      "categoryBoardless": "Die Kategorie „{{category}}“ gehört zu keinem Board",
+      "categoryWrongBoard": "Die Kategorie „{{category}}“ gehört nicht zum Board „{{board}}“",
+      "categoryWrongSelectedBoard": "Die Kategorie „{{category}}“ gehört nicht zum ausgewählten Board"
     }
   },
   "ticketSection": {

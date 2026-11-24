@@ -1978,6 +1978,18 @@
       "actorNotAllowedMsp": "Não pode passar este ticket ao MSP.",
       "unavailableMsp": "Passar tickets ao MSP não está disponível.",
       "unexpected": "Não foi possível passar este ticket. Atualize a lista para ver o estado e tente novamente."
+    },
+    "boardFields": {
+      "priorityMissing": "A prioridade selecionada já não existe",
+      "notTicketPriority": "A prioridade «{{priority}}» não é uma prioridade de ticket",
+      "subcategoryNeedsCategory": "Uma subcategoria requer uma categoria",
+      "categoryMissing": "A categoria selecionada já não existe",
+      "categoryIsChild": "A categoria «{{category}}» é uma subcategoria",
+      "subcategoryMissing": "A subcategoria selecionada já não existe",
+      "subcategoryWrongParent": "A subcategoria «{{subcategory}}» não pertence à categoria selecionada",
+      "categoryBoardless": "A categoria «{{category}}» não pertence a nenhum quadro",
+      "categoryWrongBoard": "A categoria «{{category}}» não pertence ao quadro «{{board}}»",
+      "categoryWrongSelectedBoard": "A categoria «{{category}}» não pertence ao quadro selecionado"
     }
   },
   "ticketSection": {

@@ -1,3 +1,4 @@
+import { flushAfterCommitHooks } from '../../../../../packages/db/src/lib/afterCommit';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
@@ -7,7 +8,7 @@ const tenant = randomUUID(), userId = randomUUID();
 const published = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/db', async importOriginal => ({ ...await importOriginal<any>(),
   createTenantKnex: async () => ({ knex: fixture.db }),
-  withTransaction: async (_db: any, fn: any) => fn(fixture.db),
+  withTransaction: async (_db: any, fn: any) => { const result = await fn(fixture.db); await flushAfterCommitHooks(fixture.db); return result; },
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn, hasPermission: async () => true }));
 vi.mock('@alga-psa/tenancy/server', () => ({ persistTenantOnboardingProgress: vi.fn() }));

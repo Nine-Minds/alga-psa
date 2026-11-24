@@ -2354,5 +2354,63 @@
     ],
     "implemented": true,
     "description": "The no-custom-priorities refusal carries a locale key through the real switch action and localization boundary; the dialog renders the Spanish message without changing its board"
+  },
+  {
+    "id": "T262",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F048"
+    ],
+    "implemented": true,
+    "description": "updateCategory cannot forge standard_category_id, is_from_itil_standard, tenant, category id or parent; ordinary edits still save and a protected-fields-only patch is a no-op."
+  },
+  {
+    "id": "T263",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F027",
+      "F037"
+    ],
+    "implemented": true,
+    "description": "Migration resolves template-inherited boards for definition and client category overrides, respects definition/client board overrides and tenant scope, journals replacements and restores original values on down."
+  },
+  {
+    "id": "T264",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F103",
+      "F110"
+    ],
+    "implemented": true,
+    "description": "Board create and update publish final-row events only after commit, when consumers can read the committed row; rollback publishes neither event."
+  },
+  {
+    "id": "T265",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F117"
+    ],
+    "implemented": true,
+    "description": "Switch summary counts a template-backed schedule once when its default or any client effective board/priority will not fit, honors override precedence and tenant scope, and accepts NULL-flag custom SLA targets."
+  },
+  {
+    "id": "T266",
+    "commitGroup": "email-hotfix",
+    "featureIds": [
+      "F016",
+      "F019"
+    ],
+    "implemented": true,
+    "description": "Inbound-default create and update retain mismatch interpolation parameters through the real action-error localization boundary; Spanish messages name the priority and board without unresolved placeholders."
+  },
+  {
+    "id": "T267",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F004",
+      "F056"
+    ],
+    "implemented": true,
+    "description": "New category and priority rule refusals carry keys and parameters through ticketActionErrorFrom and localizeActionError; the Spanish result is translated with names interpolated."
   }
 ]

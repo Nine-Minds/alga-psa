@@ -184,6 +184,48 @@ describe('recurring tickets on ticket templates (integration)', () => {
     session.real = false;
   });
 
+  it('T081: saves a schedule with another ITIL board’s standard category and generates an occurrence using the destination copies', async () => {
+    const scoped = tenantDb(db, f.tenant);
+    const { ItilStandardsService } = await import('@alga-psa/tickets/services/itilStandardsService');
+    await scoped.table('boards').whereIn('board_id', [f.boardId, f.otherBoardId])
+      .update({ category_type: 'itil', priority_type: 'itil' });
+    await scoped.table('priorities').where({ priority_id: f.priorityId }).update({ is_from_itil_standard: true, itil_priority_level: 3 });
+    await db.transaction(async trx => {
+      for (const board of [f.boardId, f.otherBoardId]) {
+        await ItilStandardsService.copyItilCategoriesToTenant(trx, f.tenant, f.userId, board);
+      }
+    });
+    const source = await scoped.table('categories').where({ board_id: f.boardId }).whereNotNull('standard_category_id');
+    const child = source.find(row => row.parent_category);
+    expect(child).toBeDefined();
+    const parent = source.find(row => row.category_id === child.parent_category)!;
+    const template = await templates.createTicketTemplate({ name: 'Cross-board standard template', title: 'Review',
+      board_id: f.boardId, priority_id: f.priorityId, category_id: parent.category_id, subcategory_id: child.category_id } as any);
+    expect(template).toHaveProperty('template_id');
+    const templateId = (template as { template_id: string }).template_id;
+    const saved = await recurring.createRecurringTicketDefinition({
+      name: 'Cross-board standard template', ticket_template_id: templateId,
+      overrides: { board: { board_id: f.otherBoardId, status_id: f.otherStatusId } },
+      recurrence: monthlyOn1, start_date: '2026-01-01',
+    } as any);
+    expect(saved).toHaveProperty('definition_id');
+    const definitionId = (saved as { definition_id: string }).definition_id;
+    expect(await recurring.addClientsToRecurringTicketDefinition(definitionId, [f.clientId])).toEqual({ added: 1 });
+    await scoped.table('recurring_ticket_definition_clients').where({ definition_id: definitionId })
+      .update({ evaluated_through: at('2026-02-28T12:00:00Z') });
+    const client = await scoped.table('recurring_ticket_definition_clients').where({ definition_id: definitionId }).first();
+    await sweep(f, '2026-03-01T14:00:00Z');
+    const occurrences = await occurrenceOf(f, client.definition_client_id);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]).toMatchObject({ status: 'created' });
+    const destination = await scoped.table('categories').where({ board_id: f.otherBoardId }).whereNotNull('standard_category_id');
+    expect(await ticketOf(f, occurrences[0].ticket_id)).toMatchObject({
+      board_id: f.otherBoardId,
+      category_id: destination.find(row => row.standard_category_id === parent.standard_category_id)!.category_id,
+      subcategory_id: destination.find(row => row.standard_category_id === child.standard_category_id)!.category_id,
+    });
+  });
+
   describe('#1 / #11 migration B', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const migrationB = require('../../../migrations/20261017120100_backfill_recurring_ticket_templates.cjs');

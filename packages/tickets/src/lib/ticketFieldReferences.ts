@@ -7,6 +7,7 @@ import {
   findBoardFieldProblems,
   findTicketPatchBoardFieldProblems,
   prepareTicketFieldPatch,
+  translateStandardCategoryPairForBoard,
   resolveTicketPriorityFields,
   type BoardFieldPolicy,
   type BoardFieldProblem,
@@ -258,10 +259,12 @@ export async function findTicketFieldReferenceProblems(
   }
 
   // R2 is one rule in one place: the category belongs to the board, the subcategory to its parent.
+  const categories = await translateStandardCategoryPairForBoard(
+    conn, tenant, fields.board_id, fields.category_id, fields.subcategory_id
+  );
   for (const problem of await findBoardFieldProblems(conn, tenant, {
     boardId: fields.board_id,
-    categoryId: fields.category_id,
-    subcategoryId: fields.subcategory_id,
+    ...categories,
   })) {
     if (problem.field !== 'category_id' && problem.field !== 'subcategory_id') continue;
     problems.push({ field: problem.field, message: problem.message });

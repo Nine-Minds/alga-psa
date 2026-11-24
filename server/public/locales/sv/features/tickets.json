@@ -1840,6 +1840,18 @@
       "actorNotAllowedMsp": "Du kan inte överlämna det här ärendet till MSP.",
       "unavailableMsp": "Det går inte att överlämna ärenden till MSP.",
       "unexpected": "Ärendet kunde inte överlämnas. Uppdatera listan för att se hur det står till och försök igen."
+    },
+    "boardFields": {
+      "priorityMissing": "Den valda prioriteten finns inte längre",
+      "notTicketPriority": "Prioriteten ”{{priority}}” är inte en ärendeprioritet",
+      "subcategoryNeedsCategory": "En underkategori kräver en kategori",
+      "categoryMissing": "Den valda kategorin finns inte längre",
+      "categoryIsChild": "Kategorin ”{{category}}” är en underkategori",
+      "subcategoryMissing": "Den valda underkategorin finns inte längre",
+      "subcategoryWrongParent": "Underkategorin ”{{subcategory}}” tillhör inte den valda kategorin",
+      "categoryBoardless": "Kategorin ”{{category}}” tillhör ingen tavla",
+      "categoryWrongBoard": "Kategorin ”{{category}}” tillhör inte tavlan ”{{board}}”",
+      "categoryWrongSelectedBoard": "Kategorin ”{{category}}” tillhör inte den valda tavlan"
     }
   },
   "ticketSection": {

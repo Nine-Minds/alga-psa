@@ -14,11 +14,12 @@
 
 import { IBoard } from '@alga-psa/types';
 import { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, registerAfterCommit } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
+  applyPriorityKindFilter,
   boardFieldKind,
   defaultPriorityForBoardRow,
   listPrioritiesForKind,
@@ -49,6 +50,7 @@ import type {
   ParsedCreateBoardInput,
   ParsedUpdateBoardInput,
 } from '../actions/board-actions/boardInputSchema';
+import { resolveEffectiveFields, type RecurringTicketOverrides } from '../lib/recurring/effectiveFields';
 import { ItilStandardsService } from './itilStandardsService';
 import { normalizeBoardStopwatchSetting, resolveBoardStopwatchEnabled } from '../lib/boardLiveTicketTimer';
 
@@ -456,7 +458,7 @@ export async function updateBoardCore(
     ? (((await tenantScopedTable<IBoard>('boards').where({ board_id: boardId }).first()) ?? updatedBoard) as IBoard)
     : updatedBoard;
 
-  await publishEvent({
+  registerAfterCommit(trx, () => publishEvent({
     eventType: 'BOARD_UPDATED',
     payload: {
       tenantId: tenant,
@@ -465,7 +467,7 @@ export async function updateBoardCore(
       changes: { after: savedBoard },
       timestamp: new Date().toISOString(),
     },
-  });
+  }));
 
   return normalizeBoardStopwatchSetting(savedBoard);
 }
@@ -943,11 +945,6 @@ export interface BoardTypeSwitchSummary {
 export const NO_OWN_PRIORITIES_MESSAGE =
   'This tenant has no ticket priorities of its own, so a board cannot be switched away from the ITIL priorities. Create a priority first.';
 
-/** The family a priority must have for a board of this kind (R3). */
-function itilFamilyFor(kind: BoardTypeSwitchKind): boolean {
-  return kind === 'itil';
-}
-
 async function countRowsWithUnfittingPriority(
   trx: Knex | Knex.Transaction,
   tenant: string,
@@ -959,16 +956,45 @@ async function countRowsWithUnfittingPriority(
   const scoped = tenantDb(trx, tenant);
   const query = scoped.table(`${table} as subject`).where('subject.board_id', boardId);
   scoped.tenantJoin(query, 'priorities as p', 'p.priority_id', 'subject.priority_id');
-  query.where((builder) => {
-    if (itilFamilyFor(kind)) {
-      builder.where('p.is_from_itil_standard', false).orWhereNull('p.is_from_itil_standard');
-    } else {
-      builder.where('p.is_from_itil_standard', true);
-    }
-  });
+  applyPriorityKindFilter(query, kind === 'itil' ? 'custom' : 'itil', 'p.is_from_itil_standard');
   decorate?.(query);
   const row = await query.count('* as count').first();
   return Number((row as { count?: string | number } | undefined)?.count ?? 0);
+}
+
+/** Count each schedule once if its defaults or any client override will no longer fit. */
+async function countSchedulesWithUnfittingPriority(
+  trx: Knex | Knex.Transaction, tenant: string, boardId: string, kind: BoardTypeSwitchKind
+): Promise<number> {
+  const db = tenantDb(trx, tenant);
+  const definitions = await db.table('recurring_ticket_definitions').select('*');
+  if (!definitions.length) return 0;
+  const templates = await db.table('ticket_templates').select('template_id', 'board_id', 'priority_id');
+  const byTemplate = new Map(templates.map((row) => [row.template_id, row]));
+  const clients = await db.table('recurring_ticket_definition_clients')
+    .whereIn('definition_id', definitions.map((row) => row.definition_id))
+    .select('definition_id', 'overrides');
+  const clientsByDefinition = new Map<string, typeof clients>();
+  for (const client of clients) {
+    const rows = clientsByDefinition.get(client.definition_id) ?? [];
+    rows.push(client);
+    clientsByDefinition.set(client.definition_id, rows);
+  }
+  const unfitting = new Set((await listPrioritiesForKind(trx, tenant, kind === 'itil' ? 'custom' : 'itil'))
+    .map((priority) => priority.priority_id));
+  const layer = (value: unknown): RecurringTicketOverrides =>
+    (typeof value === 'string' ? JSON.parse(value) : value) ?? {};
+  return definitions.filter((definition) => {
+    const template = definition.ticket_template_id ? byTemplate.get(definition.ticket_template_id) : definition;
+    const base = resolveEffectiveFields({
+      board_id: template?.board_id ?? null, priority_id: template?.priority_id ?? null,
+      status_id: null, category_id: null, subcategory_id: null,
+      assigned_to: null, assigned_team_id: null, additional_agent_ids: [],
+    }, layer(definition.overrides));
+    const variants = [base, ...(clientsByDefinition.get(definition.definition_id) ?? [])
+      .map((client) => resolveEffectiveFields(base, layer(client.overrides)))];
+    return variants.some((fields) => fields.board_id === boardId && fields.priority_id && unfitting.has(fields.priority_id));
+  }).length;
 }
 
 /**
@@ -1001,7 +1027,7 @@ export async function summariseBoardTypeSwitch(
     }),
     countRowsWithUnfittingPriority(trx, tenant, 'inbound_ticket_defaults', boardId, kind),
     countRowsWithUnfittingPriority(trx, tenant, 'ticket_templates', boardId, kind),
-    countRowsWithUnfittingPriority(trx, tenant, 'recurring_ticket_definitions', boardId, kind),
+    countSchedulesWithUnfittingPriority(trx, tenant, boardId, kind),
   ]);
 
   let sla: BoardTypeSwitchSla = { state: 'none' };
@@ -1011,10 +1037,11 @@ export async function summariseBoardTypeSwitch(
       .where({ sla_policy_id: board.sla_policy_id })
       .first('policy_name');
     const scoped = tenantDb(trx, tenant);
-    const targets = scoped.table('sla_policy_targets as t').where('t.sla_policy_id', board.sla_policy_id);
+    const targets = scoped.table('sla_policy_targets as t').where('t.sla_policy_id', board.sla_policy_id)
+      .where('p.item_type', 'ticket');
     scoped.tenantJoin(targets, 'priorities as p', 'p.priority_id', 't.priority_id');
+    applyPriorityKindFilter(targets, kind, 'p.is_from_itil_standard');
     const fitting = await targets
-      .where('p.is_from_itil_standard', itilFamilyFor(kind))
       .count('* as count')
       .first();
     sla = {
@@ -1109,7 +1136,7 @@ export async function switchBoardTypeCore(
 
   // The board update publishes its own BOARD_UPDATED for the whole patch, so it asks for silence.
   if (options.publish !== false) {
-    await publishEvent({
+    registerAfterCommit(trx, () => publishEvent({
       eventType: 'BOARD_UPDATED',
       payload: {
         tenantId: tenant,
@@ -1118,7 +1145,7 @@ export async function switchBoardTypeCore(
         changes: { after: switched },
         timestamp: new Date().toISOString(),
       },
-    });
+    }));
   }
 
   return normalizeBoardStopwatchSetting(switched);

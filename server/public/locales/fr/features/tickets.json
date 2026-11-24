@@ -1978,6 +1978,18 @@
       "actorNotAllowedMsp": "Vous ne pouvez pas transmettre ce ticket au MSP.",
       "unavailableMsp": "La transmission de tickets au MSP n'est pas disponible.",
       "unexpected": "Ce ticket n'a pas pu être transmis. Actualisez la liste pour voir où il en est, puis réessayez."
+    },
+    "boardFields": {
+      "priorityMissing": "La priorité sélectionnée n’existe plus",
+      "notTicketPriority": "La priorité « {{priority}} » n’est pas une priorité de ticket",
+      "subcategoryNeedsCategory": "Une sous-catégorie nécessite une catégorie",
+      "categoryMissing": "La catégorie sélectionnée n’existe plus",
+      "categoryIsChild": "La catégorie « {{category}} » est une sous-catégorie",
+      "subcategoryMissing": "La sous-catégorie sélectionnée n’existe plus",
+      "subcategoryWrongParent": "La sous-catégorie « {{subcategory}} » n’appartient pas à la catégorie sélectionnée",
+      "categoryBoardless": "La catégorie « {{category}} » n’appartient à aucun tableau",
+      "categoryWrongBoard": "La catégorie « {{category}} » n’appartient pas au tableau « {{board}} »",
+      "categoryWrongSelectedBoard": "La catégorie « {{category}} » n’appartient pas au tableau sélectionné"
     }
   },
   "ticketSection": {
