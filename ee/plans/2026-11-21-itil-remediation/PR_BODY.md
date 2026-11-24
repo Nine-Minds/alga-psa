@@ -48,7 +48,34 @@ policy to an existing board.
 
 ## Testing
 
-Suites run on this branch, in this round:
+Suites run on this branch, in this round (after merging current `origin/main`):
+
+- `ticketQuerySchema.test.ts`: 36 passed. R9's "any board's copy of this standard category"
+  subquery now builds its tenant scope the way every other computed resolver does, so with a tenant
+  bound it is pinned by value and Citus can route it; main's per-attribute pin assertion covers
+  `category`, `category_id` and `subcategory_id` again.
+- `itilCategoryFilters.integration.test.ts`: 11 passed against Postgres. Its helpers now compile in
+  the form production compiles — with the tenant bound — and assert the correlated-only form gives
+  the same rows, so every R9 case proves both.
+- Every ITIL integration suite after the merge: 15 files, 215 passed, including
+  `itilSecondBoardSurfaces` (44, no expected-fail rows); the two migration suites, 36 passed.
+- The ITIL unit contracts: 14 files, 104 passed. The guard's own fixtures: 17 passed, and
+  `npm run guard:ticket-board-field-rules` passes on the repository.
+- `optimizedTicketActions.tenantScopedAuth.contract.test.ts` (11) and
+  `ticketPeripheralTenantScoped.contract.test.ts` (4): both follow the code again — the alias scan
+  accepts a scope built by `tenantScope(...)`, and the board-schema pins read the shared status
+  seeder the one board create now calls.
+- `packages/onboarding`: 10 files, 19 passed. Onboarding's board insert goes through the one
+  create, which reaches the ticket list-view schema, so its `@alga-psa/types` mock is partial now.
+- `packages/tickets` `src/lib` and `src/actions` together: 173 files, 1,502 passed.
+- `npm run test:i18n` (81 passed), `npm run lint:migrations` (0 violations, 21 annotations
+  honoured), `node scripts/ci/artifact-drift.mjs --no-generate` (clean), and the pinned permission
+  and read-authorization coverage contracts (9 passed).
+- The slot was brought in line with the merged branch: migrations run on its database (one batch)
+  and its dev server restarted; the ticket list then loads with its ITIL boards, categories and
+  priorities and no console or server error.
+
+Suites run in earlier rounds, unchanged by this one:
 
 - Converted picker tests, each driven with an ITIL board and a custom board: both workflow designer
   picker copies (7 render cases), the service request editor (2), the create-from-asset dialog (3),
@@ -72,9 +99,8 @@ Suites run on this branch, in this round:
 - `npm run guard:ticket-board-field-rules` and `npm run lint:migrations` (0 violations, 21
   annotations honoured) pass.
 
-Earlier rounds, unchanged by this one: the 16 ITIL integration files together (228 passed, no
-expected-fail rows), the guard's own 17 fixtures, `npm run test:i18n` (81 passed), the theme
-contract (74 passed) and `npm run generate:artifacts` reproducing the artifacts byte for byte.
+Earlier rounds, unchanged by this one: the theme contract (74 passed) and
+`npm run generate:artifacts` reproducing the artifacts byte for byte.
 
 Production build: `npm run build`, then the built server started and
 `scripts/check-itil-sla-on-production-build.mjs` run against it. Without rendering any MSP page it

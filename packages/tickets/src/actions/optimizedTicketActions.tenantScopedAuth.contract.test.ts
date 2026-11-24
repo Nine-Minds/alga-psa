@@ -208,15 +208,17 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
 
     // Elsewhere in the file the correlation need not sit immediately after the FROM: R9's "any
     // board's copy of this standard category" joins a second copy of `categories` and correlates
-    // it to the first. Every alias the file introduces still correlates its own tenant, either to
-    // the bound tenant or to an alias that already is.
+    // it to the first. Every alias the file introduces still correlates its own tenant, either
+    // through the shared `tenantScope` builder (which correlates to the outer alias and pins the
+    // tenant by value when it is known) or by a correlation written out in place.
     const resolverAliases = [...schemaSource.matchAll(/(?:FROM|JOIN)\s+\w+\s+AS\s+(__\w+)/g)].map(
       (match) => match[1]
     );
     expect(resolverAliases.length).toBeGreaterThan(0);
-    const unscopedAliases = [...new Set(resolverAliases)].filter(
-      (alias) => !new RegExp(`${alias}\\.tenant = (\\?\\?|__\\w+\\.tenant)`).test(schemaSource)
-    );
+    const unscopedAliases = [...new Set(resolverAliases)].filter((alias) => !(
+      new RegExp(`tenantScope\\('${alias}',`).test(schemaSource)
+      || new RegExp(`${alias}\\.tenant = (\\?\\?|__\\w+\\.tenant)`).test(schemaSource)
+    ));
     expect(unscopedAliases, 'resolver subquery aliases with no tenant correlation').toEqual([]);
 
     expect(listActionSection).toContain("tenantScopedTable(trx, 'tag_mappings as tm', tenant)");

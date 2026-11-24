@@ -217,29 +217,47 @@ async function insertTicket(
   return ticketId;
 }
 
-/** Runs a ticket-list filter set through the real predicate compiler against the database. */
+/**
+ * Runs a ticket-list filter set through the real predicate compiler against the database, in the
+ * form the ticket list compiles it: with the tenant bound, so R9's "any board's copy of this
+ * standard category" subquery is pinned to the tenant by value and Citus can route it. The
+ * correlated-only form has to agree, so both are run and compared.
+ */
 async function matchingTicketTitles(fixture: Fixture, filters: any): Promise<string[]> {
   const schema = createTicketQuerySchema(() => NOW);
   const where = ticketFiltersToPredicates(filters, { nowIso: NOW, timeZone: 'UTC' });
-  const fragment = compilePredicateFragment(schema, where, { rootAlias: 't' });
-  const rows = await tenantDb(db, fixture.tenantId)
-    .table('tickets as t')
-    .whereRaw(fragment.sql, fragment.bindings as any)
-    .orderBy('t.title', 'asc')
-    .pluck('t.title');
-  return rows as string[];
+  const titles = async (tenant?: string): Promise<string[]> => {
+    const fragment = compilePredicateFragment(schema, where, { rootAlias: 't', tenant });
+    const rows = await tenantDb(db, fixture.tenantId)
+      .table('tickets as t')
+      .whereRaw(fragment.sql, fragment.bindings as any)
+      .orderBy('t.title', 'asc')
+      .pluck('t.title');
+    return rows as string[];
+  };
+  const pinned = await titles(fixture.tenantId);
+  expect(await titles()).toEqual(pinned);
+  return pinned;
 }
 
-/** Matches one ticket against a checklist apply rule's `where`, the way applyTemplates does. */
+/**
+ * Matches one ticket against a checklist apply rule's `where`, the way applyTemplates does — with
+ * the tenant bound. The correlated-only form has to give the same answer.
+ */
 async function ruleMatches(fixture: Fixture, ticketId: string, where: any): Promise<boolean> {
   const schema = createTicketQuerySchema(() => NOW);
-  const fragment = compilePredicateFragment(schema, where, { rootAlias: 't' });
-  const row = (await tenantDb(db, fixture.tenantId)
-    .table('tickets as t')
-    .where('t.ticket_id', ticketId)
-    .select(db.raw(`(${fragment.sql}) AS ??`, [...(fragment.bindings as any[]), 'matched']))
-    .first()) as { matched: boolean };
-  return row.matched === true;
+  const matched = async (tenant?: string): Promise<boolean> => {
+    const fragment = compilePredicateFragment(schema, where, { rootAlias: 't', tenant });
+    const row = (await tenantDb(db, fixture.tenantId)
+      .table('tickets as t')
+      .where('t.ticket_id', ticketId)
+      .select(db.raw(`(${fragment.sql}) AS ??`, [...(fragment.bindings as any[]), 'matched']))
+      .first()) as { matched: boolean };
+    return row.matched === true;
+  };
+  const pinned = await matched(fixture.tenantId);
+  expect(await matched()).toBe(pinned);
+  return pinned;
 }
 
 describe('ITIL categories across boards in filters (integration)', () => {

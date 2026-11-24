@@ -1346,6 +1346,46 @@ sibling "Default board for client portal tickets" row does in the General sectio
 section stands out any more. The screenshots were taken outside the repository and removed with
 the scratch script; the palette-baseline contract keeps the file honest from here.
 
+### R9's subquery had to join main's Citus pin contract (2026-11-24)
+
+Main added "pin predicate subqueries to tenant for Citus": every computed ticket-list resolver
+builds its subquery scope with `tenantScope(subAlias, alias, tenant)`, which correlates the
+subquery row to the outer row *and*, when the tenant is known, filters it by value — Citus cannot
+route a subquery under `OR` that is only correlated. R9's helper
+(`sameCategoryOrStandardCopy` in `shared/lib/ticketQuery/ticketQuerySchema.ts`) wrote its own
+correlation by hand and took no tenant, so `category`, `category_id` and `subcategory_id` compiled
+an unroutable subquery — and both production call sites do pass a tenant
+(`optimizedTicketActions.ts` list query, `shared/lib/ticketChecklists/applyTemplates.ts` for
+checklist apply rules). Fixed by threading the tenant into the three resolvers and scoping *both*
+category rows (`__cself` and the joined `__ctarget`) through `tenantScope`. `tenantScope` is now a
+hoisted function declaration placed with the R9 helpers, so the resolvers and the helpers share
+one definition and the file's "no raw SQL outside the resolvers" contract still holds.
+
+Two tests followed:
+
+- `itilCategoryFilters.integration.test.ts` compiled its fragments *without* a tenant, which is
+  not the form production runs. Both helpers now compile with the tenant bound and assert the
+  correlated-only form gives the same rows, so every R9 case proves both forms against Postgres.
+- The branch's whole-file alias scan in `optimizedTicketActions.tenantScopedAuth.contract.test.ts`
+  looked for the literal text `__x.tenant = ` and so reported every alias main had moved into
+  `tenantScope(...)` as unscoped. It now accepts either form: a `tenantScope('__x',` call or a
+  correlation written out in place.
+
+### Pins that followed the moved standard-status read (2026-11-24)
+
+`ticketPeripheralTenantScoped.contract.test.ts` pinned the `standard_statuses` read and two
+`statuses.columnInfo()` probes inside `packages/tickets/src/services/boardLifecycle.ts`. The "one
+board create" commit moved the status seeding to `shared/lib/boardTicketDefaults.ts`, so the
+contract now reads that module too, asserts the standard set is read in exactly one place, counts
+one `columnInfo()` probe in each file, and holds the shared seeder to the same "no direct tenant
+roots" rule as the lifecycle service.
+
+`packages/onboarding/.../getOnboardingInitialData.test.ts` mocked `@alga-psa/types` with one
+function. Onboarding's board insert now goes through the one create, which reaches the ticket
+list-view schema, and that reads real constants (`TICKET_ASSIGNEE_ME`) out of that package, so the
+file stopped collecting. The mock is partial (`importOriginal`) and all four cases assert what they
+asserted before.
+
 ### Groups
 
 All 16 commit groups are implemented; `features.json` and `tests.json` hold no

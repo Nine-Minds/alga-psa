@@ -40,13 +40,6 @@ const scalar = (value: PredicateValue | undefined): PredicateLiteral => {
 const list = (value: PredicateValue | undefined): PredicateLiteral[] => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
 
 const COMPUTED_RESOLVERS = (() => {
-  /**
-   * Tenant scope of a subquery row: correlated to the ticket and, when the tenant is known, also
-   * filtered by value. Citus cannot route a subquery under OR that is only correlated.
-   */
-  const tenantScope = (subAlias: string, alias: string, tenant: string | undefined): SqlFragment => tenant === undefined
-    ? { sql: `${subAlias}.tenant = ??`, bindings: [`${alias}.tenant`] }
-    : { sql: `${subAlias}.tenant = ? AND ${subAlias}.tenant = ??`, bindings: [tenant, `${alias}.tenant`] };
   // Computed attributes return positive, two-valued predicates; the compiler supplies complements.
   // LEVERAGE: friction computed-scalar-comparisons — computed expressions repeat the compiler's scalar operators; an expression resolver would let the compiler own those comparisons.
   const compare = (expression: SqlFragment, type: 'string' | 'uuid', operator: PredicateOperator, value: PredicateValue | undefined): SqlFragment => {
@@ -132,11 +125,11 @@ const COMPUTED_RESOLVERS = (() => {
    * R9: an id that names a standard category also matches the other boards' copies of the same
    * standard row, so one filter entry spans every ITIL board and a stored id keeps matching.
    */
-  category: (alias, value) => {
+  category: (alias, value, _now, _operator, tenant) => {
     const ids = list(value);
     if (ids.length === 0) return { sql: 'FALSE', bindings: [] };
-    const onCategory = sameCategoryOrStandardCopy(alias, 'category_id', ids);
-    const onSubcategory = sameCategoryOrStandardCopy(alias, 'subcategory_id', ids);
+    const onCategory = sameCategoryOrStandardCopy(alias, 'category_id', ids, tenant);
+    const onSubcategory = sameCategoryOrStandardCopy(alias, 'subcategory_id', ids, tenant);
     return {
       sql: `COALESCE(${onCategory.sql} OR ${onSubcategory.sql}, FALSE)`,
       bindings: [...onCategory.bindings, ...onSubcategory.bindings],
@@ -152,8 +145,8 @@ const COMPUTED_RESOLVERS = (() => {
    * predicate is evaluated here (`shared/lib/ticketChecklists/applyTemplates.ts` compiles the rule
    * against this schema), not in the ticket list's legacy-filter codec.
    */
-  category_id: (alias, value, _nowIso, operator) => categoryColumnFragment(alias, 'category_id', value, operator),
-  subcategory_id: (alias, value, _nowIso, operator) => categoryColumnFragment(alias, 'subcategory_id', value, operator),
+  category_id: (alias, value, _nowIso, operator, tenant) => categoryColumnFragment(alias, 'category_id', value, operator, tenant),
+  subcategory_id: (alias, value, _nowIso, operator, tenant) => categoryColumnFragment(alias, 'subcategory_id', value, operator, tenant),
 
   /**
    * `sla_state equals on_track|breached|paused`. `breached` is the shared definition in
@@ -257,29 +250,46 @@ const COMPUTED_RESOLVERS = (() => {
 })();
 
 /**
+ * Tenant scope of a subquery row: correlated to the outer row and, when the tenant is known, also
+ * filtered by value. Citus cannot route a subquery under OR that is only correlated. A function
+ * declaration so both the resolvers above and the R9 helpers below share the one definition.
+ */
+function tenantScope(subAlias: string, alias: string, tenant: string | undefined): SqlFragment {
+  return tenant === undefined
+    ? { sql: `${subAlias}.tenant = ??`, bindings: [`${alias}.tenant`] }
+    : { sql: `${subAlias}.tenant = ? AND ${subAlias}.tenant = ??`, bindings: [tenant, `${alias}.tenant`] };
+}
+
+/**
  * R9. "This category, or any board's copy of the same standard category."
  *
  * A category id with a `standard_category_id` names a standard category, and every ITIL board owns
  * its own copy of it (D9); a stored filter, link or rule holding one board's copy must keep
  * matching the same tickets on every board. An id with no standard link matches itself only, so
  * nothing changes for the tenant's own categories.
+ *
+ * Both category rows are tenant-scoped through `tenantScope`, so a known tenant pins them by value
+ * and Citus can route the subquery even under OR.
  */
-function sameCategoryOrStandardCopy(alias: string, column: string, ids: PredicateLiteral[]): SqlFragment {
+function sameCategoryOrStandardCopy(alias: string, column: string, ids: PredicateLiteral[], tenant: string | undefined): SqlFragment {
   const marks = ids.map(() => '?').join(', ');
+  const target = tenantScope('__ctarget', '__cself', tenant);
+  const self = tenantScope('__cself', alias, tenant);
   return {
     sql: `(?? IN (${marks}) OR EXISTS (
       SELECT 1 FROM categories AS __cself
       JOIN categories AS __ctarget
-        ON __ctarget.tenant = __cself.tenant
+        ON ${target.sql}
        AND __ctarget.standard_category_id = __cself.standard_category_id
-      WHERE __cself.tenant = ??
+      WHERE ${self.sql}
         AND __cself.category_id = ??
         AND __cself.standard_category_id IS NOT NULL
         AND __ctarget.category_id IN (${marks})))`,
     bindings: [
       `${alias}.${column}`,
       ...ids,
-      `${alias}.tenant`,
+      ...target.bindings,
+      ...self.bindings,
       `${alias}.${column}`,
       ...ids,
     ],
@@ -291,7 +301,8 @@ function categoryColumnFragment(
   alias: string,
   column: string,
   value: PredicateValue | undefined,
-  operator: PredicateOperator
+  operator: PredicateOperator,
+  tenant: string | undefined
 ): SqlFragment {
   const colBinding = `${alias}.${column}`;
   if (operator === 'is_not_empty') {
@@ -301,7 +312,7 @@ function categoryColumnFragment(
   const ids = list(value).filter((id) => id !== null && id !== undefined);
   if (operator === 'in') {
     if (ids.length === 0) return { sql: 'FALSE', bindings: [] };
-    const match = sameCategoryOrStandardCopy(alias, column, ids);
+    const match = sameCategoryOrStandardCopy(alias, column, ids, tenant);
     return { sql: `COALESCE(${match.sql}, FALSE)`, bindings: match.bindings };
   }
 
@@ -311,7 +322,7 @@ function categoryColumnFragment(
     return { sql: '?? IS NULL', bindings: [colBinding] };
   }
 
-  const match = sameCategoryOrStandardCopy(alias, column, [ids[0]]);
+  const match = sameCategoryOrStandardCopy(alias, column, [ids[0]], tenant);
   if (operator === 'not_equals') {
     return {
       sql: `COALESCE(?? IS NOT NULL AND NOT ${match.sql}, FALSE)`,
