@@ -6,7 +6,7 @@
  * so a board that already had every standard status looked broken.
  */
 import React from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -176,6 +176,65 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
+  it('T252: shows standard parents and children once across boards, with the displayed count', async () => {
+    const categories = ['board-b', 'board-a'].flatMap(board_id => [
+      { category_id: `${board_id}-hardware`, category_name: 'Hardware', board_id,
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+      { category_id: `${board_id}-printer`, category_name: 'Printer', board_id,
+        standard_category_id: 'standard-printer', parent_category: `${board_id}-hardware`, display_order: 1 },
+      { category_id: `${board_id}-network`, category_name: 'Network', board_id,
+        standard_category_id: 'standard-network', parent_category: null, display_order: 2 },
+    ]);
+    const originalCategories = structuredClone(categories);
+    await renderStep(makeWizardData({ categories }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+
+    const table = within(screen.getByRole('table'));
+    expect(table.getAllByText('Hardware')).toHaveLength(1);
+    expect(table.getAllByText('Network')).toHaveLength(1);
+    expect(table.getAllByText('Printer')).toHaveLength(1);
+    expect(table.getAllByRole('row')).toHaveLength(4); // header plus three categories
+    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    expect(categories).toEqual(originalCategories); // the wizard still owns every board's copy
+  });
+
+  it('T252: keeps same-named custom rows separate, including a legacy ITIL flag without a standard link', async () => {
+    const categories = ['board-a', 'board-b'].flatMap(board_id => [
+      { category_id: `${board_id}-standard`, category_name: 'Hardware', board_id,
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+      { category_id: `${board_id}-custom`, category_name: 'Hardware', board_id,
+        standard_category_id: null, is_from_itil_standard: true, parent_category: null, display_order: 2 },
+    ]);
+    await renderStep(makeWizardData({ categories: [...categories, categories[0]] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+
+    expect(within(screen.getByRole('table')).getAllByText('Hardware')).toHaveLength(3);
+    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    for (const board of ['board-a', 'board-b']) {
+      expect(document.getElementById(`remove-category-${board}-custom-button`)).toBeInTheDocument();
+    }
+  });
+
+  it('T252: keeps children visible when their parent representative belongs to another board', async () => {
+    const categories = [
+      { category_id: 'parent-b', category_name: 'Hardware', board_id: 'board-b',
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+      { category_id: 'child-b', category_name: 'Printer', board_id: 'board-b',
+        standard_category_id: 'standard-printer', parent_category: 'parent-b', display_order: 1 },
+      { category_id: 'parent-a', category_name: 'Hardware', board_id: 'board-a',
+        standard_category_id: 'standard-hardware', parent_category: null, display_order: 1 },
+    ];
+    await renderStep(makeWizardData({ categories }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent('Hardware');
+    expect(rows[2]).toHaveTextContent('Printer');
+    expect(screen.getByText('Current Categories (2 total)')).toBeInTheDocument();
+    expect(categories[1].parent_category).toBe('parent-b');
+  });
+
   it('offers only custom boards as category import destinations', async () => {
     const data = await mocks.getTenantTicketingData();
     data.data.boards.push({ ...BOARD, board_id: 'itil-board', board_name: 'ITIL Desk', category_type: 'itil' });

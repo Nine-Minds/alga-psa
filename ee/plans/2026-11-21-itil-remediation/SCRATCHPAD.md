@@ -1642,3 +1642,63 @@ production-build and interactive checks remain with the pipeline per the current
 The earlier slot synchronization/migration-history handoff still belongs to the host. The PR
 Testing section can use this run record after the host commit; no external PR edit was made from
 this repository-only session.
+
+### Onboarding Current Categories browser regression (2026-11-24)
+
+Read the four plan files and retained the accepted groups. Confirmed the affected data flow:
+`getTenantTicketingData` in `packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts:1434`
+already returns the full category rows, including `standard_category_id`. The Current Categories
+table in `packages/onboarding/src/components/steps/TicketingConfigStep.tsx` only de-duplicated by
+`category_id`, so each board-owned standard copy survived. This was a missing D10 consumer, not a
+different rule or a migration problem.
+
+The component now derives its display list with the existing
+`shared/lib/tickets/standardCategoryFilterOptions.ts` helper, after its row-id de-duplication.
+The count uses that same list. The helper keeps custom rows separate and translates child-parent
+links to the retained representative, including partial standard sets. The wizard's original
+board-owned rows remain intact for its import, add and delete paths. No new strings, schema,
+shared-module implementation or query changes were needed.
+
+F142 now names this consumer; T252 records the three render cases in
+`server/src/test/unit/onboarding/ticketingConfigStepImportDialogs.test.tsx`. All three failed on
+the original component (duplicate parents/children and wrong row counts), then passed with the
+fix. The six pre-existing cases still pass. The PRD records this extension of D10. All 143 feature
+and 252 test entries retain their commit groups and have `implemented: true`; that accounting is
+not a claim that the full acceptance suite was rerun here.
+
+Testing for this round (also the proposed PR Testing update):
+
+```sh
+cd server
+../node_modules/.bin/vitest run src/test/unit/onboarding/ticketingConfigStepImportDialogs.test.tsx
+../node_modules/.bin/vitest run \
+  src/test/unit/itilPriorityPickersContract.test.ts \
+  ../shared/lib/tickets/boardFieldRules.priorityKind.test.ts \
+  ../packages/tickets/src/lib/boardDefaultPriority.test.ts \
+  src/test/unit/itilBoardFieldRulesGuard.test.ts \
+  src/test/unit/product/permissionCoverage.contract.test.ts \
+  src/test/unit/product/readAuthorizationCoverage.contract.test.ts
+```
+
+Results: onboarding 9/9; the six focused rule, guard and authorization suites 59/59. Also passed:
+`npm run guard:ticket-board-field-rules`, `npm run lint:migrations` (zero violations, 21 honoured
+annotations, none stale), `node scripts/ci/artifact-drift.mjs --no-generate`, `npm run test:i18n`
+(81/81, all locale checks clean), and `git diff --check`. Pseudo-locale regeneration produced no
+diff. No API/schema/shared-module changes require artifact regeneration or `build:shared`.
+
+Main synchronization is still blocked: `git fetch origin main` succeeded, but `git merge
+--no-edit origin/main` failed creating the worktree's `ORIG_HEAD.lock` with `Operation not
+permitted`. Remote main was `0bfe5f7a79` at both checks, with 21 commits not in this branch; none
+adds a migration after main's `20261124000000_create_client_portal_notices.cjs`. The three ITIL
+migrations still sort after it. The sandbox's shared Git metadata is read-only. The host must
+merge main and perform the resulting slot synchronization; no shared infrastructure was touched.
+
+No browser walkthrough, full test suite, database suite or production-build rerun was performed:
+the current instructions assign those to the pipeline. No external resource, stash, background
+agent or scheduled work was created. The external PR body was not edited under repository-only
+scope; its Testing section can use the exact results above without claiming a fresh browser pass.
+
+The requested commit was attempted as `fix: group onboarding standard categories`; `git add`
+failed creating `index.lock` with `Operation not permitted`, so the commit command could not run.
+The six-file implementation/test/plan diff is left for Mission Control's host commit. No push
+was attempted.

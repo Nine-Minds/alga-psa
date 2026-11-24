@@ -333,6 +333,12 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   Co-managed and webhook priority lookups also share the server family predicate, including legacy
   null flags in the custom family. Their existing database tests now cover that case.
 
+- **Onboarding Current Categories (F142, T252).** The cross-board table also follows D10:
+  standard parents and children appear once through the shared category grouping helper, and its
+  total counts those displayed categories. Same-named custom rows remain separate. Only the display
+  is grouped; the wizard retains every board-owned row for its board-specific write paths. The
+  render tests cover full and partial standard sets, legacy flags and preservation of source rows.
+
 - **Guard audit follow-up.** The read scanner parses TypeScript calls and raw SQL instead of
   guessing the callee from adjacent characters. Generic helpers, structural type arguments,
   arbitrary helper names, object aliases and Temporal workers are included. Every newly found

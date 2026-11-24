@@ -42,6 +42,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { dedupeStandardCategoriesForFilter } from '@shared/lib/tickets/standardCategoryFilterOptions';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -210,6 +211,18 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   // ITIL configuration
   const [showItilInfoModal, setShowItilInfoModal] = useState(false);
   const [importBoardItilSettings, setImportBoardItilSettings] = useState<Record<string, boolean>>({});
+
+  // This table spans boards (D10). Keep the wizard's board-owned rows intact for writes.
+  const currentCategories = useMemo(() => {
+    const uniqueCategories: ITicketCategory[] = [];
+    const seen = new Set<string>();
+    for (const category of data.categories) {
+      if (typeof category !== 'object' || !category?.category_id || seen.has(category.category_id)) continue;
+      seen.add(category.category_id);
+      uniqueCategories.push(category);
+    }
+    return dedupeStandardCategoriesForFilter(uniqueCategories);
+  }, [data.categories]);
 
   const effectiveStatusBoardId = useMemo(() => {
     const preferredBoardId =
@@ -2474,12 +2487,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
             )}
 
             {/* Existing Categories */}
-            {data.categories.length > 0 && (
+            {currentCategories.length > 0 && (
               <div>
                 <Label className="mb-2 block">
                   {t('ticketingConfigStep.categories.current.title', {
                     defaultValue: 'Current Categories ({{count}} total)',
-                    count: data.categories.filter(c => typeof c === 'object' && c.category_id).length
+                    count: currentCategories.length
                   })}
                 </Label>
                 <div className="border rounded-lg overflow-hidden">
@@ -2516,23 +2529,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           console.warn('Found categories without IDs:', invalidCategories);
                         }
                         
-                        // First, filter out any string entries and deduplicate categories
-                        const uniqueCategories: ITicketCategory[] = data.categories
-                          .filter(cat => typeof cat === 'object' && cat !== null && cat.category_id)
-                          .reduce((acc: ITicketCategory[], category) => {
-                            // Check for duplicates by category_id
-                            const existingIndex = acc.findIndex((c: ITicketCategory) => 
-                              c.category_id === category.category_id
-                            );
-                            
-                            if (existingIndex === -1) {
-                              acc.push(category);
-                            }
-                            return acc;
-                          }, [] as ITicketCategory[]);
-                        
                         // Sort categories hierarchically: parents first, then their children
-                        const sortedCategories = [...uniqueCategories].sort((a, b) => {
+                        const sortedCategories = [...currentCategories].sort((a, b) => {
                           // Parent categories first
                           if (!a.parent_category && b.parent_category) return -1;
                           if (a.parent_category && !b.parent_category) return 1;

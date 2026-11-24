@@ -1269,7 +1269,7 @@
     "id": "F142",
     "commitGroup": "category-filters",
     "implemented": true,
-    "description": "Project ticket selectors, checklist rule options and global search show each standard category once; project filtering and stored checklist predicates resolve other boards copies; search reconciles old index keys and representative deletion"
+    "description": "Project ticket selectors, checklist rule options, global search and the onboarding Current Categories table show each standard category once; project filtering and stored checklist predicates resolve other boards copies; search reconciles old index keys and representative deletion; onboarding preserves custom rows and board-owned source data"
   },
   {
     "id": "F143",

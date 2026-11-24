@@ -2264,5 +2264,14 @@
     ],
     "implemented": true,
     "description": "Custom-family queries include null legacy flags without widening tenant or item scope; co-managed and inbound webhook pickers offer null-flag custom priorities"
+  },
+  {
+    "id": "T252",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Render onboarding Current Categories with two ITIL boards: standard parents and children appear once with the displayed count, same-named custom rows remain separate regardless of legacy flags, children follow their parent representative across boards, and the wizard source rows stay unchanged"
   }
 ]
