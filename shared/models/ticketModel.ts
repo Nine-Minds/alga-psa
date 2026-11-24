@@ -2074,46 +2074,6 @@ export class TicketModel {
   }
 
   /**
-   * Find or create a board by name
-   */
-  static async findOrCreateBoard(
-    boardName: string,
-    tenant: string,
-    trx: Knex.Transaction,
-    description?: string
-  ): Promise<string> {
-    // Try to find existing board
-    const db = tenantDb(trx, tenant);
-
-    const existingBoard = await db.table('boards')
-      .where({
-        board_name: boardName
-      })
-      .first();
-
-    if (existingBoard) {
-      return existingBoard.board_id;
-    }
-
-    // Create new board
-    const boardId = uuidv4();
-    const now = new Date();
-
-    await db.table('boards').insert({
-      board_id: boardId,
-      tenant,
-      board_name: boardName,
-      description: description || '',
-      is_default: false,
-      is_active: true,
-      created_at: now,
-      updated_at: now
-    });
-
-    return boardId;
-  }
-
-  /**
    * Find status by name and type
    */
   static async findStatusByName(

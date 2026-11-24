@@ -19,6 +19,8 @@ function source(relativePath: string): string {
 const ACTIONS = 'packages/tickets/src/actions/board-actions/boardActions.ts';
 const SERVICE = 'server/src/lib/api/services/BoardService.ts';
 const CORE = 'packages/tickets/src/services/boardLifecycle.ts';
+/** The create itself, below every package that needs it (F111). */
+const SHARED_CORE = 'shared/lib/tickets/boardCreateCore.ts';
 
 describe('ITIL board lifecycle wiring', () => {
   it('T184: the board actions keep the guard and hand the work to the core functions', () => {
@@ -52,11 +54,10 @@ describe('ITIL board lifecycle wiring', () => {
   });
 
   it('T187, T188: the create settles its default priority through R7, after the ITIL setup', () => {
-    const core = source(CORE);
-    const create = core.slice(core.indexOf('export async function createBoardCore('));
-    const body = create.slice(0, create.indexOf('\nexport '));
+    const core = source(SHARED_CORE);
+    const body = core.slice(core.indexOf('export async function createBoardRecord'));
     expect(body).toContain('defaultPriorityForBoardRow(trx, tenant, {');
-    expect(body.indexOf('ItilStandardsService.handleItilConfiguration')).toBeLessThan(
+    expect(body.indexOf('hooks.setupItilBoard(')).toBeLessThan(
       body.indexOf('defaultPriorityForBoardRow(trx, tenant, {')
     );
     // The statuses are seeded after both, so a board is never half-built.
@@ -65,26 +66,36 @@ describe('ITIL board lifecycle wiring', () => {
     );
     // No local copy of the priority rule is left.
     expect(body).not.toContain('CASE WHEN itil_priority_level = 3');
+    // The ITIL setup is the tickets package's to supply, and the create refuses to build an ITIL
+    // board without it, so no runtime can make one that has no standard categories.
+    expect(body).toContain("if (categoryKind === 'itil' && !hooks.setupItilBoard) {");
+    expect(source(CORE)).toContain('ItilStandardsService.handleItilConfiguration(');
   });
 
   it('T189, T190, T191: R1 and the default-priority family are checked in the core, for both callers', () => {
-    const core = source(CORE);
-    expect(core).toContain('export const MIXED_BOARD_KINDS_MESSAGE');
-    expect(core).toContain('async function assertDefaultPriorityFitsKind(');
-    const create = core.slice(core.indexOf('export async function createBoardCore('), core.indexOf('export async function updateBoardCore('));
+    const shared = source(SHARED_CORE);
+    expect(shared).toContain('export const MIXED_BOARD_KINDS_MESSAGE');
+    expect(shared).toContain('export async function assertDefaultPriorityFitsKind(');
+    const create = shared.slice(shared.indexOf('export async function createBoardRecord'));
     expect(create).toContain('if (categoryKind !== priorityKind) {');
-    expect(create).toContain('assertDefaultPriorityFitsKind(trx, tenant, boardData.default_priority_id, priorityKind)');
+    expect(create).toContain('assertDefaultPriorityFitsKind(trx, tenant, board.default_priority_id, priorityKind)');
+    // The tickets package re-exports them rather than keeping a second copy.
+    const core = source(CORE);
+    expect(core).toContain('export { BoardLifecycleError, isBoardLifecycleError, MIXED_BOARD_KINDS_MESSAGE }');
+    expect(core).not.toContain('export class BoardLifecycleError');
     const update = core.slice(core.indexOf('export async function updateBoardCore('));
     expect(update).toContain('if (touchesKind && nextCategoryKind !== nextPriorityKind) {');
     expect(update).toContain('assertDefaultPriorityFitsKind(trx, tenant, boardData.default_priority_id, nextPriorityKind)');
   });
 
   it('T192, T193: the create stores the default team and returns the row after setup', () => {
-    const core = source(CORE);
-    expect(core).toContain('default_assigned_team_id: boardData.default_assigned_team_id || null');
-    const create = core.slice(core.indexOf('export async function createBoardCore('));
-    expect(create.slice(0, create.indexOf('\nexport '))).toContain('const createdBoard = ((await tenantScopedTable<IBoard>(\'boards\')');
+    const shared = source(SHARED_CORE);
+    expect(shared).toContain('default_assigned_team_id: board.default_assigned_team_id || null');
+    const create = shared.slice(shared.indexOf('export async function createBoardRecord'));
+    expect(create).toContain("const createdBoard = ((await tenantScopedTable('boards').where({ board_id: newBoardId }).first()) ??");
     expect(create).toContain('changes: { after: createdBoard }');
+    // The settings screen's wrapper passes the team straight through.
+    expect(source(CORE)).toContain('default_assigned_team_id: boardData.default_assigned_team_id');
   });
 
   it('T194: no caller creates a board of its own — structure only', () => {
@@ -106,5 +117,25 @@ describe('ITIL board lifecycle wiring', () => {
     expect(source('server/src/lib/initializeApp.ts')).toContain(
       "await import('@alga-psa/tickets/services/registerBoardLifecycle')"
     );
+
+    // The Temporal worker cannot import either package, so it calls the create in `shared`. What
+    // the provisioned board comes out as is driven in
+    // `ee/temporal-workflows/src/__tests__/integration/coManagedProvisioning.integration.test.ts`.
+    const provisioning = source('ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts');
+    expect(provisioning).toContain("from '@alga-psa/shared/lib/tickets/boardCreateCore.js'");
+    expect(provisioning).toContain('await createBoardRecord(trx, tenant, { userId: null }, {');
+    expect(provisioning).not.toContain("table('boards').insert(");
+
+    // And the two dead creates are gone: nothing reaches them, so they cannot drift back in.
+    for (const file of [
+      'shared/models/ticketModel.ts',
+      'shared/services/emailService.ts',
+      'shared/workflow/actions/emailWorkflowActions.ts',
+      'packages/integrations/src/actions/email-actions/emailActions.ts',
+    ]) {
+      const text = source(file);
+      expect(text, `${file} must not create a board`).not.toContain('findOrCreateBoard');
+      expect(text, `${file} must not create a board`).not.toContain('createBoardFromEmail');
+    }
   });
 });

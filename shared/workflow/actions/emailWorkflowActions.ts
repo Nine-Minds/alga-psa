@@ -2022,37 +2022,3 @@ export async function getClientByIdForEmail(
     });
 }
 
-/**
- * Create board from email data
- */
-export async function createBoardFromEmail(
-  boardData: {
-    board_name: string;
-    description?: string;
-    is_default?: boolean;
-  },
-  tenant: string
-): Promise<{ board_id: string; board_name: string }> {
-  const { withAdminTransaction } = await import('@alga-psa/db');
-
-  return await withAdminTransaction(async (trx: Knex.Transaction) => {
-      const boardId = uuidv4();
-
-      await tenantDb(trx, tenant).table('boards')
-        .insert({
-          board_id: boardId,
-          tenant,
-          board_name: boardData.board_name,
-          description: boardData.description || '',
-          is_default: boardData.is_default || false,
-          is_inactive: false,
-          created_at: new Date(),
-          updated_at: new Date()
-        });
-
-      return {
-        board_id: boardId,
-        board_name: boardData.board_name
-      };
-    });
-}

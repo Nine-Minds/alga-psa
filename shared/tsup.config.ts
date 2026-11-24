@@ -42,6 +42,7 @@ export default defineConfig({
     'services/tickets/teamAssignmentCore': 'services/tickets/teamAssignmentCore.ts',
     'services/tickets/ticketSlaStageEvents': 'services/tickets/ticketSlaStageEvents.ts',
     'lib/itil/priorityMatrix': 'lib/itil/priorityMatrix.ts',
+    'lib/tickets/boardCreateCore': 'lib/tickets/boardCreateCore.ts',
     'lib/tickets/boardFieldRules': 'lib/tickets/boardFieldRules.ts',
     'lib/tickets/boardPriorityOptions': 'lib/tickets/boardPriorityOptions.ts',
     'lib/tickets/standardCategoryFilterOptions': 'lib/tickets/standardCategoryFilterOptions.ts',

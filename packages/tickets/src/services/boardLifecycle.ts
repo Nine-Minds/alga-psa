@@ -25,6 +25,13 @@ import {
   type BoardFieldKind,
 } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import {
+  assertDefaultPriorityFitsKind,
+  BoardLifecycleError,
+  createBoardRecord,
+  isBoardLifecycleError,
+  MIXED_BOARD_KINDS_MESSAGE,
+} from '@alga-psa/shared/lib/tickets/boardCreateCore';
+import {
   countBoardChecklistApplyRules,
   countCoManagedBoardScopes,
   countLiveCoManagedEscalationsForBoard,
@@ -51,107 +58,16 @@ export interface BoardLifecycleActor {
 }
 
 /**
- * A refusal a caller is expected to show its user (a mixed board, a default priority of the wrong
- * family). `boardActionErrorFrom` turns it into a returned `actionError`, and the REST layer into
- * a 400; anything else thrown here is a fault.
+ * The refusal, the mixed-kind message and the default-priority rule live with the create core in
+ * `shared`, so the Temporal worker applies the same ones. Re-exported here because the board
+ * actions, the REST board service and the suites import them from this module.
  */
-export class BoardLifecycleError extends Error {
-  readonly code = 'BOARD_LIFECYCLE_REFUSED';
-  constructor(message: string) {
-    super(message);
-    this.name = 'BoardLifecycleError';
-  }
-}
-
-export const MIXED_BOARD_KINDS_MESSAGE =
-  'A board uses the standard ITIL categories and priorities together, or its own of both: set category_type and priority_type to the same value.';
-
-export function isBoardLifecycleError(error: unknown): error is BoardLifecycleError {
-  return error instanceof Error && (error as { code?: unknown }).code === 'BOARD_LIFECYCLE_REFUSED';
-}
-
-/** R3: the board's default priority is a ticket priority of the family the board uses. */
-async function assertDefaultPriorityFitsKind(
-  trx: Knex | Knex.Transaction,
-  tenant: string,
-  priorityId: string,
-  kind: BoardFieldKind
-): Promise<void> {
-  const priority = await tenantDb(trx, tenant)
-    .table('priorities')
-    .where({ priority_id: priorityId })
-    .first('priority_name', 'item_type', 'is_from_itil_standard');
-  if (!priority) {
-    throw new BoardLifecycleError('The selected default priority no longer exists');
-  }
-  if ((priority.item_type ?? 'ticket') !== 'ticket') {
-    throw new BoardLifecycleError(`Priority \u2018${priority.priority_name}\u2019 is not a ticket priority`);
-  }
-  if (Boolean(priority.is_from_itil_standard) !== (kind === 'itil')) {
-    throw new BoardLifecycleError(
-      kind === 'itil'
-        ? `Priority \u2018${priority.priority_name}\u2019 is not an ITIL priority, so it cannot be the default of a board that uses ITIL priorities`
-        : `Priority \u2018${priority.priority_name}\u2019 is an ITIL priority, so it cannot be the default of a board that uses this tenant\u2019s own priorities`
-    );
-  }
-}
-
-function normalizeBoolean(value: unknown): boolean {
-  return value === true || value === 'true';
-}
+export { BoardLifecycleError, isBoardLifecycleError, MIXED_BOARD_KINDS_MESSAGE };
 
 function stripStatusIdsForNewBoard(
   statuses: BoardTicketStatusInput[]
 ): BoardTicketStatusInput[] {
   return statuses.map(({ status_id: _ignoredStatusId, ...status }) => status);
-}
-
-async function seedBoardTicketStatusesFromStandards(
-  trx: Knex.Transaction,
-  tenant: string,
-  boardId: string,
-  userId: string
-): Promise<number> {
-  const tenantScopedTable = <Row extends object = Record<string, any>>(table: string) =>
-    tenantDb(trx, tenant).table<Row>(table);
-
-  const existingStatus = await tenantScopedTable('statuses')
-    .where({ board_id: boardId, status_type: 'ticket' })
-    .first('status_id');
-
-  if (existingStatus) {
-    return 0;
-  }
-
-  const standardStatuses = await tenantDb(trx, tenant).table('standard_statuses')
-    .where({ item_type: 'ticket' })
-    .orderBy('display_order', 'asc')
-    .orderBy('name', 'asc');
-
-  if (standardStatuses.length === 0) {
-    return 0;
-  }
-
-  const statusColumns = await tenantDb(trx, tenant).table('statuses').columnInfo();
-  const hasStatusColumn = (columnName: string) => Object.prototype.hasOwnProperty.call(statusColumns, columnName);
-  const now = new Date().toISOString();
-
-  await tenantScopedTable('statuses').insert(standardStatuses.map((status: any) => ({
-    tenant,
-    board_id: boardId,
-    name: status.name,
-    status_type: 'ticket',
-    order_number: status.display_order,
-    is_closed: normalizeBoolean(status.is_closed),
-    is_default: normalizeBoolean(status.is_default),
-    created_by: userId,
-    ...(hasStatusColumn('item_type') ? { item_type: 'ticket' } : {}),
-    ...(hasStatusColumn('standard_status_id') ? { standard_status_id: status.standard_status_id } : {}),
-    ...(hasStatusColumn('created_at') ? { created_at: now } : {}),
-    ...(hasStatusColumn('updated_at') ? { updated_at: now } : {})
-  })));
-
-  return standardStatuses.length;
 }
 
 export async function copyBoardTicketStatuses(
@@ -316,9 +232,11 @@ function describeBoardRemovals(counts: Record<string, number>): string {
 
 
 /**
- * F105: insert the board, run the ITIL setup, settle the default priority, then seed statuses —
- * in that order, because the first ITIL board of a tenant has no ITIL priorities to default to
- * until its setup has run.
+ * F105: the board every caller gets. The shape is `createBoardRecord` in
+ * `@alga-psa/shared/lib/tickets/boardCreateCore` — one create for the settings screen, the REST
+ * board service, the reference-data import and the Temporal worker's co-managed provisioning.
+ * This wrapper adds what lives in this package: the ITIL standards setup, an explicit status list
+ * or a copy of another board's, and the stopwatch default.
  */
 export async function createBoardCore(
   trx: Knex.Transaction,
@@ -326,153 +244,69 @@ export async function createBoardCore(
   actor: BoardLifecycleActor,
   boardData: ParsedCreateBoardInput
 ): Promise<IBoard> {
-  const tenantScopedTable = <Row extends object = Record<string, any>>(table: string) =>
-    tenantDb(trx, tenant).table<Row>(table);
-
-  // R1/F107: a board's categories and priorities are of the same kind. The settings screen offers
-  // one switch for both; a caller that sends them apart is refused rather than producing a mixed
-  // board for which no picker can offer a consistent list.
-  const categoryKind = boardFieldKind(boardData.category_type);
-  const priorityKind = boardFieldKind(boardData.priority_type);
-  if (categoryKind !== priorityKind) {
-    throw new BoardLifecycleError(MIXED_BOARD_KINDS_MESSAGE);
-  }
-
-  // F106: a supplied default priority has to be one this board can offer (R3).
-  if (boardData.default_priority_id) {
-    await assertDefaultPriorityFitsKind(trx, tenant, boardData.default_priority_id, priorityKind);
-  }
-
-  // If no display_order provided, get the next available order
-  let displayOrder = boardData.display_order;
-  if (displayOrder === undefined || displayOrder === 0) {
-    const maxOrder = await tenantScopedTable('boards')
-      .max('display_order as max')
-      .first();
-    displayOrder = (maxOrder?.max || 0) + 1;
-  }
-
-  // Check if we should set as default
-  let isDefault = boardData.is_default || false;
-  if (isDefault) {
-    // Check if there's already a default board
-    const existingDefault = await tenantScopedTable('boards')
-      .where({ is_default: true })
-      .first();
-
-    if (existingDefault) {
-      // Unset the existing default
-      await tenantScopedTable('boards')
-        .where({ is_default: true })
-        .update({ is_default: false });
-    }
-  }
-
-  const [newBoard] = (await tenantScopedTable('boards')
-    .insert({
-      board_name: boardData.board_name,
-      description: boardData.description || null,
-      display_order: displayOrder,
-      is_inactive: boardData.is_inactive || false,
-      is_default: isDefault,
-      category_type: boardData.category_type || 'custom',
-      priority_type: boardData.priority_type || 'custom',
-      default_assigned_to: boardData.default_assigned_to || null,
-      // F109: the settings screen sends a default team, and the insert used to drop it.
-      default_assigned_team_id: boardData.default_assigned_team_id || null,
-      // The default priority is settled after ITIL setup, below: on a tenant's first ITIL board
-      // the ITIL priorities do not exist yet when this row is written.
-      default_priority_id: boardData.default_priority_id || null,
-      manager_user_id: boardData.manager_user_id || null,
-      sla_policy_id: boardData.sla_policy_id || null,
-      inbound_reply_reopen_enabled: boardData.inbound_reply_reopen_enabled ?? false,
-      inbound_reply_reopen_cutoff_hours: boardData.inbound_reply_reopen_cutoff_hours ?? 168,
-      inbound_reply_reopen_status_id: boardData.inbound_reply_reopen_status_id || null,
-      inbound_reply_ai_ack_suppression_enabled: boardData.inbound_reply_ai_ack_suppression_enabled ?? false,
-      enable_live_ticket_timer: resolveBoardStopwatchEnabled(boardData.enable_live_ticket_timer),
-      client_portal_visible: boardData.client_portal_visible ?? true,
-      // A new board is pinned by default: it was just created deliberately,
-      // so it earns a tab until an admin decides otherwise. list_view_settings
-      // starts NULL — a new board inherits the tenant view rather than
-      // freezing a copy of it at creation time.
-      is_pinned: boardData.is_pinned ?? true,
-      tenant
-    })
-    .returning('*')) as IBoard[];
-  const newBoardId = newBoard.board_id;
-  if (!newBoardId) {
-    throw new Error('Board insert completed without returning a board ID.');
-  }
-
-  // If ITIL types are configured, copy the standards to tenant tables
-  await ItilStandardsService.handleItilConfiguration(
+  const createdBoard = await createBoardRecord<IBoard>(
     trx,
     tenant,
-    actor.userId,
-    newBoardId,
-    boardData.category_type || 'custom',
-    boardData.priority_type || 'custom'
-  );
-
-  // R7/F105, after ITIL setup so a brand-new ITIL board can take an ITIL default: the board's own
-  // default when it fits, otherwise the level-3 ITIL priority or the tenant's lowest-order own
-  // priority. A supplied one was checked against the board's family above.
-  const defaultPriorityId = await defaultPriorityForBoardRow(trx, tenant, {
-    board_id: newBoardId as string,
-    board_name: newBoard.board_name ?? '',
-    priority_type: newBoard.priority_type,
-    default_priority_id: newBoard.default_priority_id ?? null,
-  });
-  if ((defaultPriorityId ?? null) !== (newBoard.default_priority_id ?? null)) {
-    await tenantScopedTable('boards')
-      .where({ board_id: newBoardId })
-      .update({ default_priority_id: defaultPriorityId });
-  }
-
-  if (boardData.ticket_statuses && boardData.ticket_statuses.length > 0) {
-    await saveBoardTicketStatusesForBoard(
-      trx,
-      tenant,
-      newBoardId,
-      actor.userId,
-      stripStatusIdsForNewBoard(boardData.ticket_statuses)
-    );
-  } else if (boardData.copy_ticket_statuses_from_board_id) {
-    await copyBoardTicketStatuses(
-      trx,
-      tenant,
-      boardData.copy_ticket_statuses_from_board_id,
-      newBoardId,
-      actor.userId
-    );
-  } else {
-    await seedBoardTicketStatusesFromStandards(
-      trx,
-      tenant,
-      newBoardId,
-      actor.userId
-    );
-  }
-
-  // F110: the row as it is after setup — with its default priority, and with the SLA policy the
-  // ITIL setup assigned — not the row as it was inserted.
-  const createdBoard = ((await tenantScopedTable<IBoard>('boards')
-    .where({ board_id: newBoardId })
-    .first()) ?? newBoard) as IBoard;
-
-  await publishEvent({
-    eventType: 'BOARD_CREATED',
-    payload: {
-      tenantId: tenant,
-      boardId: newBoardId,
-      userId: actor.userId,
-      changes: { after: createdBoard },
-      timestamp: new Date().toISOString(),
+    { userId: actor.userId },
+    {
+      board_name: boardData.board_name,
+      description: boardData.description,
+      display_order: boardData.display_order,
+      is_inactive: boardData.is_inactive,
+      is_default: boardData.is_default,
+      category_type: boardData.category_type,
+      priority_type: boardData.priority_type,
+      default_assigned_to: boardData.default_assigned_to,
+      default_assigned_team_id: boardData.default_assigned_team_id,
+      default_priority_id: boardData.default_priority_id,
+      manager_user_id: boardData.manager_user_id,
+      sla_policy_id: boardData.sla_policy_id,
+      inbound_reply_reopen_enabled: boardData.inbound_reply_reopen_enabled,
+      inbound_reply_reopen_cutoff_hours: boardData.inbound_reply_reopen_cutoff_hours,
+      inbound_reply_reopen_status_id: boardData.inbound_reply_reopen_status_id,
+      inbound_reply_ai_ack_suppression_enabled: boardData.inbound_reply_ai_ack_suppression_enabled,
+      enable_live_ticket_timer: resolveBoardStopwatchEnabled(boardData.enable_live_ticket_timer),
+      client_portal_visible: boardData.client_portal_visible ?? undefined,
+      is_pinned: boardData.is_pinned,
     },
-  });
+    {
+      setupItilBoard: (itilTrx, itilTenant, userId, boardId, categoryType, priorityType) =>
+        ItilStandardsService.handleItilConfiguration(
+          itilTrx,
+          itilTenant,
+          userId ?? '',
+          boardId,
+          categoryType as 'custom' | 'itil',
+          priorityType as 'custom' | 'itil'
+        ),
+      seedStatuses:
+        boardData.ticket_statuses && boardData.ticket_statuses.length > 0
+          ? async (statusTrx, statusTenant, boardId, userId) => {
+              await saveBoardTicketStatusesForBoard(
+                statusTrx,
+                statusTenant,
+                boardId,
+                userId ?? '',
+                stripStatusIdsForNewBoard(boardData.ticket_statuses!)
+              );
+            }
+          : boardData.copy_ticket_statuses_from_board_id
+            ? async (statusTrx, statusTenant, boardId, userId) => {
+                await copyBoardTicketStatuses(
+                  statusTrx,
+                  statusTenant,
+                  boardData.copy_ticket_statuses_from_board_id!,
+                  boardId,
+                  userId ?? ''
+                );
+              }
+            : undefined,
+    }
+  );
 
   return normalizeBoardStopwatchSetting(createdBoard);
 }
+
 
 /** The board update every caller shares: R1 and R3 first, then the write, the ITIL setup and the statuses. */
 export async function updateBoardCore(

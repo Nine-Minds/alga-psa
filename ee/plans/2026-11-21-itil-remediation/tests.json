@@ -2191,5 +2191,14 @@
     ],
     "implemented": true,
     "description": "After a successful switch the editor holds the board as it now is: the new kind and default priority show, and no section is marked unsaved"
+  },
+  {
+    "id": "T244",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F111"
+    ],
+    "implemented": true,
+    "description": "A co-managed workspace's provisioned board goes through the one create: standard statuses with a default, a default priority of the board's family, and the same columns as a board made the way settings makes one"
   }
 ]

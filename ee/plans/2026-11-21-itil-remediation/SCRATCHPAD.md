@@ -1284,6 +1284,35 @@ The five picker items and the client profile tab are now driven with a board han
   board. Replaced by the rule for the selected board; the per-row rule stays in the utils, where
   the API and data-migration paths use it and where it is tested. Recorded in the PRD's deviations.
 
+### One board create, the rest of it (PR gate, second pass, item 4)
+
+The reviewer found three creates the first pass had left:
+
+- **The Temporal worker's co-managed provisioning** (`ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts`)
+  inserted a "Service Desk" board itself, seeded its statuses and never set a default priority.
+  It cannot import `@alga-psa/tickets`: that package's build is `nx:noop`, its exports point at a
+  `dist` nothing produces, and the worker compiles the workspace sources it imports with `tsc`
+  (which is why it has a script to copy the one `.cjs` file `@alga-psa/co-managed` ships). So the
+  create core moved below both packages instead, to `shared/lib/tickets/boardCreateCore.ts`
+  (`createBoardRecord`), which the worker already compiles. The ITIL standards setup and the
+  "caller brought its own statuses" paths are injected by the tickets wrapper; an ITIL kind with
+  no ITIL hook is refused, so a runtime that lacks the hook cannot make a half-built ITIL board.
+  The worker's priorities insert moved *before* the board, because R7 reads them.
+  `shared/lib/boardTicketDefaults.ts` already held the standards status seeding the tickets
+  package had a second copy of; the copy is gone.
+- **`TicketModel.findOrCreateBoard`** — no callers anywhere (grep over every file type, not only
+  TS, and no registry names it).
+- **The `createBoardFromEmail` chain** — the server action in
+  `packages/integrations/.../emailActions.ts`, the `EmailService` method, the
+  `shared/workflow/actions/emailWorkflowActions.ts` function and the two types. No callers, no
+  workflow registration by name (`create_board_from_email` appears nowhere). Deleted, with its
+  entry in `permissionCoveragePinned.ts`. The file `shared/services/emailService.ts` itself stays,
+  as the plan's boundaries require; only the dead method went.
+
+Pins that had to follow the code: `itilBoardLifecycleContract` (now reads the shared core, and
+pins the worker's call and the absence of the deleted creates) and
+`searchEventPublishing.contract` (BOARD_CREATED is published by the shared core).
+
 ### Groups
 
 All 16 commit groups are implemented; `features.json` and `tests.json` hold no

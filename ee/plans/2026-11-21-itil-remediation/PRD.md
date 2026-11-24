@@ -145,17 +145,33 @@ All new strings go through `t()` in every locale; every new interactive element 
 - Shared module `shared/lib/tickets/boardFieldRules.ts`: plain functions taking a knex connection or transaction and a tenant, so server actions, REST services, co-managed and `shared/workflow` can all call it. The Impact × Urgency matrix moves to `shared/lib/itil/priorityMatrix.ts`.
 - REST: `GET /api/v1/tickets/priorities` accepts `board_id` and returns `itil_priority_level`. Board create, update and delete behave like the web. Board `PUT` with a changed kind runs the type switch. Category create, update and delete enforce R2. The priority API stays read-only. OpenAPI is regenerated.
 
-### Board lifecycle, one deviation
+### Board lifecycle: one create
 
-`createBoardCore`, `updateBoardCore` and `deleteBoardCore` live in
-`packages/tickets/src/services/boardLifecycle.ts`; the board server actions and the REST
-`BoardService` both call them, and so does the onboarding wizard.
+The create itself is `createBoardRecord` in `shared/lib/tickets/boardCreateCore.ts` — below every
+package that needs it. It owns the kind check (R1), the default-priority family check (R3), the
+row, the default priority (R7), the standard statuses and `BOARD_CREATED`. Two things are injected,
+because they live above it: the ITIL standards setup, and a status list the caller brings (an
+explicit list, or a copy of another board's). A caller that asks for an ITIL board without the ITIL
+setup hook is refused, so no runtime can produce an ITIL board with no standard categories.
 
-The reference-data board import does not: `packages/tickets` depends on `packages/reference-data`,
-so importing the create back would be a cycle (the same reason its board *delete* refuses boards
-outright). It applies R7 through the shared rules module both sides use, so an imported board gets
-a default priority; its statuses were already seeded there, and a `standard_boards` row carries no
-ITIL kind, so there is no ITIL setup to run for it.
+`updateBoardCore` and `deleteBoardCore` stay in
+`packages/tickets/src/services/boardLifecycle.ts`, beside the thin `createBoardCore` that wraps the
+shared create with the ITIL setup and the status helpers. Who calls what:
+
+- the board server actions, the REST `BoardService` and the onboarding wizard call
+  `createBoardCore`;
+- the reference-data board import calls the creator the tickets package registers at startup
+  (`packages/reference-data/src/lib/boardCreator.ts`), because `packages/tickets` depends on
+  `packages/reference-data` and a direct import would be a cycle;
+- the Temporal worker's co-managed provisioning calls `createBoardRecord` directly: it can import
+  neither package (`@alga-psa/tickets` has no build, and the worker compiles the sources it
+  imports), and `shared` it already compiles in. A provisioned "Service Desk" therefore has the
+  statuses and the default priority a board made in settings has — the direct insert it replaced
+  had no default priority at all.
+
+Nothing else creates a board. `TicketModel.findOrCreateBoard` and the `createBoardFromEmail` chain
+(the server action, the `EmailService` method and the workflow action) had no callers — by name or
+by import — and are deleted.
 
 ### Category migration
 
@@ -257,12 +273,18 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   recorded in the SCRATCHPAD.
 
 - **F111 ("reference-data board import and the onboarding board insert go through the shared
-  create").** The import could not import `@alga-psa/tickets` (the dependency runs the other way)
-  and so had a second insert of its own, with a note saying why. It now calls a creator the
-  tickets package registers at startup through `packages/reference-data/src/lib/boardCreator.ts`,
-  the way the SLA hooks are registered. There is one board create again. Two bugs went with the
-  second path: the standard board's kind was never mapped (an imported ITIL board came out
-  custom), and `BOARD_CREATED` was published twice.
+  create"), and beyond it.** The import could not import `@alga-psa/tickets` (the dependency runs
+  the other way) and so had a second insert of its own. It now calls a creator the tickets package
+  registers at startup through `packages/reference-data/src/lib/boardCreator.ts`, the way the SLA
+  hooks are registered. Two bugs went with that second path: the standard board's kind was never
+  mapped (an imported ITIL board came out custom), and `BOARD_CREATED` was published twice.
+
+  Three more creates were found afterwards, beyond F111 as written. The create core moved to
+  `shared/lib/tickets/boardCreateCore.ts` (see "Board lifecycle: one create") so the Temporal
+  worker, which can import neither package, could call it for a co-managed workspace's "Service
+  Desk" — that board had no default priority at all before (R7). `TicketModel.findOrCreateBoard`
+  and the `createBoardFromEmail` chain had no callers by import or by name and are deleted. There
+  is one board create.
 
 - **T227 ("closing a ticket through the server action cancels its SLA timer").** The hook hangs
   off the delete, not the close — there is no close path that cancels — so the test drives
