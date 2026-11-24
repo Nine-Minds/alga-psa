@@ -132,17 +132,42 @@ const monthPeriodOf = (asOf: string): { start: string; end: string } => {
  * shared code cannot import; the values are pinned by the
  * `discounts_scope_check` constraint.
  */
-type RecurringDiscountScope = 'invoice' | 'contract' | 'line' | 'service' | 'item';
+export type RecurringDiscountScope = 'invoice' | 'contract' | 'line' | 'service' | 'item';
 
 /**
  * Same rule as the engine's `resolveDiscountScope`: an unknown or missing scope
  * is a legacy unversioned discount, which keeps its invoice-wide base — the
  * contract-line link stays an eligibility trigger, never an implicit narrowing.
  */
-const resolveRecurringDiscountScope = (scope: string | null | undefined): RecurringDiscountScope =>
+export const resolveRecurringDiscountScope = (scope: string | null | undefined): RecurringDiscountScope =>
   scope === 'contract' || scope === 'line' || scope === 'service' || scope === 'item'
     ? scope
     : 'invoice';
+
+/**
+ * Whether a recurring discount of this scope reduces a contract's recurring
+ * fixed charges at all — the one copy of the rule, shared with the simulator's
+ * snapshot so a simulated period nets exactly what the invoice settles and
+ * this valuation reports. Exactly as `chargesInScope` narrows the base on the
+ * invoice:
+ *  - 'service' reduces charges carrying that service, and a recurring fixed
+ *    charge is persisted serviceless (one `service_id: null` parent per
+ *    assignment + line), so it never touches a fixed charge, whichever
+ *    attachment carries it.
+ *  - 'item' targets one invoice item — a one-off base by construction.
+ *  - 'line' is based on the line the definition is attached to; an
+ *    assignment-attached row supplies none, and the evaluator then finds
+ *    nothing in scope, so it reduces nothing.
+ * 'invoice' and 'contract' both contain the contract's fixed charges.
+ */
+export const recurringDiscountReducesFixedCharges = (
+  scope: RecurringDiscountScope,
+  contractLineId: string | null,
+): boolean => {
+  if (scope === 'service' || scope === 'item') return false;
+  if (scope === 'line' && contractLineId === null) return false;
+  return true;
+};
 
 /**
  * One recurring contract discount as the valuation reads it: a `discounts` row
@@ -707,18 +732,10 @@ async function computeContractValuations(
       let monthlyReduction = 0;
       for (const row of rows) {
         // The configured scope decides the base, exactly as `chargesInScope`
-        // narrows it on the invoice. Only the scopes whose base contains the
-        // contract's recurring fixed charges can reduce this value:
-        //  - 'service' reduces charges carrying that service, and a recurring
-        //    fixed charge is persisted serviceless (one `service_id: null`
-        //    parent per assignment + line), so it never touches the fixed
-        //    value, whichever attachment carries it.
-        //  - 'item' targets one invoice item — a one-off base by construction.
-        if (row.scope === 'service' || row.scope === 'item') continue;
-        // 'line' is based on the line the definition is attached to; an
-        // assignment-attached row supplies none, and the evaluator then finds
-        // nothing in scope, so it reduces nothing.
-        if (row.scope === 'line' && row.contractLineId === null) continue;
+        // narrows it on the invoice: only the scopes whose base contains the
+        // contract's recurring fixed charges reduce this value, by the one rule
+        // the simulator's snapshot reads too.
+        if (!recurringDiscountReducesFixedCharges(row.scope, row.contractLineId)) continue;
         // Eligibility is line-level for a line-attached row, as in
         // `loadApplicableDiscountRows`: the line must belong to this
         // assignment's contract.

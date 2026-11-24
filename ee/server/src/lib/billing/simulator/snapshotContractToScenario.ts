@@ -37,6 +37,10 @@ import {
 } from "@alga-psa/billing/services/clientContractServiceConfigurationService";
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
 import { storedDiscountValueToPolicyValue } from "@alga-psa/billing/lib/billing/compute/contractInvoiceAdjustments";
+import {
+  recurringDiscountReducesFixedCharges,
+  resolveRecurringDiscountScope,
+} from "@alga-psa/shared/billingClients/contractMonthlyValue";
 import { assumptionKey } from "./syntheticActivity";
 
 const DEFAULT_HORIZON_PERIOD_COUNT = 6;
@@ -1207,6 +1211,7 @@ const DISCOUNT_DEFINITION_COLUMNS: string[] = [
   "d.value",
   "d.start_date",
   "d.end_date",
+  "d.scope",
 ];
 
 /** A `discounts` definition row, however it is attached to the contract. */
@@ -1217,6 +1222,8 @@ interface DiscountDefinitionRow {
   value: number | string;
   start_date: ISO8601String;
   end_date: ISO8601String | null;
+  /** Null for a legacy unversioned row, which keeps its invoice-wide base. */
+  scope: string | null;
 }
 
 /**
@@ -1233,6 +1240,21 @@ interface DiscountDefinitionRow {
  * are kept, as the engine's own query keeps them. `discounts.value` means a
  * fraction for a percentage and decimal currency for a fixed amount, so it
  * crosses into the evaluator's units through the one shared adapter.
+ *
+ * `discounts.scope` decides the base — not the attachment — so it is read with
+ * the row and resolved by the same shared rule the monthly value nets with
+ * (`recurringDiscountReducesFixedCharges`), rather than a second copy of it.
+ * A simulated period prices every candidate invoice-wide
+ * (`computeDiscountsAndAdjustments` builds each policy with `scope: "invoice"`),
+ * so a scope whose base holds none of the contract's recurring charges must be
+ * dropped here or it would reduce the whole period: a service-scoped row finds
+ * no charge, because a recurring fixed charge is persisted serviceless, an
+ * item-scoped row targets a single invoice item, and a line-scoped row attached
+ * to no line has no line to reduce. Those are exactly the rows the invoice
+ * settles to nothing and the monthly value leaves gross. The one case this
+ * costs: a service-scoped discount that reduces a per-unit charge for that same
+ * service on the real invoice is not simulated either — narrowing a simulated
+ * policy to one service would mean changing the engine's compute step.
  */
 async function loadScenarioDiscounts(
   db: ReturnType<typeof tenantDb>,
@@ -1301,7 +1323,18 @@ async function loadScenarioDiscounts(
     contract_line_keys: contractLineKeys,
   });
 
+  /** The shared scope rule, read against the line the row is attached to. */
+  const reducesContractCharges = (
+    row: DiscountDefinitionRow,
+    contractLineId: string | null,
+  ): boolean =>
+    recurringDiscountReducesFixedCharges(
+      resolveRecurringDiscountScope(row.scope),
+      contractLineId,
+    );
+
   for (const row of rows) {
+    if (!reducesContractCharges(row, row.contract_line_id)) continue;
     const existing = grouped.get(row.discount_id);
     if (existing) {
       if (!existing.contract_line_keys.includes(row.contract_line_id)) {
@@ -1314,6 +1347,7 @@ async function loadScenarioDiscounts(
   for (const row of attachedRows) {
     // A definition attached both ways keeps its line scope: the narrower one.
     if (grouped.has(row.discount_id)) continue;
+    if (!reducesContractCharges(row, null)) continue;
     grouped.set(row.discount_id, toScenarioDiscount(row, []));
   }
   return Array.from(grouped.values());
