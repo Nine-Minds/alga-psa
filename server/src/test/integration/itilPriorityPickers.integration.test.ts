@@ -119,6 +119,8 @@ describe('ITIL priority pickers (integration)', () => {
 
   it('T180: the inbound webhook lookup offers ticket priorities, narrowed by the mapped board', async () => {
     await withFixture();
+    // NULL is the legacy custom family, just like false (R3).
+    await tt('priorities').where({ priority_id: fixture.ownPriorityIds[0] }).update({ is_from_itil_standard: null });
     const { listInboundWebhookLookup } = await import('../../lib/actions/inboundWebhookLookups');
 
     const onTwo = await listInboundWebhookLookup({

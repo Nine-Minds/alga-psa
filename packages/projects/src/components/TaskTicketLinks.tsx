@@ -9,6 +9,7 @@ import {
   setTicketLinkBillingAction
 } from '../actions/projectTaskActions';
 import { ITicketListFilters } from '@alga-psa/types';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { useDrawer } from "@alga-psa/ui";
 import { ITicketListItem, ITicket, ITicketCategory, IStatus } from '@alga-psa/types';
 import { IProjectTicketLinkWithDetails } from '@alga-psa/types';
@@ -126,6 +127,9 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   const [selectedPriority, setSelectedPriority] = useState('');
   const [selectedClient, setSelectedClient] = useState('');
   const [categories, setCategories] = useState<ITicketCategory[]>([]);
+  // R9: every id de-duplicated out of the list above, mapped to the representative that stands for
+  // the same standard category, so a ticket on another ITIL board still matches the filter.
+  const [categoryAliases, setCategoryAliases] = useState<Record<string, string>>({});
   const [boards, setBoards] = useState<IBoard[]>([]);
   const [statusOptions, setStatusOptions] = useState<SelectOption[]>([
     { value: 'all', label: linkT('allStatuses', 'All Statuses') }
@@ -246,8 +250,14 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       if (isReturnedActionError(fetchedCategories)) {
         handleError(getErrorMessage(fetchedCategories));
         setCategories([]);
+        setCategoryAliases({});
       } else {
-        setCategories(fetchedCategories || []);
+        // R9/D10: this filter spans boards, and every ITIL board owns its own copy of each
+        // standard category (D9), so "Hardware" is listed once and the aliases keep a ticket
+        // holding another board's copy matching it.
+        const deduped = standardCategoryFilterOptions(fetchedCategories || []);
+        setCategories(deduped.categories);
+        setCategoryAliases(deduped.aliases);
       }
       setBoards(fetchedBoards || []);
       const fetchedStatuses: IStatus[] = statuses || [];
@@ -338,8 +348,9 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
 
       const matchesSearch = searchTerms.every(term => searchableText.includes(term));
       
-      const matchesCategory = selectedCategories.length === 0 || 
-        (ticket.category_id && selectedCategories.includes(ticket.category_id));
+      const matchesCategory = selectedCategories.length === 0 ||
+        [ticket.category_id, ticket.subcategory_id].some(categoryId =>
+          !!categoryId && selectedCategories.includes(categoryAliases[categoryId] ?? categoryId));
       
       const matchesUser = !selectedUser || 
         ticket.assigned_to === selectedUser;

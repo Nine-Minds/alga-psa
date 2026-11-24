@@ -181,19 +181,30 @@ export async function listPrioritiesForKind(
     .select('*');
 
   if (kind === 'itil') {
-    const rows = (await query
-      .where({ is_from_itil_standard: true })
+    const rows = (await applyPriorityKindFilter(query, 'itil')
       .orderBy('itil_priority_level', 'asc')
       .orderBy('order_number', 'asc')) as BoardFieldPriority[];
     return rows;
   }
 
-  const rows = (await query
-    .where((builder) => {
-      builder.where({ is_from_itil_standard: false }).orWhereNull('is_from_itil_standard');
-    })
-    .orderBy('order_number', 'asc')) as BoardFieldPriority[];
+  const rows = (await applyPriorityKindFilter(query, 'custom').orderBy(
+    'order_number',
+    'asc'
+  )) as BoardFieldPriority[];
   return rows;
+}
+
+/**
+ * R3 as a `where` on a `priorities` query, so every picker that narrows by family narrows the same
+ * way. The custom family is `false OR NULL`: the column is nullable, and the check treats a null as
+ * custom (`Boolean(is_from_itil_standard)`), so a picker matching only `false` would hide a row the
+ * write would then accept — the picker and the rule have to agree on the same set.
+ */
+export function applyPriorityKindFilter<T extends Knex.QueryBuilder>(query: T, kind: BoardFieldKind): T {
+  if (kind === 'itil') return query.where({ is_from_itil_standard: true }) as T;
+  return query.where((builder) => {
+    builder.where({ is_from_itil_standard: false }).orWhereNull('is_from_itil_standard');
+  }) as T;
 }
 
 /**

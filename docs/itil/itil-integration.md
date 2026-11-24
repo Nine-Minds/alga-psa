@@ -162,7 +162,7 @@ their children. A write that names another board's copy of a standard category i
 
 ### The per-board migration
 
-`server/migrations/20261122120000_itil_categories_per_board.cjs` moves a tenant from "one flagged
+`server/migrations/20261124120000_itil_categories_per_board.cjs` moves a tenant from "one flagged
 set somewhere" to "a set per ITIL board". It is idempotent, runs per tenant and is Citus-safe, and
 it journals everything it does in `itil_category_remap` so `down()` can undo it:
 
@@ -246,7 +246,7 @@ is created and no breach notification is emitted.
 | `packages/tickets/src/services/itilStandardsService.ts` | Seeding priorities and a board's category set. |
 | `packages/tickets/src/lib/slaIntegrationHooks.ts` | The SLA hooks, held on `globalThis`. |
 | `packages/sla/src/services/itilSlaService.ts` | Policy creation, target top-up, board assignment. |
-| `server/migrations/20261122120000_itil_categories_per_board.cjs` | The per-board category migration and its reversal. |
+| `server/migrations/20261124120000_itil_categories_per_board.cjs` | The per-board category migration and its reversal. |
 | `scripts/guard-ticket-board-field-rules.mjs` | The build guard. |
 | `scripts/reports/priority-board-mismatch.sql` | The read-only mismatch report. |
 

@@ -110,7 +110,7 @@ describeDb('co-managed ticket edit respects the board priority family', { shuffl
         priority_name: priority.name,
         order_number: index + 1,
         item_type: 'ticket',
-        is_from_itil_standard: false,
+        is_from_itil_standard: index === 0 ? null : false,
       }))
     );
 

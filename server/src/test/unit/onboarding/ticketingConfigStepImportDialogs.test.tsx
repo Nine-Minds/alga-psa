@@ -28,6 +28,14 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, options, value, onValueChange, disabled }: any) => <select id={id} value={value}
+    disabled={disabled} onChange={event => onValueChange(event.target.value)}>
+    <option value="" />
+    {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+  </select>,
+}));
+
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: 'user-1' } }, status: 'authenticated' }),
 }));
@@ -168,6 +176,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
+  it('offers only custom boards as category import destinations', async () => {
+    const data = await mocks.getTenantTicketingData();
+    data.data.boards.push({ ...BOARD, board_id: 'itil-board', board_name: 'ITIL Desk', category_type: 'itil' });
+    mocks.getTenantTicketingData.mockResolvedValue(data);
+    await renderStep();
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('import-categories-button')!);
+    await userEvent.click(document.getElementById('import-category-target-select')!);
+    expect(screen.getByRole('option', { name: BOARD.board_name })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'ITIL Desk' })).not.toBeInTheDocument();
+  });
+
   it('shows loading, not the empty message, while the statuses fetch is pending', async () => {
     const pending = deferred<unknown[]>();
     mocks.getAvailableReferenceData.mockImplementation((type: string) =>

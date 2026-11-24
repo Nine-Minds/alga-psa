@@ -110,7 +110,7 @@ describe('ITIL cleanup', () => {
   });
 
   it('T232: the two board display columns are dropped, accepted and never written', () => {
-    const migration = source('server/migrations/20261123093000_drop_board_itil_display_columns.cjs');
+    const migration = source('server/migrations/20261124120200_drop_board_itil_display_columns.cjs');
     expect(migration).toContain("['display_itil_impact', 'display_itil_urgency']");
     expect(migration).toContain('table.dropColumn(column);');
 

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite, isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
-import { boardFieldKind, findBoardFieldProblems, loadBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { applyPriorityKindFilter, boardFieldKind, findBoardFieldProblems, loadBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { CoManagedSharedWorkError, isCoManagedUuid, snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
@@ -182,7 +182,7 @@ export async function searchCoManagedTicketEditOptions(db: Knex, inputActor: CoM
       // only what the write would accept. The board row is read on the same transaction.
       if (field === 'priority_id') {
         const board = await loadBoard(context.trx, resource.tenant, row.board_id);
-        query.where('is_from_itil_standard', boardFieldKind(board?.priority_type) === 'itil');
+        applyPriorityKindFilter(query, boardFieldKind(board?.priority_type));
       }
       if (afterId) query.where(field, '>', afterId);
       if (search) query.whereILike(name, `%${search.replace(/[\\%_]/g, '\\$&')}%`);

@@ -1435,3 +1435,163 @@ cd server && npm run test:unit
 cd server && npm run test:integration -- priorityBoardType itilBoardDeletionCleanup
 grep -rn "LEVERAGE:" shared/lib/sla packages/sla/src
 ```
+
+### Final consumer audit and sandbox handoff (2026-11-24)
+
+The session began with uncommitted changes in nine product files plus a search-indexer test.
+Those changes are now completed and covered; the already accepted groups were not reimplemented.
+F141–F143 and T246–T251 record the extra consumers under their existing commit groups.
+
+- R2: reference-data category import checks and locks its destination inside the transaction.
+  ITIL and missing/foreign boards are refused; custom imports keep no standard link. Onboarding
+  lists only custom targets. The action tests and wizard render test exercise both cases.
+- R3: `applyPriorityKindFilter` in `shared/lib/tickets/boardFieldRules.ts` is the one SQL family
+  predicate. The co-managed and webhook lookups had filtered custom priorities by `false` alone;
+  they now include legacy null flags as the shared write check does. The connectionless query
+  tests check the grouped predicate, tenant and item-type bindings; the existing database picker
+  fixtures now include null flags. Those database tests were not rerun in this sandbox.
+- R9: project ticket prefill/link selectors de-duplicate category options and match tickets through
+  the aliases for both parent and child selections. Checklist settings de-duplicate parents and children, including translation of a
+  saved predicate holding another board's copy; this changes its display identity, not its match.
+  Render tests drive these components. The checklist evaluator stays in the shared query schema,
+  where T117 already proves matching against tickets on both boards.
+- Search: a standard category has one document keyed by its standard id. Both live loads and the
+  crawl select the same representative. Existing reconciliation retires the old board-copy keys;
+  deleting the representative refreshes its link to a surviving copy or removes the document.
+  Custom categories keep their ids. Tests drive the indexer SQL, reconciliation and delete event.
+- Portable exports now retain `standard_category_id`; the catalog/schema contract checks it.
+- Guard: TypeScript syntax parsing replaces backward scanning of strings. It sees generic helpers,
+  structural types, arbitrary helpers, object aliases, backtick literals and raw SQL. Temporal
+  worker product code is scanned too. Non-query translation/section/collection calls are explicitly
+  excluded. SQL-pattern search found the shared query schema's two category references; both are
+  now in the inventory. Dynamic table roots in the reviewed models remain covered by their file's
+  allow-list reason. Direct-write payload scanning retains its documented limit (literal payloads;
+  F136 covers variables). Guard fixtures live in the worktree and remove themselves.
+
+Migration order: main added `20261124000000_create_client_portal_notices.cjs`, so the old three
+filenames no longer sorted after main. Renamed, with no body changes:
+
+| Old filename | Current filename |
+|---|---|
+| `20261122120000_itil_categories_per_board.cjs` | `20261124120000_itil_categories_per_board.cjs` |
+| `20261123090000_flag_itil_standard_sla_policy.cjs` | `20261124120100_flag_itil_standard_sla_policy.cjs` |
+| `20261123093000_drop_board_itil_display_columns.cjs` | `20261124120200_drop_board_itil_display_columns.cjs` |
+
+The migration test imports and current guide use the new names. Earlier run records above retain
+what was actually executed. The review clone's old migration-history names must be reconciled by
+the host before migrating/restarting it. No shared database or process was modified here.
+
+Verification this round (targeted, not a substitute for CI):
+
+- Reference-data import: 18 passed; project selectors: 14 passed across both files.
+- Category indexer: 5 passed; existing search indexers: 41 passed; reconciliation: 8 passed;
+  search subscriber: 23 passed; tenant-scope contract: 1 passed.
+- Checklist settings: 1 passed; onboarding import dialogs: 6 passed; family SQL predicate: 2 passed.
+- Portable schema contract: 5 passed; guard fixtures: 25 passed; permission and read-coverage
+  contracts: 9 passed. SLA contract: 9 passed; cleanup contract: 5 passed; documentation: 5 passed.
+- `npm run build:shared` passed with `NX_DAEMON=false` and worktree-local
+  `NX_WORKSPACE_DATA_DIRECTORY` / `NX_CACHE_DIRECTORY`. The default cache location was outside
+  this sandbox and refused its lock; no shared cache was changed.
+- `npm run typecheck --workspace=@alga-psa/search` passed. It caught and fixed the inherited
+  indexer's Knex projection types; the crawl now selects a named computed key for DISTINCT ON.
+- `npm run test:i18n`: 81 passed. `npm run generate:artifacts`: no generated diff.
+  `node scripts/ci/artifact-drift.mjs --no-generate`: clean.
+- `migration-lint.mjs --files` over the three renamed migrations: 0 violations,
+  21 annotations honoured, 0 stale. Explicit paths are needed until the host stages the renames.
+- No full suite, production-build repeat or browser walkthrough was run: the operator assigned
+  those checks to the pipeline, and the ledger records the earlier checks as accepted.
+
+Remaining host work, not a claimed pass: initial remote main matched the branch's merged parent
+`a0a3b89b3c`. The end-of-round remote check found `c8cc796b5d` (stopwatch logging; no new migration).
+The shared object store already had that commit, but `git merge --no-edit origin/main` failed:
+`cannot lock ref 'ORIG_HEAD' ... ORIG_HEAD.lock: Operation not permitted`. `git add` likewise failed
+on `index.lock: Operation not permitted`. Git metadata is read-only in this sandbox and approval
+is unavailable. No push was attempted. Mission Control must merge current main, commit this
+worktree's changes, reconcile the slot's migration filenames and run the pipeline/slot checks.
+No external container, database, worktree, stash or scheduled job was created.
+
+Current guard inventory (table-name references, including aliases; counts describe code, not data):
+
+| File | Reference lines | Reason |
+|---|---|---|
+| `packages/assets/src/actions/assetActions.ts` | 3498 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/client-portal/src/actions/client-portal-actions/client-project-details.ts` | 192 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/client-portal/src/actions/client-portal-actions/client-tickets.ts` | 294, 296, 413 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/clients/src/actions/clientPulseActions.ts` | 477 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/clients/src/actions/contact-actions/contactBentoActions.ts` | 97 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/co-managed/src/sharedTicketDetails.ts` | 44 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/co-managed/src/sharedWorkRead.ts` | 96 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/co-managed/src/slaPriorityMappings.ts` | 41, 42, 68, 71 | maps the other organisation’s priorities onto the MSP’s |
+| `packages/co-managed/src/ticketEditing.ts` | 136, 140, 224, 235 | co-managed edit: checks the pair through the shared rule, then labels it |
+| `packages/co-managed/src/ticketQueue.ts` | 187 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/co-managed/src/ticketSla.ts` | 267 | reads one named row to label it; the choice itself was made through the rules (the mapped MSP priority of a shared ticket) |
+| `packages/documents/src/actions/kbArticleActions.ts` | 664, 665 | knowledge-base category picker: de-duplicated through the shared R9 helper |
+| `packages/ee/src/services/documentAssistContextService.ts` | 34 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/integrations/src/actions/email-actions/ticketFieldOptionsActions.ts` | 145, 157, 283 | inbound-defaults options: narrowed by board through the shared rule |
+| `packages/integrations/src/actions/integrations/rmmAlertRuleActions.ts` | 340 | RMM alert-rule options: narrowed by board through the shared rule |
+| `packages/inventory/src/lib/ghostUsage.ts` | 152, 226, 361 | ghost-usage review filter: de-duplicated through the shared R9 helper |
+| `packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts` | 975, 988, 997, 1005, 1101, 1110, 1434, 1443 | onboarding wizard: seeds the tenant’s own priorities and categories |
+| `packages/projects/src/actions/phaseTaskImportActions.ts` | 471 | project-task priorities (item_type project_task), not a board’s ticket priorities |
+| `packages/projects/src/actions/projectTaskExportActions.ts` | 327 | project-task priorities (item_type project_task), not a board’s ticket priorities |
+| `packages/reference-data/src/actions/priorityActions.ts` | 311 | priority CRUD: owns these rows |
+| `packages/reference-data/src/actions/referenceDataActions.ts` | 54, 186, 537, 699 | reference-data CRUD and import: owns these rows |
+| `packages/reference-data/src/models/priority.ts` | 13, 68 | priority CRUD with the public input whitelist |
+| `packages/reporting/src/actions/helpdeskReportActions.ts` | 225 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/scheduling/src/actions/ticketLookupActions.ts` | 37 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/search/src/indexers/category.ts` | 65, 77, 95 | global search indexes one document per standard category (R9) |
+| `packages/sla/src/actions/slaActions.ts` | 453, 527, 658 | reads one named row to label it; the choice itself was made through the rules (an SLA target’s priority) |
+| `packages/sla/src/actions/slaReportingActions.ts` | 209, 411, 466 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/sla/src/services/escalationService.ts` | 464 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/sla/src/services/itilSlaService.ts` | 123 | maps the ITIL priorities onto the standard SLA targets |
+| `packages/sla/src/services/slaNotificationService.ts` | 665 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/tickets/src/actions/optimizedTicketActions.ts` | 690, 702, 1429, 1433, 2750, 2762, 3077, 4334, 4338 | ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper |
+| `packages/tickets/src/actions/ticketActions.ts` | 1005, 1006, 1007, 1611, 2143, 2145 | ticket feeds: display joins and the subcategory parent check beside prepareTicketFieldPatchOrThrow |
+| `packages/tickets/src/actions/ticketCategoryActions.ts` | 122, 183, 215, 230, 273, 289, 309, 393, 396, 414, 423, 512, 560, 567, 575, 644, 653, 660, 698, 733, 873, 878, 915 | category CRUD on the web: owns these rows |
+| `packages/tickets/src/actions/ticketExportActions.ts` | 214 | reads one named row to label it; the choice itself was made through the rules |
+| `packages/tickets/src/actions/ticketImportActions.ts` | 254, 278, 542, 548, 572 | CSV import: creates the rows a column names, then resolves each row through the rules |
+| `packages/tickets/src/lib/labelViewModelProvider.ts` | 65, 66 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/tickets/src/lib/ticketFieldReferences.ts` | 247 | the client-side half of the rules, delegating to the shared module |
+| `packages/tickets/src/models/priority.ts` | 42, 64, 82, 108, 128 | tenant-explicit priority model; feeds are narrowed by the board client helper |
+| `packages/tickets/src/models/ticket.ts` | 66 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/tickets/src/services/boardLifecycle.ts` | 646, 854, 870, 878, 882, 961, 1015 | board create/update/delete: owns a board’s default priority and its category set |
+| `packages/tickets/src/services/itilStandardsService.ts` | 52, 63, 76, 124, 134, 241, 264, 285 | seeds the standard priorities and each ITIL board’s category set |
+| `packages/user-activities/src/actions/activityAggregationActions.ts` | 702, 990 | display join: labels a row that was already chosen; offers no list to choose from |
+| `packages/user-activities/src/actions/activityStatusActions.ts` | 446, 466 | reads one named row to label it; the choice itself was made through the rules; the ticket write beside it goes through prepareTicketFieldPatch |
+| `server/src/app/api/v1/tickets/categories/route.ts` | 56 | REST category list: narrows by board through the shared rule |
+| `server/src/app/api/v1/tickets/priorities/route.ts` | 58 | REST priority list: narrows by board through the shared rule |
+| `server/src/lib/actions/inboundWebhookLookups.ts` | 136, 158 | webhook mapping lookups: narrowed by board through the shared rule |
+| `server/src/lib/api/services/CategoryService.ts` | 68, 921, 996, 1020 | category CRUD over REST: owns these rows |
+| `server/src/lib/api/services/PriorityService.ts` | 12 | read-only REST priority catalog; no board context (board picker uses the ticket route) |
+| `server/src/lib/api/services/ProjectService.ts` | 1819 | display join: labels a row that was already chosen; offers no list to choose from |
+| `server/src/lib/api/services/TicketService.ts` | 756, 779, 780, 1010, 1011, 1012, 3597, 3603, 3799, 3830 | display join: labels a row that was already chosen; offers no list to choose from; its writes go through prepareTicketFieldPatch |
+| `server/src/lib/eventBus/subscribers/internalNotificationSubscriber.ts` | 477, 678, 1000, 1004 | reads one named row to label it; the choice itself was made through the rules (the old and new priority names in a notification) |
+| `server/src/lib/eventBus/subscribers/slaNotificationSubscriber.ts` | 62 | display join: labels a row that was already chosen; offers no list to choose from |
+| `server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts` | 366, 369, 370, 1065, 1096 | reads one named row to label it; the choice itself was made through the rules (the email payload’s priority and category names) |
+| `server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts` | 385 | display join: labels a row that was already chosen; offers no list to choose from |
+| `server/src/lib/eventBus/subscribers/webhook/webhookTicketPayload.ts` | 359 | display join: labels a row that was already chosen; offers no list to choose from |
+| `server/src/lib/migrations/AmpExportService.ts` | 250, 253 | display join: labels a row that was already chosen; offers no list to choose from (an export of existing tickets) |
+| `server/src/lib/migrations/MigrationPlanner.ts` | 230 | validates configured migration priority names before import |
+| `server/src/lib/migrations/migrationActions.ts` | 126 | data migration: maps a source system’s names onto the tenant’s rows |
+| `shared/lib/ticketActivity/curatedTicketDiff.ts` | 214, 221 | reads one named row to label it; the choice itself was made through the rules |
+| `shared/lib/ticketQuery/ticketQuerySchema.ts` | 279 | standard-aware category predicates shared by lists, saved views and checklist rules (R9) |
+| `shared/lib/tickets/boardCreateCore.ts` | 103 | the one board create: owns a board’s default priority (R7) and asks the rules for the rest |
+| `shared/lib/tickets/boardFieldRules.ts` | 104, 116, 179, 224, 283, 521 | the rules |
+| `shared/models/ticketModel.ts` | 843, 2103 | the create/update funnel: resolves the fields through the rules first |
+| `shared/rmm/alerts/ticketCreator.ts` | 237 | alert writer: resolves its fields through the rules first |
+| `shared/services/emailService.ts` | 408, 552 | not a production path (one integration test uses it); out of scope by the plan |
+| `shared/workflow/runtime/actions/businessOperations/assetMaintenance.ts` | 214 | maintenance ticket: checks the pair through the rules first |
+| `shared/workflow/runtime/actions/businessOperations/tickets.ts` | 848, 1631, 1632, 1633 | workflow update: the row must exist before the model applies the rules |
+| `ee/server/src/lib/actions/integrations/huntressActions.ts` | 150, 494, 498 | Huntress mapping options: narrowed by board through the shared rule |
+| `ee/server/src/services/smartSearch/entities/project.ts` | 207 | display join: labels a row that was already chosen; offers no list to choose from |
+| `ee/server/src/services/smartSearch/entities/ticket.ts` | 122 | display join: labels a row that was already chosen; offers no list to choose from |
+| `ee/packages/microsoft-teams/src/lib/teams/teamsPsaData.ts` | 84 | display join: labels a row that was already chosen; offers no list to choose from |
+| `ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts` | 35 | seeds custom priorities before invoking the shared board create |
+| `ee/temporal-workflows/src/db/product-upgrade-operations.ts` | 571 | tops up SLA targets from tenant ITIL priorities during product upgrade |
+
+The scan reviewed 73 files and 200 literal references. `--inventory` reproduces the list.
+
+Final remote observation: main moved once more to `6d90b69e1f` while the handoff notes were being
+written. That object is not available in the local Git store (`git show`: `bad object`), and fetch
+cannot update read-only Git metadata. The host must fetch/merge that or newer main and repeat the
+migration-order check; the order above is verified through `c8cc796b5d`, not through the unfetched
+head. The three renamed bodies were compared byte-for-byte with HEAD and are unchanged.

@@ -26,7 +26,7 @@ test differs from the plan as written are listed under "Deviations for the opera
   remap table and has a working `down()`.
 - Where a category list spans boards, a standard category appears once and matches every board's
   copy — in the ticket-list filters, saved views, checklist rules, the knowledge-base picker and
-  the inventory review filter.
+  the inventory review filter, project ticket selectors, checklist options and global search.
 - Impact × Urgency decides the priority on an ITIL board; a direct priority change clears the
   assessment; a patch that empties both halves clears it too. A ticket's ITIL level is read from
   its priority, never stored.
@@ -48,20 +48,30 @@ policy to an existing board.
 
 ## Testing
 
-Suites run on this branch, in this round:
+This round's targeted checks:
 
-- `registerTicketActionPickerMetadata.test.ts` (3 passed): the pre-existing picker-metadata
-  contract now expects `tickets.create`'s `priority_id` to depend on `board_id`, the dependency R3
-  gave it and the one its status and category siblings already carry.
-- `emailTenantScoped.contract.test.ts` (6 passed): `emailActions.ts` no longer has a `boards`
-  query root, because the callerless `createBoardFromEmail` is gone; the file is pinned to having
-  none at all.
-- `translationKeyResolution.test.ts` (5 passed): the board-type-switch dialog's loading line is a
-  real key in every locale instead of an inline English default.
-- `itilBoardTypeSwitchContract.test.ts` (5 passed, the new key in the dialog's locale list),
-  `BoardsSettings.boardTypeSwitch.test.tsx` (3 passed) and `npm run test:i18n` (81 passed).
+- Reference-data import: 18 passed; project prefill/link selectors: 14 passed.
+- Category indexer: 5 passed; search indexers: 41 passed; reconciliation: 8 passed;
+  search subscriber: 23 passed; its tenant-scope contract: 1 passed.
+- Checklist category options: 1 passed; onboarding import dialogs: 6 passed;
+  priority-family SQL predicate: 2 passed; portable schema contract: 5 passed.
+- Guard fixtures: 25 passed; permission/read-coverage contracts: 9 passed;
+  SLA/cleanup/documentation contracts: 19 passed.
+- Shared build and search typecheck pass. i18n: 81 passed. Artifact regeneration produced no diff;
+  artifact-drift is clean. Explicit migration lint on the three renamed files: 0 violations,
+  21 annotations honoured. The guard passes on the repository.
 
-Suites run in the previous round (after merging current `origin/main`):
+Database picker fixtures now cover nullable custom-family flags; their integration rerun is left
+for the pipeline. No full-suite or browser walkthrough was repeated. Earlier production-build and
+browser results below remain historical evidence, not checks rerun in this sandbox.
+
+The final remote check found newer main at `6d90b69e1f` (not present locally). Merging and staging were denied by the
+sandbox's read-only Git metadata (`ORIG_HEAD.lock` / `index.lock`). Host work remains: merge current
+main, commit, reconcile the review slot's applied migration filenames with the three new names,
+then recheck migration order and sync and verify the slot. The renames put this card's migrations after main's new portal-notice
+schema without changing their bodies. This round does not claim the PR gate has passed.
+
+Suites run in earlier accepted rounds (before this round’s newest main check):
 
 - `ticketQuerySchema.test.ts`: 36 passed. R9's "any board's copy of this standard category"
   subquery now builds its tenant scope the way every other computed resolver does, so with a tenant
@@ -123,7 +133,7 @@ both came out with the tenant's ITIL Standard policy, their own categories and t
 Browser checks on the review slot: a custom board switched to ITIL and an ITIL board switched back
 to custom through the board type switch dialog, with both summaries matched against the database
 before the confirm; after each switch the board opens and lists, the tickets keep the priority they
-had, and no SLA assignment moved. This round added a screenshot pass over the board editor's
+had, and no SLA assignment moved. An earlier round added a screenshot pass over the board editor's
 "Appearance & defaults" section in the light and the dark theme: the pin row, the preview card and
 the saved-view row share one container shape, one border token and the same label and help
 typography, and in dark the pin row sits a step above the page exactly as its sibling row in the

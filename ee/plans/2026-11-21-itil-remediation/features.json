@@ -1258,5 +1258,23 @@
     ],
     "implemented": true,
     "description": "OpenAPI is regenerated for the board, category, priority and ticket schema changes"
+  },
+  {
+    "id": "F141",
+    "commitGroup": "category-rules",
+    "implemented": true,
+    "description": "Reference-data category import refuses ITIL and missing target boards inside its transaction; onboarding offers only custom boards as category import targets"
+  },
+  {
+    "id": "F142",
+    "commitGroup": "category-filters",
+    "implemented": true,
+    "description": "Project ticket selectors, checklist rule options and global search show each standard category once; project filtering and stored checklist predicates resolve other boards copies; search reconciles old index keys and representative deletion"
+  },
+  {
+    "id": "F143",
+    "commitGroup": "category-rules",
+    "implemented": true,
+    "description": "Co-managed portable category exports preserve standard_category_id so restored categories keep their standard identity"
   }
 ]

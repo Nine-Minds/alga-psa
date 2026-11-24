@@ -26,19 +26,29 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 
 const ROOT = resolve(getFlag('--root') ?? process.cwd());
-const SCAN_ROOTS = ['packages', 'server/src', 'shared', 'ee/server/src', 'ee/packages', 'services'];
+const SCAN_ROOTS = ['packages', 'server/src', 'shared', 'ee/server/src', 'ee/packages', 'ee/temporal-workflows/src', 'services'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', 'build', '__snapshots__', 'coverage']);
 
 /**
- * Files that may name `priorities` or `categories` themselves, each with the reason it is not a
- * picker. The list is checked both ways: a file that is not here may not read the tables, and a
+ * Files whose direct `priorities` or `categories` access has been reviewed, each with a reason. The list is checked both ways: a file that is not here may not read the tables, and a
  * file here that no longer reads them is reported as stale, so the list cannot rot.
  */
 const DISPLAY_JOIN = 'display join: labels a row that was already chosen; offers no list to choose from';
 const LABEL_LOOKUP = 'reads one named row to label it; the choice itself was made through the rules';
 const READ_ALLOW_LIST = new Map([
+  ['packages/reference-data/src/models/priority.ts', 'priority CRUD with the public input whitelist'],
+  ['packages/tickets/src/models/priority.ts', 'tenant-explicit priority model; feeds are narrowed by the board client helper'],
+  ['packages/tickets/src/actions/ticketExportActions.ts', LABEL_LOOKUP],
+  ['shared/lib/ticketActivity/curatedTicketDiff.ts', LABEL_LOOKUP],
+  ['packages/search/src/indexers/category.ts', 'global search indexes one document per standard category (R9)'],
+  ['ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts', 'seeds custom priorities before invoking the shared board create'],
+  ['ee/temporal-workflows/src/db/product-upgrade-operations.ts', 'tops up SLA targets from tenant ITIL priorities during product upgrade'],
+  ['server/src/lib/api/services/PriorityService.ts', 'read-only REST priority catalog; no board context (board picker uses the ticket route)'],
+  ['server/src/lib/migrations/MigrationPlanner.ts', 'validates configured migration priority names before import'],
+  ['shared/lib/ticketQuery/ticketQuerySchema.ts', 'standard-aware category predicates shared by lists, saved views and checklist rules (R9)'],
   // The rules themselves, and the seeding that creates the rows they describe.
   ['shared/lib/tickets/boardFieldRules.ts', 'the rules'],
   ['shared/lib/tickets/boardCreateCore.ts', 'the one board create: owns a board’s default priority (R7) and asks the rules for the rest'],
@@ -131,36 +141,24 @@ const WRITE_ALLOW_LIST = new Set([
 
 // A table is named through `.table('x')`, `from('x')` or a helper whose name ends in `table`
 // (`tenantScopedTable(trx, 'tickets', tenant)`), so the table literal may follow earlier
-// arguments. Matching the helper shape too keeps a writer from hiding behind one.
-const TABLE_CALL = String.raw`\b[\w.]*(?:table|from)\s*\(\s*(?:[^()'"]*,\s*)?`;
+// arguments. The helper is often called with an explicit type argument
+// (`tenantScopedTable<ITicket>(trx, 'tickets', tenant)`), which must not hide the call.
+// Matching the helper shape too keeps a writer from hiding behind one.
+const TYPE_ARGS = String.raw`(?:\s*<[^<>()]*(?:<[^<>()]*>)?[^<>()]*>)?`;
+const TABLE_CALL = String.raw`\b[\w.]*(?:table|from)${TYPE_ARGS}\s*\(\s*(?:[^()'"]*,\s*)?`;
 const TICKETS_TABLE_PATTERN = new RegExp(`${TABLE_CALL}['"]tickets(?:\\s+as\\s+\\w+)?['"]`, 'gi');
 
-// A read is found by the table name, not by the call syntax: the literal may be any argument of the
-// call (`tenantScopedTable(trx, 'categories', tenant)`), carry an alias (`'priorities as p'`), sit
-// on its own line, or be handed to a join (`db.tenantJoin(query, 'categories as cat', …)`) or to a
-// callable connection (`trx('categories')`). What makes it a table reference is the callee: a
-// query-builder method that takes a table, a helper whose name ends in `table`/`join`, or the
-// connection itself. A string compared to a value (`dataType === 'categories'`) has no callee and
-// is not a read.
-const TABLE_NAME_LITERAL = /['"](priorities|categories)(?:\s+as\s+\w+)?['"]/g;
-const TABLE_METHODS = [
-  'table',
-  'from',
-  'into',
-  'join',
-  'innerJoin',
-  'leftJoin',
-  'rightJoin',
-  'crossJoin',
-  'outerJoin',
-  'fullOuterJoin',
-  'leftOuterJoin',
-  'rightOuterJoin',
-  'tenantJoin',
-  'withSchema',
-];
-const TABLE_CALLEE = new RegExp(`(?:^|\\.)(?:${TABLE_METHODS.join('|')})$|(?:table|join)$`, 'i');
-const CONNECTION_CALLEE = /(?:^|\.)(?:knex|trx|tx|db|conn|connection|dbConnection|scopedDb|dbInstance)$/i;
+// Inspect syntax nodes rather than guessing where a call begins. This covers type arguments,
+// aliases, arbitrary helper names and multiline calls without treating comments as product code.
+const TABLE_NAME_LITERAL = /^(priorities|categories)(?:\s+as\s+\w+)?$/i;
+const NON_TABLE_CALLS = new Set([
+  // Translation/section keys and reference-data actions, not SQL. The actions themselves are scanned.
+  't', 'field', 'describeRecord', 'getReferenceData', 'checkImportConflicts',
+  'importReferenceData', 'deleteReferenceDataItem', 'getAvailableReferenceData',
+  'ids', 'toggleImportDialog', 'onShowConflictDialog', 'ticketFieldOptionsLoadError',
+  'toggleSection', 'setActiveSection', 'setActiveTab',
+]);
+const COLLECTION_METHODS = new Set(['has', 'add', 'get', 'set', 'delete', 'includes', 'indexOf', 'push']);
 const BOARD_FIELD_PATTERN = /\b(priority_id|category_id|subcategory_id|board_id)\b\s*:/;
 const WRITE_CALL_PATTERN = /\.(update|insert)\(/;
 
@@ -187,39 +185,41 @@ function lineOf(source, index) {
   return source.slice(0, index).split('\n').length;
 }
 
-/**
- * The callee of the call that encloses `index`, or null when the position is not a call argument:
- * walk back over balanced brackets to the enclosing `(`, then read the identifier chain before it.
- */
-function enclosingCallee(source, index) {
-  let depth = 0;
-  let at = index - 1;
-  for (; at >= 0; at -= 1) {
-    const char = source[at];
-    if (char === ')' || char === ']' || char === '}') depth += 1;
-    else if (char === '(' || char === '[' || char === '{') {
-      if (depth === 0) break;
-      depth -= 1;
-    }
-  }
-  if (at < 0 || source[at] !== '(') return null;
-  let end = at;
-  while (end > 0 && /\s/.test(source[end - 1])) end -= 1;
-  let start = end;
-  while (start > 0 && /[\w$.?\]]/.test(source[start - 1])) start -= 1;
-  const callee = source.slice(start, end);
-  return callee.length > 0 ? callee : null;
-}
-
-/** Every read of `priorities` or `categories`, whatever call shape names the table. */
-function findTableReads(source) {
+/** Every table literal used as a call argument, including helpers not known to this guard. */
+function findTableReads(source, file) {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const reads = [];
-  for (const match of source.matchAll(TABLE_NAME_LITERAL)) {
-    const callee = enclosingCallee(source, match.index);
-    if (!callee) continue;
-    if (!TABLE_CALLEE.test(callee) && !CONNECTION_CALLEE.test(callee)) continue;
-    reads.push({ line: lineOf(source, match.index), table: match[1] });
+  function visit(node) {
+    // Raw SQL may be assembled before it is passed to knex. Inspect its literal fragments too.
+    const sql = ts.isStringLiteralLike(node) ? node.text
+      : ts.isTemplateExpression(node) ? node.head.text + node.templateSpans.map(span => span.literal.text).join(' ') : null;
+    if (sql) {
+      for (const match of sql.matchAll(/\b(?:FROM|JOIN)\s+"?(priorities|categories)"?\b/gi)) {
+        reads.push({ line: lineOf(source, node.getStart(tree)), table: match[1], callee: 'SQL' });
+      }
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : callee.getText(tree);
+      const exempt = callee.getText(tree) === 'Object.prototype.hasOwnProperty.call' ||
+        NON_TABLE_CALLS.has(name) ||
+        (ts.isPropertyAccessExpression(callee) && COLLECTION_METHODS.has(name));
+      if (!exempt) {
+        for (const arg of node.arguments) {
+          const literals = ts.isStringLiteralLike(arg) ? [arg]
+            : ts.isObjectLiteralExpression(arg) ? arg.properties.flatMap(property =>
+              ts.isPropertyAssignment(property) && ts.isStringLiteralLike(property.initializer)
+                ? [property.initializer] : []) : [];
+          for (const literal of literals) {
+            const match = TABLE_NAME_LITERAL.exec(literal.text);
+            if (match) reads.push({ line: lineOf(source, literal.getStart(tree)), table: match[1], callee: name });
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
   }
+  visit(tree);
   return reads;
 }
 
@@ -274,7 +274,10 @@ for (const dir of scannedRoots) {
     if (/(^|\/)(test|tests|__tests__|e2e|test-utils)(\/|$)/.test(rel)) continue;
     const source = readFileSync(file, 'utf8');
 
-    const reads = findTableReads(source);
+    const reads = findTableReads(source, file);
+    if (process.argv.includes('--inventory') && reads.length) {
+      console.log(JSON.stringify({ file: rel, reason: READ_ALLOW_LIST.get(rel), reads }));
+    }
     if (READ_ALLOW_LIST.has(rel)) {
       // A file present in the tree with no read left is a stale entry (reported below); a file the
       // scanned tree does not hold at all is simply not this run's business (fixture trees).

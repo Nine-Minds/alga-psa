@@ -2282,10 +2282,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     value={importTargetBoard}
                     onValueChange={setImportTargetBoard}
                     options={[
-                      ...importedBoards.map(ch => ({
-                        value: ch.board_id,
-                        label: ch.board_name
-                      }))
+                      // R2: an ITIL board already owns its copy of the standard ITIL set and takes
+                      // no other category, so it is not an import target — the same filter the
+                      // Categories settings dialog applies. The action refuses one anyway.
+                      ...importedBoards
+                        .filter(ch => ch.category_type !== 'itil')
+                        .map(ch => ({
+                          value: ch.board_id,
+                          label: ch.board_name
+                        }))
                     ]}
                     placeholder={t('ticketingConfigStep.categories.import.targetBoard.placeholder', {
                       defaultValue: 'Select a board for imported categories'

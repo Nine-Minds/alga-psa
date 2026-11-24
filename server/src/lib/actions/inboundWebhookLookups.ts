@@ -3,7 +3,7 @@
 import { projectedPeopleAsUsers, projectedPeopleForCaller } from '@alga-psa/user-composition/lib/seatPeople';
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { boardFieldKind, loadBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { applyPriorityKindFilter, boardFieldKind, loadBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import type { IUser, ITeam } from '@alga-psa/types';
 
 export type InboundWebhookLookupEntityType =
@@ -138,7 +138,7 @@ export const listInboundWebhookLookup = withAuth(
           .where({ item_type: 'ticket' })
           .modify((query) => {
             if (priorityBoard) {
-              query.andWhere('is_from_itil_standard', boardFieldKind(priorityBoard.priority_type) === 'itil');
+              applyPriorityKindFilter(query, boardFieldKind(priorityBoard.priority_type));
             }
             if (search) {
               query.andWhereILike('priority_name', `%${search}%`);

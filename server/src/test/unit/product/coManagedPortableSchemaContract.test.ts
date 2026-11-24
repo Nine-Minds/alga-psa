@@ -24,6 +24,9 @@ function migrationSources() {
 const word = (name: string) => new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`);
 
 describe('portable catalogs against the main schema', () => {
+  it('preserves the standard category identity in portable exports', () => {
+    expect(CO_MANAGED_PORTABLE_WORK_COLUMNS.categories).toContain('standard_category_id');
+  });
   it('only maps handoff_history to a physical table, external_files to its migration name, and computes the workflow *_name fields', () => {
     expect(PORTABLE_PHYSICAL_TABLES).toEqual({ handoff_history: 'co_management_ticket_handoffs' });
     expect(PORTABLE_MIGRATION_TABLE_NAMES).toEqual({ external_files: 'file_stores' });

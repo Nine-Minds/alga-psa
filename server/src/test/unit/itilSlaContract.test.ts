@@ -99,7 +99,7 @@ describe('ITIL SLA wiring', () => {
   });
 
   it('T216: the migration flags the ITIL policy and allows at most one per tenant', () => {
-    const migration = source('server/migrations/20261123090000_flag_itil_standard_sla_policy.cjs');
+    const migration = source('server/migrations/20261124120100_flag_itil_standard_sla_policy.cjs');
     expect(migration).toContain("require('./utils/tenantDb.cjs')");
     expect(migration).toContain("table.boolean('is_itil_standard')");
     expect(migration).toContain("where({ policy_name: ITIL_POLICY_NAME })");

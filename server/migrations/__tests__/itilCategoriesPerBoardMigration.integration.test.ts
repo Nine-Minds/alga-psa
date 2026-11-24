@@ -19,7 +19,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 
 const isCitus = process.env.TEST_DB_BACKEND === 'citus';
-const MIGRATION = '20261122120000_itil_categories_per_board.cjs';
+const MIGRATION = '20261124120000_itil_categories_per_board.cjs';
 const migrationsRoot = path.resolve(__dirname, '..');
 
 /** The stand-in standard set. Ids are stable so assertions can name them. */

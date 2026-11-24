@@ -15,7 +15,7 @@ import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 
-const MIGRATION = '20261123090000_flag_itil_standard_sla_policy.cjs';
+const MIGRATION = '20261124120100_flag_itil_standard_sla_policy.cjs';
 const migrationsRoot = path.resolve(__dirname, '..');
 
 const FIXTURE_SQL = `

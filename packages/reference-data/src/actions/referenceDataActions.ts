@@ -394,10 +394,19 @@ export const importReferenceData = withAuth(async (
 
   const config = referenceDataConfigs[dataType];
   const { knex: db } = await createTenantKnex();
-  
+
   // Wrap everything in a transaction
   let referenceData = await getReferenceData(dataType, filters);
   return await withTransaction(db, async (trx) => {
+    if (dataType === 'categories') {
+      // Hold the destination stable while importing categories.
+      const board = await tenantDb(trx, tenant).table('boards')
+        .where({ board_id: filters.board_id }).forUpdate().first();
+      if (!board) throw new Error('The selected board no longer exists');
+      if (board.category_type === 'itil') {
+        throw new Error('Cannot add categories to a board using ITIL standard categories');
+      }
+    }
 
     if (referenceIds && referenceIds.length > 0) {
       referenceData = referenceData.filter((item: any) =>

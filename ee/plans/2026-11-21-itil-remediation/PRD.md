@@ -137,7 +137,7 @@ All new strings go through `t()` in every locale; every new interactive element 
 ## Data Model and API
 
 - `categories.standard_category_id uuid NULL`: the `standard_categories.id` a row was copied from. Partial unique index on `(tenant, board_id, standard_category_id)` where not null. `is_from_itil_standard` stays and is kept equal to "has a standard link".
-- `itil_category_remap (tenant, remap_id, kind, board_id, standard_category_id, old_category_id, new_category_id, old_parent_category, created_at)`: the migration's journal. `kind = 'replace'` is the row the plan asks for — one per category id the migration replaced on a board, looked up by `(board_id, old_category_id)`. The other three kinds are what `down()` needs and nothing else can derive: `'insert'` (a copy the migration created), `'reparent'` (a standard child whose parent moved, with the parent it had) and `'unflag'` (a row that lost `is_from_itil_standard`). Kept after the migration.
+- `itil_category_remap (tenant, remap_id, kind, board_id, standard_category_id, old_category_id, new_category_id, old_parent_category, created_at)`: the migration's journal. `kind = 'replace'` is the row the plan asks for — one per category id the migration replaced on a board, looked up by `(board_id, old_category_id)`. The other four kinds are what `down()` needs and nothing else can derive: `'insert'` (a copy the migration created), `'reparent'` (a standard child whose parent moved, with the parent it had), `'unflag'` (a row that lost `is_from_itil_standard`) and `'flag'` (a row whose flag was set). Kept after the migration.
 - `sla_policies.is_itil_standard boolean NOT NULL DEFAULT false`, at most one per tenant.
 - `boards.display_itil_impact` and `boards.display_itil_urgency` are dropped; nothing reads them.
 - `tickets.itil_priority_level` stays but is no longer written or accepted from clients; readers take the level from the priority row (D8).
@@ -322,6 +322,29 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   those paths use, which is what T240 drives.
 
 ### Added beyond the feature list
+
+- **Final category consumer audit (F141–F143, T246–T251).** Reference-data category import now
+  checks the target board in its transaction; onboarding excludes ITIL targets. Project ticket
+  linking/prefill filters and checklist options de-duplicate standard categories and translate
+  other boards' ids. Global search indexes a standard category once, uses a deterministic link,
+  removes old per-board index keys during its existing reconciliation, and refreshes the link when
+  the representative is deleted. Portable exports retain the standard category link. These extend
+  R2/D9/R9 to consumers outside the original named surfaces; they change no settled decision.
+  Co-managed and webhook priority lookups also share the server family predicate, including legacy
+  null flags in the custom family. Their existing database tests now cover that case.
+
+- **Guard audit follow-up.** The read scanner parses TypeScript calls and raw SQL instead of
+  guessing the callee from adjacent characters. Generic helpers, structural type arguments,
+  arbitrary helper names, object aliases and Temporal workers are included. Every newly found
+  read has a reason on the allow-list. The current inventory is in the SCRATCHPAD.
+
+- **Migration timestamps after the latest main merge.** The three migrations are now
+  `20261124120000_itil_categories_per_board.cjs`,
+  `20261124120100_flag_itil_standard_sla_policy.cjs` and
+  `20261124120200_drop_board_itil_display_columns.cjs`, after main's portal-notices migration.
+  Their bodies and relative order are unchanged. The review clone has applied the old filenames;
+  its migration history must be reconciled with these names before the next migration run. This
+  is slot maintenance, not a production repair or a new migration.
 
 - **Two R9 surfaces the wider guard scan found.** `kbArticleActions.getKnowledgeBaseCategories`
   (the knowledge-base category picker) and `ghostUsage` (the inventory review filter) list every

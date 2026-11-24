@@ -8,7 +8,6 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -35,7 +34,7 @@ function runGuard(root: string): { status: number; output: string } {
 
 /** A throwaway tree with one file, scanned as if it were the repository. */
 function fixtureTree(relativePath: string, contents: string): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'alga-board-field-guard-'));
+  const root = fs.mkdtempSync(path.join(REPO_ROOT, '.tmp-board-field-guard-'));
   const file = path.join(root, relativePath);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, contents);
@@ -147,6 +146,14 @@ declare function logSlaEvent(...args: unknown[]): Promise<void>;
   // One fixture per call shape that names a table, so a shape the guard cannot see yet fails here
   // rather than slipping into the product. Each is written in a file that is not on the allow-list.
   const readForms: Array<[name: string, body: string, table: string]> = [
+    ['raw SQL', "const sql = `SELECT * FROM categories WHERE tenant = ?`; conn.raw(sql, [tenant]);", 'categories'],
+    ['an object alias', "db({ c: 'categories' }).select('*')", 'categories'],
+    ['a generic helper', "tenantScopedTable<Priority>(trx, 'priorities', tenant)", 'priorities'],
+    ['a multiline structural type', "db.table<{ id: string; name: string }>(\n'categories'\n)", 'categories'],
+    ['an indexer helper', "createTenantScopedIndexerQuery<Row>(knex, 'categories', 'cat', tenant)", 'categories'],
+    ['an unknown helper', "customLookup('priorities', tenant)", 'priorities'],
+    ['a backtick literal', 'db(`categories`)', 'categories'],
+    ['a query after a URL', "const url = 'http://example.invalid'; db('priorities')", 'priorities'],
     [
       'a query-builder method',
       `export async function list(conn: any, tenant: string) {

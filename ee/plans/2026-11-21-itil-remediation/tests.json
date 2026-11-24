@@ -2172,7 +2172,7 @@
       "F135"
     ],
     "implemented": true,
-    "description": "The guard reports a read of priorities or categories in every call shape: a builder method, from(), a helper with leading arguments, the join family, an aliased leftJoin, a helper ending in Join, a callable connection and a multi-line call; a compared string is not a read and a stale allow-list entry is reported"
+    "description": "The guard reports a read of priorities or categories in every call shape: a builder method, from(), a helper with leading arguments, the join family, an aliased leftJoin, a helper ending in Join, a callable connection and a multi-line call; a compared string is not a read and a stale allow-list entry is reported; also generic and structural type arguments, arbitrary helpers, object aliases, raw SQL and backtick literals"
   },
   {
     "id": "T242",
@@ -2209,5 +2209,60 @@
     ],
     "implemented": true,
     "description": "down() restores exactly the flags up() changed: a flag cleared on a non-ITIL board comes back, a row that held a link without the flag does not gain one, and a never-flagged row is untouched"
+  },
+  {
+    "id": "T246",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141"
+    ],
+    "implemented": true,
+    "description": "Category reference-data import refuses ITIL and missing destinations, imports an unlinked custom row on a custom board, and onboarding lists only custom destinations"
+  },
+  {
+    "id": "T247",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Render both project ticket selectors: Hardware is one option, selecting a standard parent or child shows both ITIL boards tickets and excludes an unrelated custom category"
+  },
+  {
+    "id": "T248",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Render checklist settings: standard parents and children appear once and a saved second-board predicate resolves to the displayed representatives"
+  },
+  {
+    "id": "T249",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F142"
+    ],
+    "implemented": true,
+    "description": "Category indexing uses a standard identity and deterministic representative, retains tenant scope and pagination, retires old per-board index keys and refreshes or removes a deleted representative"
+  },
+  {
+    "id": "T250",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F143"
+    ],
+    "implemented": true,
+    "description": "The portable category column catalog carries standard_category_id and all its columns exist in migrations"
+  },
+  {
+    "id": "T251",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F095",
+      "F100"
+    ],
+    "implemented": true,
+    "description": "Custom-family queries include null legacy flags without widening tenant or item scope; co-managed and inbound webhook pickers offer null-flag custom priorities"
   }
 ]
