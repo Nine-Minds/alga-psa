@@ -80,6 +80,24 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
   emptyListBuilder.orderBy = vi.fn(() => emptyListBuilder);
   emptyListBuilder.select = vi.fn(async () => []);
 
+  /** Chainable stand-in for the authorization reads: every query comes back empty. */
+  const authorizationBuilder = (): any => {
+    const builder: any = {};
+    for (const method of [
+      'join', 'leftJoin', 'innerJoin', 'where', 'andWhere', 'orWhere', 'whereIn', 'whereNotIn',
+      'whereNull', 'whereNotNull', 'whereRaw', 'orderBy', 'groupBy', 'limit', 'distinct',
+      'forShare', 'forUpdate',
+    ]) {
+      builder[method] = vi.fn(() => builder);
+    }
+    builder.select = vi.fn(async () => []);
+    builder.pluck = vi.fn(async () => []);
+    builder.first = vi.fn(async () => undefined);
+    builder.then = (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject);
+    builder.catch = (reject: any) => Promise.resolve([]).catch(reject);
+    return builder;
+  };
+
   const trx: any = vi.fn((table: string) => {
     if (table === 'client_contracts as cc') {
       return sourceBuilder;
@@ -97,6 +115,18 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
       || table === 'contract_discount_assignments as a'
     ) {
       return emptyListBuilder;
+    }
+    // The draft action checks the caller's client scope on the source's client. This tenant
+    // has no roles, teams, reports, portfolio rows or published bundle assignments, so
+    // nothing narrows the subject and the draft is created.
+    if (
+      table === 'user_roles'
+      || table === 'team_members'
+      || table === 'users'
+      || table === 'user_client_portfolios'
+      || table.startsWith('authorization_')
+    ) {
+      return authorizationBuilder();
     }
     throw new Error(`Unexpected table ${table}`);
   });

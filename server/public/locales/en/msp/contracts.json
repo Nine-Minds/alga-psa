@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "Failed to mark renewal as renewing",
       "failedToRestore": "Failed to restore contract",
       "failedToResumeDraft": "Failed to resume draft",
-      "failedToTerminate": "Failed to terminate contract"
+      "failedToTerminate": "Failed to terminate contract",
+      "renewalDraftStartsToday": "This term had already ended, so the renewal draft starts today ({{date}}), not the day after the old end date. Review its dates before activating it."
     },
     "upcoming": {
       "actions": {
@@ -2871,7 +2872,8 @@
       "notAllowed": "One of the contract values is not allowed. Please review the form and try again.",
       "missingField": "Missing required contract field.",
       "missingFieldNamed": "Missing required contract field: {{field}}.",
-      "deleteFailed": "Something went wrong deleting this contract. Quote reference {{ref}} when contacting support."
+      "deleteFailed": "Something went wrong deleting this contract. Quote reference {{ref}} when contacting support.",
+      "clientScopeDenied": "Permission denied: Cannot update contracts for this client"
     },
     "wizard": {
       "permissions": {
@@ -2908,7 +2910,8 @@
         "read": "Permission denied: Cannot read renewals queue",
         "update": "Permission denied: Cannot update renewals queue",
         "ownerOtherTenant": "Permission denied: Cannot assign renewals to a user from another tenant.",
-        "contractOtherTenant": "Permission denied: Cannot complete renewal with a contract from another tenant."
+        "contractOtherTenant": "Permission denied: Cannot complete renewal with a contract from another tenant.",
+        "clientScope": "Permission denied: Cannot create a renewal draft for this client"
       },
       "clientContractIdRequired": "Client contract id is required.",
       "workItemNotFound": "Renewal work item not found. It may have been updated or deleted. Please refresh and try again.",

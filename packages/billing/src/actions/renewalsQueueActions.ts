@@ -6,7 +6,8 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { isMspPrincipalUserType, type RenewalWorkItemStatus } from '@alga-psa/types';
+import { isMspPrincipalUserType, type IUserWithRoles, type RenewalWorkItemStatus } from '@alga-psa/types';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   computeNextEvergreenReviewAnchorDate,
   computeRenewalTermEndDate,
@@ -251,6 +252,15 @@ export type RenewalTicketRetryResult = {
 
 type RenewalQueueActionError = ActionMessageError | ActionPermissionError;
 
+/**
+ * Refusal of a draft action on a client the caller may not see. The MSP-principal and
+ * `billing:update` checks say *who* may work this queue; this one says *whose* terms they may
+ * work, with the same bundle narrowing the contract header update uses (a tenant with no
+ * published bundle assignment is unnarrowed and never pays for the check).
+ */
+const RENEWAL_DRAFT_CLIENT_SCOPE_DENIED =
+  'Permission denied: Cannot create a renewal draft for this client';
+
 function renewalQueueActionErrorFrom(error: unknown): RenewalQueueActionError | null {
   // Activation refusals the operator has to act on (adjust the draft's dates).
   const activationRefusal = describeRenewalActivationRefusal(error);
@@ -259,6 +269,9 @@ function renewalQueueActionErrorFrom(error: unknown): RenewalQueueActionError | 
   }
 
   if (error instanceof Error) {
+    if (error.message === RENEWAL_DRAFT_CLIENT_SCOPE_DENIED) {
+      return permissionError(error.message, 'msp/contracts:errors.renewals.permissions.clientScope');
+    }
     if (error.message.startsWith('Permission denied')) {
       return permissionError(error.message);
     }
@@ -802,6 +815,8 @@ async function createRenewalDraftInTransaction(
   params: {
     clientContractId: string;
     actorUserId: string | null;
+    /** The principal, for the client-scope check on the source assignment's client. */
+    subject: unknown;
     note: string | null;
     /** Replace: unlink a linked draft on both sides and create a fresh one. */
     replaceExisting: boolean;
@@ -849,6 +864,16 @@ async function createRenewalDraftInTransaction(
 
   if ((source as any).is_system_managed_default === true) {
     throw new Error('Renewal draft can only be created for authorable contracts; system-managed default contracts are attribution-only');
+  }
+
+  // This writes a contract for the source's client and stamps the source work item, so the
+  // caller has to be allowed to see that client.
+  const sourceClientId = (source as any).client_id;
+  if (typeof sourceClientId === 'string' && sourceClientId.length > 0) {
+    const clientScope = await createClientScopeContext(trx, tenant, params.subject as IUserWithRoles);
+    if (!await clientScope.permits('client', sourceClientId)) {
+      throw new Error(RENEWAL_DRAFT_CLIENT_SCOPE_DENIED);
+    }
   }
 
   const currentStatus = toRenewalWorkItemStatus((source as any).status);
@@ -1227,6 +1252,7 @@ async function runRenewalDraftAction(
     return await knex.transaction(async (trx) => createRenewalDraftInTransaction(trx, tenant, {
       clientContractId,
       actorUserId,
+      subject: user,
       note: normalizedNote,
       replaceExisting: options.replaceExisting,
       today,

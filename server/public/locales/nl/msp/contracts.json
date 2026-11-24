@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "Verlenging markeren als verlengend is mislukt",
       "failedToRestore": "Contract herstellen is mislukt",
       "failedToResumeDraft": "Concept hervatten is mislukt",
-      "failedToTerminate": "Contract beëindigen is mislukt"
+      "failedToTerminate": "Contract beëindigen is mislukt",
+      "renewalDraftStartsToday": "Deze termijn was al afgelopen, dus het verlengingsconcept begint vandaag ({{date}}) en niet de dag na de oude einddatum. Controleer de datums voordat u het activeert."
     },
     "upcoming": {
       "actions": {
@@ -2871,7 +2872,8 @@
       "notAllowed": "Een van de contractwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht contractveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht contractveld: {{field}}.",
-      "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support."
+      "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support.",
+      "clientScopeDenied": "Toegang geweigerd: contracten van deze klant kunnen niet worden bijgewerkt"
     },
     "wizard": {
       "permissions": {
@@ -2908,7 +2910,8 @@
         "read": "Toestemming geweigerd: de verlengingswachtrij kan niet worden gelezen",
         "update": "Toestemming geweigerd: de verlengingswachtrij kan niet worden bijgewerkt",
         "ownerOtherTenant": "Toestemming geweigerd: verlengingen kunnen niet worden toegewezen aan een gebruiker van een andere tenant.",
-        "contractOtherTenant": "Toestemming geweigerd: de verlenging kan niet worden voltooid met een contract van een andere tenant."
+        "contractOtherTenant": "Toestemming geweigerd: de verlenging kan niet worden voltooid met een contract van een andere tenant.",
+        "clientScope": "Toegang geweigerd: er kan geen verlengingsconcept voor deze klant worden gemaakt"
       },
       "clientContractIdRequired": "Contract-ID van de klant is verplicht.",
       "workItemNotFound": "Verlengingswerkitem niet gevonden. Mogelijk is het bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",

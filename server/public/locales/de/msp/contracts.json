@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "Verlängerung konnte nicht als verlängernd markiert werden",
       "failedToRestore": "Vertrag konnte nicht wiederhergestellt werden",
       "failedToResumeDraft": "Entwurf konnte nicht fortgesetzt werden",
-      "failedToTerminate": "Vertrag konnte nicht beendet werden"
+      "failedToTerminate": "Vertrag konnte nicht beendet werden",
+      "renewalDraftStartsToday": "Diese Laufzeit war bereits beendet, daher beginnt der Verlängerungsentwurf heute ({{date}}) und nicht am Tag nach dem alten Enddatum. Prüfen Sie die Daten, bevor Sie ihn aktivieren."
     },
     "upcoming": {
       "actions": {
@@ -2871,7 +2872,8 @@
       "notAllowed": "Einer der Vertragswerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "missingField": "Erforderliches Vertragsfeld fehlt.",
       "missingFieldNamed": "Erforderliches Vertragsfeld fehlt: {{field}}.",
-      "deleteFailed": "Beim Löschen dieses Vertrags ist ein Fehler aufgetreten. Nennen Sie dem Support die Referenz {{ref}}."
+      "deleteFailed": "Beim Löschen dieses Vertrags ist ein Fehler aufgetreten. Nennen Sie dem Support die Referenz {{ref}}.",
+      "clientScopeDenied": "Zugriff verweigert: Verträge dieses Kunden können nicht aktualisiert werden"
     },
     "wizard": {
       "permissions": {
@@ -2908,7 +2910,8 @@
         "read": "Berechtigung verweigert: Verlängerungswarteschlange kann nicht gelesen werden",
         "update": "Berechtigung verweigert: Verlängerungswarteschlange kann nicht aktualisiert werden",
         "ownerOtherTenant": "Berechtigung verweigert: Verlängerungen können keinem Benutzer eines anderen Mandanten zugewiesen werden.",
-        "contractOtherTenant": "Berechtigung verweigert: Die Verlängerung kann nicht mit einem Vertrag eines anderen Mandanten abgeschlossen werden."
+        "contractOtherTenant": "Berechtigung verweigert: Die Verlängerung kann nicht mit einem Vertrag eines anderen Mandanten abgeschlossen werden.",
+        "clientScope": "Zugriff verweigert: Für diesen Kunden kann kein Verlängerungsentwurf erstellt werden"
       },
       "clientContractIdRequired": "Die Vertrags-ID des Kunden ist erforderlich.",
       "workItemNotFound": "Verlängerungsvorgang nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

@@ -92,6 +92,16 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain('draftDates: renewalDraftToReplace.draftDates,');
   });
 
+  // A successor of a term that has already lapsed cannot open the day after an end date in
+  // the past (that would back-bill the gap), so it opens today. The action says so instead
+  // of leaving the operator to notice the dates on the draft that opens.
+  it('says when a lapsed term makes the draft start today', () => {
+    expect(source).toContain('if (result.starts_after_lapse && result.start_date) {');
+    expect(source).toContain("t('clientContracts.toasts.renewalDraftStartsToday', {");
+    expect(source).toContain("'This term had already ended, so the renewal draft starts today ({{date}}), not the day after the old end date. Review its dates before activating it.',");
+    expect(source).toContain('date: formatDateValue(result.start_date),');
+  });
+
   it('lists lapsed auto-renew contracts read-only with a renewal-draft action', () => {
     expect(source).toContain('const [lapsedAutoRenewRows, setLapsedAutoRenewRows] = useState<LapsedAutoRenewRow[]>([]);');
     expect(source).toContain('data-testid="lapsed-auto-renewals-section"');

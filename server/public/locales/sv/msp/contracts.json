@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "Det gick inte att markera att förnyelsen ska genomföras",
       "failedToRestore": "Det gick inte att återställa avtalet",
       "failedToResumeDraft": "Det gick inte att återuppta utkastet",
-      "failedToTerminate": "Det gick inte att avsluta avtalet"
+      "failedToTerminate": "Det gick inte att avsluta avtalet",
+      "renewalDraftStartsToday": "Den här perioden hade redan löpt ut, så förnyelseutkastet börjar i dag ({{date}}) och inte dagen efter det gamla slutdatumet. Granska datumen innan du aktiverar det."
     },
     "upcoming": {
       "actions": {
@@ -2871,7 +2872,8 @@
       "notAllowed": "Ett av avtalsvärdena är inte tillåtet. Granska formuläret och försök igen.",
       "missingField": "Ett obligatoriskt avtalsfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt avtalsfält saknas: {{field}}.",
-      "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten."
+      "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten.",
+      "clientScopeDenied": "Åtkomst nekad: avtal för den här kunden kan inte uppdateras"
     },
     "wizard": {
       "permissions": {
@@ -2908,7 +2910,8 @@
         "read": "Åtkomst nekad: förnyelsekön kan inte läsas",
         "update": "Åtkomst nekad: förnyelsekön kan inte uppdateras",
         "ownerOtherTenant": "Åtkomst nekad: förnyelser kan inte tilldelas en användare från en annan organisation.",
-        "contractOtherTenant": "Åtkomst nekad: förnyelsen kan inte slutföras med ett avtal från en annan organisation."
+        "contractOtherTenant": "Åtkomst nekad: förnyelsen kan inte slutföras med ett avtal från en annan organisation.",
+        "clientScope": "Åtkomst nekad: det går inte att skapa ett förnyelseutkast för den här kunden"
       },
       "clientContractIdRequired": "Kundavtals-ID krävs.",
       "workItemNotFound": "Förnyelseposten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",

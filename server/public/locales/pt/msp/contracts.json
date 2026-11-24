@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "Falha ao marcar a renovação como renovada",
       "failedToRestore": "Falha ao restaurar o contrato",
       "failedToResumeDraft": "Falha ao retomar o rascunho",
-      "failedToTerminate": "Não foi possível rescindir o contrato"
+      "failedToTerminate": "Não foi possível rescindir o contrato",
+      "renewalDraftStartsToday": "Este prazo já havia terminado, portanto o rascunho de renovação começa hoje ({{date}}) e não no dia seguinte à data de fim anterior. Revise as datas antes de ativá-lo."
     },
     "upcoming": {
       "actions": {
@@ -2871,7 +2872,8 @@
       "notAllowed": "Um dos valores do contrato não é permitido. Revise o formulário e tente novamente.",
       "missingField": "Falta um campo obrigatório do contrato.",
       "missingFieldNamed": "Falta um campo obrigatório do contrato: {{field}}.",
-      "deleteFailed": "Algo deu errado ao excluir este contrato. Informe a referência {{ref}} ao contatar o suporte."
+      "deleteFailed": "Algo deu errado ao excluir este contrato. Informe a referência {{ref}} ao contatar o suporte.",
+      "clientScopeDenied": "Permissão negada: não é possível atualizar os contratos deste cliente"
     },
     "wizard": {
       "permissions": {
@@ -2908,7 +2910,8 @@
         "read": "Permissão negada: não é possível ler a fila de renovações",
         "update": "Permissão negada: não é possível atualizar a fila de renovações",
         "ownerOtherTenant": "Permissão negada: não é possível atribuir renovações a um usuário de outro tenant.",
-        "contractOtherTenant": "Permissão negada: não é possível concluir a renovação com um contrato de outro tenant."
+        "contractOtherTenant": "Permissão negada: não é possível concluir a renovação com um contrato de outro tenant.",
+        "clientScope": "Permissão negada: não é possível criar um rascunho de renovação para este cliente"
       },
       "clientContractIdRequired": "O id do contrato do cliente é obrigatório.",
       "workItemNotFound": "Item de trabalho de renovação não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",

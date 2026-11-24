@@ -98,6 +98,7 @@ import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billi
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
 import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import ContractModel from '@alga-psa/billing/models/contract';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
@@ -1355,10 +1356,11 @@ export class ContractLineService extends BaseService<IContractLine> {
 
     // Client-scope gate, as on the UI action: this update can take a renewal draft live, which
     // re-owns the expiring term's prepaid blocks and re-materializes its service periods for the
-    // owning client.
-    if (current.owner_client_id && context.user) {
-      // SafeApiUser carries the fields the subject resolver reads (id, tenant, roles).
-      const clientScope = await createClientScopeContext(knex, context.tenant, context.user as any);
+    // owning client. The subject comes from the verified `userId` (and API key) rather than from
+    // an attached user object, so a context that carries only ids is gated too instead of
+    // skipping the check.
+    if (current.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, context.tenant, subjectFromServiceContext(context));
       if (!await clientScope.permits('client', current.owner_client_id)) {
         throw new ForbiddenError('Cannot update contracts for this client');
       }
@@ -1527,6 +1529,14 @@ export class ContractLineService extends BaseService<IContractLine> {
         );
       }
       if (is_active === true) {
+        // Client-scope gate, as on the UI "Set to Active": the completion below re-owns the
+        // expiring term's prepaid blocks and truncates its term for the owning client.
+        if (existing.client_id) {
+          const clientScope = await createClientScopeContext(trx, context.tenant, subjectFromServiceContext(context));
+          if (!await clientScope.permits('client', existing.client_id)) {
+            throw new ForbiddenError('Cannot change contract assignments for this client');
+          }
+        }
         result = await this.runAssignmentOperation(() =>
           activateClientContractAssignment(trx, context.tenant, clientContractId)
         );

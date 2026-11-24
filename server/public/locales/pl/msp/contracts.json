@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "Nie udało się oznaczyć odnowienia jako odnawialnego",
       "failedToRestore": "Nie udało się przywrócić umowy",
       "failedToResumeDraft": "Nie udało się wznowić wersji roboczej",
-      "failedToTerminate": "Nie udało się zakończyć umowy"
+      "failedToTerminate": "Nie udało się zakończyć umowy",
+      "renewalDraftStartsToday": "Ten okres już się zakończył, dlatego wersja robocza odnowienia zaczyna się dziś ({{date}}), a nie dzień po poprzedniej dacie zakończenia. Sprawdź daty przed aktywacją."
     },
     "upcoming": {
       "actions": {
@@ -2881,7 +2882,8 @@
       "notAllowed": "Jedna z wartości umowy jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola umowy.",
       "missingFieldNamed": "Brakuje wymaganego pola umowy: {{field}}.",
-      "deleteFailed": "Coś poszło nie tak podczas usuwania tej umowy. Podaj numer referencyjny {{ref}} podczas kontaktu z pomocą techniczną."
+      "deleteFailed": "Coś poszło nie tak podczas usuwania tej umowy. Podaj numer referencyjny {{ref}} podczas kontaktu z pomocą techniczną.",
+      "clientScopeDenied": "Brak uprawnień: nie można aktualizować umów tego klienta"
     },
     "wizard": {
       "permissions": {
@@ -2918,7 +2920,8 @@
         "read": "Odmowa uprawnień: nie można odczytać kolejki odnowień",
         "update": "Odmowa uprawnień: nie można zaktualizować kolejki odnowień",
         "ownerOtherTenant": "Odmowa uprawnień: nie można przypisać odnowień użytkownikowi z innej organizacji.",
-        "contractOtherTenant": "Odmowa uprawnień: nie można zakończyć odnowienia umową z innej organizacji."
+        "contractOtherTenant": "Odmowa uprawnień: nie można zakończyć odnowienia umową z innej organizacji.",
+        "clientScope": "Brak uprawnień: nie można utworzyć wersji roboczej odnowienia dla tego klienta"
       },
       "clientContractIdRequired": "Identyfikator umowy klienta jest wymagany.",
       "workItemNotFound": "Nie znaleziono elementu pracy odnowienia. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",

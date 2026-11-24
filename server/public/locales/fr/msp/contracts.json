@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "Échec du marquage du renouvellement comme renouvelable",
       "failedToRestore": "Échec de la restauration du contrat",
       "failedToResumeDraft": "Échec de la reprise du brouillon",
-      "failedToTerminate": "Échec de la résiliation du contrat"
+      "failedToTerminate": "Échec de la résiliation du contrat",
+      "renewalDraftStartsToday": "Ce terme était déjà échu : le brouillon de renouvellement commence aujourd’hui ({{date}}) et non le lendemain de l’ancienne date de fin. Vérifiez ses dates avant de l’activer."
     },
     "upcoming": {
       "actions": {
@@ -2871,7 +2872,8 @@
       "notAllowed": "L’une des valeurs du contrat n’est pas autorisée. Veuillez vérifier le formulaire et réessayer.",
       "missingField": "Un champ obligatoire du contrat est manquant.",
       "missingFieldNamed": "Un champ obligatoire du contrat est manquant : {{field}}.",
-      "deleteFailed": "Une erreur s'est produite lors de la suppression de ce contrat. Indiquez la référence {{ref}} en contactant le support."
+      "deleteFailed": "Une erreur s'est produite lors de la suppression de ce contrat. Indiquez la référence {{ref}} en contactant le support.",
+      "clientScopeDenied": "Accès refusé : vous ne pouvez pas modifier les contrats de ce client"
     },
     "wizard": {
       "permissions": {
@@ -2908,7 +2910,8 @@
         "read": "Autorisation refusée : impossible de lire la file d’attente des renouvellements",
         "update": "Autorisation refusée : impossible de mettre à jour la file d’attente des renouvellements",
         "ownerOtherTenant": "Autorisation refusée : impossible d’affecter des renouvellements à un utilisateur d’un autre locataire.",
-        "contractOtherTenant": "Autorisation refusée : impossible de finaliser le renouvellement avec un contrat d’un autre locataire."
+        "contractOtherTenant": "Autorisation refusée : impossible de finaliser le renouvellement avec un contrat d’un autre locataire.",
+        "clientScope": "Accès refusé : vous ne pouvez pas créer de brouillon de renouvellement pour ce client"
       },
       "clientContractIdRequired": "L’identifiant du contrat client est obligatoire.",
       "workItemNotFound": "Élément de travail de renouvellement introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",

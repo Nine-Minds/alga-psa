@@ -1258,7 +1258,8 @@
       "failedToMarkRenewing": "No se pudo marcar la renovación como renovable",
       "failedToRestore": "No se pudo restaurar el contrato",
       "failedToResumeDraft": "No se pudo reanudar el borrador",
-      "failedToTerminate": "No se pudo rescindir el contrato"
+      "failedToTerminate": "No se pudo rescindir el contrato",
+      "renewalDraftStartsToday": "Este plazo ya había terminado, así que el borrador de renovación empieza hoy ({{date}}) y no el día siguiente a la fecha de fin anterior. Revise sus fechas antes de activarlo."
     },
     "upcoming": {
       "actions": {
@@ -2871,7 +2872,8 @@
       "notAllowed": "Uno de los valores del contrato no está permitido. Revise el formulario e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio del contrato.",
       "missingFieldNamed": "Falta un campo obligatorio del contrato: {{field}}.",
-      "deleteFailed": "Algo salió mal al eliminar este contrato. Indique la referencia {{ref}} al contactar con soporte."
+      "deleteFailed": "Algo salió mal al eliminar este contrato. Indique la referencia {{ref}} al contactar con soporte.",
+      "clientScopeDenied": "Permiso denegado: no puede actualizar los contratos de este cliente"
     },
     "wizard": {
       "permissions": {
@@ -2908,7 +2910,8 @@
         "read": "Permiso denegado: no se puede leer la cola de renovaciones",
         "update": "Permiso denegado: no se puede actualizar la cola de renovaciones",
         "ownerOtherTenant": "Permiso denegado: no se pueden asignar renovaciones a un usuario de otro inquilino.",
-        "contractOtherTenant": "Permiso denegado: no se puede completar la renovación con un contrato de otro inquilino."
+        "contractOtherTenant": "Permiso denegado: no se puede completar la renovación con un contrato de otro inquilino.",
+        "clientScope": "Permiso denegado: no puede crear un borrador de renovación para este cliente"
       },
       "clientContractIdRequired": "Se requiere el id del contrato del cliente.",
       "workItemNotFound": "No se encontró el elemento de trabajo de renovación. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",

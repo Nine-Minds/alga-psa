@@ -31,6 +31,7 @@ import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
 import { completeRenewalActivation, describeRenewalActivationRefusal } from '../services/renewalActivationService';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   actionError,
   permissionError,
@@ -55,6 +56,9 @@ function billingClientsActionErrorFrom(error: unknown): BillingClientsActionErro
     );
   }
   if (error instanceof Error) {
+    if (error.message === CLIENT_CONTRACT_CLIENT_SCOPE_DENIED) {
+      return permissionError(error.message, 'msp/billing:errors.clientContract.clientScopeDenied');
+    }
     if (error.message.startsWith('Permission denied')) {
       return permissionError(error.message);
     }
@@ -141,6 +145,33 @@ async function assertClientContractAssignmentIsAuthorable(
     throw new Error(
       'System-managed default contracts are attribution-only; assignment lifecycle and date edits are disabled.',
     );
+  }
+}
+
+/**
+ * Refuses an assignment whose client the caller may not see (bundle-narrowed subjects only;
+ * a tenant with no published bundle assignment is unnarrowed and never pays for this).
+ * Thrown rather than returned so it travels the action's own error mapper, which turns it
+ * into a translated permission error.
+ */
+export const CLIENT_CONTRACT_CLIENT_SCOPE_DENIED =
+  'Permission denied: Cannot change contract assignments for this client';
+
+async function assertClientContractAssignmentInClientScope(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientContractId: string,
+): Promise<void> {
+  const row = await tenantScopedTable(trx, tenant, 'client_contracts')
+    .where({ client_contract_id: clientContractId })
+    .first('client_id');
+  const clientId = typeof row?.client_id === 'string' ? row.client_id : null;
+  if (!clientId) return;
+
+  const clientScope = await createClientScopeContext(trx, tenant, user);
+  if (!await clientScope.permits('client', clientId)) {
+    throw new Error(CLIENT_CONTRACT_CLIENT_SCOPE_DENIED);
   }
 }
 
@@ -443,6 +474,11 @@ export const activateClientContractForBilling = withAuth(async (
 
   const activated = await withTransaction(knex, async (trx: Knex.Transaction) => {
     await assertClientContractAssignmentIsAuthorable(trx, tenant, clientContractId);
+    // Client-scope gate, as on the contract header update: activating a renewal draft here
+    // re-owns the expiring term's prepaid blocks, truncates its term and re-materializes its
+    // service periods for the owning client. A subject that may not see that client may not
+    // do that to it.
+    await assertClientContractAssignmentInClientScope(trx, tenant, user, clientContractId);
     const activatedAssignment = await activateClientContractAssignment(trx, tenant, clientContractId);
     // A renewal draft going live completes its renewal here: blocks re-owned, the expiring
     // term truncated to the day before this one starts, the work item closed.

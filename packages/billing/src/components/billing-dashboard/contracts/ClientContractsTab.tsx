@@ -678,6 +678,19 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       }
       await refreshRenewalRows();
       onRefreshNeeded?.();
+      // A lapsed term's successor cannot open the day after an end date months in the past
+      // (that would back-bill the gap), so it opens today. Say so: the dates on the draft
+      // that opens next are not the ones the operator would expect from the old term.
+      if (result.starts_after_lapse && result.start_date) {
+        toast.success(
+          t('clientContracts.toasts.renewalDraftStartsToday', {
+            defaultValue:
+              'This term had already ended, so the renewal draft starts today ({{date}}), not the day after the old end date. Review its dates before activating it.',
+            date: formatDateValue(result.start_date),
+          }),
+          { duration: 8000 },
+        );
+      }
       navigateToContract(result.created_draft_contract_id, result.draft_client_contract_id);
     } catch (mutationError) {
       const message = mutationError instanceof Error

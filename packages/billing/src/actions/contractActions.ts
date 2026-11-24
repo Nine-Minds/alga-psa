@@ -655,7 +655,10 @@ export const updateContract = withAuth(async (
     if (currentContract.owner_client_id) {
       const clientScope = await createClientScopeContext(knex, tenant, user);
       if (!await clientScope.permits('client', currentContract.owner_client_id)) {
-        return permissionError('Permission denied: Cannot update contracts for this client');
+        return permissionError(
+          'Permission denied: Cannot update contracts for this client',
+          'msp/contracts:errors.contract.clientScopeDenied',
+        );
       }
     }
 

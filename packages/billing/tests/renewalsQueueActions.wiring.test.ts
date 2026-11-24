@@ -8,7 +8,7 @@ const source = readFileSync(
 
 describe('renewalsQueueActions wiring', () => {
   it('exports a list action that maps normalized contract assignments into queue rows', () => {
-    expect(source).toContain("import { isMspPrincipalUserType, type RenewalWorkItemStatus } from '@alga-psa/types';");
+    expect(source).toContain("import { isMspPrincipalUserType, type IUserWithRoles, type RenewalWorkItemStatus } from '@alga-psa/types';");
     expect(source).toContain("import { hasPermission } from '@alga-psa/auth/rbac';");
     expect(source).toContain("const requireBillingReadPermission = async (user: unknown, tenant: string): Promise<ActionPermissionError | null> =>");
     expect(source).toContain("requireMspBillingPermission(user, tenant, 'read', 'read renewals queue', 'msp/contracts:errors.renewals.permissions.read')");
