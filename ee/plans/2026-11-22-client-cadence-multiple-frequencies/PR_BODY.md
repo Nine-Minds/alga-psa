@@ -179,6 +179,10 @@ It fires only on a requested change:
   only; a `PUT` does not re-parent a line. The field is one optional property added to the
   published `ContractLineBody` component the create route already referenced — the request shape
   only widens, no component is renamed, so the OpenAPI compatibility gate needs no exception.
+  A `contract_id` that names no contract in the tenant answers **404** and writes nothing: the
+  value reaches `contract_lines.contract_id`, which carries the `contract_lines_contract_fk`
+  foreign key, so unchecked it would have been an unhandled 500 — and the frequency rule would
+  have run with no client cycle to compare against. Bulk create answers the same way.
 - An update whose body sets a divergent frequency, or switches `cadence_owner` to `client` while a
   divergent frequency is stored → 400.
 - An update that does not touch either field, or that repeats the stored values of an existing

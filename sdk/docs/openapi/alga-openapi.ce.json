@@ -54225,6 +54225,16 @@
               }
             }
           },
+          "404": {
+            "description": "`contract_id` names no contract in this tenant. Nothing is written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -54516,6 +54526,16 @@
           },
           "401": {
             "description": "x-api-key missing at middleware.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A line `contract_id` names no contract in this tenant. Nothing is written.",
             "content": {
               "application/json": {
                 "schema": {

@@ -363,6 +363,10 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
         schema: ContractLineApiError,
       },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      404: {
+        description: '`contract_id` names no contract in this tenant. Nothing is written.',
+        schema: ContractLineApiError,
+      },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -463,6 +467,10 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
         schema: ContractLineApiError,
       },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      404: {
+        description: 'A line `contract_id` names no contract in this tenant. Nothing is written.',
+        schema: ContractLineApiError,
+      },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,

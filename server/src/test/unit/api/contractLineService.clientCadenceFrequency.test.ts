@@ -365,6 +365,8 @@ function makeNewLineTrx(options: {
   inserts: Array<Record<string, unknown>>;
   sourceLine?: Record<string, unknown>;
   clientBillingCycle?: string | null;
+  /** False when the requested `contract_id` names no contract in this tenant. */
+  contractFound?: boolean;
 }) {
   return (table: string): any => {
     if (table === 'contract_lines') {
@@ -385,9 +387,13 @@ function makeNewLineTrx(options: {
     if (table === 'contracts as ct') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => ({
-        billing_cycle: options.clientBillingCycle ?? 'monthly',
-      }));
+      builder.first = vi.fn(async () =>
+        options.contractFound === false
+          ? undefined
+          : {
+              contract_id: 'contract-1',
+              billing_cycle: options.clientBillingCycle ?? 'monthly',
+            });
       return builder;
     }
     throw new Error(`Unexpected table access: ${table}`);
@@ -525,9 +531,9 @@ describe('POST /contract-lines: the rule reaches the create route', () => {
     ).not.toHaveProperty('contract_id');
   });
 
-  const createLine = async (billingFrequency: string) => {
+  const createLine = async (billingFrequency: string, options: { contractFound?: boolean } = {}) => {
     const inserts: Array<Record<string, unknown>> = [];
-    const service = await serviceWithTrx(makeNewLineTrx({ inserts }));
+    const service = await serviceWithTrx(makeNewLineTrx({ inserts, contractFound: options.contractFound }));
     // create() re-reads the row through the list query after the transaction;
     // this test is about what the transaction writes.
     vi.spyOn(service as any, 'getById').mockResolvedValue({});
@@ -563,5 +569,38 @@ describe('POST /contract-lines: the rule reaches the create route', () => {
 
     await run();
     expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+
+  /**
+   * `contract_id` now comes from the request, so an id that names nothing has to
+   * be answered: unchecked it reached `contract_lines_contract_fk` as a 500, and
+   * the frequency rule ran with no cycle at all.
+   */
+  it('answers 404 for a contract_id that names no contract, writing nothing', async () => {
+    const { run, inserts } = await createLine('monthly', { contractFound: false });
+
+    await expect(run()).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('answers 404 for an unknown contract_id in a bulk create too', async () => {
+    const inserts: Array<Record<string, unknown>> = [];
+    const service = await serviceWithTrx(makeNewLineTrx({ inserts, contractFound: false }));
+
+    await expect(
+      service.bulkCreateContractLines(
+        {
+          plans: [{
+            contract_id: '11111111-1111-4111-8111-111111111111',
+            contract_line_name: 'Bulk line',
+            contract_line_type: 'Fixed',
+            billing_frequency: 'monthly',
+            cadence_owner: 'client',
+          }],
+        } as any,
+        { tenant: 'tenant-1', userId: 'user-1' } as any,
+      ),
+    ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
+    expect(inserts).toHaveLength(0);
   });
 });

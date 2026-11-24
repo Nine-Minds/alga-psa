@@ -16,6 +16,40 @@ export async function getClientBillingCycle(
   return row?.billing_cycle ?? null;
 }
 
+export type OwnerClientBillingCycleLookup = {
+  /** False when the id names no contract in this tenant. */
+  contractFound: boolean;
+  /** `clients.billing_cycle` of the owning client; null when the contract has none. */
+  billingCycle: string | null;
+};
+
+/**
+ * The owning client's billing cycle for `contractId`, keeping "no such contract"
+ * and "contract with no owning client" apart.
+ *
+ * A writer that accepts a contract id from a request needs the difference: an id
+ * that names nothing is a 404, not a line silently inserted against the
+ * `contract_lines_contract_fk` foreign key.
+ */
+export async function lookupOwnerClientBillingCycleForContract(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  contractId: string | null | undefined,
+): Promise<OwnerClientBillingCycleLookup> {
+  if (!contractId) return { contractFound: false, billingCycle: null };
+  const db = tenantDb(conn, tenant);
+  const query = db.table('contracts as ct');
+  // LEFT: an unowned contract still exists, it just has no cycle to compare a
+  // frequency against.
+  db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id', { type: 'left' });
+  const row = (await query
+    .where('ct.contract_id', contractId)
+    .first({ contract_id: 'ct.contract_id', billing_cycle: 'cli.billing_cycle' })) as
+    | { contract_id?: string | null; billing_cycle?: string | null }
+    | undefined;
+  return { contractFound: Boolean(row), billingCycle: row?.billing_cycle ?? null };
+}
+
 /**
  * `clients.billing_cycle` of the client that owns `contractId`, or null for a
  * template / unowned contract (then no client-cadence frequency rule applies).
@@ -25,14 +59,7 @@ export async function getOwnerClientBillingCycleForContract(
   tenant: string,
   contractId: string | null | undefined,
 ): Promise<string | null> {
-  if (!contractId) return null;
-  const db = tenantDb(conn, tenant);
-  const query = db.table('contracts as ct');
-  db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id');
-  const row = (await query
-    .where('ct.contract_id', contractId)
-    .first({ billing_cycle: 'cli.billing_cycle' })) as { billing_cycle?: string | null } | undefined;
-  return row?.billing_cycle ?? null;
+  return (await lookupOwnerClientBillingCycleForContract(conn, tenant, contractId)).billingCycle;
 }
 
 /** Same lookup keyed by contract line. */
