@@ -288,7 +288,8 @@ export class XeroCsvAdapter implements AccountingExportAdapter {
           amountCents: coerceCents(charge.net_amount) ?? line.amount_cents,
           maxQuantityDecimals: XERO_CSV_MAX_QUANTITY_DECIMALS,
           authoritativeQuantity: charge.seat_quantity_authoritative,
-          maxUnitPriceFractionDigits: XERO_CSV_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoice.currency_code ?? 'USD')
+          maxUnitPriceFractionDigits: XERO_CSV_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoice.currency_code ?? 'USD'),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(invoice.currency_code ?? 'USD')
         });
         const quantity = lineQuantity.quantity;
         const unitAmount = lineQuantity.strategy === 'repriced'

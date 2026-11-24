@@ -536,6 +536,30 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
         sum + Math.round(Number(field(rows, '!SPL', r, 'AMOUNT')) * 100), 0)).toBe(-31675);
     });
 
+    it.each([
+      [600, '-600', '9.33167'],
+      [6000, '-1', '5599'],
+    ] as const)('preserves the two-decimal JPY amount with %i seats', async (seats, quantity, price) => {
+      harness.rows.invoices = [invoice({ currency_code: 'JPY', total_amount: 6159 })];
+      harness.rows.invoice_charges = [{ ...plan(5599, {
+        components: [component('d-prorated', 'unit')]
+      }), tax_amount: 560, total_price: 6159, is_taxable: true }];
+      harness.rows['invoice_charge_details as d'] = [
+        { ...detail('d-prorated', 'svc-prorated', seats, Math.round(5599 / seats), 5599), tax_amount: 560 }
+      ];
+      const { rows } = await transformContent(context([
+        { document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 6159, currency_code: 'JPY' }
+      ]));
+      const spl = splByItem(rows).get('svc-prorated')!;
+      expect(field(rows, '!SPL', spl, 'QNTY')).toBe(quantity);
+      expect(field(rows, '!SPL', spl, 'PRICE')).toBe(price);
+      expect(field(rows, '!SPL', spl, 'AMOUNT')).toBe('-5599');
+      expect(Math.round(Number(quantity) * Number(price) * 100) / 100).toBe(-5599);
+      const taxRow = rows.find(r => r[0] === 'SPL' && field(rows, '!SPL', r, 'EXTRA') === 'AUTOSTAX')!;
+      expect(field(rows, '!SPL', taxRow, 'AMOUNT')).toBe('-560');
+      expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('6159');
+    });
+
     it('passes a bundle-priced service seat quantity through even without a bundle snapshot', async () => {
       harness.rows.invoice_charges = [plan(23196, null)];
       harness.rows['invoice_charge_details as d'] = [

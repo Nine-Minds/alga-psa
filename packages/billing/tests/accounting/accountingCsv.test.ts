@@ -81,9 +81,17 @@ beforeEach(() => {
 });
 
 describe('fixed-plan CSV seat quantities', () => {
-  it.each(['quickbooks_csv', 'xero_csv'])('%s preserves seats, allocated amounts and tax', async (adapterType) => {
+  it.each([
+    ['quickbooks_csv', 'USD', 4, '4', '13.9975'],
+    ['xero_csv', 'USD', 4, '4', '13.9975'],
+    ['quickbooks_csv', 'JPY', 600, '600', '9.3316667'],
+    ['xero_csv', 'JPY', 600, '1', '5599'],
+    ['quickbooks_csv', 'JPY', 600000, '1', '5599'],
+  ] as const)('%s preserves amounts and tax in %s with %i seats', async (adapterType, currency, seats, exportedSeats, price) => {
+    const scale = currency === 'JPY' ? 1 : 100;
+    const money = (amount: number) => (amount / scale).toFixed(currency === 'JPY' ? 0 : 2);
     harness.rows.invoices = [{ invoice_id: 'inv-1', invoice_number: 'INV-1', invoice_date: '2026-01-05',
-      due_date: '2026-02-05', total_amount: 31675, client_id: 'client-1', currency_code: 'USD', tax_source: 'internal' }];
+      due_date: '2026-02-05', total_amount: 31675, client_id: 'client-1', currency_code: currency, tax_source: 'internal' }];
     harness.rows.clients = [{ client_id: 'client-1', client_name: 'Managed client', billing_email: null, payment_terms: null }];
     harness.rows.invoice_charges = [{ item_id: 'plan-1', invoice_id: 'inv-1', service_id: null,
       is_manual: false, is_discount: false, quantity: 1, unit_price: 28795, net_amount: 28795,
@@ -95,13 +103,13 @@ describe('fixed-plan CSV seat quantities', () => {
       ] } }];
     harness.rows.invoice_charge_details = [
       { item_detail_id: 'full', quantity: 4, rate: 4799, allocated_amount: 19196, tax_amount: 1920 },
-      { item_detail_id: 'prorated', quantity: 4, rate: 1400, allocated_amount: 5599, tax_amount: 560 },
+      { item_detail_id: 'prorated', quantity: seats, rate: Math.round(5599 / seats), allocated_amount: 5599, tax_amount: 560 },
       { item_detail_id: 'bundle', quantity: 2, rate: 2000, allocated_amount: 4000, tax_amount: 400 },
     ].map(row => ({ ...row, item_id: 'plan-1', service_id: row.item_detail_id }));
     const context: any = {
       batch: { tenant: 'tenant-x', batch_id: 'batch-1', adapter_type: adapterType, export_type: 'invoice' },
       lines: [{ line_id: 'line-1', document_id: 'inv-1', document_line_id: 'plan-1', client_id: 'client-1',
-        amount_cents: 31675, currency_code: 'USD' }],
+        amount_cents: 31675, currency_code: currency }],
     };
     const { QuickBooksCSVAdapter } = await import('../../src/adapters/accounting/quickBooksCSVAdapter');
     const { XeroCsvAdapter } = await import('../../src/adapters/accounting/xeroCsvAdapter');
@@ -112,19 +120,26 @@ describe('fixed-plan CSV seat quantities', () => {
       : parseCSV(String(result.files![0].content), { header: true }) as Record<string, string>[];
     if (adapterType === 'quickbooks_csv') {
       expect(rows.map(row => [row['*ItemQuantity'], row['*ItemRate'], row['*ItemAmount'], row.TaxAmount, row.TaxCode]))
-        .toEqual([['4', '47.99', '191.96', '19.20', 'OUTPUT'], ['4', '13.9975', '55.99', '5.60', 'OUTPUT'], ['2', '20.00', '40.00', '4.00', 'OUTPUT']]);
+        .toEqual([['4', money(4799), money(19196), money(1920), 'OUTPUT'], [exportedSeats, price, money(5599), money(560), 'OUTPUT'], ['2', money(2000), money(4000), money(400), 'OUTPUT']]);
       expect((result.documents[0].payload as any).totals).toEqual({ amountCents: 28795, taxCents: 2880 });
-      expect(rows.reduce((sum, row) => sum + Math.round(Number(row['*ItemAmount']) * 100) + Math.round(Number(row.TaxAmount) * 100), 0)).toBe(31675);
+      expect(rows.reduce((sum, row) => sum + Math.round(Number(row['*ItemAmount']) * scale) + Math.round(Number(row.TaxAmount) * scale), 0)).toBe(31675);
     } else {
       expect(rows.map(row => [row['*Quantity'], row['*UnitAmount'], row['*TaxType']]))
-        .toEqual([['4', '47.99', 'OUTPUT'], ['4', '13.9975', 'OUTPUT'], ['2', '20.00', 'OUTPUT']]);
-      const amounts = rows.map(row => Math.round(Number(row['*Quantity']) * Number(row['*UnitAmount']) * 100));
+        .toEqual([['4', money(4799), 'OUTPUT'], [exportedSeats, price, 'OUTPUT'], ['2', money(2000), 'OUTPUT']]);
+      const amounts = rows.map(row => Math.round(Number(row['*Quantity']) * Number(row['*UnitAmount']) * scale));
       expect(amounts).toEqual([19196, 5599, 4000]);
       // Xero CSV already delegates tax to the mapped tax type; its 10% tax
       // calculation remains identical because the rounded net amounts match.
       expect(amounts.map(amount => Math.round(amount * 0.1))).toEqual([1920, 560, 400]);
       expect(amounts.reduce((sum, amount) => sum + amount + Math.round(amount * 0.1), 0)).toBe(31675);
     }
+    // Check the importer's two-decimal amount, even when Alga stores whole yen.
+    const amounts = rows.map(row => {
+      const quantity = Number(row[adapterType === 'quickbooks_csv' ? '*ItemQuantity' : '*Quantity']);
+      const rate = Number(row[adapterType === 'quickbooks_csv' ? '*ItemRate' : '*UnitAmount']);
+      return Math.round(quantity * rate * 100) / 100;
+    });
+    expect(amounts).toEqual([19196 / scale, 5599 / scale, 4000 / scale]);
     expect(harness.rows.invoice_charge_details.map(row => row.tax_amount)).toEqual([1920, 560, 400]);
   });
 });

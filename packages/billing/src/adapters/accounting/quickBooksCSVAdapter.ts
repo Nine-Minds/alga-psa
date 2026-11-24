@@ -268,7 +268,8 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
           amountCents: lineAmount,
           maxQuantityDecimals: QBO_CSV_MAX_QUANTITY_DECIMALS,
           authoritativeQuantity: charge.seat_quantity_authoritative,
-          maxUnitPriceFractionDigits: QBO_CSV_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency)
+          maxUnitPriceFractionDigits: QBO_CSV_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(currency)
         });
         const taxAmount = shouldExcludeTax ? 0 : (charge.tax_amount ?? 0);
 

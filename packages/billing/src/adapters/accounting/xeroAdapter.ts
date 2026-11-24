@@ -592,7 +592,8 @@ export class XeroAdapter implements AccountingExportAdapter {
           amountCents: netAmountCents,
           maxQuantityDecimals: XERO_MAX_QUANTITY_DECIMALS,
           authoritativeQuantity: charge.seat_quantity_authoritative,
-          maxUnitPriceFractionDigits: XERO_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoice.currency_code ?? exportLines[0]?.currency_code ?? 'USD')
+          maxUnitPriceFractionDigits: XERO_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoice.currency_code ?? exportLines[0]?.currency_code ?? 'USD'),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(invoice.currency_code ?? exportLines[0]?.currency_code ?? 'USD')
         });
 
         const servicePeriod = resolveXeroLineServicePeriod(line);

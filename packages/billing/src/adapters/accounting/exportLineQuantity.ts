@@ -20,6 +20,8 @@ export interface ExportLineQuantityInput {
   authoritativeQuantity?: boolean;
   /** Allowed fractional digits on minor units (price decimals minus currency digits). */
   maxUnitPriceFractionDigits?: number;
+  /** Target amount decimals minus currency digits; 2 for JPY at a 2dp target. */
+  lineAmountFractionDigits?: number;
 }
 
 export interface ExportLineQuantity {
@@ -46,7 +48,8 @@ export function reconcileExportLineQuantity(input: ExportLineQuantityInput): Exp
         return { quantity: storedQuantity, unitPriceCents, strategy: 'stored' };
       }
       const price = roundTo(amountCents / storedQuantity, input.maxUnitPriceFractionDigits ?? 0);
-      if (Number.isFinite(price) && Math.round(storedQuantity * price) === amountCents) {
+      if (Number.isFinite(price)
+        && roundTo(storedQuantity * price, input.lineAmountFractionDigits ?? 0) === amountCents) {
         return { quantity: storedQuantity, unitPriceCents: price, strategy: 'repriced' };
       }
     }

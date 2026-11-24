@@ -432,7 +432,8 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
           amountCents: lineAmount,
           maxQuantityDecimals: IIF_MAX_QUANTITY_DECIMALS,
           authoritativeQuantity: charge.seat_quantity_authoritative,
-          maxUnitPriceFractionDigits: IIF_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency)
+          maxUnitPriceFractionDigits: IIF_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(currency)
         });
         const lineTax = excludeTax ? 0 : toCents(charge.tax_amount);
         const taxable = Boolean(charge.is_taxable) || toCents(charge.tax_amount) > 0;

@@ -72,9 +72,10 @@ describe('reconcileExportLineQuantity', () => {
 
 
 describe('authoritative fixed-plan seat quantities', () => {
-  const seats = (quantity: unknown, rate: number | null, amount: number, digits = 2) =>
+  const seats = (quantity: unknown, rate: number | null, amount: number, digits = 2, amountDigits = 0) =>
     reconcileExportLineQuantity({ quantity, unitPriceCents: rate, amountCents: amount,
-      maxQuantityDecimals: 6, authoritativeQuantity: true, maxUnitPriceFractionDigits: digits });
+      maxQuantityDecimals: 6, authoritativeQuantity: true, maxUnitPriceFractionDigits: digits,
+      lineAmountFractionDigits: amountDigits });
 
   it('keeps divisible allocations and derives a price for non-divisible allocations', () => {
     expect(seats('4', 1400, 5600)).toEqual({ quantity: 4, unitPriceCents: 1400, strategy: 'stored' });
@@ -90,8 +91,15 @@ describe('authoritative fixed-plan seat quantities', () => {
   });
 
   it('uses currency-relative precision, including whole yen', () => {
-    expect(seats(4, 1400, 5599, 4)).toEqual({ quantity: 4, unitPriceCents: 1399.75, strategy: 'repriced' });
-    expect(seats(3, 1866, 5599, 4)).toEqual({ quantity: 3, unitPriceCents: 1866.3333, strategy: 'repriced' });
+    expect(seats(4, 1400, 5599, 4, 2)).toEqual({ quantity: 4, unitPriceCents: 1399.75, strategy: 'repriced' });
+    expect(seats(3, 1866, 5599, 4, 2)).toEqual({ quantity: 3, unitPriceCents: 1866.3333, strategy: 'repriced' });
+  });
+
+  it('reconciles JPY at the target two-decimal amount precision', () => {
+    // 600 × 9.3317 rounds to 5599 yen, but the target calculates 5599.02.
+    expect(seats(600, 9, 5599, 4, 2)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
+    expect(seats(600, 9, 5599, 5, 2)).toEqual({ quantity: 600, unitPriceCents: 9.33167, strategy: 'repriced' });
+    expect(seats(600000, 0, 5599, 7, 2)).toEqual({ quantity: 1, unitPriceCents: 5599, strategy: 'lump' });
   });
 
   it('never substitutes a fractional seat count, but leaves unflagged behavior unchanged', () => {
