@@ -503,6 +503,12 @@ export interface IClientContractLine extends TenantEntity {
   billing_profile_id?: string | null;
   /** client_contracts.billing_profile_id — step 3 of the resolution chain. */
   contract_billing_profile_id?: string | null;
+  /**
+   * `clients.billing_cycle` of the owning client, when the reader joined it.
+   * Under client cadence this — not `billing_frequency` — is the period the
+   * line is billed on, so a screen that states a frequency needs it.
+   */
+  client_billing_cycle?: string | null;
 }
 
 export interface IClientContractLineCycle extends TenantEntity {

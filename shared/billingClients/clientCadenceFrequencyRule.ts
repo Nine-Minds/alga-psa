@@ -65,6 +65,25 @@ export function isSupportedContractCadenceFrequency(value: string | null | undef
   return canonical !== null && SUPPORTED_CONTRACT_CADENCE_FREQUENCY_SET.has(canonical);
 }
 
+/**
+ * The cadence a line is actually billed on, for any READER that shows or
+ * simulates a frequency.
+ *
+ * Under client cadence the engine derives the line's service periods from
+ * `clients.billing_cycle` and never reads `contract_lines.billing_frequency`,
+ * so the stored frequency is not what gets charged. A reader that prints the
+ * stored value next to the rate tells the customer the wrong period; one that
+ * steps a ledger by it simulates invoices nobody will receive.
+ */
+export function effectiveBillingCadence(
+  line: { cadence_owner?: string | null; billing_frequency?: string | null },
+  clientBillingCycle: string | null | undefined,
+): string | null {
+  const cycle = canonicalCadenceName(clientBillingCycle);
+  if ((line.cadence_owner ?? 'client') === 'client' && cycle !== null) return cycle;
+  return canonicalCadenceName(line.billing_frequency);
+}
+
 const formatEnglishList = (values: readonly string[]): string => {
   if (values.length <= 1) return values[0] ?? '';
   if (values.length === 2) return `${values[0]} and ${values[1]}`;

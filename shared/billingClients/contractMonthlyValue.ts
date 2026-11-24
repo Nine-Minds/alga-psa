@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { effectiveBillingCadence } from './clientCadenceFrequencyRule';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
   resolveMemberRate,
@@ -512,11 +513,10 @@ export async function getContractMonthlyFixedValuesByContract(
   };
   // The cadence the engine bills the line on. Client cadence derives service
   // periods from the client's billing cycle and never reads the line's own
-  // frequency, so the stored frequency is not what gets charged.
+  // frequency, so the stored frequency is not what gets charged. Shared with
+  // every other reader that shows or simulates a frequency.
   const effectiveFrequency = (line: (typeof lines)[number]): string | null =>
-    line.cadence_owner === 'client' && line.owner_client_billing_cycle
-      ? line.owner_client_billing_cycle
-      : line.billing_frequency;
+    effectiveBillingCadence(line, line.owner_client_billing_cycle);
   const lineMonthlyCents = (line: (typeof lines)[number]): number =>
     normalizeToMonthlyCents(linePeriodCents(line), effectiveFrequency(line));
 

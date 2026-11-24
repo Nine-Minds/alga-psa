@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -34,6 +35,11 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
   // Loading state when contract line is null but dialog is open
   const isLoading = isOpen && !contractLine;
 
+  // What the customer is billed on: a line that follows the client's billing
+  // schedule bills once per client period whatever its own frequency says (the
+  // engine never reads that column), so the stored value is not the period.
+  const billedCadence =
+    effectiveBillingCadence(contractLine ?? {}, contractLine?.client_billing_cycle) ?? 'monthly';
   const cadenceOwnerLabel = contractLine?.cadence_owner === 'contract'
     ? t('contractLine.cadenceOwnerContract', 'Contract anniversary')
     : t('contractLine.cadenceOwnerClient', 'Client billing schedule');
@@ -65,7 +71,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.frequency')}</p>
-            <p className="mt-1">{t(`frequency.${contractLine.billing_frequency?.toLowerCase() || 'monthly'}`, { defaultValue: contractLine.billing_frequency || 'Monthly' })}</p>
+            <p className="mt-1">{t(`frequency.${billedCadence}`, { defaultValue: billedCadence })}</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.startDate')}</p>

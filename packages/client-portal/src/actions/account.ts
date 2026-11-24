@@ -15,6 +15,8 @@ import {
   listPaymentMethods,
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
 import { completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
 import { headers } from 'next/headers';
@@ -168,6 +170,7 @@ type ServiceRow = {
   contract_line_type: Service['billing']['type'];
   is_custom: boolean;
   billing_frequency: string;
+  cadence_owner: string | null;
   plan_description: string | null;
   default_rate: number | null;
   custom_rate: number | null;
@@ -598,6 +601,8 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
 
   const clientId = await getClientIdFromUser(knex, user, tenant);
   if (!clientId) return noClientForUserError();
+  // The cadence a client-cadence line is billed on.
+  const clientBillingCycle = await getClientBillingCycle(knex, tenant, clientId);
 
   const now = new Date().toISOString();
 
@@ -641,6 +646,7 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
         'cl.contract_line_type',
         'cl.is_custom',
         'cl.billing_frequency',
+        'cl.cadence_owner',
         'cl.description as contract_line_description',
         // 'bucket.total_hours', // Removed old bucket field
         // 'bucket.overage_rate', // Removed old bucket field
@@ -665,6 +671,7 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
         'cl.contract_line_type',
         'cl.is_custom',
         'cl.billing_frequency',
+        'cl.cadence_owner',
         'cl.description',
         // 'bucket.total_hours', // Removed old bucket field
         // 'bucket.overage_rate', // Removed old bucket field
@@ -679,6 +686,11 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
   });
 
   return services.map((service): Service => {
+    // What the customer is actually billed on. A line that invoices on the
+    // client's billing schedule bills once per THIS client's period whatever
+    // its own frequency column says (the engine never reads it), so printing
+    // the stored value beside the rate would state the wrong period.
+    const billedCadence = effectiveBillingCadence(service, clientBillingCycle);
     const hasCustomRate = service.custom_rate !== null;
     const rate = hasCustomRate ? service.custom_rate : service.default_rate;
     const isBucketPlan = Boolean(service.psbc_total_minutes);
@@ -690,7 +702,7 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
     // Format rate display
     const currencySymbol = getCurrencySymbol('USD'); // TODO: Get currency from contract when available
     const rateDisplay = rate ?
-      `${currencySymbol}${(rate / 100).toFixed(2)}${service.billing_frequency ? ` per ${service.billing_frequency.toLowerCase()}` : ''}` :
+      `${currencySymbol}${(rate / 100).toFixed(2)}${billedCadence ? ` per ${billedCadence}` : ''}` :
       'Contact for pricing';
 
     // Format quantity display
@@ -704,7 +716,7 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
       'N/A';
 
     // Format billing display
-    const billingDisplay = `${service.contract_line_type}${service.is_custom ? ' (Custom)' : ''} - ${service.billing_frequency || 'Contact for details'}`;
+    const billingDisplay = `${service.contract_line_type}${service.is_custom ? ' (Custom)' : ''} - ${billedCadence || 'Contact for details'}`;
 
     return {
       id: service.id,
@@ -738,7 +750,7 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
       } : undefined,
       billing: {
         type: service.contract_line_type,
-        frequency: service.billing_frequency,
+        frequency: billedCadence ?? service.billing_frequency,
         isCustom: service.is_custom,
         description: service.plan_description || undefined,
         display: billingDisplay

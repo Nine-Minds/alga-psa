@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { buildCadencePrepaidBlockLedger } from '@ee/lib/billing/simulator/prepaidBlockLedger';
+import { buildCadencePrepaidBlockLedger, cadenceRuleForLine } from '@ee/lib/billing/simulator/prepaidBlockLedger';
 
 const timing = (start: string, end: string, ratio = 1) =>
   ({ servicePeriodStart: start, servicePeriodEnd: end, coverageRatio: ratio, duePosition: 'advance' }) as any;
@@ -102,5 +102,49 @@ describe('buildCadencePrepaidBlockLedger', () => {
   it('records the cadence the rollover was counted on', () => {
     const { ledger } = ledgerFor({ rollover: 0, hours: {} });
     expect(ledger.cadenceRule).toMatchObject({ owner: 'contract', billingCycle: 'monthly', anchorDate: '2026-11-01' });
+  });
+});
+
+/**
+ * A client-cadence line's service periods come from the CLIENT's billing cycle;
+ * the engine never reads the line's own frequency. The simulator therefore has
+ * to step block validity by the client's cycle too, or it shows a rollover
+ * schedule invoicing will never produce.
+ */
+describe('cadenceRuleForLine', () => {
+  const scenario = (billingCycle?: string) => ({
+    contract_start_date: '2026-11-01T00:00:00Z',
+    horizon: { start_date: '2026-11-01T00:00:00Z', period_count: 3 },
+    invoice_schedule: {
+      billing_cycle: billingCycle,
+      anchor: { day_of_month: 1, month_of_year: null, day_of_week: null, reference_date: null },
+    },
+  }) as any;
+
+  it("follows the client's cycle, not the line's frequency, under client cadence", () => {
+    const rule = cadenceRuleForLine(scenario('monthly'), {
+      billing_frequency: 'quarterly',
+      cadence_owner: 'client',
+    } as any);
+
+    expect(rule).toMatchObject({ owner: 'client', billingCycle: 'monthly' });
+  });
+
+  it("honours the line's frequency on the contract's own schedule", () => {
+    const rule = cadenceRuleForLine(scenario('monthly'), {
+      billing_frequency: 'quarterly',
+      cadence_owner: 'contract',
+    } as any);
+
+    expect(rule).toMatchObject({ owner: 'contract', billingCycle: 'quarterly' });
+  });
+
+  it("falls back to the line's frequency when the scenario states no client cycle", () => {
+    const rule = cadenceRuleForLine(scenario(undefined), {
+      billing_frequency: 'quarterly',
+      cadence_owner: 'client',
+    } as any);
+
+    expect(rule).toMatchObject({ owner: 'client', billingCycle: 'quarterly' });
   });
 });

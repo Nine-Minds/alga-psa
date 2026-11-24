@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Package, FileText, AlertCircle, ScrollText } from 'lucide-react';
@@ -49,6 +50,11 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   const { t } = useTranslation('features/billing');
   // State for plan details dialog
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
+  // What the customer is billed on: a line that follows the client's billing
+  // schedule bills once per client period whatever its own frequency says (the
+  // engine never reads that column), so the stored value is not the period.
+  const billedCadence =
+    effectiveBillingCadence(contractLine ?? {}, contractLine?.client_billing_cycle) ?? 'monthly';
   const cadenceOwnerDescription = contractLine?.cadence_owner === 'contract'
     ? t(
       'contractLine.cadenceOwnerContractDescription',
@@ -68,7 +74,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           {contractLine ? (
             <>
               <p className="mt-2 text-3xl font-semibold">{contractLine.contract_line_name}</p>
-              <p className="mt-1 text-sm text-gray-500">{t(`frequency.${contractLine.billing_frequency?.toLowerCase() || 'monthly'}`)}</p>
+              <p className="mt-1 text-sm text-gray-500">{t(`frequency.${billedCadence}`, { defaultValue: billedCadence })}</p>
               <p className="mt-2 text-sm text-gray-500">{cadenceOwnerDescription}</p>
             </>
           ) : (

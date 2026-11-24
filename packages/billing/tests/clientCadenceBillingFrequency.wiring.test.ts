@@ -157,6 +157,44 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(appliance).toContain("cadence_owner: 'contract',");
   });
 
+  it('every writer of the client cycle goes through the shared entry point', () => {
+    // These three wrote `clients.billing_cycle` (or moved the contract to a
+    // client with another cycle) without the regeneration and the relabel.
+    const clientService = read('../../../server/src/lib/api/services/ClientService.ts');
+    expect(clientService).toContain('applyClientBillingCycleChangeWithStoredAnchor(');
+    expect(clientService).toContain('delete updateData.billing_cycle;');
+    const mapping = read(
+      '../../../server/src/lib/service-requests/mapping/destinations/accountDestinationProvider.ts',
+    );
+    expect(mapping).toContain("field.fieldKey === 'billing_cycle'");
+    expect(mapping).toContain('applyClientBillingCycleChangeWithStoredAnchor(');
+    // Behaviour (moved contracts only, legacy mismatches spared):
+    // packages/clients/src/lib/clientMergeEngine.test.ts.
+    const merge = read('../../clients/src/lib/clientMergeEngine.ts');
+    expect(merge).toContain('refreshClientCadenceLineFrequencies({'.replace('({', '('));
+    expect(merge).toContain('contractIds: movedOwnedContracts.map((row) => row.contract_id)');
+  });
+
+  it('readers show and simulate the cadence the engine bills on', () => {
+    const rule = read('../../../shared/billingClients/clientCadenceFrequencyRule.ts');
+    expect(rule).toContain('export function effectiveBillingCadence(');
+    // Client portal: the customer is told the period they are charged on.
+    const portalAction = read('../../client-portal/src/actions/account.ts');
+    expect(portalAction).toContain('effectiveBillingCadence(service, clientBillingCycle)');
+    const portalQuery = read('../../client-portal/src/actions/client-portal-actions/client-billing.ts');
+    expect(portalQuery).toContain("'cli.billing_cycle as client_billing_cycle'");
+    for (const component of [
+      read('../../client-portal/src/components/billing/BillingOverviewTab.tsx'),
+      read('../../client-portal/src/components/billing/ContractLineDetailsDialog.tsx'),
+    ]) {
+      expect(component).toContain('effectiveBillingCadence(contractLine ?? {}, contractLine?.client_billing_cycle)');
+    }
+    // Valuation normalises by the same rule (behaviour: the monthly-value
+    // agreement case in billingFrequencyClientCadence.db.test.ts).
+    expect(read('../../../shared/billingClients/contractMonthlyValue.ts'))
+      .toContain('effectiveBillingCadence(line, line.owner_client_billing_cycle)');
+  });
+
   it('the audit lists mismatched lines and never rewrites them', () => {
     const source = read('../src/actions/contractCadenceFrequencyAudit.ts');
     expect(source).toContain('listClientCadenceFrequencyMismatches');
