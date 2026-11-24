@@ -84,9 +84,9 @@ both came out with the tenant's ITIL Standard policy, their own categories and t
 Browser checks on the review slot: a custom board switched to ITIL and an ITIL board switched back
 to custom through the board type switch dialog, with both summaries matched against the database
 before the confirm; after each switch the board opens and lists, the tickets keep the priority they
-had, and no SLA assignment moved. This round's screenshot pass over the board editor's "Appearance
-& defaults" section in the light and the dark theme could not be completed: the shared development
-Postgres was refusing new connections ("sorry, too many clients already") for the whole attempt, so
-the boards list never loaded. Sign-in itself succeeded. The section's markup is identical to its
-sibling rows (same container, spacing, label and help text), and the palette-baseline contract that
-counts raw palette classes per file passes.
+had, and no SLA assignment moved. This round added a screenshot pass over the board editor's
+"Appearance & defaults" section in the light and the dark theme: the pin row, the preview card and
+the saved-view row share one container shape, one border token and the same label and help
+typography, and in dark the pin row sits a step above the page exactly as its sibling row in the
+General section does. Nothing in the section stands out. Three earlier attempts failed while the
+shared development Postgres was refusing new connections ("sorry, too many clients already").

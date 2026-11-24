@@ -1330,22 +1330,21 @@ pins the worker's call and the absence of the deleted creates) and
   only at creation, because a database may already hold the journal from an earlier run. T245
   drives it and fails on the old migration (`expected true to be false`).
 
-### The board editor screenshots (PR gate, second pass, item 6) — blocked on shared infrastructure
+### The board editor in both themes (PR gate, second pass, item 6)
 
-Attempted three times on the slot (headless chromium against http://localhost:3115, signing in at
-`/auth/msp/signin` with the re-fill loop the slot's form needs, then
-`/msp/settings?tab=ticketing&section=boards`). Sign-in reached
-`/api/auth/callback/credentials` with 200, but the shared development Postgres answered every new
-connection with `FATAL: sorry, too many clients already` — `docker exec alga_psa_postgres psql`
-could not connect either, for the whole attempt — so the boards list never rendered and the editor
-never opened. By the third attempt sign-in itself could no longer complete. Nothing was killed to
-make room: the connections belong to other worktrees' servers.
+Done on the slot, headless, after three earlier attempts failed while the shared development
+Postgres was answering every new connection with `FATAL: sorry, too many clients already` (it was
+at 170 of 500 backends when it cleared; nothing was killed to make room). Sign-in needs the
+re-fill loop the slot's form requires, and the theme has to be chosen through the app's own
+`#theme-toggle` *after* each load: the saved preference is applied from the database on mount and
+overrides a `localStorage` value set beforehand.
 
-What can be said without the screenshots: the pin row's markup is now character-for-character the
-container, spacing, label and help-text shape of its sibling "Default board for client portal
-tickets" row (`BoardsSettings.tsx`, the `appearance` section), both painted from the theme tokens;
-the palette-baseline contract that counts raw palette classes per file passes at the lowered
-ceiling. The screenshots remain owed.
+What the two screenshots of "Appearance & defaults" show, light and dark: the pin row, the board
+preview card and the "Saved view" row share one container shape, one border token and the same
+label/help typography; in dark the pin row's surface sits a step above the page exactly as its
+sibling "Default board for client portal tickets" row does in the General section. Nothing in the
+section stands out any more. The screenshots were taken outside the repository and removed with
+the scratch script; the palette-baseline contract keeps the file honest from here.
 
 ### Groups
 
