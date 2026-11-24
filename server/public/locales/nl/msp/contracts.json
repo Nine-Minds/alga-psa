@@ -3173,7 +3173,8 @@
     "draftFollowClientSchedule": "Elke {{cycle}} periode factureren volgens het factuurschema van de klant",
     "draftKeepOwnFrequency": "{{frequency}} facturering volgens het eigen schema van het contract behouden",
     "draftFrequencyUnanswered": "Kies wat de {{frequency}} regels factureren op het factuurschema van de klant ({{cycle}}).",
-    "draftClientFallback": "deze klant"
+    "draftClientFallback": "deze klant",
+    "followsClientScheduleUnknownCycle": "Regels volgen het facturatieschema van de klant."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "{{rate}} {{frequency}} factureren op het eigen schema van het contract",

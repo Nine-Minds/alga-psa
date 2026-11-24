@@ -3173,7 +3173,8 @@
     "draftFollowClientSchedule": "Pro {{cycle}} Zeitraum nach dem Kundenabrechnungsplan abrechnen",
     "draftKeepOwnFrequency": "{{frequency}} Abrechnung nach dem eigenen Vertragsplan beibehalten",
     "draftFrequencyUnanswered": "Wählen Sie, was die {{frequency}} Positionen im Kundenabrechnungsplan ({{cycle}}) abrechnen.",
-    "draftClientFallback": "dieser Kunde"
+    "draftClientFallback": "dieser Kunde",
+    "followsClientScheduleUnknownCycle": "Positionen folgen dem Kundenabrechnungsplan."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "{{rate}} {{frequency}} nach dem eigenen Vertragsplan abrechnen",

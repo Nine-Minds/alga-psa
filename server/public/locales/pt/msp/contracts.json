@@ -3173,7 +3173,8 @@
     "draftFollowClientSchedule": "Faturar a cada período {{cycle}} no calendário de faturamento do cliente",
     "draftKeepOwnFrequency": "Manter o faturamento {{frequency}} no calendário próprio do contrato",
     "draftFrequencyUnanswered": "Escolha o que as linhas {{frequency}} faturam no calendário de faturamento do cliente ({{cycle}}).",
-    "draftClientFallback": "este cliente"
+    "draftClientFallback": "este cliente",
+    "followsClientScheduleUnknownCycle": "As linhas seguem o cronograma de faturamento do cliente."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Faturar {{rate}} {{frequency}} na programação do próprio contrato",

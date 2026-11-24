@@ -159,10 +159,17 @@ export function ClientCadenceFrequencyNotice({
         </Label>
       ) : null}
       <p className="text-sm text-[rgb(var(--color-text-600))]">
-        {t('clientCadenceFrequency.followsClientSchedule', {
-          defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
-          cycle: cycleLabel,
-        })}
+        {/* Before a client is picked there is no cycle to name, and naming the
+            schedule twice ("... the client's billing schedule (the client's
+            billing schedule)") says nothing. */}
+        {clientBillingCycle
+          ? t('clientCadenceFrequency.followsClientSchedule', {
+              defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
+              cycle: cycleLabel,
+            })
+          : t('clientCadenceFrequency.followsClientScheduleUnknownCycle', {
+              defaultValue: "Lines follow the client's billing schedule.",
+            })}
       </p>
       <p className="text-xs text-[rgb(var(--color-text-400))]">{pointer}</p>
     </div>

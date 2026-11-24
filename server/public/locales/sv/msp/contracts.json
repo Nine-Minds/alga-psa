@@ -3173,7 +3173,8 @@
     "draftFollowClientSchedule": "Fakturera varje {{cycle}} period enligt kundens faktureringsschema",
     "draftKeepOwnFrequency": "Behåll {{frequency}} fakturering enligt avtalets eget schema",
     "draftFrequencyUnanswered": "Välj vad {{frequency}}-raderna ska fakturera på kundens faktureringsschema ({{cycle}}).",
-    "draftClientFallback": "denna kund"
+    "draftClientFallback": "denna kund",
+    "followsClientScheduleUnknownCycle": "Raderna följer kundens faktureringsschema."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fakturera {{rate}} {{frequency}} enligt avtalets eget schema",

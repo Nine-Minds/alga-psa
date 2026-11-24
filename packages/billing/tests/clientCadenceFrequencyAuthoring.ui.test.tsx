@@ -70,9 +70,8 @@ describe('ClientCadenceFrequencyNotice', () => {
 
   it('still reads sensibly before the client is known', () => {
     render(<ClientCadenceFrequencyNotice clientBillingCycle={null} />);
-    expect(
-      screen.getByText("Lines follow the client's billing schedule (the client's billing schedule)."),
-    ).toBeTruthy();
+    // No client, no cycle to name: the sentence does not repeat itself.
+    expect(screen.getByText("Lines follow the client's billing schedule.")).toBeTruthy();
   });
 
   // The pointer has to name a control the reader can reach. Quick add has no

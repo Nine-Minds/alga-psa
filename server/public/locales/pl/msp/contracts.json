@@ -3185,7 +3185,8 @@
     "draftFollowClientSchedule": "Rozliczaj co okres {{cycle}} według harmonogramu rozliczeń klienta",
     "draftKeepOwnFrequency": "Zachowaj rozliczanie {{frequency}} według własnego harmonogramu umowy",
     "draftFrequencyUnanswered": "Wybierz, co rozliczają pozycje {{frequency}} w harmonogramie rozliczeń klienta ({{cycle}}).",
-    "draftClientFallback": "ten klient"
+    "draftClientFallback": "ten klient",
+    "followsClientScheduleUnknownCycle": "Pozycje są zgodne z harmonogramem rozliczeń klienta."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fakturuj {{rate}} {{frequency}} według własnego harmonogramu umowy",
