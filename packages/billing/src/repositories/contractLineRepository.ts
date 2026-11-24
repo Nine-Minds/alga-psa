@@ -1211,6 +1211,11 @@ export async function fetchTemplateLineViews(
             .where('config_id', configuration.config_id)
             .first('minimum_billable_time', 'round_up_to_nearest')
         : undefined;
+      // Match cloneTemplateLineToContract's authoring fallback. Legacy templates
+      // can have a base Hourly configuration without its typed row; cloning
+      // creates that row with defaults. No base configuration means no clone.
+      const clonesHourly = configuration &&
+        ((configuration.configuration_type ?? lineType) === 'Hourly' || hourly);
       const currencyRate =
         lineType === 'Fixed'
           ? rates.modeDefaults.get(service.service_id) ?? null
@@ -1227,8 +1232,12 @@ export async function fetchTemplateLineViews(
         bucket_overage_rate: field('legacy_bucket_overage_rate', ids),
         has_currency_price: rates.pricedServiceIds.has(service.service_id) || currencyRate !== null,
         unit_of_measure: usage?.unit_of_measure ?? catalogRow?.unit_of_measure ?? null,
-        minimum_billable_time: hourlyMinutesOrNull(hourly?.minimum_billable_time),
-        round_up_to_nearest: hourlyMinutesOrNull(hourly?.round_up_to_nearest),
+        minimum_billable_time: clonesHourly
+          ? hourlyMinutesOrNull(hourly?.minimum_billable_time ?? line.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES)
+          : null,
+        round_up_to_nearest: clonesHourly
+          ? hourlyMinutesOrNull(hourly?.round_up_to_nearest ?? line.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES)
+          : null,
       });
     }
 

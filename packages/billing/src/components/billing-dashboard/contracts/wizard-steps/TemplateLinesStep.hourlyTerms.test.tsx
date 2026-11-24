@@ -33,6 +33,8 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
 
 import { CurrencyFormatProvider } from '@alga-psa/ui/lib';
 import { TemplateLinesStep, TemplateLinesReview } from './TemplateLinesStep';
+import { fetchTemplateLineViews } from '../../../../repositories/contractLineRepository';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 
 const field = () => ({
   slot_key: 'k',
@@ -99,8 +101,79 @@ function StepHarness({ view }: { view: any }) {
 const inputValue = (container: HTMLElement, id: string) =>
   (container.querySelector(`#${id}`) as HTMLInputElement | null)?.value;
 
+// Legacy backfills could copy the base configuration without its typed hourly
+// row. Read the real projection so the screen tests exercise that missing row,
+// rather than assuming which fallback the repository supplies.
+async function legacyView(lineMinutes: number | null = null, hasConfiguration = true) {
+  const view = makeView({ minimum: null, roundUp: null });
+  const rows: Record<string, Record<string, unknown>[]> = {
+    contract_template_lines: [{
+      ...view.lines[0],
+      template_line_name: 'Support',
+      minimum_billable_time: lineMinutes,
+      round_up_to_nearest: lineMinutes,
+    }],
+    contract_template_line_services: [{ service_id: 's1', quantity: 1 }],
+    contract_template_line_service_configuration: hasConfiguration
+      ? [{ service_id: 's1', config_id: 'c1', configuration_type: 'Hourly' }]
+      : [],
+    contract_template_line_service_hourly_config: [],
+  };
+  // Each table has at most one matching row; fluent reads preserve that row.
+  const knex = ((table: string) => {
+    const result = rows[table] ?? [];
+    const query = {
+      where: () => query,
+      whereIn: () => query,
+      orderBy: () => query,
+      select: () => query,
+      first: async () => result[0],
+      then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
+    };
+    return query;
+  }) as unknown as Parameters<typeof fetchTemplateLineViews>[0];
+  view.lines = await fetchTemplateLineViews(knex, 'tenant-1', 't1', 'USD', {
+    template_id: 't1',
+    template_currency: 'USD',
+    target_currency: 'USD',
+    source: 'base',
+    price_set_currencies: [],
+    slots: [],
+    amountBySlot: new Map(),
+  });
+  return view;
+}
+
 describe('template line hourly terms in the contract wizard', () => {
   afterEach(() => cleanup());
+
+  it.each([
+    [null, DEFAULT_HOURLY_MINUTES],
+    [0, 0],
+    [30, 30],
+  ])('shows the clone terms for a missing typed row and line value %s', async (lineMinutes, expected) => {
+    const view = await legacyView(lineMinutes);
+    const onChange = vi.fn();
+    const { container } = render(
+      <CurrencyFormatProvider currencyCode="USD">
+        <TemplateLinesStep view={view} isLoading={false} loadError={null} edits={[]} onChange={onChange} />
+        <TemplateLinesReview view={view} edits={[]} />
+      </CurrencyFormatProvider>,
+    );
+
+    expect(inputValue(container, 'tpl-line-min-l1')).toBe(String(expected));
+    expect(inputValue(container, 'tpl-line-round-l1')).toBe(String(expected));
+    expect(container.querySelector('#tpl-line-review-hourly-l1')).toHaveTextContent(
+      expected === 0 ? 'No minimum · No rounding' : `Min ${expected} min · Rounds to ${expected} min`,
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not invent clone defaults when there is no configuration to clone', async () => {
+    const view = await legacyView(null, false);
+    expect(view.lines[0].services[0].minimum_billable_time).toBeNull();
+    expect(view.lines[0].services[0].round_up_to_nearest).toBeNull();
+  });
 
   it('prefills the step with the template\'s per-service terms', () => {
     const { container } = render(<StepHarness view={makeView({ minimum: 30, roundUp: 10 })} />);
