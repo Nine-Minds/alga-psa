@@ -2697,7 +2697,9 @@
         "discountName": "Rabattnamn",
         "discountType": "Rabattyp",
         "discountValue": "Rabattvärde",
+        "lineMinimumBillableMinutes": "Minsta debiterbara antal minuter för avtalsraden",
         "lineName": "Avtalsradsnamn",
+        "lineRoundUpMinutes": "Avrunda uppåt till minuter för avtalsraden",
         "lineType": "Radtyp",
         "minimumBillableMinutes": "Minsta debiterbara antal minuter",
         "minimumUsage": "Minsta förbrukning",
@@ -2721,8 +2723,10 @@
         "quarterly": "Kvartalsvis",
         "semi-annually": "Halvårsvis"
       },
+      "hourlyTermsOverriddenByLine": "Avtalsradens minimum och avrundning ersätter dessa värden.",
       "licenseSuffix": " · licens",
       "lineCount": "Rader: {{count}}",
+      "lineHourlyTermsHint": "De gäller hela avtalsraden. Lämna tomt för att använda varje tjänsts egna värden; 0 betyder inget minimum eller ingen avrundning.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "oneService": "1 tjänst",
       "serviceCount": "Tjänster: {{count}}",
@@ -2736,6 +2740,7 @@
       "oneTime": "engångsdebitering",
       "overtime": "övertid",
       "placeholders": {
+        "fromServiceTerms": "från tjänster",
         "minimum": "minimivärde",
         "minimumMinutes": "minsta antal minuter",
         "overtimeRate": "övertidstaxa per timme",

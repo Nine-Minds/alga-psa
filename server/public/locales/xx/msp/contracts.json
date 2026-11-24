@@ -2697,7 +2697,9 @@
         "discountName": "⟦Ḓīşƈȯŭƞŧ ƞȧḿḗ⟧",
         "discountType": "⟦Ḓīşƈȯŭƞŧ ŧẏƥḗ⟧",
         "discountValue": "⟦Ḓīşƈȯŭƞŧ ṽȧŀŭḗ⟧",
+        "lineMinimumBillableMinutes": "⟦Ŀīƞḗ ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ḿīƞŭŧḗş⟧",
         "lineName": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ ƞȧḿḗ⟧",
+        "lineRoundUpMinutes": "⟦Ŀīƞḗ řȯŭƞḓ ŭƥ ŧȯ ḿīƞŭŧḗş⟧",
         "lineType": "⟦Ŀīƞḗ ŧẏƥḗ⟧",
         "minimumBillableMinutes": "⟦Ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ḿīƞŭŧḗş⟧",
         "minimumUsage": "⟦Ḿīƞīḿŭḿ ŭşȧɠḗ⟧",
@@ -2721,8 +2723,10 @@
         "quarterly": "⟦Ɋŭȧřŧḗřŀẏ⟧",
         "semi-annually": "⟦Şḗḿī-ȧƞƞŭȧŀŀẏ⟧"
       },
+      "hourlyTermsOverriddenByLine": "⟦Ŧħḗ ŀīƞḗ'ş ḿīƞīḿŭḿ ȧƞḓ řȯŭƞḓīƞɠ řḗƥŀȧƈḗ ŧħḗşḗ.⟧",
       "licenseSuffix": "⟦ · ŀīƈḗƞşḗ⟧",
       "lineCount": "⟦{{count}} ŀīƞḗş⟧",
+      "lineHourlyTermsHint": "⟦Ŧħḗşḗ ƀīŀŀ ŧħḗ ẇħȯŀḗ ŀīƞḗ. Ŀḗȧṽḗ ƀŀȧƞķ ŧȯ ŭşḗ ḗȧƈħ şḗřṽīƈḗ'ş ȯẇƞ ŧḗřḿş; 0 ḿḗȧƞş ƞȯ ḿīƞīḿŭḿ ȯř ƞȯ řȯŭƞḓīƞɠ.⟧",
       "lineSummary": "⟦{{type}} · {{frequency}} · {{timing}} · {{services}}⟧",
       "oneService": "⟦1 şḗřṽīƈḗ⟧",
       "serviceCount": "⟦{{count}} şḗřṽīƈḗş⟧",
@@ -2736,6 +2740,7 @@
       "oneTime": "⟦ȯƞḗ-ŧīḿḗ⟧",
       "overtime": "⟦ȯṽḗřŧīḿḗ⟧",
       "placeholders": {
+        "fromServiceTerms": "⟦ƒřȯḿ şḗřṽīƈḗş⟧",
         "minimum": "⟦ḿīƞīḿŭḿ⟧",
         "minimumMinutes": "⟦ḿīƞīḿŭḿ ḿīƞŭŧḗş⟧",
         "overtimeRate": "⟦ȯṽḗřŧīḿḗ řȧŧḗ ƥḗř ħȯŭř⟧",

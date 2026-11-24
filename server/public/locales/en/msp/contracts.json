@@ -2697,7 +2697,9 @@
         "discountName": "Discount name",
         "discountType": "Discount type",
         "discountValue": "Discount value",
+        "lineMinimumBillableMinutes": "Line minimum billable minutes",
         "lineName": "Contract line name",
+        "lineRoundUpMinutes": "Line round up to minutes",
         "lineType": "Line type",
         "minimumBillableMinutes": "Minimum billable minutes",
         "minimumUsage": "Minimum usage",
@@ -2721,8 +2723,10 @@
         "quarterly": "Quarterly",
         "semi-annually": "Semi-annually"
       },
+      "hourlyTermsOverriddenByLine": "The line's minimum and rounding replace these.",
       "licenseSuffix": " · license",
       "lineCount": "{{count}} lines",
+      "lineHourlyTermsHint": "These bill the whole line. Leave blank to use each service's own terms; 0 means no minimum or no rounding.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "oneService": "1 service",
       "serviceCount": "{{count}} services",
@@ -2736,6 +2740,7 @@
       "oneTime": "one-time",
       "overtime": "overtime",
       "placeholders": {
+        "fromServiceTerms": "from services",
         "minimum": "minimum",
         "minimumMinutes": "minimum minutes",
         "overtimeRate": "overtime rate per hour",
