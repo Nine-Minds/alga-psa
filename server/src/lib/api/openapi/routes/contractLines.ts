@@ -149,6 +149,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
           fixed_adjustment: zOpenApi.number().optional(),
         })
         .optional(),
+      // Copying a line that invoices on the client billing schedule at a
+      // frequency the client's cycle does not match authors that frequency
+      // again, and the engine would charge its full rate every client period.
+      // Such a copy needs an explicit answer; omitting it is a 400 describing
+      // both options.
+      divergent_frequency_resolution: zOpenApi
+        .enum(['contract-cadence', 'client-period'])
+        .optional(),
     }),
   );
 
@@ -400,7 +408,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines/bulk',
     summary: 'Bulk create contract lines',
-    description: 'Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array.',
+    description: 'Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array. Each line goes through the same cadence rule as a single create: a billing_frequency other than the owning client billing cycle is refused (400) for a line that invoices on the client billing schedule.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkCreateContractLinesBody } },
@@ -625,7 +633,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-lines/{id}/copy',
     summary: 'Copy contract line',
     description:
-      'Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic.',
+      'Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: CopyContractLineBody } },

@@ -91,6 +91,14 @@ function createAddClientContractLineTrx(options?: { templateContractId?: string 
     })),
   };
 
+  const ownerClientBuilder: any = {
+    join: vi.fn(() => ownerClientBuilder),
+    leftJoin: vi.fn(() => ownerClientBuilder),
+    where: vi.fn(() => ownerClientBuilder),
+    andWhere: vi.fn(() => ownerClientBuilder),
+    first: vi.fn(async () => ({ billing_cycle: 'monthly' })),
+  };
+
   const trx: any = vi.fn((table: string) => {
     if (table === 'client_contracts') {
       return clientContractsBuilder;
@@ -98,6 +106,13 @@ function createAddClientContractLineTrx(options?: { templateContractId?: string 
 
     if (table === 'contract_lines') {
       return contractLinesBuilder;
+    }
+
+    // The copy rule reads the owning client's billing cycle (contracts joined
+    // to clients): this template line is monthly and so is the client, so the
+    // copy needs no explicit answer.
+    if (table === 'contracts as ct') {
+      return ownerClientBuilder;
     }
 
     throw new Error(`Unexpected table ${table}`);

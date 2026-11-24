@@ -2093,11 +2093,28 @@ export class ContractLineService extends BaseService<IContractLine> {
       // Get source plan
       const sourcePlan = await this.getExistingPlan(data.source_contract_line_id, context, trx);
       
+      // A copy authors its frequency again, so the copy rule applies: the source
+      // line's own cadence owner decides, and a client-cadence source whose
+      // frequency is not the client's cycle needs an explicit resolution
+      // (otherwise a 400 naming both options, raised before anything is written).
+      const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: sourcePlan.cadence_owner,
+        sourceBillingFrequency: sourcePlan.billing_frequency,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+          trx,
+          context.tenant,
+          (sourcePlan as { contract_id?: string }).contract_id,
+        ),
+        resolution: data.divergent_frequency_resolution,
+      });
+
       // Create new plan
 // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
       const newPlanData = {
         ...sourcePlan,
         billing_timing: resolveEffectiveBillingTiming(sourcePlan.contract_line_type, sourcePlan.billing_timing),
+        cadence_owner: copiedCadence.cadence_owner,
+        billing_frequency: copiedCadence.billing_frequency ?? sourcePlan.billing_frequency,
         contract_line_id: uuidv4(),
         contract_line_name: data.new_contract_line_name,
         is_custom: true,
@@ -2325,11 +2342,33 @@ export class ContractLineService extends BaseService<IContractLine> {
         for (const planData of data.plans) {
           // Validate each plan
           await this.validatePlanCreation(planData, context, trx);
-          
+
+          // Same rule as the single create: under client cadence the engine
+          // bills one client period at a time and never reads the line
+          // frequency, so a divergent value is refused (400) instead of being
+          // accepted and silently ignored.
+          const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
+            lineType: planData.contract_line_type ?? null,
+            cadenceOwner: planData.cadence_owner,
+            defaultCadenceOwner: DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
+            billingTiming: (planData as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
+            enableProration: (planData as { enable_proration?: boolean }).enable_proration,
+            billingFrequency: planData.billing_frequency,
+            clientBillingCycle: await getOwnerClientBillingCycleForContract(
+              trx,
+              context.tenant,
+              (planData as { contract_id?: string }).contract_id,
+            ),
+          });
+
           // Create plan
           const auditedData = await this.addCreateAuditFields(trx, {
             contract_line_id: uuidv4(),
-            ...planData
+            ...planData,
+            cadence_owner: recurringAuthoringPolicy.cadenceOwner,
+            ...(recurringAuthoringPolicy.billingFrequency !== null
+              ? { billing_frequency: recurringAuthoringPolicy.billingFrequency }
+              : {}),
           }, context);
           
           const [plan] = await tenantDb(trx, context.tenant).table('contract_lines').insert(await this.filterAuditFields(trx, auditedData)).returning('*');

@@ -121,6 +121,19 @@ function buildWriteTrx(params: { templateLine: Record<string, unknown>; insertMo
       };
     }
 
+    // The copy rule reads the owning client's billing cycle (contracts joined
+    // to clients). This template line is monthly and so is the client, so the
+    // copy needs no answer.
+    if (table === 'contracts as ct') {
+      const builder: any = {};
+      builder.join = vi.fn(() => builder);
+      builder.leftJoin = vi.fn(() => builder);
+      builder.where = vi.fn(() => builder);
+      builder.andWhere = vi.fn(() => builder);
+      builder.first = vi.fn().mockResolvedValue({ billing_cycle: 'monthly' });
+      return builder;
+    }
+
     throw new Error(`Unexpected write table: ${table}`);
   }) as any;
 
@@ -217,6 +230,9 @@ describe('clientContractLineActions recurring compatibility', () => {
       expect.objectContaining({
         billing_timing: 'arrears',
         cadence_owner: 'client',
+        // Under the client's schedule the line stores the cycle the engine
+        // bills on, canonically spelled.
+        billing_frequency: 'monthly',
       }),
     );
     expect(cloneTemplateContractLineAsyncMock).toHaveBeenCalledWith(

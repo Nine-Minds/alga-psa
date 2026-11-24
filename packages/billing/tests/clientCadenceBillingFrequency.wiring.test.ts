@@ -142,6 +142,21 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(schema).toContain('divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()');
   });
 
+  it('every other writer of a new line goes through the rule too', () => {
+    const service = read('../../../server/src/lib/api/services/ContractLineService.ts');
+    // The copy endpoint authors the frequency again, so the copy rule applies.
+    expect(service).toContain('sourceCadenceOwner: sourcePlan.cadence_owner');
+    expect(service).toContain('resolution: data.divergent_frequency_resolution');
+    // Bulk create resolves the same policy the single create does.
+    expect(service).toContain('lineType: planData.contract_line_type ?? null');
+    const clientActions = read('../../clients/src/actions/clientContractLineActions.ts');
+    expect(clientActions).toContain('resolveCopiedClientCadenceFrequency({');
+    expect(clientActions).toContain('resolveStoredLineCadenceColumns');
+    // The appliance licence bills on the cadence its term describes.
+    const appliance = read('../../../ee/temporal-workflows/src/activities/appliance-license-activities.ts');
+    expect(appliance).toContain("cadence_owner: 'contract',");
+  });
+
   it('the audit lists mismatched lines and never rewrites them', () => {
     const source = read('../src/actions/contractCadenceFrequencyAudit.ts');
     expect(source).toContain('listClientCadenceFrequencyMismatches');

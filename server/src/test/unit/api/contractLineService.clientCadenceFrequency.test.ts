@@ -355,3 +355,140 @@ describe('ContractLineService.assignPlanToClient: template copy onto a client', 
     expect(inserts[0].cadence_owner).toBe('client');
   });
 });
+
+/**
+ * The other two REST writers of a NEW line: the copy endpoint and bulk create.
+ * Both inserted straight into `contract_lines`, so a frequency the engine
+ * ignores could still be authored through them.
+ */
+function makeNewLineTrx(options: {
+  inserts: Array<Record<string, unknown>>;
+  sourceLine?: Record<string, unknown>;
+  clientBillingCycle?: string | null;
+}) {
+  return (table: string): any => {
+    if (table === 'contract_lines') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      // The duplicate-name guard in validatePlanCreation, and the copy's source read.
+      builder.first = vi.fn(async () =>
+        options.sourceLine ? { ...options.sourceLine } : null);
+      builder.insert = vi.fn((payload: Record<string, unknown>) => {
+        options.inserts.push(payload);
+        return builder;
+      });
+      builder.returning = vi.fn(async () => [
+        { ...(options.inserts[options.inserts.length - 1] ?? {}) },
+      ]);
+      return builder;
+    }
+    if (table === 'contracts as ct') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => ({
+        billing_cycle: options.clientBillingCycle ?? 'monthly',
+      }));
+      return builder;
+    }
+    throw new Error(`Unexpected table access: ${table}`);
+  };
+}
+
+async function serviceWithTrx(trx: (table: string) => any) {
+  withTransaction.mockImplementation(async (_knex: unknown, fn: any) => fn(trx));
+  const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+  const service = new ContractLineService();
+  vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+  return service;
+}
+
+describe('ContractLineService.copyPlan: copying authors the frequency again', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const copy = async (resolution?: 'contract-cadence' | 'client-period') => {
+    const inserts: Array<Record<string, unknown>> = [];
+    const service = await serviceWithTrx(makeNewLineTrx({ inserts, sourceLine: STORED_LINE }));
+    const run = () =>
+      service.copyPlan(
+        {
+          source_contract_line_id: 'line-1',
+          new_contract_line_name: 'Copy of quarterly line',
+          copy_services: false,
+          copy_configurations: false,
+          divergent_frequency_resolution: resolution,
+        } as any,
+        { tenant: 'tenant-1', userId: 'user-1' } as any,
+      );
+    return { run, inserts };
+  };
+
+  it('refuses copying a legacy mismatched line without an answer, writing nothing', async () => {
+    const { run, inserts } = await copy();
+
+    await expect(run()).rejects.toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
+      choiceRequired: true,
+      clientBillingCycle: 'monthly',
+      authoredFrequency: 'quarterly',
+    });
+    expect(inserts).toHaveLength(0);
+  });
+
+  it("keeps the authored frequency on the contract's own schedule when asked", async () => {
+    const { run, inserts } = await copy('contract-cadence');
+
+    await run();
+    expect(inserts[0]).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly' });
+  });
+
+  it('stores the client cycle when the rate is confirmed per client period', async () => {
+    const { run, inserts } = await copy('client-period');
+
+    await run();
+    expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+});
+
+describe('ContractLineService.bulkCreateContractLines: same rule as a single create', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const bulkCreate = async (billingFrequency: string) => {
+    const inserts: Array<Record<string, unknown>> = [];
+    const service = await serviceWithTrx(makeNewLineTrx({ inserts }));
+    const run = () =>
+      service.bulkCreateContractLines(
+        {
+          plans: [{
+            contract_id: 'contract-1',
+            contract_line_name: 'Bulk line',
+            contract_line_type: 'Fixed',
+            billing_frequency: billingFrequency,
+            cadence_owner: 'client',
+          }],
+        } as any,
+        { tenant: 'tenant-1', userId: 'user-1' } as any,
+      );
+    return { run, inserts };
+  };
+
+  it('refuses a divergent frequency, naming the client cycle, and writes nothing', async () => {
+    const { run, inserts } = await bulkCreate('quarterly');
+
+    await expect(run()).rejects.toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
+      statusCode: 400,
+    });
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('writes the client cycle for a line that states it', async () => {
+    const { run, inserts } = await bulkCreate('monthly');
+
+    await run();
+    expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+});

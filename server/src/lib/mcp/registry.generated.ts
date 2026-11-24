@@ -16816,7 +16816,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/bulk",
     "displayName": "Bulk create contract lines",
     "summary": "Bulk create contract lines",
-    "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array.",
+    "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array. Each line goes through the same cadence rule as a single create: a billing_frequency other than the owning client billing cycle is refused (400) for a line that invoices on the client billing schedule.",
     "tags": [
       "Contract Lines"
     ],
@@ -17831,7 +17831,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/copy",
     "displayName": "Copy contract line",
     "summary": "Copy contract line",
-    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic.",
+    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
     "tags": [
       "Contract Lines"
     ],
@@ -17878,6 +17878,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "number"
             }
           }
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [

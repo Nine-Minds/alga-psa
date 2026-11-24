@@ -855,7 +855,11 @@ export const copyContractLineSchema = z.object({
   modify_rates: z.object({
     percentage_change: z.number().optional(),
     fixed_adjustment: z.number().optional()
-  }).optional()
+  }).optional(),
+  // Copying a line whose stored frequency is not the owning client's billing
+  // cycle authors that frequency again, so the copy needs an explicit answer:
+  // bill it on the contract's own schedule, or per client billing period.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 // Plan template

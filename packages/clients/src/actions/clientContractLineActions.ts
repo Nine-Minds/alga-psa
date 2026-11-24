@@ -7,7 +7,16 @@ import type { IClientContractLine } from '@alga-psa/types';
 import { Temporal } from '@js-temporal/polyfill';
 import { toPlainDate, toISODate } from '@alga-psa/core';
 import { normalizeLiveRecurringStorage, normalizeRecurringStorageForLineType } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
-import { resolveCadenceOwner } from '@alga-psa/shared/billingClients/recurringTiming';
+import {
+  DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
+  resolveRecurringAuthoringPolicy,
+} from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
+import {
+  isClientCadenceFrequencyNotAllowedError,
+  resolveCopiedClientCadenceFrequency,
+  type DivergentFrequencyResolution,
+} from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import {
   legacyCloneAmountReader,
   resolveTemplateAmountsForContract,
@@ -28,6 +37,11 @@ export type ClientContractLineMutationResult = void | ActionMessageError | Actio
 function clientContractLineActionErrorFrom(error: unknown): ActionMessageError | ActionPermissionError | null {
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+  }
+  // The frequency rule's own sentence names the client's cycle and the way out,
+  // so it is surfaced rather than collapsed into "failed to add".
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return actionError(error.message);
   }
   if (error instanceof Error) {
     const message = error.message;
@@ -293,18 +307,46 @@ function assertContractLineMutationAllowed(
   }
 }
 
-async function getExistingCadenceOwner(
+/**
+ * The cadence columns a stored line is updated with.
+ *
+ * Under client cadence the engine derives service periods from the client's
+ * billing cycle and never reads `billing_frequency`, so a requested frequency
+ * that is not that cycle is refused rather than stored and ignored. An
+ * unchanged value is not a change: a request that repeats the stored frequency
+ * of a legacy mismatched line leaves that column byte-identical.
+ */
+async function resolveStoredLineCadenceColumns(
   trx: Knex.Transaction,
   tenant: string,
-  clientContractLineId: string,
-): Promise<IClientContractLine['cadence_owner']> {
+  contractLineId: string,
+  updates: Partial<IClientContractLine>,
+): Promise<{ cadence_owner: IClientContractLine['cadence_owner']; billing_frequency?: string }> {
   const existingLine = await tenantDb(trx, tenant).table('contract_lines')
-    .where({
-      contract_line_id: clientContractLineId,
-    })
-    .first('cadence_owner');
-
-  return resolveCadenceOwner(existingLine?.cadence_owner);
+    .where({ contract_line_id: contractLineId })
+    .first('cadence_owner', 'billing_frequency', 'contract_line_type', 'contract_id');
+  const touchesCadence = 'cadence_owner' in updates || 'billing_frequency' in updates;
+  const policy = resolveRecurringAuthoringPolicy({
+    lineType: (updates as { contract_line_type?: string | null }).contract_line_type
+      ?? existingLine?.contract_line_type
+      ?? null,
+    cadenceOwner: updates.cadence_owner ?? null,
+    fallbackCadenceOwner: existingLine?.cadence_owner ?? null,
+    defaultCadenceOwner: DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
+    billingFrequency: (updates as { billing_frequency?: string | null }).billing_frequency ?? null,
+    fallbackBillingFrequency: existingLine?.billing_frequency ?? null,
+    // Only read the owning client's cycle when the request touches cadence:
+    // otherwise there is no rule to apply and no reason to pay for the join.
+    clientBillingCycle: touchesCadence
+      ? await getOwnerClientBillingCycleForContract(trx, tenant, existingLine?.contract_id)
+      : null,
+  });
+  return {
+    cadence_owner: policy.cadenceOwner,
+    ...(policy.billingFrequency !== null && policy.billingFrequency !== existingLine?.billing_frequency
+      ? { billing_frequency: policy.billingFrequency }
+      : {}),
+  };
 }
 
 
@@ -384,7 +426,12 @@ export const updateClientContractLine = withAuth(async (
     assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
-      const cadenceOwner = updates.cadence_owner ?? await getExistingCadenceOwner(trx, tenant, identity.contractLineId);
+      const cadenceColumns = await resolveStoredLineCadenceColumns(
+        trx,
+        tenant,
+        identity.contractLineId,
+        updates,
+      );
 
       // Filter updates to include only columns that exist on contract_lines
       const {
@@ -399,7 +446,11 @@ export const updateClientContractLine = withAuth(async (
         ...validUpdates
       } = updates as any;
 
-      validUpdates.cadence_owner = cadenceOwner;
+      Object.assign(validUpdates, cadenceColumns);
+      if (cadenceColumns.billing_frequency === undefined) {
+        // A frequency the request did not change is never rewritten.
+        delete validUpdates.billing_frequency;
+      }
 
       return await tenantDb(trx, tenant).table('contract_lines')
         .where({
@@ -462,6 +513,22 @@ export const addClientContractLine = withAuth(async (
       }
       // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
       const templateRecurringStorage = normalizeRecurringStorageForLineType(templateLine, templateLine.contract_line_type);
+      // A template line authored "quarterly, 900.00" on the client schedule
+      // would bill 900.00 every CLIENT period here: the engine derives a
+      // client-cadence line's periods from `clients.billing_cycle`. The source
+      // line's own cadence owner decides, and a divergent client-cadence copy
+      // is refused rather than silently normalized.
+      const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: newBilling.cadence_owner ?? templateRecurringStorage.cadence_owner,
+        sourceBillingFrequency: templateLine.billing_frequency,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+          trx,
+          tenant,
+          clientContract.contract_id,
+        ),
+        resolution: (newBilling as { divergent_frequency_resolution?: DivergentFrequencyResolution })
+          .divergent_frequency_resolution,
+      });
 
       // Check if this contract already has a line from the same template
       const existingLine = await db.table('contract_lines')
@@ -499,11 +566,11 @@ export const addClientContractLine = withAuth(async (
           contract_id: clientContract.contract_id,
           contract_line_name: templateLine.contract_line_name,
           description: templateLine.description,
-          billing_frequency: templateLine.billing_frequency,
+          billing_frequency: copiedCadence.billing_frequency ?? templateLine.billing_frequency,
           contract_line_type: templateLine.contract_line_type,
           service_category: newBilling.service_category ?? templateLine.service_category,
           billing_timing: templateRecurringStorage.billing_timing,
-          cadence_owner: newBilling.cadence_owner ?? templateRecurringStorage.cadence_owner,
+          cadence_owner: copiedCadence.cadence_owner,
           is_active: newBilling.is_active ?? true,
           is_custom: false,
           custom_rate: newBilling.custom_rate ?? templateAmountReader.lineRate(),
@@ -622,8 +689,13 @@ export const editClientContractLine = withAuth(async (
 
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
-      updateData.cadence_owner =
-        updates.cadence_owner ?? await getExistingCadenceOwner(trx, tenant, identity.contractLineId);
+      const cadenceColumns = await resolveStoredLineCadenceColumns(
+        trx,
+        tenant,
+        identity.contractLineId,
+        updates,
+      );
+      Object.assign(updateData, cadenceColumns);
 
       // Filter updates to include only columns that exist on contract_lines
       const {
@@ -637,6 +709,11 @@ export const editClientContractLine = withAuth(async (
         service_category_name,
         ...validUpdates
       } = updateData as any;
+
+      if (cadenceColumns.billing_frequency === undefined) {
+        // A frequency the request did not change is never rewritten.
+        delete validUpdates.billing_frequency;
+      }
 
       return await tenantDb(trx, tenant).table('contract_lines')
         .where({
