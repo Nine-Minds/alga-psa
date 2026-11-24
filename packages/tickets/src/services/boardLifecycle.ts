@@ -1070,7 +1070,10 @@ export async function switchBoardTypeCore(
     // them), but they are not this board's family any more.
     const own = await listPrioritiesForKind(trx, tenant, 'custom', 'ticket');
     if (own.length === 0) {
-      throw new BoardLifecycleError(NO_OWN_PRIORITIES_MESSAGE);
+      throw new BoardLifecycleError(
+        NO_OWN_PRIORITIES_MESSAGE,
+        'msp/settings:ticketing.boards.errors.noCustomPriorities'
+      );
     }
   } else {
     // The tenant's ITIL priorities, then this board's own copy of the standard categories. No SLA

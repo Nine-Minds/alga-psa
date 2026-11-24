@@ -1,5 +1,6 @@
 'use server';
 
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { randomUUID } from 'crypto';
 import { canReadKnowledgeBase } from '@alga-psa/auth/lib/knowledgeBasePermissions';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -735,7 +736,8 @@ export const getArticles = withAuth(
     }
 
     if (filters.categoryId) {
-      query = query.andWhere('ka.category_id', filters.categoryId);
+      const category = sameCategoryOrStandardCopy('ka', 'category_id', [filters.categoryId], tenant);
+      query = query.andWhereRaw(category.sql, category.bindings);
     }
 
     if (filters.search) {
@@ -883,7 +885,8 @@ export const getArticlesWithTags = withAuth(
       query = query.andWhere('ka.article_type', filters.articleType);
     }
     if (filters.categoryId) {
-      query = query.andWhere('ka.category_id', filters.categoryId);
+      const category = sameCategoryOrStandardCopy('ka', 'category_id', [filters.categoryId], tenant);
+      query = query.andWhereRaw(category.sql, category.bindings);
     }
     if (filters.search) {
       query = query.andWhere(function () {

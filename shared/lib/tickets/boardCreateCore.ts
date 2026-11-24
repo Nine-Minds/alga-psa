@@ -36,7 +36,7 @@ export interface BoardCreateActor {
  */
 export class BoardLifecycleError extends Error {
   readonly code = 'BOARD_LIFECYCLE_REFUSED';
-  constructor(message: string) {
+  constructor(message: string, readonly messageKey?: string) {
     super(message);
     this.name = 'BoardLifecycleError';
   }

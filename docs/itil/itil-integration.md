@@ -252,6 +252,12 @@ is created and no breach notification is emitted.
 
 The superseded design document is kept at `docs/archive/ITIL_Integration_Plan.md`.
 
+The migration also retains the standard identity of original category ids in `itil_category_remap`.
+Filters and fixed workflow selections that deliberately keep an old id resolve through that journal
+when its live link was cleared. Checklist rules scoped to one board have their executable predicate
+updated and reversed with the other board-owned references. Ghost Usage and Knowledge Base filters
+use the same standard-category matching as ticket lists.
+
 ## Operating notes
 
 ### Finding rows that do not fit

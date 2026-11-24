@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "respuestas predefinidas del tablero",
         "cannedResponses_few": "respuestas predefinidas del tablero",
         "cannedResponses_many": "respuestas predefinidas del tablero"
+      },
+      "errors": {
+        "noCustomPriorities": "Esta organización no tiene prioridades de ticket propias, por lo que no se puede cambiar un tablero para que deje de usar las prioridades ITIL. Cree primero una prioridad."
       }
     },
     "priorities": {

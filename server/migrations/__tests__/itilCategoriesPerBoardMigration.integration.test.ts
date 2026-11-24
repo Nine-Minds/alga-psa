@@ -60,7 +60,7 @@ const FIXTURE_SQL = `
   CREATE TABLE inbound_ticket_defaults (tenant uuid, id uuid, board_id uuid, category_id uuid, subcategory_id uuid,
     PRIMARY KEY (tenant, id));
   CREATE TABLE checklist_template_apply_rules (tenant uuid, apply_rule_id uuid, board_id uuid, category_id uuid,
-    subcategory_id uuid, PRIMARY KEY (tenant, apply_rule_id));
+    subcategory_id uuid, "where" jsonb, where_version integer DEFAULT 1, PRIMARY KEY (tenant, apply_rule_id));
   CREATE TABLE list_views (tenant uuid, view_id uuid, list_key text, settings jsonb, PRIMARY KEY (tenant, view_id));
   CREATE TABLE inbound_webhooks (tenant uuid, inbound_webhook_id uuid, handler_config jsonb,
     PRIMARY KEY (tenant, inbound_webhook_id));
@@ -496,6 +496,11 @@ describe('ITIL per-board category migration', () => {
     });
     await db('checklist_template_apply_rules').insert({
       tenant: scenario.tenant, apply_rule_id: ruleId, board_id: second, category_id: shared,
+      where: JSON.stringify({ join: 'and', clauses: [
+        { path: 'board_id', operator: 'equals', value: second },
+        { path: 'category_id', operator: 'equals', value: shared },
+        { path: 'subcategory_id', operator: 'in', value: [sharedChild] },
+      ] }), where_version: 1,
     });
 
     await up();
@@ -519,6 +524,17 @@ describe('ITIL per-board category migration', () => {
       .where({ tenant: scenario.tenant, apply_rule_id: ruleId })
       .first();
     expect(rule.category_id).toBe(parent);
+    expect(rule.where).toEqual({ join: 'and', clauses: [
+      { path: 'board_id', operator: 'equals', value: second },
+      { path: 'category_id', operator: 'equals', value: parent },
+      { path: 'subcategory_id', operator: 'in', value: [child] },
+    ] });
+    expect(rule.where_version).toBe(1);
+    await down();
+    const restoredRule = await db('checklist_template_apply_rules')
+      .where({ tenant: scenario.tenant, apply_rule_id: ruleId }).first();
+    expect(restoredRule.where.clauses[1].value).toBe(shared);
+    expect(restoredRule.where.clauses[2].value).toEqual([sharedChild]);
   });
 
   it('T056: a workflow tickets.create input with a fixed board is re-pointed; update_fields, with no board, is not', async () => {

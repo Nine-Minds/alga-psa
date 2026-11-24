@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "respostas prontas do quadro",
         "cannedResponses_few": "respostas prontas do quadro",
         "cannedResponses_many": "respostas prontas do quadro"
+      },
+      "errors": {
+        "noCustomPriorities": "Esta organização não tem prioridades de ticket próprias, pelo que não é possível deixar de usar as prioridades ITIL num quadro. Crie primeiro uma prioridade."
       }
     },
     "priorities": {

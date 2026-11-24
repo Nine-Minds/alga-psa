@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "Board-Textbausteine",
         "cannedResponses_few": "Board-Textbausteine",
         "cannedResponses_many": "Board-Textbausteine"
+      },
+      "errors": {
+        "noCustomPriorities": "Diese Organisation hat keine eigenen Ticketprioritäten. Daher kann ein Board nicht von den ITIL-Prioritäten umgestellt werden. Erstellen Sie zuerst eine Priorität."
       }
     },
     "priorities": {

@@ -903,6 +903,43 @@ export const configureTicketing = withAuth(async (
         }
       }
 
+      // R7: create manual priorities before the board so its default and BOARD_CREATED payload
+      // are settled by the shared lifecycle. Imported priorities are already in the database.
+      for (let i = 0; i < data.priorities.length; i++) {
+        const priority = data.priorities[i];
+
+        // Skip if already has a real ID (imported priority)
+        if (typeof priority === 'object' && priority.priority_id && !priority.priority_id.startsWith('manual-')) {
+          continue;
+        }
+
+        const priorityName = typeof priority === 'string' ? priority : priority.priority_name;
+
+        // Check if priority already exists (might have been imported)
+        const existingPriority = await tenantScopedTable('priorities')
+          .where({
+            priority_name: priorityName,
+            item_type: 'ticket'
+          })
+          .first();
+
+        if (!existingPriority) {
+          const priorityId = require('crypto').randomUUID();
+          await tenantScopedTable('priorities').insert({
+            priority_id: priorityId,
+            tenant,
+            priority_name: priorityName,
+            color: typeof priority === 'object' && priority.color ? priority.color : ['#ff0000', '#ff8800', '#ffff00', '#00ff00'][i] || '#888888',
+            order_number: typeof priority === 'object' && priority.order_number ? priority.order_number : (i + 1) * 10,
+            item_type: 'ticket',
+            created_by: currentUser.user_id,
+            created_at: new Date(),
+            updated_at: new Date()
+          });
+          createdIds.priorityIds.push(priorityId);
+        }
+      }
+
       // Handle board creation or import
       let boardId: string = '';
       
@@ -1083,42 +1120,6 @@ export const configureTicketing = withAuth(async (
               .where({ status_id: existingStatus.status_id, board_id: boardId })
               .update({ is_default: true });
           }
-        }
-      }
-
-      // Create priorities - only manual ones, imported ones are already in DB
-      for (let i = 0; i < data.priorities.length; i++) {
-        const priority = data.priorities[i];
-        
-        // Skip if already has a real ID (imported priority)
-        if (typeof priority === 'object' && priority.priority_id && !priority.priority_id.startsWith('manual-')) {
-          continue;
-        }
-        
-        const priorityName = typeof priority === 'string' ? priority : priority.priority_name;
-        
-        // Check if priority already exists (might have been imported)
-        const existingPriority = await tenantScopedTable('priorities')
-          .where({ 
-            priority_name: priorityName,
-            item_type: 'ticket'
-          })
-          .first();
-
-        if (!existingPriority) {
-          const priorityId = require('crypto').randomUUID();
-          await tenantScopedTable('priorities').insert({
-            priority_id: priorityId,
-            tenant,
-            priority_name: priorityName,
-            color: typeof priority === 'object' && priority.color ? priority.color : ['#ff0000', '#ff8800', '#ffff00', '#00ff00'][i] || '#888888',
-            order_number: typeof priority === 'object' && priority.order_number ? priority.order_number : (i + 1) * 10,
-            item_type: 'ticket',
-            created_by: currentUser.user_id,
-            created_at: new Date(),
-            updated_at: new Date()
-          });
-          createdIds.priorityIds.push(priorityId);
         }
       }
 

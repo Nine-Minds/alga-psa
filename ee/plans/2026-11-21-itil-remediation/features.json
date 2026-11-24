@@ -249,7 +249,7 @@
       "Category migration"
     ],
     "implemented": true,
-    "description": "Migration re-points category ids in settings that hold a board and a category together: Huntress settings, workflow tickets.create inputs with a fixed board, inbound webhook handler_config with a static board, and checklist rules that name a board; settings without a board are left"
+    "description": "Migration re-points category ids in settings that hold a board and a category together: Huntress settings, workflow tickets.create inputs with a fixed board, inbound webhook handler_config with a static board, and checklist rules that name a board; settings without a board are left; include executable version-1 checklist where predicates with nested board-scoped branches"
   },
   {
     "id": "F029",
@@ -330,7 +330,7 @@
       "Reversal"
     ],
     "implemented": true,
-    "description": "itil_category_remap is kept after the migration with one row per replaced (board, old id) pair, so a setting found later can be corrected from it"
+    "description": "itil_category_remap is kept after the migration with one row per replaced (board, old id) pair, so a setting found later can be corrected from it; retain every original mapped standard identity for settings deliberately left unchanged, even without a replaced reference"
   },
   {
     "id": "F038",
@@ -996,7 +996,7 @@
       "Problem 4"
     ],
     "implemented": true,
-    "description": "Reference-data board import and the onboarding board insert go through the shared create function"
+    "description": "Reference-data board import and the onboarding board insert go through the shared create function, with manual onboarding priorities available before board default selection"
   },
   {
     "id": "F112",
@@ -1288,5 +1288,11 @@
     "commitGroup": "sla",
     "implemented": true,
     "description": "A failed event-bus connection attempt releases its cached promise so existing consumer retries can reconnect and deliver ticket-created events; concurrent callers still share one attempt and a late failure cannot reset a replacement bus"
+  },
+  {
+    "id": "F146",
+    "commitGroup": "category-filters",
+    "implemented": true,
+    "description": "Ghost Usage counts, review candidates and classification, and both Knowledge Base article-list actions match every board copy of a selected standard category; custom category and tenant scope remain exact"
   }
 ]

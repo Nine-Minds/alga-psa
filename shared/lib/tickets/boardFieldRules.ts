@@ -264,7 +264,7 @@ export function orderCategoriesHierarchically<T extends { category_id: string; p
  * Integrations, workflows and API callers hold one board's category id; after D9 every ITIL board
  * has its own copy of each standard row, so a write naming another board's copy is translated
  * rather than refused. Returns null for a category that is already on the target board, for a
- * category with no standard link, and for a target board that owns no copy of that standard row.
+ * category with neither a live standard link nor a migration identity, and for a target board that owns no copy of that standard row.
  * A subcategory is translated to the matching child of the target board's copy of its parent.
  */
 export async function translateStandardCategoryForBoard(
@@ -277,11 +277,19 @@ export async function translateStandardCategoryForBoard(
   const category = await loadCategory(conn, tenant, categoryId);
   if (!category) return null;
   if (category.board_id === boardId) return null;
-  if (!category.standard_category_id) return null;
+  // The migration clears the old flag/link on custom and boardless rows, while settings without
+  // a board deliberately retain their ids. Their standard identity survives in the journal.
+  const identity = category.standard_category_id ? null : await tenantDb(conn, tenant)
+    .table('itil_category_remap')
+    .where({ old_category_id: categoryId })
+    .whereNotNull('standard_category_id')
+    .first('standard_category_id');
+  const standardId = category.standard_category_id ?? identity?.standard_category_id;
+  if (!standardId) return null;
 
   const copy = await tenantDb(conn, tenant)
     .table('categories')
-    .where({ board_id: boardId, standard_category_id: category.standard_category_id })
+    .where({ board_id: boardId, standard_category_id: standardId })
     .first('category_id');
   return (copy as { category_id: string } | undefined)?.category_id ?? null;
 }

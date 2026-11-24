@@ -48,7 +48,7 @@ const READ_ALLOW_LIST = new Map([
   ['ee/temporal-workflows/src/db/product-upgrade-operations.ts', 'tops up SLA targets from tenant ITIL priorities during product upgrade'],
   ['server/src/lib/api/services/PriorityService.ts', 'read-only REST priority catalog; no board context (board picker uses the ticket route)'],
   ['server/src/lib/migrations/MigrationPlanner.ts', 'validates configured migration priority names before import'],
-  ['shared/lib/ticketQuery/ticketQuerySchema.ts', 'standard-aware category predicates shared by lists, saved views and checklist rules (R9)'],
+  ['shared/lib/ticketQuery/ticketQuerySchema.ts', 'standard-aware category predicates shared by lists, saved views, checklist rules, Ghost Usage and KB filters (R9)'],
   // The rules themselves, and the seeding that creates the rows they describe.
   ['shared/lib/tickets/boardFieldRules.ts', 'the rules'],
   ['shared/lib/tickets/boardCreateCore.ts', 'the one board create: owns a board’s default priority (R7) and asks the rules for the rest'],
@@ -88,8 +88,8 @@ const READ_ALLOW_LIST = new Map([
   // Pickers and feeds that list across boards on purpose, through the shared rule or its R9 helper.
   ['packages/tickets/src/actions/optimizedTicketActions.ts', 'ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper'],
   ['packages/tickets/src/actions/ticketActions.ts', 'ticket feeds: display joins and the subcategory parent check beside prepareTicketFieldPatchOrThrow'],
-  ['packages/documents/src/actions/kbArticleActions.ts', 'knowledge-base category picker: de-duplicated through the shared R9 helper'],
-  ['packages/inventory/src/lib/ghostUsage.ts', 'ghost-usage review filter: de-duplicated through the shared R9 helper'],
+  ['packages/documents/src/actions/kbArticleActions.ts', 'knowledge-base options are grouped; both article lists match through the shared R9 predicate'],
+  ['packages/inventory/src/lib/ghostUsage.ts', 'ghost-usage options are grouped; counts, review and classification match through the shared R9 predicate'],
   // Rows that are created by a wizard or an import, not offered as a choice on a ticket.
   ['packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts', 'onboarding wizard: seeds the tenant’s own priorities and categories'],
   ['packages/tickets/src/actions/ticketImportActions.ts', 'CSV import: creates the rows a column names, then resolves each row through the rules'],

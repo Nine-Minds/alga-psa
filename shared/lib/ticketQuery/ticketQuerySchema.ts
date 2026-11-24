@@ -265,33 +265,40 @@ function tenantScope(subAlias: string, alias: string, tenant: string | undefined
  *
  * A category id with a `standard_category_id` names a standard category, and every ITIL board owns
  * its own copy of it (D9); a stored filter, link or rule holding one board's copy must keep
- * matching the same tickets on every board. An id with no standard link matches itself only, so
- * nothing changes for the tenant's own categories.
+ * matching the same tickets on every board. The migration journal retains the identity of old
+ * rows whose links were cleared; boardless settings intentionally still name those ids. Other
+ * custom ids match themselves only.
  *
  * Both category rows are tenant-scoped through `tenantScope`, so a known tenant pins them by value
  * and Citus can route the subquery even under OR.
  */
-function sameCategoryOrStandardCopy(alias: string, column: string, ids: PredicateLiteral[], tenant: string | undefined): SqlFragment {
+export function sameCategoryOrStandardCopy(alias: string, column: string, ids: PredicateLiteral[], tenant: string | undefined): SqlFragment {
+  if (!ids.length) return { sql: 'FALSE', bindings: [] };
   const marks = ids.map(() => '?').join(', ');
   const target = tenantScope('__ctarget', '__cself', tenant);
   const self = tenantScope('__cself', alias, tenant);
+  const historical = tenantScope('__cremap', '__cself', tenant);
   return {
     sql: `(?? IN (${marks}) OR EXISTS (
       SELECT 1 FROM categories AS __cself
-      JOIN categories AS __ctarget
-        ON ${target.sql}
-       AND __ctarget.standard_category_id = __cself.standard_category_id
       WHERE ${self.sql}
         AND __cself.category_id = ??
         AND __cself.standard_category_id IS NOT NULL
-        AND __ctarget.category_id IN (${marks})))`,
+        AND (EXISTS (
+          SELECT 1 FROM categories AS __ctarget
+          WHERE ${target.sql}
+            AND __ctarget.standard_category_id = __cself.standard_category_id
+            AND __ctarget.category_id IN (${marks}))
+          OR EXISTS (
+          SELECT 1 FROM itil_category_remap AS __cremap
+          WHERE ${historical.sql}
+            AND __cremap.standard_category_id = __cself.standard_category_id
+            AND __cremap.old_category_id IN (${marks})))))`,
     bindings: [
-      `${alias}.${column}`,
-      ...ids,
-      ...target.bindings,
-      ...self.bindings,
-      `${alias}.${column}`,
-      ...ids,
+      `${alias}.${column}`, ...ids,
+      ...self.bindings, `${alias}.${column}`,
+      ...target.bindings, ...ids,
+      ...historical.bindings, ...ids,
     ],
   };
 }

@@ -21,6 +21,13 @@ vi.mock('@alga-psa/auth', () => ({
     granted.has(`${resource}:${action}`),
 }));
 
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async () => {
+    const { default: pack } = await import('../../../../../server/public/locales/es/msp/settings.json');
+    return { t: (key: string) => key.split('.').reduce((value: any, part) => value?.[part], pack) };
+  },
+}));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
@@ -113,6 +120,17 @@ describe('board mutation guard', () => {
       cb(createTrx())
     );
     publishEventMock.mockResolvedValue(undefined);
+  });
+
+  it('T205: the switch refusal carries a key through the action localization boundary', async () => {
+    granted.add('ticket_settings:update');
+    const { switchBoardType } = await import('./boardActions');
+    const { localizeActionError } = await import('@alga-psa/auth/localizeActionError');
+    const result = await switchBoardType('board-a', 'custom');
+    expect(result).toMatchObject({ messageKey: 'msp/settings:ticketing.boards.errors.noCustomPriorities' });
+    const localized = await localizeActionError(result);
+    expect(localized).toMatchObject({ actionError: expect.stringContaining('Cree primero una prioridad.') });
+    expect(writes).toHaveLength(0);
   });
 
   it.each(['create', 'update'] as const)(

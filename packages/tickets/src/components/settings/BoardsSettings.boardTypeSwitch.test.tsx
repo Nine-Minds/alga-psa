@@ -398,6 +398,22 @@ describe('BoardsSettings board type switch', () => {
     await waitFor(() => expect(document.getElementById('board-type-current')).toBeTruthy());
   };
 
+  it('shows the localized action refusal without changing the board', async () => {
+    const { default: pack } = await import('../../../../../server/public/locales/es/msp/settings.json');
+    const message = pack.ticketing.boards.errors.noCustomPriorities;
+    switchBoardTypeMock.mockResolvedValue({ actionError: message, messageKey: 'msp/settings:ticketing.boards.errors.noCustomPriorities' });
+    getAllBoardsMock.mockResolvedValue([{ board_id: 'board-itil', board_name: 'Standard board', category_type: 'itil', priority_type: 'itil' }]);
+    getBoardTypeSwitchSummaryMock.mockResolvedValue({ boardId: 'board-itil', boardName: 'Standard board', from: 'itil', to: 'custom', mixed: false,
+      openTickets: 0, inboundDefaults: 0, templates: 0, schedules: 0, sla: { state: 'none' } });
+    await openEditor('board-itil');
+    fireEvent.click(screen.getByTestId('board-change-type-button'));
+    await waitFor(() => expect(document.getElementById('board-change-type-summary')).toBeTruthy());
+    fireEvent.click(screen.getByText('ticketing.boards.dialog.changeBoardTypeConfirm'));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(switchBoardTypeMock).toHaveBeenCalledWith('board-itil', 'custom');
+    expect(document.getElementById('board-type-current')?.textContent).toContain('ticketing.boards.fields.boardType.itil');
+  });
+
   it('T206: the confirmation shows the summary and switches only on confirm', async () => {
     await openEditor('board-own');
 

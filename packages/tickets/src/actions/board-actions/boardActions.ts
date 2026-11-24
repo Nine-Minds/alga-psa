@@ -344,7 +344,7 @@ export const createBoard = withAuth(async (user, { tenant }, rawBoardData: Creat
     );
   } catch (error) {
     if (isBoardLifecycleError(error)) {
-      return actionError(error.message);
+      return actionError(error.message, error.messageKey);
     }
     const expected = boardActionErrorFrom(error);
     if (expected) {
@@ -418,7 +418,7 @@ export const getBoardTypeSwitchSummary = withAuth(async (
     );
   } catch (error) {
     if (isBoardLifecycleError(error)) {
-      return actionError(error.message);
+      return actionError(error.message, error.messageKey);
     }
     const expected = boardActionErrorFrom(error);
     if (expected) {
@@ -448,7 +448,7 @@ export const switchBoardType = withAuth(async (
     );
   } catch (error) {
     if (isBoardLifecycleError(error)) {
-      return actionError(error.message);
+      return actionError(error.message, error.messageKey);
     }
     const expected = boardActionErrorFrom(error);
     if (expected) {
@@ -475,7 +475,7 @@ export const updateBoard = withAuth(async (user, { tenant }, boardId: string, ra
     );
   } catch (error) {
     if (isBoardLifecycleError(error)) {
-      return actionError(error.message);
+      return actionError(error.message, error.messageKey);
     }
     const expected = boardActionErrorFrom(error);
     if (expected) {

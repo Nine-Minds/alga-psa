@@ -137,7 +137,7 @@ All new strings go through `t()` in every locale; every new interactive element 
 ## Data Model and API
 
 - `categories.standard_category_id uuid NULL`: the `standard_categories.id` a row was copied from. Partial unique index on `(tenant, board_id, standard_category_id)` where not null. `is_from_itil_standard` stays and is kept equal to "has a standard link".
-- `itil_category_remap (tenant, remap_id, kind, board_id, standard_category_id, old_category_id, new_category_id, old_parent_category, created_at)`: the migration's journal. `kind = 'replace'` is the row the plan asks for — one per category id the migration replaced on a board, looked up by `(board_id, old_category_id)`. The other four kinds are what `down()` needs and nothing else can derive: `'insert'` (a copy the migration created), `'reparent'` (a standard child whose parent moved, with the parent it had), `'unflag'` (a row that lost `is_from_itil_standard`) and `'flag'` (a row whose flag was set). Kept after the migration.
+- `itil_category_remap (tenant, remap_id, kind, board_id, standard_category_id, old_category_id, new_category_id, old_parent_category, created_at)`: the migration's journal. `kind = 'replace'` is the row the plan asks for — one per category id the migration replaced on a board, looked up by `(board_id, old_category_id)`. An `identity` row retains the original category-to-standard mapping for runtime translation and matching, even when no board-scoped reference was replaced. The other four kinds are what `down()` needs and nothing else can derive: `'insert'` (a copy the migration created), `'reparent'` (a standard child whose parent moved, with the parent it had), `'unflag'` (a row that lost `is_from_itil_standard`) and `'flag'` (a row whose flag was set). Kept after the migration.
 - `sla_policies.is_itil_standard boolean NOT NULL DEFAULT false`, at most one per tenant.
 - `boards.display_itil_impact` and `boards.display_itil_urgency` are dropped; nothing reads them.
 - `tickets.itil_priority_level` stays but is no longer written or accepted from clients; readers take the level from the priority row (D8).
@@ -178,16 +178,16 @@ by import — and are deleted.
 One migration, idempotent, run per tenant, Citus-safe (self-contained `tenantDb` shim, values selected then updated by parameter, `transaction: false`). The order matters: the mapping is built and used before any flag is cleared.
 
 1. **Add** `standard_category_id` and create `itil_category_remap`.
-2. **Map.** For every flagged category, wherever it sits — on an ITIL board, on a non-ITIL board, or with no board — find the standard row it corresponds to by name and parent name. This is the only name match, and it runs once. Children hung under a flagged parent are mapped through that parent, including a tenant's own category that the old name match flagged.
+2. **Map.** For every flagged category, wherever it sits — on an ITIL board, on a non-ITIL board, or with no board — find the standard row it corresponds to by name and parent name. This is the only name match, and it runs once. Persist every mapped identity in the journal before clearing links, including rows used only by settings without a board. Children hung under a flagged parent are mapped through that parent, including a tenant's own category that the old name match flagged.
 3. **Give every ITIL board its own set.** Rows already on that board are linked in place and keep their ids. Missing standard rows are inserted, parents first. A standard child on the board whose parent sits on another board, or on none, is re-parented to the board's own parent.
 4. **Re-point.** Every reference held by an ITIL board to a mapped category that is not that board's own is moved to the board's copy of the same standard category, and the pair is written to `itil_category_remap`:
    - `tickets.category_id` and `subcategory_id`
    - `ticket_templates`, recurring definitions, their overrides and client overrides
    - `inbound_ticket_defaults`
    - saved views: `categoryId`, `categoryIds` and `excludeCategoryIds` in `boards.list_view_settings`, and in `list_views.settings` when the view's filters name a single ITIL board
-   - settings that hold a board and a category together: Huntress settings, workflow `tickets.create` inputs with a fixed board, inbound webhook `handler_config` with a static board, checklist rules that name a board
+   - settings that hold a board and a category together: Huntress settings, workflow `tickets.create` inputs with a fixed board, inbound webhook `handler_config` with a static board, checklist rules that name a board (both legacy columns and executable version-1 `where` predicates, with singleton board scope propagated through nested branches)
 
-   Settings that hold a category without a board (workflow `tickets.update_fields`, a checklist rule with no board, a view spanning all boards) are not re-pointed. They keep working through translation at write time (R2) and standard-aware matching (R9).
+   Settings that hold a category without a board (workflow `tickets.update_fields`, a checklist rule with no board, a view spanning all boards) are not re-pointed. They keep working through translation at write time (R2) and standard-aware matching (R9), both consulting the retained identity when the original row no longer has a standard link.
 5. **Clear** the flag and link on every mapped row that is not on an ITIL board. They become ordinary categories: of their board if they have one, boardless otherwise. No row is deleted.
 6. **Add** the unique index.
 
@@ -200,7 +200,7 @@ Outcomes worth stating:
 
 ### Reversal
 
-`down()` reads `itil_category_remap` newest first and undoes each kind: `'replace'` moves every reference in step 4 back to its old id, `'reparent'` restores the parent, `'unflag'` restores the flag, `'insert'` deletes the copy. Links need no restoring: the column is dropped with the table at the end. The table is otherwise kept, so a setting found later that still holds an old id for a board can be corrected by looking up `(board_id, old_category_id)`.
+`down()` reads `itil_category_remap` newest first and undoes each kind: `'replace'` moves every reference in step 4 back to its old id, `'reparent'` restores the parent, `'unflag'` restores the flag, `'insert'` deletes the copy, and `'identity'` needs no reversal because it changes no category. Links need no restoring: the column is dropped with the table at the end. The table is otherwise kept, so a setting found later that still holds an old id for a board can be corrected by looking up `(board_id, old_category_id)`.
 
 One limit, by construction: if a tenant held two mapped rows for the same standard category and one board referenced both, `down()` cannot tell which reference came from which id and restores them in journal order.
 
@@ -382,12 +382,40 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 - **Two R9 surfaces the wider guard scan found.** `kbArticleActions.getKnowledgeBaseCategories`
   (the knowledge-base category picker) and `ghostUsage` (the inventory review filter) list every
   category of the tenant, so after the migration they would have shown one entry per ITIL board.
-  Both now de-duplicate through `dedupeStandardCategoriesForFilter`. They are not in
-  `features.json`; they are the same rule (R9) applied where it was missing.
+  Both de-duplicate through `dedupeStandardCategoriesForFilter`. Their consuming queries also
+  use the shared standard-category predicate, including the Ghost Usage counts/classification
+  query and both KB article-list actions (F146). Custom selections keep exact-id matching.
 
 - **The onboarding wizard's default status.** Making the wizard go through the board create (F111,
   earlier round) left its own status loop clearing the default the create had just written. Fixed
   with the F111 work.
+
+### Review corrections to the implemented rules
+
+- **Stored category identity (F028/F037/F056/F058).** The prior implementation cleared the old
+  live link while deliberately leaving boardless settings unchanged. The journal now records all
+  mapped identities, not just replaced references. Translation and the query predicate consult
+  it, tenant-scoped, so old fixed workflow selections, all-board views and checklist rules survive.
+  Checklist migration also rewrites executable `where` JSON, including separately scoped OR
+  branches, and reverses those values through the existing replacement journal. Unscoped branches
+  and other boards remain unchanged. This is the promised compatibility, not a new decision.
+- **Normalization order (F077/F081/F085/F091).** TicketModel create normalizes before business
+  validation; update relies on the shared category check instead of a preceding duplicate. The
+  co-managed admission check translates before locking/checking the destination row and passes
+  that normalized patch to its canonical callback. The request hash still describes the original
+  request, preserving retry idempotency.
+- **Onboarding (F111/T194).** Manual priorities are inserted before calling the shared board
+  create, as in Temporal provisioning. A fresh workspace's board and its created event therefore
+  carry the available default immediately. The new behavioral test calls the wizard and compares
+  its default with a subsequent settings create.
+- **Localized switch refusal (F121/T205).** The lifecycle error carries a translation key through
+  the board action into the existing localization boundary. Every locale has the no-custom-priority
+  message; the action test translates it to Spanish and the rendered dialog displays it.
+
+The focused connectionless SQL fixtures execute the real data/query functions using Node's
+in-memory SQLite and Knex's PostgreSQL DML compiler. They cover selection, normalization,
+idempotency and reversal, but do not claim to verify PostgreSQL DDL, Citus routing, row locks or
+transaction isolation; the existing database suites remain required in the pipeline.
 
 ### Checks that came from main and had to change
 

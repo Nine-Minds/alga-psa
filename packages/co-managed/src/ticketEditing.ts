@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite, isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
-import { applyPriorityKindFilter, boardFieldKind, findBoardFieldProblems, loadBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { applyPriorityKindFilter, boardFieldKind, findBoardFieldProblems, loadBoard, translateStandardCategoryForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { CoManagedSharedWorkError, isCoManagedUuid, snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
@@ -229,12 +229,17 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
           });
           if (priorityProblems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
         }
+        const normalizedPatch = { ...request.patch };
         // R2 lives in the shared rules module, which this package can import (the tickets package it
         // deliberately cannot). The row lock stays: the rule is shared, the read is still SELECT … FOR SHARE.
         if (request.patch.category_id) {
-          await owner.table('categories').where({ category_id: request.patch.category_id }).forShare().first('category_id');
+          const categoryId = await translateStandardCategoryForBoard(
+            context.trx, resource.tenant, request.patch.category_id, row.board_id
+          ) ?? request.patch.category_id;
+          await owner.table('categories').where({ category_id: categoryId }).forShare().first('category_id');
+          normalizedPatch.category_id = categoryId;
           const problems = await findBoardFieldProblems(context.trx, resource.tenant, {
-            boardId: row.board_id, categoryId: request.patch.category_id,
+            boardId: row.board_id, categoryId,
           });
           if (problems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
         }
@@ -245,7 +250,7 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
           await assertCoManagedOperationalWrite(trx, resource.tenant);
         };
         await assertWriteAuthority(context.trx);
-        await apply({ ...context, actorReferenceId, assertWriteAuthority }, toNativePatch(request.patch, row));
+        await apply({ ...context, actorReferenceId, assertWriteAuthority }, toNativePatch(normalizedPatch, row));
         // write-admission: exempt — append-only receipt of the edit, admitted by assertWriteAuthority above
         const [receipt] = await owner.table('co_management_command_receipts').insert({ tenant: resource.tenant, operation_id: request.operationId,
           relationship_id: resource.relationshipId, resource_type: 'ticket', resource_id: resource.id, actor_tenant: actor.tenant,

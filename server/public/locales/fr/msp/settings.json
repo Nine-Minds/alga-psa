@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "réponses prédéfinies du tableau",
         "cannedResponses_few": "réponses prédéfinies du tableau",
         "cannedResponses_many": "réponses prédéfinies du tableau"
+      },
+      "errors": {
+        "noCustomPriorities": "Cette organisation ne dispose d’aucune priorité de ticket personnalisée. Il est donc impossible de désactiver les priorités ITIL pour un tableau. Créez d’abord une priorité."
       }
     },
     "priorities": {

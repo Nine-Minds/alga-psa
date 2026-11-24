@@ -2294,5 +2294,65 @@
     "featureIds": ["F145"],
     "implemented": true,
     "description": "With mocked Redis, concurrent callers share a failed connection and then a fresh successful attempt; setup failure before client construction is retryable; a late rejection from a closed bus leaves its replacement connected; the consumer delivers and acknowledges TICKET_CREATED after disconnection and a failed replacement attempt without manual reinitialization"
+  },
+  {
+    "id": "T256",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F037",
+      "F056",
+      "F058"
+    ],
+    "implemented": true,
+    "description": "After migration clears original links, every mapped identity remains available without any board-scoped reference; fixed category translation and all-board/checklist predicates match both ITIL boards, tenant scope is retained and rerunning adds no journal entries"
+  },
+  {
+    "id": "T257",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F028",
+      "F036"
+    ],
+    "implemented": true,
+    "description": "The migration rewrites executable checklist category and subcategory predicates within singleton board-scoped nested branches, leaves boardless and custom-board branches unchanged, preserves where_version and restores the JSON values on down"
+  },
+  {
+    "id": "T258",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F146"
+    ],
+    "implemented": true,
+    "description": "Call Ghost Usage report and classification with grouped parent and child categories, and both KB article actions with a grouped option: both boards match, totals and pagination agree, custom selections and foreign tenants are excluded"
+  },
+  {
+    "id": "T259",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F077",
+      "F081"
+    ],
+    "implemented": true,
+    "description": "TicketModel create translates a foreign standard child before validating its retained destination parent under both policies; fallback creates with invalid category fields cleared while refuse rejects"
+  },
+  {
+    "id": "T260",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F085",
+      "F091"
+    ],
+    "implemented": true,
+    "description": "TicketModel update translates a foreign standard child under the retained parent; co-managed edit translates before ownership validation, passes the destination category to the canonical callback and retains receipt idempotency while refusing foreign custom categories"
+  },
+  {
+    "id": "T261",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F121",
+      "F118"
+    ],
+    "implemented": true,
+    "description": "The no-custom-priorities refusal carries a locale key through the real switch action and localization boundary; the dialog renders the Spanish message without changing its board"
   }
 ]

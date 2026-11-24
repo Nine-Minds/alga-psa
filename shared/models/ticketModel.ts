@@ -1128,6 +1128,11 @@ export class TicketModel {
       }
     }
 
+    // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
+    // whether a value that does not fit the board is refused (a person or API caller sees the
+    // error) or repaired (nobody would).
+    await this.applyBoardFieldRules(cleanedInput, tenant, trx, validationOptions.boardFieldPolicy ?? 'refuse');
+
     // Perform business rule validation
     const businessRuleValidation = await this.validateBusinessRules(
       cleanedInput,
@@ -1138,11 +1143,6 @@ export class TicketModel {
     if (!businessRuleValidation.valid && businessRuleValidation.error) {
       throw new Error(businessRuleValidation.error);
     }
-
-    // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
-    // whether a value that does not fit the board is refused (a person or API caller sees the
-    // error) or repaired (nobody would).
-    await this.applyBoardFieldRules(cleanedInput, tenant, trx, validationOptions.boardFieldPolicy ?? 'refuse');
 
     const now = new Date();
 
@@ -1515,24 +1515,6 @@ export class TicketModel {
       );
       if (!locationResult.valid && locationResult.error) {
         throw new Error(locationResult.error);
-      }
-    }
-
-    // If updating category or subcategory, ensure they are compatible
-    if (!validationOptions.skipCategoryValidation && ('subcategory_id' in updateData || 'category_id' in updateData)) {
-      const newSubcategoryId = updateData.subcategory_id;
-      const newCategoryId = updateData.category_id || currentTicket?.category_id;
-
-      if (newSubcategoryId) {
-        const categoryResult = await this.validateCategorySubcategoryRelationship(
-          newSubcategoryId,
-          newCategoryId,
-          tenant,
-          trx
-        );
-        if (!categoryResult.valid && categoryResult.error) {
-          throw new Error(categoryResult.error);
-        }
       }
     }
 

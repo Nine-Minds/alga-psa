@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "board canned responses",
         "cannedResponses_few": "board canned responses",
         "cannedResponses_many": "board canned responses"
+      },
+      "errors": {
+        "noCustomPriorities": "This tenant has no ticket priorities of its own, so a board cannot be switched away from the ITIL priorities. Create a priority first."
       }
     },
     "priorities": {

@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "färdiga svar för tavlan",
         "cannedResponses_few": "färdiga svar för tavlan",
         "cannedResponses_many": "färdiga svar för tavlan"
+      },
+      "errors": {
+        "noCustomPriorities": "Den här organisationen har inga egna ärendeprioriteter, så en tavla kan inte sluta använda ITIL-prioriteter. Skapa en prioritet först."
       }
     },
     "priorities": {

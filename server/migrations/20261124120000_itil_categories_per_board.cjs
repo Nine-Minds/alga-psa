@@ -100,6 +100,7 @@ async function addSchema(knex) {
       //   insert   — new_category_id was created as `board_id`'s copy of standard_category_id
       //   reparent — old_category_id's parent moved from old_parent_category to new_category_id
       //   unflag   — old_category_id lost is_from_itil_standard
+      //   identity — the original standard identity, including ids in boardless settings
       //   flag     — old_category_id gained is_from_itil_standard (a re-run relinking a row)
       table.text('kind').notNullable();
       table.uuid('board_id').nullable();
@@ -122,7 +123,7 @@ async function addSchema(knex) {
   await knex.raw(`
     ALTER TABLE ${REMAP_TABLE}
     ADD CONSTRAINT itil_category_remap_kind_check
-    CHECK (kind IN ('replace', 'insert', 'reparent', 'unflag', 'flag'))
+    CHECK (kind IN ('replace', 'insert', 'reparent', 'unflag', 'flag', 'identity'))
   `);
 
   const { ensureTenantDistribution } = require('./utils/citusDistribution.cjs');
@@ -217,6 +218,19 @@ async function migrateTenant(knex, tenant, standard) {
 
   const byId = new Map(categories.map((row) => [row.category_id, row]));
   const mapped = mapFlaggedCategories(categories, standard);
+
+  // Preserve the name mapping even when no board-scoped reference currently uses this id.
+  // Boardless rules, all-board views and fixed workflow selections keep their old ids (R9).
+  const knownIdentities = await db.table(REMAP_TABLE).whereIn('kind', ['identity', 'insert'])
+    .select('old_category_id', 'new_category_id');
+  const identities = new Set(knownIdentities.map((row) => row.old_category_id ?? row.new_category_id));
+  for (const [categoryId, standardId] of mapped) {
+    if (identities.has(categoryId)) continue;
+    await journal(db, tenant, {
+      kind: 'identity', old_category_id: categoryId, standard_category_id: standardId,
+      board_id: byId.get(categoryId)?.board_id ?? null,
+    });
+  }
 
   // Step 3 — every ITIL board gets its own set.
   const copies = new Map();
@@ -469,6 +483,7 @@ async function repointBoardReferences(knex, db, boardId, repoint) {
     }
   }
 
+  for (const oldId of await repointChecklistPredicates(knex, db, boardId, repoint)) replaced.add(oldId);
   for (const oldId of await repointRecurringOverrides(knex, db, boardId, repoint)) replaced.add(oldId);
   for (const oldId of await repointBoardView(db, boardId, repoint)) replaced.add(oldId);
   for (const oldId of await repointListViews(knex, db, boardId, repoint)) replaced.add(oldId);
@@ -524,6 +539,48 @@ function swapCategoryKeys(holder, repoint, replaced, keys) {
 
 const FILTER_CATEGORY_KEYS = ['categoryId', 'categoryIds', 'excludeCategoryIds'];
 const OVERRIDE_CATEGORY_KEYS = ['category_id', 'subcategory_id'];
+
+/** A conservative board scope: only a positive singleton constraint can narrow a branch. */
+function predicateBoard(node) {
+  if (!node || typeof node !== 'object') return null;
+  if (node.path === 'board_id') {
+    if (node.operator === 'equals' && typeof node.value === 'string') return node.value;
+    if (node.operator === 'in' && Array.isArray(node.value) && node.value.length === 1) return node.value[0];
+  }
+  if (!Array.isArray(node.clauses) || !node.clauses.length) return null;
+  const boards = node.clauses.map(predicateBoard);
+  if (node.join === 'or' && boards.some((board) => !board)) return null;
+  const named = [...new Set(boards.filter(Boolean))];
+  return named.length === 1 ? named[0] : null;
+}
+
+function repointChecklistPredicate(node, boardId, repoint, replaced, inheritedBoard = null) {
+  if (!node || typeof node !== 'object') return false;
+  const scope = inheritedBoard ?? predicateBoard(node);
+  if (Array.isArray(node.clauses)) {
+    // Visit every branch, including OR branches with their own board constraint.
+    return node.clauses.map((child) =>
+      repointChecklistPredicate(child, boardId, repoint, replaced, scope)
+    ).some(Boolean);
+  }
+  if (scope !== boardId || !['category', 'category_id', 'subcategory_id'].includes(node.path)) return false;
+  return swapCategoryKeys(node, repoint, replaced, ['value']);
+}
+
+async function repointChecklistPredicates(knex, db, boardId, repoint) {
+  const replaced = new Set();
+  if (!(await knex.schema.hasColumn('checklist_template_apply_rules', 'where'))) return replaced;
+  const rows = await db.table('checklist_template_apply_rules')
+    .where({ where_version: 1 }).select('apply_rule_id', 'where');
+  for (const row of rows) {
+    const predicate = asObject(row.where);
+    if (!repointChecklistPredicate(predicate, boardId, repoint, replaced)) continue;
+    // migration-lint: allow R5 - one rule by primary key, with JSON read and rewritten as a parameter
+    await db.table('checklist_template_apply_rules').where({ apply_rule_id: row.apply_rule_id })
+      .update({ where: JSON.stringify(predicate) });
+  }
+  return replaced;
+}
 
 async function repointRecurringOverrides(knex, db, boardId, repoint) {
   const replaced = new Set();

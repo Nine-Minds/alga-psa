@@ -97,6 +97,7 @@ describe('ITIL board type switch wiring', () => {
         fs.readFileSync(path.join(LOCALES_DIR, locale, 'msp/settings.json'), 'utf8')
       );
       const boards = bundle.ticketing?.boards;
+      expect(typeof boards?.errors?.noCustomPriorities, `${locale}: errors.noCustomPriorities`).toBe('string');
       expect(typeof boards?.actions?.changeBoardType, `${locale}: actions.changeBoardType`).toBe('string');
       for (const field of ['label', 'itil', 'custom', 'mixed']) {
         expect(typeof boards?.fields?.boardType?.[field], `${locale}: fields.boardType.${field}`).toBe('string');

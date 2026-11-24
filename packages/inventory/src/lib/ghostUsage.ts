@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { dedupeStandardCategoriesForFilter } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import type {
   GhostClassificationResult,
@@ -46,7 +47,7 @@ function applyClosedDateFilters(
   return query;
 }
 
-function applyHardwareScope(query: Knex.QueryBuilder, filters: GhostUsageFilters): Knex.QueryBuilder {
+function applyHardwareScope(query: Knex.QueryBuilder, tenant: string, filters: GhostUsageFilters): Knex.QueryBuilder {
   const boardIds = nonEmptyIds(filters.boardIds);
   if (boardIds.length > 0) {
     query.andWhere(function () {
@@ -57,7 +58,9 @@ function applyHardwareScope(query: Knex.QueryBuilder, filters: GhostUsageFilters
   const categoryIds = nonEmptyIds(filters.categoryIds);
   if (categoryIds.length > 0) {
     query.andWhere(function () {
-      this.whereIn('t.category_id', categoryIds).orWhereIn('t.subcategory_id', categoryIds);
+      const parent = sameCategoryOrStandardCopy('t', 'category_id', categoryIds, tenant);
+      const child = sameCategoryOrStandardCopy('t', 'subcategory_id', categoryIds, tenant);
+      this.whereRaw(parent.sql, parent.bindings).orWhereRaw(child.sql, child.bindings);
     });
   }
 
@@ -101,7 +104,7 @@ function baseClosedTicketQuery(db: Db, tenant: string, filters: GhostUsageFilter
 }
 
 function baseHardwareScopedQuery(db: Db, tenant: string, filters: GhostUsageFilters): Knex.QueryBuilder {
-  return applyHardwareScope(baseClosedTicketQuery(db, tenant, filters), filters);
+  return applyHardwareScope(baseClosedTicketQuery(db, tenant, filters), tenant, filters);
 }
 
 async function countRows(query: Knex.QueryBuilder): Promise<number> {

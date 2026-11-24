@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "risposte predefinite della bacheca",
         "cannedResponses_few": "risposte predefinite della bacheca",
         "cannedResponses_many": "risposte predefinite della bacheca"
+      },
+      "errors": {
+        "noCustomPriorities": "Questa organizzazione non ha priorità proprie per i ticket, quindi non è possibile disattivare le priorità ITIL per una bacheca. Crei prima una priorità."
       }
     },
     "priorities": {

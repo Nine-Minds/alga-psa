@@ -1875,3 +1875,105 @@ The requested commit was attempted as `fix: recover failed event bus connections
 required body and closing. `git add` failed creating `index.lock` with `Operation not permitted`,
 so the commit could not run. The six-file implementation/test/plan diff is ready for Mission
 Control's host commit; nothing was pushed.
+
+### Review corrections — category compatibility (2026-11-24)
+
+Read all four plan files before changing code. The latest review's named paths still held;
+accepted earlier groups, T180's NULL-aware family helper, assessment clearing, flag reversal,
+board-creator registration and event-bus recovery were preserved. No decisions D1–D10 changed.
+
+Corrections made in this round:
+
+- F028/F037: the category migration journals every mapped original identity before making copies
+  or clearing links, including ids used only by boardless settings. Reruns do not duplicate these
+  identities or create them for inserted copies. Translation and the standard-category query
+  predicate consult the tenant-scoped retained journal. An old fixed workflow selection, an
+  all-board view or a boardless checklist rule therefore still identifies each board's copy.
+- F028: migration of checklist rules now includes executable version-1 `where` JSON, not only
+  legacy columns. Singleton positive board constraints scope nested predicates; OR branches can
+  each carry their own board. Unscoped/other-board branches stay unchanged. `down()` uses the
+  same traversal with the journal's reversed pairs. The existing PostgreSQL integration fixture
+  now includes `where`/`where_version` and checks the restored executable predicate.
+- F146: Ghost Usage's common report/classification query and both KB article-list actions use
+  the shared standard-category SQL predicate, matching their grouped options. Tests exercise
+  parent/child selections, counts, candidates, article pagination, custom ids and tenant boundaries.
+- F077/F081/F085/F091: TicketModel create applies translation/fallback before business validation;
+  update removes the preceding duplicate category check and uses the shared prepared patch.
+  Co-managed admission translates before its ownership check/lock and sends the normalized
+  patch to the canonical callback. The original request/hash is retained for retries; an
+  equivalent translated parent does not unnecessarily clear the existing child. Other MSP
+  update paths already prepare before their later validation; asset maintenance already translates.
+- F111/T194: onboarding inserts manual priorities before shared board creation. Its real create
+  result and BOARD_CREATED payload immediately contain the same default as settings creation.
+- F121/T205: the no-custom-priorities lifecycle error carries a message key through board actions
+  to the existing localization boundary. Every locale and generated pseudo-locale includes it.
+  The action test checks actual Spanish translation; the rendered switch dialog shows the error
+  and retains the board's kind. Spanish uses usted.
+
+The shared SQL predicate is exported from its existing registered module; no new shared module
+entry is needed. Guard allow-list reasons for the predicate, Ghost Usage and KB now describe
+matching as well as grouping. The guard inventory remains 200 reads in 73 product files.
+
+Added behavioral suites:
+
+- `server/migrations/__tests__/itilCategoryCompatibility.test.ts`: actual migration data functions,
+  retained identities, rerun idempotence, runtime translation, executable scoped predicate migration
+  and reversal, and the real checklist evaluator matching an old boardless selection on both boards.
+- `shared/models/__tests__/ticketModel.categoryNormalization.test.ts`: real create/update paths,
+  standard subcategory translation with an existing equivalent parent, fallback clearing an
+  incompatible pair while creating the ticket, and interactive refusal.
+- `packages/co-managed/src/ticketEditing.categoryTranslation.test.ts`: translated canonical
+  callback, unchanged original request, receipt replay, custom-category refusal and child retention.
+- `packages/inventory/src/lib/ghostUsage.standardCategories.test.ts` and
+  `packages/documents/tests/kbArticleStandardCategories.test.ts`: actual option/query consumers.
+- `server/src/test/unit/onboarding/onboardingTicketPriorityOrder.test.ts`: the real wizard and
+  shared create core with an initially empty priority catalog, compared with settings creation.
+
+`server/test-utils/itilSqliteKnex.ts` supplies connectionless, in-memory SQL for these focused
+regressions. It runs real Knex PostgreSQL DML through Node 22's SQLite, translating only the
+portable bindings/casts used here. It does not simulate PostgreSQL DDL, Citus, row locks or
+transaction isolation. Those remain the responsibility of the existing database suites. The
+migration tests load actual internal functions without adding production test exports. No
+external database, container, resource, agent, stash or scheduled work was created.
+
+Verification performed from `server/` with `../node_modules/.bin/vitest run`:
+
+- Eight new/modified regression suites: 48/48 passed. After adding the third co-managed case,
+  that suite passed 3/3. The final migration suite, including the real checklist evaluator, passed 3/3.
+- Sixteen existing rule/contract suites: 143/143 passed, covering board rules, priority pickers
+  (including T180), create/update writers, lifecycle/switch, SLA, Impact/Urgency, docs, cleanup,
+  pinned permission/read coverage, inbound-default location cases, ticket query/filter predicates
+  and NULL priority families.
+- Eight adjacent suites: 41/41 passed (switch rendering/locales, model status clocks, board status
+  validation, model validation, onboarding progress/tenant scoping and KB tenant scoping).
+- Final four-suite run: 38/38 passed (co-managed, guard fixtures, docs and switch locale coverage).
+  The optimized-action tenant-scoping contract also passed 11/11. These runs overlap; their
+  counts are not a unique test total and are not presented as the full test suite.
+
+Also passed: `npm run test:i18n` (81 tests and locale audits); inventory and onboarding workspace
+`typecheck`; `npm run build:shared` with `NX_DAEMON=false` and worktree-local NX cache/workspace
+paths; `npm run guard:ticket-board-field-rules`; `npm run lint:migrations` (zero violations,
+22 allowed annotations, none stale); `npm run generate:artifacts` (OpenAPI, MCP/chat and pseudo
+locales); and `git diff --check`. The artifact-drift check against committed HEAD reports exactly
+the two intentionally changed pseudo-locale settings files, pending the commit; it is not a pass.
+No OpenAPI or MCP/chat output changed. Features/tests now contain 146/261 implemented entries,
+all retaining their commit groups. The four plan files and the ITIL guide describe these fixes.
+
+Main synchronization: early fetch attempts could not write FETCH_HEAD. The final fetch succeeded
+and updated origin/main to `329e63f4c21458a074f7cfa51481d17251040926` (35 commits absent from HEAD).
+Merge still fails creating `ORIG_HEAD.lock` with `Operation not permitted`. The three ITIL
+migrations sort after fetched main's latest `20261124000000_create_client_portal_notices.cjs`;
+migration lint and the guard were rerun after that fetch. This is not a merged-branch verification.
+
+Per the latest pipeline boundaries, no full/database suite, production server build/start,
+slot migration/restart, browser walkthrough or external PR edit was performed. Host merge and
+post-merge slot synchronization remain outstanding. The prior real-SLA browser failure is still
+unresolved evidence, not a passing result; these category tests do not prove SLA delivery. The
+results above are the repository-local Testing update for the host's PR body. Acceptance remains
+not passed until the merge and deferred environment checks complete.
+
+The requested commit was attempted as `fix: preserve ITIL category compatibility`, with the
+required body and Wonderland closing. `git add` failed creating `index.lock` with
+`Operation not permitted`, so no commit was created. The implementation, behavioral tests,
+translations and plan updates remain in the worktree for Mission Control's host commit. No push
+was attempted. The temporary worktree-local NX build cache was removed.

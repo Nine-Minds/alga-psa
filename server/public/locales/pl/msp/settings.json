@@ -1000,6 +1000,9 @@
         "cannedResponses_other": "gotowych odpowiedzi tablicy",
         "cannedResponses_few": "gotowe odpowiedzi tablicy",
         "cannedResponses_many": "gotowych odpowiedzi tablicy"
+      },
+      "errors": {
+        "noCustomPriorities": "Ta organizacja nie ma własnych priorytetów zgłoszeń, więc nie można wyłączyć priorytetów ITIL dla tablicy. Najpierw utwórz priorytet."
       }
     },
     "priorities": {
