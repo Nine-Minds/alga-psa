@@ -238,6 +238,15 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(quickAdd).toContain('divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle)');
     // Quick add holds no cadence control, so its pointer names the screen that does.
     expect(quickAdd).toContain('pointerTarget="contract-wizard"');
+    // The notice is true only of the selected presets that follow the client's
+    // schedule; a preset stored on the contract's own cadence keeps its own
+    // frequency, so it is not shown for that one.
+    expect(quickAdd).toContain('selectedClientCadencePresets.length > 0 ?');
+    expect(quickAdd).toContain("(preset.cadence_owner ?? 'client') === 'client'");
+    // The header is committed before the presets are copied, so the pre-write
+    // choice cannot be asked while the client's cycle is still in flight.
+    expect(quickAdd).toContain('const isClientCycleUnknown = Boolean(clientId) && isLoadingSelectedClient;');
+    expect(quickAdd).toContain('disabled={isSaveBlocked}');
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
     expect(customLine).toContain('<ClientCadenceFrequencyNotice');
     expect(customLine).toContain('pointerTarget="cadence-above"');
