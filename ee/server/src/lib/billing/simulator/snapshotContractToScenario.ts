@@ -36,6 +36,7 @@ import {
   type ClientContractServiceConfigDetails,
 } from "@alga-psa/billing/services/clientContractServiceConfigurationService";
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
+import { storedDiscountValueToPolicyValue } from "@alga-psa/billing/lib/billing/compute/contractInvoiceAdjustments";
 import { assumptionKey } from "./syntheticActivity";
 
 const DEFAULT_HORIZON_PERIOD_COUNT = 6;
@@ -535,9 +536,16 @@ export async function snapshotContractToScenario(
     params.contractId,
     isTemplate,
   );
+  // Recurring discounts hang off a client-contract assignment, so the snapshot
+  // reads the assignment it is priced for. A template has no assignment and no
+  // discount rows of its own.
   const discounts = isTemplate
     ? []
-    : await loadScenarioDiscounts(db, params.contractId);
+    : await loadScenarioDiscounts(
+        db,
+        params.contractId,
+        params.clientContractId,
+      );
 
   const { clientBinding, contractStartDate, contractEndDate, invoiceSchedule, billingIdentitySource } =
     await resolveClientBinding(
@@ -1192,10 +1200,57 @@ async function loadPricingSchedules(
   );
 }
 
+const DISCOUNT_DEFINITION_COLUMNS: string[] = [
+  "d.discount_id",
+  "d.discount_name",
+  "d.discount_type",
+  "d.value",
+  "d.start_date",
+  "d.end_date",
+];
+
+/** A `discounts` definition row, however it is attached to the contract. */
+interface DiscountDefinitionRow {
+  discount_id: string;
+  discount_name: string;
+  discount_type: "percentage" | "fixed";
+  value: number | string;
+  start_date: ISO8601String;
+  end_date: ISO8601String | null;
+}
+
+/**
+ * Both recurring discount constructs the invoice settles every period: the
+ * `discounts` definitions attached to a contract line
+ * (`contract_line_discounts`) and those attached to the client-contract
+ * assignment (`contract_discount_assignments`, read by
+ * `loadApplicableDiscountRows` and netted by `contractMonthlyValue`). Missing
+ * the second one, the simulator reported "0 discounts" and a gross total beside
+ * a netted MRR. An assignment row has no line scope — empty
+ * `contract_line_keys` is the contract-wide settlement `simulateContractScenario`
+ * maps to one `contract_line_id: null` candidate, as a wizard draft does.
+ * Line rows of other assignments are excluded; legacy rows with no assignment
+ * are kept, as the engine's own query keeps them. `discounts.value` means a
+ * fraction for a percentage and decimal currency for a fixed amount, so it
+ * crosses into the evaluator's units through the one shared adapter.
+ */
 async function loadScenarioDiscounts(
   db: ReturnType<typeof tenantDb>,
   contractId: string,
+  clientContractId: string | null,
 ): Promise<ScenarioDiscount[]> {
+  const assignmentQuery = db
+    .table("client_contracts")
+    .where({ contract_id: contractId });
+  if (clientContractId) {
+    assignmentQuery.where({ client_contract_id: clientContractId });
+  }
+  const assignmentIds = (
+    (await assignmentQuery.select("client_contract_id")) as Array<{
+      client_contract_id: string;
+    }>
+  ).map((row) => row.client_contract_id);
+
   const query = db.table("discounts as d");
   db.tenantJoin(
     query,
@@ -1209,27 +1264,43 @@ async function loadScenarioDiscounts(
     "cl.contract_line_id",
     "cld.contract_line_id",
   );
+  if (assignmentIds.length > 0) {
+    query.andWhere(function (this: Knex.QueryBuilder) {
+      this.whereIn("cld.client_contract_id", assignmentIds).orWhereNull(
+        "cld.client_contract_id",
+      );
+    });
+  }
   const rows = (await query
     .where({ "cl.contract_id": contractId, "d.is_active": true })
-    .select(
-      "d.discount_id",
-      "d.discount_name",
-      "d.discount_type",
-      "d.value",
-      "d.start_date",
-      "d.end_date",
-      "cl.contract_line_id",
-    )) as Array<{
-    discount_id: string;
-    discount_name: string;
-    discount_type: "percentage" | "fixed";
-    value: number | string;
-    start_date: ISO8601String;
-    end_date: ISO8601String | null;
-    contract_line_id: string;
-  }>;
+    .select(...DISCOUNT_DEFINITION_COLUMNS, "cl.contract_line_id")) as Array<
+    DiscountDefinitionRow & { contract_line_id: string }
+  >;
+
+  let attachedRows: DiscountDefinitionRow[] = [];
+  if (assignmentIds.length > 0) {
+    const attachedQuery = db.table("contract_discount_assignments as a");
+    db.tenantJoin(attachedQuery, "discounts as d", "d.discount_id", "a.discount_id");
+    attachedRows = (await attachedQuery
+      .whereIn("a.client_contract_id", assignmentIds)
+      .where("d.is_active", true)
+      .select(...DISCOUNT_DEFINITION_COLUMNS)) as DiscountDefinitionRow[];
+  }
 
   const grouped = new Map<string, ScenarioDiscount>();
+  const toScenarioDiscount = (
+    row: DiscountDefinitionRow,
+    contractLineKeys: string[],
+  ): ScenarioDiscount => ({
+    discount_id: row.discount_id,
+    discount_name: row.discount_name,
+    discount_type: row.discount_type,
+    value: storedDiscountValueToPolicyValue(row.discount_type, row.value),
+    start_date: toMidnightIso(row.start_date),
+    end_date: row.end_date ? toMidnightIso(row.end_date) : null,
+    contract_line_keys: contractLineKeys,
+  });
+
   for (const row of rows) {
     const existing = grouped.get(row.discount_id);
     if (existing) {
@@ -1238,15 +1309,12 @@ async function loadScenarioDiscounts(
       }
       continue;
     }
-    grouped.set(row.discount_id, {
-      discount_id: row.discount_id,
-      discount_name: row.discount_name,
-      discount_type: row.discount_type,
-      value: Number(row.value),
-      start_date: toMidnightIso(row.start_date),
-      end_date: row.end_date ? toMidnightIso(row.end_date) : null,
-      contract_line_keys: [row.contract_line_id],
-    });
+    grouped.set(row.discount_id, toScenarioDiscount(row, [row.contract_line_id]));
+  }
+  for (const row of attachedRows) {
+    // A definition attached both ways keeps its line scope: the narrower one.
+    if (grouped.has(row.discount_id)) continue;
+    grouped.set(row.discount_id, toScenarioDiscount(row, []));
   }
   return Array.from(grouped.values());
 }

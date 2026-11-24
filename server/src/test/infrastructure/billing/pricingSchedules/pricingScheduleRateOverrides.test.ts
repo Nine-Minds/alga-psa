@@ -14,7 +14,10 @@ import {
   assignServiceTaxRate,
   generateInvoiceForCycle,
 } from '../../../../../test-utils/billingTestHelpers';
-import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
+import {
+  getContractMonthlyFixedValuesByContract,
+  getContractMonthlyValuesByAssignment,
+} from '@alga-psa/shared/billingClients/contractMonthlyValue';
 
 // Override DB_PORT to connect directly to PostgreSQL instead of pgbouncer
 process.env.DB_PORT = process.env.DB_PORT === '6432' ? '5432' : process.env.DB_PORT;
@@ -580,6 +583,232 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
         [other.contractLineId]: 7000
       });
       expect(february.get(contractId)!.monthlyValueCents).toBe(17000);
+    });
+
+    it('agrees invoice, simulator and monthly value on a contract-wide recurring discount', async () => {
+      // The simulator read only the line-attached discount construct, so a
+      // recurring discount attached to the client-contract assignment showed
+      // "0 discounts" and a gross period total while the invoice and the
+      // contract's monthly value were both net of it.
+      const { simulateContractScenario, snapshotContractToScenario } = await import(
+        '@ee/lib/billing/simulator'
+      );
+
+      const serviceId = await createTestService(context, {
+        service_name: 'Discounted Maintenance',
+        billing_method: 'fixed',
+        default_rate: 50000,
+        tax_region: 'US-NY'
+      });
+
+      const { contractLineId, clientContractLineId } = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Discounted Maintenance',
+        billingFrequency: 'monthly',
+        baseRateCents: 50000,
+        detailBaseRateCents: 50000,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Discount Parity Contract',
+        billing_frequency: 'monthly',
+        is_active: true,
+        owner_client_id: context.clientId,
+        status: 'active'
+      }, 'contract_id');
+
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId,
+        contract_id: contractId,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true
+      }, 'client_contract_id');
+
+      await attachPlanToContract({
+        contractId,
+        clientContractId,
+        contractLineId,
+        clientContractLineId
+      });
+
+      await materializeRecurringServicePeriods(context, contractLineId);
+
+      await context.db('contract_pricing_schedules').insert({
+        schedule_id: uuidv4(),
+        contract_id: contractId,
+        tenant: context.tenantId,
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        custom_rate: 90000
+      });
+
+      // 10% recurring, attached to the assignment rather than to a line.
+      // `discounts.value` holds a percentage as a fraction.
+      const discountId = uuidv4();
+      await context.db('discounts').insert({
+        discount_id: discountId,
+        tenant: context.tenantId,
+        discount_name: 'Loyalty',
+        discount_type: 'percentage',
+        value: 0.1,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true,
+        scope: 'contract'
+      });
+      await context.db('contract_discount_assignments').insert({
+        tenant: context.tenantId,
+        assignment_id: uuidv4(),
+        discount_id: discountId,
+        client_contract_id: clientContractId
+      });
+
+      const billingCycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId,
+        billing_cycle: 'monthly',
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_end_date: createTestDateISO({ year: 2023, month: 2, day: 1 })
+      }, 'billing_cycle_id');
+
+      const invoice = await generateInvoiceForCycle(billingCycleId);
+      expect(invoice).not.toBeNull();
+      const charges = await context.db('invoice_charges')
+        .where({ invoice_id: invoice!.invoice_id, tenant: context.tenantId })
+        .select('net_amount', 'is_discount');
+      // The engine bills the scheduled 900.00 gross and settles the discount as
+      // its own negative row.
+      expect(charges
+        .filter((charge: { is_discount: boolean }) => charge.is_discount)
+        .map((charge: { net_amount: number | string }) => Number(charge.net_amount))).toEqual([-9000]);
+      const invoicedNet = charges.reduce(
+        (sum: number, charge: { net_amount: number | string }) => sum + Number(charge.net_amount),
+        0
+      );
+      expect(invoicedNet).toBe(81000);
+
+      const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId,
+        clientContractId
+      });
+      // An assignment-attached row has no line scope: empty keys are the
+      // contract-wide settlement the evaluator prices.
+      expect(scenario.discounts).toEqual([
+        expect.objectContaining({
+          discount_id: discountId,
+          discount_type: 'percentage',
+          value: 0.1,
+          contract_line_keys: []
+        })
+      ]);
+      scenario.horizon = { start_date: '2023-01-01T00:00:00Z', period_count: 1 };
+      const simulated = await simulateContractScenario(context.db, context.tenantId, scenario);
+      expect(simulated.periods[0]!.lines
+        .filter((line) => line.charge_type === 'discount')
+        .map((line) => line.net_amount)).toEqual([-9000]);
+      expect(simulated.periods[0]!.subtotal).toBe(invoicedNet);
+
+      // And the valuation the reports and the overview MRR read.
+      const values = await getContractMonthlyValuesByAssignment(
+        context.db,
+        context.tenantId,
+        [clientContractId],
+        '2023-01-15'
+      );
+      expect(values.get(clientContractId)!.monthlyValueCents).toBe(invoicedNet);
+    });
+
+    it('snapshots both recurring discount constructs in the evaluator units', async () => {
+      // `discounts.value` means different things per type — a fraction for a
+      // percentage, decimal currency for a fixed amount — and the scenario model
+      // holds the evaluator's units (integer minor units for fixed). A raw
+      // pass-through simulated a $50.00 discount as $0.50.
+      const { snapshotContractToScenario } = await import('@ee/lib/billing/simulator');
+
+      const serviceId = await createTestService(context, {
+        service_name: 'Discount Units Service',
+        billing_method: 'fixed',
+        default_rate: 50000,
+        tax_region: 'US-NY'
+      });
+      const { contractLineId, clientContractLineId } = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Discount Units Plan',
+        billingFrequency: 'monthly',
+        baseRateCents: 50000,
+        detailBaseRateCents: 50000,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Discount Units Contract',
+        billing_frequency: 'monthly',
+        is_active: true,
+        owner_client_id: context.clientId,
+        status: 'active'
+      }, 'contract_id');
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId,
+        contract_id: contractId,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true
+      }, 'client_contract_id');
+      await attachPlanToContract({ contractId, clientContractId, contractLineId, clientContractLineId });
+
+      const addDiscount = async (params: {
+        name: string;
+        value: number;
+        contractLineId?: string;
+      }): Promise<string> => {
+        const discountId = uuidv4();
+        await context.db('discounts').insert({
+          discount_id: discountId,
+          tenant: context.tenantId,
+          discount_name: params.name,
+          discount_type: 'fixed',
+          value: params.value,
+          start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+          end_date: null,
+          is_active: true,
+          scope: params.contractLineId ? 'line' : 'contract'
+        });
+        if (params.contractLineId) {
+          await context.db('contract_line_discounts').insert({
+            tenant: context.tenantId,
+            discount_id: discountId,
+            contract_line_id: params.contractLineId,
+            client_contract_id: clientContractId
+          });
+        } else {
+          await context.db('contract_discount_assignments').insert({
+            tenant: context.tenantId,
+            assignment_id: uuidv4(),
+            discount_id: discountId,
+            client_contract_id: clientContractId
+          });
+        }
+        return discountId;
+      };
+
+      const lineDiscountId = await addDiscount({ name: 'Line credit', value: 50, contractLineId });
+      const contractDiscountId = await addDiscount({ name: 'Contract credit', value: 25 });
+
+      const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId,
+        clientContractId
+      });
+
+      expect(new Map((scenario.discounts ?? []).map((discount) => [
+        discount.discount_id,
+        { value: discount.value, keys: discount.contract_line_keys }
+      ]))).toEqual(new Map([
+        [lineDiscountId, { value: 5000, keys: [contractLineId] }],
+        [contractDiscountId, { value: 2500, keys: [] }]
+      ]));
     });
 
     it('agrees with the invoice when the schedule ends mid-period', async () => {
