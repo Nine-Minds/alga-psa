@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 const read = (relativePath: string) => readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 
 const service = read('../src/services/renewalActivationService.ts');
+// The refusals are db-free so the wizard's client-side error mapper can read them without
+// pulling knex into the browser bundle.
+const refusal = read('../src/services/renewalActivationRefusal.ts');
 const billingClientsActions = read('../src/actions/billingClientsActions.ts');
 const contractUpdate = read('../src/lib/contractUpdate.ts');
 const wizardActions = read('../src/actions/contractWizardActions.ts');
@@ -56,9 +59,13 @@ describe('renewal activation completion call sites', () => {
 
   it('reports a refusal where the user acted, with a translation key', () => {
     // Each refusal carries its i18n key and params, and every action layer maps it.
-    expect(service).toContain('export function describeRenewalActivationRefusal(');
+    expect(refusal).toContain('export function describeRenewalActivationRefusal(');
+    // No import at all, so nothing db-coupled can reach the browser through it.
+    expect(refusal).not.toMatch(/^import /m);
     expect(service).toContain("'msp/contracts:errors.renewals.activation.startsBeforeSourceStart',");
     expect(service).toContain("'msp/contracts:errors.renewals.activation.sourceInvoicedPastBoundary',");
+    expect(read('../src/actions/contractWizardActionErrors.ts'))
+      .toContain("import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';");
     for (const actions of [billingClientsActions, read('../src/actions/contractActions.ts'), read('../src/actions/contractWizardActionErrors.ts'), read('../src/actions/renewalsQueueActions.ts')]) {
       expect(actions).toContain('const activationRefusal = describeRenewalActivationRefusal(error);');
       expect(actions).toContain('return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);');

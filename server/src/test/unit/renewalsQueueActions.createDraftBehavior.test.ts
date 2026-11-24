@@ -30,7 +30,8 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      // The queue is MSP-only, in the principal's own tenant.
+      fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -73,7 +74,7 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
     clientContractUpdates.push({ where: lastClientContractsWhere, data });
   });
 
-  // The draft clones the source's lines; this source has none.
+  // The draft clones the source's lines and its discounts in force; this source has none.
   const emptyListBuilder: any = {};
   emptyListBuilder.where = vi.fn(() => emptyListBuilder);
   emptyListBuilder.orderBy = vi.fn(() => emptyListBuilder);
@@ -89,7 +90,12 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
     if (table === 'client_contracts') {
       return clientContractsBuilder;
     }
-    if (table === 'contract_lines' || table === 'contract_pricing_schedules') {
+    if (
+      table === 'contract_lines'
+      || table === 'contract_pricing_schedules'
+      || table === 'contract_line_discounts as cld'
+      || table === 'contract_discount_assignments as a'
+    ) {
       return emptyListBuilder;
     }
     throw new Error(`Unexpected table ${table}`);
@@ -158,6 +164,8 @@ describe('renewalsQueueActions create draft behavior', () => {
       start_date: '2027-01-02',
       end_date: '2028-01-01',
       reused_existing_draft: false,
+      // The expiring term has not lapsed, so the successor opens the day after it ends.
+      starts_after_lapse: false,
     });
     expect(insertedContracts[0]).toMatchObject({
       tenant: 'tenant-1',
@@ -173,7 +181,6 @@ describe('renewalsQueueActions create draft behavior', () => {
       client_contract_id: 'draft-client-contract-id',
       client_id: 'client-1',
       contract_id: 'draft-contract-id',
-      template_contract_id: 'template-1',
       renewal_mode: 'manual',
       notice_period_days: 30,
       renewal_term_months: 12,
@@ -185,6 +192,9 @@ describe('renewalsQueueActions create draft behavior', () => {
       po_number: null,
       po_amount: null,
     });
+    // A successor is a clone of the LIVE contract, never template-derived: carrying the
+    // source's template id would let the wizard's resume re-clone the template over it.
+    expect(insertedClientContracts[0]).not.toHaveProperty('template_contract_id');
     // Tenant scoping moved into the tenantDb facade, so the recorded .where()
     // only carries the row predicate now; the tenant scope is asserted separately.
     expect(clientContractUpdates[0]).toMatchObject({

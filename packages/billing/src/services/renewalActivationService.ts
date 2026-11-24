@@ -4,6 +4,15 @@ import type { RenewalWorkItemStatus } from '@alga-psa/types';
 import { reownBlocksForRenewalActivation } from './prepaidBlockRenewalService';
 import { syncRecurringServicePeriodsForContract } from '../actions/recurringServicePeriodSync';
 import { toDateOnly } from '../lib/prepaidBlockDates';
+// The refusals themselves are db-free (client bundles read them); re-exported here so the
+// server-side callers keep one import.
+import { RenewalActivationError } from './renewalActivationRefusal';
+
+export {
+  RenewalActivationError,
+  describeRenewalActivationRefusal,
+  type RenewalActivationRefusalCode,
+} from './renewalActivationRefusal';
 
 /**
  * What happens when a renewal draft actually becomes active, in one place, on every path
@@ -36,43 +45,6 @@ import { toDateOnly } from '../lib/prepaidBlockDates';
  * bill the same months over again. That call returns `no_successor_assignment` and changes
  * nothing; the activation of the assignment that follows completes the renewal in full.
  */
-export type RenewalActivationRefusalCode =
-  | 'successor_starts_before_source_start'
-  | 'source_invoiced_past_boundary';
-
-/**
- * A refusal the operator has to act on (adjust the draft's dates), not a bug: it carries a
- * code, the i18n key of its message and that message's parameters, so every caller — the
- * two UI actions, the wizard and both REST endpoints — can report it in the place the user
- * acted, translated, instead of leaking a raw English string or a 500.
- */
-export class RenewalActivationError extends Error {
-  readonly code: RenewalActivationRefusalCode;
-  readonly translationKey: string;
-  readonly params: Record<string, string>;
-
-  constructor(
-    code: RenewalActivationRefusalCode,
-    message: string,
-    translationKey: string,
-    params: Record<string, string>,
-  ) {
-    super(message);
-    this.name = 'RenewalActivationError';
-    this.code = code;
-    this.translationKey = translationKey;
-    this.params = params;
-  }
-}
-
-/** The action-error shape of a renewal-activation refusal; null for anything else. */
-export function describeRenewalActivationRefusal(
-  error: unknown,
-): { message: string; translationKey: string; params: Record<string, string> } | null {
-  if (!(error instanceof RenewalActivationError)) return null;
-  return { message: error.message, translationKey: error.translationKey, params: error.params };
-}
-
 export interface RenewalActivationCompletion {
   completed: boolean;
   reason?: 'not_a_renewal' | 'no_source_work_item' | 'already_completed' | 'no_successor_assignment';

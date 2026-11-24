@@ -1,5 +1,5 @@
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
-import { describeRenewalActivationRefusal } from '../services/renewalActivationService';
+import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
