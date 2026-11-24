@@ -1790,3 +1790,88 @@ check were not repeated. Isolating the slot's event delivery and reproducing tic
 on the running application remain required before the browser finding can be closed. The PR body
 was not edited externally under the repository-only scope; the Testing section above is ready for
 that update without claiming a pass the evidence does not support.
+
+### Retry round — event connection recovery (2026-11-24)
+
+Read all four plan files and preserved the accepted groups and review fixes, including T180's
+shared family predicate and the earlier failed-SLA-start rollback. The remaining browser finding
+is still not closed. No policy lookup, board assignment or ticket data was changed in this round.
+
+The worktree's existing `.mc-dev.log` additionally records exhausted Redis connection attempts
+followed by repeated `Max reconnection attempts reached` failures in the event-consumer loop.
+The current code confirms a separate recovery defect: `packages/event-bus/src/eventBus.ts`
+`getClient()` cached the promise before `connect()` finished but never cleared it on rejection.
+Once a replacement connection failed, every loop iteration reused that rejected promise. Backoff
+therefore never opened another connection, even if Redis subsequently recovered. Failure during
+secret lookup, before constructing a client, had the same effect.
+
+F145/T255 fix this at connection acquisition: release a failed attempt and its connection state,
+retain the shared pending promise for concurrent callers, and leave a newer bus untouched if the
+old attempt rejects after close. The consumer still uses its existing backoff. The new
+`packages/event-bus/src/eventBus.connectionRecovery.test.ts` drives the public API with mocked
+Redis and a ticket-created event; no database or Redis service is contacted. Three regression
+cases failed before the fix (both initialization retries reused the original error; the consumer
+never opened a third connection), then passed. A fourth case checks that late rejection cannot
+mark the replacement bus disconnected. The event test checks delivery and acknowledgement,
+including the schema's added defaults, rather than assuming the raw payload is unchanged.
+
+This is a demonstrated connection-recovery defect, not proof of what consumed the two browser
+tickets. The slot log also records successful SLA starts and stage-entered publications for other
+deliveries, as well as the previously recorded unscoped Redis configuration. No shared-service
+inspection, configuration change or replay was performed. A single GET of the permitted slot's
+sign-in route returned 200; no browser walkthrough or ticket creation was performed.
+
+Testing for this round (ready for the PR Testing section), from `server/`:
+
+```sh
+../node_modules/.bin/vitest run \
+  ../packages/event-bus/src/eventBus.connectionRecovery.test.ts \
+  ../packages/event-bus/src/eventBus.redisAuth.test.ts \
+  ../packages/event-bus/src/index.hardTimeout.test.ts \
+  ../packages/event-bus/src/eventBus.nogroup.test.ts \
+  ../packages/event-bus/src/index.pending.test.ts \
+  ../packages/event-bus/src/index.poison.test.ts \
+  ../packages/event-bus/src/eventBus.requestCompletion.test.ts \
+  ../packages/event-bus/src/testing/isolatedEventBusModules.test.ts \
+  src/test/unit/sla/slaSubscriber.test.ts \
+  ../shared/services/tickets/__tests__/ticketSlaStageEvents.test.ts
+../node_modules/.bin/vitest run \
+  src/test/unit/itilPriorityPickersContract.test.ts \
+  ../shared/lib/tickets/boardFieldRules.priorityKind.test.ts \
+  ../packages/tickets/src/lib/boardDefaultPriority.test.ts \
+  src/test/unit/itilBoardFieldRulesGuard.test.ts \
+  src/test/unit/product/permissionCoverage.contract.test.ts \
+  src/test/unit/product/readAuthorizationCoverage.contract.test.ts
+```
+
+Results: 33/33 event-bus/SLA tests and 59/59 priority/guard/authorization tests. The latter run
+also included the then-three connection-recovery cases; the final ten-file run above includes
+all four against the finished code. `npm run typecheck --workspace=@alga-psa/event-bus` and
+`npm run build --workspace=@alga-psa/event-bus` passed. Also passed: `npm run test:i18n` (81/81
+and locale audits), `npm run guard:ticket-board-field-rules`, `npm run lint:migrations`
+(zero violations, 21 annotations honoured, none stale),
+`node scripts/ci/artifact-drift.mjs --no-generate`, and `git diff --check`. No schema, generated
+artifact or shared-module implementation changed; artifact regeneration and `build:shared` are
+not needed for this diff. F145/T255 retain the `sla` commit group; all 145 features and 255 test
+entries have their commit groups and implemented flags. This is implementation accounting,
+not a new pass of the full acceptance suite.
+
+Main synchronization remains blocked by read-only Git metadata. Initial remote main was
+`0bfe5f7a79`; the final remote check returned `432b0ed622`. Both fetch and merge were attempted:
+fetch cannot write `FETCH_HEAD`, and merge cannot create `ORIG_HEAD.lock`, each with
+`Operation not permitted`. The three ITIL migrations still follow the latest migration in the
+available local main ref (`20261124000000_create_client_portal_notices.cjs`); this does not claim
+to check an unfetched main. Host merge and its dependent install/build/migration/restart remain
+outstanding. The changed event-bus package was built here, but the running process was not
+restarted onto a merged branch.
+
+No external resources, stashes, agents or scheduled work were created; no push or production
+action was attempted. Full/database suites, production-build checks and interactive acceptance
+remain assigned to the pipeline by the latest instructions. The PR body was not edited outside
+the repository; the exact results above are prepared for its Testing update. In particular, the
+original SLA browser failure and real-SLA stage acceptance must not be reported as passing.
+
+The requested commit was attempted as `fix: recover failed event bus connections`, with the
+required body and closing. `git add` failed creating `index.lock` with `Operation not permitted`,
+so the commit could not run. The six-file implementation/test/plan diff is ready for Mission
+Control's host commit; nothing was pushed.

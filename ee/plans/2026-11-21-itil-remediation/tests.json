@@ -2287,5 +2287,12 @@
     "featureIds": ["F129"],
     "implemented": true,
     "description": "The ticket-created subscriber passes the stored board, priority and creation time to the SLA service, publishes the returned resolution deadline as a stage-entered event only after transaction completion, and then dispatches the timer"
+  },
+  {
+    "id": "T255",
+    "commitGroup": "sla",
+    "featureIds": ["F145"],
+    "implemented": true,
+    "description": "With mocked Redis, concurrent callers share a failed connection and then a fresh successful attempt; setup failure before client construction is retryable; a late rejection from a closed bus leaves its replacement connected; the consumer delivers and acknowledges TICKET_CREATED after disconnection and a failed replacement attempt without manual reinitialization"
   }
 ]

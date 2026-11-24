@@ -129,13 +129,24 @@ async function getClient() {
     // If another call is already creating the client, wait for it
     if (!clientPromise) {
       logger.info('[EventBus] Creating new Redis client');
-      clientPromise = (async () => {
+      const attempt = (async () => {
         const newClient = await createRedisClient();
         await newClient.connect();
         client = newClient;
         isConnected = true;
         return newClient;
-      })();
+      })().catch((error) => {
+        // A rejected attempt must not poison every later publish or consumer
+        // retry. Keep sharing the in-flight attempt, but let the next caller
+        // reconnect after setup or Redis's bounded reconnect cycle fails.
+        if (clientPromise === attempt) {
+          clientPromise = null;
+          isConnected = false;
+          isReconnecting = false;
+        }
+        throw error;
+      });
+      clientPromise = attempt;
     }
     return await clientPromise;
   }

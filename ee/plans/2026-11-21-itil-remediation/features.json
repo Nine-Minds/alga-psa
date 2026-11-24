@@ -1282,5 +1282,11 @@
     "commitGroup": "sla",
     "implemented": true,
     "description": "A failed SLA start rejects the ticket-created subscriber transaction so delivery can retry; a successful lookup with no policy remains a normal untracked ticket"
+  },
+  {
+    "id": "F145",
+    "commitGroup": "sla",
+    "implemented": true,
+    "description": "A failed event-bus connection attempt releases its cached promise so existing consumer retries can reconnect and deliver ticket-created events; concurrent callers still share one attempt and a late failure cannot reset a replacement bus"
   }
 ]

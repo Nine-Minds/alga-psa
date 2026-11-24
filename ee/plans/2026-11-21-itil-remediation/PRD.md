@@ -323,6 +323,19 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Added beyond the feature list
 
+- **Event connection recovery (F145, T255).** The slot log also records exhausted Redis
+  connection attempts followed by repeated consumer-loop failures. `getClient()` cached the
+  rejected connection promise, so the existing loop's backoff never attempted another connection.
+  A failed setup now releases that promise and clears its connection state, allowing the next
+  caller or consumer iteration to try again. Concurrent callers still share one pending attempt.
+  Mocked-Redis tests cover setup failure, concurrent retry, and delivery of `TICKET_CREATED`
+  after a disconnected client and a failed replacement connection. No Redis namespace, retry
+  timing, policy resolution or board assignment changes.
+
+  This repairs a reproduced delivery failure, but does not prove why the browser's two tickets
+  were untracked. The slot also uses unscoped shared streams; the outstanding isolated delivery
+  and browser acceptance checks below remain required.
+
 - **SLA start failure delivery (F144, T253–T254).** Investigation of the browser's untracked
   tickets found a separate failure path: `startSlaForTicket` returns `success: false` on errors,
   but the ticket-created subscriber logged the failure and resolved. The event bus could then
