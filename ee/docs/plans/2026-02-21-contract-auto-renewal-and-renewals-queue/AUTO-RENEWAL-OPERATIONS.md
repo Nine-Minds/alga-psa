@@ -20,8 +20,12 @@ term end unless a non-renewing decision was recorded. The extension:
   `changed_data`), because the work item's `last_action*` fields are a single slot the next action
   overwrites;
 - publishes the same two events a person moving the end date by hand publishes — `CONTRACT_UPDATED`
-  and `CLIENT_CONTRACT_UPDATED`, actor `system`, after commit — so whatever tells an MSP about a
-  changed contract term tells them about a renewal too;
+  and `CLIENT_CONTRACT_UPDATED`, actor `SYSTEM`, after commit — so whatever tells an MSP about a
+  changed contract term tells them about a renewal too. The client-contract event **omits** `userId`
+  rather than sending null: its payload schema types that field as an optional guid, and the parse
+  the event bus runs sits inside the publish try/catch, so a null would be rejected, logged and
+  dropped — no subscriber would run and the client-contract search index would keep the old end
+  date;
 - issues the `trigger_on_renewal` prepaid block for the new term, due on its first day;
 - materializes the new term's `recurring_service_periods`, so the engine bills it.
 
@@ -30,20 +34,46 @@ ending (`renewal_cycle_start`), never from the assignment's `start_date`, which 
 alone: without that, a 12-month contract with no `renewal_term_months` — the state of every
 tenant-default auto-renew — would renew for 12 months, then 24, then 48. `renewal_term_months`,
 when set, always wins; the fallback repeats whole months when the expiring term is an exact month
-multiple and otherwise its day length (a term authored as "the same day next year", 2 Jan 2026 –
-2 Jan 2027, is 367 days and walks forward a day each renewal — set `renewal_term_months` to pin it
-to calendar months).
+multiple and otherwise its day length.
+
+A term authored as "the same day next year" (2 Jan 2026 – 2 Jan 2027) is **366 days** — a day more
+than the year — so it is not a whole number of months and its end date walks forward a day at every
+renewal. The end date is the last day *inside* the term: for a term starting 2 Jan 2026, enter
+**1 Jan 2027**, or set `renewal_term_months` to pin the renewal to calendar months whatever the end
+date says.
+
+**Which stored cycle start counts.** `renewal_cycle_start` has three writers, and only the extension
+pass means "this term began here": the queue's maintenance loop re-derives it (the evergreen cycle
+start while a row has no end date), and the 2026-02-21 backfill set it to `start_date`. A stored
+value is therefore used as the current term's first day only when it is a term boundary of the
+assignment itself — strictly after the start date, inside the fixed term, and exactly one or more
+whole terms along from the start, walked with the same clamped month addition the extension uses.
+An evergreen anniversary left behind when an end date was added, or a value stranded by a start date
+that moved, is ignored and the term is measured from `start_date`. Nothing is backfilled and no
+stored row is rewritten to make this true.
 
 **A page load cannot stop a renewal.** `Contract.getAll` derives `expired` for the contract header
 as soon as `end_date < now`, which is already true on the term's last day — exactly when the
 extension fires — and ordinary report and billing-cycle screens persist that. The pass therefore
 accepts a header reading `active` **or** `expired` (never `draft`, `terminated`, `archived` or
 `published`) and takes the header back to `active` afterwards with the same shared writer a manual
-end-date edit uses.
+end-date edit uses. **On the first run after deploy** this means an assignment whose header a page
+load already flipped to `expired`, but whose term still has days to run, is extended and its header
+set back to `active`.
 
 **No separate switch.** The renewal mode *is* the switch: `manual` and `none` are never extended,
 per contract or as the tenant default, and "Mark non-renewing" stops an individual renewal up to the
 moment the extension fires. Like every other maintenance pass, the job itself runs for all tenants.
+To turn auto-renew off for a contract, set its renewal mode to `manual` (it then ends unless someone
+acts) or to `none`; for a whole tenant, change the default renewal mode in billing settings, which
+every contract that follows the tenant default picks up; for one term only, use **Mark
+non-renewing**.
+
+**Two things a renewal now sets off.** `CONTRACT_UPDATED` fires on every auto-renewal with a
+**SYSTEM** actor, so a tenant workflow subscribed to it — one that emails the client about a changed
+term, for example — runs on renewals from now on, with no person behind it. And the `audit_logs` row
+is written inside the extension's transaction: if that insert fails, the renewal it describes is
+rolled back with it and retried on the next run, rather than a term moving with no record of it.
 
 The renewals queue shows this **before** it happens: fixed-term rows stay visible while the term
 runs (an overdue decision is badged, not hidden), and the Renewal column reads
@@ -96,14 +126,18 @@ inactive discount, or one whose end has passed by then, is spent and is not copi
 
 A line the MSP **ended inside** the expiring term is not cloned: an in-place extension leaves such a
 line ended, so resurrecting it on the successor would make the draft bill more than the extension it
-stands in for.
+stands in for. A line whose end date falls inside the **new** term keeps that end date on the
+successor, for the same reason: it stops billing exactly where the extended term would have stopped
+billing it. (The authored line *start* is still not copied — it belongs to the term it was authored
+in.)
 
 A successor is a clone of the **live** contract, so it does not carry `template_contract_id`:
 provenance runs through `renewal_of_contract_id` to the source instead. Carrying it would mark the
 draft template-derived, and the setup wizard's resume re-clones the template for such a draft. For
-the same reason the wizard now **refuses to resume a renewal draft** at all — Finish Setup deletes
-every line and rebuilds the draft from the wizard's smaller model — and points at the contract page,
-where a successor is reviewed, re-dated and activated.
+the same reason the wizard **refuses a renewal draft** on both of its paths — loading one for resume
+*and* saving one — because Finish Setup deletes every line and rebuilds the draft from the wizard's
+smaller model, so calling the save directly would throw the clone away. Both point at the contract
+page, where a successor is reviewed, re-dated and activated.
 
 `contract_pricing_schedules` are **not** copied — they are term-scoped step pricing the engine still
 needs untouched on the source for its final periods — so the step in force at the draft's start date
@@ -112,6 +146,11 @@ is baked into the successor line's opening rate instead.
 A row that already has a live linked draft shows a link to it with its dates and offers
 **Replace renewal draft** instead of a second create; only that explicit action unlinks a draft (on
 both sides), which protects a draft the operator has re-dated.
+
+A successor of a term that has **already lapsed** cannot open the day after an end date in the past
+— activating that would back-bill the gap, which this change never does — so it opens **today**, and
+the action says so where the operator clicked it: "this term had already ended, so the renewal draft
+starts today (<date>) … review its dates before activating it".
 
 ## Activation completes the renewal
 
@@ -156,9 +195,33 @@ wizard finalize, and HTTP 422 (not 500) on both REST paths. The renewal queue's 
 create/replace draft, and completing a renewal whose successor assignment is still inactive — are
 translated action errors too, in all 11 locales.
 
-Because that work reads client-owned tables, the two contract-update entry points (c, d) now check
-the caller's client scope (`createClientScopeContext().permits('client', …)`) before running. A
-tenant with no published bundle assignment is unaffected.
+Because that work reads client-owned tables, every entry point that can start it checks the caller's
+client scope (`createClientScopeContext().permits('client', …)`) first: the two contract-update
+paths (c, d), "Set to Active" and the REST assignment activation (a, b), and creating or replacing a
+renewal draft. Each refusal carries a translation key and arrives where the user acted (HTTP 403 on
+the REST paths). The REST contract-update gate resolves its subject from the request's verified
+`userId` (`subjectFromServiceContext`), so a context that carries only ids is gated rather than
+waved through. **Contract line edits are deliberately not gated here**: they are a pre-existing
+surface this change does not touch, they neither re-own a prepaid block nor move another client's
+term, and gating them would change behaviour for callers that have nothing to do with renewals. A
+tenant with no published bundle assignment is unnarrowed and unaffected by any of this.
+
+## Readers of a contract's end date
+
+Three readers were asked about explicitly; none needed changing, and each for a stated reason.
+
+- **The `contract.end` workflow date trigger** (`packages/jobs/src/lib/dateTriggers/sources/contractEnd.ts`)
+  re-reads `client_contracts.end_date` on every scan and keys each occurrence by that date, so an
+  extended term produces a fresh occurrence on its **new** end date. An occurrence already emitted
+  for the old end date (a "contract ends in N days" trigger that fired before the renewal) stands:
+  it was true when it was emitted and nothing retracts it, as for any trigger ahead of a date a
+  person can also move by hand.
+- **The contract expiration report** (`packages/reporting/.../contracts/expiration.ts`) filters live
+  on `end_date` between today and +30/+90 days, so a renewed contract drops out of "expiring soon"
+  on its own and the new end date is what every column shows.
+- **The EE billing simulator snapshot** (`ee/server/src/lib/billing/simulator/snapshotContractToScenario.ts`)
+  reads `clientContract.start_date` / `end_date` at snapshot time, so a scenario taken after a
+  renewal carries the extended term; one taken before it is a snapshot of the term that was.
 
 ## Who may work the renewals queue
 
