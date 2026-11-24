@@ -8446,88 +8446,6 @@ components:
             - string
             - "null"
           format: uuid
-      required:
-        - contract_line_name
-        - billing_frequency
-        - contract_line_type
-    CreateContractLineBody:
-      type: object
-      properties:
-        contract_line_name:
-          type: string
-          minLength: 1
-          maxLength: 255
-        invoice_line_description:
-          type:
-            - string
-            - "null"
-          maxLength: 500
-          description: Invoice title for a Fixed line (the bundle row title); falls back
-            to the line name when null.
-        invoice_line_subtitle:
-          type:
-            - string
-            - "null"
-          maxLength: 500
-          description: Muted second line under a Fixed bundle title on invoices; null =
-            none.
-        billing_frequency:
-          type: string
-          enum:
-            - weekly
-            - bi-weekly
-            - monthly
-            - quarterly
-            - semi-annually
-            - annually
-        is_custom:
-          type: boolean
-        service_category:
-          type: string
-        contract_line_type:
-          type: string
-          enum:
-            - Fixed
-            - Hourly
-            - Usage
-        cadence_owner:
-          type: string
-          enum:
-            - client
-            - contract
-        hourly_rate:
-          type: number
-          minimum: 0
-        minimum_billable_time:
-          type: number
-          minimum: 0
-        round_up_to_nearest:
-          type: number
-          minimum: 1
-        enable_overtime:
-          type: boolean
-        overtime_rate:
-          type: number
-          minimum: 0
-        overtime_threshold:
-          type: number
-          minimum: 0
-        enable_after_hours_rate:
-          type: boolean
-        after_hours_multiplier:
-          type: number
-          minimum: 0
-        is_active:
-          type: boolean
-        features:
-          type: array
-          items:
-            type: string
-        location_id:
-          type:
-            - string
-            - "null"
-          format: uuid
         contract_id:
           type: string
           format: uuid
@@ -8742,7 +8660,7 @@ components:
         plans:
           type: array
           items:
-            $ref: "#/components/schemas/CreateContractLineBody"
+            $ref: "#/components/schemas/ContractLineBody"
           minItems: 1
           maxItems: 50
       required:
@@ -38635,7 +38553,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateContractLineBody"
+              $ref: "#/components/schemas/ContractLineBody"
       responses:
         "201":
           description: Contract line created.

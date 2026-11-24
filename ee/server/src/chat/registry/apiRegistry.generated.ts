@@ -18759,7 +18759,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "plans": {
           "type": "array",
           "items": {
-            "$ref": "#/components/schemas/CreateContractLineBody"
+            "$ref": "#/components/schemas/ContractLineBody"
           },
           "minItems": 1,
           "maxItems": 50
@@ -19047,7 +19047,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "plans": {
           "type": "array",
           "items": {
-            "$ref": "#/components/schemas/CreateContractLineBody"
+            "$ref": "#/components/schemas/ContractLineBody"
           },
           "minItems": 1,
           "maxItems": 50

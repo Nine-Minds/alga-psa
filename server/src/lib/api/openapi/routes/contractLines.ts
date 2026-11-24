@@ -93,15 +93,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       location_id: zOpenApi.string().guid().nullable().optional(),
     });
 
-  // Kept as a published component (clients reference it) even though the routes
-  // now use the create/update variants below.
-  registry.registerSchema('ContractLineBody', contractLineBodyShape);
-
-  // `contract_id` is accepted on create only: it names the contract the line
-  // belongs to, which resolves the owning client and so the billing cycle a
-  // client-cadence line is billed on. A line is not re-parented by a PUT.
-  const CreateContractLineBody = registry.registerSchema(
-    'CreateContractLineBody',
+  // The create body stays `ContractLineBody`, the component clients already
+  // reference: `contract_id` is one new OPTIONAL field on it, so the request
+  // shape only widens. It is accepted on create only — it names the contract
+  // the line belongs to, which resolves the owning client and so the billing
+  // cycle a client-cadence line is billed on. A line is not re-parented by a
+  // PUT, so the update variant below does not carry it.
+  const ContractLineBody = registry.registerSchema(
+    'ContractLineBody',
     contractLineBodyShape.extend({
       contract_id: zOpenApi.string().guid().optional()
         .describe('The contract this line belongs to. Resolves the owning client, whose billing cycle a client-cadence line is billed on.'),
@@ -178,7 +177,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
   const BulkCreateContractLinesBody = registry.registerSchema(
     'BulkCreateContractLinesBody',
     zOpenApi.object({
-      plans: zOpenApi.array(CreateContractLineBody).min(1).max(50),
+      plans: zOpenApi.array(ContractLineBody).min(1).max(50),
     }),
   );
 
@@ -354,7 +353,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       + 'once per client period and never reads its frequency.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
-    request: { body: { schema: CreateContractLineBody } },
+    request: { body: { schema: ContractLineBody } },
     responses: {
       201: { description: 'Contract line created.', schema: ContractLineApiSuccess },
       400: {

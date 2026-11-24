@@ -176,7 +176,9 @@ It fires only on a requested change:
   therefore the cycle a frequency could diverge from — is resolved from the line's contract, and
   without that field zod stripped it, so the refusal could never fire and every line created over
   REST belonged to no contract. Omitting it behaves exactly as before. It is accepted on create
-  only; a `PUT` does not re-parent a line.
+  only; a `PUT` does not re-parent a line. The field is one optional property added to the
+  published `ContractLineBody` component the create route already referenced — the request shape
+  only widens, no component is renamed, so the OpenAPI compatibility gate needs no exception.
 - An update whose body sets a divergent frequency, or switches `cadence_owner` to `client` while a
   divergent frequency is stored → 400.
 - An update that does not touch either field, or that repeats the stored values of an existing
