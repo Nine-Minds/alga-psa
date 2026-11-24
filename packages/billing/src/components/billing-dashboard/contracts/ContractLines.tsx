@@ -79,7 +79,7 @@ import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedul
 import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib/billing/compute/recurringMemberRate';
 import { productUnitMarginCents } from '../../../lib/productUnitMargin';
-import { resolveLineHourlyMinutes } from '../../../lib/billing/compute/hourlyTerms';
+import { hourlyMinutesOrNull, resolveLineHourlyMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 
 interface ContractLinesProps {
@@ -232,7 +232,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     lineMinutes: number | null | undefined,
     serviceMinutes: ReadonlyArray<number | null | undefined>,
     noneLabel: string,
+    servicesLoaded: boolean,
   ): string => {
+    // A line with no value of its own bills the per-service copy, so there is
+    // nothing to state until the services are in: no transient "No minimum".
+    if (!servicesLoaded && hourlyMinutesOrNull(lineMinutes) === null) return '—';
     const effective = resolveLineHourlyMinutes(lineMinutes, serviceMinutes);
     if (effective === null) {
       return t('addLines.hourlyConfig.summaryVariesByService', {
@@ -252,7 +256,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   const hourlyMinutesPlaceholder = (
     lineMinutes: number | null | undefined,
     serviceMinutes: ReadonlyArray<number | null | undefined>,
+    servicesLoaded: boolean,
   ): string => {
+    if (!servicesLoaded && hourlyMinutesOrNull(lineMinutes) === null) return '';
     const effective = resolveLineHourlyMinutes(lineMinutes, serviceMinutes);
     return effective === null ? '' : String(effective);
   };
@@ -1441,6 +1447,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                       {group.lines.map((line) => {
               const isExpanded = expandedLines[line.contract_line_id];
               const persistedServices = lineServices[line.contract_line_id] || [];
+              // An empty list before the fetch lands is not "no per-service terms".
+              const servicesLoaded = lineServices[line.contract_line_id] !== undefined;
               const services = editingLineId === line.contract_line_id
                 ? [
                     ...persistedServices.filter(
@@ -1987,6 +1995,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         placeholder={hourlyMinutesPlaceholder(
                                           line.minimum_billable_time,
                                           hourlyServiceMinutes(services, 'minimum_billable_time'),
+                                          servicesLoaded,
                                         )}
                                         onWheel={(e) => (e.target as HTMLInputElement).blur()}
                                         className="mt-1"
@@ -1997,6 +2006,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                           line.minimum_billable_time,
                                           hourlyServiceMinutes(services, 'minimum_billable_time'),
                                           t('contractLines.configuration.noMinimum', { defaultValue: 'No minimum' }),
+                                          servicesLoaded,
                                         )}
                                       </p>
                                     )}
@@ -2020,6 +2030,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         placeholder={hourlyMinutesPlaceholder(
                                           line.round_up_to_nearest,
                                           hourlyServiceMinutes(services, 'round_up_to_nearest'),
+                                          servicesLoaded,
                                         )}
                                         onWheel={(e) => (e.target as HTMLInputElement).blur()}
                                         className="mt-1"
@@ -2030,6 +2041,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                           line.round_up_to_nearest,
                                           hourlyServiceMinutes(services, 'round_up_to_nearest'),
                                           t('contractLines.configuration.noRounding', { defaultValue: 'No rounding' }),
+                                          servicesLoaded,
                                         )}
                                       </p>
                                     )}

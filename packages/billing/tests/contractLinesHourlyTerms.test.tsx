@@ -361,6 +361,20 @@ describe('hourly terms shown on a template-cloned contract line', () => {
     expect(billedMinutes({ minimum: null, roundUp: null }, { minimum: 30, roundUp: 10 })).toBe(30);
   });
 
+  // A line with no terms of its own bills the per-service copy, so an empty
+  // services list that only means "not loaded" must not be stated as a term.
+  it('states nothing instead of "No minimum" when the services failed to load', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockRejectedValue(new Error('offline'));
+
+    renderContractLines();
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+
+    expect(await screen.findByText('Minimum Billable Time (minutes)')).not.toBeNull();
+    expect(screen.queryByText('No minimum')).toBeNull();
+    expect(screen.queryByText('No rounding')).toBeNull();
+    expect(screen.queryByText('15 minutes')).toBeNull();
+  });
+
   it('shows the line\'s own 0 over a per-service 15', async () => {
     actionMocks.getDetailedContractLines.mockResolvedValue([{
       tenant: 'tenant-1',
