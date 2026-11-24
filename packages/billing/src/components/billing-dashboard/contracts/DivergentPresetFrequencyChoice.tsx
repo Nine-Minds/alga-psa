@@ -5,9 +5,22 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import type { DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
+import type {
+  ClientCadenceFrequencyIntent,
+  DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
 
+import {
+  useClientCadenceFrequencyIntentMessage,
+  useFormatClientBillingCycle,
+} from './ClientCadenceFrequencyNotice';
 import type { ContractLinePresetSelection } from './useContractLinePresetSelection';
+
+/** An intent that still needs the user: a choice to make, or a refusal to read. */
+export type UnresolvedPresetFrequencyIntent = Extract<
+  ClientCadenceFrequencyIntent,
+  { status: 'choice-required' } | { status: 'unsupported' }
+>;
 
 interface DivergentPresetFrequencyChoiceProps {
   presetSelection: ContractLinePresetSelection;
@@ -33,6 +46,10 @@ export function DivergentPresetFrequencyChoice({
 }: DivergentPresetFrequencyChoiceProps) {
   const { t } = useTranslation('msp/contracts');
   const { money } = useCurrencyFormat();
+  // The shared intent message is English by construction (it also lands in REST
+  // bodies); the screen renders it from the intent's status instead.
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const formatCycle = useFormatClientBillingCycle();
   const entries = presetSelection.divergentPresetIntents(clientBillingCycle);
   if (entries.length === 0) return null;
 
@@ -46,7 +63,7 @@ export function DivergentPresetFrequencyChoice({
           return (
             <Alert key={presetId} variant="destructive" data-automation-id={`divergent-preset-unsupported-${presetId}`}>
               <AlertDescription>
-                <strong>{preset.preset_name}</strong>: {intent.message}
+                <strong>{preset.preset_name}</strong>: {intentMessage(intent)}
               </AlertDescription>
             </Alert>
           );
@@ -58,7 +75,7 @@ export function DivergentPresetFrequencyChoice({
             data-automation-id={`divergent-preset-choice-${presetId}`}
           >
             <p className="text-sm font-medium">{preset.preset_name}</p>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">{intent.message}</p>
+            <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(intent)}</p>
             <RadioGroup
               id={`divergent-preset-resolution-${presetId}`}
               name={`divergent-preset-resolution-${presetId}`}
@@ -73,11 +90,11 @@ export function DivergentPresetFrequencyChoice({
                     ? t('divergentPresetFrequency.contractCadenceWithRate', {
                         defaultValue: 'Bill {{rate}} {{frequency}} on the contract’s own schedule',
                         rate,
-                        frequency: intent.authoredFrequency,
+                        frequency: formatCycle(intent.authoredFrequency),
                       })
                     : t('divergentPresetFrequency.contractCadence', {
                         defaultValue: 'Bill {{frequency}} on the contract’s own schedule',
-                        frequency: intent.authoredFrequency,
+                        frequency: formatCycle(intent.authoredFrequency),
                       }),
                 },
                 {
@@ -86,11 +103,11 @@ export function DivergentPresetFrequencyChoice({
                     ? t('divergentPresetFrequency.clientPeriodWithRate', {
                         defaultValue: 'Bill {{rate}} every {{cycle}} (client schedule)',
                         rate,
-                        cycle: intent.clientCycle,
+                        cycle: formatCycle(intent.clientCycle),
                       })
                     : t('divergentPresetFrequency.clientPeriod', {
                         defaultValue: 'Bill every {{cycle}} (client schedule)',
-                        cycle: intent.clientCycle,
+                        cycle: formatCycle(intent.clientCycle),
                       }),
                 },
               ]}
@@ -103,16 +120,21 @@ export function DivergentPresetFrequencyChoice({
 }
 
 /**
- * The blocking message for a submit that still has an unanswered (or
- * unanswerable) divergent preset, or null when every choice is made.
+ * The submit that still has an unanswered (or unanswerable) divergent preset,
+ * or null when every choice is made.
+ *
+ * Returns the INTENT rather than a sentence: the caller renders it with
+ * `useClientCadenceFrequencyIntentMessage` so the blocking text is in the
+ * reader's language.
  */
 export function divergentPresetFrequencyBlocker(
   presetSelection: ContractLinePresetSelection,
   clientBillingCycle: string | null | undefined,
-): string | null {
+): { presetName: string; intent: UnresolvedPresetFrequencyIntent } | null {
   for (const { preset, intent } of presetSelection.divergentPresetIntents(clientBillingCycle)) {
-    if (intent.status === 'unsupported') return intent.message;
-    if (!presetSelection.divergentResolutions[preset.preset_id]) return intent.message;
+    if (intent.status === 'unsupported' || !presetSelection.divergentResolutions[preset.preset_id]) {
+      return { presetName: preset.preset_name, intent };
+    }
   }
   return null;
 }

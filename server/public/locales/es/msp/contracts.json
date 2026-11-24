@@ -505,7 +505,8 @@
       "useTenantDefaultsLabel": "Usar los valores predeterminados de renovación del inquilino",
       "billingProfileLabel": "Perfil de facturación",
       "billingProfileNone": "Usar el perfil predeterminado del cliente",
-      "billingProfileHint": "Los cargos de este contrato se facturan a este perfil."
+      "billingProfileHint": "Los cargos de este contrato se facturan a este perfil.",
+      "contractCadencePresetsKeepFrequency": "Las líneas seleccionadas en el calendario propio del contrato ({{lineCount}}) mantienen su propia frecuencia."
     },
     "po": {
       "amountLabel": "Importe de OC (opcional)",
@@ -3155,14 +3156,23 @@
     "followsClientSchedule": "Las líneas siguen el calendario de facturación del cliente ({{cycle}}).",
     "pointer": "Para facturar con otra frecuencia, elija a continuación «Facturar en el aniversario del contrato».",
     "pointerCadenceAbove": "Para facturar con otra frecuencia, establezca arriba «Propietario de la cadencia» en «Aniversario del contrato».",
-    "pointerContractLines": "Para facturar con otra frecuencia, abra la pestaña «Líneas de contrato» y establezca la línea en «Aniversario del contrato».",
+    "pointerContractLines": "Para facturar con otra frecuencia, abra la pestaña Líneas del contrato, establezca la línea en «Aniversario del contrato» y elija allí la frecuencia.",
     "pointerContractWizard": "Para facturar con otra frecuencia, cree el contrato en el asistente de contratos y elija «Facturar en el aniversario del contrato».",
     "unknownCycle": "el calendario de facturación del cliente",
     "perClientPeriodWithCycle": "por período de facturación del cliente ({{cycle}})",
     "perClientPeriod": "por período de facturación del cliente",
     "billedPerClientPeriod": "Se factura una vez por período de facturación del cliente ({{cycle}}).",
     "confirmOnlyOption": "Confirme la tarifa por período del cliente para quitar esta marca.",
-    "confirmPerClientPeriod": "Confirmar que la tarifa es por período de facturación del cliente ({{cycle}})"
+    "confirmPerClientPeriod": "Confirmar que la tarifa es por período de facturación del cliente ({{cycle}})",
+    "intent": {
+      "choiceRequired": "Esta línea se factura según el calendario de facturación del cliente ({{cycle}}), por lo que su tarifa se cobra una vez por periodo {{cycle}} y una frecuencia {{frequency}} se ignoraría. Fije el precio de la línea por periodo {{cycle}} o cámbiela al calendario propio del contrato para facturar {{frequency}}.",
+      "unsupported": "Una frecuencia {{frequency}} no se puede facturar aquí: el calendario de facturación del cliente es {{cycle}} y el calendario propio del contrato solo admite {{supported}}. Fije el precio de la línea por periodo {{cycle}} o cambie el calendario de facturación del cliente."
+    },
+    "contractCadenceFrequencyHint": "La línea se factura según el calendario propio del contrato con esta frecuencia.",
+    "draftFrequencyPrompt": "Este borrador se guardó con líneas {{frequency}}, pero {{client}} factura {{cycle}}. Elija qué facturan estas líneas antes de finalizar.",
+    "draftFollowClientSchedule": "Facturar cada periodo {{cycle}} según el calendario de facturación del cliente",
+    "draftKeepOwnFrequency": "Mantener la facturación {{frequency}} según el calendario propio del contrato",
+    "draftFrequencyUnanswered": "Elija qué facturan las líneas {{frequency}} en el calendario de facturación del cliente ({{cycle}})."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturar {{rate}} {{frequency}} según el calendario propio del contrato",

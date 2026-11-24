@@ -505,7 +505,8 @@
       "useTenantDefaultsLabel": "Använd organisationens standardinställningar för förnyelse",
       "billingProfileLabel": "Faktureringsprofil",
       "billingProfileNone": "Använd kundens standardprofil",
-      "billingProfileHint": "Debiteringar från det här avtalet faktureras till den här profilen."
+      "billingProfileHint": "Debiteringar från det här avtalet faktureras till den här profilen.",
+      "contractCadencePresetsKeepFrequency": "Valda rader på avtalets eget schema ({{lineCount}}) behåller sin egen frekvens."
     },
     "po": {
       "amountLabel": "Inköpsorderbelopp (valfritt)",
@@ -3155,14 +3156,23 @@
     "followsClientSchedule": "Raderna följer kundens faktureringsschema ({{cycle}}).",
     "pointer": "Välj \"Fakturera på avtalets årsdag\" nedan för att fakturera med ett annat intervall.",
     "pointerCadenceAbove": "Ställ in \"Styrande schema\" ovan på \"Avtalets årsdag\" för att fakturera med ett annat intervall.",
-    "pointerContractLines": "Öppna fliken \"Avtalsrader\" och ställ in raden på \"Avtalets årsdag\" för att fakturera med ett annat intervall.",
+    "pointerContractLines": "För att fakturera med en annan frekvens, öppna fliken Avtalsrader, ställ raden på \"Avtalsårsdag\" och välj frekvensen där.",
     "pointerContractWizard": "Skapa avtalet i avtalsguiden och välj \"Fakturera på avtalets årsdag\" för att fakturera med ett annat intervall.",
     "unknownCycle": "kundens faktureringsschema",
     "perClientPeriodWithCycle": "per kundens faktureringsperiod ({{cycle}})",
     "perClientPeriod": "per kundens faktureringsperiod",
     "billedPerClientPeriod": "Faktureras en gång per kundens faktureringsperiod ({{cycle}}).",
     "confirmOnlyOption": "Bekräfta priset per kundperiod för att ta bort markeringen.",
-    "confirmPerClientPeriod": "Bekräfta att priset gäller per kundens faktureringsperiod ({{cycle}})"
+    "confirmPerClientPeriod": "Bekräfta att priset gäller per kundens faktureringsperiod ({{cycle}})",
+    "intent": {
+      "choiceRequired": "Den här raden faktureras enligt kundens faktureringsschema ({{cycle}}), så dess pris debiteras en gång per {{cycle}} period och en frekvens på {{frequency}} skulle ignoreras. Prissätt raden per {{cycle}} period, eller flytta den till avtalets eget schema för att fakturera {{frequency}}.",
+      "unsupported": "En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder endast {{supported}}. Prissätt raden per {{cycle}} period, eller ändra kundens faktureringsschema."
+    },
+    "contractCadenceFrequencyHint": "Raden faktureras enligt avtalets eget schema med den här frekvensen.",
+    "draftFrequencyPrompt": "Det här utkastet sparades med {{frequency}} rader, men {{client}} faktureras {{cycle}}. Välj vad raderna ska fakturera innan du slutför.",
+    "draftFollowClientSchedule": "Fakturera varje {{cycle}} period enligt kundens faktureringsschema",
+    "draftKeepOwnFrequency": "Behåll {{frequency}} fakturering enligt avtalets eget schema",
+    "draftFrequencyUnanswered": "Välj vad {{frequency}}-raderna ska fakturera på kundens faktureringsschema ({{cycle}})."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fakturera {{rate}} {{frequency}} enligt avtalets eget schema",

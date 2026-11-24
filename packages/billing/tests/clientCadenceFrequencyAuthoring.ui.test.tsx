@@ -24,6 +24,19 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
   Label: ({ children, ...rest }: any) => <label {...rest}>{children}</label>,
 }));
 
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  __esModule: true,
+  default: ({ id, options, value, onValueChange }: any) => (
+    <div data-testid={id} data-value={value}>
+      {options.map((option: any) => (
+        <button key={option.value} type="button" onClick={() => onValueChange(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+
 vi.mock('@alga-psa/ui/components/RadioGroup', () => ({
   RadioGroup: ({ id, options, value, onChange }: any) => (
     <div data-testid={id}>
@@ -84,7 +97,7 @@ describe('ClientCadenceFrequencyNotice', () => {
     render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" pointerTarget="contract-lines-tab" />);
     expect(
       screen.getByText(
-        'To bill on a different frequency, open the Contract Lines tab and set the line to "Contract anniversary".',
+        'To bill on a different frequency, open the Contract Lines tab, set the line to "Contract anniversary" and choose the frequency there.',
       ),
     ).toBeTruthy();
   });
@@ -98,15 +111,22 @@ describe('ContractLineFrequencyResolution', () => {
     onChange: vi.fn(),
   };
 
-  it('renders nothing for a contract-cadence line (its frequency is honoured)', () => {
-    const { container } = render(
+  it('offers an editable frequency for a contract-cadence line (its frequency is honoured)', () => {
+    const onChange = vi.fn();
+    render(
       <ContractLineFrequencyResolution
         {...baseProps}
+        onChange={onChange}
         cadenceOwner="contract"
         storedBillingFrequency="quarterly"
       />,
     );
-    expect(container.firstChild).toBeNull();
+    // The pointer in the client-cadence notice sends the reader here, so the
+    // frequency has to be settable once the line is on the contract's schedule.
+    const select = screen.getByTestId('contract-line-frequency-line-1');
+    expect(select.getAttribute('data-value')).toBe('quarterly');
+    fireEvent.click(screen.getByText('Annually'));
+    expect(onChange).toHaveBeenCalledWith({ billing_frequency: 'annually' });
   });
 
   it('states the per-period billing and offers no choice when the line already agrees', () => {

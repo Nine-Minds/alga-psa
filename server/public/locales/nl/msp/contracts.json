@@ -505,7 +505,8 @@
       "useTenantDefaultsLabel": "Standaardverlengingswaarden tenant gebruiken",
       "billingProfileLabel": "Facturatieprofiel",
       "billingProfileNone": "Standaardprofiel van de klant gebruiken",
-      "billingProfileHint": "Kosten uit dit contract worden aan dit profiel toegerekend."
+      "billingProfileHint": "Kosten uit dit contract worden aan dit profiel toegerekend.",
+      "contractCadencePresetsKeepFrequency": "Geselecteerde regels op het eigen schema van het contract ({{lineCount}}) houden hun eigen frequentie."
     },
     "po": {
       "amountLabel": "PO-bedrag (optioneel)",
@@ -3155,14 +3156,23 @@
     "followsClientSchedule": "Regels volgen het facturatieschema van de klant ({{cycle}}).",
     "pointer": "Kies hieronder \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
     "pointerCadenceAbove": "Stel hierboven \"Cadanseigenaar\" in op \"Contractverjaardag\" om op een andere frequentie te factureren.",
-    "pointerContractLines": "Open het tabblad \"Contractregels\" en stel de regel in op \"Contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerContractLines": "Om met een andere frequentie te factureren, opent u het tabblad Contractregels, zet u de regel op \"Contractverjaardag\" en kiest u daar de frequentie.",
     "pointerContractWizard": "Maak het contract aan in de contractwizard en kies \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
     "unknownCycle": "het facturatieschema van de klant",
     "perClientPeriodWithCycle": "per facturatieperiode van de klant ({{cycle}})",
     "perClientPeriod": "per facturatieperiode van de klant",
     "billedPerClientPeriod": "Wordt eenmaal per facturatieperiode van de klant ({{cycle}}) gefactureerd.",
     "confirmOnlyOption": "Bevestig het tarief per klantperiode om deze markering te verwijderen.",
-    "confirmPerClientPeriod": "Bevestigen dat het tarief per facturatieperiode van de klant ({{cycle}}) geldt"
+    "confirmPerClientPeriod": "Bevestigen dat het tarief per facturatieperiode van de klant ({{cycle}}) geldt",
+    "intent": {
+      "choiceRequired": "Deze regel wordt gefactureerd volgens het factuurschema van de klant ({{cycle}}), dus het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht en een frequentie van {{frequency}} zou worden genegeerd. Prijs de regel per {{cycle}} periode of zet hem op het eigen schema van het contract om {{frequency}} te factureren.",
+      "unsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: het factuurschema van de klant is {{cycle}} en het eigen schema van het contract ondersteunt alleen {{supported}}. Prijs de regel per {{cycle}} periode of wijzig het factuurschema van de klant."
+    },
+    "contractCadenceFrequencyHint": "De regel wordt met deze frequentie gefactureerd volgens het eigen schema van het contract.",
+    "draftFrequencyPrompt": "Dit concept is opgeslagen met {{frequency}} regels, maar {{client}} factureert {{cycle}}. Kies wat deze regels factureren voordat u afrondt.",
+    "draftFollowClientSchedule": "Elke {{cycle}} periode factureren volgens het factuurschema van de klant",
+    "draftKeepOwnFrequency": "{{frequency}} facturering volgens het eigen schema van het contract behouden",
+    "draftFrequencyUnanswered": "Kies wat de {{frequency}} regels factureren op het factuurschema van de klant ({{cycle}})."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "{{rate}} {{frequency}} factureren op het eigen schema van het contract",

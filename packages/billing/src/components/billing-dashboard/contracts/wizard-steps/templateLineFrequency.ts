@@ -60,19 +60,25 @@ export function divergentTemplateLineIntents(
 }
 
 /**
- * The message blocking Finish while a divergent template line is unanswered (or
- * unanswerable), or null when every line is settled. Asked BEFORE the first
- * write: the server clone refuses the same copy, and that refusal would roll the
- * whole contract back after the header was built.
+ * The template line blocking Finish because its divergent frequency is
+ * unanswered (or unanswerable), or null when every line is settled. Asked
+ * BEFORE the first write: the server clone refuses the same copy, and that
+ * refusal would roll the whole contract back after the header was built.
+ *
+ * Returns the INTENT rather than a sentence; the wizard renders it with
+ * `useClientCadenceFrequencyIntentMessage` so the blocking text is in the
+ * reader's language (`intent.message` is English by construction, built in
+ * `shared/` for REST bodies and action errors).
  */
 export function divergentTemplateLineBlocker(
   view: Pick<ClientTemplateLinesView, 'lines' | 'client_billing_cycle'> | null | undefined,
   edits: ClientTemplateLineEditInput[],
-): string | null {
+): { lineName: string; intent: UnresolvedClientCadenceIntent } | null {
   for (const { line, intent } of divergentTemplateLineIntents(view, edits)) {
-    if (intent.status === 'unsupported') return `${line.line_name}: ${intent.message}`;
     const edit = edits.find((candidate) => candidate.template_line_id === line.template_line_id);
-    if (!edit?.divergent_frequency_resolution) return `${line.line_name}: ${intent.message}`;
+    if (intent.status === 'unsupported' || !edit?.divergent_frequency_resolution) {
+      return { lineName: line.line_name, intent };
+    }
   }
   return null;
 }

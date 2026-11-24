@@ -33,7 +33,10 @@ import {
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
-import { ClientCadenceFrequencyNotice } from './ClientCadenceFrequencyNotice';
+import {
+  ClientCadenceFrequencyNotice,
+  useClientCadenceFrequencyIntentMessage,
+} from './ClientCadenceFrequencyNotice';
 import { DivergentPresetFrequencyChoice, divergentPresetFrequencyBlocker } from './DivergentPresetFrequencyChoice';
 
 const isReturnedActionError = (value: unknown) =>
@@ -123,6 +126,22 @@ export function ContractDialog({
   // gets the client row with its billing columns stripped, so this can be null
   // even for a client that has a cycle (see the PR body's known gaps).
   const clientBillingCycle = selectedClient?.billing_cycle ?? null;
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
+  // The header is committed before the presets are copied, so submitting while
+  // the client row is still in flight would strand it: the divergent-frequency
+  // choice below cannot be asked without the cycle. Wait for the lookup.
+  const isClientCycleUnknown = Boolean(clientId) && isLoadingSelectedClient;
+  // The "lines follow the client's billing schedule" notice is true only for the
+  // presets that actually do. A preset stored `cadence_owner='contract'` copies
+  // through at its own frequency (contractLinePresetActions), so the notice is
+  // shown for the client-cadence selection, never unconditionally.
+  const selectedClientCadencePresets = availableContractLinePresets.filter(
+    (preset) =>
+      selectedContractLinePresetIds.has(preset.preset_id) && (preset.cadence_owner ?? 'client') === 'client',
+  );
+  const selectedContractCadencePresetCount =
+    selectedContractLinePresetIds.size - selectedClientCadencePresets.length;
+  const isSaveBlocked = !contractName.trim() || !clientId || isClientCycleUnknown;
 
   // Load contract line presets when the dialog opens
   useEffect(() => {
@@ -212,7 +231,7 @@ export function ContractDialog({
     // discovered during the copy would strand it.
     const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
     if (divergentBlocker) {
-      setValidationErrors([divergentBlocker]);
+      setValidationErrors([`${divergentBlocker.presetName}: ${intentMessage(divergentBlocker.intent)}`]);
       return;
     }
 
@@ -390,7 +409,8 @@ export function ContractDialog({
               type="button"
               variant="secondary"
               onClick={(e) => void handleSubmit(e, false)}
-              className={!contractName.trim() || !clientId ? 'opacity-50' : ''}
+              disabled={isSaveBlocked}
+              className={isSaveBlocked ? 'opacity-50' : ''}
             >
               {t('contractDialog.actions.saveAsDraft', { defaultValue: 'Save as Draft' })}
             </Button>
@@ -398,8 +418,8 @@ export function ContractDialog({
               id="save-contract-btn"
               type="button"
               onClick={() => (document.getElementById('contract-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-              disabled={!contractName.trim() || !clientId}
-              className={(!contractName.trim() || !clientId) ? 'opacity-50' : ''}
+              disabled={isSaveBlocked}
+              className={isSaveBlocked ? 'opacity-50' : ''}
             >
               {editingContract
                 ? t('contractDialog.actions.updateContract', { defaultValue: 'Update Contract' })
@@ -495,18 +515,32 @@ export function ContractDialog({
               />
             </div>
 
-            {/* Billing Frequency. Quick-add lines invoice on the client's billing
-                schedule, where the engine bills one client period at a time and
-                never reads the line frequency, so there is nothing to choose. */}
-            <div>
-              <ClientCadenceFrequencyNotice
-                clientBillingCycle={clientBillingCycle ?? null}
-                // Quick add has no cadence control of its own, so the pointer
-                // names the screen that does rather than a control that is not here.
-                pointerTarget="contract-wizard"
-                automationId="contract-dialog-client-cadence-frequency"
-              />
-            </div>
+            {/* Billing Frequency. A quick-add line that invoices on the client's
+                billing schedule is billed one client period at a time and the
+                engine never reads its frequency, so there is nothing to choose.
+                Shown only while such a line is actually selected: a preset
+                stored on the contract's own cadence copies at its own
+                frequency, and the notice would be false for it. */}
+            {selectedClientCadencePresets.length > 0 ? (
+              <div>
+                <ClientCadenceFrequencyNotice
+                  clientBillingCycle={clientBillingCycle ?? null}
+                  // Quick add has no cadence control of its own, so the pointer
+                  // names the screen that does rather than a control that is not here.
+                  pointerTarget="contract-wizard"
+                  automationId="contract-dialog-client-cadence-frequency"
+                />
+                {selectedContractCadencePresetCount > 0 ? (
+                  <p className="mt-1 text-xs text-[rgb(var(--color-text-400))]">
+                    {t('contractDialog.form.contractCadencePresetsKeepFrequency', {
+                      defaultValue:
+                        'Selected lines on the contract\'s own schedule ({{lineCount}}) keep their own frequency.',
+                      lineCount: selectedContractCadencePresetCount,
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             {/* Currency */}
             <div>

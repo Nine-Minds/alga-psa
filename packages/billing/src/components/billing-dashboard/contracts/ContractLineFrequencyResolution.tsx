@@ -1,13 +1,21 @@
 'use client';
 
 import React from 'react';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   cadenceNamesMatch,
+  canonicalCadenceName,
   resolveClientCadenceFrequencyIntent,
+  SUPPORTED_CONTRACT_CADENCE_FREQUENCIES,
 } from '@shared/billingClients/clientCadenceFrequencyRule';
+import {
+  useClientCadenceFrequencyIntentMessage,
+  useFormatClientBillingCycle,
+  useFormatClientBillingCycleLabel,
+} from './ClientCadenceFrequencyNotice';
 
 export interface ContractLineFrequencyResolutionProps {
   lineId: string;
@@ -31,6 +39,11 @@ export interface ContractLineFrequencyResolutionProps {
  * resolve it: bill on the contract's own schedule at the authored frequency
  * (only when contract cadence can schedule it), or confirm the rate per client
  * period, which stores the client's cycle.
+ *
+ * Under CONTRACT cadence the frequency is honoured by the engine, so it becomes
+ * an editable select here. Without it the "set the line to Contract anniversary"
+ * pointer named a path that did not exist: switching cadence kept whatever
+ * frequency was stored and there was nowhere to change it.
  */
 export function ContractLineFrequencyResolution({
   lineId,
@@ -41,17 +54,47 @@ export function ContractLineFrequencyResolution({
   onChange,
 }: ContractLineFrequencyResolutionProps) {
   const { t } = useTranslation('msp/contracts');
-  if (cadenceOwner !== 'client' || !clientBillingCycle) return null;
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const formatCycle = useFormatClientBillingCycle();
+  const formatCycleLabel = useFormatClientBillingCycleLabel();
+
+  const resolvedDraft = draftBillingFrequency ?? storedBillingFrequency ?? null;
+
+  if (cadenceOwner === 'contract') {
+    const selected = canonicalCadenceName(resolvedDraft);
+    return (
+      <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-select-${lineId}`}>
+        <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+          {t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
+        </Label>
+        <CustomSelect
+          id={`contract-line-frequency-${lineId}`}
+          value={selected ?? ''}
+          onValueChange={(value) => onChange({ billing_frequency: value })}
+          options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => ({
+            value: frequency,
+            label: formatCycleLabel(frequency),
+          }))}
+        />
+        <p className="text-xs text-[rgb(var(--color-text-500))]">
+          {t('clientCadenceFrequency.contractCadenceFrequencyHint', {
+            defaultValue: "The line bills on the contract's own schedule at this frequency.",
+          })}
+        </p>
+      </div>
+    );
+  }
+
+  if (!clientBillingCycle) return null;
 
   const intent = resolveClientCadenceFrequencyIntent({
     authoredFrequency: storedBillingFrequency,
     clientCycle: clientBillingCycle,
   });
-  const resolvedDraft = draftBillingFrequency ?? storedBillingFrequency ?? null;
   // Compared canonically, like the policy and the audit do: a stored
   // `semi_annually` on a `semi-annually` client names the same cadence.
   const resolvedToClientCycle = cadenceNamesMatch(resolvedDraft, clientBillingCycle);
-  const alreadyResolved = intent.status === 'ok-client-cycle' || resolvedToClientCycle;
+  const unresolved = intent.status === 'ok-client-cycle' || resolvedToClientCycle ? null : intent;
 
   return (
     <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-resolution-${lineId}`}>
@@ -61,13 +104,13 @@ export function ContractLineFrequencyResolution({
       <p className="text-sm text-[rgb(var(--color-text-800))]">
         {t('clientCadenceFrequency.billedPerClientPeriod', {
           defaultValue: 'Billed once per {{cycle}} client billing period.',
-          cycle: clientBillingCycle,
+          cycle: formatCycle(clientBillingCycle),
         })}
       </p>
-      {alreadyResolved ? null : (
+      {unresolved ? (
         <>
-          <p className="text-xs text-[rgb(var(--color-text-500))]">{intent.message}</p>
-          {intent.status === 'unsupported' ? (
+          <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(unresolved)}</p>
+          {unresolved.status === 'unsupported' ? (
             <p className="text-xs text-[rgb(var(--color-text-500))]">
               {t('clientCadenceFrequency.confirmOnlyOption', {
                 defaultValue: 'Confirm the rate per client period to clear this flag.',
@@ -80,16 +123,16 @@ export function ContractLineFrequencyResolution({
             value={resolvedToClientCycle ? 'client-period' : ''}
             onChange={(value) =>
               value === 'contract-cadence'
-                ? onChange({ cadence_owner: 'contract', billing_frequency: intent.authoredFrequency })
+                ? onChange({ cadence_owner: 'contract', billing_frequency: unresolved.authoredFrequency })
                 : onChange({ cadence_owner: 'client', billing_frequency: clientBillingCycle })
             }
             options={[
-              ...(intent.status === 'choice-required'
+              ...(unresolved.status === 'choice-required'
                 ? [{
                     value: 'contract-cadence',
                     label: t('divergentPresetFrequency.contractCadence', {
                       defaultValue: 'Bill {{frequency}} on the contract’s own schedule',
-                      frequency: intent.authoredFrequency,
+                      frequency: formatCycle(unresolved.authoredFrequency),
                     }),
                   }]
                 : []),
@@ -97,13 +140,13 @@ export function ContractLineFrequencyResolution({
                 value: 'client-period',
                 label: t('clientCadenceFrequency.confirmPerClientPeriod', {
                   defaultValue: 'Confirm the rate is per {{cycle}} client billing period',
-                  cycle: clientBillingCycle,
+                  cycle: formatCycle(clientBillingCycle),
                 }),
               },
             ]}
           />
         </>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -47,6 +47,7 @@ import {
   missingTemplateAmountsMessage,
 } from "./wizard-steps/templateLineAmounts";
 import { divergentTemplateLineBlocker } from "./wizard-steps/templateLineFrequency";
+import { useClientCadenceFrequencyIntentMessage } from "./ClientCadenceFrequencyNotice";
 import {
   createClientContractFromWizard,
   listContractTemplatesForWizard,
@@ -388,6 +389,7 @@ export function ContractWizard({
   initialClientId,
 }: ContractWizardProps) {
   const { t } = useTranslation("msp/contracts");
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
   const { formatCurrency } = useFormatters();
   const money = (minorUnits: number, currencyCode: string) =>
     formatCurrency(minorUnits / 100, currencyCode || "USD", {
@@ -1020,7 +1022,10 @@ export function ContractWizard({
             wizardData.template_lines ?? [],
           );
           if (divergent) {
-            setErrors((prev) => ({ ...prev, [errorKey]: divergent }));
+            setErrors((prev) => ({
+              ...prev,
+              [errorKey]: `${divergent.lineName}: ${intentMessage(divergent.intent)}`,
+            }));
             return false;
           }
         }
@@ -1121,7 +1126,10 @@ export function ContractWizard({
               wizardData.template_lines ?? [],
             );
             if (divergent) {
-              setErrors((prev) => ({ ...prev, [errorKey]: divergent }));
+              setErrors((prev) => ({
+                ...prev,
+                [errorKey]: `${divergent.lineName}: ${intentMessage(divergent.intent)}`,
+              }));
               return false;
             }
           }

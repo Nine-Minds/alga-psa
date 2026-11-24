@@ -4,28 +4,87 @@ import React from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Repeat } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  canonicalCadenceName,
+  SUPPORTED_CONTRACT_CADENCE_FREQUENCIES,
+  type ClientCadenceFrequencyIntent,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
 
 /**
- * A client billing cycle as a standalone label ("Monthly", "Bi-Weekly"). Client
- * cycles include spellings the line-frequency enum does not carry, so this reads
- * the cycle namespace the billing-cycle screens use instead of rendering a raw
- * token for a bi-weekly or semi-annual client.
+ * A client billing cycle as a standalone label ("Monthly", "Bi-Weekly").
+ *
+ * Reads `features/billing`, which every screen that shows a cadence already
+ * loads (contracts, clients, client portal) and which carries one translated
+ * label per cadence — including the `bi-weekly` and `semi-annually` spellings a
+ * client cycle can take. A namespace the screen does not load, or a key that
+ * exists in only one namespace, renders the English `defaultValue`, which is how
+ * German ended up showing "(Monthly)".
  */
 export function useFormatClientBillingCycleLabel(): (cycle: string) => string {
-  const { t } = useTranslation('msp/billing');
-  return (cycle: string) =>
-    t(`billingCycles.cycles.${cycle}`, {
-      defaultValue: cycle
+  const { t } = useTranslation('features/billing');
+  return (cycle: string) => {
+    const canonical = canonicalCadenceName(cycle) ?? cycle;
+    return t(`enums.billingFrequency.${canonical}`, {
+      defaultValue: canonical
         .split('-')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join('-'),
     });
+  };
 }
 
 /** The same cycle spelled for the middle of a sentence ("monthly", "bi-weekly"). */
 export function useFormatClientBillingCycle(): (cycle: string) => string {
   const formatLabel = useFormatClientBillingCycleLabel();
   return (cycle: string) => formatLabel(cycle).toLowerCase();
+}
+
+/**
+ * The prompt for a divergent-frequency intent, in the reader's language.
+ *
+ * `ClientCadenceFrequencyIntent.message` is built in `shared/` for server
+ * refusals (REST bodies, action errors) and is English by construction. A screen
+ * must not print it: it translates from the intent's STATUS and formats both
+ * cadence names through the same label helper, so a German reader never sees
+ * "monthly" or "quarterly" embedded in a translated sentence.
+ */
+export function useClientCadenceFrequencyIntentMessage(): (
+  intent: Pick<
+    Extract<ClientCadenceFrequencyIntent, { status: 'choice-required' } | { status: 'unsupported' }>,
+    'status' | 'authoredFrequency' | 'clientCycle'
+  >,
+) => string {
+  const { t, i18n } = useTranslation('msp/contracts');
+  const language = i18n?.language;
+  const formatCycle = useFormatClientBillingCycle();
+  const supported = React.useMemo(() => {
+    const labels = SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => formatCycle(frequency));
+    try {
+      return new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(labels);
+    } catch {
+      return labels.join(', ');
+    }
+    // formatCycle is a fresh closure each render; the language is what changes the output.
+  }, [language]);
+
+  return (intent) => {
+    const cycle = formatCycle(intent.clientCycle);
+    const frequency = formatCycle(intent.authoredFrequency);
+    return intent.status === 'unsupported'
+      ? t('clientCadenceFrequency.intent.unsupported', {
+          defaultValue:
+            'A {{frequency}} frequency cannot be billed here: the client\'s billing schedule is {{cycle}}, and the contract\'s own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client\'s billing schedule.',
+          frequency,
+          cycle,
+          supported,
+        })
+      : t('clientCadenceFrequency.intent.choiceRequired', {
+          defaultValue:
+            'This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and a {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract\'s own schedule to bill {{frequency}}.',
+          frequency,
+          cycle,
+        });
+  };
 }
 
 /**
@@ -83,7 +142,7 @@ export function ClientCadenceFrequencyNotice({
     }),
     'contract-lines-tab': t('clientCadenceFrequency.pointerContractLines', {
       defaultValue:
-        'To bill on a different frequency, open the Contract Lines tab and set the line to "Contract anniversary".',
+        'To bill on a different frequency, open the Contract Lines tab, set the line to "Contract anniversary" and choose the frequency there.',
     }),
     'contract-wizard': t('clientCadenceFrequency.pointerContractWizard', {
       defaultValue:

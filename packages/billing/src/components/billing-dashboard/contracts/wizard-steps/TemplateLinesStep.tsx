@@ -16,6 +16,7 @@ import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLi
 import type { DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
 import {
   ClientCadenceFrequencyNotice,
+  useClientCadenceFrequencyIntentMessage,
   useClientCadencePeriodRateLabel,
   useFormatClientBillingCycle,
 } from '../ClientCadenceFrequencyNotice';
@@ -104,6 +105,10 @@ function TemplateLinesBody({
   const templateMoney = useTemplateMoney(view.template_currency);
   const contractMoney = useTemplateMoney(view.currency_code);
   const clientPeriodRateLabel = useClientCadencePeriodRateLabel(view.client_billing_cycle);
+  // The shared intent message is English by construction; render it from the
+  // intent's status so a German reader gets a German sentence.
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const formatCadenceName = useFormatClientBillingCycle();
 
   // Pre-fill required, unset member rates from the contract-currency catalog once
   // per (template, currency). They are real edits, so the server writes exactly
@@ -305,7 +310,7 @@ function TemplateLinesBody({
                   />
                   {cadenceIntent?.status === 'unsupported' && (
                     <Alert variant="destructive" id={`tpl-line-frequency-unsupported-${lineId}`}>
-                      <AlertDescription>{cadenceIntent.message}</AlertDescription>
+                      <AlertDescription>{intentMessage(cadenceIntent)}</AlertDescription>
                     </Alert>
                   )}
                   {cadenceIntent?.status === 'choice-required' && (
@@ -313,7 +318,7 @@ function TemplateLinesBody({
                       className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3"
                       data-automation-id={`tpl-line-frequency-choice-${lineId}`}
                     >
-                      <p className="text-xs text-[rgb(var(--color-text-500))]">{cadenceIntent.message}</p>
+                      <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(cadenceIntent)}</p>
                       <RadioGroup
                         id={`tpl-line-frequency-resolution-${lineId}`}
                         name={`tpl-line-frequency-resolution-${lineId}`}
@@ -330,11 +335,11 @@ function TemplateLinesBody({
                               ? t('divergentPresetFrequency.contractCadenceWithRate', {
                                   defaultValue: 'Bill {{rate}} {{frequency}} on the contract’s own schedule',
                                   rate: rateInContractCurrency,
-                                  frequency: cadenceIntent.authoredFrequency,
+                                  frequency: formatCadenceName(cadenceIntent.authoredFrequency),
                                 })
                               : t('divergentPresetFrequency.contractCadence', {
                                   defaultValue: 'Bill {{frequency}} on the contract’s own schedule',
-                                  frequency: cadenceIntent.authoredFrequency,
+                                  frequency: formatCadenceName(cadenceIntent.authoredFrequency),
                                 }),
                           },
                           {
@@ -343,11 +348,11 @@ function TemplateLinesBody({
                               ? t('divergentPresetFrequency.clientPeriodWithRate', {
                                   defaultValue: 'Bill {{rate}} every {{cycle}} (client schedule)',
                                   rate: rateInContractCurrency,
-                                  cycle: cadenceIntent.clientCycle,
+                                  cycle: formatCadenceName(cadenceIntent.clientCycle),
                                 })
                               : t('divergentPresetFrequency.clientPeriod', {
                                   defaultValue: 'Bill every {{cycle}} (client schedule)',
-                                  cycle: cadenceIntent.clientCycle,
+                                  cycle: formatCadenceName(cadenceIntent.clientCycle),
                                 }),
                           },
                         ]}

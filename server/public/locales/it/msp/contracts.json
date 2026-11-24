@@ -505,7 +505,8 @@
       "useTenantDefaultsLabel": "Utilizza le impostazioni predefinite di rinnovo del tenant",
       "billingProfileLabel": "Profilo di fatturazione",
       "billingProfileNone": "Usa il profilo predefinito del cliente",
-      "billingProfileHint": "Gli addebiti di questo contratto vengono fatturati a questo profilo."
+      "billingProfileHint": "Gli addebiti di questo contratto vengono fatturati a questo profilo.",
+      "contractCadencePresetsKeepFrequency": "Le righe selezionate sul calendario proprio del contratto ({{lineCount}}) mantengono la propria frequenza."
     },
     "po": {
       "amountLabel": "Importo OdA (opzionale)",
@@ -3155,14 +3156,23 @@
     "followsClientSchedule": "Le righe seguono la pianificazione di fatturazione del cliente ({{cycle}}).",
     "pointer": "Per fatturare con un'altra frequenza, selezionare di seguito «Fatturazione sull'anniversario del contratto».",
     "pointerCadenceAbove": "Per fatturare con un'altra frequenza, impostare sopra «Proprietario della cadenza» su «Anniversario contrattuale».",
-    "pointerContractLines": "Per fatturare con un'altra frequenza, aprire la scheda «Linee contrattuali» e impostare la riga su «Anniversario contrattuale».",
+    "pointerContractLines": "Per fatturare con una frequenza diversa, apri la scheda Righe contratto, imposta la riga su \"Anniversario del contratto\" e scegli lì la frequenza.",
     "pointerContractWizard": "Per fatturare con un'altra frequenza, creare il contratto nella procedura guidata e selezionare «Fatturazione sull'anniversario del contratto».",
     "unknownCycle": "la pianificazione di fatturazione del cliente",
     "perClientPeriodWithCycle": "per periodo di fatturazione del cliente ({{cycle}})",
     "perClientPeriod": "per periodo di fatturazione del cliente",
     "billedPerClientPeriod": "Fatturato una volta per periodo di fatturazione del cliente ({{cycle}}).",
     "confirmOnlyOption": "Confermare la tariffa per periodo del cliente per rimuovere questo contrassegno.",
-    "confirmPerClientPeriod": "Confermare che la tariffa è per periodo di fatturazione del cliente ({{cycle}})"
+    "confirmPerClientPeriod": "Confermare che la tariffa è per periodo di fatturazione del cliente ({{cycle}})",
+    "intent": {
+      "choiceRequired": "Questa riga viene fatturata secondo il calendario di fatturazione del cliente ({{cycle}}), quindi la sua tariffa viene addebitata una volta per periodo {{cycle}} e una frequenza {{frequency}} verrebbe ignorata. Imposta il prezzo della riga per periodo {{cycle}} oppure passala al calendario proprio del contratto per fatturare {{frequency}}.",
+      "unsupported": "Una frequenza {{frequency}} non può essere fatturata qui: il calendario di fatturazione del cliente è {{cycle}} e il calendario proprio del contratto supporta solo {{supported}}. Imposta il prezzo della riga per periodo {{cycle}} oppure modifica il calendario di fatturazione del cliente."
+    },
+    "contractCadenceFrequencyHint": "La riga viene fatturata secondo il calendario proprio del contratto con questa frequenza.",
+    "draftFrequencyPrompt": "Questa bozza è stata salvata con righe {{frequency}}, ma {{client}} fattura {{cycle}}. Scegli cosa fatturano queste righe prima di completare.",
+    "draftFollowClientSchedule": "Fattura ogni periodo {{cycle}} secondo il calendario di fatturazione del cliente",
+    "draftKeepOwnFrequency": "Mantieni la fatturazione {{frequency}} secondo il calendario proprio del contratto",
+    "draftFrequencyUnanswered": "Scegli cosa fatturano le righe {{frequency}} nel calendario di fatturazione del cliente ({{cycle}})."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fatturare {{rate}} {{frequency}} sulla pianificazione propria del contratto",

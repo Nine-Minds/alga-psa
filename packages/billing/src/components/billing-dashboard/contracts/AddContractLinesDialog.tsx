@@ -11,6 +11,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { useClientCadenceFrequencyIntentMessage } from './ClientCadenceFrequencyNotice';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { DivergentPresetFrequencyChoice, divergentPresetFrequencyBlocker } from './DivergentPresetFrequencyChoice';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
@@ -37,6 +38,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   clientBillingCycle,
 }) => {
   const { t } = useTranslation('msp/contracts');
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +72,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
     // during the copy would add some and not others. Ask before the first write.
     const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
     if (divergentBlocker) {
-      setError(divergentBlocker);
+      setError(`${divergentBlocker.presetName}: ${intentMessage(divergentBlocker.intent)}`);
       return;
     }
 

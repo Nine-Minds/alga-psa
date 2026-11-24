@@ -505,7 +505,8 @@
       "useTenantDefaultsLabel": "Use Tenant Renewal Defaults",
       "billingProfileLabel": "Billing Profile",
       "billingProfileNone": "Use the client's default profile",
-      "billingProfileHint": "Charges from this contract are billed to this profile."
+      "billingProfileHint": "Charges from this contract are billed to this profile.",
+      "contractCadencePresetsKeepFrequency": "Selected lines on the contract's own schedule ({{lineCount}}) keep their own frequency."
     },
     "po": {
       "amountLabel": "PO Amount (Optional)",
@@ -3155,14 +3156,23 @@
     "followsClientSchedule": "Lines follow the client's billing schedule ({{cycle}}).",
     "pointer": "To bill on a different frequency, choose \"Invoice on contract anniversary\" below.",
     "pointerCadenceAbove": "To bill on a different frequency, set Cadence Owner above to \"Contract anniversary\".",
-    "pointerContractLines": "To bill on a different frequency, open the Contract Lines tab and set the line to \"Contract anniversary\".",
+    "pointerContractLines": "To bill on a different frequency, open the Contract Lines tab, set the line to \"Contract anniversary\" and choose the frequency there.",
     "pointerContractWizard": "To bill on a different frequency, create the contract in the contract wizard and choose \"Invoice on contract anniversary\".",
     "unknownCycle": "the client's billing schedule",
     "perClientPeriodWithCycle": "per client billing period ({{cycle}})",
     "perClientPeriod": "per client billing period",
     "billedPerClientPeriod": "Billed once per {{cycle}} client billing period.",
     "confirmOnlyOption": "Confirm the rate per client period to clear this flag.",
-    "confirmPerClientPeriod": "Confirm the rate is per {{cycle}} client billing period"
+    "confirmPerClientPeriod": "Confirm the rate is per {{cycle}} client billing period",
+    "intent": {
+      "choiceRequired": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and a {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
+      "unsupported": "A {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client's billing schedule."
+    },
+    "contractCadenceFrequencyHint": "The line bills on the contract's own schedule at this frequency.",
+    "draftFrequencyPrompt": "This draft was saved with {{frequency}} lines, but {{client}} bills {{cycle}}. Choose what these lines bill before finishing.",
+    "draftFollowClientSchedule": "Bill every {{cycle}} on the client's billing schedule",
+    "draftKeepOwnFrequency": "Keep {{frequency}} billing on the contract's own schedule",
+    "draftFrequencyUnanswered": "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Bill {{rate}} {{frequency}} on the contract’s own schedule",
