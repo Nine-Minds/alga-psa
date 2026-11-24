@@ -1,6 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import { computeRenewalTermEndDate, normalizeClientContract } from '@shared/billingClients/clientContracts';
+import { publishNonCatalogWorkflowEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildContractUpdatedPayload } from '@alga-psa/workflow-streams';
+import {
+  computeRenewalTermEndDate,
+  normalizeClientContract,
+  resolveCurrentTermStartDate,
+} from '@shared/billingClients/clientContracts';
+import { checkAndReactivateExpiredContract } from '@shared/billingClients/contracts';
 import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import {
   buildRenewalTicketIdempotencyKey,
@@ -69,6 +77,9 @@ function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant:
  */
 const AUTO_RENEWAL_EXTENSION_LEAD_DAYS = 3;
 
+/** `audit_logs.operation` of one auto-renew extension (the durable record of the term move). */
+export const AUTO_RENEWAL_EXTENSION_AUDIT_OPERATION = 'contract_auto_renewal_extension';
+
 export type AutoRenewalExtensionOutcome =
   | {
       clientContractId: string;
@@ -110,7 +121,14 @@ export async function runAutoRenewalExtensionPass(
   db.tenantJoin(candidateQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
   db.tenantJoin(candidateQuery, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', { type: 'left' });
   candidateQuery
-    .where({ 'cc.is_active': true, 'c.status': 'active' })
+    .where({ 'cc.is_active': true })
+    // Eligibility is the assignment's, never a contract list read's: `Contract.getAll`
+    // flips the header to `expired` as soon as `end_date < now`, which is already true on
+    // the term's last day — exactly when the extension has to fire — so an ordinary page
+    // load must not be able to stop a contract renewing. Statuses that really do mean "not
+    // live" (draft, terminated, archived, published) are still excluded, and the header is
+    // taken back to `active` after the extension below.
+    .whereIn('c.status', ['active', 'expired'])
     .whereNotNull('cc.end_date')
     .andWhere('cc.end_date', '>=', businessDate)
     .andWhere('cc.end_date', '<=', windowEnd)
@@ -154,8 +172,14 @@ export async function runAutoRenewalExtensionPass(
       continue;
     }
 
+    // One term is one term: measured from the start of the CURRENT term (which this pass
+    // records in `renewal_cycle_start`), never from the assignment start, so a 12-month
+    // contract with no `renewal_term_months` renews for 12 months every time instead of
+    // 12, then 24, then 48.
+    const currentTermStartDate =
+      normalizeOptionalDateOnly(normalized.current_term_start_date) ?? startDate;
     const term = computeRenewalTermEndDate({
-      currentStartDate: startDate,
+      currentStartDate: currentTermStartDate,
       currentEndDate: endDate,
       renewalTermMonths: (normalized.renewal_term_months as number | undefined) ?? null,
     });
@@ -192,6 +216,9 @@ export async function runAutoRenewalExtensionPass(
           .update({
             end_date: term.endDate,
             decision_due_date: newDecisionDueDate,
+            // The rolled term's own first day: the only record of where this term began
+            // once `end_date` has moved, and what the next term's length is measured from.
+            renewal_cycle_start: term.startDate,
             renewal_cycle_end: term.endDate,
             renewal_cycle_key: `fixed-term:${term.endDate}`,
             status: nextStatus,
@@ -225,6 +252,26 @@ export async function runAutoRenewalExtensionPass(
           sourceRunPrefix: 'auto_renewal_extension',
         });
 
+        // A contract list read may have flipped the header to `expired` on the term's last
+        // day (Contract.getAll). The term now runs on, so take the header back with the same
+        // shared writer the manual end-date edit uses.
+        await checkAndReactivateExpiredContract(trx, tenantId, (row as any).contract_id);
+
+        // Durable, append-only record of this extension. The work item's single-slot
+        // `last_action*` fields are overwritten by the next action; this row is not, so
+        // "the system renewed this term from X to Y, on Z" survives.
+        await recordAutoRenewalExtensionAudit(trx, tenantId, {
+          clientContractId,
+          contractId: (row as any).contract_id,
+          clientId: (row as any).client_id,
+          previousEndDate: endDate,
+          newEndDate: term.endDate,
+          termStartDate: term.startDate,
+          termMonths: term.termMonths,
+          previousStatus: isKnownRenewalStatus(status) ? status : null,
+          newStatus: nextStatus,
+        });
+
         return issuances.filter((outcome) => outcome.action === 'scheduled').length;
       });
 
@@ -249,6 +296,18 @@ export async function runAutoRenewalExtensionPass(
         newEndDate: term.endDate,
         termMonths: term.termMonths,
       });
+      // Published after commit, so a subscriber never sees a term that has not landed. The
+      // same two events a person moving the end date by hand publishes, so whatever tells
+      // an MSP about a changed contract term tells them about a renewal too.
+      await publishAutoRenewalExtensionEvents(tenantId, {
+        clientContractId,
+        contractId: (row as any).contract_id,
+        clientId: (row as any).client_id,
+        previousEndDate: endDate,
+        newEndDate: term.endDate,
+        previousDecisionDueDate: decisionDueDate,
+        newDecisionDueDate,
+      });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       logger.error('Auto-renew extension failed; retried on the next run', {
@@ -261,6 +320,114 @@ export async function runAutoRenewalExtensionPass(
   }
 
   return outcomes;
+}
+
+/**
+ * Append-only record of one extension, in the extension's own transaction: which
+ * assignment, the term it left, the term it entered, when, and that no person did it
+ * (`user_id = null`). `audit_logs` carries a BEFORE INSERT trigger that reads
+ * `app.current_tenant`, so the GUC is set transaction-locally first — the same pattern
+ * `writeAccountingAudit` uses.
+ */
+async function recordAutoRenewalExtensionAudit(
+  trx: Knex.Transaction,
+  tenant: string,
+  details: {
+    clientContractId: string;
+    contractId: string;
+    clientId: string;
+    previousEndDate: string;
+    newEndDate: string;
+    termStartDate: string;
+    termMonths: number | null;
+    previousStatus: RenewalWorkItemStatus | null;
+    newStatus: RenewalWorkItemStatus;
+  },
+): Promise<void> {
+  await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
+  await tenantScopedTable(trx, 'audit_logs', tenant).insert({
+    audit_id: randomUUID(),
+    tenant,
+    // No person renewed this term.
+    user_id: null,
+    operation: AUTO_RENEWAL_EXTENSION_AUDIT_OPERATION,
+    table_name: 'client_contracts',
+    record_id: details.clientContractId,
+    changed_data: {
+      end_date: { previous: details.previousEndDate, new: details.newEndDate },
+      renewal_cycle_start: { new: details.termStartDate },
+      status: { previous: details.previousStatus, new: details.newStatus },
+    },
+    details: {
+      actor: 'system',
+      job: 'process-renewal-queue',
+      client_contract_id: details.clientContractId,
+      contract_id: details.contractId,
+      client_id: details.clientId,
+      term_start_date: details.termStartDate,
+      term_months: details.termMonths,
+    },
+    timestamp: new Date().toISOString(),
+  });
+}
+
+/**
+ * CONTRACT_UPDATED + CLIENT_CONTRACT_UPDATED for an extension, matching what
+ * `updateClientContract` publishes when a person moves the same end date. The derived
+ * workflow status does not change (the assignment was live and stays live), so no
+ * CONTRACT_STATUS_CHANGED; CONTRACT_RENEWAL_UPCOMING is emitted by the date-trigger scan
+ * for the new cycle key. A publish failure never un-does the extension.
+ */
+async function publishAutoRenewalExtensionEvents(
+  tenant: string,
+  details: {
+    clientContractId: string;
+    contractId: string;
+    clientId: string;
+    previousEndDate: string;
+    newEndDate: string;
+    previousDecisionDueDate: string | null;
+    newDecisionDueDate: string;
+  },
+): Promise<void> {
+  const occurredAt = new Date().toISOString();
+  const changes = {
+    end_date: { previous: details.previousEndDate, new: details.newEndDate },
+    decision_due_date: { previous: details.previousDecisionDueDate, new: details.newDecisionDueDate },
+  };
+  try {
+    await publishWorkflowEvent({
+      eventType: 'CONTRACT_UPDATED',
+      payload: buildContractUpdatedPayload({
+        contractId: details.contractId,
+        clientId: details.clientId,
+        updatedAt: occurredAt,
+        updatedFields: ['end_date', 'decision_due_date'],
+        changes,
+      }),
+      ctx: { tenantId: tenant, occurredAt, actor: { type: 'system' } },
+      idempotencyKey: `contract_auto_renewed:${details.clientContractId}:${details.newEndDate}`,
+    });
+    await publishNonCatalogWorkflowEvent({
+      eventType: 'CLIENT_CONTRACT_UPDATED',
+      payload: {
+        clientContractId: details.clientContractId,
+        contractId: details.contractId,
+        clientId: details.clientId,
+        userId: null,
+        changes,
+        timestamp: occurredAt,
+      },
+      ctx: { tenantId: tenant, occurredAt, actor: { type: 'system' } },
+      idempotencyKey: `client_contract_auto_renewed:${details.clientContractId}:${details.newEndDate}`,
+    });
+  } catch (error) {
+    logger.error('Auto-renew extension events could not be published; the extension stands', {
+      tenant,
+      clientContractId: details.clientContractId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 /**
@@ -552,7 +719,12 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
     if ((row as any).decision_due_date !== decisionDueDate) {
       updates.decision_due_date = decisionDueDate;
     }
-    const nextCycleStart = normalizeOptionalDateOnly(normalized.renewal_cycle_start);
+    // A fixed-term row's cycle start is the start of its CURRENT term, which an extension
+    // has already recorded here; re-deriving it from `start_date` would erase the only
+    // record of where the running term began and double the next renewal's length.
+    const nextCycleStart = normalizeOptionalDateOnly(normalized.end_date)
+      ? normalizeOptionalDateOnly(normalized.current_term_start_date)
+      : normalizeOptionalDateOnly(normalized.renewal_cycle_start);
     const previousCycleStart = normalizeOptionalDateOnly((row as any).renewal_cycle_start);
     if (nextCycleStart !== previousCycleStart) {
       updates.renewal_cycle_start = nextCycleStart;

@@ -169,9 +169,16 @@ const addMonthsToDateOnly = (dateOnly: string, months: number): string | undefin
 };
 
 /**
- * How long an expiring term ran, as whole months when its dates are an exact month
- * multiple (1 Jan–31 Dec = 12 months, 31 Jan–28 Feb = 1 month) and otherwise only as a
- * day count. The fallback term length when a contract carries no `renewal_term_months`.
+ * How long a term ran, as whole months when its dates are an exact month multiple
+ * (1 Jan–31 Dec = 12 months) and otherwise only as a day count: 31 Jan–28 Feb is NOT a
+ * month here, because 31 Jan + 1 month clamps to 28 Feb rather than to 1 Mar, so it
+ * repeats as its 29-day length. The fallback term length when a contract carries no
+ * `renewal_term_months`.
+ *
+ * A term authored as "the same day next year" (2 Jan 2026 – 2 Jan 2027) is 367 days and
+ * no whole number of months, so it repeats as 367 days and its end date walks forward a
+ * day each renewal. A contract that must renew on calendar months sets
+ * `renewal_term_months`, which always wins over this fallback.
  */
 export const computeTermLength = (params: {
   startDate: string;
@@ -210,18 +217,29 @@ export const computeTermLength = (params: {
  * renews to 31 Mar, not 28 Mar.
  */
 export const computeRenewalTermEndDate = (params: {
-  /** The expiring term's dates. */
+  /** The expiring term's dates. Start is the CURRENT term's start (see
+   * {@link resolveCurrentTermStartDate}), not the assignment's. */
   currentStartDate: string;
   currentEndDate: string;
   /** `client_contracts.renewal_term_months`; null/undefined falls back to the term length. */
   renewalTermMonths?: number | null;
+  /**
+   * Earliest day the successor may open. A term that already lapsed would otherwise
+   * produce a successor starting the day after an end date months in the past, and
+   * activating that would back-bill the whole gap; with this set the term of the same
+   * length opens on this day instead.
+   */
+  openOnOrAfter?: string | null;
 }): { startDate: string; endDate: string; termMonths: number | null } | undefined => {
   const currentEndDate = normalizeDateOnly(params.currentEndDate);
   const currentStartDate = normalizeDateOnly(params.currentStartDate);
   if (!currentEndDate || !currentStartDate) return undefined;
 
-  const startDate = addDaysToDateOnly(currentEndDate, 1);
-  if (!startDate) return undefined;
+  const dayAfterCurrentTerm = addDaysToDateOnly(currentEndDate, 1);
+  if (!dayAfterCurrentTerm) return undefined;
+  const openOnOrAfter = normalizeDateOnly(params.openOnOrAfter);
+  const startDate =
+    openOnOrAfter && openOnOrAfter > dayAfterCurrentTerm ? openOnOrAfter : dayAfterCurrentTerm;
 
   const termLength = computeTermLength({ startDate: currentStartDate, endDate: currentEndDate });
   const requestedMonths = normalizePositiveInteger(params.renewalTermMonths);
@@ -240,6 +258,40 @@ export const computeRenewalTermEndDate = (params: {
   const endDate = addDaysToDateOnly(startDate, days - 1);
   if (!endDate) return undefined;
   return { startDate, endDate, termMonths: null };
+};
+
+/**
+ * First day of the term that is ending — the figure every renewal term length is measured
+ * from, so one renewal never doubles the next.
+ *
+ * `start_date` is the first day of the assignment, not of its current term: the auto-renew
+ * extension pass moves `end_date` and leaves `start_date` alone, so after one renewal
+ * `start_date -> end_date` spans two terms and a 12-month contract would renew for 24
+ * months, then 48. The pass therefore records the rolled term's first day in
+ * `renewal_cycle_start` (which it owns) and every reader measures from here instead.
+ *
+ * An assignment that has never been extended has no rolled cycle start — or one the queue
+ * loop wrote equal to its start date — and its own start date is the first day of its
+ * current term, so nothing has to be backfilled. A stored value outside the assignment's
+ * term (a hand-shortened end date, an evergreen anniversary) is ignored.
+ */
+export const resolveCurrentTermStartDate = (row: {
+  start_date?: unknown;
+  end_date?: unknown;
+  renewal_cycle_start?: unknown;
+}): string | undefined => {
+  const startDate = normalizeDateOnly(row.start_date);
+  const endDate = normalizeDateOnly(row.end_date);
+  const rolledCycleStart = normalizeDateOnly(row.renewal_cycle_start);
+  if (!startDate) return rolledCycleStart;
+  if (
+    rolledCycleStart &&
+    rolledCycleStart > startDate &&
+    (!endDate || rolledCycleStart <= endDate)
+  ) {
+    return rolledCycleStart;
+  }
+  return startDate;
 };
 
 export const computeNextEvergreenReviewAnchorDate = (params: {
@@ -394,6 +446,9 @@ export const normalizeClientContract = (
 
   const normalizedEndDate = normalizeDateOnly(normalized.end_date);
   const normalizedStartDate = normalizeDateOnly(normalized.start_date);
+  // Read from the raw row: `renewal_cycle_start` is re-derived below, and the renewal term
+  // length has to be measured from the current term, not from the whole assignment.
+  normalized.current_term_start_date = resolveCurrentTermStartDate(row);
   // start_date / end_date are DATE columns: pg returns them as a Date at server-local midnight,
   // and normalizeDateOnly reads that Date with local getters to emit YYYY-MM-DD, so every
   // consumer sees one representation whatever the server time zone.
