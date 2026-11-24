@@ -982,6 +982,7 @@ async function createRenewalDraftInTransaction(
     sourceContractId: (source as any).contract_id,
     draftContractId,
     draftStartDate,
+    draftEndDate,
   });
 
   // A draft renewal and an in-place extension of the same contract have to bill the same:
@@ -1034,14 +1035,21 @@ async function createRenewalDraftInTransaction(
  *
  * A line the MSP ended inside the term (`contract_lines.end_date`, exclusive) is NOT
  * cloned: an in-place extension leaves such a line ended, so resurrecting it on the
- * successor would make the draft bill more than the extension it stands in for.
+ * successor would make the draft bill more than the extension it stands in for. A line
+ * whose end date falls INSIDE the successor's term keeps that end date, so it stops billing
+ * on the successor exactly where it would have stopped on an extended term.
  *
  * Returns source line id -> cloned line id for the lines that were copied.
  */
 async function cloneContractLinesForRenewalDraft(
   trx: any,
   tenant: string,
-  params: { sourceContractId: string; draftContractId: string; draftStartDate: string }
+  params: {
+    sourceContractId: string;
+    draftContractId: string;
+    draftStartDate: string;
+    draftEndDate: string | null;
+  }
 ): Promise<Record<string, string>> {
   const db = tenantDb(trx, tenant);
   const clonedLineIds: Record<string, string> = {};
@@ -1080,12 +1088,19 @@ async function cloneContractLinesForRenewalDraft(
         ? Number(activeSchedule.custom_rate)
         : null;
 
+    // An end date inside the new term is carried: the MSP already decided this line stops
+    // then. One past the successor's own end covers the whole term, so the clone stays
+    // open-ended and the term's end is the only boundary.
+    const carriedLineEndDate =
+      lineEndDate && (!params.draftEndDate || lineEndDate <= params.draftEndDate) ? lineEndDate : undefined;
+
     const cloned = await cloneContractLineToContract(trx, tenant, line.contract_line_id, params.draftContractId, {
       ...(scheduledRate !== null && Number.isFinite(scheduledRate)
         ? { customRate: scheduledRate, rateProvenance: 'custom' }
         : {}),
       displayOrder: line.display_order ?? 0,
       unitPricingEffectiveDate: params.draftStartDate,
+      ...(carriedLineEndDate === undefined ? {} : { lineEndDate: carriedLineEndDate }),
     });
     clonedLineIds[line.contract_line_id] = cloned.contract_line_id;
   }

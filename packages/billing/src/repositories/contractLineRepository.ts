@@ -557,6 +557,12 @@ export interface ClonedContractLineRowSpec {
   location_id?: string | null;
   /** Live lines only: step 2 of invoice profile resolution (templates carry none). */
   billing_profile_id?: string | null;
+  /**
+   * Authored line window end (live clone only). Omitted — the line runs for the whole target
+   * term — unless the caller carries a source line's own end date over (see
+   * {@link CloneContractLineOptions.lineEndDate}).
+   */
+  end_date?: string | null;
 }
 
 async function writeClonedContractLineRow(
@@ -565,12 +571,13 @@ async function writeClonedContractLineRow(
   spec: ClonedContractLineRowSpec,
   now: unknown,
 ): Promise<void> {
-  const { location_id, billing_profile_id, ...row } = spec;
+  const { location_id, billing_profile_id, end_date, ...row } = spec;
   await tenantScopedTable(trx, tenant, 'contract_lines').insert({
     tenant,
     ...row,
     ...(location_id === undefined ? {} : { location_id }),
     ...(billing_profile_id === undefined ? {} : { billing_profile_id }),
+    ...(end_date === undefined ? {} : { end_date }),
     is_template: false,
     created_at: now,
     updated_at: now,
@@ -1288,6 +1295,12 @@ export interface CloneContractLineOptions {
    * usage measurement state is resolved at (see {@link resolveClonedUsageState}).
    */
   unitPricingEffectiveDate?: string | null;
+  /**
+   * Authored end date (YYYY-MM-DD) for the cloned line. Pass the source line's own end date
+   * when it falls INSIDE the target term, so the successor stops billing that line exactly
+   * where the source would have; omit it for a line that runs past the target term's end.
+   */
+  lineEndDate?: string | null;
 }
 
 export interface CloneContractLineResult {
@@ -1306,9 +1319,11 @@ export interface CloneContractLineResult {
  * and members, the Prepaid Block overlay, line service defaults, and the unit-pricing
  * state in force as the successor's opening state.
  *
- * Authored line windows (`contract_lines.start_date` / `end_date`) are deliberately NOT
- * copied: they narrow a line inside its own term, so carrying the expiring term's dates
- * would leave the successor line covering nothing.
+ * The authored line start (`contract_lines.start_date`) is deliberately NOT copied: it
+ * narrows a line inside its own term, so carrying the expiring term's start would leave the
+ * successor line covering nothing. The authored end is copied only when the caller passes
+ * `lineEndDate` — a line the MSP ended on a date that falls inside the NEW term has to stop
+ * there on the successor too, exactly as it would have on an in-place extension.
  *
  * Contract-to-contract counterpart of {@link cloneTemplateLineToContract}; both feed
  * the same writers, so a newly copied column is added once. Used by the renewal draft
@@ -1377,6 +1392,7 @@ export async function cloneContractLineToContract(
     }),
     location_id: sourceLine.location_id ?? null,
     billing_profile_id: sourceLine.billing_profile_id ?? null,
+    ...(options.lineEndDate === undefined ? {} : { end_date: options.lineEndDate }),
   }, now);
 
   await cloneContractLinePools(trx, tenant, sourceContractLineId, newContractLineId);
