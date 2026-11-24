@@ -13,6 +13,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import * as Tooltip from '@radix-ui/react-tooltip'; // Correct Radix UI import
 import { getContractLinePresetById, updateContractLinePreset } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import HourlyContractLinePresetServicesList from './HourlyContractLinePresetServicesList';
@@ -316,7 +317,7 @@ export function HourlyPresetConfiguration({
                                     min="0"
                                     value={minimumBillableTime}
                                     onChange={(e) => {
-                                        setMinimumBillableTime(Math.max(0, Number(e.target.value) || 0));
+                                        setMinimumBillableTime(wholeMinutes(e.target.value));
                                         markBasicsDirty();
                                     }}
                                     placeholder={t('preset.hourly.basics.minutesPlaceholder', {
@@ -342,7 +343,7 @@ export function HourlyPresetConfiguration({
                                     min="0"
                                     value={roundUpToNearest}
                                     onChange={(e) => {
-                                        setRoundUpToNearest(Math.max(0, Number(e.target.value) || 0));
+                                        setRoundUpToNearest(wholeMinutes(e.target.value));
                                         markBasicsDirty();
                                     }}
                                     placeholder={t('preset.hourly.basics.minutesPlaceholder', {

@@ -20,6 +20,18 @@ export const hourlyMinutesOrNull = (value: unknown): number | null => {
   return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
 };
 
+/**
+ * What a minutes field yields: whole, non-negative minutes. Both terms are
+ * integer columns, so a typed fraction is truncated as it is typed (the field
+ * shows what will be saved) rather than failing the insert; a cleared or
+ * unparseable field is an explicit 0 ("none").
+ */
+export const wholeMinutes = (value: unknown): number => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return Math.trunc(numeric);
+};
+
 /** Minutes one line+service pair bills under: line value, else service value, else none. */
 export const resolveHourlyMinutes = (lineValue: unknown, serviceValue: unknown): number =>
   hourlyMinutesOrNull(lineValue) ?? hourlyMinutesOrNull(serviceValue) ?? 0;

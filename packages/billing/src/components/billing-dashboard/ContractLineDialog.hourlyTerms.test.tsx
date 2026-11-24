@@ -116,6 +116,32 @@ describe('ContractLineDialog hourly terms', () => {
     });
   });
 
+  it('keeps whole minutes when a decimal is typed', async () => {
+    const { container } = render(
+      <ContractLineDialog
+        onPlanAdded={vi.fn()}
+        allServiceTypes={[]}
+        triggerButton={<button type="button">Add Contract Line Preset</button>}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Add Contract Line Preset'));
+    fireEvent.click(screen.getByText('Hourly'));
+    fireEvent.click(screen.getByText('Add Hourly Service'));
+
+    await waitFor(() => {
+      expect(container.querySelector('#minimum-billable-time')).not.toBeNull();
+    });
+    // The columns are integers; 7.5 minutes would be refused by the database.
+    fireEvent.change(container.querySelector('#minimum-billable-time') as HTMLInputElement, {
+      target: { value: '7.5' },
+    });
+
+    await waitFor(() => {
+      expect(inputValue(container, 'minimum-billable-time')).toBe('7');
+    });
+  });
+
   it('opens an existing hourly preset on its stored terms', async () => {
     const { container } = render(
       <ContractLineDialog

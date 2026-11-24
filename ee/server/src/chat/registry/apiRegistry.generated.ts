@@ -18315,14 +18315,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minimum": 0
         },
         "minimum_billable_time": {
-          "type": "number",
+          "type": "integer",
           "minimum": 0,
-          "description": "Contract-line minimum billable minutes for Hourly lines; 0 = no minimum."
+          "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
         },
         "round_up_to_nearest": {
-          "type": "number",
+          "type": "integer",
           "minimum": 0,
-          "description": "Contract-line round-up interval in minutes for Hourly lines; 0 = no rounding."
+          "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
         },
         "enable_overtime": {
           "type": "boolean"
@@ -18592,14 +18592,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minimum": 0
         },
         "minimum_billable_time": {
-          "type": "number",
+          "type": "integer",
           "minimum": 0,
-          "description": "Contract-line minimum billable minutes for Hourly lines; 0 = no minimum."
+          "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
         },
         "round_up_to_nearest": {
-          "type": "number",
+          "type": "integer",
           "minimum": 0,
-          "description": "Contract-line round-up interval in minutes for Hourly lines; 0 = no rounding."
+          "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
         },
         "enable_overtime": {
           "type": "boolean"

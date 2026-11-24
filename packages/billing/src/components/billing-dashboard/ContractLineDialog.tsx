@@ -37,6 +37,7 @@ import {
 } from '../../lib/fixedServiceBasis';
 import { reindexRateInputs } from '../../lib/serviceRateInputs';
 import { DEFAULT_HOURLY_MINUTES } from '../../constants/billing';
+import { wholeMinutes } from '../../lib/billing/compute/hourlyTerms';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -806,7 +807,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 id="minimum-billable-time"
                 type="number"
                 value={minimumBillableTime}
-                onChange={(e) => setMinimumBillableTime(Math.max(0, Number(e.target.value) || 0))}
+                onChange={(e) => setMinimumBillableTime(wholeMinutes(e.target.value))}
                 placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
                 min="0"
                 step="15"
@@ -831,7 +832,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 id="round-up-to-nearest"
                 type="number"
                 value={roundUpToNearest}
-                onChange={(e) => setRoundUpToNearest(Math.max(0, Number(e.target.value) || 0))}
+                onChange={(e) => setRoundUpToNearest(wholeMinutes(e.target.value))}
                 placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
                 min="0"
                 step="15"
