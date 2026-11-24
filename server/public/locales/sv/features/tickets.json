@@ -1785,6 +1785,8 @@
       "invalidValue": "Ett av kategorivärdena är ogiltigt. Ladda om sidan och försök igen."
     },
     "import": {
+      "teamLeadMissingRow": "Rad {{row}}: teamet ”{{team}}” har ingen teamledare",
+      "rowCreateFailed": "Rad {{row}}: det gick inte att skapa ärendet ”{{title}}”: {{reason}}",
       "invalidValue": "Ett av de importerade ärendevärdena är ogiltigt. Uppdatera referensdata och försök igen.",
       "conflict": "En post i ärendeimporten står i konflikt med en befintlig post. Granska dubbletter av kunder, kontakter, statusar, prioriteter, kategorier eller taggar.",
       "referenceMissing": "En refererad kund, kontakt, tavla, status, prioritet, kategori, team eller användare hittades inte. Uppdatera referensdata och försök igen.",

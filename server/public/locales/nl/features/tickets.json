@@ -1923,6 +1923,8 @@
       "invalidValue": "Een van de categoriewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw."
     },
     "import": {
+      "teamLeadMissingRow": "Rij {{row}}: team \"{{team}}\" heeft geen teamleider",
+      "rowCreateFailed": "Rij {{row}}: ticket \"{{title}}\" kon niet worden aangemaakt: {{reason}}",
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",
       "conflict": "Een ticketimportrecord is in conflict met een bestaand record. Controleer dubbele klanten, contactpersonen, statussen, prioriteiten, categorieën of labels.",
       "referenceMissing": "Een gerefereerde klant, contactpersoon, bord, status, prioriteit, categorie, team of gebruiker is niet gevonden. Vernieuw de referentiegegevens en probeer het opnieuw.",

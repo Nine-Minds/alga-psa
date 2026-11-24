@@ -542,6 +542,20 @@ describe('updateTicketWithCache live updates', () => {
     );
   });
 
+  it('refuses a team-only assignment on an unassigned sync child before writes or events', async () => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ master_ticket_id: 'master-1', assigned_to: null }),
+      bundleSettings: { mode: 'sync_updates' },
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-1' })).toMatchObject({
+      actionError: 'This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.',
+    });
+    expect(ticketUpdates).toEqual([]);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(publishRedisMock).not.toHaveBeenCalled();
+  });
+
   it('status clock: a status change includes the status_changed_at CASE patch in the tickets UPDATE', async () => {
     let capturedTrx: any;
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {

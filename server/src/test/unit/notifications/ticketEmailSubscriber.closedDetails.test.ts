@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail';
+import { buildTicketAssignedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 
 // Drives handleTicketClosed end-to-end over a fake tenantDb facade so the
 // closed-ticket detail contract (delivery into send contexts, per-client
@@ -16,6 +17,7 @@ const state = vi.hoisted(() => ({
   locales: {} as Record<string, 'en' | 'de' | 'fr'>,
   localeCalls: [] as Array<{ to: string; recipientUserId?: string; recipientClientId?: string }>,
   assignee: {} as Record<string, string>,
+  team: null as { team_name: string } | null,
   seats: [] as Array<Record<string, unknown>>,
   resolution: null as Record<string, unknown> | null,
   failAddress: null as string | null,
@@ -86,6 +88,7 @@ function rowsFor(table: string, criteria: unknown, ticketIds: string[]): unknown
   if (table === 'time_entries as te') return TIME_ROWS.filter((row) => ticketIds.includes(row.ticket_id));
   if (table === 'co_managed_seat_assignments as sa') return state.seats;
   if (table === 'comments') return state.resolution ? [state.resolution] : [];
+  if (table === 'teams') return state.team ? [state.team] : [];
   if (table === 'notification_settings' && state.notificationsDisabled) return [{ is_enabled: false }];
   if (table === 'notification_subtypes') return [{ id: 1, category_id: 1 }];
   return [];
@@ -161,6 +164,7 @@ vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({
 }));
 
 let handleTicketClosed: (event: any) => Promise<void>;
+let handleTicketAssigned: (event: any) => Promise<void>;
 
 // Portal link building validates the tenant is a UUID, so the fixture uses one.
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -177,9 +181,9 @@ function closedEvent(): any {
   };
 }
 
-describe('ticket closed email detail delivery', () => {
+describe('ticket closed details and team assignment email delivery', () => {
   beforeAll(async () => {
-    ({ ticketEmailSubscriberTestHarness: { handleTicketClosed } } = await import(
+    ({ ticketEmailSubscriberTestHarness: { handleTicketClosed, handleTicketAssigned } } = await import(
       '../../../lib/eventBus/subscribers/ticketEmailSubscriber'
     ));
   });
@@ -196,11 +200,29 @@ describe('ticket closed email detail delivery', () => {
     state.locales = {};
     state.localeCalls.length = 0;
     state.assignee = {};
+    state.team = null;
     state.seats = [];
     state.resolution = null;
     state.failAddress = null;
     state.notificationsDisabled = false;
     state.enqueue.mockClear();
+  });
+
+  it('selects the client team-assigned template for a team-aware creation assignment', async () => {
+    state.team = { team_name: 'Support' };
+    state.assignee = { assigned_to: 'lead', assigned_to_name: 'Team Lead', assigned_to_email: 'lead@example.com' };
+    await handleTicketAssigned({
+      id: 'team-assignment',
+      eventType: 'TICKET_ASSIGNED',
+      payload: {
+        ...buildTicketAssignedPayload({ ticketId: 'ticket-master', userId: 'lead', assignedByUserId: 'creator', assignedTeamId: 'team' }),
+        tenantId: TENANT,
+      },
+    });
+    expect(state.sends.filter(send => send.to === 'requester@example.com')).toEqual([
+      expect.objectContaining({ template: 'ticket-team-assigned', context: expect.objectContaining({ ticket: expect.objectContaining({ teamName: 'Support' }) }) }),
+    ]);
+    expect(state.sends.filter(send => send.to === 'lead@example.com')).toHaveLength(1);
   });
 
   it('formats master, child and internal sends for each actual recipient without exposing materials to clients', async () => {

@@ -3021,6 +3021,10 @@ export async function updateTicketInTransaction(
       if (isChildWorkflowLocked({ isBundledChild: true, masterSettings })) {
         const lockedFields = new Set<string>(BUNDLE_CHILD_LOCKED_FIELDS);
         const attempted = Object.keys(validatedData).filter((k) => lockedFields.has(k));
+        // Setting a team on an unassigned child also changes its locked principal.
+        if (validatedData.assigned_team_id && !currentTicket.assigned_to && !attempted.includes('assigned_to')) {
+          attempted.push('assigned_to');
+        }
         if (attempted.length > 0) {
           throw new Error(`This ticket is bundled; workflow fields are locked (${attempted.join(', ')}). Update the master ticket instead.`);
         }

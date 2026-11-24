@@ -1,6 +1,7 @@
 'use server';
 
 import { TeamAssignmentError } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { ticketActionErrorFrom } from './ticketActionErrors';
 import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { Knex } from 'knex';
@@ -44,6 +45,7 @@ import {
 type TicketImportActionError = ActionMessageError | ActionPermissionError;
 
 function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | null {
+  if (error instanceof TeamAssignmentError) return ticketActionErrorFrom(error);
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
@@ -84,17 +86,20 @@ function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | 
 
 // Reported as a bare string rather than returned as a payload, so withAuth's
 // boundary never sees the messageKey. Localize before flattening.
+async function localizeTicketImportError(error: TicketImportActionError): Promise<string> {
+  const candidate = (await localizeActionError(error)) as unknown as {
+    actionError?: unknown;
+    permissionError?: unknown;
+  };
+  return typeof candidate.actionError === 'string'
+    ? candidate.actionError
+    : String(candidate.permissionError ?? 'Ticket import failed');
+}
+
 async function ticketImportRowErrorMessage(error: unknown): Promise<string> {
-  if (error instanceof TeamAssignmentError) return error.message;
   const expected = ticketImportActionErrorFrom(error);
   if (expected) {
-    const candidate = (await localizeActionError(expected)) as unknown as {
-      actionError?: unknown;
-      permissionError?: unknown;
-    };
-    return typeof candidate.actionError === 'string'
-      ? candidate.actionError
-      : String(candidate.permissionError ?? 'Ticket import failed');
+    return localizeTicketImportError(expected);
   }
 
   const dbError = error as { code?: string; column?: string; constraint?: string };
@@ -449,7 +454,7 @@ export const importTickets = withAuth(async (
     const ticketNumbers: string[] = [];
 
     // Helper: run an insert inside a savepoint so a failure doesn't poison the transaction
-    async function safeInsert<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
+    async function safeInsert<T>(label: string, fn: () => Promise<T>, ticketRow?: { rowNumber: number; title: string }): Promise<T | null> {
       const sp = `sp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await trx.raw(`SAVEPOINT ${sp}`);
       try {
@@ -459,7 +464,13 @@ export const importTickets = withAuth(async (
       } catch (err) {
         await trx.raw(`ROLLBACK TO SAVEPOINT ${sp}`);
         const msg = await ticketImportRowErrorMessage(err);
-        errors.push(`${label}: ${msg}`);
+        errors.push(ticketRow
+          ? await localizeTicketImportError(actionError(
+            `${label}: ${msg}`,
+            'features/tickets:errors.import.rowCreateFailed',
+            { row: ticketRow.rowNumber, title: ticketRow.title, reason: msg },
+          ))
+          : `${label}: ${msg}`);
         return null;
       }
     }
@@ -650,7 +661,11 @@ export const importTickets = withAuth(async (
       const team = ticket.assigned_team_id ? teamsById.get(ticket.assigned_team_id) : undefined;
       if (team && !team.manager_id) {
         ticketsSkipped++;
-        errors.push(`Row ${ticket.rowNumber}: team "${team.team_name}" has no team lead`);
+        errors.push(await localizeTicketImportError(actionError(
+          `Row ${ticket.rowNumber}: team "${team.team_name}" has no team lead`,
+          'features/tickets:errors.import.teamLeadMissingRow',
+          { row: ticket.rowNumber, team: team.team_name },
+        )));
         continue;
       }
 
@@ -872,7 +887,8 @@ export const importTickets = withAuth(async (
 
           const created = await safeInsert(
             `Row ${rt.ticket.rowNumber}: Failed to create ticket "${rt.ticket.title}"`,
-            () => createSingleTicket(rt)
+            () => createSingleTicket(rt),
+            { rowNumber: rt.ticket.rowNumber, title: rt.ticket.title! },
           );
           if (created) {
             ticketsCreated++;

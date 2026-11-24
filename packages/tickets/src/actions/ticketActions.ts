@@ -884,6 +884,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
             payload: buildTicketAssignedPayload({
               ticketId: ticketResult.ticket_id,
               userId: assignedTo,  // The user being assigned to the ticket
+              assignedTeamId: fullTicket.assigned_team_id ?? undefined,
               assignedByUserId: user.user_id  // The user who created and assigned the ticket
             }),
             ctx: {

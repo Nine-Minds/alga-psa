@@ -10,7 +10,9 @@ vi.mock('@alga-psa/db', () => ({
   recordSeatTicketCreated: vi.fn(),
   releaseSeatTicketOnMove: async () => ({ assigneeCleared: false }),
 }));
-vi.mock('@alga-psa/db/reassignTicketResources', () => ({ prepareTicketResourceReassignment: async () => async () => {} }));
+vi.mock('../../../packages/db/src/lib/tenantDb', () => ({
+  tenantDb: (conn: any) => ({ table: conn }),
+}));
 vi.mock('../../lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
 vi.mock('../../lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
 
@@ -46,7 +48,16 @@ function fixture() {
       first: async () => selected[0] ? { ...selected[0] } : undefined,
       select: async () => selected.map(row => ({ ...row })),
       insert(data: any) { rows[table].push(...(Array.isArray(data) ? data : [data])); return Promise.resolve(); },
+      delete() { rows[table] = rows[table].filter(row => !selected.includes(row)); return Promise.resolve(); },
       update(data: any) {
+        if (table === 'tickets' && 'assigned_to' in data) {
+          for (const ticket of selected) {
+            if (ticket.assigned_to !== data.assigned_to && rows.ticket_resources.some(resource =>
+              resource.ticket_id === ticket.ticket_id && resource.assigned_to === ticket.assigned_to)) {
+              throw new Error('ticket_resources composite foreign key violation');
+            }
+          }
+        }
         writes.push({ table, data });
         selected.forEach(row => Object.assign(row, data));
         return { returning: async () => selected.map(row => ({ ...row })) };
@@ -65,6 +76,19 @@ beforeEach(() => {
 });
 
 describe('model team column enforcement', () => {
+  it.each([explicit, member, null])('re-keys team resources on a later principal-only update (%s)', async nextAssignee => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    const publishTicketUpdated = vi.fn();
+    await TicketModel.updateTicket(ticketId, { assigned_to: nextAssignee }, id(20), trx, {}, { publishTicketUpdated } as any);
+    expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: nextAssignee });
+    expect(rows.ticket_resources).toEqual(nextAssignee === explicit
+      ? [expect.objectContaining({ additional_user_id: member, assigned_to: explicit, role: 'team_member' })]
+      : []);
+    expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      changes: expect.objectContaining({ assigned_to: { old: lead, new: nextAssignee } }),
+    }));
+  });
   it.each([null, explicit])('resolves a team patch with assignee %s before publishing', async (assignedTo) => {
     const { trx, rows, writes } = fixture();
     const publishTicketUpdated = vi.fn(async () => {

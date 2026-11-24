@@ -1933,6 +1933,8 @@
       "invalidValue": "Jedna z wartości kategorii jest nieprawidłowa. Odśwież stronę i spróbuj ponownie."
     },
     "import": {
+      "teamLeadMissingRow": "Wiersz {{row}}: zespół „{{team}}” nie ma lidera",
+      "rowCreateFailed": "Wiersz {{row}}: nie udało się utworzyć zgłoszenia „{{title}}”: {{reason}}",
       "invalidValue": "Jedna z zaimportowanych wartości zgłoszenia jest nieprawidłowa. Odśwież dane referencyjne i spróbuj ponownie.",
       "conflict": "Rekord importu zgłoszeń koliduje z istniejącym rekordem. Sprawdź zduplikowanych klientów, kontakty, statusy, priorytety, kategorie lub tagi.",
       "referenceMissing": "Nie znaleziono powiązanego klienta, kontaktu, tablicy, statusu, priorytetu, kategorii, zespołu lub użytkownika. Odśwież dane referencyjne i spróbuj ponownie.",

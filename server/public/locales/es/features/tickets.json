@@ -1923,6 +1923,8 @@
       "invalidValue": "Uno de los valores de la categoría no es válido. Actualice la página e inténtelo de nuevo."
     },
     "import": {
+      "teamLeadMissingRow": "Fila {{row}}: el equipo \"{{team}}\" no tiene responsable",
+      "rowCreateFailed": "Fila {{row}}: No se pudo crear el ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Uno de los valores de ticket importados no es válido. Actualice los datos de referencia e inténtelo de nuevo.",
       "conflict": "Un registro de importación de tickets entra en conflicto con un registro existente. Revise clientes, contactos, estados, prioridades, categorías o etiquetas duplicados.",
       "referenceMissing": "No se encontró un cliente, contacto, tablero, estado, prioridad, categoría, equipo o usuario referenciado. Actualice los datos de referencia e inténtelo de nuevo.",

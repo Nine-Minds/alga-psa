@@ -1923,6 +1923,8 @@
       "invalidValue": "One of the category values is invalid. Please refresh and try again."
     },
     "import": {
+      "teamLeadMissingRow": "Row {{row}}: team \"{{team}}\" has no team lead",
+      "rowCreateFailed": "Row {{row}}: Failed to create ticket \"{{title}}\": {{reason}}",
       "invalidValue": "One of the imported ticket values is invalid. Please refresh reference data and try again.",
       "conflict": "A ticket import record conflicts with an existing record. Review duplicate clients, contacts, statuses, priorities, categories, or tags.",
       "referenceMissing": "A referenced client, contact, board, status, priority, category, team, or user was not found. Refresh reference data and try again.",

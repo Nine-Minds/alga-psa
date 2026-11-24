@@ -1497,7 +1497,7 @@ export class TicketModel {
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
 
-    const finalizeResourceReassignment = reassigning && teamWasSupplied
+    const finalizeResourceReassignment = reassigning
       ? await prepareTicketResourceReassignment(trx, tenant, ticketId, currentTicket.assigned_to, updateData.assigned_to)
       : null;
 

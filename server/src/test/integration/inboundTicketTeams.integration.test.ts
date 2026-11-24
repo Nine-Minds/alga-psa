@@ -135,6 +135,27 @@ describe('inbound and composed ticket team writes with the real TicketModel', ()
     } finally { lookup.mockRestore(); }
   });
 
+  it.each([false, true])('reassigns a webhook-created team ticket without resupplying its team (promote member: %s)', async promoteMember => {
+    const { teamId, lead, member } = await team();
+    const created = await create.handle(context(), { ...input(), assigned_team_id: teamId });
+    expect(created.success).toBe(true);
+    expect(await table('ticket_resources').where({ ticket_id: created.entityId }))
+      .toEqual([expect.objectContaining({ assigned_to: lead, additional_user_id: member })]);
+    const lookup = vi.spyOn(mappings, 'lookupAlgaEntityByExternalId').mockResolvedValue({ algaEntityId: created.entityId } as any);
+    try {
+      const nextAssignee = promoteMember ? member : userId;
+      runtime.published.length = 0;
+      expect(await update.handle(context(), { external_id: 'mapped-ticket', assigned_to: nextAssignee }))
+        .toMatchObject({ success: true });
+      expect(await table('tickets').where({ ticket_id: created.entityId }).first())
+        .toMatchObject({ assigned_to: nextAssignee, assigned_team_id: teamId });
+      expect(await table('ticket_resources').where({ ticket_id: created.entityId }))
+        .toEqual(promoteMember ? [] : [expect.objectContaining({ assigned_to: nextAssignee, additional_user_id: member, role: 'team_member' })]);
+      expect(runtime.published.filter(event => event.eventType === 'TICKET_UPDATED')).toHaveLength(1);
+      expect(runtime.published.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    } finally { lookup.mockRestore(); }
+  });
+
   it('refuses inbound create and update atomically with the readable reason', async () => {
     const { teamId } = await team(true);
     const fields = { ...input(), assigned_team_id: teamId };

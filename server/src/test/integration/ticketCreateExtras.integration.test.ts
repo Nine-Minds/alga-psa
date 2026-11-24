@@ -288,7 +288,14 @@ describe.sequential('addTicket create extras (integration)', () => {
     const members = await tt('ticket_resources').where({ ticket_id: result.ticket_id }).pluck('additional_user_id');
     expect(members.sort()).toEqual((explicitUser ? [primaryAgentId, additionalAgentId] : [additionalAgentId]).sort());
     await flushAfterCommitHooks(context.db);
-    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    const assignments = vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0][0].payload).toMatchObject({
+      ticketId: result.ticket_id,
+      userId: explicitUser ? watcherUserId : primaryAgentId,
+      assignedTeamId: teamId,
+      assignedByUserId: creator.user_id,
+    });
   });
 
   it('rolls quick add back when the selected team has no lead', async () => {
