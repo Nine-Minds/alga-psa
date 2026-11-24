@@ -414,7 +414,11 @@ async function publishAutoRenewalExtensionEvents(
         clientContractId: details.clientContractId,
         contractId: details.contractId,
         clientId: details.clientId,
-        userId: null,
+        // `userId` is OMITTED, not null: the payload schema types it
+        // `z.string().guid().optional()`, so a null fails the parse the event bus runs —
+        // and that parse sits inside the publish try/catch, which swallows it, so the
+        // event would be silently dropped and the client-contract search index would keep
+        // the old end date. The system actor is carried by `actorType: 'SYSTEM'` below.
         changes,
         timestamp: occurredAt,
       },
