@@ -110,7 +110,11 @@ function scenarioFor(line: ScenarioLine): ContractScenario {
     name: "Hourly terms",
     contract_id: "contract-1",
     is_system_managed_default: false,
-    client_binding: { client_id: "client-1", client_name: "Emerald City" },
+    client_binding: {
+      kind: "client",
+      client_id: "client-1",
+      client_name: "Emerald City",
+    },
     invoice_schedule: {
       billing_cycle: "monthly",
       anchor: {
