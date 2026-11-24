@@ -261,6 +261,40 @@ export const computeRenewalTermEndDate = (params: {
 };
 
 /**
+ * Walking forward from `startDate` in whole terms of the length `candidate -> endDate` runs,
+ * does the walk land exactly on `candidate`?
+ *
+ * This is what makes a stored `renewal_cycle_start` trustworthy without a new column: an
+ * extension always rolls the term by exactly one term length (new start = old end + 1 day,
+ * new end = new start + the same length − 1 day), so every boundary it writes lies on the
+ * lattice of term boundaries measured from the assignment's own start — including the
+ * end-of-month cases, because the walk applies the same clamped month addition in the same
+ * steps. A value that is NOT on that lattice was written by something else (an evergreen
+ * anniversary left behind when an end date was added, a start date later moved) and is not
+ * the current term's first day.
+ */
+const TERM_BOUNDARY_WALK_LIMIT = 600;
+const isRolledTermBoundary = (params: {
+  startDate: string;
+  endDate: string;
+  candidate: string;
+}): boolean => {
+  const term = computeTermLength({ startDate: params.candidate, endDate: params.endDate });
+  if (!term) return false;
+  let cursor = params.startDate;
+  for (let step = 0; step < TERM_BOUNDARY_WALK_LIMIT; step += 1) {
+    const next = term.months !== null
+      ? addMonthsToDateOnly(cursor, term.months)
+      : addDaysToDateOnly(cursor, term.days);
+    if (!next || next <= cursor) return false;
+    if (next === params.candidate) return true;
+    if (next > params.candidate) return false;
+    cursor = next;
+  }
+  return false;
+};
+
+/**
  * First day of the term that is ending — the figure every renewal term length is measured
  * from, so one renewal never doubles the next.
  *
@@ -268,12 +302,19 @@ export const computeRenewalTermEndDate = (params: {
  * extension pass moves `end_date` and leaves `start_date` alone, so after one renewal
  * `start_date -> end_date` spans two terms and a 12-month contract would renew for 24
  * months, then 48. The pass therefore records the rolled term's first day in
- * `renewal_cycle_start` (which it owns) and every reader measures from here instead.
+ * `renewal_cycle_start` and every reader measures from here instead.
  *
- * An assignment that has never been extended has no rolled cycle start — or one the queue
- * loop wrote equal to its start date — and its own start date is the first day of its
- * current term, so nothing has to be backfilled. A stored value outside the assignment's
- * term (a hand-shortened end date, an evergreen anniversary) is ignored.
+ * `renewal_cycle_start` has three writers, and only one of them means "this term began
+ * here": the extension pass (above), the renewal queue's maintenance loop, which re-derives
+ * it (`start_date` for a fixed-term row before this pass existed, the evergreen cycle start
+ * for a row with no end date), and the 2026-02-21 backfill, which set it to `start_date`.
+ * So a value can predate this feature — an evergreen anniversary that stayed behind when an
+ * end date was added, or a start date later moved — and trusting it blindly would renew such
+ * a row for a shorter term than its contract. A stored value is therefore used only when it
+ * is a term boundary of this assignment ({@link isRolledTermBoundary}): strictly after the
+ * start date, inside a fixed term, and exactly one or more whole terms along from the start.
+ * Everything else measures from `start_date`, which is where an un-extended term begins, so
+ * nothing has to be backfilled or rewritten.
  */
 export const resolveCurrentTermStartDate = (row: {
   start_date?: unknown;
@@ -286,8 +327,10 @@ export const resolveCurrentTermStartDate = (row: {
   if (!startDate) return rolledCycleStart;
   if (
     rolledCycleStart &&
+    endDate &&
     rolledCycleStart > startDate &&
-    (!endDate || rolledCycleStart <= endDate)
+    rolledCycleStart <= endDate &&
+    isRolledTermBoundary({ startDate, endDate, candidate: rolledCycleStart })
   ) {
     return rolledCycleStart;
   }
