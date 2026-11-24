@@ -189,10 +189,27 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(compilerSource).toContain('const tenant = tenantColumnOf(this.schema);');
     expect(compilerSource).toContain("bindings: [`${childAlias}.${tenant}`, `${parentAlias}.${tenant}`]");
     const schemaSource = fs.readFileSync(path.resolve(__dirname, '../../../../shared/lib/ticketQuery/ticketQuerySchema.ts'), 'utf8');
-    // Every alias a resolver subquery introduces correlates its own tenant, either to the bound
-    // tenant or to an alias that already is. The predicate need not sit immediately after the
-    // FROM: R9's "any board's copy of this standard category" joins a second copy of `categories`
-    // and correlates it to the first.
+    // Each resolver subquery `AS __x` in COMPUTED_RESOLVERS opens with the scope built for that
+    // alias, which correlates on tenant and, given a tenant, filters on it by value.
+    const resolversStart = schemaSource.indexOf('const COMPUTED_RESOLVERS = (() => {');
+    const resolversEnd = schemaSource.indexOf('} satisfies Record<string, Resolver>;', resolversStart);
+    expect(resolversStart).toBeGreaterThanOrEqual(0);
+    expect(resolversEnd).toBeGreaterThan(resolversStart);
+    const resolversSection = schemaSource.slice(resolversStart, resolversEnd);
+    const resolverTables = resolversSection.match(/FROM \w+ AS __(\w+) WHERE \$\{\1\.sql\}/g) ?? [];
+    const resolverSubqueries = resolversSection.match(/FROM \w+ AS __\w+/g) ?? [];
+    expect(resolverSubqueries.length).toBeGreaterThan(0);
+    expect(resolverTables).toHaveLength(resolverSubqueries.length);
+    for (const [, name] of resolversSection.matchAll(/WHERE \$\{(\w+)\.sql\}/g)) {
+      expect(resolversSection).toContain(`const ${name} = tenantScope('__${name}', alias, tenant);`);
+    }
+    expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ??`, bindings: [`${alias}.tenant`] }');
+    expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ? AND ${subAlias}.tenant = ??`, bindings: [tenant, `${alias}.tenant`] }');
+
+    // Elsewhere in the file the correlation need not sit immediately after the FROM: R9's "any
+    // board's copy of this standard category" joins a second copy of `categories` and correlates
+    // it to the first. Every alias the file introduces still correlates its own tenant, either to
+    // the bound tenant or to an alias that already is.
     const resolverAliases = [...schemaSource.matchAll(/(?:FROM|JOIN)\s+\w+\s+AS\s+(__\w+)/g)].map(
       (match) => match[1]
     );
