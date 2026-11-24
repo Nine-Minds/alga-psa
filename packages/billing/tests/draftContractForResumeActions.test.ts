@@ -77,12 +77,14 @@ const makeKnex = (rows: {
   contracts?: KnexRow;
   client_contracts?: KnexRow;
   contract_templates?: KnexRow;
+  contract_template_lines?: Array<{ template_line_id: string }>;
   service_catalog_mode_defaults?: Array<{ service_id: string; rate: number }>;
 }) => {
   const builderFor = (table: string) => {
     const builder: any = {};
     let modeDefaultFilter: { serviceIds?: string[]; billingMode?: string; currencyCode?: string } = {};
     builder.where = vi.fn(() => builder);
+    builder.orderBy = vi.fn(() => builder);
     builder.whereIn = vi.fn((column: string, values: string[]) => {
       if (table === 'service_catalog_mode_defaults' && column === 'service_id') {
         modeDefaultFilter = { ...modeDefaultFilter, serviceIds: values };
@@ -100,6 +102,7 @@ const makeKnex = (rows: {
       return builder;
     });
     builder.select = vi.fn(async () => {
+      if (table === 'contract_template_lines') return rows.contract_template_lines ?? [];
       if (table !== 'service_catalog_mode_defaults') {
         return [];
       }
@@ -718,6 +721,76 @@ describe('getDraftContractForResume action', () => {
     const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
     await expect(getDraftContractForResume('contract-1')).resolves.toMatchObject({
       permissionError: 'Permission denied: Cannot resume billing contracts',
+    });
+  });
+});
+
+describe('getDraftContractForResume: template hourly terms', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasPermission).mockReturnValue(true);
+    createTenantKnex.mockResolvedValue({ knex: makeKnex({
+      contracts: {
+        contract_id: 'contract-1', contract_name: 'Template draft', status: 'draft',
+        billing_frequency: 'monthly', currency_code: 'USD',
+      },
+      client_contracts: {
+        client_id: 'client-1', start_date: '2026-01-01', template_contract_id: 'template-1',
+      },
+      contract_template_lines: [{ template_line_id: 'template-hourly' }],
+    }) });
+  });
+
+  const arrange = (line: Record<string, unknown>, services: Array<Record<string, unknown>>) => {
+    fetchDetailedContractLines.mockResolvedValue([{
+      contract_line_id: 'hourly-1', contract_line_name: 'Support',
+      contract_line_type: 'Hourly', billing_frequency: 'monthly', ...line,
+    }]);
+    getContractLineServicesWithConfigurations.mockResolvedValue(services.map((terms, index) => ({
+      service: { service_id: `svc-${index}`, service_name: `Service ${index}`, item_kind: 'service' },
+      configuration: {}, typeConfig: { hourly_rate: 12500, ...terms }, bucketConfig: null,
+    })));
+  };
+
+  it.each([
+    { minimum_billable_time: 30, round_up_to_nearest: 10 },
+    { minimum_billable_time: 0, round_up_to_nearest: 0 },
+  ])('preserves line overrides $minimum_billable_time/$round_up_to_nearest despite differing services', async (terms) => {
+    arrange(terms, [
+      { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      { minimum_billable_time: 60, round_up_to_nearest: 20 },
+    ]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = await getDraftContractForResume('contract-1');
+    expect(result).toMatchObject({ template_lines: [{ template_line_id: 'template-hourly', ...terms }] });
+  });
+
+  it('preserves equal inherited terms when the line has no values', async () => {
+    const terms = { minimum_billable_time: 30, round_up_to_nearest: 10 };
+    arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [terms, terms]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({ template_lines: [terms] });
+  });
+
+  it.each(['minimum_billable_time', 'round_up_to_nearest'])(
+    'rejects differing inherited %s instead of keeping the last member', async (field) => {
+      arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [
+        { minimum_billable_time: 15, round_up_to_nearest: 15 },
+        { minimum_billable_time: 15, round_up_to_nearest: 15, [field]: 30 },
+      ]);
+      const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+      expect(await getDraftContractForResume('contract-1')).toMatchObject({
+        messageKey: 'msp/contracts:errors.wizard.resumeUnsupportedShape',
+        actionError: expect.stringContaining('Support'),
+      });
+    },
+  );
+
+  it('keeps line terms even without service configurations', async () => {
+    arrange({ minimum_billable_time: 30, round_up_to_nearest: 0 }, []);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({
+      template_lines: [{ minimum_billable_time: 30, round_up_to_nearest: 0 }],
     });
   });
 });

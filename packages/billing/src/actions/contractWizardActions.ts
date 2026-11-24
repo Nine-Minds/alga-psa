@@ -31,7 +31,7 @@ import {
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { cloneTemplateDefaultDiscounts } from '../lib/billing/utils/templateClone';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
-import { resolveHourlyMinutes, resolveHourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
+import { resolveHourlyMinutes, resolveHourlyMinutesOrNull, resolveLineHourlyMinutes } from '../lib/billing/compute/hourlyTerms';
 import {
   toStoredDiscountValue,
   validateDiscountInput,
@@ -3107,7 +3107,8 @@ export const getDraftContractForResume = withAuth(async (
       const centsOrNull = (value: unknown): number | null =>
         value != null && Number.isFinite(Number(value)) ? Math.round(Number(value)) : null;
 
-      templateLineEdits = detailedLines.map((line, index) => {
+      templateLineEdits = [];
+      for (const [index, line] of detailedLines.entries()) {
         const members = servicesByLineId.get(line.contract_line_id) ?? [];
         const templateLineId = templateLineRows[index].template_line_id;
         const edit: ClientTemplateLineEditInput = {
@@ -3128,12 +3129,30 @@ export const getDraftContractForResume = withAuth(async (
         if (line.contract_line_type === 'Fixed') {
           edit.fixed_base_rate = line.rate != null ? Math.round(Number(line.rate)) : null;
         }
+        if (line.contract_line_type === 'Hourly') {
+          // The replacement line must bill under the saved line's terms, including
+          // explicit zero. A single line override cannot represent differing
+          // inherited service terms; refuse resume rather than silently reprice.
+          const hourlyConfigs = members.map(({ typeConfig }) => isHourlyConfig(typeConfig) ? typeConfig : null);
+          edit.minimum_billable_time = resolveLineHourlyMinutes(
+            line.minimum_billable_time, hourlyConfigs.map((config) => config?.minimum_billable_time),
+          );
+          edit.round_up_to_nearest = resolveLineHourlyMinutes(
+            line.round_up_to_nearest, hourlyConfigs.map((config) => config?.round_up_to_nearest),
+          );
+          if (edit.minimum_billable_time === null || edit.round_up_to_nearest === null) {
+            const summary = `${line.contract_line_name}: hourly minimum or rounding varies by service`;
+            return actionError(
+              `This draft can't be resumed in the wizard without changing its pricing: ${summary}`,
+              'msp/contracts:errors.wizard.resumeUnsupportedShape',
+              { lines: summary },
+            );
+          }
+        }
         edit.services = members.map(({ service, configuration, typeConfig }) => {
           let rate: number | null = null;
           if (line.contract_line_type === 'Hourly' && isHourlyConfig(typeConfig)) {
             rate = typeConfig.hourly_rate != null ? Math.round(Number(typeConfig.hourly_rate)) : null;
-            edit.minimum_billable_time = typeConfig.minimum_billable_time ?? null;
-            edit.round_up_to_nearest = typeConfig.round_up_to_nearest ?? null;
           } else if (line.contract_line_type === 'Usage' && isUsageConfig(typeConfig)) {
             rate = typeConfig.base_rate != null ? Math.round(Number(typeConfig.base_rate)) : null;
           } else if (line.contract_line_type === 'Fixed') {
@@ -3166,8 +3185,8 @@ export const getDraftContractForResume = withAuth(async (
               : {}),
           };
         });
-        return edit;
-      });
+        templateLineEdits.push(edit);
+      }
     }
   }
 
