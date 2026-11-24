@@ -29,6 +29,7 @@ type RmmIntegrationOption = {
 
 // LEVERAGE: pattern rmm-provider-registration — icon style, dynamic import and component map are hand-maintained per provider
 const PROVIDER_ICON_STYLES: Record<RmmProviderMetadata['icon'], { className: string; label: string }> = {
+  xcitium: { className: 'bg-cyan-900 text-base font-bold text-white', label: 'X' },
   tacticalrmm: { className: 'bg-amber-500 text-[9px] font-bold tracking-wider text-white', label: 'TRMM' },
   datto: { className: 'bg-sky-600 text-[9px] font-bold tracking-wider text-white', label: 'DRMM' },
   ninjaone: { className: 'bg-slate-900 text-base font-bold text-white', label: 'N' },
@@ -112,6 +113,11 @@ function ProviderLoading({ title }: { title: string }) {
 }
 
 // Dynamic imports for EE providers.
+const XcitiumIntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/XcitiumIntegrationSettings'),
+  { loading: () => <ProviderLoading title="Xcitium" />, ssr: false }
+);
+
 const NinjaOneIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/NinjaOneIntegrationSettings'),
   {
@@ -161,6 +167,7 @@ const HuntressIntegrationSettings = dynamic(
 );
 
 const providerSettingsComponents: Partial<Record<RmmProvider, React.ComponentType>> = {
+  xcitium: XcitiumIntegrationSettings,
   tacticalrmm: TacticalRmmIntegrationSettings,
   datto: DattoRmmIntegrationSettings,
   ninjaone: NinjaOneIntegrationSettings,

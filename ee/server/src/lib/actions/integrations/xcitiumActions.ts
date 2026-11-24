@@ -1,0 +1,127 @@
+'use server';
+
+import { z } from 'zod';
+import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
+import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
+import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
+import { XCITIUM_TOKEN_SECRET, XcitiumError, xcitiumErrorMessage, xcitiumPreviewEnabled, validateXcitiumToken } from '../../integrations/xcitium/contracts';
+import { normalizeXcitiumUrl } from '../../integrations/xcitium/xcitiumApiClient';
+import { buildXcitiumClient, discoverXcitiumCompanies, syncXcitiumCompany } from '../../integrations/xcitium/service';
+
+function action<A extends unknown[], R>(permission: 'read' | 'update', handler: (user: IUserWithRoles, tenant: string, ...args: A) => Promise<R>) {
+  return withAuth(async (user, { tenant }, ...args: A): Promise<{ success: true; data: R } | { success: false; error: string }> => {
+    await assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS);
+    if (!await hasPermission(user, 'system_settings', permission)) return { success: false, error: 'Forbidden' };
+    try { return { success: true, data: await handler(user, tenant, ...args) }; }
+    catch (error) { return { success: false, error: xcitiumErrorMessage(error) }; }
+  });
+}
+
+export const getXcitiumSettings = action('read', async (_user, tenant) => {
+  const { knex } = await createTenantKnex();
+  const db = tenantDb(knex, tenant);
+  const row = await db.table('rmm_integrations').where({ provider: 'xcitium' }).first('integration_id', 'instance_url');
+  const secrets = await getSecretProviderInstance();
+  const hasToken = Boolean(await secrets.getTenantSecret(tenant, XCITIUM_TOKEN_SECRET));
+  const mappings: Array<{
+    mapping_id: string; external_organization_name: string; external_organization_id: string;
+    client_id: string | null; contact_assignment_mode: string; last_synced_at: string | null;
+  }> = row ? await db.table('rmm_organization_mappings').where({ integration_id: row.integration_id })
+    .select('mapping_id', 'external_organization_name', 'external_organization_id', 'client_id', 'contact_assignment_mode', 'last_synced_at')
+    .orderBy('external_organization_name') : [];
+  return { instanceUrl: row?.instance_url ?? '', hasToken, previewEnabled: xcitiumPreviewEnabled(), mappings };
+});
+
+export const saveXcitiumConfiguration = action('update', async (_user, tenant, input: { instanceUrl: string; token?: string }) => {
+  const parsed = z.object({ instanceUrl: z.string().min(1).max(255), token: z.string().trim().max(4096).optional() }).safeParse(input);
+  if (!parsed.success) throw new XcitiumError('Invalid Xcitium configuration.');
+  const instanceUrl = normalizeXcitiumUrl(parsed.data.instanceUrl);
+  const { knex } = await createTenantKnex();
+  const secrets = await getSecretProviderInstance();
+  let previousToken: string | null | undefined;
+  let secretChanged = false;
+  try {
+    await knex.transaction(async trx => {
+      // Serialize credential changes even when no integration row exists yet.
+      await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:xcitium:configuration`]);
+      previousToken = await secrets.getTenantSecret(tenant, XCITIUM_TOKEN_SECRET);
+      const token = validateXcitiumToken(parsed.data.token || previousToken);
+      const db = tenantDb(trx, tenant);
+      const existing = await db.table('rmm_integrations').where({ provider: 'xcitium' }).first();
+      if (existing && existing.instance_url !== instanceUrl) {
+        const mapping = await db.table('rmm_organization_mappings').where({ integration_id: existing.integration_id }).first('mapping_id');
+        if (mapping) throw new XcitiumError('The host cannot change after companies have been discovered. Use a separate integration environment.');
+        if (!parsed.data.token) throw new XcitiumError('Enter a new token when changing the Xcitium host.');
+      }
+      if (parsed.data.token) {
+        await secrets.setTenantSecret(tenant, XCITIUM_TOKEN_SECRET, token);
+        secretChanged = true;
+      }
+      // Saving credentials never connects or schedules anything.
+      await db.table('rmm_integrations').insert({
+        tenant, provider: 'xcitium', instance_url: instanceUrl, is_active: false,
+        settings: JSON.stringify({ deviceSync: { enabled: false }, alertPolling: { enabled: false } }),
+      }).onConflict(['tenant', 'provider']).merge({ instance_url: instanceUrl, is_active: false, updated_at: trx.fn.now() });
+    });
+  } catch (error) {
+    if (secretChanged) await secrets.setTenantSecret(tenant, XCITIUM_TOKEN_SECRET, previousToken ?? null);
+    throw error;
+  }
+  return { saved: true };
+});
+
+export const testXcitiumConnection = action('update', async (_user, tenant) => {
+  const { client } = await buildXcitiumClient(tenant);
+  const companies = await client.listCompanies();
+  return { companies: companies.length };
+});
+
+export const syncXcitiumCompanies = action('update', async (_user, tenant) => ({ companies: await discoverXcitiumCompanies(tenant) }));
+
+export const updateXcitiumMapping = action('update', async (user, tenant, input: {
+  mappingId: string; clientId: string | null; assignByOwner: boolean;
+}) => {
+  const parsed = z.object({ mappingId: z.string().uuid(), clientId: z.string().uuid().nullable(), assignByOwner: z.boolean() }).safeParse(input);
+  if (!parsed.success) throw new XcitiumError('Invalid company mapping.');
+  const { mappingId, clientId, assignByOwner } = parsed.data;
+  const { knex } = await createTenantKnex();
+  await knex.transaction(async trx => {
+    const db = tenantDb(trx, tenant);
+    const integration = await db.table('rmm_integrations').where({ provider: 'xcitium' }).first('integration_id');
+    if (!integration) throw new XcitiumError('Xcitium is not configured.');
+    const mapping = await db.table('rmm_organization_mappings')
+      .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();
+    if (!mapping) throw new XcitiumError('Company mapping not found.');
+    if (clientId && !await db.table('clients').where({ client_id: clientId }).first('client_id')) throw new XcitiumError('Client not found.');
+    const clientChanged = clientId !== mapping.client_id;
+    if (clientChanged && !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot move assets.');
+    await db.table('rmm_organization_mappings').where({ mapping_id: mappingId }).update({
+      client_id: clientId, contact_assignment_mode: assignByOwner ? 'auto' : 'off',
+      ...(clientChanged ? { default_contact_id: null, billing_profile_id: null } : {}), updated_at: trx.fn.now(),
+    });
+    if (clientChanged && clientId) await moveRmmOrganizationAssets(trx, tenant, {
+      integrationId: integration.integration_id, provider: 'xcitium',
+      externalOrganizationId: mapping.external_organization_id, newClientId: clientId, actorUserId: user.user_id,
+    });
+  });
+  return { saved: true };
+});
+
+export const syncXcitiumDevices = action('update', async (user, tenant, mappingId: string) => {
+  if (!z.string().uuid().safeParse(mappingId).success) throw new XcitiumError('Invalid company mapping.');
+  if (!await hasPermission(user, 'asset', 'create') || !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot sync assets.');
+  return syncXcitiumCompany(tenant, mappingId, user.user_id);
+});
+
+export const disconnectXcitium = action('update', async (_user, tenant) => {
+  const { knex } = await createTenantKnex();
+  await tenantDb(knex, tenant).table('rmm_integrations').where({ provider: 'xcitium' })
+    .update({ is_active: false, connected_at: null, updated_at: knex.fn.now() });
+  const secrets = await getSecretProviderInstance();
+  await secrets.setTenantSecret(tenant, XCITIUM_TOKEN_SECRET, null);
+  return { disconnected: true };
+});

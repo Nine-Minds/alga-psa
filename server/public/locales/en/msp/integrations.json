@@ -3555,6 +3555,30 @@
         "forbidden": "You do not have permission to change this.",
         "clientNotFound": "That client no longer exists. Refresh and try again.",
         "contactNotForClient": "That contact does not belong to the client this site is mapped to."
+      },
+      "xcitium": {
+        "loadError": "Unable to load Xcitium settings.",
+        "operationError": "The operation failed. Please try again.",
+        "mappingSaved": "Company mapping saved.",
+        "title": "Xcitium preview",
+        "preview": "Save your connection details to prepare the integration. API access requires preview access to be enabled by your administrator. Scheduled sync is unavailable.",
+        "pending": "RMM, EDR, and ITDR alert tickets, automatic closure, and remote control are pending API verification.",
+        "host": "Endpoint Manager host",
+        "token": "API token",
+        "keepToken": "A token is saved. Leave blank to keep it.",
+        "saved": "Configuration saved. No connection was made.",
+        "save": "Save configuration",
+        "tested": "Company API readable: {{count}} companies.",
+        "test": "Test connection",
+        "disconnected": "Saved token removed. Imported assets are retained.",
+        "disconnect": "Remove saved token",
+        "companies": "Company mapping",
+        "discovered": "{{count}} companies discovered. Map a client before importing devices.",
+        "discover": "Discover companies",
+        "ownerHelp": "Owner matching uses the enrollment owner’s email, not the signed-in user. Enable it only when enrollment owners represent device users. Manual assignments are preserved.",
+        "ownerMatching": "Assign devices using the Xcitium owner",
+        "synced": "{{count}} devices imported; {{assigned}} contacts assigned.",
+        "sync": "Import this company’s devices"
       }
     },
     "sso": {

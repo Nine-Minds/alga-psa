@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+const h = vi.hoisted(() => ({
+  get: vi.fn(), save: vi.fn(), test: vi.fn(), discover: vi.fn(), sync: vi.fn(), update: vi.fn(), disconnect: vi.fn(),
+}));
+vi.mock('../../../../lib/actions/integrations/xcitiumActions', () => ({
+  getXcitiumSettings: h.get, saveXcitiumConfiguration: h.save, testXcitiumConnection: h.test,
+  syncXcitiumCompanies: h.discover, syncXcitiumDevices: h.sync, updateXcitiumMapping: h.update, disconnectXcitium: h.disconnect,
+}));
+vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <div>{children}</div>,
+  CardContent: ({ children }: any) => <div>{children}</div>, CardHeader: ({ children }: any) => <div>{children}</div>,
+  CardTitle: ({ children }: any) => <h2>{children}</h2> }));
+vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ variant: _variant, children, ...props }: any) => <button {...props}>{children}</button> }));
+vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
+vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
+vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
+vi.mock('@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
+import XcitiumIntegrationSettings from '../../../../components/settings/integrations/XcitiumIntegrationSettings';
+const data = { instanceUrl: 'https://example-msp.itsm-us1.comodo.com', hasToken: true, previewEnabled: false, mappings: [] };
+beforeEach(() => { vi.clearAllMocks(); h.get.mockResolvedValue({ success: true, data }); h.save.mockResolvedValue({ success: true, data: { saved: true } }); });
+describe('Xcitium preview settings', () => {
+  it('loads local settings without automatically testing, discovering, or syncing', async () => {
+    render(<XcitiumIntegrationSettings />);
+    await screen.findByText('A token is saved. Leave blank to keep it.');
+    expect(h.test).not.toHaveBeenCalled(); expect(h.discover).not.toHaveBeenCalled(); expect(h.sync).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Discover companies' })).toBeDisabled();
+  });
+  it('saves only the edited configuration and clears the token from the form', async () => {
+    render(<XcitiumIntegrationSettings />);
+    await screen.findByText('A token is saved. Leave blank to keep it.');
+    fireEvent.change(screen.getByLabelText('API token'), { target: { value: 'synthetic-token' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith({ instanceUrl: data.instanceUrl, token: 'synthetic-token' }));
+    await waitFor(() => expect(screen.getByLabelText('API token')).toHaveValue(''));
+    expect(h.test).not.toHaveBeenCalled(); expect(h.sync).not.toHaveBeenCalled();
+  });
+  it('requires saving edited credentials before explicitly testing a preview-enabled connection', async () => {
+    h.get.mockResolvedValue({ success: true, data: { ...data, previewEnabled: true } });
+    render(<XcitiumIntegrationSettings />);
+    await screen.findByText('A token is saved. Leave blank to keep it.');
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('API token'), { target: { value: 'unsaved-token' } });
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+  });
+});
