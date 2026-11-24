@@ -2723,7 +2723,8 @@
         "quarterly": "Quarterly",
         "semi-annually": "Semi-annually"
       },
-      "hourlyTermsOverriddenByLine": "The line's minimum and rounding replace these.",
+      "hourlyMinimumOverriddenByLine": "The line's minimum replaces this service's minimum.",
+      "hourlyRoundingOverriddenByLine": "The line's rounding replaces this service's rounding.",
       "licenseSuffix": " · license",
       "lineCount": "{{count}} lines",
       "lineHourlyTermsHint": "These bill the whole line. Leave blank to use each service's own terms; 0 means no minimum or no rounding.",
@@ -2885,6 +2886,7 @@
       "recordInvalid": "One of the selected contract wizard records is no longer valid. Please refresh and try again.",
       "duplicate": "A matching contract wizard record already exists.",
       "resumeUnsupportedShape": "This draft can't be resumed in the wizard without changing its pricing: {{lines}}",
+      "resumeHourlyTermsVaryByService": "This draft can't be resumed in the wizard without changing its pricing: hourly minimum or rounding varies by service on line \"{{lineName}}\".",
       "fixedLineNoService": "Fixed line \"{{lineName}}\" has a recurring amount but no service to bill it on. Add a service before finishing.",
       "templateAmountsMissing": "Cannot create contract in {{currency}}. The following amounts have no {{currency}} value: {{amounts}}. Enter an amount for each, or add {{currency}} rates to the template.",
       "currencyPricingMissing": "Cannot create contract in {{currency}}. No {{currency}} price is set for: {{services}}.",

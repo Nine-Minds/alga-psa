@@ -77,8 +77,8 @@ const initialLine: ScenarioLine = {
   services: [usageService],
 };
 
-function Harness() {
-  const pristine = useMemo(() => [structuredClone(initialLine)], []);
+function Harness({ line = initialLine }: { line?: ScenarioLine }) {
+  const pristine = useMemo(() => [structuredClone(line)], [line]);
   const [lines, setLines] = useState(() => structuredClone(pristine));
   const [schedules, setSchedules] = useState<ScenarioPricingSchedule[]>([]);
   const modified = new Set(
@@ -153,6 +153,39 @@ function Harness() {
 }
 
 describe("contract simulator ScenarioPanel", () => {
+  it.each([
+    { minimum: null, rounding: null },
+    { minimum: 0, rounding: null },
+    { minimum: null, rounding: 0 },
+    { minimum: 0, rounding: 0 },
+    { minimum: 30, rounding: 10 },
+  ])("identifies only overridden hourly terms ($minimum/$rounding)", ({ minimum, rounding }) => {
+    render(<Harness line={{
+      ...initialLine,
+      contract_line_type: "Hourly",
+      minimum_billable_time: minimum,
+      round_up_to_nearest: rounding,
+      services: [{
+        ...usageService,
+        configuration: {
+          configuration_type: "Hourly",
+          hourly_rate: 12000,
+          minimum_billable_time: 15,
+          round_up_to_nearest: 10,
+          user_type_rates: [],
+        },
+      }],
+    }} />);
+    fireEvent.click(screen.getByText("Edit rules"));
+
+    const minimumHint = screen.queryByText("The line's minimum replaces this service's minimum.");
+    const roundingHint = screen.queryByText("The line's rounding replaces this service's rounding.");
+    if (minimum !== null) expect(minimumHint).toBeVisible();
+    else expect(minimumHint).not.toBeInTheDocument();
+    if (rounding !== null) expect(roundingHint).toBeVisible();
+    else expect(roundingHint).not.toBeInTheDocument();
+  });
+
   it("T016 edits and resets the complete in-memory scenario surface", () => {
     render(<Harness />);
 

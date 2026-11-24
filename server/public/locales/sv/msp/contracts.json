@@ -2723,7 +2723,8 @@
         "quarterly": "Kvartalsvis",
         "semi-annually": "Halvårsvis"
       },
-      "hourlyTermsOverriddenByLine": "Avtalsradens minimum och avrundning ersätter dessa värden.",
+      "hourlyMinimumOverriddenByLine": "Avtalsradens minimum ersätter minimum för denna tjänst.",
+      "hourlyRoundingOverriddenByLine": "Avtalsradens avrundning ersätter avrundningen för denna tjänst.",
       "licenseSuffix": " · licens",
       "lineCount": "Rader: {{count}}",
       "lineHourlyTermsHint": "De gäller hela avtalsraden. Lämna tomt för att använda varje tjänsts egna värden; 0 betyder inget minimum eller ingen avrundning.",
@@ -2885,6 +2886,7 @@
       "recordInvalid": "En av de valda posterna i avtalsguiden är inte längre giltig. Ladda om sidan och försök igen.",
       "duplicate": "En matchande post finns redan i avtalsguiden.",
       "resumeUnsupportedShape": "Det här utkastet kan inte återupptas i guiden utan att dess priser ändras: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Det här utkastet kan inte återupptas i guiden utan att dess priser ändras: minsta debiterbara tid eller avrundning varierar mellan tjänsterna på raden ”{{lineName}}”.",
       "fixedLineNoService": "Den fasta raden \"{{lineName}}\" har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför.",
       "templateAmountsMissing": "Avtalet kan inte skapas i {{currency}}. Följande belopp saknar värde i {{currency}}: {{amounts}}. Ange ett belopp för varje eller lägg till {{currency}}-priser i mallen.",
       "currencyPricingMissing": "Avtalet kan inte skapas i {{currency}}. Inget pris i {{currency}} är angivet för: {{services}}.",

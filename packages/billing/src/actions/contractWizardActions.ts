@@ -3141,11 +3141,11 @@ export const getDraftContractForResume = withAuth(async (
             line.round_up_to_nearest, hourlyConfigs.map((config) => config?.round_up_to_nearest),
           );
           if (edit.minimum_billable_time === null || edit.round_up_to_nearest === null) {
-            const summary = `${line.contract_line_name}: hourly minimum or rounding varies by service`;
+            const lineName = line.contract_line_name ?? '';
             return actionError(
-              `This draft can't be resumed in the wizard without changing its pricing: ${summary}`,
-              'msp/contracts:errors.wizard.resumeUnsupportedShape',
-              { lines: summary },
+              `This draft can't be resumed in the wizard without changing its pricing: hourly minimum or rounding varies by service on line "${lineName}".`,
+              'msp/contracts:errors.wizard.resumeHourlyTermsVaryByService',
+              { lineName },
             );
           }
         }

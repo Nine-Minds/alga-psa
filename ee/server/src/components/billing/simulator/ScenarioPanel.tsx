@@ -1217,16 +1217,27 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           </div>
                         )}
                         {config.configuration_type === "Hourly" &&
-                          (hourlyMinutesOrNull(line.minimum_billable_time) !==
-                            null ||
-                            hourlyMinutesOrNull(line.round_up_to_nearest) !==
-                              null) && (
+                          hourlyMinutesOrNull(line.minimum_billable_time) !==
+                            null && (
                             <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
                               {t(
-                                "contractSimulator.scenario.hourlyTermsOverriddenByLine",
+                                "contractSimulator.scenario.hourlyMinimumOverriddenByLine",
                                 {
                                   defaultValue:
-                                    "The line's minimum and rounding replace these.",
+                                    "The line's minimum replaces this service's minimum.",
+                                },
+                              )}
+                            </p>
+                          )}
+                        {config.configuration_type === "Hourly" &&
+                          hourlyMinutesOrNull(line.round_up_to_nearest) !==
+                            null && (
+                            <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                              {t(
+                                "contractSimulator.scenario.hourlyRoundingOverriddenByLine",
+                                {
+                                  defaultValue:
+                                    "The line's rounding replaces this service's rounding.",
                                 },
                               )}
                             </p>

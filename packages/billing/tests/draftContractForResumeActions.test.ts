@@ -1,6 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasPermission } from '@alga-psa/auth/rbac';
 
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const { createInstance } = await import('i18next');
+    const { default: contracts } = await import('../../../server/public/locales/fr/msp/contracts.json');
+    const i18n = createInstance();
+    await i18n.init({
+      lng: 'fr',
+      defaultNS: namespace,
+      resources: { fr: { 'msp/contracts': contracts } },
+      interpolation: { escapeValue: false },
+    });
+    return { t: i18n.t.bind(i18n) };
+  },
+}));
+
 const createTenantKnex = vi.fn();
 
 vi.mock('@alga-psa/db', () => ({
@@ -779,10 +794,19 @@ describe('getDraftContractForResume: template hourly terms', () => {
         { minimum_billable_time: 15, round_up_to_nearest: 15, [field]: 30 },
       ]);
       const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
-      expect(await getDraftContractForResume('contract-1')).toMatchObject({
-        messageKey: 'msp/contracts:errors.wizard.resumeUnsupportedShape',
+      const result = await getDraftContractForResume('contract-1');
+      expect(result).toMatchObject({
+        messageKey: 'msp/contracts:errors.wizard.resumeHourlyTermsVaryByService',
+        messageParams: { lineName: 'Support' },
         actionError: expect.stringContaining('Support'),
       });
+      // Exercise the withAuth localization boundary with the checked-in French
+      // catalog: only the customer's line name may remain untranslated.
+      const { localizeActionError } = await import('../../auth/src/lib/localizeActionError');
+      const localized = await localizeActionError(result);
+      expect(localized.actionError).toBe(
+        "Ce brouillon ne peut pas être repris dans l'assistant sans modifier sa tarification : le minimum de temps facturable ou l'arrondi varie selon le service sur la ligne « Support ».",
+      );
     },
   );
 
