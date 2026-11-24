@@ -503,6 +503,12 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     startDate?: string;
     endDate?: string | null;
     isActive?: boolean;
+    /**
+     * `discounts.scope`. The dialog offers it independently of the attachment,
+     * so it is overridable here; null is a legacy row written before the
+     * column existed. Defaults to the attachment's own scope.
+     */
+    scope?: 'invoice' | 'contract' | 'line' | 'service' | 'item' | null;
   }): Promise<string> {
     const discountId = uuidv4();
     await context.db('discounts').insert({
@@ -514,7 +520,9 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
       start_date: `${params.startDate ?? '2023-01-01'}T00:00:00.000Z`,
       end_date: params.endDate ? `${params.endDate}T00:00:00.000Z` : null,
       is_active: params.isActive ?? true,
-      scope: params.contractLineId ? 'line' : 'contract',
+      scope: params.scope === undefined
+        ? (params.contractLineId ? 'line' : 'contract')
+        : params.scope,
     });
     if (params.contractLineId) {
       await context.db('contract_line_discounts').insert({
@@ -772,6 +780,86 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     await addContractDiscount({ clientContractId, discountType: 'fixed', value: 150 });
 
     expect(await monthlyValueOf(clientContractId)).toBe(22500);
+  });
+
+  /** A contract with two fixed lines: 900.00 + 200.00 a month. */
+  async function twoFixedLineContract(): Promise<{
+    clientContractId: string;
+    contractId: string;
+    firstLineId: string;
+    secondLineId: string;
+  }> {
+    const firstLineId = await createBundleFixedLine(90000);
+    const secondLineId = await createBundleFixedLine(20000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, firstLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await assignContractLineToClient(context, secondLineId, {
+      contractId,
+      clientContractId,
+      startDate: '2023-01-01',
+    });
+    return { clientContractId, contractId, firstLineId, secondLineId };
+  }
+
+  it('ignores a service-scoped discount, which reduces no recurring fixed charge', async () => {
+    const { clientContractId, firstLineId } = await twoFixedLineContract();
+    // A recurring fixed charge is persisted serviceless (one parent per
+    // assignment + line), so the invoice's service-scoped discount lowers
+    // nothing on these lines. Netting it anyway reported 990.00 where the
+    // invoice bills 1100.00.
+    await addContractDiscount({
+      clientContractId, contractLineId: firstLineId, discountType: 'percentage', value: 0.1,
+      scope: 'service',
+    });
+    await addContractDiscount({
+      clientContractId, discountType: 'percentage', value: 0.1, scope: 'service',
+    });
+    // An item-scoped row targets one invoice item: never a recurring base.
+    await addContractDiscount({
+      clientContractId, discountType: 'fixed', value: 100, scope: 'item',
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(110000);
+  });
+
+  it('applies a contract-scoped percentage attached to one line across the contract', async () => {
+    const { clientContractId, firstLineId } = await twoFixedLineContract();
+    // Scope decides the base, the attachment only eligibility: the line link
+    // of a contract-scoped definition is a trigger, never an implicit
+    // narrowing (`resolveDiscountScope`), so the invoice takes 10% off every
+    // charge of the assignment.
+    await addContractDiscount({
+      clientContractId, contractLineId: firstLineId, discountType: 'percentage', value: 0.1,
+      scope: 'contract',
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(99000);
+  });
+
+  it('ignores a line-scoped discount with no line to scope to', async () => {
+    const { clientContractId } = await twoFixedLineContract();
+    // Assignment-attached and line-scoped: the evaluator needs a line id and
+    // finds nothing in scope, so the invoice reduces nothing.
+    await addContractDiscount({
+      clientContractId, discountType: 'percentage', value: 0.5, scope: 'line',
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(110000);
+  });
+
+  it('keeps a legacy scope-less discount on its invoice-wide base', async () => {
+    const { clientContractId, firstLineId } = await twoFixedLineContract();
+    // Rows written before `discounts.scope` existed stay invoice-wide, and the
+    // contract's fixed charges are part of that base.
+    await addContractDiscount({
+      clientContractId, contractLineId: firstLineId, discountType: 'percentage', value: 0.1,
+      scope: null,
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(99000);
   });
 
   it('ignores discounts outside their active window', async () => {

@@ -8,9 +8,10 @@
  * visible exactly there: a 500.00 line with an active 900.00 schedule reported
  * 500.00 while the invoice billed 900.00.
  *
- * Schedule selection and the discount arithmetic are pure TypeScript, so they
- * are exercised here with a stubbed knex. The SQL-side discount window
- * (`is_active` / `start_date` / `end_date`) is covered by the DB-backed cases in
+ * Schedule selection, discount scope and the discount arithmetic are pure
+ * TypeScript, so they are exercised here with a stubbed knex. The SQL-side
+ * discount window (`is_active` / `start_date` / `end_date`) is covered by the
+ * DB-backed cases in
  * `server/src/test/infrastructure/billing/invoices/contractRecurringValueReporting.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -222,6 +223,7 @@ describe('contract reports value a contract at the engine rate', () => {
       lineDiscounts: [{
         client_contract_id: CLIENT_CONTRACT_ID,
         contract_line_id: 'line-1',
+        scope: 'line',
         discount_type: 'percentage',
         value: 0.1,
       }],
@@ -236,6 +238,7 @@ describe('contract reports value a contract at the engine rate', () => {
       lineDiscounts: [{
         client_contract_id: CLIENT_CONTRACT_ID,
         contract_line_id: 'line-1',
+        scope: 'line',
         discount_type: 'fixed',
         value: 60,
       }],
@@ -246,12 +249,66 @@ describe('contract reports value a contract at the engine rate', () => {
     expect(await reportedMonthlyRecurring({
       lines: [bundleLine()],
       assignmentDiscounts: [
-        { client_contract_id: CLIENT_CONTRACT_ID, discount_type: 'percentage', value: 0.25 },
+        { client_contract_id: CLIENT_CONTRACT_ID, scope: 'contract', discount_type: 'percentage', value: 0.25 },
         // A fixed assignment discount is treated as a monthly amount.
-        { client_contract_id: CLIENT_CONTRACT_ID, discount_type: 'fixed', value: 150 },
+        { client_contract_id: CLIENT_CONTRACT_ID, scope: 'contract', discount_type: 'fixed', value: 150 },
       ],
     // 50000 − 12500 − 15000
     })).toBe(22500);
+  });
+
+  it('ignores a service-scoped discount, which reduces no recurring fixed charge', async () => {
+    // A recurring fixed charge is persisted serviceless, so the invoice's
+    // service-scoped discount lowers nothing on the fixed lines: reporting
+    // 990.00 against an invoice of 1100.00 was worse than not netting at all.
+    expect(await reportedMonthlyRecurring({
+      lines: [
+        bundleLine({ custom_rate: 90000 }),
+        bundleLine({ contract_line_id: 'line-2', custom_rate: 20000 }),
+      ],
+      lineDiscounts: [{
+        client_contract_id: CLIENT_CONTRACT_ID,
+        contract_line_id: 'line-1',
+        scope: 'service',
+        discount_type: 'percentage',
+        value: 0.1,
+      }],
+      assignmentDiscounts: [
+        { client_contract_id: CLIENT_CONTRACT_ID, scope: 'service', discount_type: 'percentage', value: 0.1 },
+        // An item-scoped row targets one invoice item: never a recurring base.
+        { client_contract_id: CLIENT_CONTRACT_ID, scope: 'item', discount_type: 'fixed', value: 100 },
+      ],
+    })).toBe(110000);
+  });
+
+  it('applies a contract-scoped percentage attached to one line across the contract', async () => {
+    // Scope decides the base; a line link on a contract-scoped definition is
+    // an eligibility trigger, never an implicit narrowing.
+    expect(await reportedMonthlyRecurring({
+      lines: [
+        bundleLine({ custom_rate: 90000 }),
+        bundleLine({ contract_line_id: 'line-2', custom_rate: 20000 }),
+      ],
+      lineDiscounts: [{
+        client_contract_id: CLIENT_CONTRACT_ID,
+        contract_line_id: 'line-1',
+        scope: 'contract',
+        discount_type: 'percentage',
+        value: 0.1,
+      }],
+    // 10% of the whole 110000 gross, as the invoice takes it.
+    })).toBe(99000);
+  });
+
+  it('ignores a line-scoped discount with no line to scope to', async () => {
+    expect(await reportedMonthlyRecurring({
+      lines: [bundleLine()],
+      assignmentDiscounts: [
+        // Line-scoped but assignment-attached: the evaluator finds no line in
+        // scope, so the invoice reduces nothing.
+        { client_contract_id: CLIENT_CONTRACT_ID, scope: 'line', discount_type: 'percentage', value: 0.5 },
+      ],
+    })).toBe(50000);
   });
 
   it('floors a discount larger than the line at zero', async () => {
@@ -260,10 +317,29 @@ describe('contract reports value a contract at the engine rate', () => {
       lineDiscounts: [{
         client_contract_id: CLIENT_CONTRACT_ID,
         contract_line_id: 'line-1',
+        scope: 'line',
         discount_type: 'fixed',
         value: 900,
       }],
     })).toBe(0);
+  });
+
+  it('keeps a legacy scope-less discount on its invoice-wide base', async () => {
+    // Rows written before `discounts.scope` existed stay invoice-wide, and the
+    // contract's fixed charges are part of that base.
+    expect(await reportedMonthlyRecurring({
+      lines: [
+        bundleLine({ custom_rate: 90000 }),
+        bundleLine({ contract_line_id: 'line-2', custom_rate: 20000 }),
+      ],
+      lineDiscounts: [{
+        client_contract_id: CLIENT_CONTRACT_ID,
+        contract_line_id: 'line-1',
+        scope: null,
+        discount_type: 'percentage',
+        value: 0.1,
+      }],
+    })).toBe(99000);
   });
 
   it('leaves an undiscounted, unscheduled contract on its line rate', async () => {
