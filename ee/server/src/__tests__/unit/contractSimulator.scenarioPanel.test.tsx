@@ -77,10 +77,21 @@ const initialLine: ScenarioLine = {
   services: [usageService],
 };
 
-function Harness() {
+function Harness({
+  initialSchedules = [],
+  onSchedules,
+}: {
+  initialSchedules?: ScenarioPricingSchedule[];
+  onSchedules?: (schedules: ScenarioPricingSchedule[]) => void;
+} = {}) {
   const pristine = useMemo(() => [structuredClone(initialLine)], []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
-  const [schedules, setSchedules] = useState<ScenarioPricingSchedule[]>([]);
+  const [schedules, setSchedulesState] =
+    useState<ScenarioPricingSchedule[]>(initialSchedules);
+  const setSchedules = (next: ScenarioPricingSchedule[]) => {
+    setSchedulesState(next);
+    onSchedules?.(next);
+  };
   const modified = new Set(
     lines
       .filter(
@@ -233,5 +244,48 @@ describe("contract simulator ScenarioPanel", () => {
     expect(
       screen.queryByDisplayValue("Scenario line 1"),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows a pricing schedule's line scope and keeps it through an edit", () => {
+    // A scoped schedule prices its own line and outranks contract-wide rows, so
+    // the scenario must never quietly widen one to the whole contract.
+    const saved: ScenarioPricingSchedule[][] = [];
+    render(
+      <Harness
+        initialSchedules={[
+          {
+            effective_date: "2026-11-01T00:00:00Z",
+            end_date: null,
+            custom_rate: 90000,
+            contract_line_key: "line-1",
+          },
+        ]}
+        onSchedules={(next) => saved.push(next)}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Advanced contract changes"));
+    const scope = screen.getByLabelText("Schedule line") as HTMLSelectElement;
+    // The scope names the line it belongs to.
+    expect(scope.value).toBe("line-1");
+    expect(
+      within(scope).getByRole("option", { name: "Usage plan" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Schedule rate"), {
+      target: { value: "950" },
+    });
+    expect(saved.at(-1)).toEqual([
+      expect.objectContaining({
+        custom_rate: 95000,
+        contract_line_key: "line-1",
+      }),
+    ]);
+
+    // And it can be widened only deliberately.
+    fireEvent.change(scope, { target: { value: "" } });
+    expect(saved.at(-1)).toEqual([
+      expect.objectContaining({ contract_line_key: null }),
+    ]);
   });
 });

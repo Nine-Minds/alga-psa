@@ -2558,7 +2558,9 @@
       "removed": "Eliminado del contrato actual"
     },
     "diagnostics": {
-      "title": "Notas de la simulación"
+      "title": "Notas de la simulación",
+      "scheduleWithoutFixedFee": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. Un plan de precios reemplaza una cuota fija, y esta línea no tiene ninguna: sus servicios se facturan por unidad o son productos con precio individual.",
+      "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa."
     },
     "emptyScenario": {
       "description": "Este contrato no tiene líneas de contrato. Añada primero líneas de contrato y vuelva para simular.",
@@ -2698,7 +2700,8 @@
         "tierMaximum": "Máximo del nivel",
         "tierMinimum": "Mínimo del nivel",
         "tierRate": "Tarifa del nivel",
-        "usageUnit": "Unidad de uso"
+        "usageUnit": "Unidad de uso",
+        "scheduleLine": "Línea del plan de precios"
       },
       "frequencies": {
         "annually": "Anual",
@@ -2766,7 +2769,8 @@
         "rate": "Tarifa",
         "billingPeriod": "Período de facturación",
         "timing": "Momento"
-      }
+      },
+      "scheduleLineMissing": "línea ausente en este escenario"
     },
     "timeline": {
       "deltaDown": "−{{amount}} respecto al contrato actual",

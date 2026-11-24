@@ -413,6 +413,175 @@ describe('Billing Invoice Generation – Pricing Schedule Rate Overrides', () =>
       expect(values.get(contractId)!.monthlyValueCents).toBe(invoicedFixedTotal);
     });
 
+    it('agrees invoice, simulator and monthly value per line on scope and precedence', async () => {
+      // The rule is the engine's: a schedule scoped to a line prices THAT line
+      // and beats contract-wide rows; a contract-wide row prices every fixed
+      // line; once they end each line bills its own rate. The invoice, the
+      // simulator and the contract's monthly value must agree line by line —
+      // the simulator used to drop the scope and price the newest
+      // contract-wide row onto every line.
+      const { simulateContractScenario, snapshotContractToScenario } = await import(
+        '@ee/lib/billing/simulator'
+      );
+
+      const scopedServiceId = await createTestService(context, {
+        service_name: 'Scoped Support',
+        billing_method: 'fixed',
+        default_rate: 10000,
+        tax_region: 'US-NY'
+      });
+      const otherServiceId = await createTestService(context, {
+        service_name: 'Second Support',
+        billing_method: 'fixed',
+        default_rate: 7000,
+        tax_region: 'US-NY'
+      });
+
+      const scoped = await createFixedPlanAssignment(context, scopedServiceId, {
+        planName: 'Scoped Support',
+        billingFrequency: 'monthly',
+        baseRateCents: 10000,
+        detailBaseRateCents: 10000,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+      const other = await createFixedPlanAssignment(context, otherServiceId, {
+        planName: 'Second Support',
+        billingFrequency: 'monthly',
+        baseRateCents: 7000,
+        detailBaseRateCents: 7000,
+        quantity: 1,
+        startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        billingTiming: 'advance'
+      });
+
+      const contractId = await context.createEntity('contracts', {
+        contract_name: 'Scope Parity Contract',
+        billing_frequency: 'monthly',
+        is_active: true,
+        owner_client_id: context.clientId,
+        status: 'active'
+      }, 'contract_id');
+
+      const clientContractId = await context.createEntity('client_contracts', {
+        client_id: context.clientId,
+        contract_id: contractId,
+        start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        end_date: null,
+        is_active: true
+      }, 'client_contract_id');
+
+      for (const line of [scoped, other]) {
+        await attachPlanToContract({
+          contractId,
+          clientContractId,
+          contractLineId: line.contractLineId,
+          clientContractLineId: line.clientContractLineId
+        });
+        await materializeRecurringServicePeriods(context, line.contractLineId);
+      }
+
+      // A 900.00 rate scoped to the first line and a 200.00 contract-wide rate,
+      // both active over January only (end_date is exclusive against the
+      // service-period start, so February takes neither).
+      await context.db('contract_pricing_schedules').insert([
+        {
+          schedule_id: uuidv4(),
+          tenant: context.tenantId,
+          contract_id: contractId,
+          contract_line_id: scoped.contractLineId,
+          effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+          end_date: createTestDateISO({ year: 2023, month: 2, day: 1 }),
+          custom_rate: 90000
+        },
+        {
+          schedule_id: uuidv4(),
+          tenant: context.tenantId,
+          contract_id: contractId,
+          contract_line_id: null,
+          effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+          end_date: createTestDateISO({ year: 2023, month: 2, day: 1 }),
+          custom_rate: 20000
+        }
+      ]);
+
+      const billingCycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId,
+        billing_cycle: 'monthly',
+        effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+        period_end_date: createTestDateISO({ year: 2023, month: 2, day: 1 })
+      }, 'billing_cycle_id');
+
+      const invoice = await generateInvoiceForCycle(billingCycleId);
+      expect(invoice).not.toBeNull();
+      const invoiceCharges = await context.db('invoice_charges')
+        .where({ invoice_id: invoice!.invoice_id, tenant: context.tenantId })
+        .whereNot({ is_discount: true })
+        .select('description', 'net_amount');
+      // A consolidated fixed charge is keyed to its line, not to a catalog
+      // service (`service_id` is null on both sides), so the line's name is the
+      // per-line identity the invoice and the simulator share.
+      const invoicedByLine = Object.fromEntries(
+        invoiceCharges.map((charge: { description: string; net_amount: number | string }) => [
+          charge.description,
+          Number(charge.net_amount)
+        ])
+      );
+
+      // The engine: the scoped rate on its line, the contract-wide rate on the other.
+      expect(invoicedByLine).toEqual({
+        'Scoped Support': 90000,
+        'Second Support': 20000
+      });
+
+      const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId,
+        clientContractId
+      });
+      scenario.horizon = { start_date: '2023-01-01T00:00:00Z', period_count: 2 };
+      const simulated = await simulateContractScenario(context.db, context.tenantId, scenario);
+      const simulatedByLine = (periodIndex: number) => Object.fromEntries(
+        (simulated.periods[periodIndex]?.lines ?? [])
+          .filter((line) => line.charge_type === 'fixed')
+          .map((line) => [line.service_name, line.net_amount])
+      );
+
+      // The simulator, line by line, for the same period.
+      expect(simulatedByLine(0)).toEqual(invoicedByLine);
+
+      // And the monthly value, per line and in total.
+      const january = await getContractMonthlyFixedValuesByContract(
+        context.db,
+        context.tenantId,
+        [contractId],
+        '2023-01-15'
+      );
+      expect(Object.fromEntries(january.get(contractId)!.linePeriodCentsByLine)).toEqual({
+        [scoped.contractLineId]: 90000,
+        [other.contractLineId]: 20000
+      });
+      expect(january.get(contractId)!.monthlyValueCents).toBe(110000);
+
+      // February: both schedules have ended, so all three fall to the line rates.
+      expect(simulatedByLine(1)).toEqual({
+        'Scoped Support': 10000,
+        'Second Support': 7000
+      });
+      const february = await getContractMonthlyFixedValuesByContract(
+        context.db,
+        context.tenantId,
+        [contractId],
+        '2023-02-15'
+      );
+      expect(Object.fromEntries(february.get(contractId)!.linePeriodCentsByLine)).toEqual({
+        [scoped.contractLineId]: 10000,
+        [other.contractLineId]: 7000
+      });
+      expect(february.get(contractId)!.monthlyValueCents).toBe(17000);
+    });
+
     it('agrees with the invoice when the schedule ends mid-period', async () => {
       // The engine selects a schedule that OVERLAPS the service period, so a
       // rate effective the 1st to the 10th is billed for all of January. A

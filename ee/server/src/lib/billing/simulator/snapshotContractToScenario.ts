@@ -1147,6 +1147,16 @@ function resolveScenarioPoolRef(
   };
 }
 
+/**
+ * Pricing schedules with their scope. `contract_pricing_schedules.contract_line_id`
+ * is the engine's most-specific scope — a scoped row prices its own line and
+ * beats contract-wide rows — so the scenario carries it as the scenario line key
+ * (which for a snapshot IS the `contract_line_id`; see `buildScenarioLine`).
+ * Dropping it made every schedule contract-wide inside the simulator.
+ *
+ * `contract_template_pricing_schedules` has no scope column (template schedules
+ * are template-wide), so a template snapshot leaves the scope null.
+ */
 async function loadPricingSchedules(
   db: ReturnType<typeof tenantDb>,
   contractId: string,
@@ -1160,17 +1170,24 @@ async function loadPricingSchedules(
     )
     .where({ [isTemplate ? "template_id" : "contract_id"]: contractId })
     .orderBy("effective_date", "asc")
-    .select("effective_date", "end_date", "custom_rate");
+    .select(
+      "effective_date",
+      "end_date",
+      "custom_rate",
+      ...(isTemplate ? [] : ["contract_line_id"]),
+    );
 
   return rows.map(
     (row: {
       effective_date: unknown;
       end_date: unknown;
       custom_rate: number | string | null;
+      contract_line_id?: string | null;
     }) => ({
       effective_date: toMidnightIso(row.effective_date),
       end_date: row.end_date ? toMidnightIso(row.end_date) : null,
       custom_rate: toCents(row.custom_rate),
+      contract_line_key: row.contract_line_id ?? null,
     }),
   );
 }

@@ -801,12 +801,53 @@ export class ScenarioChargeSource implements ContractChargeSource {
 /* ------------------------------------------------------------------ */
 
 /**
- * Mirrors the engine's load-phase pricing-schedule selection: among schedules
- * overlapping the due service period (effective_date < servicePeriodEndExclusive
- * AND (end_date null OR end_date > servicePeriodStartExclusive)) the latest
- * effective_date wins; its custom_rate applies only when non-null (a null-rate
- * latest schedule does NOT fall back to earlier schedules, matching the
- * engine's `.first()` + null check). Otherwise the assignment custom rate.
+ * Scenario schedules in the shared resolver's row shape, scope included: a
+ * scenario schedule's `contract_line_key` IS the line scope the saved
+ * `contract_pricing_schedules.contract_line_id` carries (snapshot line keys are
+ * contract line ids), and null is contract-wide. Passing null for every row —
+ * what this did before — made the resolver treat a line-scoped rate as
+ * contract-wide and let a later contract-wide row outrank an earlier scoped
+ * one, so the simulator priced lines the engine never would.
+ */
+function toResolverSchedules(
+  schedules: ScenarioPricingSchedule[],
+): Array<{
+  schedule_id: string | null;
+  contract_line_id: string | null;
+  effective_date: string;
+  end_date: string | null;
+  custom_rate: number | null;
+}> {
+  return schedules.map((schedule) => ({
+    schedule_id: null,
+    contract_line_id: schedule.contract_line_key ?? null,
+    effective_date: schedule.effective_date,
+    end_date: schedule.end_date,
+    custom_rate: schedule.custom_rate,
+  }));
+}
+
+/** The half-open service period a schedule is selected against. */
+function schedulePeriodOf(timing: ResolvedBillingTiming): {
+  start: string;
+  end: string;
+} {
+  return {
+    start: toPlainDate(timing.servicePeriodStartExclusive).toString(),
+    end: toPlainDate(timing.servicePeriodEndExclusive).toString(),
+  };
+}
+
+/**
+ * The engine's load-phase pricing-schedule selection, through the shared
+ * resolver (`selectActivePricingSchedule`) so there is one copy of the
+ * precedence: among schedules overlapping the due service period
+ * (effective_date < servicePeriodEndExclusive AND (end_date null OR end_date >
+ * servicePeriodStartExclusive)) a row scoped to THIS line wins over a
+ * contract-wide row, then the latest effective_date; its custom_rate applies
+ * only when non-null (a null-rate winning schedule does NOT fall back to
+ * earlier schedules, matching the engine's `.first()` + null check). Otherwise
+ * the assignment custom rate.
  */
 function resolveEffectiveCustomRate(
   schedules: ScenarioPricingSchedule[],
@@ -816,19 +857,10 @@ function resolveEffectiveCustomRate(
   effectiveCustomRate: number | null;
   customRateSource: "pricing_schedule" | "assignment" | null;
 } {
-  const periodStart = toPlainDate(timing.servicePeriodStartExclusive);
-  const periodEndExclusive = toPlainDate(timing.servicePeriodEndExclusive);
-
   const latest = selectActivePricingSchedule(
-    schedules.map((schedule) => ({
-      schedule_id: null,
-      contract_line_id: null,
-      effective_date: schedule.effective_date,
-      end_date: schedule.end_date,
-      custom_rate: schedule.custom_rate,
-    })),
+    toResolverSchedules(schedules),
     line.key,
-    { start: periodStart.toString(), end: periodEndExclusive.toString() },
+    schedulePeriodOf(timing),
   );
 
   if (latest && latest.custom_rate != null) {

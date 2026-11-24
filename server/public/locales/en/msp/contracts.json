@@ -2578,7 +2578,9 @@
       "unexpected": "The simulator couldn't run because of an unexpected error. Try again; if it keeps happening, contact support."
     },
     "diagnostics": {
-      "title": "Simulation notes"
+      "title": "Simulation notes",
+      "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
+      "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate."
     },
     "explanation": {
       "amount": "Amount",
@@ -2695,7 +2697,8 @@
         "tierMaximum": "Tier maximum",
         "tierMinimum": "Tier minimum",
         "tierRate": "Tier rate",
-        "usageUnit": "Usage unit"
+        "usageUnit": "Usage unit",
+        "scheduleLine": "Schedule line"
       },
       "frequencies": {
         "annually": "Annually",
@@ -2766,7 +2769,8 @@
         "rate": "Rate",
         "billingPeriod": "Billing period",
         "timing": "Timing"
-      }
+      },
+      "scheduleLineMissing": "line not in this scenario"
     },
     "timeline": {
       "deltaDown": "−{{amount}} from current contract",

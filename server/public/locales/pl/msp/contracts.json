@@ -2568,7 +2568,9 @@
       "removed": "Usunięto z bieżącego kontraktu"
     },
     "diagnostics": {
-      "title": "Uwagi do symulacji"
+      "title": "Uwagi do symulacji",
+      "scheduleWithoutFixedFee": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Harmonogram cen zastępuje opłatę stałą, a ta linia jej nie ma — jej usługi są rozliczane za jednostkę lub są produktami wycenianymi osobno.",
+      "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce."
     },
     "emptyScenario": {
       "description": "Ta umowa nie ma pozycji umowy. Najpierw dodaj pozycje umowy, a następnie wróć, aby przeprowadzić symulację.",
@@ -2708,7 +2710,8 @@
         "tierMaximum": "Maksimum progu",
         "tierMinimum": "Minimum progu",
         "tierRate": "Stawka progu",
-        "usageUnit": "Jednostka zużycia"
+        "usageUnit": "Jednostka zużycia",
+        "scheduleLine": "Linia harmonogramu cen"
       },
       "frequencies": {
         "annually": "Rocznie",
@@ -2776,7 +2779,8 @@
         "hourly": "Godzinowa",
         "usage": "Zużycie"
       },
-      "usageRate": "Stawka za zużycie"
+      "usageRate": "Stawka za zużycie",
+      "scheduleLineMissing": "linia nieobecna w tym scenariuszu"
     },
     "timeline": {
       "deltaDown": "−{{amount}} względem bieżącego kontraktu",

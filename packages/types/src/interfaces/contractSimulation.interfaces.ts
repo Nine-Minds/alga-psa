@@ -217,6 +217,18 @@ export interface ScenarioPricingSchedule {
   end_date: ISO8601String | null;
   /** Cents. */
   custom_rate: number | null;
+  /**
+   * The scenario line this schedule is scoped to (`contract_line_id` of the
+   * saved schedule, mapped to the line key), or null/undefined for a
+   * contract-wide schedule that applies to every fixed line.
+   *
+   * Scope is part of the rate chain, not decoration: a line-scoped row applies
+   * to its line only and wins over contract-wide rows, whatever their effective
+   * dates (see `selectActivePricingSchedule`). A scenario that dropped the
+   * scope priced a scoped rate onto every line and let a later contract-wide
+   * row beat an earlier scoped one, so the simulator disagreed with the engine.
+   */
+  contract_line_key?: string | null;
 }
 
 export interface ScenarioDiscount {
