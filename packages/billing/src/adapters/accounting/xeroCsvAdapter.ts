@@ -15,11 +15,13 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { lockInvoiceForExternalSync } from '../../lib/invoiceExternalSyncLock';
 import { AccountingMappingResolver } from '../../services/accountingMappingResolver';
 import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingRepository';
-import { AppError, minorUnitsToPlainDecimalText, unparseCSV } from '@alga-psa/core';
+import { AppError, currencyFractionDigits, minorUnitsToPlainDecimalText, minorUnitsToUnitPriceText, unparseCSV } from '@alga-psa/core';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
 import { resolveExportRecipientEmails } from './exportRecipientEmails';
 
 const XERO_CSV_MAX_QUANTITY_DECIMALS = 4;
+// Importer precision still requires a real CSV import verification.
+const XERO_CSV_MAX_UNIT_PRICE_DECIMALS = 4;
 
 /**
  * Fixed tracking category names for Xero CSV export.
@@ -57,6 +59,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | string | null;
   tax_amount?: number | null;
@@ -283,10 +286,14 @@ export class XeroCsvAdapter implements AccountingExportAdapter {
           quantity: charge.quantity,
           unitPriceCents: coerceCents(charge.unit_price),
           amountCents: coerceCents(charge.net_amount) ?? line.amount_cents,
-          maxQuantityDecimals: XERO_CSV_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: XERO_CSV_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: XERO_CSV_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoice.currency_code ?? 'USD')
         });
         const quantity = lineQuantity.quantity;
-        const unitAmount = minorUnitsToPlainDecimalText(lineQuantity.unitPriceCents, 'en-US', invoice.currency_code ?? 'USD');
+        const unitAmount = lineQuantity.strategy === 'repriced'
+          ? minorUnitsToUnitPriceText(lineQuantity.unitPriceCents, invoice.currency_code ?? 'USD', XERO_CSV_MAX_UNIT_PRICE_DECIMALS)
+          : minorUnitsToPlainDecimalText(lineQuantity.unitPriceCents, 'en-US', invoice.currency_code ?? 'USD');
 
         // Build CSV row
         const row: XeroCsvRow = {

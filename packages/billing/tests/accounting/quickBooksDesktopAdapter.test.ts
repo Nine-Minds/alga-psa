@@ -481,7 +481,7 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
       rows.filter((r) => r[0] === 'SPL').map((r) => [field(rows, '!SPL', r, 'INVITEM'), r])
     );
 
-    it('exports members at their stored quantity and rate, leaving prorated members as one unit', async () => {
+    it('exports stored member pairs and reprices prorated seat members', async () => {
       harness.rows.invoice_charges = [plan(28795, {
         components: [component('d-seat', 'unit'), component('d-bundle', 'bundle'), component('d-prorated', 'unit')]
       })];
@@ -500,9 +500,40 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
       expect(field(rows, '!SPL', spl.get('svc-seat')!, 'AMOUNT')).toBe('-191.96');
       expect(field(rows, '!SPL', spl.get('svc-bundle')!, 'QNTY')).toBe('-2');
       expect(field(rows, '!SPL', spl.get('svc-bundle')!, 'PRICE')).toBe('20.00');
-      expect(field(rows, '!SPL', spl.get('svc-prorated')!, 'QNTY')).toBe('-1');
-      expect(field(rows, '!SPL', spl.get('svc-prorated')!, 'PRICE')).toBe('55.99');
+      expect(field(rows, '!SPL', spl.get('svc-prorated')!, 'QNTY')).toBe('-4');
+      expect(field(rows, '!SPL', spl.get('svc-prorated')!, 'PRICE')).toBe('13.9975');
       expect(field(rows, '!TRNS', rows.find((r) => r[0] === 'TRNS')!, 'AMOUNT')).toBe('287.95');
+    });
+
+    it.each([4799, null])('keeps catalog price %s on the item list and preserves tax and totals', async (catalogRate) => {
+      harness.rows.invoices = [invoice({ total_amount: 31675 })];
+      harness.rows.invoice_charges = [{ ...plan(28795, JSON.stringify({
+        components: [component('d-seat', 'unit'), component('d-bundle', 'bundle'), component('d-prorated', 'unit')]
+      })), tax_amount: 2880, total_price: 31675, is_taxable: true }];
+      harness.rows['invoice_charge_details as d'] = [
+        { ...detail('d-seat', 'svc-seat', 4, 4799, 19196), tax_amount: 1920 },
+        { ...detail('d-bundle', 'svc-bundle', 2, 2000, 4000), tax_amount: 400 },
+        { ...detail('d-prorated', 'svc-prorated', 4, 1400, 5599), tax_amount: 560 }
+      ];
+      harness.mappings.services['svc-prorated'].metadata.qbdCreateInBatch = 'batch-1';
+      harness.rows.service_catalog = [{ service_id: 'svc-prorated', default_rate: catalogRate, item_kind: 'service' }];
+      const { rows } = await transformContent(
+        context([{ document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 31675 }])
+      );
+      const spl = splByItem(rows);
+      expect(field(rows, '!INVITEM', rows.find(r => r[0] === 'INVITEM')!, 'PRICE'))
+        .toBe(catalogRate === null ? '' : '47.99');
+      expect(['svc-seat', 'svc-bundle', 'svc-prorated'].map(id => [
+        field(rows, '!SPL', spl.get(id)!, 'QNTY'),
+        field(rows, '!SPL', spl.get(id)!, 'PRICE'),
+        field(rows, '!SPL', spl.get(id)!, 'AMOUNT'),
+        field(rows, '!SPL', spl.get(id)!, 'TAXABLE'),
+      ])).toEqual([['-4', '47.99', '-191.96', 'Y'], ['-2', '20.00', '-40.00', 'Y'], ['-4', '13.9975', '-55.99', 'Y']]);
+      const taxRow = rows.find(r => r[0] === 'SPL' && field(rows, '!SPL', r, 'EXTRA') === 'AUTOSTAX')!;
+      expect(field(rows, '!SPL', taxRow, 'AMOUNT')).toBe('-28.80');
+      expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('316.75');
+      expect(rows.filter(r => r[0] === 'SPL').reduce((sum, r) =>
+        sum + Math.round(Number(field(rows, '!SPL', r, 'AMOUNT')) * 100), 0)).toBe(-31675);
     });
 
     it('passes a bundle-priced service seat quantity through even without a bundle snapshot', async () => {

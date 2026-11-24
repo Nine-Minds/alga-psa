@@ -7,7 +7,7 @@
  * This picks a quantity and unit price that multiply back to the amount.
  */
 
-export type ExportLineQuantityStrategy = 'stored' | 'derived' | 'lump';
+export type ExportLineQuantityStrategy = 'stored' | 'repriced' | 'derived' | 'lump';
 
 export interface ExportLineQuantityInput {
   /** Stored charge quantity; numeric columns arrive as strings. */
@@ -16,6 +16,10 @@ export interface ExportLineQuantityInput {
   amountCents: number;
   /** Most decimal places the target system keeps on a line quantity. */
   maxQuantityDecimals: number;
+  /** A fixed-plan seat count that must not be replaced by a derived quantity. */
+  authoritativeQuantity?: boolean;
+  /** Allowed fractional digits on minor units (price decimals minus currency digits). */
+  maxUnitPriceFractionDigits?: number;
 }
 
 export interface ExportLineQuantity {
@@ -35,6 +39,19 @@ const STORED_QUANTITY_DECIMALS = 2;
 export function reconcileExportLineQuantity(input: ExportLineQuantityInput): ExportLineQuantity {
   const { amountCents, unitPriceCents } = input;
   const storedQuantity = coerceQuantity(input.quantity);
+
+  if (input.authoritativeQuantity) {
+    if (storedQuantity !== null && storedQuantity > 0) {
+      if (unitPriceCents !== null && storedQuantity * unitPriceCents === amountCents) {
+        return { quantity: storedQuantity, unitPriceCents, strategy: 'stored' };
+      }
+      const price = roundTo(amountCents / storedQuantity, input.maxUnitPriceFractionDigits ?? 0);
+      if (Number.isFinite(price) && Math.round(storedQuantity * price) === amountCents) {
+        return { quantity: storedQuantity, unitPriceCents: price, strategy: 'repriced' };
+      }
+    }
+    return { quantity: 1, unitPriceCents: amountCents, strategy: 'lump' };
+  }
 
   if (unitPriceCents === null) {
     return { quantity: 1, unitPriceCents: amountCents, strategy: 'lump' };

@@ -261,3 +261,39 @@ describe('QuickBooks Online export of a fixed-plan invoice with delegated tax', 
     );
   });
 });
+
+
+describe('fixed-plan seat presentation across API adapters', () => {
+  it.each(['quickbooks_online', 'xero'])('%s preserves quantities, allocation amounts and imported tax', async (adapterType) => {
+    const lines = seedFixedPlanInvoice(adapterType, 'external', 2880, [1920, 560, 400]);
+    harness.rows.invoices[0].total_amount = 31675;
+    Object.assign(harness.rows.invoice_charges[0], {
+      net_amount: 28795, total_price: 31675,
+      bundle_presentation: { components: [
+        { detailItemIds: ['detail-1'], pricingBasis: 'unit' },
+        { detailItemIds: ['detail-2'], pricingBasis: 'unit' },
+        { detailItemIds: ['detail-3'], pricingBasis: 'bundle' },
+      ] }
+    });
+    [[4, 4799, 19196], [4, 1400, 5599], [2, 2000, 4000]].forEach(([quantity, rate, allocated_amount], i) =>
+      Object.assign(harness.rows.invoice_charge_details[i], { quantity, rate, allocated_amount }));
+    lines[0].amount_cents = 31675;
+    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { XeroAdapter } = await import('./xeroAdapter');
+    const adapter = adapterType === 'xero' ? new XeroAdapter() : new QuickBooksOnlineAdapter();
+    const result = await adapter.transform(context(adapterType, lines, false));
+    const invoice = (result.documents[0].payload as any).invoice;
+    if (adapterType === 'xero') {
+      expect(invoice.lines.map((line: any) => [line.quantity, line.unitAmountCents, line.amountCents, line.taxAmountCents, line.taxType]))
+        .toEqual([[4, 4799, 19196, 1920, 'OUTPUT'], [4, 1399.75, 5599, 560, 'OUTPUT'], [2, 2000, 4000, 400, 'OUTPUT']]);
+      expect(invoice.lines.reduce((sum: number, line: any) => sum + line.amountCents + line.taxAmountCents, 0)).toBe(31675);
+      expect(invoice.amountCents).toBe(28795);
+    } else {
+      expect(invoice.Line.map((line: any) => [line.SalesItemLineDetail.Qty, line.SalesItemLineDetail.UnitPrice, line.Amount]))
+        .toEqual([[4, 47.99, 191.96], [4, 13.9975, 55.99], [2, 20, 40]]);
+      expect(invoice.TxnTaxDetail).toEqual({ TotalTax: 28.8 });
+      expect(invoice.Line.every((line: any) => line.SalesItemLineDetail.TaxCodeRef === undefined)).toBe(true);
+      expect(invoice.Line.reduce((sum: number, line: any) => sum + Math.round(line.Amount * 100), 2880)).toBe(31675);
+    }
+  });
+});

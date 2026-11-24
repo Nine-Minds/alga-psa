@@ -10,7 +10,7 @@ import { toDateOnly } from '../../lib/billing/dateOnly';
  */
 
 import logger from '@alga-psa/core/logger';
-import { minorUnitsToPlainDecimalText } from '@alga-psa/core';
+import { currencyFractionDigits, minorUnitsToPlainDecimalText, minorUnitsToUnitPriceText } from '@alga-psa/core';
 import { Knex } from 'knex';
 import {
   AccountingExportAdapter,
@@ -31,6 +31,8 @@ import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingR
 import { reconcileExportLineQuantity } from './exportLineQuantity';
 
 const QBO_CSV_MAX_QUANTITY_DECIMALS = 6;
+// Importer precision still requires a real CSV import verification.
+const QBO_CSV_MAX_UNIT_PRICE_DECIMALS = 7;
 
 /**
  * Database types for invoices and charges
@@ -54,6 +56,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | null;
   tax_amount?: number | null;
@@ -259,11 +262,13 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
 
         // Calculate amounts
         const lineAmount = charge.net_amount ?? charge.total_price;
-        const { quantity, unitPriceCents: unitPrice } = reconcileExportLineQuantity({
+        const { quantity, unitPriceCents: unitPrice, strategy } = reconcileExportLineQuantity({
           quantity: charge.quantity,
           unitPriceCents: charge.unit_price ?? null,
           amountCents: lineAmount,
-          maxQuantityDecimals: QBO_CSV_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: QBO_CSV_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: QBO_CSV_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency)
         });
         const taxAmount = shouldExcludeTax ? 0 : (charge.tax_amount ?? 0);
 
@@ -310,7 +315,9 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
         '*Item': itemName,
         ItemDescription: charge.description ?? '',
         '*ItemQuantity': quantity.toString(),
-          '*ItemRate': minorUnitsToPlainDecimalText(unitPrice, 'en-US', currency),
+          '*ItemRate': strategy === 'repriced'
+            ? minorUnitsToUnitPriceText(unitPrice, currency, QBO_CSV_MAX_UNIT_PRICE_DECIMALS)
+            : minorUnitsToPlainDecimalText(unitPrice, 'en-US', currency),
           '*ItemAmount': minorUnitsToPlainDecimalText(lineAmount, 'en-US', currency),
           Terms: terms,
           Memo: buildQuickBooksCsvMemo(invoiceId, invoice.po_number),
