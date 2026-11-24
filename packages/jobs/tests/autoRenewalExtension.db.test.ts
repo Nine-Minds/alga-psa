@@ -50,6 +50,10 @@ vi.mock('@alga-psa/db', async () => {
 });
 
 const shiftDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const shiftDate = (dateOnlyValue: string, days: number) =>
+  new Date(new Date(`${dateOnlyValue}T00:00:00.000Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
+const daysBetween = (from: string, to: string) =>
+  Math.round((new Date(`${to}T00:00:00.000Z`).getTime() - new Date(`${from}T00:00:00.000Z`).getTime()) / 86400000);
 const dateOnly = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const addMonthsMinusADay = (startDateOnly: string, months: number): string => {
   const start = new Date(`${startDateOnly}T00:00:00.000Z`);
@@ -132,11 +136,14 @@ async function setup(opts: {
     tenant, contract_id: contractId, contract_name: 'Gold Support', currency_code: 'EUR',
     // owner_client_id is what the client-cadence materializer regenerates against.
     owner_client_id: clientId,
+    // contracts.is_template defaults to true, and the shared reactivation writer skips templates.
+    is_template: false,
     status: 'active', is_active: true, created_at: `${startDate}T00:00:00Z`,
   });
   if (opts.withLiveDraft) {
     await db('contracts').insert({
       tenant, contract_id: draftContractId, contract_name: 'Gold Support (Renewal Draft)', currency_code: 'EUR',
+      is_template: false,
       status: 'draft', is_active: false, renewal_of_contract_id: contractId, created_at: `${startDate}T00:00:00Z`,
     });
   }
@@ -207,6 +214,7 @@ afterEach(async () => {
     await db(table).where({ tenant }).delete();
   }
   await db('client_contracts').where({ tenant }).update({ created_draft_contract_id: null });
+  await db('audit_logs').where({ tenant }).delete();
   for (const table of ['client_contracts', 'contracts', 'service_catalog', 'service_types', 'clients', 'default_billing_settings', 'tenants']) {
     await db(table).where({ tenant }).delete();
   }
@@ -245,8 +253,10 @@ describe.runIf(enabled)('auto-renew extension', () => {
     expect(extended.last_action_at).not.toBeNull();
     expect(String(extended.last_action_note)).toContain(w.newEndDate);
     expect(extended.status).toBe('pending');
-    // The start date (and therefore the prepaid evergreen cycle anchor) never moves.
-    expect(dateOnly(extended.renewal_cycle_start)).toBe(dateOnly(extended.start_date));
+    // The assignment's own start date never moves; the rolled term's first day is recorded
+    // in renewal_cycle_start, which is what the next term's length is measured from.
+    expect(dateOnly(extended.start_date)).not.toBe(w.newCycleStart);
+    expect(dateOnly(extended.renewal_cycle_start)).toBe(w.newCycleStart);
 
     // The new term has service periods to bill.
     const lineIds = await db('contract_lines').where({ tenant, contract_id: w.contractId }).pluck('contract_line_id');
@@ -371,6 +381,76 @@ describe.runIf(enabled)('auto-renew extension', () => {
 });
 
 describe.runIf(enabled)('auto-renew and the prepaid forfeiture pass', () => {
+  it('renews for the same length every time, with no renewal_term_months set', async () => {
+    const w = await setup({ renewalTermMonths: null });
+    const firstTermDays = daysBetween(dateOnly((await assignment(w.clientContractId)).start_date), w.endDate);
+
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const second = await assignment(w.clientContractId);
+    const secondTermStart = dateOnly(second.renewal_cycle_start);
+    const secondTermDays = daysBetween(secondTermStart, dateOnly(second.end_date));
+    expect(secondTermStart).toBe(w.newCycleStart);
+    expect(secondTermDays).toBe(firstTermDays);
+
+    // The same row one term later: every date shifted so the SECOND term ends today. If the
+    // pass measured from start_date instead of the term it is renewing, the third term would
+    // come out twice as long.
+    const delta = daysBetween(dateOnly(second.end_date), shiftDays(0));
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      start_date: shiftDate(dateOnly(second.start_date), delta),
+      end_date: shiftDays(0),
+      renewal_cycle_start: shiftDate(secondTermStart, delta),
+      renewal_cycle_end: shiftDays(0),
+      renewal_cycle_key: `fixed-term:${shiftDays(0)}`,
+      decision_due_date: shiftDays(-30),
+    });
+
+    await processRenewalQueueHandler({ tenantId: tenant });
+    const third = await assignment(w.clientContractId);
+    expect(dateOnly(third.renewal_cycle_start)).toBe(shiftDays(1));
+    expect(daysBetween(shiftDays(1), dateOnly(third.end_date))).toBe(firstTermDays);
+  });
+
+  it('extends even when a contract list read has already flipped the header to expired', async () => {
+    const w = await setup();
+    // Contract.getAll derives `expired` as soon as end_date < now, which is already true on
+    // the term's last day: an ordinary page load must not be able to stop a renewal.
+    await db('contracts').where({ tenant, contract_id: w.contractId }).update({ status: 'expired' });
+
+    await processRenewalQueueHandler({ tenantId: tenant });
+
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+    const header = await db('contracts').where({ tenant, contract_id: w.contractId }).first('status');
+    expect(header.status).toBe('active');
+  });
+
+  it('leaves a durable record of the extension, and announces it', async () => {
+    const w = await setup();
+    const { publishWorkflowEvent, publishNonCatalogWorkflowEvent } = await import('@alga-psa/event-bus/publishers');
+
+    await processRenewalQueueHandler({ tenantId: tenant });
+
+    // The work item's last_action* fields are a single slot the next action overwrites; this
+    // row is append-only, so "the system renewed this term from X to Y" survives.
+    const audits = await db('audit_logs')
+      .where({ tenant, operation: 'contract_auto_renewal_extension', record_id: w.clientContractId });
+    expect(audits).toHaveLength(1);
+    expect(audits[0].user_id).toBeNull();
+    const changed = typeof audits[0].changed_data === 'string' ? JSON.parse(audits[0].changed_data) : audits[0].changed_data;
+    expect(changed.end_date).toEqual({ previous: w.endDate, new: w.newEndDate });
+    const details = typeof audits[0].details === 'string' ? JSON.parse(audits[0].details) : audits[0].details;
+    expect(details).toMatchObject({ actor: 'system', job: 'process-renewal-queue', contract_id: w.contractId });
+
+    // The same two events a person moving the end date by hand publishes.
+    expect(vi.mocked(publishWorkflowEvent)).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'CONTRACT_UPDATED',
+      idempotencyKey: `contract_auto_renewed:${w.clientContractId}:${w.newEndDate}`,
+    }));
+    expect(vi.mocked(publishNonCatalogWorkflowEvent)).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'CLIENT_CONTRACT_UPDATED',
+    }));
+  });
+
   it('keeps a block with minutes left across the term boundary whichever job runs first', async () => {
     const w = await setup();
     const blockId = await insertBlock(w, 120, shiftDays(200));

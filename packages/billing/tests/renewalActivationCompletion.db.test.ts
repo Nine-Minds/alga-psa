@@ -24,11 +24,11 @@ let tenant: string;
 let userId: string;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
@@ -258,7 +258,10 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     const w = await setup();
     await invoiceSourcePeriod(w, '2027-01-01', '2027-02-01');
 
-    await expect(activateViaUiAction(w.successorClientContractId)).rejects.toThrow(/adjust the renewal draft/i);
+    // Returned as a translated action error, so the toast on "Set to Active" can say it.
+    await expect(activateViaUiAction(w.successorClientContractId)).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.renewals.activation.sourceInvoicedPastBoundary',
+    });
 
     const source = await sourceRow(w);
     expect(dateOnly(source.end_date)).toBe('2027-12-31');
@@ -267,7 +270,62 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
 
   it('refuses when the successor would start on or before the term it renews', async () => {
     const w = await setup({ successorStart: '2025-12-01' });
-    await expect(activateViaUiAction(w.successorClientContractId)).rejects.toThrow(/start date/i);
+    await expect(activateViaUiAction(w.successorClientContractId)).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.renewals.activation.startsBeforeSourceStart',
+      messageParams: { successorStart: '2025-12-01', sourceStart: '2026-01-01' },
+    });
+  });
+
+  // One contract can be assigned to several clients. Renewing it for one of them must not
+  // truncate or complete another client's term.
+  it('touches only the term of the client the successor belongs to', async () => {
+    const w = await setup();
+    const otherClientId = uuidv4();
+    const otherClientContractId = uuidv4();
+    await db('clients').insert({ tenant, client_id: otherClientId, client_name: 'RA Other Client' });
+    await db('client_contracts').insert({
+      tenant, client_contract_id: otherClientContractId, client_id: otherClientId, contract_id: w.sourceContractId,
+      // A later start, so a contract-only "latest start" lookup would pick this one.
+      start_date: '2026-06-01', end_date: '2027-12-31', is_active: true, status: 'renewing',
+      renewal_mode: 'auto', notice_period_days: 30, renewal_term_months: 12, use_tenant_renewal_defaults: false,
+    });
+
+    await activateViaUiAction(w.successorClientContractId);
+
+    const other = await db('client_contracts').where({ tenant, client_contract_id: otherClientContractId }).first();
+    expect(dateOnly(other.end_date)).toBe('2027-12-31');
+    expect(other.status).toBe('renewing');
+    const source = await sourceRow(w);
+    expect(dateOnly(source.end_date)).toBe('2026-12-31');
+    expect(source.status).toBe('completed');
+  });
+
+  // The extension scheduled the expiring term's own `renewal` block for the term the
+  // successor has now taken over, and the successor issues its own: without cancelling the
+  // source's, the client is sold the same block twice.
+  it('cancels the Prepaid Block the expiring term no longer owes', async () => {
+    const w = await setup();
+    const sourceIssuanceId = uuidv4();
+    await db('contract_line_block_issuances').insert({
+      tenant, issuance_id: sourceIssuanceId, contract_line_id: w.sourceLineId,
+      client_contract_id: w.sourceClientContractId, client_id: w.clientId,
+      trigger_kind: 'renewal', due_date: '2027-01-01', status: 'scheduled',
+    });
+    // Within the source's remaining (truncated) term: still owed, so it stays.
+    const keptIssuanceId = uuidv4();
+    await db('contract_line_block_issuances').insert({
+      tenant, issuance_id: keptIssuanceId, contract_line_id: w.sourceLineId,
+      client_contract_id: w.sourceClientContractId, client_id: w.clientId,
+      trigger_kind: 'renewal', due_date: '2026-06-01', status: 'invoiced',
+    });
+
+    await activateViaUiAction(w.successorClientContractId);
+
+    const cancelled = await db('contract_line_block_issuances').where({ tenant, issuance_id: sourceIssuanceId }).first();
+    expect(cancelled.status).toBe('cancelled');
+    expect(String(cancelled.cancel_reason)).toContain('renewal contract took over');
+    const kept = await db('contract_line_block_issuances').where({ tenant, issuance_id: keptIssuanceId }).first();
+    expect(kept.status).toBe('invoiced');
   });
 
   it('does not truncate a term that already ends before the successor starts', async () => {

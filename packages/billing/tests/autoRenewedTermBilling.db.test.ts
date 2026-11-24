@@ -46,7 +46,7 @@ const OLD_END = '2026-12-31';
 const NEXT_PERIOD_START = '2027-01-01';
 const NEXT_PERIOD_END = '2027-02-01';
 
-async function setup(): Promise<World> {
+async function setup(options: { endDate?: string } = {}): Promise<World> {
   db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
   tenant = uuidv4();
   const clientId = uuidv4();
@@ -83,7 +83,7 @@ async function setup(): Promise<World> {
   });
   await db('client_contracts').insert({
     tenant, client_contract_id: clientContractId, client_id: clientId, contract_id: contractId,
-    start_date: '2026-01-01', end_date: OLD_END, is_active: true, status: 'pending',
+    start_date: '2026-01-01', end_date: options.endDate ?? OLD_END, is_active: true, status: 'pending',
     renewal_mode: 'auto', notice_period_days: 30, renewal_term_months: 12, use_tenant_renewal_defaults: false,
     billing_profile_id: profileId,
   });
@@ -104,15 +104,16 @@ async function setup(): Promise<World> {
     pricing_basis: 'bundle', rate_provenance: 'custom',
   });
 
+  const oldEndDate = options.endDate ?? OLD_END;
   const term = computeRenewalTermEndDate({
     currentStartDate: '2026-01-01',
-    currentEndDate: OLD_END,
+    currentEndDate: oldEndDate,
     renewalTermMonths: 12,
   })!;
 
   return {
     clientId, contractId, clientContractId, lineId, billingCycleId,
-    oldEndDate: OLD_END, newTermStart: term.startDate, newTermEnd: term.endDate, nextPeriodEnd: NEXT_PERIOD_END,
+    oldEndDate, newTermStart: term.startDate, newTermEnd: term.endDate, nextPeriodEnd: NEXT_PERIOD_END,
   };
 }
 
@@ -133,6 +134,36 @@ afterEach(async () => {
   }
   await db.destroy();
 });
+
+const toDateOnly = (value: unknown): string | null => {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+  }
+  return String(value).slice(0, 10);
+};
+
+/** Service periods of the line that still claim their days (superseded/archived excluded). */
+const livePeriods = async (w: World): Promise<Array<{ start: string; end: string; invoiceId: string | null }>> => {
+  const rows = await db('recurring_service_periods')
+    .where({ tenant, obligation_id: w.lineId })
+    .whereNotIn('lifecycle_state', ['superseded', 'archived'])
+    .select('service_period_start', 'service_period_end', 'invoice_id');
+  return rows.map((row: any) => ({
+    start: toDateOnly(row.service_period_start)!,
+    end: toDateOnly(row.service_period_end)!,
+    invoiceId: row.invoice_id ?? null,
+  }));
+};
+
+/** Every day in [from, to), as YYYY-MM-DD. */
+const daysBetween = (from: string, to: string): string[] => {
+  const days: string[] = [];
+  for (let day = new Date(`${from}T00:00:00.000Z`); day < new Date(`${to}T00:00:00.000Z`); day.setUTCDate(day.getUTCDate() + 1)) {
+    days.push(day.toISOString().slice(0, 10));
+  }
+  return days;
+};
 
 const chargesForLine = async (w: World) => {
   const result: any = await db.transaction((trx) =>
@@ -168,5 +199,57 @@ describe.runIf(enabled)('billing after an auto-renew extension', () => {
       servicePeriodStart: '2027-01-01',
       total: 150000,
     });
+  });
+
+  // A term that ends mid-period (15 Jan), billed in advance: the period that straddles the
+  // old end is already invoiced when the extension fires, and regeneration starts at that
+  // billed boundary. Service periods are whole billing cycles — they are never split at the
+  // end date — so the days between the old end and the next cycle boundary sit INSIDE the
+  // invoiced period: the extension must neither leave them unclaimed nor let a regenerated
+  // period claim them a second time.
+  it('bills a mid-period old end exactly once across the extension', async () => {
+    const w = await setup({ endDate: '2027-01-15' });
+    await db.transaction((trx) => syncRecurringServicePeriodsForContract(trx, {
+      tenant, contractId: w.contractId, sourceRunPrefix: 'auto-renew-billing-test',
+    }));
+
+    // The straddling period, as the invoice run left it: a whole cycle, billed and linked.
+    const invoicedId = uuidv4();
+    const straddlingUpdated = await db('recurring_service_periods')
+      .where({ tenant, obligation_id: w.lineId })
+      .andWhere('service_period_start', '<=', w.oldEndDate)
+      .andWhere('service_period_end', '>', w.oldEndDate)
+      .update({ lifecycle_state: 'billed', invoice_id: invoicedId, invoice_linked_at: new Date().toISOString() });
+    expect(straddlingUpdated).toBe(1);
+    const straddling = (await livePeriods(w)).find((p) => p.invoiceId === invoicedId)!;
+    expect(straddling).toMatchObject({ start: NEXT_PERIOD_START, end: NEXT_PERIOD_END });
+    // The old end really is inside it, which is what makes the tail days interesting.
+    expect(straddling.start < w.oldEndDate && w.oldEndDate < straddling.end).toBe(true);
+
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ end_date: w.newTermEnd });
+    await db.transaction((trx) => syncRecurringServicePeriodsForContract(trx, {
+      tenant, contractId: w.contractId, sourceRunPrefix: 'auto_renewal_extension',
+    }));
+
+    expect(w.newTermStart).toBe('2027-01-16');
+    expect(w.newTermEnd).toBe('2028-01-15');
+
+    const periods = await livePeriods(w);
+    // Every day of the straddling cycle — the tail past the old end included — is claimed by
+    // exactly one live period, the invoiced one: billed once, never re-billed.
+    for (const day of daysBetween(straddling.start, straddling.end)) {
+      const covering = periods.filter((p) => p.start <= day && day < p.end);
+      expect(covering, `day ${day} is claimed by exactly one live service period`).toHaveLength(1);
+      expect(covering[0].invoiceId).toBe(invoicedId);
+    }
+    // And the new term continues from the billed boundary with no gap and no overlap.
+    const afterBoundary = periods
+      .filter((p) => p.start >= straddling.end)
+      .sort((a, b) => a.start.localeCompare(b.start));
+    expect(afterBoundary[0]?.start).toBe(straddling.end);
+    for (let index = 1; index < afterBoundary.length; index += 1) {
+      expect(afterBoundary[index].start).toBe(afterBoundary[index - 1].end);
+    }
   });
 });

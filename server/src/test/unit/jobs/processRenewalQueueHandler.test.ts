@@ -10,6 +10,18 @@ const mocks = vi.hoisted(() => ({
   withTransaction: vi.fn(),
   scheduleRenewalIssuances: vi.fn(async () => []),
   syncRecurringServicePeriods: vi.fn(async () => undefined),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  checkAndReactivateExpiredContract: vi.fn(async () => undefined),
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishWorkflowEvent: mocks.publishWorkflowEvent,
+  publishNonCatalogWorkflowEvent: mocks.publishNonCatalogWorkflowEvent,
+}));
+
+vi.mock('@shared/billingClients/contracts', () => ({
+  checkAndReactivateExpiredContract: mocks.checkAndReactivateExpiredContract,
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -83,6 +95,7 @@ interface FakeKnexConfig {
 
 function buildFakeKnex(config: FakeKnexConfig) {
   const updates: { table: string; where: Record<string, unknown>; payload: Record<string, unknown> }[] = [];
+  const inserts: { table: string; payload: Record<string, unknown> }[] = [];
   const missing = new Set((config.missingColumns ?? []).map(([t, c]) => `${t}.${c}`));
 
   const makeBuilder = (table: string) => {
@@ -100,6 +113,9 @@ function buildFakeKnex(config: FakeKnexConfig) {
       },
       whereRaw: () => builder,
       whereNotNull: () => builder,
+      // The extension pass narrows the contract header to the statuses that still mean
+      // "live" (active or an already-derived expired), so the stub has to chain whereIn.
+      whereIn: () => builder,
       andWhere: () => builder,
       forUpdate: () => builder,
       orderBy: () => builder,
@@ -120,6 +136,9 @@ function buildFakeKnex(config: FakeKnexConfig) {
       update: async (payload: Record<string, unknown>) => {
         updates.push({ table, where: { ...whereFilters }, payload });
       },
+      insert: async (payload: Record<string, unknown>) => {
+        inserts.push({ table, payload });
+      },
       // The contract scan now builds the query (where().select()) and then awaits
       // the builder directly, so it must be thenable and resolve to the candidate
       // rows rather than relying on select()'s return value.
@@ -136,8 +155,10 @@ function buildFakeKnex(config: FakeKnexConfig) {
     hasColumn: async (table: string, column: string) => !missing.has(`${table}.${column}`),
     hasTable: async (_table: string) => true,
   };
+  // The audit row sets app.current_tenant transaction-locally before inserting.
+  knex.raw = async () => ({ rows: [] });
 
-  return { knex, updates };
+  return { knex, updates, inserts };
 }
 
 function buildCandidateRow(overrides: Record<string, unknown> = {}) {
@@ -404,7 +425,7 @@ describe('processRenewalQueueHandler', () => {
 
     it('extends a fixed-term auto-renew assignment on the last day of its term, as a system action', async () => {
       const row = buildAutoRenewRow();
-      const { knex, updates } = buildFakeKnex({ candidateRows: [row] });
+      const { knex, updates, inserts } = buildFakeKnex({ candidateRows: [row] });
       mocks.createTenantKnex.mockResolvedValue({ knex });
 
       await processRenewalQueueHandler({ tenantId: TENANT });
@@ -442,6 +463,24 @@ describe('processRenewalQueueHandler', () => {
       expect(mocks.loggerInfo).toHaveBeenCalledWith(
         'Renewal queue processing completed',
         expect.objectContaining({ autoRenewalExtendedCount: 1 }),
+      );
+      // The rolled term's own first day, so the NEXT renewal measures one term, not two.
+      expect(extension!.payload.renewal_cycle_start).toBe(futureDateOnly(1));
+      // A durable record of a change no person made, and the same two events a manual
+      // end-date edit publishes.
+      const audit = inserts.find((insert) => insert.table === 'audit_logs');
+      expect(audit).toBeDefined();
+      expect(audit!.payload).toMatchObject({
+        operation: 'contract_auto_renewal_extension',
+        table_name: 'client_contracts',
+        record_id: CONTRACT_ROW_ID,
+        user_id: null,
+      });
+      expect(mocks.publishWorkflowEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ eventType: 'CONTRACT_UPDATED' }),
+      );
+      expect(mocks.publishNonCatalogWorkflowEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ eventType: 'CLIENT_CONTRACT_UPDATED' }),
       );
     });
 

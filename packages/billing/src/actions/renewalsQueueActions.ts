@@ -1097,8 +1097,10 @@ async function cloneContractLinesForRenewalDraft(
  * Carry the expiring assignment's recurring discounts onto the successor: the line-scoped
  * ones (`contract_line_discounts`) for lines that were cloned, and the assignment-scoped
  * ones (`contract_discount_assignments`). Only discounts still in force when the successor
- * opens are copied — an inactive discount, or one whose own end date falls on or before the
- * successor's first day, is spent.
+ * opens are copied — an inactive one, or one whose own end has passed by the successor's
+ * first day, is spent. The in-force test is the engine's own half-open window rule
+ * (`invoiceAutomaticAdjustments.loadApplicableDiscountRows`: active, `end_date` null or
+ * after the window start), applied with the successor's first day as that window start.
  *
  * A `discounts` row belongs to exactly one owner (`contract_line_discounts` is keyed by
  * discount id alone), so each copy is a new independent definition of the same terms, as
@@ -1117,10 +1119,14 @@ async function cloneContractDiscountsForRenewalDraft(
   }
 ): Promise<void> {
   const db = tenantDb(trx, tenant);
+  // `discounts.end_date` is a timestamptz: compared as an instant against the successor's
+  // first day, so no server time zone can make a live discount look spent.
+  const successorOpensAt = Date.parse(`${params.draftStartDate}T00:00:00.000Z`);
   const inForce = (discount: Record<string, unknown>): boolean => {
     if (discount.is_active === false) return false;
-    const endDate = toDateOnly(discount.end_date);
-    return !endDate || endDate > params.draftStartDate;
+    if (!discount.end_date) return true;
+    const endsAt = new Date(discount.end_date as string | Date).getTime();
+    return Number.isNaN(endsAt) || endsAt > successorOpensAt;
   };
   const copyDefinition = async (discount: Record<string, unknown>): Promise<string> => {
     const discountId = randomUUID();

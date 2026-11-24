@@ -20,9 +20,12 @@ const config = {
 let db: Knex;
 let tenant: string;
 let userId: string;
+/** Overridable so a test can act as a client-portal principal. */
+let principalOverride: Record<string, unknown> | null = null;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn(principalOverride ?? { user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
@@ -54,6 +57,7 @@ interface World {
 }
 
 async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean } = {}): Promise<World> {
+  principalOverride = null;
   db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
   tenant = uuidv4();
   userId = uuidv4();
@@ -239,6 +243,7 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
 afterEach(async () => {
   if (!db) return;
   for (const table of [
+    'contract_line_discounts', 'contract_discount_assignments', 'discounts',
     'contract_pricing_schedules', 'contract_line_unit_pricing_revisions', 'contract_line_service_defaults',
     'contract_line_bucket_services', 'contract_line_buckets', 'contract_line_prepaid_blocks',
     'usage_measurement_revisions', 'contract_line_service_rate_tiers',
@@ -485,10 +490,179 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(await db('contract_pricing_schedules').where({ tenant, contract_id: result.created_draft_contract_id })).toHaveLength(0);
   });
 
-  it('refuses to draft from a system-managed default contract', async () => {
+  it('refuses to draft from a system-managed default contract, in the operator\'s language', async () => {
     const w = await setup();
     await db('contracts').where({ tenant, contract_id: w.contractId }).update({ is_system_managed_default: true });
-    await expect(createDraft(w.clientContractId)).rejects.toThrow(/system-managed default/i);
+    // Returned as a translated action error, not thrown: the queue shows it on the row.
+    await expect(createDraft(w.clientContractId)).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.renewals.draftSystemManaged',
+    });
+  });
+
+  it('refuses to draft from a closed work item, naming the status', async () => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ status: 'non_renewing' });
+    await expect(createDraft(w.clientContractId)).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.renewals.draftStatusNotEligible',
+      messageParams: { status: 'non_renewing' },
+    });
+  });
+
+  it('does not clone a line the MSP ended inside the expiring term', async () => {
+    const w = await setup();
+    // The block line was ended mid-term: an in-place extension leaves it ended, so the
+    // successor must not resurrect it and bill for it again.
+    await db('contract_lines').where({ tenant, contract_line_id: w.blockLineId })
+      .update({ end_date: '2026-09-01' });
+
+    const result = await createDraft(w.clientContractId);
+    const draftLineNames = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id })
+      .pluck('contract_line_name');
+    expect(draftLineNames).not.toContain('Block Line');
+    expect(draftLineNames).toEqual(expect.arrayContaining(['Managed Seats', 'Backup Storage']));
+  });
+
+  it('carries the discounts still in force and leaves the spent ones behind', async () => {
+    const w = await setup();
+    const liveLineDiscount = uuidv4();
+    const spentLineDiscount = uuidv4();
+    const inactiveLineDiscount = uuidv4();
+    const liveAssignmentDiscount = uuidv4();
+    const nowIso = '2026-01-01T00:00:00.000Z';
+    await db('discounts').insert([
+      {
+        tenant, discount_id: liveLineDiscount, discount_name: 'Seat loyalty', discount_type: 'percentage',
+        value: 10, start_date: nowIso, end_date: null, is_active: true, created_at: nowIso, updated_at: nowIso,
+      },
+      {
+        tenant, discount_id: spentLineDiscount, discount_name: 'Onboarding credit', discount_type: 'fixed',
+        value: 5000, start_date: nowIso, end_date: '2026-07-01T00:00:00.000Z', is_active: true,
+        created_at: nowIso, updated_at: nowIso,
+      },
+      {
+        tenant, discount_id: inactiveLineDiscount, discount_name: 'Switched off', discount_type: 'percentage',
+        value: 25, start_date: nowIso, end_date: null, is_active: false, created_at: nowIso, updated_at: nowIso,
+      },
+      {
+        tenant, discount_id: liveAssignmentDiscount, discount_name: 'Account rebate', discount_type: 'percentage',
+        value: 5, start_date: nowIso, end_date: null, is_active: true, created_at: nowIso, updated_at: nowIso,
+      },
+    ]);
+    for (const discountId of [liveLineDiscount, spentLineDiscount, inactiveLineDiscount]) {
+      await db('contract_line_discounts').insert({
+        tenant, discount_id: discountId, contract_line_id: w.fixedLineId,
+        client_id: w.clientId, client_contract_id: w.clientContractId,
+      });
+    }
+    await db('contract_discount_assignments').insert({
+      tenant, assignment_id: uuidv4(), client_contract_id: w.clientContractId,
+      discount_id: liveAssignmentDiscount, created_at: nowIso,
+    });
+
+    const result = await createDraft(w.clientContractId);
+    const draftFixedLineId = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Managed Seats' })
+      .first('contract_line_id')
+      .then((row: any) => row.contract_line_id as string);
+
+    const copiedLineLinks = await db('contract_line_discounts as cld')
+      .join('discounts as d', function joinDiscount(this: any) {
+        this.on('d.discount_id', '=', 'cld.discount_id').andOn('d.tenant', '=', 'cld.tenant');
+      })
+      .where({ 'cld.tenant': tenant, 'cld.contract_line_id': draftFixedLineId })
+      .select('d.discount_id', 'd.discount_name', 'd.discount_type', 'd.value', 'd.is_active');
+    // Only the live one, as a new independent definition with the same terms.
+    expect(copiedLineLinks).toHaveLength(1);
+    expect(copiedLineLinks[0].discount_name).toBe('Seat loyalty');
+    expect(Number(copiedLineLinks[0].value)).toBe(10);
+    expect(copiedLineLinks[0].discount_id).not.toBe(liveLineDiscount);
+
+    const copiedAssignmentLinks = await db('contract_discount_assignments as a')
+      .join('discounts as d', function joinDiscount(this: any) {
+        this.on('d.discount_id', '=', 'a.discount_id').andOn('d.tenant', '=', 'a.tenant');
+      })
+      .where({ 'a.tenant': tenant, 'a.client_contract_id': result.draft_client_contract_id })
+      .select('d.discount_id', 'd.discount_name');
+    expect(copiedAssignmentLinks).toHaveLength(1);
+    expect(copiedAssignmentLinks[0].discount_name).toBe('Account rebate');
+    expect(copiedAssignmentLinks[0].discount_id).not.toBe(liveAssignmentDiscount);
+
+    // The old term keeps billing with its own discounts to its last day.
+    const sourceLinks = await db('contract_line_discounts')
+      .where({ tenant, contract_line_id: w.fixedLineId })
+      .pluck('discount_id');
+    expect(sourceLinks.sort()).toEqual([liveLineDiscount, spentLineDiscount, inactiveLineDiscount].sort());
+  });
+
+  // The permission catalog grants billing:update to the client-portal Admin role, and the
+  // queue reads and changes every client's terms: the principal has to be an MSP one.
+  it('refuses a client-portal principal, even one holding billing permissions', async () => {
+    const w = await setup();
+    principalOverride = { user_id: userId, user_type: 'client', tenant, clientId: w.clientId };
+
+    await expect(createDraft(w.clientContractId)).resolves.toMatchObject({
+      permissionError: expect.stringContaining('Permission denied'),
+    });
+    const source = await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first();
+    expect(source.created_draft_contract_id).toBeNull();
+  });
+
+  it('refuses a principal from another tenant', async () => {
+    const w = await setup();
+    principalOverride = { user_id: userId, user_type: 'internal', tenant: uuidv4() };
+
+    await expect(createDraft(w.clientContractId)).resolves.toMatchObject({
+      permissionError: expect.stringContaining('Permission denied'),
+    });
+  });
+
+  it('is a clone of the live contract, never of a template', async () => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ template_contract_id: null });
+    const result = await createDraft(w.clientContractId);
+    const assignment = await db('client_contracts')
+      .where({ tenant, client_contract_id: result.draft_client_contract_id }).first();
+    // Carrying the source's template id would let the wizard's resume re-clone the template
+    // over the cloned lines; provenance lives on renewal_of_contract_id instead.
+    expect(assignment.template_contract_id).toBeNull();
+    const draftContract = await db('contracts')
+      .where({ tenant, contract_id: result.created_draft_contract_id }).first();
+    expect(draftContract.renewal_of_contract_id).toBe(w.contractId);
+  });
+});
+
+describe.runIf(enabled)('renewal draft dates after an auto-renewal', () => {
+  it('measures the successor from the term that is ending, not from the assignment start', async () => {
+    const w = await setup();
+    // The state one auto-renew extension leaves: end_date moved on a year, the rolled term's
+    // own first day recorded in renewal_cycle_start, start_date untouched.
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      end_date: '2027-12-31',
+      renewal_cycle_start: '2027-01-01',
+      renewal_cycle_end: '2027-12-31',
+      renewal_term_months: null,
+    });
+
+    const result = await createDraft(w.clientContractId);
+    // 12 months, not the 24 that start_date -> end_date would measure.
+    expect(result.start_date).toBe('2028-01-01');
+    expect(result.end_date).toBe('2028-12-31');
+  });
+
+  it('opens a lapsed term\'s successor today instead of back-dating the gap', async () => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ start_date: '2024-01-01', end_date: '2024-12-31', renewal_cycle_start: '2024-01-01' });
+
+    const result = await createDraft(w.clientContractId);
+    const today = new Date().toISOString().slice(0, 10);
+    expect(result.starts_after_lapse).toBe(true);
+    expect(result.start_date).toBe(today);
+    // Same term length, opening today: activating it never back-bills the lapse.
+    expect(result.end_date! > today).toBe(true);
   });
 });
 

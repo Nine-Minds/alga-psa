@@ -405,7 +405,7 @@ async function publishAutoRenewalExtensionEvents(
         updatedFields: ['end_date', 'decision_due_date'],
         changes,
       }),
-      ctx: { tenantId: tenant, occurredAt, actor: { type: 'system' } },
+      ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'SYSTEM' } },
       idempotencyKey: `contract_auto_renewed:${details.clientContractId}:${details.newEndDate}`,
     });
     await publishNonCatalogWorkflowEvent({
@@ -418,7 +418,7 @@ async function publishAutoRenewalExtensionEvents(
         changes,
         timestamp: occurredAt,
       },
-      ctx: { tenantId: tenant, occurredAt, actor: { type: 'system' } },
+      ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'SYSTEM' } },
       idempotencyKey: `client_contract_auto_renewed:${details.clientContractId}:${details.newEndDate}`,
     });
   } catch (error) {

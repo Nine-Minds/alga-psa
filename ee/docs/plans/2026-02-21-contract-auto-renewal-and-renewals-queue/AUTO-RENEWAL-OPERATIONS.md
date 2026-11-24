@@ -12,11 +12,38 @@ term end unless a non-renewing decision was recorded. The extension:
 - moves `client_contracts.end_date` on by `renewal_term_months`, falling back to the length of the
   expiring term (new end = (old end + 1 day) + N months − 1 day, so a term ending 28 Feb renews to
   31 Mar, not 28 Mar);
-- rolls the decision date, `renewal_cycle_end` and `renewal_cycle_key` with it;
+- rolls the decision date, `renewal_cycle_end` and `renewal_cycle_key` with it, and records the
+  rolled term's own first day in `renewal_cycle_start`;
 - is recorded on the work item as a system action (`last_action = 'system_auto_renewal_extension'`,
-  `last_action_by = null`);
+  `last_action_by = null`) **and** as an append-only `audit_logs` row
+  (`operation = 'contract_auto_renewal_extension'`, `user_id = null`, old → new end in
+  `changed_data`), because the work item's `last_action*` fields are a single slot the next action
+  overwrites;
+- publishes the same two events a person moving the end date by hand publishes — `CONTRACT_UPDATED`
+  and `CLIENT_CONTRACT_UPDATED`, actor `system`, after commit — so whatever tells an MSP about a
+  changed contract term tells them about a renewal too;
 - issues the `trigger_on_renewal` prepaid block for the new term, due on its first day;
 - materializes the new term's `recurring_service_periods`, so the engine bills it.
+
+**One term is one term.** The new term's length is measured from the start of the term that is
+ending (`renewal_cycle_start`), never from the assignment's `start_date`, which the extension leaves
+alone: without that, a 12-month contract with no `renewal_term_months` — the state of every
+tenant-default auto-renew — would renew for 12 months, then 24, then 48. `renewal_term_months`,
+when set, always wins; the fallback repeats whole months when the expiring term is an exact month
+multiple and otherwise its day length (a term authored as "the same day next year", 2 Jan 2026 –
+2 Jan 2027, is 367 days and walks forward a day each renewal — set `renewal_term_months` to pin it
+to calendar months).
+
+**A page load cannot stop a renewal.** `Contract.getAll` derives `expired` for the contract header
+as soon as `end_date < now`, which is already true on the term's last day — exactly when the
+extension fires — and ordinary report and billing-cycle screens persist that. The pass therefore
+accepts a header reading `active` **or** `expired` (never `draft`, `terminated`, `archived` or
+`published`) and takes the header back to `active` afterwards with the same shared writer a manual
+end-date edit uses.
+
+**No separate switch.** The renewal mode *is* the switch: `manual` and `none` are never extended,
+per contract or as the tenant default, and "Mark non-renewing" stops an individual renewal up to the
+moment the extension fires. Like every other maintenance pass, the job itself runs for all tenants.
 
 The renewals queue shows this **before** it happens: fixed-term rows stay visible while the term
 runs (an overdue decision is badged, not hidden), and the Renewal column reads
@@ -28,6 +55,11 @@ extension fires, and a recorded `non_renewing` always blocks it.
 The pass runs inside the renewal queue job (05:00) and fires in the window
 `[max(decision due date, end date − 3 days), end date]`, in the **tenant business date**. It never
 looks back: an assignment whose `end_date` has already passed is never extended.
+
+A term that ends mid-billing-period keeps billing exactly once across the extension: service periods
+are whole billing cycles and are never split at the end date, so the days between the old end and
+the next cycle boundary sit inside the period the invoice run already claimed, and regeneration
+(which starts at the billed boundary) neither drops them nor claims them again.
 
 With a **notice period of 0** the window collapses to the last day of the term. A single missed
 05:00 run then costs:
@@ -55,6 +87,23 @@ was set prospectively — a dated `usage_measurement_revisions` row rather than 
 — the state in force on the successor's **first day** is what is baked in; the source keeps its own
 revision history, and a revision dated after the successor opens is the source's future, not the
 successor's opening state.
+
+Discounts carry over too, so a draft and an in-place extension bill alike: the line-scoped
+(`contract_line_discounts`) and assignment-scoped (`contract_discount_assignments`) discounts still
+in force on the successor's first day are copied as new independent definitions of the same terms
+(the engine's own half-open in-force rule decides), and the source keeps its own to its last day. An
+inactive discount, or one whose end has passed by then, is spent and is not copied.
+
+A line the MSP **ended inside** the expiring term is not cloned: an in-place extension leaves such a
+line ended, so resurrecting it on the successor would make the draft bill more than the extension it
+stands in for.
+
+A successor is a clone of the **live** contract, so it does not carry `template_contract_id`:
+provenance runs through `renewal_of_contract_id` to the source instead. Carrying it would mark the
+draft template-derived, and the setup wizard's resume re-clones the template for such a draft. For
+the same reason the wizard now **refuses to resume a renewal draft** at all — Finish Setup deletes
+every line and rebuilds the draft from the wizard's smaller model — and points at the contract page,
+where a successor is reviewed, re-dated and activated.
 
 `contract_pricing_schedules` are **not** copied — they are term-scoped step pricing the engine still
 needs untouched on the source for its final periods — so the step in force at the draft's start date
@@ -90,17 +139,34 @@ its (possibly auto-extended) end date until the assignment goes live on path (a)
 completes the renewal in full. Closing the item on the header flip alone would have left the source
 untruncated for good and billed the whole new term twice.
 
-Completion re-owns prepaid blocks to the successor's matching lines, truncates the source term to the
-day before the successor starts when they would otherwise overlap (so a negotiated successor
+Completion is scoped to the client the successor belongs to: one contract can be assigned to several
+clients, and renewing it for one of them must not truncate or complete another's term.
+
+Completion re-owns prepaid blocks to the successor's matching lines, cancels the expiring term's
+`renewal`/`contract_start` block issuances that fall past its new end — the extension scheduled one
+for the term the successor has just taken over, and the successor issues its own — truncates the
+source term to the day before the successor starts when they would otherwise overlap (so a negotiated successor
 supersedes a system extension with no gap and no double billing), re-syncs the source's service
 periods and completes the work item — from whatever status it was in, since activation is itself the
 renewal decision. It refuses, rather than truncating, when an invoice (draft invoices included)
 already covers source service past that boundary, or when the successor would start on or before the
-term it renews; both messages tell the operator to adjust the draft's start date.
+term it renews; both messages tell the operator to adjust the draft's start date, and both arrive
+where the operator acted: a translated action error on "Set to Active", the header edit and the
+wizard finalize, and HTTP 422 (not 500) on both REST paths. The renewal queue's own refusals —
+create/replace draft, and completing a renewal whose successor assignment is still inactive — are
+translated action errors too, in all 11 locales.
 
 Because that work reads client-owned tables, the two contract-update entry points (c, d) now check
 the caller's client scope (`createClientScopeContext().permits('client', …)`) before running. A
 tenant with no published bundle assignment is unaffected.
+
+## Who may work the renewals queue
+
+Every renewals-queue action now requires an **MSP** principal in the same tenant, on top of the
+billing read/update permission: the permission catalog grants `billing:update` to the client-portal
+Admin role, and this queue reads every client's terms and can stop or start a renewal for any of
+them. The read-only lapsed list is bounded as a review queue, not an archive — terms that ended in
+the last 365 days, at most 100 rows, newest first, and it says so when there was more.
 
 ## Operator decisions (not performed by this change)
 
