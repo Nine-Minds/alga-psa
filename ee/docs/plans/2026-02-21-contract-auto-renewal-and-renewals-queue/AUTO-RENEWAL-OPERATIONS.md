@@ -240,3 +240,11 @@ the last 365 days, at most 100 rows, newest first, and it says so when there was
   stops, and any future outage miss). Per client, decide: create a renewal draft from the lapsed row,
   adjust its dates and activate it — or confirm non-renewal. **Back-billing a silent gap is a
   commercial decision per client; the pipeline will not do it.**
+- **Renewal drafts created before this change** are the empty one-day kind the fix is about: no
+  lines, starting *on* the old term's last day rather than after it. They are not rewritten. The
+  queue row surfaces each one as a linked draft with its dates, and the thing to do is **Replace
+  renewal draft** — the replacement is a real successor and the old draft is left unlinked and
+  inert. Activating a legacy draft as-is instead would truncate the source to the day before the
+  old end date; the truncation guard refuses that outright once any invoice (draft invoices
+  included) already covers the source past that day, which is the usual case for a term's last
+  month.

@@ -473,6 +473,10 @@ describe.runIf(enabled)('auto-renew and the prepaid forfeiture pass', () => {
 
   // The queue has to show the renewal that is coming BEFORE it happens, and keep showing the
   // next one after an extension: "Auto-renews <date> · N mo" reads from these three fields.
+  // This is the one case here that loads a 'use server' action, so it needs the server test
+  // config (the workspace-db lane this suite runs in) where next/next-auth are stubbed and
+  // inlined; run package-locally with packages/jobs/vitest.config.ts and only it fails, on
+  // next-auth's import of 'next/server'.
   it('shows the next auto-renewal in the queue after an extension', async () => {
     const w = await setup({ renewalTermMonths: 1, noticePeriodDays: 0 });
     const { listRenewalQueueRows } = await import('@alga-psa/billing/actions/renewalsQueueActions');
