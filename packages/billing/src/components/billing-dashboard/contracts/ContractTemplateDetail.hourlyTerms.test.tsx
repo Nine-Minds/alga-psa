@@ -77,7 +77,13 @@ import ContractTemplateDetail from './ContractTemplateDetail';
 
 const SERVICE_ID = 'service-hourly-1';
 
-function primeTemplate(terms: { minimum: number; roundUp: number }) {
+function primeTemplate(
+  terms: { minimum: number; roundUp: number },
+  lineTerms: { minimum: number | null; roundUp: number | null } = {
+    minimum: null,
+    roundUp: null,
+  },
+) {
   getContractByIdMock.mockResolvedValue({
     tenant: 'tenant-1',
     contract_id: 'template-1',
@@ -104,6 +110,8 @@ function primeTemplate(terms: { minimum: number; roundUp: number }) {
       billing_frequency: 'monthly',
       billing_timing: 'arrears',
       rate: null,
+      minimum_billable_time: lineTerms.minimum,
+      round_up_to_nearest: lineTerms.roundUp,
     },
   ]);
   getContractAssignmentsMock.mockResolvedValue([]);
@@ -149,5 +157,35 @@ describe('ContractTemplateDetail hourly terms wording', () => {
 
     expect(await screen.findByText('30 min')).toBeInTheDocument();
     expect(screen.getByText('10 min')).toBeInTheDocument();
+  });
+
+  // The engine bills the template line's own value over the per-service copy
+  // (resolveHourlyMinutes). No live writer sets a template line's value today;
+  // this keeps the list from lying the moment one does.
+  it("prefers the template line's own terms over the per-service copy", async () => {
+    primeTemplate({ minimum: 15, roundUp: 15 }, { minimum: 45, roundUp: 5 });
+
+    renderDetail();
+
+    expect(
+      await screen.findByTestId(`template-composition-minimum-${SERVICE_ID}`),
+    ).toHaveTextContent('45 min');
+    expect(
+      screen.getByTestId(`template-composition-round-up-${SERVICE_ID}`),
+    ).toHaveTextContent('5 min');
+    expect(screen.queryByText('15 min')).not.toBeInTheDocument();
+  });
+
+  it("reads a line's explicit 0 as none over per-service 15s", async () => {
+    primeTemplate({ minimum: 15, roundUp: 15 }, { minimum: 0, roundUp: 0 });
+
+    renderDetail();
+
+    expect(
+      await screen.findByTestId(`template-composition-minimum-${SERVICE_ID}`),
+    ).toHaveTextContent('No minimum');
+    expect(
+      screen.getByTestId(`template-composition-round-up-${SERVICE_ID}`),
+    ).toHaveTextContent('No rounding');
   });
 });

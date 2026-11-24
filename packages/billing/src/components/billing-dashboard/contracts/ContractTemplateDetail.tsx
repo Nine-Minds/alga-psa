@@ -74,6 +74,10 @@ import { getContractLineBillingTimingLabel } from "./contractLineBillingTimingLa
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { unitFixedServiceAmountCents } from "../../../lib/fixedServiceBasis";
 import {
+  hourlyMinutesOrNull,
+  resolveHourlyMinutes,
+} from "../../../lib/billing/compute/hourlyTerms";
+import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
@@ -81,6 +85,22 @@ import {
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
+
+/**
+ * What a template line + service pair would bill under, by the engine's own
+ * rule (resolveHourlyMinutes: the line's value wins, an explicit 0 included;
+ * the per-service copy applies only when the line carries none). null = neither
+ * side states a term, so there is nothing honest to print and the row is
+ * dropped — never a hardcoded 15.
+ */
+const templateHourlyMinutes = (
+  lineValue: number | null | undefined,
+  serviceValue: number | null | undefined,
+): number | null =>
+  hourlyMinutesOrNull(lineValue) === null &&
+  hourlyMinutesOrNull(serviceValue) === null
+    ? null
+    : resolveHourlyMinutes(lineValue, serviceValue);
 
 import TemplatePrepaidBlockPanel from "./TemplatePrepaidBlockPanel";
 
@@ -147,6 +167,9 @@ type TemplateContractLine = {
   invoice_line_description?: string | null;
   /** Muted second line under the bundle title (Fixed lines). */
   invoice_line_subtitle?: string | null;
+  /** The line's own hourly terms; null = the per-service copy applies. */
+  minimum_billable_time?: number | null;
+  round_up_to_nearest?: number | null;
   services: TemplateLineService[];
 };
 
@@ -279,6 +302,14 @@ const ContractTemplateDetail: React.FC = () => {
   const formatTemplateAmount = useTemplateMoney(templateCurrency);
   const formatTemplateRate = (minorUnits?: number | null) =>
     formatTemplateMinorUnits(formatTemplateAmount, t, minorUnits);
+  /** Resolved minutes as words: 0 is "none", never "0 min". */
+  const hourlyTermLabel = (minutes: number, noneLabel: string): string =>
+    minutes === 0
+      ? noneLabel
+      : t("templateDetail.composition.minutesValue", {
+          count: minutes,
+          defaultValue: "{{count}} min",
+        });
   const [summary, setSummary] = useState<TemplateSummary | null>(null);
   const [templateLines, setTemplateLines] = useState<TemplateContractLine[]>(
     [],
@@ -580,6 +611,8 @@ const ContractTemplateDetail: React.FC = () => {
               display_kind: (line as { display_kind?: string }).display_kind,
               invoice_line_description: (line as DetailedContractLineRow).invoice_line_description ?? null,
               invoice_line_subtitle: (line as DetailedContractLineRow).invoice_line_subtitle ?? null,
+              minimum_billable_time: line.minimum_billable_time ?? null,
+              round_up_to_nearest: line.round_up_to_nearest ?? null,
               services,
             } as TemplateContractLine;
           }),
@@ -2007,7 +2040,10 @@ const ContractTemplateDetail: React.FC = () => {
                                     </span>
                                   </span>
                                 )}
-                                {service.minimum_billable_time != null && (
+                                {templateHourlyMinutes(
+                                  line.minimum_billable_time,
+                                  service.minimum_billable_time,
+                                ) !== null && (
                                   <span>
                                     {t(
                                       "templateDetail.composition.minimumTimeLabel",
@@ -2015,40 +2051,45 @@ const ContractTemplateDetail: React.FC = () => {
                                         defaultValue: "Minimum Time:",
                                       },
                                     )}{" "}
-                                    <span className="font-medium">
-                                      {/* A stored 0 is "none", not "0 min". */}
-                                      {Number(service.minimum_billable_time) === 0
-                                        ? t("templateDetail.composition.noMinimum", {
-                                            defaultValue: "No minimum",
-                                          })
-                                        : t(
-                                            "templateDetail.composition.minutesValue",
-                                            {
-                                              count: service.minimum_billable_time,
-                                              defaultValue: "{{count}} min",
-                                            },
-                                          )}
+                                    <span
+                                      className="font-medium"
+                                      data-testid={`template-composition-minimum-${service.service_id}`}
+                                    >
+                                      {/* The line's own value wins; a stored 0 is "none", not "0 min". */}
+                                      {hourlyTermLabel(
+                                        resolveHourlyMinutes(
+                                          line.minimum_billable_time,
+                                          service.minimum_billable_time,
+                                        ),
+                                        t("templateDetail.composition.noMinimum", {
+                                          defaultValue: "No minimum",
+                                        }),
+                                      )}
                                     </span>
                                   </span>
                                 )}
-                                {service.round_up_to_nearest != null && (
+                                {templateHourlyMinutes(
+                                  line.round_up_to_nearest,
+                                  service.round_up_to_nearest,
+                                ) !== null && (
                                   <span>
                                     {t(
                                       "templateDetail.composition.roundUpLabel",
                                       { defaultValue: "Round Up:" },
                                     )}{" "}
-                                    <span className="font-medium">
-                                      {Number(service.round_up_to_nearest) === 0
-                                        ? t("templateDetail.composition.noRounding", {
-                                            defaultValue: "No rounding",
-                                          })
-                                        : t(
-                                            "templateDetail.composition.minutesValue",
-                                            {
-                                              count: service.round_up_to_nearest,
-                                              defaultValue: "{{count}} min",
-                                            },
-                                          )}
+                                    <span
+                                      className="font-medium"
+                                      data-testid={`template-composition-round-up-${service.service_id}`}
+                                    >
+                                      {hourlyTermLabel(
+                                        resolveHourlyMinutes(
+                                          line.round_up_to_nearest,
+                                          service.round_up_to_nearest,
+                                        ),
+                                        t("templateDetail.composition.noRounding", {
+                                          defaultValue: "No rounding",
+                                        }),
+                                      )}
                                     </span>
                                   </span>
                                 )}
