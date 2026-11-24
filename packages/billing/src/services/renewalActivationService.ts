@@ -19,6 +19,9 @@ import { toDateOnly } from '../lib/prepaidBlockDates';
  *     re-synced;
  *  3. the source renewal work item is completed, recording the status it came from.
  *
+ * Everything is scoped to the client the activated successor belongs to: one contract can be
+ * assigned to several clients, and renewing it for one of them must not touch another's term.
+ *
  * Activation IS the renewal decision: it completes the item from `pending`, `renewing`,
  * `snoozed` and `non_renewing` alike. Idempotent: an item already `completed`, or an
  * activated contract that is not a renewal, is a no-op, so call sites can be liberal.
@@ -33,11 +36,41 @@ import { toDateOnly } from '../lib/prepaidBlockDates';
  * bill the same months over again. That call returns `no_successor_assignment` and changes
  * nothing; the activation of the assignment that follows completes the renewal in full.
  */
+export type RenewalActivationRefusalCode =
+  | 'successor_starts_before_source_start'
+  | 'source_invoiced_past_boundary';
+
+/**
+ * A refusal the operator has to act on (adjust the draft's dates), not a bug: it carries a
+ * code, the i18n key of its message and that message's parameters, so every caller — the
+ * two UI actions, the wizard and both REST endpoints — can report it in the place the user
+ * acted, translated, instead of leaking a raw English string or a 500.
+ */
 export class RenewalActivationError extends Error {
-  constructor(message: string) {
+  readonly code: RenewalActivationRefusalCode;
+  readonly translationKey: string;
+  readonly params: Record<string, string>;
+
+  constructor(
+    code: RenewalActivationRefusalCode,
+    message: string,
+    translationKey: string,
+    params: Record<string, string>,
+  ) {
     super(message);
     this.name = 'RenewalActivationError';
+    this.code = code;
+    this.translationKey = translationKey;
+    this.params = params;
   }
+}
+
+/** The action-error shape of a renewal-activation refusal; null for anything else. */
+export function describeRenewalActivationRefusal(
+  error: unknown,
+): { message: string; translationKey: string; params: Record<string, string> } | null {
+  if (!(error instanceof RenewalActivationError)) return null;
+  return { message: error.message, translationKey: error.translationKey, params: error.params };
 }
 
 export interface RenewalActivationCompletion {
@@ -78,10 +111,31 @@ export async function completeRenewalActivation(
     return { completed: false, reason: 'not_a_renewal' };
   }
 
-  // The source's current term: its active assignment (latest start when a contract was
-  // assigned more than once).
+  // The successor only bills once its own assignment is active. Until then there is nothing
+  // to complete: closing the item here would leave the source term untruncated for good.
+  // Read first, because the client it belongs to is what scopes the source term below.
+  const successorAssignment = await db.table('client_contracts')
+    .where({ contract_id: params.activatedContractId, is_active: true })
+    .orderBy('start_date', 'asc')
+    .first('client_contract_id', 'start_date', 'client_id');
+  const successorStart = toDateOnly(successorAssignment?.start_date);
+  if (!successorStart || !successorAssignment?.client_id) {
+    return {
+      completed: false,
+      reason: 'no_successor_assignment',
+      source_contract_id: sourceContractId,
+    };
+  }
+
+  // The source's current term, for the client this successor belongs to: one contract can be
+  // assigned to several clients, and only the renewing client's term may be truncated and
+  // completed. Latest start when that client holds more than one live assignment of it.
   const sourceAssignment = await db.table('client_contracts')
-    .where({ contract_id: sourceContractId, is_active: true })
+    .where({
+      contract_id: sourceContractId,
+      client_id: successorAssignment.client_id,
+      is_active: true,
+    })
     .orderBy('start_date', 'desc')
     .first('client_contract_id', 'status', 'start_date', 'end_date', 'contract_id');
   if (!sourceAssignment) {
@@ -93,23 +147,6 @@ export async function completeRenewalActivation(
     return {
       completed: false,
       reason: 'already_completed',
-      source_client_contract_id: sourceAssignment.client_contract_id,
-      source_contract_id: sourceContractId,
-      previous_status: previousStatus,
-    };
-  }
-
-  // The successor only bills once its own assignment is active. Until then there is nothing
-  // to complete: closing the item here would leave the source term untruncated for good.
-  const successorAssignment = await db.table('client_contracts')
-    .where({ contract_id: params.activatedContractId, is_active: true })
-    .orderBy('start_date', 'asc')
-    .first('client_contract_id', 'start_date');
-  const successorStart = toDateOnly(successorAssignment?.start_date);
-  if (!successorStart) {
-    return {
-      completed: false,
-      reason: 'no_successor_assignment',
       source_client_contract_id: sourceAssignment.client_contract_id,
       source_contract_id: sourceContractId,
       previous_status: previousStatus,
@@ -129,8 +166,11 @@ export async function completeRenewalActivation(
   if (sourceEnd === null || sourceEnd >= successorStart) {
     if (sourceStart && successorStart <= sourceStart) {
       throw new RenewalActivationError(
+        'successor_starts_before_source_start',
         `The renewal contract starts on ${successorStart}, on or before the expiring term's start (${sourceStart}). ` +
         'Adjust the renewal draft\'s start date so it follows the term it renews.',
+        'msp/contracts:errors.renewals.activation.startsBeforeSourceStart',
+        { successorStart, sourceStart },
       );
     }
 
@@ -140,10 +180,14 @@ export async function completeRenewalActivation(
       boundary: successorStart,
     });
     if (invoicedPastBoundary) {
+      const invoice = invoicedPastBoundary.invoice_number ?? invoicedPastBoundary.invoice_id;
       throw new RenewalActivationError(
+        'source_invoiced_past_boundary',
         `The expiring contract already has an invoice covering service on or after ${successorStart} ` +
-        `(invoice ${invoicedPastBoundary.invoice_number ?? invoicedPastBoundary.invoice_id}). ` +
+        `(invoice ${invoice}). ` +
         'Adjust the renewal draft\'s start date so it begins after the billed period.',
+        'msp/contracts:errors.renewals.activation.sourceInvoicedPastBoundary',
+        { successorStart, invoice },
       );
     }
 
@@ -157,6 +201,21 @@ export async function completeRenewalActivation(
       contractId: sourceContractId,
       sourceRunPrefix: 'renewal_activation_source_truncation',
     });
+
+    // The term the source no longer has must not still sell a Prepaid Block for it: an
+    // auto-renew extension scheduled a `renewal` issuance on the source for the term this
+    // successor has just taken over, and the successor issues its own. Cancel the source's
+    // issuances that fall past its new end (block expiry issuances are not touched here —
+    // `reownBlocksForRenewalActivation` moves or supersedes those with their blocks).
+    await db.table('contract_line_block_issuances')
+      .where({ client_contract_id: sourceAssignment.client_contract_id, status: 'scheduled' })
+      .whereIn('trigger_kind', ['renewal', 'contract_start'])
+      .andWhere('due_date', '>', newEnd)
+      .update({
+        status: 'cancelled',
+        cancel_reason: 'The renewal contract took over this term; the expiring term no longer issues its block',
+        updated_at: new Date().toISOString(),
+      });
   }
 
   const updatedAt = new Date().toISOString();

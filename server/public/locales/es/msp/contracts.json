@@ -1233,7 +1233,9 @@
         "endedOn": "Plazo finalizado"
       },
       "description": "Contratos con renovación automática cuyo plazo ya terminó. No se renuevan ni se facturan con efecto retroactivo de forma automática: cree un borrador de renovación, ajuste sus fechas y actívelo, o confirme la no renovación.",
-      "title": "Contratos con renovación automática vencidos"
+      "title": "Contratos con renovación automática vencidos",
+      "lookback": "Plazos que terminaron en los últimos {{days}} días.",
+      "truncated": "Solo se muestran los {{shown}} más recientes."
     },
     "loading": "Cargando contratos del cliente...",
     "po": {
@@ -2892,7 +2894,8 @@
       "currencyPricingMissing": "No se puede crear el contrato en {{currency}}. No hay precio en {{currency}} para: {{services}}.",
       "invalidTemplateCurrency": "«{{currency}}» no es un código de moneda ISO 4217 válido",
       "templateCurrencyHasPriceSet": "Esta plantilla ya tiene una lista de precios en {{currency}}. Elimínela antes de convertir {{currency}} en la moneda base.",
-      "standingTerms": "Este borrador tiene condiciones de descuento recurrentes. Edite las pestañas Líneas y Descuentos para conservarlas."
+      "standingTerms": "Este borrador tiene condiciones de descuento recurrentes. Edite las pestañas Líneas y Descuentos para conservarlas.",
+      "renewalDraftNotResumable": "Este borrador de renovación se copió del contrato que renueva, así que el asistente de configuración no puede editarlo sin reconstruir sus líneas de contrato. Revíselo y actívelo en la página del contrato."
     },
     "pricingSchedule": {
       "endAfterEffective": "La fecha de fin debe ser posterior a la fecha de entrada en vigor",
@@ -2916,7 +2919,16 @@
       "ownerUnavailable": "El responsable de renovación seleccionado ya no está disponible. Actualice la página e inténtelo de nuevo.",
       "activatedContractIdRequired": "Se requiere el id del contrato de renovación activado.",
       "contractNotActive": "El contrato de renovación activado ya no está activo. Actualice la página e inténtelo de nuevo.",
-      "manualRetryDueOnly": "El reintento manual solo está disponible para los ciclos de renovación vencidos."
+      "manualRetryDueOnly": "El reintento manual solo está disponible para los ciclos de renovación vencidos.",
+      "draftDatesNotComputable": "Este contrato no tiene fechas de plazo utilizables, por lo que no se puede fechar un borrador de renovación. Primero establezca su fecha de inicio.",
+      "draftSystemManaged": "Los contratos predeterminados gestionados por el sistema solo sirven para la atribución, por lo que no se pueden renovar.",
+      "draftStatusNotEligible": "Un borrador de renovación solo se puede crear mientras la renovación está abierta (esta está en {{status}}).",
+      "activation": {
+        "startsBeforeSourceStart": "El contrato de renovación comienza el {{successorStart}}, en la fecha de inicio del plazo que vence o antes ({{sourceStart}}). Ajuste la fecha de inicio del borrador de renovación para que siga al plazo que renueva.",
+        "sourceInvoicedPastBoundary": "El contrato que vence ya tiene una factura que cubre servicio a partir del {{successorStart}} (factura {{invoice}}). Ajuste la fecha de inicio del borrador de renovación para que comience después del periodo facturado.",
+        "successorAssignmentInactive": "Este contrato de renovación aún no tiene una asignación de cliente activa. Active su asignación para completar la renovación.",
+        "notLinked": "Ese contrato no es la renovación de este contrato. Actualice la página e inténtelo de nuevo."
+      }
     }
   },
   "wizardFirstInvoice": {

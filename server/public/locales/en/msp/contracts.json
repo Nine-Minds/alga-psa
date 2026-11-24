@@ -1233,7 +1233,9 @@
         "endedOn": "Term ended"
       },
       "description": "Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.",
-      "title": "Lapsed auto-renew contracts"
+      "title": "Lapsed auto-renew contracts",
+      "lookback": "Terms that ended in the last {{days}} days.",
+      "truncated": "Only the most recent {{shown}} are listed."
     },
     "loading": "Loading client contracts...",
     "po": {
@@ -2892,7 +2894,8 @@
       "currencyPricingMissing": "Cannot create contract in {{currency}}. No {{currency}} price is set for: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" is not a valid ISO 4217 currency code",
       "templateCurrencyHasPriceSet": "This template already has a {{currency}} price set. Delete it before making {{currency}} the base currency.",
-      "standingTerms": "This draft has standing discount terms. Edit its Lines and Discounts tabs to preserve those terms."
+      "standingTerms": "This draft has standing discount terms. Edit its Lines and Discounts tabs to preserve those terms.",
+      "renewalDraftNotResumable": "This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page."
     },
     "pricingSchedule": {
       "endAfterEffective": "End date must be after effective date",
@@ -2916,7 +2919,16 @@
       "ownerUnavailable": "The selected renewal owner is no longer available. Please refresh and try again.",
       "activatedContractIdRequired": "Activated renewal contract id is required.",
       "contractNotActive": "The activated renewal contract is no longer active. Please refresh and try again.",
-      "manualRetryDueOnly": "Manual retry is only available for due renewal cycles."
+      "manualRetryDueOnly": "Manual retry is only available for due renewal cycles.",
+      "draftDatesNotComputable": "This contract has no usable term dates, so a renewal draft cannot be dated. Set its start date first.",
+      "draftSystemManaged": "System-managed default contracts are attribution-only, so they cannot be renewed.",
+      "draftStatusNotEligible": "A renewal draft can only be created while the renewal is open (this one is {{status}}).",
+      "activation": {
+        "startsBeforeSourceStart": "The renewal contract starts on {{successorStart}}, on or before the expiring term's start ({{sourceStart}}). Adjust the renewal draft's start date so it follows the term it renews.",
+        "sourceInvoicedPastBoundary": "The expiring contract already has an invoice covering service on or after {{successorStart}} (invoice {{invoice}}). Adjust the renewal draft's start date so it begins after the billed period.",
+        "successorAssignmentInactive": "This renewal contract has no active client assignment yet. Set its assignment to active to complete the renewal.",
+        "notLinked": "That contract is not the renewal of this contract. Please refresh and try again."
+      }
     }
   },
   "wizardFirstInvoice": {

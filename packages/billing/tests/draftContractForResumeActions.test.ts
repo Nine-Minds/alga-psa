@@ -638,6 +638,44 @@ describe('getDraftContractForResume action', () => {
     });
   });
 
+  // A renewal draft is a clone of the live contract it renews. Finish Setup deletes every line
+  // and rebuilds the draft from the wizard's smaller model (and re-clones the template for a
+  // template-derived draft), which would silently drop usage tiers, the Prepaid Block overlay
+  // and negotiated rates. The wizard refuses it instead; the contract page is where it is
+  // reviewed and activated.
+  it('refuses to resume a renewal draft in the wizard', async () => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'renewal-draft-1',
+        contract_name: 'Gold Support (Renewal Draft)',
+        contract_description: null,
+        status: 'draft',
+        billing_frequency: 'monthly',
+        currency_code: 'USD',
+        renewal_of_contract_id: 'contract-1',
+      },
+      client_contracts: {
+        contract_id: 'renewal-draft-1',
+        client_id: 'client-1',
+        start_date: '2027-01-01T00:00:00.000Z',
+        end_date: '2027-12-31T00:00:00.000Z',
+        po_required: false,
+        po_number: null,
+        po_amount: null,
+        template_contract_id: null,
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    fetchDetailedContractLines.mockResolvedValue([]);
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    await expect(getDraftContractForResume('renewal-draft-1')).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    });
+    // Refused before it reads any line: nothing can be rebuilt from it.
+    expect(fetchDetailedContractLines).not.toHaveBeenCalled();
+  });
+
   it('user without contract create permission cannot resume drafts (T063)', async () => {
     vi.mocked(hasPermission).mockImplementation((_user, _domain, action) => action !== 'create');
     createTenantKnex.mockResolvedValue({ knex: makeKnex({ contracts: null, client_contracts: null }) });

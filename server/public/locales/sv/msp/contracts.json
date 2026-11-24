@@ -1233,7 +1233,9 @@
         "endedOn": "Avtalstiden slutade"
       },
       "description": "Avtal med automatisk förnyelse vars avtalstid redan har löpt ut. De förnyas inte och efterfaktureras inte automatiskt: skapa ett förnyelseutkast, justera datumen och aktivera det, eller bekräfta att avtalet inte förnyas.",
-      "title": "Förfallna avtal med automatisk förnyelse"
+      "title": "Förfallna avtal med automatisk förnyelse",
+      "lookback": "Avtalstider som löpte ut under de senaste {{days}} dagarna.",
+      "truncated": "Endast de {{shown}} senaste visas."
     },
     "loading": "Läser in kundavtal…",
     "po": {
@@ -2892,7 +2894,8 @@
       "currencyPricingMissing": "Avtalet kan inte skapas i {{currency}}. Inget pris i {{currency}} är angivet för: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" är inte en giltig ISO 4217-valutakod",
       "templateCurrencyHasPriceSet": "Den här mallen har redan en prislista i {{currency}}. Ta bort den innan {{currency}} blir basvaluta.",
-      "standingTerms": "Det här utkastet har löpande rabattvillkor. Redigera flikarna Rader och Rabatter för att bevara villkoren."
+      "standingTerms": "Det här utkastet har löpande rabattvillkor. Redigera flikarna Rader och Rabatter för att bevara villkoren.",
+      "renewalDraftNotResumable": "Det här förnyelseutkastet kopierades från avtalet det förnyar, så konfigurationsguiden kan inte ändra det utan att bygga om dess avtalsrader. Granska och aktivera det på avtalssidan."
     },
     "pricingSchedule": {
       "endAfterEffective": "Slutdatum måste vara efter datumet då ändringen börjar gälla",
@@ -2916,7 +2919,16 @@
       "ownerUnavailable": "Den valda förnyelseansvariga är inte längre tillgänglig. Ladda om sidan och försök igen.",
       "activatedContractIdRequired": "ID för det aktiverade förnyelseavtalet krävs.",
       "contractNotActive": "Det aktiverade förnyelseavtalet är inte längre aktivt. Ladda om sidan och försök igen.",
-      "manualRetryDueOnly": "Manuellt återförsök är bara tillgängligt för förnyelsecykler vars förnyelsedatum har nåtts."
+      "manualRetryDueOnly": "Manuellt återförsök är bara tillgängligt för förnyelsecykler vars förnyelsedatum har nåtts.",
+      "draftDatesNotComputable": "Det här avtalet har inga användbara avtalstidsdatum, så ett förnyelseutkast kan inte dateras. Ange först dess startdatum.",
+      "draftSystemManaged": "Systemhanterade standardavtal används bara för härledning och kan därför inte förnyas.",
+      "draftStatusNotEligible": "Ett förnyelseutkast kan bara skapas medan förnyelsen är öppen (den här är {{status}}).",
+      "activation": {
+        "startsBeforeSourceStart": "Förnyelseavtalet börjar {{successorStart}}, på eller före startdatumet för avtalstiden som löper ut ({{sourceStart}}). Justera förnyelseutkastets startdatum så att det följer efter avtalstiden det förnyar.",
+        "sourceInvoicedPastBoundary": "Avtalet som löper ut har redan en faktura som täcker tjänster från och med {{successorStart}} (faktura {{invoice}}). Justera förnyelseutkastets startdatum så att det börjar efter den fakturerade perioden.",
+        "successorAssignmentInactive": "Det här förnyelseavtalet har ännu ingen aktiv kundtilldelning. Aktivera tilldelningen för att slutföra förnyelsen.",
+        "notLinked": "Det avtalet är inte förnyelsen av det här avtalet. Ladda om sidan och försök igen."
+      }
     }
   },
   "wizardFirstInvoice": {

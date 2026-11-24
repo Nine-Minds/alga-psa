@@ -96,7 +96,7 @@ import {
 import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
-import { completeRenewalActivation } from '@alga-psa/billing/services/renewalActivationService';
+import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import ContractModel from '@alga-psa/billing/models/contract';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -1367,6 +1367,11 @@ export class ContractLineService extends BaseService<IContractLine> {
     try {
       await updateContractHeaderWithEvents(knex, context.tenant, current, data as any, context.userId);
     } catch (error) {
+      // Taking a renewal draft live here completes the renewal; a refusal is about the
+      // draft's dates and the operator can fix it, so 422 rather than 500.
+      if (error instanceof RenewalActivationError) {
+        throw new UnprocessableEntityError(error.message);
+      }
       if (error instanceof ContractUpdateError) {
         // System-managed contracts are not editable at all (422); the remaining rules are
         // conflicts with the contract's current state (409).
@@ -1526,11 +1531,19 @@ export class ContractLineService extends BaseService<IContractLine> {
           activateClientContractAssignment(trx, context.tenant, clientContractId)
         );
         // Same shared completion as the UI "Set to Active": a renewal draft going live
-        // re-owns its blocks, truncates the expiring term and closes the work item.
-        await completeRenewalActivation(trx, context.tenant, {
-          activatedContractId: contractId,
-          actorUserId: context.userId ?? null,
-        });
+        // re-owns its blocks, truncates the expiring term and closes the work item. A
+        // refusal is about the draft's dates, so it answers 422, not 500.
+        try {
+          await completeRenewalActivation(trx, context.tenant, {
+            activatedContractId: contractId,
+            actorUserId: context.userId ?? null,
+          });
+        } catch (error) {
+          if (error instanceof RenewalActivationError) {
+            throw new UnprocessableEntityError(error.message);
+          }
+          throw error;
+        }
       }
 
       await syncRecurringServicePeriodsForContract(trx, {

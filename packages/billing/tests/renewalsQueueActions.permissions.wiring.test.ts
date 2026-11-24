@@ -8,9 +8,13 @@ const source = readFileSync(
 
 describe('renewalsQueueActions permission wiring', () => {
   it('enforces billing update permission for queue mutation actions', () => {
-    expect(source).toContain("const requireBillingUpdatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {");
-    expect(source).toContain("if (!await hasPermission(user as any, 'billing', 'update')) {");
-    expect(source).toContain("return permissionError('Permission denied: Cannot update renewals queue', 'msp/contracts:errors.renewals.permissions.update');");
+    expect(source).toContain("const requireBillingUpdatePermission = async (user: unknown, tenant: string): Promise<ActionPermissionError | null> =>");
+    expect(source).toContain("if (!await hasPermission(user as any, 'billing', action)) {");
+    expect(source).toContain("requireMspBillingPermission(user, tenant, 'update', 'update renewals queue', 'msp/contracts:errors.renewals.permissions.update')");
+    // The renewals queue is an MSP surface: billing:update alone (the client-portal Admin
+    // role holds it) never reaches it, and never across tenants.
+    expect(source).toContain("import { isMspPrincipalUserType, type RenewalWorkItemStatus } from '@alga-psa/types';");
+    expect(source).toContain("if (!principal || principal.tenant !== tenant || !isMspPrincipalUserType(principal.user_type as any)) {");
 
     expect(source).toContain("export const markRenewalQueueItemRenewing = withAuth(async (");
     expect(source).toContain("export const markRenewalQueueItemNonRenewing = withAuth(async (");
@@ -22,7 +26,7 @@ describe('renewalsQueueActions permission wiring', () => {
     expect(source).toContain("export const completeRenewalQueueItemForNonRenewal = withAuth(async (");
     expect(source).toContain("export const retryRenewalQueueTicketCreation = withAuth(async (");
 
-    const permissionCallCount = source.split('requireBillingUpdatePermission(user);').length - 1;
+    const permissionCallCount = source.split('requireBillingUpdatePermission(user, tenant);').length - 1;
     expect(permissionCallCount).toBe(9);
   });
 });

@@ -1233,7 +1233,9 @@
         "endedOn": "Laufzeit endete"
       },
       "description": "Verträge mit automatischer Verlängerung, deren Laufzeit bereits endete. Sie werden nicht automatisch verlängert oder nachberechnet: Erstellen Sie einen Verlängerungsentwurf, passen Sie dessen Daten an und aktivieren Sie ihn, oder bestätigen Sie die Nichtverlängerung.",
-      "title": "Abgelaufene Verträge mit automatischer Verlängerung"
+      "title": "Abgelaufene Verträge mit automatischer Verlängerung",
+      "lookback": "Laufzeiten, die in den letzten {{days}} Tagen endeten.",
+      "truncated": "Es werden nur die letzten {{shown}} angezeigt."
     },
     "loading": "Kundenverträge werden geladen...",
     "po": {
@@ -2892,7 +2894,8 @@
       "currencyPricingMissing": "Der Vertrag kann nicht in {{currency}} erstellt werden. Für folgende Services ist kein Preis in {{currency}} hinterlegt: {{services}}.",
       "invalidTemplateCurrency": "„{{currency}}“ ist kein gültiger ISO-4217-Währungscode",
       "templateCurrencyHasPriceSet": "Diese Vorlage hat bereits eine Preisliste in {{currency}}. Löschen Sie sie, bevor {{currency}} die Basiswährung wird.",
-      "standingTerms": "Dieser Entwurf enthält dauerhafte Rabattbedingungen. Bearbeiten Sie die Registerkarten Positionen und Rabatte, um diese Bedingungen beizubehalten."
+      "standingTerms": "Dieser Entwurf enthält dauerhafte Rabattbedingungen. Bearbeiten Sie die Registerkarten Positionen und Rabatte, um diese Bedingungen beizubehalten.",
+      "renewalDraftNotResumable": "Dieser Verlängerungsentwurf wurde aus dem verlängerten Vertrag kopiert; der Einrichtungsassistent kann ihn nicht bearbeiten, ohne seine Vertragslinien neu aufzubauen. Prüfen und aktivieren Sie ihn auf der Vertragsseite."
     },
     "pricingSchedule": {
       "endAfterEffective": "Das Enddatum muss nach dem Gültigkeitsdatum liegen",
@@ -2916,7 +2919,16 @@
       "ownerUnavailable": "Der ausgewählte Verantwortliche für die Verlängerung ist nicht mehr verfügbar. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "activatedContractIdRequired": "Die ID des aktivierten Verlängerungsvertrags ist erforderlich.",
       "contractNotActive": "Der aktivierte Verlängerungsvertrag ist nicht mehr aktiv. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "manualRetryDueOnly": "Ein manueller Wiederholungsversuch ist nur für fällige Verlängerungszyklen möglich."
+      "manualRetryDueOnly": "Ein manueller Wiederholungsversuch ist nur für fällige Verlängerungszyklen möglich.",
+      "draftDatesNotComputable": "Dieser Vertrag hat keine verwertbaren Laufzeitdaten, daher kann ein Verlängerungsentwurf nicht datiert werden. Legen Sie zuerst das Startdatum fest.",
+      "draftSystemManaged": "Systemverwaltete Standardverträge dienen nur der Zuordnung und können daher nicht verlängert werden.",
+      "draftStatusNotEligible": "Ein Verlängerungsentwurf kann nur erstellt werden, solange die Verlängerung offen ist (diese ist {{status}}).",
+      "activation": {
+        "startsBeforeSourceStart": "Der Verlängerungsvertrag beginnt am {{successorStart}}, also am oder vor dem Beginn der auslaufenden Laufzeit ({{sourceStart}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es auf die verlängerte Laufzeit folgt.",
+        "sourceInvoicedPastBoundary": "Für den auslaufenden Vertrag gibt es bereits eine Rechnung, die Leistungen ab dem {{successorStart}} abdeckt (Rechnung {{invoice}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es nach dem abgerechneten Zeitraum beginnt.",
+        "successorAssignmentInactive": "Dieser Verlängerungsvertrag hat noch keine aktive Kundenzuweisung. Setzen Sie die Zuweisung auf aktiv, um die Verlängerung abzuschließen.",
+        "notLinked": "Dieser Vertrag ist nicht die Verlängerung dieses Vertrags. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+      }
     }
   },
   "wizardFirstInvoice": {

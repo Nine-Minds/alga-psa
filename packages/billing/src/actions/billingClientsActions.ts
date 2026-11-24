@@ -30,7 +30,7 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
-import { completeRenewalActivation } from '../services/renewalActivationService';
+import { completeRenewalActivation, describeRenewalActivationRefusal } from '../services/renewalActivationService';
 import {
   actionError,
   permissionError,
@@ -41,6 +41,12 @@ import {
 export type BillingClientsActionError = ActionMessageError | ActionPermissionError;
 
 function billingClientsActionErrorFrom(error: unknown): BillingClientsActionError | null {
+  // "Set to Active" on a renewal draft completes the renewal; a refusal there is the
+  // operator's to act on (adjust the draft's dates), so it is shown where they clicked.
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
+  }
   if (error instanceof ContractAlreadyActiveScheduledError) {
     return actionError(
       error.message,

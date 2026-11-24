@@ -19,14 +19,17 @@ const sharedClientContracts = read('../../../shared/billingClients/clientContrac
  */
 describe('renewal activation completion call sites', () => {
   it('runs the shared completion on the UI "Set to Active" assignment path', () => {
-    expect(billingClientsActions).toContain("import { completeRenewalActivation } from '../services/renewalActivationService';");
+    expect(billingClientsActions).toContain("import { completeRenewalActivation, describeRenewalActivationRefusal } from '../services/renewalActivationService';");
     expect(billingClientsActions).toContain('await completeRenewalActivation(trx, tenant, {');
     expect(billingClientsActions).toContain('activatedContractId: activatedAssignment.contract_id,');
   });
 
   it('runs it on the REST assignment activation', () => {
-    expect(contractLineService).toContain("import { completeRenewalActivation } from '@alga-psa/billing/services/renewalActivationService';");
+    expect(contractLineService).toContain("import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';");
     expect(contractLineService).toContain('await completeRenewalActivation(trx, context.tenant, {');
+    // A refusal is about the draft's dates: 422 on both REST paths, never a 500.
+    expect(contractLineService.split('if (error instanceof RenewalActivationError) {').length - 1).toBe(2);
+    expect(contractLineService).toContain('throw new UnprocessableEntityError(error.message);');
   });
 
   it('runs it inside the contract header update, with CONTRACT_UPDATED published after commit', () => {
@@ -49,6 +52,29 @@ describe('renewal activation completion call sites', () => {
     // activateClientContractAssignment is reached only through the two call sites asserted above.
     expect(sharedClientContracts).toContain('export async function activateClientContractAssignment(');
     expect(sharedClientContracts).toContain('const needsHeaderActivation = contract.status === \'draft\' || contract.is_active === false;');
+  });
+
+  it('reports a refusal where the user acted, with a translation key', () => {
+    // Each refusal carries its i18n key and params, and every action layer maps it.
+    expect(service).toContain('export function describeRenewalActivationRefusal(');
+    expect(service).toContain("'msp/contracts:errors.renewals.activation.startsBeforeSourceStart',");
+    expect(service).toContain("'msp/contracts:errors.renewals.activation.sourceInvoicedPastBoundary',");
+    for (const actions of [billingClientsActions, read('../src/actions/contractActions.ts'), read('../src/actions/contractWizardActionErrors.ts'), read('../src/actions/renewalsQueueActions.ts')]) {
+      expect(actions).toContain('const activationRefusal = describeRenewalActivationRefusal(error);');
+      expect(actions).toContain('return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);');
+    }
+  });
+
+  it('scopes the expiring term to the client the successor belongs to', () => {
+    // One contract can be assigned to several clients; renewing it for one must not truncate
+    // or complete another client's term.
+    expect(service).toContain('client_id: successorAssignment.client_id,');
+    expect(service).toContain("first('client_contract_id', 'start_date', 'client_id')");
+  });
+
+  it('stops the expiring term selling a Prepaid Block for the term it handed over', () => {
+    expect(service).toContain(".whereIn('trigger_kind', ['renewal', 'contract_start'])");
+    expect(service).toContain("status: 'cancelled',");
   });
 
   it('keeps the completion idempotent and liberal to call', () => {

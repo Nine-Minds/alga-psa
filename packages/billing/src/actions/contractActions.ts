@@ -25,6 +25,7 @@ import {
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import { describeRenewalActivationRefusal } from '../services/renewalActivationService';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
@@ -71,6 +72,13 @@ class ContractActionDomainError extends Error {
 function contractActionErrorFrom(error: unknown, permissionMessageKey?: string): ContractActionError | null {
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+  }
+
+  // A header edit that takes a renewal draft live completes the renewal; its refusals are
+  // the operator's to act on (adjust the draft's dates).
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
   }
 
   if (error instanceof ContractActionDomainError || error instanceof ContractScopeError) {

@@ -1233,7 +1233,9 @@
         "endedOn": "Koniec okresu"
       },
       "description": "Umowy z automatycznym odnowieniem, których okres już się zakończył. Nie są odnawiane ani rozliczane wstecz automatycznie: utwórz wersję roboczą odnowienia, dostosuj jej daty i aktywuj ją albo potwierdź brak odnowienia.",
-      "title": "Wygasłe umowy z automatycznym odnowieniem"
+      "title": "Wygasłe umowy z automatycznym odnowieniem",
+      "lookback": "Okresy zakończone w ciągu ostatnich {{days}} dni.",
+      "truncated": "Wyświetlane są tylko {{shown}} najnowsze."
     },
     "loading": "Ładowanie umów klienta...",
     "po": {
@@ -2902,7 +2904,8 @@
       "currencyPricingMissing": "Nie można utworzyć umowy w {{currency}}. Brak ceny w {{currency}} dla: {{services}}.",
       "invalidTemplateCurrency": "„{{currency}}” nie jest prawidłowym kodem waluty ISO 4217",
       "templateCurrencyHasPriceSet": "Ten szablon ma już cennik w {{currency}}. Usuń go, zanim ustawisz {{currency}} jako walutę bazową.",
-      "standingTerms": "Ten szkic zawiera stałe warunki rabatowe. Edytuj karty Pozycje i Rabaty, aby je zachować."
+      "standingTerms": "Ten szkic zawiera stałe warunki rabatowe. Edytuj karty Pozycje i Rabaty, aby je zachować.",
+      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy."
     },
     "pricingSchedule": {
       "endAfterEffective": "Data zakończenia musi być późniejsza niż data wejścia w życie",
@@ -2926,7 +2929,16 @@
       "ownerUnavailable": "Wybrany właściciel odnowienia nie jest już dostępny. Odśwież stronę i spróbuj ponownie.",
       "activatedContractIdRequired": "Identyfikator aktywowanej umowy odnowienia jest wymagany.",
       "contractNotActive": "Aktywowana umowa odnowienia nie jest już aktywna. Odśwież stronę i spróbuj ponownie.",
-      "manualRetryDueOnly": "Ręczne ponowienie jest dostępne tylko dla wymagalnych cykli odnowienia."
+      "manualRetryDueOnly": "Ręczne ponowienie jest dostępne tylko dla wymagalnych cykli odnowienia.",
+      "draftDatesNotComputable": "Ta umowa nie ma użytecznych dat okresu, więc nie można ustalić dat wersji roboczej odnowienia. Najpierw ustaw datę rozpoczęcia.",
+      "draftSystemManaged": "Domyślne umowy zarządzane przez system służą tylko do przypisania, więc nie można ich odnowić.",
+      "draftStatusNotEligible": "Wersję roboczą odnowienia można utworzyć tylko wtedy, gdy odnowienie jest otwarte (to ma stan {{status}}).",
+      "activation": {
+        "startsBeforeSourceStart": "Umowa odnowienia zaczyna się {{successorStart}}, czyli w dniu rozpoczęcia kończącego się okresu lub wcześniej ({{sourceStart}}). Dostosuj datę rozpoczęcia wersji roboczej odnowienia, aby następowała po odnawianym okresie.",
+        "sourceInvoicedPastBoundary": "Kończąca się umowa ma już fakturę obejmującą usługi od {{successorStart}} (faktura {{invoice}}). Dostosuj datę rozpoczęcia wersji roboczej odnowienia, aby rozpoczynała się po rozliczonym okresie.",
+        "successorAssignmentInactive": "Ta umowa odnowienia nie ma jeszcze aktywnego przypisania klienta. Ustaw przypisanie jako aktywne, aby zakończyć odnowienie.",
+        "notLinked": "Ta umowa nie jest odnowieniem tej umowy. Odśwież stronę i spróbuj ponownie."
+      }
     }
   },
   "wizardFirstInvoice": {

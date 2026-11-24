@@ -100,6 +100,11 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   const [clientContracts, setClientContracts] = useState<IContractWithClient[]>([]);
   const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);
   const [lapsedAutoRenewRows, setLapsedAutoRenewRows] = useState<LapsedAutoRenewRow[]>([]);
+  // The lapsed list is bounded (a year back, capped): say so when it had more to show.
+  const [lapsedAutoRenewBounds, setLapsedAutoRenewBounds] = useState<{ lookbackDays: number; truncated: boolean }>({
+    lookbackDays: 365,
+    truncated: false,
+  });
   const [renewalDraftToReplace, setRenewalDraftToReplace] = useState<{
     clientContractId: string;
     contractName: string;
@@ -145,6 +150,10 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     }
     syncRenewalRows(renewalsView.rows);
     setLapsedAutoRenewRows(renewalsView.lapsed_auto_renewals);
+    setLapsedAutoRenewBounds({
+      lookbackDays: renewalsView.lapsed_auto_renewals_lookback_days,
+      truncated: renewalsView.lapsed_auto_renewals_truncated,
+    });
   };
 
   const fetchClientContracts = async () => {
@@ -164,6 +173,10 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       }
       syncRenewalRows(renewalsView.rows);
       setLapsedAutoRenewRows(renewalsView.lapsed_auto_renewals);
+      setLapsedAutoRenewBounds({
+        lookbackDays: renewalsView.lapsed_auto_renewals_lookback_days,
+        truncated: renewalsView.lapsed_auto_renewals_truncated,
+      });
       setClientContracts(fetchedAssignments.filter((assignment) => Boolean(assignment.client_id)));
       setError(null);
     } catch (err) {
@@ -1197,6 +1210,22 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                     {t('clientContracts.lapsed.description', {
                       defaultValue: 'Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.',
                     })}
+                    {' '}
+                    {t('clientContracts.lapsed.lookback', {
+                      defaultValue: 'Terms that ended in the last {{days}} days.',
+                      days: lapsedAutoRenewBounds.lookbackDays,
+                    })}
+                    {lapsedAutoRenewBounds.truncated && (
+                      <>
+                        {' '}
+                        <span data-testid="lapsed-auto-renewals-truncated">
+                          {t('clientContracts.lapsed.truncated', {
+                            defaultValue: 'Only the most recent {{shown}} are listed.',
+                            shown: lapsedAutoRenewRows.length,
+                          })}
+                        </span>
+                      </>
+                    )}
                   </p>
                   <DataTable id="client-contract-lapsed-auto-renewals-table"
                     data={lapsedAutoRenewRows}

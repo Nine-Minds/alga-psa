@@ -6,17 +6,18 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { RenewalWorkItemStatus } from '@alga-psa/types';
+import { isMspPrincipalUserType, type RenewalWorkItemStatus } from '@alga-psa/types';
 import {
   computeNextEvergreenReviewAnchorDate,
   computeRenewalTermEndDate,
   normalizeClientContract,
+  resolveCurrentTermStartDate,
 } from '@alga-psa/shared/billingClients/clientContracts';
 import { selectActivePricingSchedule } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { getTenantLocalToday } from '@alga-psa/shared/billingClients/tenantLocalDate';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { cloneContractLineToContract } from '../repositories/contractLineRepository';
-import { completeRenewalActivation } from '../services/renewalActivationService';
+import { completeRenewalActivation, describeRenewalActivationRefusal } from '../services/renewalActivationService';
 import { toDateOnly } from '../lib/prepaidBlockDates';
 import {
   RENEWAL_TICKET_MANUAL_RETRY_SOURCE,
@@ -40,18 +41,44 @@ const isRenewalWorkItemStatus = (value: unknown): value is RenewalWorkItemStatus
 const toRenewalWorkItemStatus = (value: unknown): RenewalWorkItemStatus =>
   isRenewalWorkItemStatus(value) ? value : 'pending';
 const getTodayDateOnly = (): string => new Date().toISOString().slice(0, 10);
-const requireBillingReadPermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'read')) {
-    return permissionError('Permission denied: Cannot read renewals queue', 'msp/contracts:errors.renewals.permissions.read');
+const addDaysToDateOnly = (dateOnly: string, days: number): string =>
+  new Date(new Date(`${dateOnly}T00:00:00.000Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
+/**
+ * The lapsed list is a review queue, not an archive: it reaches back a year from the
+ * tenant's today and shows at most 100 rows (newest lapse first). An older silent stop is
+ * still visible on the contract itself; unbounded, this scan would grow with every ended
+ * term a long-lived tenant ever had.
+ */
+const LAPSED_AUTO_RENEW_LOOKBACK_DAYS = 365;
+const LAPSED_AUTO_RENEW_MAX_ROWS = 100;
+/** Scan one page wider than the cap so "there is more" needs no second query. */
+const LAPSED_AUTO_RENEW_SCAN_LIMIT = 500;
+/**
+ * The renewals queue is an MSP surface: it reads every client's terms and its actions stop
+ * or start a renewal for any of them. `billing:update` alone is not enough — the permission
+ * catalog grants it to the client-portal Admin role — so the principal has to be an MSP one
+ * in this tenant, as `assertMspContractBillingPermission` requires for contract writes.
+ */
+const requireMspBillingPermission = async (
+  user: unknown,
+  tenant: string,
+  action: 'read' | 'update',
+  context: string,
+  translationKey: string
+): Promise<ActionPermissionError | null> => {
+  const principal = user as { tenant?: unknown; user_type?: unknown } | null | undefined;
+  if (!principal || principal.tenant !== tenant || !isMspPrincipalUserType(principal.user_type as any)) {
+    return permissionError(`Permission denied: Cannot ${context}`, translationKey);
+  }
+  if (!await hasPermission(user as any, 'billing', action)) {
+    return permissionError(`Permission denied: Cannot ${context}`, translationKey);
   }
   return null;
 };
-const requireBillingUpdatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'update')) {
-    return permissionError('Permission denied: Cannot update renewals queue', 'msp/contracts:errors.renewals.permissions.update');
-  }
-  return null;
-};
+const requireBillingReadPermission = async (user: unknown, tenant: string): Promise<ActionPermissionError | null> =>
+  requireMspBillingPermission(user, tenant, 'read', 'read renewals queue', 'msp/contracts:errors.renewals.permissions.read');
+const requireBillingUpdatePermission = async (user: unknown, tenant: string): Promise<ActionPermissionError | null> =>
+  requireMspBillingPermission(user, tenant, 'update', 'update renewals queue', 'msp/contracts:errors.renewals.permissions.update');
 const resolveActorUserId = (user: unknown): string | null => {
   const candidate = (user as { user_id?: unknown } | null | undefined)?.user_id;
   return typeof candidate === 'string' && candidate.trim().length > 0 ? candidate.trim() : null;
@@ -143,6 +170,9 @@ export type RenewalQueueView = {
   rows: RenewalQueueRow[];
   /** Read-only: effective-auto assignments whose term already ended. */
   lapsed_auto_renewals: LapsedAutoRenewRow[];
+  /** How far back the lapsed list looks, and whether it had more to show. */
+  lapsed_auto_renewals_lookback_days: number;
+  lapsed_auto_renewals_truncated: boolean;
 };
 
 /** An effective-auto assignment whose term already ended: read-only, never revived here. */
@@ -190,6 +220,11 @@ export type RenewalDraftCreationResult = {
   end_date?: string | null;
   /** True when a draft was already linked and was handed back untouched. */
   reused_existing_draft?: boolean;
+  /**
+   * The source term had already ended, so the successor opens on the tenant's today
+   * instead of the day after that term — activating it never back-bills the gap.
+   */
+  starts_after_lapse?: boolean;
 };
 
 export type RenewalSnoozeResult = RenewalQueueMutationResult & {
@@ -217,6 +252,12 @@ export type RenewalTicketRetryResult = {
 type RenewalQueueActionError = ActionMessageError | ActionPermissionError;
 
 function renewalQueueActionErrorFrom(error: unknown): RenewalQueueActionError | null {
+  // Activation refusals the operator has to act on (adjust the draft's dates).
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
+  }
+
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied')) {
       return permissionError(error.message);
@@ -247,10 +288,39 @@ function renewalQueueActionErrorFrom(error: unknown): RenewalQueueActionError | 
         return actionError('The activated renewal contract is no longer active. Please refresh and try again.', 'msp/contracts:errors.renewals.contractNotActive');
       case 'Manual retry is only available for due renewal cycles':
         return actionError('Manual retry is only available for due renewal cycles.', 'msp/contracts:errors.renewals.manualRetryDueOnly');
+      case 'Renewal draft dates could not be computed from the expiring term':
+        return actionError(
+          'This contract has no usable term dates, so a renewal draft cannot be dated. Set its start date first.',
+          'msp/contracts:errors.renewals.draftDatesNotComputable'
+        );
+      case 'Renewal draft can only be created for authorable contracts; system-managed default contracts are attribution-only':
+        return actionError(
+          'System-managed default contracts are attribution-only, so they cannot be renewed.',
+          'msp/contracts:errors.renewals.draftSystemManaged'
+        );
+      case 'Activated renewal contract has no active assignment yet; activate the assignment to complete the renewal':
+        return actionError(
+          'This renewal contract has no active client assignment yet. Set its assignment to active to complete the renewal.',
+          'msp/contracts:errors.renewals.activation.successorAssignmentInactive'
+        );
+      case 'Activated renewal contract is not linked to this renewal work item':
+        return actionError(
+          'That contract is not the renewal of this contract. Please refresh and try again.',
+          'msp/contracts:errors.renewals.activation.notLinked'
+        );
     }
 
     if (error.message.startsWith('Only ') || error.message.startsWith('Cannot snooze renewal work item')) {
       return actionError(error.message);
+    }
+    const draftStatusRefusal = /^Renewal draft can only be created for pending, renewing or snoozed work items \(current: (\w+)\)$/
+      .exec(error.message);
+    if (draftStatusRefusal) {
+      return actionError(
+        `A renewal draft can only be created while the renewal is open (this one is ${draftStatusRefusal[1]}).`,
+        'msp/contracts:errors.renewals.draftStatusNotEligible',
+        { status: draftStatusRefusal[1] }
+      );
     }
     if (error.message.startsWith('Renewal draft can only be created')) {
       return actionError(error.message);
@@ -338,7 +408,7 @@ export const listRenewalQueueRows = withAuth(async (
   { tenant },
   horizonDays: number = DEFAULT_RENEWALS_HORIZON_DAYS
 ): Promise<RenewalQueueView | ActionPermissionError> => {
-  const denied = await requireBillingReadPermission(user);
+  const denied = await requireBillingReadPermission(user, tenant);
   if (denied) return denied;
 
   const { knex } = await createTenantKnex();
@@ -409,10 +479,12 @@ export const listRenewalQueueRows = withAuth(async (
       const linkedDraft = linkedDraftContractId ? linkedDrafts.get(linkedDraftContractId) ?? null : null;
       // Upcoming auto-renewal, shown before it happens: the date the term extends itself
       // and the term it extends to (the same helper the extension pass uses).
+      // Measured from the start of the current term (an extension records it in
+      // `renewal_cycle_start`), so the label reads the same length the pass will apply.
       const renewalTerm =
         row.end_date && row.start_date && row.effective_renewal_mode === 'auto'
           ? computeRenewalTermEndDate({
-              currentStartDate: row.start_date as string,
+              currentStartDate: (row.current_term_start_date as string) ?? (row.start_date as string),
               currentEndDate: row.end_date as string,
               renewalTermMonths: row.renewal_term_months ?? null,
             })
@@ -454,9 +526,9 @@ export const listRenewalQueueRows = withAuth(async (
   const clientIds = Array.from(
     new Set(queueRows.map((row) => row.client_id).filter((clientId): clientId is string => Boolean(clientId)))
   );
-  const lapsedRows = await loadLapsedAutoRenewAssignments(db, today);
+  const lapsed = await loadLapsedAutoRenewAssignments(db, today);
   const logoUrlsMap = await getClientLogoUrlsBatch(
-    Array.from(new Set([...clientIds, ...lapsedRows.map((row) => row.client_id)])),
+    Array.from(new Set([...clientIds, ...lapsed.rows.map((row) => row.client_id)])),
     tenant
   );
   const withLogo = <T extends { client_id: string }>(row: T): T & { logoUrl: string | null } => ({
@@ -466,7 +538,9 @@ export const listRenewalQueueRows = withAuth(async (
 
   return {
     rows: queueRows.map(withLogo),
-    lapsed_auto_renewals: lapsedRows.map(withLogo),
+    lapsed_auto_renewals: lapsed.rows.map(withLogo),
+    lapsed_auto_renewals_lookback_days: LAPSED_AUTO_RENEW_LOOKBACK_DAYS,
+    lapsed_auto_renewals_truncated: lapsed.truncated,
   };
 });
 
@@ -475,15 +549,25 @@ export const listRenewalQueueRows = withAuth(async (
  * stopped billing silently before auto-renew worked, and anything a future outage misses
  * (the extension pass never looks back, by design). Mutates nothing — reviving a lapsed
  * contract is the operator's call, per client, from the renewal draft this row links to.
+ *
+ * Bounded on both axes, because every long-lived tenant accumulates old ended terms that
+ * were never meant to renew: the scan reaches back LAPSED_AUTO_RENEW_LOOKBACK_DAYS from the
+ * tenant's today (newest first) and the list is capped at LAPSED_AUTO_RENEW_MAX_ROWS, with
+ * `lapsed_auto_renewals_truncated` telling the UI there was more.
  */
 async function loadLapsedAutoRenewAssignments(
   db: ReturnType<typeof tenantDb>,
   today: string
-): Promise<LapsedAutoRenewRow[]> {
+): Promise<{ rows: LapsedAutoRenewRow[]; truncated: boolean }> {
+  const lookbackStart = addDaysToDateOnly(today, -LAPSED_AUTO_RENEW_LOOKBACK_DAYS);
   let query = db.table('client_contracts as cc')
     .where({ 'cc.is_active': true })
     .whereNotNull('cc.end_date')
     .andWhere('cc.end_date', '<', today)
+    .andWhere('cc.end_date', '>=', lookbackStart)
+    .orderBy('cc.end_date', 'desc')
+    // One row over the cap, so the truncation flag is honest without a second count query.
+    .limit(LAPSED_AUTO_RENEW_SCAN_LIMIT)
     .select([
       'cc.*',
       'c.contract_name',
@@ -543,9 +627,13 @@ async function loadLapsedAutoRenewAssignments(
           .filter((action) => action === 'create_renewal_draft' || action === 'replace_renewal_draft'),
       };
     })
-    .sort((a, b) => a.end_date.localeCompare(b.end_date));
+    // Newest lapse first: the ones still worth reviving.
+    .sort((a, b) => b.end_date.localeCompare(a.end_date));
 
-  return lapsedRows;
+  return {
+    rows: lapsedRows.slice(0, LAPSED_AUTO_RENEW_MAX_ROWS),
+    truncated: rows.length >= LAPSED_AUTO_RENEW_SCAN_LIMIT || lapsedRows.length > LAPSED_AUTO_RENEW_MAX_ROWS,
+  };
 }
 
 export const markRenewalQueueItemRenewing = withAuth(async (
@@ -554,7 +642,7 @@ export const markRenewalQueueItemRenewing = withAuth(async (
   clientContractId: string,
   note?: string
 ): Promise<RenewalQueueMutationResult | RenewalQueueActionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
   try {
@@ -627,7 +715,7 @@ export const markRenewalQueueItemNonRenewing = withAuth(async (
   clientContractId: string,
   note?: string
 ): Promise<RenewalQueueMutationResult | RenewalQueueActionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
   try {
@@ -715,9 +803,10 @@ async function createRenewalDraftInTransaction(
     clientContractId: string;
     actorUserId: string | null;
     note: string | null;
-    hasTemplateContractIdColumn: boolean;
     /** Replace: unlink a linked draft on both sides and create a fresh one. */
     replaceExisting: boolean;
+    /** Tenant-local today: the earliest day a successor may open (lapsed terms). */
+    today: string;
   }
 ): Promise<RenewalDraftCreationResult> {
   const { clientContractId } = params;
@@ -736,9 +825,11 @@ async function createRenewalDraftInTransaction(
       'cc.contract_id',
       'cc.start_date',
       'cc.end_date',
+      // The current term's own first day when the pass has already extended this
+      // assignment: the successor's length is measured from there, not from start_date.
+      'cc.renewal_cycle_start',
       'cc.status',
       'cc.created_draft_contract_id',
-      ...(params.hasTemplateContractIdColumn ? ['cc.template_contract_id'] : []),
       'cc.renewal_mode',
       'cc.notice_period_days',
       'cc.renewal_term_months',
@@ -805,20 +896,29 @@ async function createRenewalDraftInTransaction(
 
   const sourceStartDate = toDateOnly((source as any).start_date);
   const sourceEndDate = toDateOnly((source as any).end_date);
+  // The successor's length is measured from the start of the term that is ending, which an
+  // auto-renew extension records in `renewal_cycle_start`.
+  const currentTermStartDate = resolveCurrentTermStartDate(source as any) ?? sourceStartDate;
 
   let draftStartDate: string | null = null;
   let draftEndDate: string | null = null;
-  if (sourceEndDate && sourceStartDate) {
+  let startsAfterLapse = false;
+  if (sourceEndDate && currentTermStartDate) {
     const term = computeRenewalTermEndDate({
-      currentStartDate: sourceStartDate,
+      currentStartDate: currentTermStartDate,
       currentEndDate: sourceEndDate,
       renewalTermMonths: (source as any).renewal_term_months ?? null,
+      // A term that already ended yields a successor opening TODAY, not the day after an
+      // end date months in the past: activating that would back-bill the whole gap, which
+      // this change never does.
+      openOnOrAfter: params.today,
     });
     if (!term) {
       throw new Error('Renewal draft dates could not be computed from the expiring term');
     }
     draftStartDate = term.startDate;
     draftEndDate = term.endDate;
+    startsAfterLapse = sourceEndDate < params.today;
   } else if (sourceStartDate) {
     // Evergreen: the successor opens at the next review anchor and stays open-ended.
     draftStartDate = computeNextEvergreenReviewAnchorDate({ startDate: sourceStartDate }) ?? sourceStartDate;
@@ -866,9 +966,11 @@ async function createRenewalDraftInTransaction(
     billing_profile_id: (source as any).billing_profile_id ?? null,
   };
 
-  if (params.hasTemplateContractIdColumn) {
-    clientContractInsert.template_contract_id = (source as any).template_contract_id ?? null;
-  }
+  // `template_contract_id` is NOT carried: the successor is a clone of the LIVE contract,
+  // which has its own negotiated history, not of a template. Carrying it would make every
+  // reader treat the draft as template-derived — and the wizard's resume would re-clone the
+  // template over the cloned lines (see getDraftContractForResume). Provenance survives
+  // through `renewal_of_contract_id` -> the source contract.
   clientContractInsert.renewal_mode = (source as any).renewal_mode ?? null;
   clientContractInsert.notice_period_days = (source as any).notice_period_days ?? null;
   clientContractInsert.renewal_term_months = (source as any).renewal_term_months ?? null;
@@ -876,9 +978,20 @@ async function createRenewalDraftInTransaction(
 
   await db.table('client_contracts').insert(clientContractInsert);
 
-  await cloneContractLinesForRenewalDraft(trx, tenant, {
+  const clonedLineIds = await cloneContractLinesForRenewalDraft(trx, tenant, {
     sourceContractId: (source as any).contract_id,
     draftContractId,
+    draftStartDate,
+  });
+
+  // A draft renewal and an in-place extension of the same contract have to bill the same:
+  // the extension keeps the assignment's discounts, so the successor copies the ones still
+  // in force when it opens.
+  await cloneContractDiscountsForRenewalDraft(trx, tenant, {
+    sourceClientContractId: clientContractId,
+    sourceClientId: (source as any).client_id,
+    draftClientContractId,
+    clonedLineIds,
     draftStartDate,
   });
 
@@ -909,26 +1022,34 @@ async function createRenewalDraftInTransaction(
     start_date: draftStartDate,
     end_date: draftEndDate,
     reused_existing_draft: false,
+    starts_after_lapse: startsAfterLapse,
   };
 }
 
 /**
- * Clone every line of the expiring contract onto the draft. The opening line rate is the
- * rate in force at the draft's start date: the pricing-schedule step that governs then
- * (baked in as `custom`, since schedules stay with the old term) and otherwise the source
- * line's own rate and provenance, verbatim.
+ * Clone every line of the expiring contract that is still in force when the successor
+ * opens. The opening line rate is the rate in force at the draft's start date: the
+ * pricing-schedule step that governs then (baked in as `custom`, since schedules stay with
+ * the old term) and otherwise the source line's own rate and provenance, verbatim.
+ *
+ * A line the MSP ended inside the term (`contract_lines.end_date`, exclusive) is NOT
+ * cloned: an in-place extension leaves such a line ended, so resurrecting it on the
+ * successor would make the draft bill more than the extension it stands in for.
+ *
+ * Returns source line id -> cloned line id for the lines that were copied.
  */
 async function cloneContractLinesForRenewalDraft(
   trx: any,
   tenant: string,
   params: { sourceContractId: string; draftContractId: string; draftStartDate: string }
-): Promise<void> {
+): Promise<Record<string, string>> {
   const db = tenantDb(trx, tenant);
+  const clonedLineIds: Record<string, string> = {};
   const sourceLines = await db.table('contract_lines')
     .where({ contract_id: params.sourceContractId })
     .orderBy('display_order', 'asc')
-    .select('contract_line_id', 'display_order');
-  if (sourceLines.length === 0) return;
+    .select('contract_line_id', 'display_order', 'end_date');
+  if (sourceLines.length === 0) return clonedLineIds;
 
   const schedules = await db.table('contract_pricing_schedules')
     .where({ contract_id: params.sourceContractId })
@@ -941,7 +1062,16 @@ async function cloneContractLinesForRenewalDraft(
       .slice(0, 10),
   };
 
-  for (const line of sourceLines as Array<{ contract_line_id: string; display_order: number | null }>) {
+  for (const line of sourceLines as Array<{
+    contract_line_id: string;
+    display_order: number | null;
+    end_date: unknown;
+  }>) {
+    // Authored line windows are half-open: a line whose end date is on or before the
+    // successor's first day covers nothing in the new term and stays ended.
+    const lineEndDate = toDateOnly(line.end_date);
+    if (lineEndDate && lineEndDate <= params.draftStartDate) continue;
+
     const activeSchedule = schedules.length > 0
       ? selectActivePricingSchedule(schedules as any[], line.contract_line_id, openingDay)
       : null;
@@ -950,13 +1080,140 @@ async function cloneContractLinesForRenewalDraft(
         ? Number(activeSchedule.custom_rate)
         : null;
 
-    await cloneContractLineToContract(trx, tenant, line.contract_line_id, params.draftContractId, {
+    const cloned = await cloneContractLineToContract(trx, tenant, line.contract_line_id, params.draftContractId, {
       ...(scheduledRate !== null && Number.isFinite(scheduledRate)
         ? { customRate: scheduledRate, rateProvenance: 'custom' }
         : {}),
       displayOrder: line.display_order ?? 0,
       unitPricingEffectiveDate: params.draftStartDate,
     });
+    clonedLineIds[line.contract_line_id] = cloned.contract_line_id;
+  }
+
+  return clonedLineIds;
+}
+
+/**
+ * Carry the expiring assignment's recurring discounts onto the successor: the line-scoped
+ * ones (`contract_line_discounts`) for lines that were cloned, and the assignment-scoped
+ * ones (`contract_discount_assignments`). Only discounts still in force when the successor
+ * opens are copied — an inactive discount, or one whose own end date falls on or before the
+ * successor's first day, is spent.
+ *
+ * A `discounts` row belongs to exactly one owner (`contract_line_discounts` is keyed by
+ * discount id alone), so each copy is a new independent definition of the same terms, as
+ * `cloneTemplateDefaultDiscounts` does for a template's defaults. The source's own
+ * discounts are untouched: the old term keeps billing with them to its last day.
+ */
+async function cloneContractDiscountsForRenewalDraft(
+  trx: any,
+  tenant: string,
+  params: {
+    sourceClientContractId: string;
+    sourceClientId: string | null;
+    draftClientContractId: string;
+    clonedLineIds: Record<string, string>;
+    draftStartDate: string;
+  }
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
+  const inForce = (discount: Record<string, unknown>): boolean => {
+    if (discount.is_active === false) return false;
+    const endDate = toDateOnly(discount.end_date);
+    return !endDate || endDate > params.draftStartDate;
+  };
+  const copyDefinition = async (discount: Record<string, unknown>): Promise<string> => {
+    const discountId = randomUUID();
+    const nowIso = new Date().toISOString();
+    await db.table('discounts').insert({
+      tenant,
+      discount_id: discountId,
+      discount_name: discount.discount_name,
+      discount_type: discount.discount_type,
+      value: discount.value,
+      start_date: discount.start_date,
+      end_date: discount.end_date ?? null,
+      is_active: discount.is_active ?? true,
+      scope: discount.scope ?? null,
+      scope_service_id: discount.scope_service_id ?? null,
+      applies_to_item_id: discount.applies_to_item_id ?? null,
+      priority: discount.priority ?? null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    });
+    return discountId;
+  };
+
+  const lineLinkQuery = db.table('contract_line_discounts as cld');
+  db.tenantJoin(lineLinkQuery, 'discounts as d', 'd.discount_id', 'cld.discount_id');
+  const lineDiscounts = await lineLinkQuery
+    .where({ 'cld.client_contract_id': params.sourceClientContractId })
+    .select('d.*', 'cld.contract_line_id');
+  for (const discount of lineDiscounts as Array<Record<string, any>>) {
+    const targetLineId = params.clonedLineIds[discount.contract_line_id as string];
+    if (!targetLineId || !inForce(discount)) continue;
+    const discountId = await copyDefinition(discount);
+    await db.table('contract_line_discounts').insert({
+      tenant,
+      discount_id: discountId,
+      contract_line_id: targetLineId,
+      client_id: params.sourceClientId ?? null,
+      client_contract_id: params.draftClientContractId,
+    });
+  }
+
+  const assignmentLinkQuery = db.table('contract_discount_assignments as a');
+  db.tenantJoin(assignmentLinkQuery, 'discounts as d', 'd.discount_id', 'a.discount_id');
+  const assignmentDiscounts = await assignmentLinkQuery
+    .where({ 'a.client_contract_id': params.sourceClientContractId })
+    .select('d.*');
+  for (const discount of assignmentDiscounts as Array<Record<string, any>>) {
+    if (!inForce(discount)) continue;
+    const discountId = await copyDefinition(discount);
+    await db.table('contract_discount_assignments').insert({
+      tenant,
+      assignment_id: randomUUID(),
+      client_contract_id: params.draftClientContractId,
+      discount_id: discountId,
+      created_at: new Date().toISOString(),
+    });
+  }
+}
+
+/**
+ * Shared body of "Create renewal draft" and "Replace renewal draft": one place that reads
+ * the tenant's today (the earliest day a successor of a lapsed term may open), runs the
+ * draft transaction and turns an expected refusal into a translated action error, so the
+ * queue shows it where the operator clicked instead of a raw throw.
+ */
+async function runRenewalDraftAction(
+  user: unknown,
+  tenant: string,
+  clientContractId: string,
+  note: string | undefined,
+  options: { replaceExisting: boolean }
+): Promise<RenewalDraftCreationResult | RenewalQueueActionError> {
+  if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {
+    return actionError('Client contract id is required.', 'msp/contracts:errors.renewals.clientContractIdRequired');
+  }
+
+  const { knex } = await createTenantKnex();
+  const actorUserId = resolveActorUserId(user);
+  const normalizedNote = normalizeActionNote(note);
+  const today = await getTenantLocalToday(knex, tenant);
+
+  try {
+    return await knex.transaction(async (trx) => createRenewalDraftInTransaction(trx, tenant, {
+      clientContractId,
+      actorUserId,
+      note: normalizedNote,
+      replaceExisting: options.replaceExisting,
+      today,
+    }));
+  } catch (error) {
+    const expected = renewalQueueActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
   }
 }
 
@@ -965,27 +1222,11 @@ export const createRenewalDraftForQueueItem = withAuth(async (
   { tenant },
   clientContractId: string,
   note?: string
-): Promise<RenewalDraftCreationResult | ActionPermissionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+): Promise<RenewalDraftCreationResult | RenewalQueueActionError> => {
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
-  if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {
-    throw new Error('Client contract id is required');
-  }
-
-  const { knex } = await createTenantKnex();
-  const schema = knex.schema as any;
-  const hasTemplateContractIdColumn = await (schema?.hasColumn?.('client_contracts', 'template_contract_id') ?? false);
-  const actorUserId = resolveActorUserId(user);
-  const normalizedNote = normalizeActionNote(note);
-
-  return knex.transaction(async (trx) => createRenewalDraftInTransaction(trx, tenant, {
-    clientContractId,
-    actorUserId,
-    note: normalizedNote,
-    hasTemplateContractIdColumn,
-    replaceExisting: false,
-  }));
+  return runRenewalDraftAction(user, tenant, clientContractId, note, { replaceExisting: false });
 });
 
 /**
@@ -999,27 +1240,11 @@ export const replaceRenewalDraftForQueueItem = withAuth(async (
   { tenant },
   clientContractId: string,
   note?: string
-): Promise<RenewalDraftCreationResult | ActionPermissionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+): Promise<RenewalDraftCreationResult | RenewalQueueActionError> => {
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
-  if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {
-    throw new Error('Client contract id is required');
-  }
-
-  const { knex } = await createTenantKnex();
-  const schema = knex.schema as any;
-  const hasTemplateContractIdColumn = await (schema?.hasColumn?.('client_contracts', 'template_contract_id') ?? false);
-  const actorUserId = resolveActorUserId(user);
-  const normalizedNote = normalizeActionNote(note);
-
-  return knex.transaction(async (trx) => createRenewalDraftInTransaction(trx, tenant, {
-    clientContractId,
-    actorUserId,
-    note: normalizedNote,
-    hasTemplateContractIdColumn,
-    replaceExisting: true,
-  }));
+  return runRenewalDraftAction(user, tenant, clientContractId, note, { replaceExisting: true });
 });
 
 export const snoozeRenewalQueueItem = withAuth(async (
@@ -1029,7 +1254,7 @@ export const snoozeRenewalQueueItem = withAuth(async (
   snoozedUntil: string,
   note?: string
 ): Promise<RenewalSnoozeResult | ActionPermissionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
   if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {
@@ -1107,7 +1332,7 @@ export const assignRenewalQueueItemOwner = withAuth(async (
   assignedTo: string | null,
   note?: string
 ): Promise<RenewalAssignmentResult | ActionPermissionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
   if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {
@@ -1192,10 +1417,11 @@ export const completeRenewalQueueItemForActivation = withAuth(async (
   clientContractId: string,
   activatedContractId?: string,
   note?: string
-): Promise<RenewalCompletionResult | ActionPermissionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+): Promise<RenewalCompletionResult | RenewalQueueActionError> => {
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
+  try {
   if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {
     throw new Error('Client contract id is required');
   }
@@ -1204,7 +1430,7 @@ export const completeRenewalQueueItemForActivation = withAuth(async (
   const actorUserId = resolveActorUserId(user);
   const normalizedNote = normalizeActionNote(note);
 
-  return knex.transaction(async (trx) => {
+  return await knex.transaction(async (trx) => {
     const db = tenantDb(trx, tenant);
     const sourceRow = await db.table('client_contracts')
       .where({
@@ -1287,6 +1513,11 @@ export const completeRenewalQueueItemForActivation = withAuth(async (
       activated_contract_id: resolvedActivatedContractId,
     };
   });
+  } catch (error) {
+    const expected = renewalQueueActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
 });
 
 export const completeRenewalQueueItemForNonRenewal = withAuth(async (
@@ -1295,7 +1526,7 @@ export const completeRenewalQueueItemForNonRenewal = withAuth(async (
   clientContractId: string,
   note?: string
 ): Promise<RenewalQueueMutationResult | ActionPermissionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
   if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {
@@ -1357,7 +1588,7 @@ export const retryRenewalQueueTicketCreation = withAuth(async (
   { tenant },
   clientContractId: string
 ): Promise<RenewalTicketRetryResult | ActionPermissionError> => {
-  const denied = await requireBillingUpdatePermission(user);
+  const denied = await requireBillingUpdatePermission(user, tenant);
   if (denied) return denied;
 
   if (typeof clientContractId !== 'string' || clientContractId.trim().length === 0) {

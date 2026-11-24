@@ -8,11 +8,10 @@ const source = readFileSync(
 
 describe('renewalsQueueActions wiring', () => {
   it('exports a list action that maps normalized contract assignments into queue rows', () => {
-    expect(source).toContain("import type { RenewalWorkItemStatus } from '@alga-psa/types';");
+    expect(source).toContain("import { isMspPrincipalUserType, type RenewalWorkItemStatus } from '@alga-psa/types';");
     expect(source).toContain("import { hasPermission } from '@alga-psa/auth/rbac';");
-    expect(source).toContain("const requireBillingReadPermission = async (user: unknown): Promise<ActionPermissionError | null> => {");
-    expect(source).toContain("if (!await hasPermission(user as any, 'billing', 'read')) {");
-    expect(source).toContain("return permissionError('Permission denied: Cannot read renewals queue', 'msp/contracts:errors.renewals.permissions.read');");
+    expect(source).toContain("const requireBillingReadPermission = async (user: unknown, tenant: string): Promise<ActionPermissionError | null> =>");
+    expect(source).toContain("requireMspBillingPermission(user, tenant, 'read', 'read renewals queue', 'msp/contracts:errors.renewals.permissions.read')");
     expect(source).toContain('const DEFAULT_RENEWALS_HORIZON_DAYS = 90;');
     expect(source).toContain("export type RenewalQueueAction =");
     expect(source).toContain('const getAvailableActionsForStatus = (');
@@ -20,7 +19,7 @@ describe('renewalsQueueActions wiring', () => {
     expect(source).toContain("const isRenewalWorkItemStatus = (value: unknown): value is RenewalWorkItemStatus =>");
     expect(source).toContain("const toRenewalWorkItemStatus = (value: unknown): RenewalWorkItemStatus =>");
     expect(source).toContain("export const listRenewalQueueRows = withAuth(async (");
-    expect(source).toContain('requireBillingReadPermission(user);');
+    expect(source).toContain('requireBillingReadPermission(user, tenant);');
     expect(source).toContain('horizonDays: number = DEFAULT_RENEWALS_HORIZON_DAYS');
     expect(source).toContain(".map((row) => normalizeClientContract(row))");
     expect(source).toContain('.filter(');

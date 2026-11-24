@@ -2782,6 +2782,17 @@ export const getDraftContractForResume = withAuth(async (
     return actionError('Contract is not a draft', 'msp/contracts:errors.wizard.notDraft');
   }
 
+  // A renewal draft is a clone of a LIVE contract (renewalsQueueActions), and Finish Setup
+  // deletes every line and rebuilds the draft from the wizard's smaller model — usage
+  // tiers, measurement mode, the Prepaid Block overlay and negotiated rates included. The
+  // successor is reviewed and activated on the contract page instead.
+  if (typeof contract.renewal_of_contract_id === 'string' && contract.renewal_of_contract_id.length > 0) {
+    return actionError(
+      'This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.',
+      'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    );
+  }
+
   const clientContract = await tenantDb(knex, tenant).table('client_contracts')
     .where({ contract_id: contractId })
     .first();

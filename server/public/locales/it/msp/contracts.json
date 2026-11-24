@@ -1233,7 +1233,9 @@
         "endedOn": "Durata terminata"
       },
       "description": "Contratti con rinnovo automatico la cui durata è già terminata. Non vengono rinnovati né fatturati retroattivamente in automatico: crea una bozza di rinnovo, modifica le date e attivala, oppure conferma il mancato rinnovo.",
-      "title": "Contratti con rinnovo automatico scaduti"
+      "title": "Contratti con rinnovo automatico scaduti",
+      "lookback": "Durate terminate negli ultimi {{days}} giorni.",
+      "truncated": "Sono elencati solo i {{shown}} più recenti."
     },
     "loading": "Caricamento contratti cliente...",
     "po": {
@@ -2892,7 +2894,8 @@
       "currencyPricingMissing": "Impossibile creare il contratto in {{currency}}. Nessun prezzo in {{currency}} è impostato per: {{services}}.",
       "invalidTemplateCurrency": "«{{currency}}» non è un codice valuta ISO 4217 valido",
       "templateCurrencyHasPriceSet": "Questo modello ha già un listino in {{currency}}. Lo elimini prima di rendere {{currency}} la valuta di base.",
-      "standingTerms": "Questa bozza contiene condizioni di sconto ricorrenti. Modifica le schede Righe e Sconti per conservarle."
+      "standingTerms": "Questa bozza contiene condizioni di sconto ricorrenti. Modifica le schede Righe e Sconti per conservarle.",
+      "renewalDraftNotResumable": "Questa bozza di rinnovo è stata copiata dal contratto che rinnova, quindi la procedura guidata di configurazione non può modificarla senza ricostruirne le linee contrattuali. Esaminarla e attivarla dalla pagina del contratto."
     },
     "pricingSchedule": {
       "endAfterEffective": "La data di fine deve essere successiva alla data di decorrenza",
@@ -2916,7 +2919,16 @@
       "ownerUnavailable": "Il responsabile del rinnovo selezionato non è più disponibile. Aggiornare la pagina e riprovare.",
       "activatedContractIdRequired": "L’id del contratto di rinnovo attivato è obbligatorio.",
       "contractNotActive": "Il contratto di rinnovo attivato non è più attivo. Aggiornare la pagina e riprovare.",
-      "manualRetryDueOnly": "Il nuovo tentativo manuale è disponibile solo per i cicli di rinnovo in scadenza."
+      "manualRetryDueOnly": "Il nuovo tentativo manuale è disponibile solo per i cicli di rinnovo in scadenza.",
+      "draftDatesNotComputable": "Questo contratto non ha date di durata utilizzabili, quindi non è possibile datare una bozza di rinnovo. Impostare prima la data di inizio.",
+      "draftSystemManaged": "I contratti predefiniti gestiti dal sistema servono solo per l’attribuzione, quindi non possono essere rinnovati.",
+      "draftStatusNotEligible": "Una bozza di rinnovo può essere creata solo se il rinnovo è aperto (questo è {{status}}).",
+      "activation": {
+        "startsBeforeSourceStart": "Il contratto di rinnovo inizia il {{successorStart}}, alla data di inizio della durata in scadenza o prima ({{sourceStart}}). Modificare la data di inizio della bozza di rinnovo perché segua la durata che rinnova.",
+        "sourceInvoicedPastBoundary": "Il contratto in scadenza ha già una fattura che copre il servizio dal {{successorStart}} (fattura {{invoice}}). Modificare la data di inizio della bozza di rinnovo perché inizi dopo il periodo fatturato.",
+        "successorAssignmentInactive": "Questo contratto di rinnovo non ha ancora un’assegnazione cliente attiva. Attivare l’assegnazione per completare il rinnovo.",
+        "notLinked": "Quel contratto non è il rinnovo di questo contratto. Aggiornare la pagina e riprovare."
+      }
     }
   },
   "wizardFirstInvoice": {
