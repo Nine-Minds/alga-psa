@@ -30,7 +30,7 @@ import { resolveFixedMemberRatePair } from '../../../../billingClients/fixedMemb
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
-import { resolveConvertedRecurringLineCadence } from '../../../../billingClients/convertedRecurringLineCadence';
+import { resolveConvertedContractCadence } from '../../../../billingClients/convertedRecurringLineCadence';
 import { getClientBillingCycle } from '../../../../billingClients/clientCadenceLineFrequency';
 import { prepareQuoteTermsForDb } from '../../../../lib/quoteTerms';
 import { SharedNumberingService } from '../../../../services/numberingService';
@@ -1333,20 +1333,26 @@ async function convertQuoteToDraftContractRecords(
   }
 
   // Same shared rule as packages/billing quoteConversionService: a quoted price
-  // is per QUOTED period, so a frequency the client's cycle does not match bills
-  // on the contract's own schedule instead of every client period.
+  // is per QUOTED period, so a per-period price the client's cycle does not
+  // match moves the WHOLE contract onto its own schedule — one cadence owner,
+  // because the wizard cannot resume a contract that mixes them.
   const clientBillingCycle = await getClientBillingCycle(knexOrTrx, tenant, quote.client_id);
-  const cadenceByContractLine = recurringItems.map((item) =>
-    resolveConvertedRecurringLineCadence({
+  const convertedCadence = resolveConvertedContractCadence({
+    clientBillingCycle,
+    lines: recurringItems.map((item) => ({
       quotedBillingFrequency: item.billing_frequency || billingFrequency,
-      clientBillingCycle,
-    }),
-  );
+      // Hourly and usage items are priced per hour or per unit: their frequency
+      // carries no price, so it never moves the contract off the client's cycle.
+      pricedPerPeriod: mapQuoteItemToContractLineType(item) === 'Fixed',
+    })),
+  });
 
   const contract = await Contract.create(knexOrTrx, tenant, {
     contract_name: quote.title,
     contract_description: quote.description ?? null,
-    billing_frequency: billingFrequency,
+    // The header records the cadence that actually bills, which under the
+    // client's schedule is that client's cycle, not the quoted frequency.
+    billing_frequency: convertedCadence.headerBillingFrequency,
     currency_code: quote.currency_code,
     is_active: false,
     status: 'draft',
@@ -1375,8 +1381,8 @@ async function convertQuoteToDraftContractRecords(
       contract_id: contract.contract_id,
       contract_line_name: item.service_name || item.description,
       description: item.description,
-      billing_frequency: cadenceByContractLine[index].billing_frequency ?? (item.billing_frequency || billingFrequency),
-      cadence_owner: cadenceByContractLine[index].cadence_owner,
+      billing_frequency: convertedCadence.billingFrequencies[index],
+      cadence_owner: convertedCadence.cadenceOwner,
       is_custom: true,
       contract_line_type: contractLineType,
       billing_timing: getContractLineBillingTiming(item),

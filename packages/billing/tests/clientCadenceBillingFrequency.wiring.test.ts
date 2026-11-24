@@ -99,9 +99,13 @@ describe('client-cadence frequency: every write path is wired', () => {
       read('../src/services/quoteConversionService.ts'),
       read('../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal.ts'),
     ]) {
-      expect(source).toContain('resolveConvertedRecurringLineCadence({');
+      expect(source).toContain('resolveConvertedContractCadence({');
       expect(source).toContain('quotedBillingFrequency: item.billing_frequency || billingFrequency');
-      expect(source).toContain('cadence_owner: cadenceByContractLine[index].cadence_owner');
+      // Hourly/usage frequencies price nothing, so they never move the contract.
+      expect(source).toContain("pricedPerPeriod: mapQuoteItemToContractLineType(item) === 'Fixed'");
+      // One owner for the whole contract: the wizard cannot resume a mix.
+      expect(source).toContain('cadence_owner: convertedCadence.cadenceOwner');
+      expect(source).toContain('billing_frequency: convertedCadence.headerBillingFrequency');
     }
   });
 

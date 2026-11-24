@@ -6,7 +6,7 @@ import {
   resolveClientCadenceFrequencyIntent,
   resolveCopiedClientCadenceFrequency,
 } from '../../../shared/billingClients/clientCadenceFrequencyRule';
-import { resolveConvertedRecurringLineCadence } from '../../../shared/billingClients/convertedRecurringLineCadence';
+import { resolveConvertedContractCadence } from '../../../shared/billingClients/convertedRecurringLineCadence';
 import { resolveRecurringAuthoringPolicy } from '../../../shared/billingClients/recurringAuthoringPolicy';
 import { normalizeToMonthlyCents } from '../../../shared/billingClients/recurringMemberRate';
 
@@ -242,24 +242,74 @@ describe('client-cadence billing frequency', () => {
     });
   });
 
-  describe('resolveConvertedRecurringLineCadence (quote conversion)', () => {
-    it('keeps client cadence when the quoted frequency is the client cycle', () => {
-      expect(resolveConvertedRecurringLineCadence({
-        quotedBillingFrequency: 'monthly',
-        clientBillingCycle: 'monthly',
-      })).toEqual({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  describe('resolveConvertedContractCadence (quote conversion)', () => {
+    const priced = (frequency: string) => ({ quotedBillingFrequency: frequency, pricedPerPeriod: true });
+    const metered = (frequency: string) => ({ quotedBillingFrequency: frequency, pricedPerPeriod: false });
+
+    it('keeps the client schedule, stating the cycle, when every price matches it', () => {
+      expect(
+        resolveConvertedContractCadence({ lines: [priced('monthly')], clientBillingCycle: 'monthly' }),
+      ).toEqual({
+        cadenceOwner: 'client',
+        billingFrequencies: ['monthly'],
+        headerBillingFrequency: 'monthly',
+      });
     });
 
-    it('routes a divergent supported frequency to the contract cadence so the quoted price holds', () => {
-      expect(resolveConvertedRecurringLineCadence({
-        quotedBillingFrequency: 'quarterly',
-        clientBillingCycle: 'monthly',
-      })).toEqual({ cadence_owner: 'contract', billing_frequency: 'quarterly' });
+    it("routes a divergent supported price to the contract's own schedule so the quoted price holds", () => {
+      expect(
+        resolveConvertedContractCadence({ lines: [priced('quarterly')], clientBillingCycle: 'monthly' }),
+      ).toEqual({
+        cadenceOwner: 'contract',
+        billingFrequencies: ['quarterly'],
+        headerBillingFrequency: 'quarterly',
+      });
     });
 
-    it.each(['weekly', 'bi-weekly'])('refuses a divergent %s item, naming the cycle and the options', (frequency) => {
+    it('gives a mixed quote ONE cadence owner, so the draft can be resumed', () => {
+      // Monthly services plus an annual licence for a monthly client: per-line
+      // decisions gave this contract mixed owners, which the wizard refuses.
+      expect(
+        resolveConvertedContractCadence({
+          lines: [priced('monthly'), priced('annually')],
+          clientBillingCycle: 'monthly',
+        }),
+      ).toEqual({
+        cadenceOwner: 'contract',
+        billingFrequencies: ['monthly', 'annually'],
+        headerBillingFrequency: 'monthly',
+      });
+    });
+
+    it('never moves the contract for an hourly or usage frequency, which carries no price', () => {
+      expect(
+        resolveConvertedContractCadence({
+          lines: [priced('monthly'), metered('annually')],
+          clientBillingCycle: 'monthly',
+        }),
+      ).toEqual({
+        cadenceOwner: 'client',
+        billingFrequencies: ['monthly', 'monthly'],
+        headerBillingFrequency: 'monthly',
+      });
+    });
+
+    it('invoices the metered lines on the client cycle length when the contract does move', () => {
+      expect(
+        resolveConvertedContractCadence({
+          lines: [priced('quarterly'), metered('weekly')],
+          clientBillingCycle: 'monthly',
+        }),
+      ).toEqual({
+        cadenceOwner: 'contract',
+        billingFrequencies: ['quarterly', 'monthly'],
+        headerBillingFrequency: 'quarterly',
+      });
+    });
+
+    it.each(['weekly', 'bi-weekly'])('refuses a divergent %s price, naming the cycle and the options', (frequency) => {
       try {
-        resolveConvertedRecurringLineCadence({ quotedBillingFrequency: frequency, clientBillingCycle: 'monthly' });
+        resolveConvertedContractCadence({ lines: [priced(frequency)], clientBillingCycle: 'monthly' });
         throw new Error('expected a refusal');
       } catch (error) {
         expect(isClientCadenceFrequencyNotAllowedError(error)).toBe(true);
@@ -268,11 +318,29 @@ describe('client-cadence billing frequency', () => {
       }
     });
 
-    it('leaves the quoted frequency alone when the client cycle is unknown', () => {
-      expect(resolveConvertedRecurringLineCadence({
-        quotedBillingFrequency: 'quarterly',
-        clientBillingCycle: null,
-      })).toEqual({ cadence_owner: 'client', billing_frequency: 'quarterly' });
+    it('refuses the move when the client cycle itself cannot be billed on the contract schedule', () => {
+      // A weekly client plus a quarterly price: the quarterly line could move,
+      // but the usage line's weekly invoicing could not follow it.
+      try {
+        resolveConvertedContractCadence({
+          lines: [priced('quarterly'), metered('weekly')],
+          clientBillingCycle: 'weekly',
+        });
+        throw new Error('expected a refusal');
+      } catch (error) {
+        expect(isClientCadenceFrequencyNotAllowedError(error)).toBe(true);
+        expect((error as Error).message).toContain('weekly');
+      }
+    });
+
+    it('leaves the quoted frequencies alone when the client cycle is unknown', () => {
+      expect(
+        resolveConvertedContractCadence({ lines: [priced('quarterly')], clientBillingCycle: null }),
+      ).toEqual({
+        cadenceOwner: 'client',
+        billingFrequencies: ['quarterly'],
+        headerBillingFrequency: 'quarterly',
+      });
     });
   });
 

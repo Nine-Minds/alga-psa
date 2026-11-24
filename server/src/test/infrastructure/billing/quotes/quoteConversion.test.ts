@@ -1935,11 +1935,36 @@ describe('Quote conversion infrastructure', () => {
         const serviceShape = await cadenceShape(serviceContract.contract.contract_id);
         expect(await cadenceShape(runtimeContract.contract.contract_id)).toEqual(serviceShape);
         expect(serviceShape).toEqual([
-          // Matching the client's cycle: bills once per client period, as quoted.
-          { name: 'Managed endpoints Service', cadence_owner: 'client', billing_frequency: clientCycle, rate: 100000 },
-          // Divergent but schedulable: the contract's own cadence honours the
-          // quoted frequency instead of charging 200.00 every client period.
+          // ONE cadence owner for the whole contract. A per-line decision gave
+          // this quote mixed owners, and the wizard cannot resume that: a
+          // contract converted from a quote has to stay editable. Each line
+          // keeps its own quoted frequency on the contract's own schedule, so
+          // the annual 200.00 is still charged annually, not every month.
+          { name: 'Managed endpoints Service', cadence_owner: 'contract', billing_frequency: clientCycle, rate: 100000 },
           { name: 'Backup Service', cadence_owner: 'contract', billing_frequency: 'annually', rate: 20000 },
+        ]);
+      });
+
+      // An hourly or usage item is priced per hour or per unit: its frequency
+      // says only how often the arrears charge is invoiced, so it must not move
+      // the contract off the client's schedule.
+      it('leaves the client schedule when only a metered item names another frequency', async () => {
+        const clientCycle = (await context.db('clients')
+          .where({ tenant: context.tenantId, client_id: context.clientId })
+          .first('billing_cycle'))?.billing_cycle ?? 'monthly';
+        const quote = await createAcceptedQuote([
+          recurring('Managed endpoints', 100000, clientCycle),
+          { ...recurring('Support hours', 15000, 'annually'), billing_method: 'hourly' as const },
+        ], { title: 'Metered cadence path' });
+        const converted = await convert(quote.quote.quote_id);
+
+        const lines = (await readContractSide(converted.contract.contract_id)).perLine.map(({ line }) => ({
+          cadence_owner: line.cadence_owner,
+          billing_frequency: line.billing_frequency,
+        }));
+        expect(lines).toEqual([
+          { cadence_owner: 'client', billing_frequency: clientCycle },
+          { cadence_owner: 'client', billing_frequency: clientCycle },
         ]);
       });
 

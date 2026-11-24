@@ -7,51 +7,95 @@ import {
   unsupportedContractCadenceFrequencyMessage,
 } from './clientCadenceFrequencyRule';
 
-export type ConvertedRecurringLineCadence = {
-  cadence_owner: CadenceOwner;
-  billing_frequency: string;
+export type ConvertedRecurringLineIntent = {
+  quotedBillingFrequency: string | null | undefined;
+  /**
+   * True when the quoted price is a price PER PERIOD (a fixed or product
+   * recurring item). An hourly or usage item is priced per hour or per unit, so
+   * its frequency says only how often the arrears charge is invoiced and never
+   * decides where the contract bills.
+   */
+  pricedPerPeriod: boolean;
+};
+
+export type ConvertedContractCadence = {
+  cadenceOwner: CadenceOwner;
+  /** The frequency to store per input line, in input order. */
+  billingFrequencies: string[];
+  /** The frequency the contract header records. */
+  headerBillingFrequency: string;
 };
 
 /**
- * The cadence a quote item becomes when a quote is converted to a contract.
+ * One cadence decision for the WHOLE converted contract.
  *
- * A quoted price is a price PER QUOTED PERIOD, so the converted line must bill
- * on that period. Under client cadence the engine ignores the line frequency and
- * bills every client period, which would turn a quarterly 900.00 item into
- * 900.00 a month — so a divergent quoted frequency routes to the contract's own
- * cadence instead of being silently normalized.
+ * Per-line decisions produced contracts with mixed cadence owners, and the
+ * wizard cannot hold that: it has a single cadence owner, so re-projecting such
+ * a draft differs from what is stored and resume refuses it. A quote that mixes
+ * matching and divergent items (monthly services plus an annual licence for a
+ * monthly client) must still be editable, so the whole contract takes one owner.
  *
- * Deliberately standalone (no DB, no logger) and called from BOTH conversion
- * implementations — `quoteConversionService` and the workflow copy in
- * `crmWorkerDal` — so the rule exists exactly once, and so the shared
- * conversion builder can adopt it unchanged.
+ * - Every per-period price already on the client's cycle: bill on the client's
+ *   schedule, every line stored with that cycle.
+ * - A per-period price on another cadence: the quote priced a period, so the
+ *   whole contract bills on its OWN schedule, each per-period line at its quoted
+ *   frequency and the hourly/usage lines invoicing on the client's cycle length.
  *
- * @throws ClientCadenceFrequencyNotAllowedError when the quoted frequency is
- * neither the client's cycle nor schedulable on contract cadence (weekly,
- * bi-weekly). The conversion fails cleanly and the quote stays unconverted.
+ * @throws ClientCadenceFrequencyNotAllowedError when that move would need a
+ * frequency the contract's own schedule cannot bill (weekly, bi-weekly). The
+ * conversion fails cleanly and the quote stays unconverted.
  */
-export function resolveConvertedRecurringLineCadence(input: {
-  quotedBillingFrequency: string | null | undefined;
+export function resolveConvertedContractCadence(input: {
+  lines: readonly ConvertedRecurringLineIntent[];
   clientBillingCycle: string | null | undefined;
-}): ConvertedRecurringLineCadence {
-  const quoted = canonicalCadenceName(input.quotedBillingFrequency) ?? 'monthly';
+}): ConvertedContractCadence {
   const clientCycle = canonicalCadenceName(input.clientBillingCycle);
+  const quotedFrequencies = input.lines.map(
+    (line) => canonicalCadenceName(line.quotedBillingFrequency) ?? 'monthly',
+  );
 
-  // No known client cycle: keep the quoted frequency and leave the line on the
-  // storage default (client cadence), exactly as conversion behaved before.
-  if (clientCycle === null || quoted === clientCycle) {
-    return { cadence_owner: 'client', billing_frequency: clientCycle ?? quoted };
+  // No known client cycle: keep the quoted frequencies on the storage default,
+  // exactly as conversion behaved before.
+  if (clientCycle === null) {
+    return {
+      cadenceOwner: 'client',
+      billingFrequencies: quotedFrequencies,
+      headerBillingFrequency: quotedFrequencies[0] ?? 'monthly',
+    };
   }
 
-  if (!isSupportedContractCadenceFrequency(quoted)) {
+  const divergentPricedFrequencies = input.lines
+    .map((line, index) => ({ line, frequency: quotedFrequencies[index] }))
+    .filter(({ line, frequency }) => line.pricedPerPeriod && frequency !== clientCycle)
+    .map(({ frequency }) => frequency);
+
+  if (divergentPricedFrequencies.length === 0) {
+    return {
+      cadenceOwner: 'client',
+      billingFrequencies: input.lines.map(() => clientCycle),
+      headerBillingFrequency: clientCycle,
+    };
+  }
+
+  const billingFrequencies = input.lines.map((line, index) =>
+    line.pricedPerPeriod ? quotedFrequencies[index] : clientCycle,
+  );
+  // Nothing is written on a cadence that cannot schedule one of these: a
+  // weekly quoted price, or a weekly client whose usage lines would move with it.
+  const unschedulable = billingFrequencies.find(
+    (frequency) => !isSupportedContractCadenceFrequency(frequency),
+  );
+  if (unschedulable) {
     throw new ClientCadenceFrequencyNotAllowedError({
-      authoredFrequency: quoted,
+      authoredFrequency: unschedulable,
       clientBillingCycle: clientCycle,
-      message: unsupportedContractCadenceFrequencyMessage(quoted, clientCycle),
+      message: unsupportedContractCadenceFrequencyMessage(unschedulable, clientCycle),
     });
   }
 
-  // The quoted price is per quoted period: bill it on the contract's own
-  // schedule so the customer is charged what the quote said.
-  return { cadence_owner: 'contract', billing_frequency: quoted };
+  return {
+    cadenceOwner: 'contract',
+    billingFrequencies,
+    headerBillingFrequency: billingFrequencies[0] ?? divergentPricedFrequencies[0],
+  };
 }
