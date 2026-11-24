@@ -111,8 +111,17 @@ const baseContractLineSchema = z.object({
   prepaid_block: prepaidBlockConfigSchema.nullable().optional()
 });
 
-// Create contract line schema
-export const createContractLineSchema = baseContractLineSchema.refine(data => {
+// Create contract line schema.
+//
+// `contract_id` is accepted only here: it names the contract the new line
+// belongs to, which is what resolves the owning client and therefore the
+// billing cycle a client-cadence line is billed on. Without it the service had
+// no cycle to compare a requested billing_frequency against, so the refusal the
+// update and copy routes enforce could never fire on create. It stays out of
+// the update schema — a line is not re-parented by a PUT.
+export const createContractLineSchema = baseContractLineSchema.extend({
+  contract_id: uuidSchema.optional(),
+}).refine(data => {
   // Validation: If overtime is enabled, rate and threshold must be provided
   if (data.enable_overtime && (!data.overtime_rate || !data.overtime_threshold)) {
     return false;

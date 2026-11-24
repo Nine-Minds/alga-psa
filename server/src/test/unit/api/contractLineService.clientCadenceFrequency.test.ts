@@ -492,3 +492,76 @@ describe('ContractLineService.bulkCreateContractLines: same rule as a single cre
     expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
   });
 });
+
+describe('POST /contract-lines: the rule reaches the create route', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /**
+   * The service resolves the owning client from the line's `contract_id`, so the
+   * refusal is only reachable if the request schema carries that field. It did
+   * not, which made the documented create refusal dead: zod stripped the key and
+   * every created line looked like it belonged to no client.
+   */
+  it('keeps contract_id through create validation, and out of update validation', async () => {
+    const { createContractLineSchema, updateContractLineSchema } = await import(
+      'server/src/lib/api/schemas/contractLineSchemas'
+    );
+    const parsed = createContractLineSchema.parse({
+      contract_id: '11111111-1111-4111-8111-111111111111',
+      contract_line_name: 'Managed Support',
+      billing_frequency: 'quarterly',
+      contract_line_type: 'Fixed',
+      cadence_owner: 'client',
+    });
+
+    expect(parsed.contract_id).toBe('11111111-1111-4111-8111-111111111111');
+    // A PUT does not re-parent a line.
+    expect(
+      updateContractLineSchema.parse({
+        contract_id: '11111111-1111-4111-8111-111111111111',
+      }),
+    ).not.toHaveProperty('contract_id');
+  });
+
+  const createLine = async (billingFrequency: string) => {
+    const inserts: Array<Record<string, unknown>> = [];
+    const service = await serviceWithTrx(makeNewLineTrx({ inserts }));
+    // create() re-reads the row through the list query after the transaction;
+    // this test is about what the transaction writes.
+    vi.spyOn(service as any, 'getById').mockResolvedValue({});
+    const { createContractLineSchema } = await import(
+      'server/src/lib/api/schemas/contractLineSchemas'
+    );
+    // Exactly what the controller hands the service.
+    const body = createContractLineSchema.parse({
+      contract_id: '11111111-1111-4111-8111-111111111111',
+      contract_line_name: 'New line',
+      billing_frequency: billingFrequency,
+      contract_line_type: 'Fixed',
+      cadence_owner: 'client',
+    });
+    return {
+      run: () => service.create(body as any, { tenant: 'tenant-1', userId: 'user-1' } as any),
+      inserts,
+    };
+  };
+
+  it('refuses a divergent frequency on a client-owned contract, writing nothing', async () => {
+    const { run, inserts } = await createLine('quarterly');
+
+    await expect(run()).rejects.toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
+      statusCode: 400,
+    });
+    expect(inserts).toHaveLength(0);
+  });
+
+  it("stores the client's cycle for a line that states it", async () => {
+    const { run, inserts } = await createLine('monthly');
+
+    await run();
+    expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+});
