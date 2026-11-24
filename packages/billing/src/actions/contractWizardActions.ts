@@ -24,7 +24,7 @@ import {
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
-import { getClientBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -2809,6 +2809,28 @@ export type DraftContractWizardData = {
   template_lines?: ClientTemplateLineEditInput[];
 };
 
+/**
+ * The owning client's billing cycle for a resumed draft, read through the
+ * client read scope: a client this user may not read reads as not found, so the
+ * wizard never learns the cycle of a client outside their scope. A bare
+ * `clients` read from an action would also miss the read-authorization gate.
+ */
+async function readScopedClientBillingCycle(
+  knex: Knex,
+  tenant: string,
+  user: Parameters<typeof createClientScopeContext>[2],
+  clientId: string | null | undefined,
+): Promise<string | null> {
+  if (!clientId) return null;
+  const db = tenantDb(knex, tenant);
+  const query = db.table('clients as c');
+  (await (await createClientScopeContext(knex, tenant, user)).narrowing('client', 'c')).apply(query);
+  const row = (await query
+    .where('c.client_id', clientId)
+    .first({ billing_cycle: 'c.billing_cycle' })) as { billing_cycle?: string | null } | undefined;
+  return row?.billing_cycle ?? null;
+}
+
 export const getDraftContractForResume = withAuth(async (
   user,
   { tenant },
@@ -3250,7 +3272,7 @@ export const getDraftContractForResume = withAuth(async (
 
   const resumed: DraftContractWizardData = {
     client_id: clientContract.client_id,
-    client_billing_cycle: await getClientBillingCycle(knex, tenant, clientContract.client_id),
+    client_billing_cycle: await readScopedClientBillingCycle(knex, tenant, user, clientContract.client_id),
     billing_profile_id: clientContract.billing_profile_id ?? null,
     contract_name: contract.contract_name,
     start_date: startDate,

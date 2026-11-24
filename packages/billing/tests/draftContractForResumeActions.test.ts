@@ -31,6 +31,16 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
 
+// Resume reads the owning client's billing cycle through the client read scope
+// (a client outside the caller's scope reads as not found). The narrowing
+// itself belongs to the authorization package's own tests; here it is a
+// pass-through so the fake knex answers the query.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({
+    narrowing: async () => ({ apply: () => undefined }),
+  }),
+}));
+
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(),
   publishEvent: vi.fn(async () => undefined),
