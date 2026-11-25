@@ -217,8 +217,8 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
               // Apply the creation status' pause configuration (and awaiting-client
               // pause) right away, so a ticket created straight into a pausing
               // status never burns SLA time. Tickets created closed already have
-              // their SLA closed out, so there is nothing to pause.
-              if (!startResult.created_in_closed_status) {
+              // their SLA closed out, as may a ticket resolved before redelivery.
+              if (!startResult.created_in_closed_status && !startResult.already_resolved) {
                 const pauseResult = await syncPauseState(trx, tenantId, ticketId, userId, {
                   replayPausedState: collected.some(action => action.kind === 'start'),
                 });
@@ -248,7 +248,7 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
             // If no policy assigned, that's normal - just log at debug level
             return {
               backendActions: collected,
-              // F129: use the policy and deadline just persisted, not estimated targets.
+              // F129: use the persisted or recovered SLA snapshot, not estimated targets.
               // A ticket with no policy or resolution deadline emits no stage event.
               enteredSlaEvent: buildTicketResolutionSlaStageEnteredEvent({
                 tenantId,
@@ -257,6 +257,10 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
                 slaStartedAt: startResult.sla_started_at,
                 slaResolutionDueAt: startResult.sla_resolution_due_at,
                 enteredAt: createdTicket.entered_at,
+                payloadExtras: {
+                  workflowRunId: validated.payload.workflowRunId,
+                  workflowLineage: validated.payload.workflowLineage,
+                },
               }),
             };
           });

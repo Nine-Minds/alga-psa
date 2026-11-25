@@ -2624,3 +2624,111 @@ pause synchronization, and cover redelivery through the Temporal adapter.
 
 The White Rabbit remembers which SLA clock was paused. 🐇 ⏸️
 ```
+
+
+## Scoped review repair: SLA provenance and committed deadlines (mc15)
+
+Started clean at `cbd270eaf6`. The latest review's three code findings hold at the cited sites:
+`slaSubscriber.ts` constructs stage entry without provenance, `slaService.startSlaForTicket`
+reinitializes a committed timer on redelivery, and the guard job checks out then scans without
+installing TypeScript. The fourth finding is the existing host-owned main integration blocker.
+The original sixteen groups and accepted earlier amendments were preserved, not repeated.
+
+Implementation and self-review:
+
+- `server/src/lib/eventBus/subscribers/slaSubscriber.ts` forwards exactly the validated source
+  payload's `workflowRunId` and `workflowLineage` via the existing builder's `payloadExtras`.
+  The two provenance fields survive the real publisher's Redis serialization. Ordinary events
+  gain no invented provenance. The existing workflow launcher's lineage guard still rejects a
+  workflow already in the chain and allows unrelated workflows.
+- `packages/sla/src/services/slaService.ts` reads the current SLA fields after acquiring the
+  existing ticket SLA lock. If `sla_started_at` exists, it returns that snapshot and reconstructs
+  the undelivered backend start using the current ticket policy/priority, schedule and thresholds.
+  It does not re-resolve defaults, recalculate dates or write another start audit entry. Tenant
+  scoping remains structural on every query. A resolved snapshot yields no start action, and the
+  subscriber skips pause synchronization for it. The original unstarted/no-policy path stays.
+- The real-service SQLite recovery suite now executes pause/resume between failed publication
+  and redelivery. A ten-minute extension remains on both deadlines and due_date; pause totals,
+  start/policy fields and all audit rows stay equal. Variants finish active, paused again or
+  resolved. Defaults and targets change before retry to prove recovery reads committed state.
+  The stage key stays stable while targetAt reflects the current committed deadline. The three
+  previous status/awaiting-client/contributed-pause replay cases still pass, with one start audit
+  row as well as one pause audit row. Temporal network calls remain mocked.
+- `.github/workflows/ticket-board-field-rules-guard.yml` installs locked dependencies after
+  setting up Node 22, before scanning. The new structural test checks step order and the locked
+  TypeScript dependency. This is an appropriate structure assertion for CI wiring, not a
+  source-text substitute for product behavior. The scanner's real positive/negative fixtures
+  continue to execute. No hosted CI job was watched or claimed successful.
+- F129/F135 and T286–T288 record these corrections in the lists; PRD and PR_BODY Testing match
+  the actual behavior and evidence. All 146 features and 288 tests retain commitGroup and are
+  marked implemented. This accounting does not waive the main/runtime acceptance gate.
+
+Focused commands and final results:
+
+```sh
+cd server
+../node_modules/.bin/vitest run \
+  src/test/unit/sla/slaSubscriber.test.ts \
+  src/test/unit/sla/slaSubscriber.pauseRecovery.test.ts \
+  ../packages/sla/src/services/__tests__/slaService.test.ts \
+  ../packages/sla/src/services/__tests__/slaBackendSignals.test.ts \
+  src/test/unit/itilBoardFieldRulesGuard.test.ts \
+  --maxWorkers=1 --coverage.enabled=false
+```
+
+**5 files, 90 tests passed** (17 + 6 + 29 + 12 + 26).
+
+```sh
+cd server
+../node_modules/.bin/vitest run \
+  src/test/unit/sla/slaSubscriber.pauseRecovery.test.ts \
+  ../packages/sla/src/services/__tests__/slaPauseService.test.ts \
+  ../packages/sla/src/services/__tests__/slaLock.test.ts \
+  ../packages/sla/src/services/__tests__/slaBackendIntegration.test.ts \
+  ../packages/sla/src/services/__tests__/slaCeLifecycle.test.ts \
+  ../packages/event-bus/src/ticketSlaStageEvents.transport.test.ts \
+  ../shared/services/tickets/__tests__/ticketSlaStageEvents.test.ts \
+  --maxWorkers=1 --coverage.enabled=false
+```
+
+**7 files, 65 tests passed** (6 + 36 + 10 + 4 + 1 + 3 + 5). The six recovery cases overlap with
+and are not double-counted from the first command.
+
+```sh
+cd services/workflow-worker
+../../node_modules/.bin/vitest run src/v2/WorkflowRuntimeV2EventStreamWorker.test.ts \
+  -t 'workflow lineage guard' --maxWorkers=1 --coverage.enabled=false
+```
+
+**3 selected tests passed**; 51 other cases excluded by the name filter, not changed or removed.
+Unique total: **12 files, 152 tests passed**. The guard suite includes the repository scan and
+all its failure fixtures. No new test failed in these runs. No shared module, migration, public
+API schema or UI changed, so no shared build, migration, artifact regeneration, locale run or
+browser repetition was needed for these repairs alone. The separate post-merge checks remain.
+
+Main and commit handoff:
+
+Read-only `git ls-remote origin refs/heads/main` at both start and end returned `2472a1b74b`;
+`git rev-parse origin/main` agrees and `git rev-list --count HEAD..origin/main` remains 49.
+The previous `ORIG_HEAD.lock: Operation not permitted` was already established in this card.
+As instructed, no Git metadata write was retried and no permission settings were changed.
+Mission Control must commit this finished repair from the host and merge main, preserving the
+accepted work, before artifact regeneration and slot install/rebuild/migrate/restart/verification.
+Those integration and runtime gates remain blocked, not passed; no merged-main evidence is claimed.
+The working-tree changes are intentional host-commit input, not a clean-tree claim.
+
+No external resources, production actions, agents, scheduled work, stashes, external PR mutation
+or push were created. SQL fixtures use in-memory SQLite and close through their cleanup. Prior
+production/browser evidence remains historical; the missing-clock observation is unisolated.
+
+Suggested host commit:
+
+```
+Fix SLA retry state and workflow provenance
+
+Preserve committed SLA deadlines and workflow lineage on creation
+redelivery. Cover intervening resumes and install the guard's scanner
+dependency before CI execution.
+
+The White Rabbit keeps his deadline and breadcrumb trail. 🐇 🕰️
+```

@@ -48,7 +48,35 @@ policy to an existing board.
 
 ## Testing
 
-Latest scoped repair on mc15 (committed SLA pause recovery):
+Latest scoped repair on mc15 (SLA provenance, deadline recovery and guard CI):
+
+- **152 focused tests passed across 12 files**: subscriber (17), real-service recovery (6), SLA
+  service (29), backend signals (12), guard/CI wiring (26), stage transport (3), stage builders
+  (5), pause service (36), SLA locks (10), backend integration (4), CE lifecycle (1), and workflow
+  lineage guard (3). The worker command selected the lineage group; its other 51 cases were not
+  run. The six recovery cases ran in both focused commands and are counted only once.
+- Stage entry preserves the creating workflow's run id and full lineage through subscriber
+  validation, payload construction and actual publisher serialization. Failed publication still
+  rejects after commit; retries retain provenance and the stage idempotency key.
+- The actual start/pause/resume services preserve the committed response/resolution deadlines,
+  matching due_date, pause totals and audit history across redelivery. Tests cover a ten-minute
+  resume extension, then active, paused-again or resolved states, with changed defaults/targets.
+  Resolved tickets restart no timer; paused timers still receive start then pause.
+- The CI job sets up Node 22 and installs locked dependencies with `npm ci --ignore-scripts`
+  before invoking the TypeScript scanner. A structural workflow test checks that prerequisite
+  and the existing scanner behavior tests pass. Hosted CI and a fresh dependency installation
+  were not run locally; this is not a claim of a hosted CI result.
+- Code review completed before deciding no browser check was needed: no screen changed. The
+  earlier missing-clock observation remains unisolated. SQLite substitutes for database DML,
+  and the Temporal network and Redis are mocked; no live PostgreSQL/Citus or Temporal run is
+  claimed. No full suite, production build or UI checks were repeated.
+- Main remains **blocked**: read-only remote checks at the start and end returned `2472a1b74b`,
+  still 49 commits absent from HEAD `cbd270eaf6`. The recorded `ORIG_HEAD.lock: Operation not
+  permitted` requires host integration. Per operator instruction, no Git write or permission
+  change was retried. Mission Control must commit this repair, merge main preserving existing
+  work, regenerate artifacts and synchronize/verify the slot. The card is **not passed**.
+
+Previous scoped repair on mc15 (committed SLA pause recovery):
 
 - **71 focused tests passed across 5 files**: subscriber (16), publication/redelivery with real
   services and the Temporal adapter (3), pause service (36), backend signals (12), and pause

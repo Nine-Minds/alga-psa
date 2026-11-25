@@ -233,7 +233,13 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
     expect(loggerMock.error).not.toHaveBeenCalled();
   });
 
-  it('publishes the ticket’s actual SLA deadline after commit, then dispatches its timer', async () => {
+  it.each([
+    {},
+    {
+      workflowRunId: '00000000-0000-0000-0000-000000000030',
+      workflowLineage: ['00000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000032'],
+    },
+  ])('publishes the actual SLA deadline after commit with provenance %j, then dispatches its timer', async provenance => {
     const startedAt = new Date('2026-04-28T22:00:00Z');
     const resolutionDueAt = new Date('2026-04-29T22:00:00Z');
     startSlaForTicketMock.mockResolvedValue({
@@ -256,7 +262,8 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
     publishWorkflowEventMock.mockImplementation(async () => { order.push('stage'); });
     dispatchSlaBackendActionsMock.mockImplementation(async () => { order.push('timer'); });
 
-    await __testHooks.handleTicketCreatedEvent(createdEvent());
+    const event = createdEvent();
+    await __testHooks.handleTicketCreatedEvent({ ...event, payload: { ...event.payload, ...provenance } });
 
     expect(startSlaForTicketMock).toHaveBeenCalledWith(
       'trx', TENANT_ID, TICKET_ID,
@@ -273,9 +280,13 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
         stage: 'resolution',
         enteredAt: startedAt.toISOString(),
         targetAt: resolutionDueAt.toISOString(),
+        ...provenance,
       }),
       ctx: expect.objectContaining({ tenantId: TENANT_ID }),
     }), { strict: true });
+    const payload = publishWorkflowEventMock.mock.calls[0][0].payload;
+    expect(payload.workflowRunId).toEqual(provenance.workflowRunId);
+    expect(payload.workflowLineage).toEqual(provenance.workflowLineage);
     expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith([startAction]);
     expect(order).toEqual(['commit', 'stage', 'timer']);
   });

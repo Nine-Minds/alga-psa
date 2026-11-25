@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
@@ -42,6 +43,22 @@ function fixtureTree(relativePath: string, contents: string): string {
 }
 
 describe('ticket board field rules guard', () => {
+  it('installs the scanner dependency before running in a clean CI checkout', () => {
+    const workflow = parse(source('.github/workflows/ticket-board-field-rules-guard.yml'));
+    const steps = workflow.jobs['ticket-board-field-rules-guard'].steps;
+    const setup = steps.findIndex((step: any) => step.uses?.startsWith('actions/setup-node@'));
+    const install = steps.findIndex((step: any) => step.run === 'npm ci --ignore-scripts');
+    const scan = steps.findIndex((step: any) => step.run === 'npm run guard:ticket-board-field-rules');
+    expect(setup).toBeGreaterThan(-1);
+    expect(Number(steps[setup].with['node-version'])).toBeGreaterThanOrEqual(22);
+    expect(install).toBeGreaterThan(setup);
+    expect(scan).toBeGreaterThan(install);
+    const manifest = JSON.parse(source('package.json'));
+    const lock = JSON.parse(source('package-lock.json'));
+    expect(manifest.devDependencies.typescript).toBeTruthy();
+    expect(lock.packages['node_modules/typescript'].version).toBeTruthy();
+  });
+
   it('T233: passes on the repository', () => {
     const result = runGuard(REPO_ROOT);
     expect(result.output).toContain('[ticket-board-field-rules] OK');

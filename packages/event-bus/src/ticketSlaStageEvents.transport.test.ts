@@ -35,8 +35,12 @@ describe('SLA stage delivery through the real publisher and event bus', () => {
         slaStartedAt: '2026-01-01T10:00:00.000Z',
         slaResolutionDueAt: '2026-01-01T12:00:00.000Z',
       };
+      const provenance = {
+        workflowRunId: '00000000-0000-4000-8000-000000000004',
+        workflowLineage: ['00000000-0000-4000-8000-000000000005'],
+      };
       const event = stage === 'entered'
-        ? buildTicketResolutionSlaStageEnteredEvent(fields)!
+        ? buildTicketResolutionSlaStageEnteredEvent({ ...fields, payloadExtras: provenance })!
         : buildTicketResolutionSlaStageCompletionEvent({
             ...fields,
             closedAt: stage === 'met' ? '2026-01-01T11:00:00.000Z' : '2026-01-01T13:00:00.000Z',
@@ -54,6 +58,7 @@ describe('SLA stage delivery through the real publisher and event bus', () => {
         expect(JSON.parse(message.payload_json)).toMatchObject({
           ticketId: fields.ticketId,
           idempotencyKey: event.idempotencyKey,
+          ...(stage === 'entered' ? provenance : {}),
         });
       }
       const { getEventBus } = await import('./eventBus');

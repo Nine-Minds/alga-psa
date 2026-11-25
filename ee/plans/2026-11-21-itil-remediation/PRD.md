@@ -440,12 +440,23 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   the pause on redelivery. This opt-in replay keeps the pause timestamp and audit history intact;
   other synchronization callers retain their no-op behavior for an already-paused ticket. Failed
   pause synchronization rejects the creation transaction rather than starting an active timer.
+  Creation recovery first reads the committed SLA snapshot under the ticket lock, without
+  recalculating deadlines, resolving a new policy or adding another start audit row. A pause and
+  resume between attempts therefore retains its deadline extension and matching `due_date`;
+  an already-resolved ticket gets no new timer or pause. Backend recovery uses the ticket's
+  current policy and priority. Stage entry carries the source event's `workflowRunId` and full
+  `workflowLineage`, preserving the launcher's loop guard. Its idempotency key stays fixed;
+  if the SLA changed between attempts, its target is the current committed deadline.
   The regression runs the real start/pause services, dispatcher and Temporal adapter with
-  connectionless SQL and a mocked Temporal network client for all three pause reasons.
+  connectionless SQL and a mocked Temporal network client for all three pause reasons, and for
+  intervening resumes followed by active, paused-again and resolved states (T286–T287).
   This repairs the reviewed delivery gap without attributing the separate,
   unisolated missing-clock observation to it.
 - **Board type help (F121/T279).** The editor's help button carries
   `id="board-type-help-button"`; its render test opens the existing ITIL explanation through it.
+- **Guard CI dependency (F135/T288).** The clean-checkout job sets up Node 22 and runs
+  `npm ci --ignore-scripts` before the guard. The TypeScript AST scanner requires its locked
+  dependency; the local installation is not evidence that checkout alone suffices in CI.
 
 - **Category hierarchy ownership (F040/F048/F049, T274).** Web create/reparent and REST
   create/update/move validate the effective parent's board through the shared rules. Board-only

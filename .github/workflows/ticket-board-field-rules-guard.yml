@@ -11,5 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies for the TypeScript scanner
+        run: npm ci --ignore-scripts
       - name: Check that priority and category lists and ticket field writes go through the shared rules
         run: npm run guard:ticket-board-field-rules

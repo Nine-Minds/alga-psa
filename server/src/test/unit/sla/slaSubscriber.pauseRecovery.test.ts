@@ -38,6 +38,8 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 import { __testHooks } from '../../../lib/eventBus/subscribers/slaSubscriber';
+import { pauseSla, resumeSla } from '../../../../../packages/sla/src/services/slaPauseService';
+import { recordResolution } from '../../../../../packages/sla/src/services/slaService';
 
 describe('T278: committed creation pause survives publication recovery', () => {
   const tenant = randomUUID(), ticketId = randomUUID(), policyId = randomUUID();
@@ -57,7 +59,8 @@ describe('T278: committed creation pause survives publication recovery', () => {
       CREATE TABLE tickets (tenant text, ticket_id text, client_id text, board_id text,
         priority_id text, entered_at text, due_date text, status_id text, response_state text,
         sla_policy_id text, sla_started_at text, sla_response_due_at text,
-        sla_resolution_due_at text, sla_paused_at text, sla_total_pause_minutes integer);
+        sla_resolution_due_at text, sla_paused_at text, sla_total_pause_minutes integer,
+        sla_response_at text, sla_resolution_at text, sla_resolution_met boolean);
       CREATE TABLE statuses (tenant text, status_id text, is_closed boolean);
       CREATE TABLE sla_policies (tenant text, sla_policy_id text, policy_name text, is_default boolean);
       CREATE TABLE sla_policy_targets (tenant text, sla_policy_id text, priority_id text,
@@ -84,6 +87,7 @@ describe('T278: committed creation pause survives publication recovery', () => {
   afterEach(async () => {
     resetSlaPauseConditionsForTests();
     vi.restoreAllMocks();
+    vi.useRealTimers();
     await fixture.close();
   });
 
@@ -128,6 +132,63 @@ describe('T278: committed creation pause survives publication recovery', () => {
       const pauses = await fixture.db('sla_audit_log').where({ tenant, ticket_id: ticketId, event_type: 'sla_paused' });
       expect(pauses).toHaveLength(1);
       expect(JSON.parse(pauses[0].event_data).reason).toBe(reason);
+      expect(await fixture.db('sla_audit_log').where({ tenant, ticket_id: ticketId, event_type: 'sla_started' })).toHaveLength(1);
+    },
+  );
+
+  it.each(['active', 'paused', 'resolved'] as const)(
+    'preserves a resumed deadline when publication recovery finds the ticket %s', async state => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-04-28T22:00:00Z'));
+      const start = vi.fn();
+      const signal = vi.fn();
+      mocks.backend = new TemporalSlaBackend();
+      vi.spyOn(mocks.backend, 'getClient').mockResolvedValue({ workflow: {
+        start, getHandle: () => ({ signal }),
+      } });
+      mocks.publish.mockRejectedValueOnce(new Error('stage publication unavailable')).mockResolvedValue(undefined);
+      const provenance = { workflowRunId: randomUUID(), workflowLineage: [randomUUID(), randomUUID()] };
+      const workflowEvent = { ...event, payload: { ...event.payload, ...provenance } };
+      await expect(__testHooks.handleTicketCreatedEvent(workflowEvent)).rejects.toThrow('stage publication unavailable');
+      expect(start).not.toHaveBeenCalled();
+      const firstPublication = mocks.publish.mock.calls[0][0];
+
+      vi.setSystemTime(new Date('2026-04-28T22:10:00Z'));
+      expect((await fixture.db.transaction(trx => pauseSla(trx, tenant, ticketId, 'status_pause'))).success).toBe(true);
+      vi.setSystemTime(new Date('2026-04-28T22:20:00Z'));
+      expect((await fixture.db.transaction(trx => resumeSla(trx, tenant, ticketId))).success).toBe(true);
+      if (state === 'paused') {
+        await fixture.db('status_sla_pause_config').insert({ tenant, status_id: statusId, pauses_sla: true });
+        expect((await fixture.db.transaction(trx => pauseSla(trx, tenant, ticketId, 'status_pause'))).success).toBe(true);
+      } else if (state === 'resolved') {
+        expect((await fixture.db.transaction(trx => recordResolution(trx, tenant, ticketId))).success).toBe(true);
+      }
+      const readTicket = () => fixture.db('tickets').where({ tenant, ticket_id: ticketId }).first();
+      const committed = await readTicket();
+      const audit = await fixture.db('sla_audit_log').where({ tenant, ticket_id: ticketId });
+      expect(committed.sla_total_pause_minutes).toBe(10);
+      expect(new Date(committed.sla_response_due_at).toISOString()).toBe('2026-04-28T23:10:00.000Z');
+      expect(new Date(committed.sla_resolution_due_at).toISOString()).toBe('2026-04-29T00:10:00.000Z');
+      expect(committed.due_date).toBe(committed.sla_resolution_due_at);
+
+      // Changed defaults/targets must not cause creation recovery to resolve or recalculate SLA.
+      await fixture.db('sla_policies').where({ tenant, sla_policy_id: policyId }).update({ is_default: false });
+      await fixture.db('sla_policy_targets').where({ tenant, sla_policy_id: policyId }).update({ resolution_time_minutes: 30 });
+      await __testHooks.handleTicketCreatedEvent(workflowEvent);
+      expect(await readTicket()).toEqual(committed);
+      expect(await fixture.db('sla_audit_log').where({ tenant, ticket_id: ticketId })).toEqual(audit);
+      expect(start).toHaveBeenCalledTimes(state === 'resolved' ? 0 : 1);
+      expect(signal).toHaveBeenCalledTimes(state === 'paused' ? 1 : 0);
+      if (state === 'paused') expect(signal).toHaveBeenCalledWith('pause', { reason: 'status_pause' });
+      expect(mocks.publish.mock.calls[1][0]).toMatchObject({
+        idempotencyKey: firstPublication.idempotencyKey,
+        payload: {
+          ...provenance,
+          slaPolicyId: policyId,
+          enteredAt: firstPublication.payload.enteredAt,
+          targetAt: '2026-04-29T00:10:00.000Z',
+        },
+      });
     },
   );
 });

@@ -62,6 +62,8 @@ export interface StartSlaResult {
    * was closed out at creation time and no timer is running.
    */
   created_in_closed_status?: boolean;
+  /** A redelivered creation event found an SLA that has since been resolved. */
+  already_resolved?: boolean;
   /** Dispatch with dispatchSlaBackendActions() after the transaction commits. */
   backendActions?: SlaBackendAction[];
 }
@@ -92,6 +94,7 @@ export interface RecordSlaEventResult {
  * Tickets created directly in a closed status never get a running timer: the
  * policy and start time are recorded for reporting, the resolution is stamped
  * at creation time, and no backend timer is started.
+ * Redelivery reuses committed SLA fields without reinitializing deadlines or audit history.
  *
  * @param trx - Database transaction
  * @param tenant - Tenant ID
@@ -113,6 +116,46 @@ export async function startSlaForTicket(
   try {
     await acquireTicketSlaLock(trx, tenant, ticketId);
 
+    const currentTicket = await tenantScopedTable(trx, tenant, 'tickets')
+      .where('ticket_id', ticketId)
+      .select(
+        'due_date', 'status_id', 'priority_id', 'sla_policy_id', 'sla_started_at',
+        'sla_response_due_at', 'sla_resolution_due_at', 'sla_resolution_at'
+      )
+      .first();
+
+    // Publication can fail after initialization commits. Recovery must use the locked
+    // snapshot: recalculating from creation would erase later pause/resume or policy
+    // adjustments. Reconstruct only the backend action that may not have been delivered.
+    if (currentTicket?.sla_started_at) {
+      const backendActions: SlaBackendAction[] = [];
+      if (currentTicket.sla_policy_id && !currentTicket.sla_resolution_at) {
+        const policy = await getSlaPolicyWithTargets(trx, tenant, currentTicket.sla_policy_id);
+        const target = policy?.targets.find(t => t.priority_id === currentTicket.priority_id);
+        if (policy && target) {
+          const schedule = await getBusinessHoursSchedule(trx, tenant, policy, target);
+          const thresholds = await tenantScopedTable(trx, tenant, 'sla_notification_thresholds')
+            .where('sla_policy_id', policy.sla_policy_id)
+            .select('threshold_percent')
+            .orderBy('threshold_percent', 'asc');
+          backendActions.push({
+            kind: 'start', ticketId, policyId: policy.sla_policy_id,
+            targets: [target], schedule,
+            notificationThresholds: thresholds.map((t: { threshold_percent: number }) => t.threshold_percent),
+          });
+        }
+      }
+      return {
+        success: true,
+        sla_policy_id: currentTicket.sla_policy_id,
+        sla_started_at: new Date(currentTicket.sla_started_at),
+        sla_response_due_at: currentTicket.sla_response_due_at ? new Date(currentTicket.sla_response_due_at) : null,
+        sla_resolution_due_at: currentTicket.sla_resolution_due_at ? new Date(currentTicket.sla_resolution_due_at) : null,
+        already_resolved: Boolean(currentTicket.sla_resolution_at),
+        backendActions,
+      };
+    }
+
     // 1. Resolve the SLA policy for this ticket
     const policy = await resolveSlaPolicy(trx, tenant, clientId, boardId);
 
@@ -126,12 +169,6 @@ export async function startSlaForTicket(
         sla_resolution_due_at: null
       };
     }
-
-    // 2. Read current ticket state (creation status + manually set due date)
-    const currentTicket = await tenantScopedTable(trx, tenant, 'tickets')
-      .where('ticket_id', ticketId)
-      .select('due_date', 'status_id')
-      .first();
 
     // A ticket created directly in a closed status has nothing left to work on,
     // so its timer must never run - not even when the creation status is also

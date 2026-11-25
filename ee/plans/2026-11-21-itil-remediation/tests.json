@@ -2579,5 +2579,32 @@
     ],
     "implemented": true,
     "description": "Board deletion returns translation metadata with deleted and retained category counts and optional priority cleanup results. Render the editor in Spanish and confirm the complete success toast translates all counts and cleanup details without raw English."
+  },
+  {
+    "id": "T286",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Forward a workflow-created ticket through the real SLA subscriber and stage builder: preserve workflowRunId and the full workflowLineage, including after failed publication and redelivery. The real publisher and event bus retain provenance in the Redis payload; ordinary tickets gain no invented provenance."
+  },
+  {
+    "id": "T287",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "After a failed stage publication, execute real pause and resume before redelivery, for active, paused-again and resolved tickets. Preserve adjusted response/resolution deadlines, due_date, pause totals, start/policy fields and audit rows despite changed defaults and targets. Republish the current committed deadline with the original idempotency key and provenance; only unresolved timers start, and paused timers receive their pause."
+  },
+  {
+    "id": "T288",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F135"
+    ],
+    "implemented": true,
+    "description": "The guard CI workflow sets up a supported Node version and installs locked dependencies, including TypeScript, before invoking the scanner on a clean checkout."
   }
 ]
