@@ -510,7 +510,7 @@
       "R9"
     ],
     "implemented": true,
-    "description": "The ticket list category filter, on the all-boards tab and on a board's tab, and the client portal ticket filter list a standard category once; non-standard categories are listed as today; portal options also carry tenant-scoped retained migration identities without relinking or hiding original custom categories"
+    "description": "The ticket list category filter, on the all-boards tab and on a board's tab, and the client portal ticket filter list a standard category once; non-standard categories are listed as today; MSP and portal options also carry tenant-scoped retained migration identities without relinking or hiding original custom categories"
   },
   {
     "id": "F058",
@@ -528,7 +528,7 @@
       "R9"
     ],
     "implemented": true,
-    "description": "Loading a saved view or tab filter on a board translates a standard category of another board to this board's copy instead of dropping it"
+    "description": "Loading a named, personal-default, board-default or tenant-default MSP view preserves standard-category selections: live copies translate to the filter representative, and tenant-scoped retained identities remain valid after representative deletion. Scalar, inclusion and exclusion filters survive; historical custom selections retain exact-or-standard matching without changing category labels."
   },
   {
     "id": "F060",

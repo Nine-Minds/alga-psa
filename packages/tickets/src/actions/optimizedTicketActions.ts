@@ -9,7 +9,7 @@ import {
 } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { keepThisClientsSeatTechnicians, resolveTicketSeatContext } from '@alga-psa/shared/lib/humanWork/ticketSeatContext';
 import { resolveSeatEffortSummary } from '@alga-psa/shared/lib/humanWork/seatEffortSummary';
-import { listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { attachRetainedCategoryFilterIds, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { attachThreadAudiences } from './comment-actions/commentAudienceRead';
 import {
@@ -2761,7 +2761,9 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       tenantScopedTable(trx, 'categories', tenant)
         .orderBy('display_order', 'asc')
         .orderBy('category_name', 'asc')
-        .then((rows) => standardCategoryFilterOptions(rows as any[])),
+        .then(async (rows) => standardCategoryFilterOptions(
+          await attachRetainedCategoryFilterIds(trx, tenant, rows as ITicketCategory[])
+        )),
       
       // Assignee and user options are internal staff only: a portal (client) user is never a valid assignee,
       // for any client, whoever is asking. A seat technician is offered the people projection instead of the
@@ -2856,6 +2858,10 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         agentOptions,
         categories: categories.categories,
         categoryAliases: categories.aliases,
+        // Keep historical selections as ids: the SQL predicate matches both their exact row
+        // (if retained as a custom category) and the surviving standard copies. They are not
+        // label aliases and must not turn a custom category into a standard display row.
+        retainedCategoryIds: Object.keys(categories.retainedAliases),
       users: safeUsers,
         contactTagDefinitions,
         clientTagDefinitions,

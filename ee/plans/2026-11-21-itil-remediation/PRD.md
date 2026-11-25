@@ -113,6 +113,12 @@ Concurrent board creation serializes ITIL SLA initialization per tenant until tr
 
 **R9. Matching tickets by category across boards.** The ticket list filter lists every category of the tenant on every tab, and so does the client portal filter. There, a standard category appears once, and choosing it matches that standard category on every board in scope. The match lives in the predicate engine, so it applies equally to ticket list filters, saved view filters and checklist apply rules, and a stored value that holds one board's copy is treated the same way: existing links, views and rules keep matching the same tickets. Non-standard categories are listed and matched as today. REST ticket stats already group by category name.
 
+MSP view loading carries both live-copy aliases and retained filter identities from the tenant-scoped
+option loader. Named views use the same alias information as board/tenant defaults before validating
+`categoryId`, `categoryIds` and `excludeCategoryIds`. Deleted standard copies remain valid selections
+while a live standard copy exists. Retained ids stay separate from label aliases: a historical custom
+selection still matches its exact category plus the standard copies, without relabeling the custom row.
+
 ## Users and Primary Flows
 
 1. **Admin sets inbound email defaults.** Picks a board; the priority list shows only priorities that fit it. A row saved earlier with a priority that does not fit shows a warning that emails use the board's default priority until it is changed.
@@ -685,6 +691,12 @@ Converted in this round, each driven with an ITIL board and with a custom board:
 - **T224/T276, resolution completion** — `slaService.test.ts` executes resolution against the
   stored deadline; `slaSubscriber.test.ts` drives post-commit delivery, failure and retry.
   `optimizedTicketActions.liveUpdates.test.ts` asserts a close emits no duplicate stage event.
+
+- **F059 / T114–T115 / T306, MSP saved views** —
+  `TicketingDashboardContainer.savedCategories.test.tsx` executes the actual options action,
+  grouping, container, named-view hook/adapter and category SQL. It also deletes the representative
+  board through the shared lifecycle before loading named/personal and board/tenant defaults.
+  These are behavioral checks; no source-text pin stands in for view sanitization.
 
 Still pinned as text, with the reason:
 

@@ -3725,3 +3725,124 @@ writes in the guard and cover each repair with focused regressions.
 
 Alice keeps the category keys and SLA clock in order. 🗝️ 🕰️
 ```
+
+## 2026-11-25 scoped review repair — MSP saved category views (mc15)
+
+Read the four plan files and confirmed both current review references against `b0200517f4`:
+`TicketingDashboardContainer.tsx:1071` constructed the named-view known universe without aliases;
+`ticketListViewAdapter.ts:186` dropped otherwise valid board copies. Separately,
+`optimizedTicketActions.ts:2761` grouped only live categories, so default-view validation in
+`ticketViewSettings.ts:336` could not recognize deleted-copy identities. The original groups and
+previously accepted fixes were already implemented and were not reopened.
+
+Changes within category-filters/F057/F059:
+
+- `getTicketFormOptions` uses the existing `attachRetainedCategoryFilterIds` helper before grouping.
+  Both category reads and journal reads remain tenant scoped. It returns live `categoryAliases`
+  and separate `retainedCategoryIds`; historical ids belong to the valid filter universe rather
+  than the label alias map. This preserves SQL's exact-or-standard match when an original custom
+  row still exists, and avoids relabeling that custom row as a standard category.
+- The dashboard includes retained ids in the known universe for board/tenant defaults and named
+  views, and passes live aliases into the named-view adapter. The adapter translates scalar,
+  inclusion and exclusion selections before validating them. Unknown and foreign retained ids
+  still drop; no persisted view, ticket, migration or category is rewritten.
+- `TicketingDashboardContainer.savedCategories.test.tsx` executes the actual options action,
+  grouping, container, `useListViews`, adapter and category predicate. The deletion cases call
+  `deleteBoardCore` first with no pre-existing identities for those board copies, then load named,
+  personal-default, board-default and tenant-default filters. Board/tenant cases exercise tab
+  arrival; initial remembered-board server rendering already validates with an unknown universe
+  and keeps these selections. The test checks selected rows, inclusion/exclusion values and
+  dropped-reference feedback, including exact custom matches and foreign-tenant isolation.
+  Auth identity/permissions, unrelated people projection, list-view transport, list fetch and the
+  table presentation are stubbed; category loading, deletion, sanitization and portable SQL are
+  real. SQLite substitutes for PostgreSQL DML; only the unrelated empty tag query's DISTINCT ON
+  is reduced to DISTINCT. These tests do not claim PostgreSQL/Citus or browser verification.
+
+The initial new-test run exposed fixture assertions, not additional product defects: the list
+fetch takes three arguments, and board/tenant defaults apply on tab arrival (the server has
+already prepared initial filters). The fixture now drives that tab arrival and checks the actual
+three-argument fetch. No case was removed or skipped. T114/T115 now name the application-path
+coverage; T306 records the deletion/default regressions. All 146 features and 306 test entries
+are implemented with their original commit groups; F057/F059 descriptions and the PRD match this
+repair. This accounting does not claim the pending main-integration gate has passed.
+
+Verification from `server/`:
+
+```sh
+../node_modules/.bin/vitest run \
+  ../packages/tickets/src/components/TicketingDashboardContainer.savedCategories.test.tsx \
+  ../packages/tickets/src/lib/__tests__/ticketListViewAdapter.test.ts \
+  ../packages/tickets/src/lib/ticketViewSettings.test.ts \
+  ../packages/tickets/src/actions/optimizedTicketActions.tenantScopedAuth.contract.test.ts \
+  src/test/unit/api/boardService.itilDelete.test.ts \
+  src/test/unit/itilLiveCategoryMembership.test.ts --coverage.enabled=false --silent
+```
+
+**6 files, 88 tests passed, no skipped cases** (9 + 9 + 46 + 11 + 10 + 3). After making the negative
+fixture explicitly create/delete its custom category, the new render suite passed again, 9/9.
+`node scripts/guard-ticket-board-field-rules.mjs` and `git diff --check` pass. No shared module,
+API schema, locale, migration or dependency changed, so no shared build or generated artifact
+update is needed for this repair alone. The local PR_BODY Testing section records this run and
+labels earlier production/browser evidence as historical.
+
+Final code review traced the loader output through both known universes and the actual view hook
+before query execution. It checked that historical ids are selections only, not label aliases;
+that tenant-scoped journal identities are limited to live standard categories; and that server
+initial-board loading, unknown universes and non-category filters keep their earlier behavior.
+No browser was needed or driven. The earlier missing-clock observation remains unisolated and
+has no speculative fix here. SLA stage publication, recovery snapshots and Temporal timing are
+untouched.
+
+Main and commit handoff:
+
+- Read-only `git rev-parse origin/main` and `git ls-remote origin refs/heads/main` agree on
+  `b2d0021b9e0735ad0ffeea574764047eb5d8442d`. At the start and final check,
+  `git rev-list --count HEAD..origin/main` returns 42. Main integration is **not complete**.
+- The previous round recorded the exact host-owned failure:
+  `fatal: update_ref failed for ref 'ORIG_HEAD': cannot lock ref 'ORIG_HEAD': Unable to create
+  .../.git/worktrees/alga-psa-mc15/ORIG_HEAD.lock: Operation not permitted`.
+  Per the operator's no-retry instruction, no Git metadata write or permission change was
+  attempted this round. Mission Control must commit these completed files and merge current
+  main, preserving existing work. Dependent artifact regeneration, migration-order checks and
+  merged-state/slot synchronization and verification remain pending at that host boundary.
+- No push, external PR edit, production/shared-infrastructure action, external resource, stash,
+  background agent, schedule, CI polling or full-suite run occurred.
+
+Plan accounting:
+
+| Step | State | Files / evidence |
+|---|---|---|
+| 1 core-rules | already done | Accepted rules, matrix, seeding and whitelist work unchanged |
+| 2 email-hotfix | already done | Accepted fallback, authz, location regression and locale work unchanged |
+| 3 test-harness | already done | Accepted integration harness and completed surface rows unchanged |
+| 4 category-schema | already done | Accepted mapping/rollback edge cases unchanged; groups 4–6 remain together |
+| 5 category-rules | already done | Accepted ownership, locks, retained edits and badge fixes unchanged |
+| 6 category-filters | repaired | optimizedTicketActions, dashboard container, named-view adapter and rendered application-path suite |
+| 7 impact-urgency | already done | Accepted clear semantics and derived levels unchanged |
+| 8 writers-create | already done | Accepted refusal/fallback writer funnel unchanged |
+| 9 writers-update | already done | Accepted patch rules and legacy edit behavior unchanged |
+| 10 priority-pickers | already done | Accepted rendered/action tests and T180 NULL-family repair unchanged |
+| 11 board-lifecycle | already done / verified | One create and concurrency repair retained; deletion suite passes |
+| 12 board-type-switch | already done | Accepted form synchronization, help-button id and theme fixes unchanged |
+| 13 sla | already done | Accepted hooks, production evidence, strict publishing, retry and Temporal timing unchanged |
+| 14 cleanup | already done | Accepted dead-path cleanup unchanged; emailService remains |
+| 15 guard | verified | Repository guard passes with no new exemption |
+| 16 docs | updated | PRD, SCRATCHPAD, features/tests lists and local PR_BODY |
+| Current review findings 1–2 | repaired | Live aliases and deleted-copy saved/default view selections preserved |
+| Current review finding 3 / origin-main integration | blocked | Host-owned metadata failure; 42 main commits still absent |
+| Earlier accepted operator review items | preserved | Category edge cases, checklist matching, source-test conversions, priority fix, worker/import create, SLA/concurrency and UI work not reopened |
+| Commit / clean tree | host handoff | No retry after recorded metadata denial; completed files await host commit |
+| Browser, production build and broad regression | skipped | Scoped instruction; changed paths have focused behavioral tests |
+| Post-merge artifact/slot verification | blocked | Requires successful host merge first |
+
+Suggested host commit:
+
+```
+Preserve saved standard-category filters
+
+Carry live aliases and retained identities through MSP view loading so
+named and default views keep their category constraints after deletion.
+Cover the actual loader, dashboard, view hook and SQL matching paths.
+
+Alice keeps the saved category keys through the looking glass. 🗝️ 🪞
+```

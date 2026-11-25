@@ -639,7 +639,10 @@ export default function TicketingDashboardContainer({
   const knownFilterIds = useMemo(() => ({
     statusIds: effectiveOptions.statusOptions.map(option => option.value),
     priorityIds: effectiveOptions.priorityOptions.map(option => option.value),
-    categoryIds: effectiveOptions.categories.map((category: { category_id: string }) => category.category_id),
+    categoryIds: [
+      ...effectiveOptions.categories.map((category: { category_id: string }) => category.category_id),
+      ...((effectiveOptions as { retainedCategoryIds?: string[] }).retainedCategoryIds ?? []),
+    ],
     // R9: another ITIL board's copy of a standard category is translated, not dropped. An older
     // cached options payload has no aliases, which means "nothing to translate".
     categoryAliases: (effectiveOptions as { categoryAliases?: Record<string, string> }).categoryAliases,
@@ -653,6 +656,7 @@ export default function TicketingDashboardContainer({
     effectiveOptions.statusOptions,
     effectiveOptions.priorityOptions,
     effectiveOptions.categories,
+    (effectiveOptions as { retainedCategoryIds?: string[] }).retainedCategoryIds,
     (effectiveOptions as { categoryAliases?: Record<string, string> }).categoryAliases,
     effectiveOptions.users,
     effectiveOptions.contactTagDefinitions,
@@ -1073,6 +1077,7 @@ export default function TicketingDashboardContainer({
     statusIds: new Set<string>(knownFilterIds.statusIds as string[]),
     priorityIds: new Set<string>(knownFilterIds.priorityIds as string[]),
     categoryIds: new Set<string>(knownFilterIds.categoryIds as string[]),
+    categoryAliases: knownFilterIds.categoryAliases,
     userIds: new Set<string>(knownFilterIds.userIds as string[]),
     teamIds: initialTeams ? new Set(initialTeams.map(team => team.team_id)) : undefined,
     whereTagIds: knownFilterIds.whereTagIds,

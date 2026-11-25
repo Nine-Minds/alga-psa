@@ -48,7 +48,29 @@ policy to an existing board.
 
 ## Testing
 
-Current scoped repair on mc15 (category deletion identity, completion retries and callable writes):
+Current scoped repair on mc15 (MSP saved standard-category selections):
+
+- **88 tests passed across six focused files**: `TicketingDashboardContainer.savedCategories`
+  (9), `ticketListViewAdapter` (9), `ticketViewSettings` (46),
+  `optimizedTicketActions.tenantScopedAuth.contract` (11), `boardService.itilDelete` (10)
+  and `itilLiveCategoryMembership` (3). No skipped cases.
+- The new render suite runs the real `getTicketFormOptions`, grouping, dashboard container,
+  `useListViews`, named-view adapter and category SQL. It covers scalar/inclusion/exclusion
+  aliases, runtime board deletion followed by named/personal and board/tenant defaults,
+  retained custom exact-or-standard matching, unchanged labels, and rejected foreign/dead ids.
+  Auth identity, unrelated people loading and network/presentation boundaries are stubbed;
+  portable SQL runs in memory. No PostgreSQL/Citus or live app result is claimed.
+- The repository board-field guard and whitespace check pass. No schema, shared entry point,
+  API artifact or translation changed; no full build, migration, browser tour or CI monitoring
+  was repeated. Previously accepted SLA recovery and timing work is untouched.
+- **Not passed: main integration remains outstanding.** Read-only checks still show
+  `origin/main` at `b2d0021b9e`, with 42 commits absent from HEAD. The recorded parent-worktree
+  `ORIG_HEAD.lock: Operation not permitted` is host-owned. Per instruction no metadata write
+  was retried; Mission Control must commit this repair and merge main, preserving both sides,
+  then perform the dependent regeneration and merged-state/slot verification. Historical
+  production and browser evidence below does not verify that pending merged state.
+
+Previous scoped repair on mc15 (category deletion identity, completion retries and callable writes):
 
 - **124 tests passed across eight focused suites**: `boardService.itilDelete.test.ts` (10),
   `slaSubscriber.completionRecovery.test.ts` (4), `slaSubscriber.test.ts` (17),

@@ -1030,7 +1030,7 @@
       "F059"
     ],
     "implemented": true,
-    "description": "A saved view holding another ITIL board's Hardware id, loaded on this board, filters by this board's Hardware and reports nothing dropped"
+    "description": "A saved view holding another ITIL board's Hardware id, loaded on this board, filters by this board's Hardware and reports nothing dropped; the real getTicketFormOptions -> dashboard container -> useListViews -> named-view adapter path preserves categoryId, categoryIds and excludeCategoryIds and delivers the expected category predicate to the list"
   },
   {
     "id": "T115",
@@ -1039,7 +1039,7 @@
       "F059"
     ],
     "implemented": true,
-    "description": "An id that is not a standard category of any board is still dropped by the loader"
+    "description": "An id that is not a standard category of any board is still dropped by the loader; deleted custom and foreign-tenant retained identities are not accepted as standard aliases, and named-view sanitization reports them as dropped"
   },
   {
     "id": "T116",
@@ -2768,5 +2768,15 @@
     ],
     "implemented": true,
     "description": "Run the close subscriber with real resolution service, audit persistence and transactions: after transport failure, reopen and change policy/deadline before redelivery. Met and breached completion snapshots, payloads, keys, recorded time and audit count stay unchanged. Distinct close events retain distinct snapshots, replay of an earlier event leaves a later resolution untouched, foreign audit rows cannot supply recovery, and rollback publishes nothing."
+  },
+  {
+    "id": "T306",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057",
+      "F059"
+    ],
+    "implemented": true,
+    "description": "Delete a representative ITIL board through the shared lifecycle, call the actual MSP option loader, then render named, personal-default, board-default and tenant-default views: saved parent inclusions and child exclusions survive via tenant-scoped retained identities and the SQL predicate still selects the intended tickets. Retained custom selections keep both exact and standard matches without changing labels; foreign retained ids are excluded."
   }
 ]
