@@ -1,6 +1,7 @@
 'use server';
 
 import { applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -869,7 +870,16 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
           .where({ ticket_id: ticketResult.ticket_id }).pluck('additional_user_id'))
         : new Set<string>();
       for (const additionalAgentId of extras.additionalAgentIds) {
-        if (teamResourceIds.has(additionalAgentId) || (fullTicket.assigned_team_id && additionalAgentId === assignedTo)) continue;
+        if (fullTicket.assigned_team_id && additionalAgentId === assignedTo) continue;
+        if (teamResourceIds.has(additionalAgentId)) {
+          // Before atomic team creation, selected agents were inserted as support
+          // first and the team core kept that role. Preserve it on overlap so
+          // remove_all only removes agents supplied solely by the team.
+          await tenantScopedTable(trx, 'ticket_resources', tenant)
+            .where({ ticket_id: ticketResult.ticket_id, additional_user_id: additionalAgentId, role: 'team_member' })
+            .update({ role: 'support' });
+          continue;
+        }
         const { event } = await addTicketResourceCore(
           trx, tenant, user.user_id, ticketResult.ticket_id, additionalAgentId, 'support', creationAuthorization,
         );
@@ -1575,6 +1585,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       // Clean up the data before update
       const teamWasSupplied = validatedData.assigned_team_id !== undefined;
       const nextTeamId = validatedData.assigned_team_id ?? null;
+      await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
       const updateData = { ...validatedData };
       delete updateData.assigned_team_id;
 

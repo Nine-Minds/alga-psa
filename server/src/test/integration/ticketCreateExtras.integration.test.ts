@@ -25,6 +25,7 @@ import * as dbModule from '@alga-psa/db';
 import { tenantDb } from '@alga-psa/db';
 import { flushAfterCommitHooks } from '../../../../packages/db/src/lib/afterCommit';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { removeTeamFromTicketCore } from '../../../../shared/services/tickets/teamAssignmentCore';
 
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/event-bus/publishers')>()),
@@ -276,7 +277,7 @@ describe.sequential('addTicket create extras (integration)', () => {
   it.each([false, true])('creates a team atomically with one assignment event (explicit user: %s)', async explicitUser => {
     const teamId = uuidv4();
     await tt('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'Atomic team', manager_id: primaryAgentId });
-    await tt('team_members').insert([primaryAgentId, additionalAgentId].map(user_id => ({ tenant: tenantId, team_id: teamId, user_id })));
+    await tt('team_members').insert([primaryAgentId, additionalAgentId, secondAdditionalAgentId].map(user_id => ({ tenant: tenantId, team_id: teamId, user_id })));
     const form = createForm({ assigned_team_id: teamId, assigned_to: explicitUser ? watcherUserId : '' });
     // The same member may also have been selected as an additional agent.
     form.set('additional_agent_ids', JSON.stringify([additionalAgentId]));
@@ -287,7 +288,13 @@ describe.sequential('addTicket create extras (integration)', () => {
       assigned_team_id: teamId, assigned_to: explicitUser ? watcherUserId : primaryAgentId,
     });
     const members = await tt('ticket_resources').where({ ticket_id: result.ticket_id }).pluck('additional_user_id');
-    expect(members.sort()).toEqual((explicitUser ? [primaryAgentId, additionalAgentId] : [additionalAgentId]).sort());
+    expect(members.sort()).toEqual((explicitUser
+      ? [primaryAgentId, additionalAgentId, secondAdditionalAgentId]
+      : [additionalAgentId, secondAdditionalAgentId]).sort());
+    expect(await tt('ticket_resources').where({ ticket_id: result.ticket_id, additional_user_id: additionalAgentId }).first())
+      .toMatchObject({ role: 'support' });
+    expect(await tt('ticket_resources').where({ ticket_id: result.ticket_id, additional_user_id: secondAdditionalAgentId }).first())
+      .toMatchObject({ role: 'team_member' });
     await flushAfterCommitHooks(context.db);
     const assignments = vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED');
     expect(assignments).toHaveLength(1);
@@ -296,6 +303,13 @@ describe.sequential('addTicket create extras (integration)', () => {
       userId: explicitUser ? watcherUserId : primaryAgentId,
       assignedTeamId: teamId,
       assignedByUserId: creator.user_id,
+    });
+    await removeTeamFromTicketCore(context.db, tenantId, creator.user_id, result.ticket_id, { mode: 'remove_all' });
+    expect(await tt('ticket_resources').where({ ticket_id: result.ticket_id })).toEqual([
+      expect.objectContaining({ additional_user_id: additionalAgentId, role: 'support' }),
+    ]);
+    expect(await tt('tickets').where({ ticket_id: result.ticket_id }).first()).toMatchObject({
+      assigned_team_id: null, assigned_to: explicitUser ? watcherUserId : primaryAgentId,
     });
   });
 

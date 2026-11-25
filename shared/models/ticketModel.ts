@@ -1,5 +1,6 @@
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
+import { assertImplicitTeamAssignmentUnlocked } from '../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
  * Shared Ticket Model - Core business logic for ticket operations
@@ -1424,6 +1425,7 @@ export class TicketModel {
     // Clean up the data before update
     const teamWasSupplied = validatedData.assigned_team_id !== undefined;
     const nextTeamId = validatedData.assigned_team_id ?? null;
+    await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
     delete updateData.assigned_team_id;
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;

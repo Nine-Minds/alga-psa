@@ -76,6 +76,40 @@ beforeEach(() => {
 });
 
 describe('model team column enforcement', () => {
+  it('refuses an implicit lead assignment on a sync_updates child before any write or event', async () => {
+    const { trx, rows, writes } = fixture();
+    rows.tickets[0].master_ticket_id = id(30);
+    rows.ticket_bundle_settings = [{ master_ticket_id: id(30), mode: 'sync_updates' }];
+    const publishTicketUpdated = vi.fn();
+    await expect(TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, title: 'Changed' }, id(20), trx, {}, { publishTicketUpdated } as any))
+      .rejects.toThrow('This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.');
+    expect(rows.tickets[0]).toMatchObject({ title: 'Before', assigned_to: null, assigned_team_id: null });
+    expect(writes).toEqual([]);
+    expect(rows.ticket_resources).toEqual([]);
+    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
+    expect(publishTicketUpdated).not.toHaveBeenCalled();
+  });
+
+  it.each(['link_only', null, undefined])('allows implicit assignment for an unlocked child (mode %s)', async mode => {
+    const { trx, rows } = fixture();
+    rows.tickets[0].master_ticket_id = id(30);
+    rows.ticket_bundle_settings = mode === undefined ? [] : [{ master_ticket_id: id(30), mode }];
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: lead });
+    expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, role: 'team_member' })]);
+    expect(recordTicketAssigneeChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an existing principal when setting a team on a sync_updates child', async () => {
+    const { trx, rows } = fixture();
+    Object.assign(rows.tickets[0], { master_ticket_id: id(30), assigned_to: explicit });
+    rows.ticket_bundle_settings = [{ master_ticket_id: id(30), mode: 'sync_updates' }];
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: explicit });
+    expect(rows.ticket_resources.map(row => row.additional_user_id)).toEqual([lead, member]);
+    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
+  });
+
   it.each([explicit, member])('re-keys team resources on a later principal-only update (%s)', async nextAssignee => {
     const { trx, rows } = fixture();
     await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
