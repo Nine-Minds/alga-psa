@@ -450,6 +450,15 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   The regression runs the real start/pause services, dispatcher and Temporal adapter with
   connectionless SQL and a mocked Temporal network client for all three pause reasons, and for
   intervening resumes followed by active, paused-again and resolved states (T286–T287).
+  Recovery now carries that snapshot through the backend action and Temporal adapter into the
+  actual worker (T289), not only the database. The worker inherits the committed start, deadlines,
+  pause timestamp/total and response completion. Recovery derives business-minute durations from
+  the committed deadlines after removing their accumulated pause extension, so edited target
+  durations cannot restart the clock. Breach wakes use the exact committed deadlines plus only
+  subsequent pauses. Continue-as-new preserves its carried progress; completed or absent response
+  clocks produce no response notifications. Existing workflows without recovery input retain
+  their command sequence, checked by replaying the legacy history. Current policy schedules and
+  escalation/notification settings are still used; this adds no historical policy reconstruction.
   This repairs the reviewed delivery gap without attributing the separate,
   unisolated missing-clock observation to it.
 - **Board type help (F121/T279).** The editor's help button carries

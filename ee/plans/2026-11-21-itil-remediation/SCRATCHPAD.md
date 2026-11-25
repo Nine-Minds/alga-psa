@@ -2732,3 +2732,178 @@ dependency before CI execution.
 
 The White Rabbit keeps his deadline and breadcrumb trail. 🐇 🕰️
 ```
+
+
+## Scoped review repair: Temporal recovery clock after host merge (mc15)
+
+Started clean at host merge `7a051b631e` (parents `da6c20837e`, `3812dd10f6`). The four plan
+files retain the accepted sixteen groups; no group was reopened. The review references still
+hold: slaService reconstructs a backend start from current targets, TemporalSlaBackend forwards
+those targets only, and sla-ticket-workflow initializes a new clock. The prior database-only
+recovery assertions did not test the resulting worker deadlines. This is a confirmed defect in
+recovery, independent of the unisolated missing-clock browser observation.
+
+Implementation and self-review:
+
+- `packages/sla/src/services/slaService.ts` selects the committed response completion, pause
+  timestamp and pause total under its existing ticket lock. Recovery actions include those and
+  the original start/deadlines in `SlaRecoveryTiming`. Duration for each live clock is derived
+  from its committed deadline, subtracting the existing wall-clock pause extension before
+  counting business minutes. Current target edits no longer replace the stored clock. No ticket
+  or audit row is written by recovery; no policy/default resolution or tenant boundary changes.
+- `slaBackendActions.ts`, `backends/ISlaBackend.ts`, `types/index.ts` and the enterprise
+  `TemporalSlaBackend.ts` carry the optional recovery snapshot through to workflow input. CE's
+  existing backend behavior is unchanged. Already-started handling is retained.
+- `sla-ticket-workflow.ts` initializes from the snapshot. A replayed pause updates its reason
+  without replacing the original pause timestamp. Resume shifts live deadlines only by the new
+  pause duration. At 100%, the committed deadline plus subsequent pauses is authoritative.
+  Response completion and absent deadlines prevent new response notifications. Continue-as-new
+  uses its carried state first, preserving notification/escalation progress and pause totals.
+  Inputs without recovery keep their existing path and both merged escalation patch markers.
+- Existing policy schedules and notification/escalation settings remain in use. This repair
+  reconstructs no historical policy revisions and does not change the best-effort backend
+  dispatch policy. It fixes the reviewed newly-started recovery workflow, not unrelated timer
+  delivery or the missing-clock observation.
+- `slaSubscriber.pauseRecovery.test.ts` now runs the adapter's actual input through the actual
+  workflow with mocked Temporal primitives. It still executes the real services, dispatcher and
+  adapter with the connectionless SQL fixture. Assertions cover stored and worker deadlines,
+  notification/escalation times (including 110%), an additional delayed pause/resume, rollover,
+  completed responses, a missing response deadline, and a business-hours weekend. The original
+  status/awaiting-client/contributed pause recovery and resolved-ticket cases remain.
+- F129 and new T289, PRD and PR_BODY document the repair. All 146 features and 289 tests have
+  implemented=true and retain commitGroup. This accounting is not full runtime acceptance.
+
+Focused verification:
+
+```sh
+cd server
+../node_modules/.bin/vitest run \
+  src/test/unit/sla/slaSubscriber.test.ts \
+  src/test/unit/sla/slaSubscriber.pauseRecovery.test.ts \
+  ../packages/sla/src/services/__tests__/slaService.test.ts \
+  ../packages/sla/src/services/__tests__/slaBackendSignals.test.ts \
+  ../packages/sla/src/services/__tests__/slaPauseService.test.ts \
+  ../packages/sla/src/services/__tests__/slaBackendIntegration.test.ts \
+  ../packages/sla/src/services/__tests__/slaCeLifecycle.test.ts \
+  src/test/unit/itilBoardFieldRulesGuard.test.ts \
+  src/test/unit/product/permissionCoverage.contract.test.ts \
+  src/test/unit/product/readAuthorizationCoverage.contract.test.ts \
+  --maxWorkers=1 --coverage.enabled=false
+```
+
+**10 files, 144 tests passed.** The recovery suite contains 10 cases; the guard includes the
+repository scan and its negative fixtures. The two pinned authorization lists pass unchanged.
+
+```sh
+cd ee/temporal-workflows
+../../node_modules/.bin/vitest run --config vitest.no-docker.config.ts \
+  src/workflows/__tests__/sla-ticket-workflow.test.ts \
+  -t 'replays a pre-exact-threshold history' --maxWorkers=1 --coverage.enabled=false
+```
+
+**1 selected test passed, 15 excluded by the name filter.** It bundles the actual worker and
+replays the recorded history with the real Temporal replay worker, without a live Temporal
+server. Combined unique total: **11 files, 145 tests passed**.
+
+Negative control: temporarily set the worker's recovery input to undefined and ran only
+`preserves a resumed deadline.*active`. The assertion of the worker response deadline failed:
+expected `2026-04-28T23:10:00.000Z`, received `2026-04-28T23:20:00.000Z`. These are synthetic
+fixture times. The original implementation was restored immediately; no negative-control edit
+is part of the diff. This proves the suite detects the worker divergence, not only unchanged
+rows or mocked call counts.
+
+Main integration and narrow merge checks:
+
+- The host completed the merge. `git rev-list --count HEAD..origin/main` is zero and read-only
+  `git ls-remote origin refs/heads/main` agrees with local `origin/main` at `3812dd10f6`. This
+  supersedes the historical 49-commit merge blocker above. #4523's escalation behavior is retained.
+- `npm run generate:artifacts` succeeded: both OpenAPI editions, MCP/chat registries and
+  pseudo-locales regenerated byte-for-byte. `node scripts/ci/artifact-drift.mjs --no-generate`
+  reports clean, zero drift, additive versus HEAD. No generated changes need hand-merging.
+- Main's newest CE migration is `20261124000000_create_client_portal_notices.cjs`; its newest
+  EE migration is `20261120120000_add_stripe_catalog_account_settings.cjs`. The card's three
+  `20261124120000`/`120100`/`120200` migrations still sort after them. `npm run lint:migrations`
+  reports zero violations, 22 annotations honoured, zero undecided/stale annotations.
+- Focused code review confirms the previously repaired TicketService result/count category
+  filtering still calls the tenant-scoped standard matcher; the creation subscriber still awaits
+  stage publication after commit and forwards workflow provenance; the board help button still
+  has `board-type-help-button`. No changes to those accepted repairs were needed.
+- No browser or new production build: no screen changed. Earlier accepted production-build,
+  switch-dialog and light/dark evidence is reused. Full suites/CI watching, dependency install,
+  full package rebuild and slot migration/restart were not repeated under the latest scoped
+  repair instruction and repository-only boundary. The merge changes neither dependency manifest
+  nor lockfile. Pipeline runtime acceptance remains separate; no live PostgreSQL/Citus/Temporal
+  or merged-slot acceptance is claimed.
+
+No external resources, production actions, agents, scheduled work, stash, external PR mutation
+or push were created. In-memory fixtures close in test cleanup. PR_BODY is the local PR text.
+
+
+## Scoped repair handoff verification (mc15, 2026-11-25)
+
+This continuation began with the Temporal recovery patch above already present and uncommitted
+in twelve files. Reviewed and preserved that patch, including F129/T289 and its plan updates.
+The implementation, not just a mock of its output, carries the committed SLA clock through the
+service, dispatcher and enterprise adapter into the workflow. No additional product defect was
+found in this review. The worker retains both merged escalation replay markers; recovery has no
+effect on old workflow inputs. The accepted REST result/count category predicate, awaited stage
+publication and board-type help id are still present. No unrelated product fix was introduced.
+
+Fresh focused checks:
+
+- From `server`, `../node_modules/.bin/vitest run
+  src/test/unit/sla/slaSubscriber.pauseRecovery.test.ts
+  src/test/unit/sla/slaSubscriber.test.ts
+  ../packages/sla/src/services/__tests__/slaService.test.ts
+  ../packages/sla/src/services/__tests__/slaBackendSignals.test.ts
+  ../packages/sla/src/services/__tests__/slaPauseService.test.ts
+  ../packages/sla/src/services/__tests__/slaBackendIntegration.test.ts
+  ../packages/sla/src/services/__tests__/slaCeLifecycle.test.ts
+  --maxWorkers=1 --coverage.enabled=false`: **7 files, 109 tests passed**.
+- From `ee/temporal-workflows`, `../../node_modules/.bin/vitest run
+  --config vitest.no-docker.config.ts src/workflows/__tests__/sla-ticket-workflow.test.ts
+  -t 'replays a pre-exact-threshold history' --maxWorkers=1 --coverage.enabled=false`:
+  **1 selected test passed**, 15 unrelated cases excluded. The real replay worker bundled and
+  replayed the history successfully, then stopped; no live Temporal service was created.
+- From `server`, `../node_modules/.bin/vitest run
+  src/test/unit/api/ticketService.standardCategories.test.ts
+  ../packages/tickets/src/components/settings/BoardsSettings.boardTypeSwitch.test.tsx
+  -t 'T277|T279' --maxWorkers=1 --coverage.enabled=false`:
+  **2 files, 12 tests passed**, six unrelated editor cases excluded.
+- Total: **122 tests in ten files passed**. These focused checks do not stand in for CI or the
+  full second-board database suite. Earlier accepted production-build and browser evidence is
+  reused. No screen changed, so no browser load was needed. The prior missing-clock observation
+  remains unisolated, with no new product claim or repair attributed to it.
+
+Main moved again after the prior host integration. The earlier zero-behind statement described
+that run only: local `origin/main` and `git ls-remote origin refs/heads/main` now agree at
+`7ead18eb06`, with **20 commits absent from HEAD**. Their diff is billing/pricing scope and its
+locales/tests, outside the recovery patch. A requested `git merge origin/main` failed before
+applying changes with:
+
+```
+fatal: update_ref failed for ref 'ORIG_HEAD': cannot lock ref 'ORIG_HEAD':
+Unable to create the parent checkout worktree's ORIG_HEAD.lock: Operation not permitted
+```
+
+Per the operator, no Git metadata write was retried and no permission change was requested.
+This also prevents the requested commit here. Mission Control must commit the reviewed repair
+and merge current main from the host while preserving the existing work. The remaining merge
+and its verification are blocked, not passed. No merged-slot runtime acceptance is claimed;
+install/rebuild/migrate/restart, full ITIL/i18n suites and CI watching were not repeated under
+the scoped-repair instruction. The PR body is updated locally, not posted externally.
+
+Suggested host repair commit (before the separate main merge):
+
+```
+Preserve committed clocks in Temporal recovery
+
+Carry the stored SLA start, deadlines, pause state and response completion
+through backend recovery into Temporal. Exercise the real workflow with
+recovered inputs and retain legacy history replay behavior.
+
+The White Rabbit resumes his clock without losing a minute. 🐇 🕰️
+```
+
+No external resources, production actions, agents, scheduled follow-ups, stash or push were
+created. SQL fixtures used in-memory databases and closed them during test cleanup.

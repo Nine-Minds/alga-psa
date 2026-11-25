@@ -8,6 +8,42 @@ const mocks = vi.hoisted(() => ({
   db: undefined as any,
   publish: vi.fn(),
   backend: undefined as any,
+  handlers: new Map<string, (...args: any[]) => any>(),
+  workflowStartup: undefined as undefined | (() => void),
+  notifications: [] as Array<{ phase: string; thresholdPercent: number; at: string }>,
+  escalations: [] as Array<{ phase: string; thresholdPercent: number; at: string }>,
+  rollOver: false,
+}));
+
+// Execute the actual worker without a Temporal server. Activities use the real
+// business-hours calculator; only Temporal scheduling and the network are faked.
+vi.mock('@temporalio/workflow', () => ({
+  defineSignal: (name: string) => name,
+  defineQuery: (name: string) => name,
+  setHandler: (name: string, handler: (...args: any[]) => any) => mocks.handlers.set(name, handler),
+  patched: () => true,
+  workflowInfo: () => ({ workflowId: 'sla-recovery-mc15', historyLength: 0, continueAsNewSuggested: mocks.rollOver }),
+  allHandlersFinished: () => true,
+  condition: (predicate: () => boolean) => predicate() ? Promise.resolve() : new Promise(() => {}),
+  continueAsNew: async (input: unknown) => { throw { continuedInput: input }; },
+  sleep: async (ms: number) => { vi.setSystemTime(Date.now() + ms); },
+  log: { info: vi.fn(), warn: vi.fn() },
+  proxyActivities: () => ({
+    calculateNextWakeTime: async ({ currentTime, targetMinutes, schedule, pauseMinutes }: any) => {
+      const { calculateDeadline } = await import('../../../../../packages/sla/src/services/businessHoursCalculator');
+      return new Date(calculateDeadline(schedule, new Date(currentTime), targetMinutes).getTime() + pauseMinutes * 60_000).toISOString();
+    },
+    completeIfTicketClosed: async () => {
+      const startup = mocks.workflowStartup;
+      mocks.workflowStartup = undefined;
+      startup?.();
+      return { closed: false };
+    },
+    sendSlaNotification: async (input: any) => { mocks.notifications.push({ ...input, at: new Date().toISOString() }); },
+    checkAndEscalate: async (input: any) => { mocks.escalations.push({ ...input, at: new Date().toISOString() }); },
+    updateSlaStatus: vi.fn(),
+    recordSlaAuditLog: vi.fn(),
+  }),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -39,7 +75,8 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 
 import { __testHooks } from '../../../lib/eventBus/subscribers/slaSubscriber';
 import { pauseSla, resumeSla } from '../../../../../packages/sla/src/services/slaPauseService';
-import { recordResolution } from '../../../../../packages/sla/src/services/slaService';
+import { recordFirstResponse, recordResolution } from '../../../../../packages/sla/src/services/slaService';
+import { slaTicketWorkflow } from '../../../../../ee/temporal-workflows/src/workflows/sla-ticket-workflow';
 
 describe('T278: committed creation pause survives publication recovery', () => {
   const tenant = randomUUID(), ticketId = randomUUID(), policyId = randomUUID();
@@ -52,6 +89,11 @@ describe('T278: committed creation pause survives publication recovery', () => {
 
   beforeEach(async () => {
     mocks.publish.mockReset();
+    mocks.handlers.clear();
+    mocks.notifications = [];
+    mocks.escalations = [];
+    mocks.rollOver = false;
+    mocks.workflowStartup = undefined;
     resetSlaPauseConditionsForTests();
     fixture = itilSqliteKnex();
     mocks.db = fixture.db;
@@ -60,11 +102,12 @@ describe('T278: committed creation pause survives publication recovery', () => {
         priority_id text, entered_at text, due_date text, status_id text, response_state text,
         sla_policy_id text, sla_started_at text, sla_response_due_at text,
         sla_resolution_due_at text, sla_paused_at text, sla_total_pause_minutes integer,
-        sla_response_at text, sla_resolution_at text, sla_resolution_met boolean);
+        sla_response_at text, sla_response_met boolean, sla_resolution_at text, sla_resolution_met boolean);
       CREATE TABLE statuses (tenant text, status_id text, is_closed boolean);
       CREATE TABLE sla_policies (tenant text, sla_policy_id text, policy_name text, is_default boolean);
       CREATE TABLE sla_policy_targets (tenant text, sla_policy_id text, priority_id text,
-        response_time_minutes integer, resolution_time_minutes integer, is_24x7 boolean);
+        response_time_minutes integer, resolution_time_minutes integer, is_24x7 boolean,
+        escalation_1_percent integer, escalation_2_percent integer, escalation_3_percent integer);
       CREATE TABLE sla_notification_thresholds (tenant text, sla_policy_id text, threshold_percent integer);
       CREATE TABLE sla_settings (tenant text, pause_on_awaiting_client boolean);
       CREATE TABLE tenant_settings (tenant text, ticket_display_settings text);
@@ -81,6 +124,7 @@ describe('T278: committed creation pause survives publication recovery', () => {
     await fixture.db('sla_policy_targets').insert({
       tenant, sla_policy_id: policyId, priority_id: priorityId,
       response_time_minutes: 60, resolution_time_minutes: 120, is_24x7: true,
+      escalation_1_percent: 70, escalation_2_percent: 90, escalation_3_percent: 110,
     });
   });
 
@@ -136,11 +180,11 @@ describe('T278: committed creation pause survives publication recovery', () => {
     },
   );
 
-  it.each(['active', 'paused', 'resolved'] as const)(
+  it.each(['active', 'paused', 'resolved', 'continued'] as const)(
     'preserves a resumed deadline when publication recovery finds the ticket %s', async state => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-04-28T22:00:00Z'));
-      const start = vi.fn();
+      const start = vi.fn(async (_name: string, _options: any) => undefined);
       const signal = vi.fn();
       mocks.backend = new TemporalSlaBackend();
       vi.spyOn(mocks.backend, 'getClient').mockResolvedValue({ workflow: {
@@ -189,6 +233,144 @@ describe('T278: committed creation pause survives publication recovery', () => {
           targetAt: '2026-04-29T00:10:00.000Z',
         },
       });
+
+      if (state !== 'resolved') {
+        const input = start.mock.calls[0][1].args[0];
+        expect(input.recoveryTiming).toEqual({
+          startedAt: '2026-04-28T22:00:00.000Z',
+          responseDeadline: '2026-04-28T23:10:00.000Z',
+          resolutionDeadline: '2026-04-29T00:10:00.000Z',
+          totalPauseMinutes: 10,
+          pausedAt: state === 'paused' ? '2026-04-28T22:20:00.000Z' : null,
+          responseCompleted: false,
+        });
+        expect(input.policyTargets[0]).toMatchObject({ response_time_minutes: 60, resolution_time_minutes: 120 });
+        let beforeResume: any;
+        mocks.workflowStartup = () => {
+          if (state !== 'paused') return;
+          // Publication recovery is delayed; replay must not reset the pause to now.
+          vi.setSystemTime(new Date('2026-04-28T22:30:00Z'));
+          mocks.handlers.get('pause')!({ reason: 'status_pause' });
+          beforeResume = structuredClone(mocks.handlers.get('getState')!());
+          mocks.handlers.get('resume')!();
+        };
+        if (state === 'continued') {
+          mocks.rollOver = true;
+          const rollover = await slaTicketWorkflow(input).catch(error => error);
+          expect(rollover.continuedInput.carried).toMatchObject({
+            startedAt: input.recoveryTiming.startedAt,
+            state: { pauseState: { totalPauseMinutes: 10 }, notifiedThresholds: { response: [50] } },
+          });
+          mocks.rollOver = false;
+          await slaTicketWorkflow(rollover.continuedInput);
+        } else {
+          await slaTicketWorkflow(input);
+        }
+        const workerState = mocks.handlers.get('getState')!();
+        if (state === 'paused') {
+          expect(beforeResume.pauseState).toMatchObject({
+            isPaused: true, pauseStartedAt: '2026-04-28T22:20:00.000Z', totalPauseMinutes: 10, reason: 'status_pause',
+          });
+          // Compare the worker's resumed clock with the real service's resume too.
+          vi.setSystemTime(new Date('2026-04-28T22:30:00Z'));
+          expect((await fixture.db.transaction(trx => resumeSla(trx, tenant, ticketId))).success).toBe(true);
+        }
+        const finalTicket = await readTicket();
+        expect(workerState.responseDeadline).toBe(new Date(finalTicket.sla_response_due_at).toISOString());
+        expect(workerState.resolutionDeadline).toBe(new Date(finalTicket.sla_resolution_due_at).toISOString());
+        expect(workerState.pauseState.totalPauseMinutes).toBe(finalTicket.sla_total_pause_minutes);
+        for (const phase of ['response', 'resolution']) {
+          expect(mocks.notifications.find(n => n.phase === phase && n.thresholdPercent === 100)?.at)
+            .toBe(new Date(finalTicket[`sla_${phase}_due_at`]).toISOString());
+        }
+        expect(mocks.notifications.find(n => n.phase === 'response' && n.thresholdPercent === 50)?.at)
+          .toBe(state === 'paused' ? '2026-04-28T22:50:00.000Z' : '2026-04-28T22:40:00.000Z');
+        expect(mocks.notifications.find(n => n.phase === 'resolution' && n.thresholdPercent === 75)?.at)
+          .toBe(state === 'paused' ? '2026-04-28T23:50:00.000Z' : '2026-04-28T23:40:00.000Z');
+        expect(mocks.escalations.find(n => n.phase === 'response' && n.thresholdPercent === 110)?.at)
+          .toBe(state === 'paused' ? '2026-04-28T23:26:00.000Z' : '2026-04-28T23:16:00.000Z');
+        expect(mocks.escalations.find(n => n.phase === 'resolution' && n.thresholdPercent === 110)?.at)
+          .toBe(state === 'paused' ? '2026-04-29T00:32:00.000Z' : '2026-04-29T00:22:00.000Z');
+        expect(mocks.notifications.filter(n => n.phase === 'response' && n.thresholdPercent === 50)).toHaveLength(1);
+      }
     },
   );
+
+  it.each(['responded', 'no-response-deadline'] as const)(
+    'does not restart response notifications when recovery finds %s', async state => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-04-28T22:00:00Z'));
+      const start = vi.fn(async (_name: string, _options: any) => undefined);
+      mocks.backend = new TemporalSlaBackend();
+      vi.spyOn(mocks.backend, 'getClient').mockResolvedValue({ workflow: { start } });
+      if (state === 'no-response-deadline') {
+        await fixture.db('sla_policy_targets').where({ tenant, sla_policy_id: policyId }).update({ response_time_minutes: null });
+      }
+      mocks.publish.mockRejectedValueOnce(new Error('publication unavailable')).mockResolvedValue(undefined);
+      await expect(__testHooks.handleTicketCreatedEvent(event)).rejects.toThrow('publication unavailable');
+      vi.setSystemTime(new Date('2026-04-28T22:20:00Z'));
+      if (state === 'responded') {
+        expect((await fixture.db.transaction(trx => recordFirstResponse(trx, tenant, ticketId))).success).toBe(true);
+      }
+      await fixture.db('sla_policy_targets').where({ tenant, sla_policy_id: policyId })
+        .update({ response_time_minutes: 5, resolution_time_minutes: 30 });
+      await __testHooks.handleTicketCreatedEvent(event);
+      expect(start).toHaveBeenCalledOnce();
+      await slaTicketWorkflow(start.mock.calls[0][1].args[0]);
+      expect(mocks.notifications.filter(n => n.phase === 'response')).toEqual([]);
+      expect(mocks.escalations.filter(n => n.phase === 'response')).toEqual([]);
+      expect(mocks.handlers.get('getState')!()).toMatchObject({
+        responseDeadline: state === 'responded' ? '2026-04-28T23:00:00.000Z' : null,
+        resolutionDeadline: '2026-04-29T00:00:00.000Z',
+      });
+    },
+  );
+
+  it('recovers business-hour durations across a weekend without counting the pause twice', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-01T16:30:00Z'));
+    fixture.sqlite.exec(`
+      CREATE TABLE business_hours_schedules (tenant text, schedule_id text, timezone text,
+        is_default boolean, is_24x7 boolean);
+      CREATE TABLE business_hours_entries (tenant text, schedule_id text, day_of_week integer,
+        start_time text, end_time text, is_enabled boolean);
+      CREATE TABLE holidays (tenant text, schedule_id text);
+    `);
+    const scheduleId = randomUUID();
+    await fixture.db('business_hours_schedules').insert({
+      tenant, schedule_id: scheduleId, timezone: 'UTC', is_default: true, is_24x7: false,
+    });
+    for (const day of [1, 2, 3, 4, 5]) {
+      await fixture.db('business_hours_entries').insert({
+        tenant, schedule_id: scheduleId, day_of_week: day, start_time: '09:00', end_time: '17:00', is_enabled: true,
+      });
+    }
+    await fixture.db('sla_policy_targets').where({ tenant, sla_policy_id: policyId }).update({ is_24x7: false });
+    await fixture.db('tickets').where({ tenant, ticket_id: ticketId }).update({ entered_at: new Date().toISOString() });
+    const start = vi.fn(async (_name: string, _options: any) => undefined);
+    mocks.backend = new TemporalSlaBackend();
+    vi.spyOn(mocks.backend, 'getClient').mockResolvedValue({ workflow: { start } });
+    mocks.publish.mockRejectedValueOnce(new Error('publication unavailable')).mockResolvedValue(undefined);
+    await expect(__testHooks.handleTicketCreatedEvent(event)).rejects.toThrow('publication unavailable');
+    vi.setSystemTime(new Date('2026-05-01T16:40:00Z'));
+    expect((await fixture.db.transaction(trx => pauseSla(trx, tenant, ticketId, 'status_pause'))).success).toBe(true);
+    vi.setSystemTime(new Date('2026-05-01T16:50:00Z'));
+    expect((await fixture.db.transaction(trx => resumeSla(trx, tenant, ticketId))).success).toBe(true);
+    await fixture.db('sla_policy_targets').where({ tenant, sla_policy_id: policyId })
+      .update({ response_time_minutes: 15, resolution_time_minutes: 30 });
+    vi.setSystemTime(new Date('2026-05-04T08:30:00Z'));
+    await __testHooks.handleTicketCreatedEvent(event);
+    const input = start.mock.calls[0][1].args[0];
+    expect(input.policyTargets[0]).toMatchObject({ response_time_minutes: 60, resolution_time_minutes: 120 });
+    await slaTicketWorkflow(input);
+    expect(mocks.handlers.get('getState')!()).toMatchObject({
+      responseDeadline: '2026-05-04T09:40:00.000Z',
+      resolutionDeadline: '2026-05-04T10:40:00.000Z',
+      pauseState: { totalPauseMinutes: 10 },
+    });
+    expect(mocks.notifications.find(n => n.phase === 'resolution' && n.thresholdPercent === 75)?.at)
+      .toBe('2026-05-04T10:10:00.000Z');
+    expect(mocks.escalations.find(n => n.phase === 'resolution' && n.thresholdPercent === 110)?.at)
+      .toBe('2026-05-04T10:52:00.000Z');
+  });
 });

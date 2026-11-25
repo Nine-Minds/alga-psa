@@ -32,6 +32,7 @@ import {
 } from '../types';
 import {
   calculateDeadline,
+  calculateElapsedBusinessMinutes,
   getRemainingBusinessMinutes,
   isWithinBusinessHours,
   formatRemainingTime
@@ -120,7 +121,8 @@ export async function startSlaForTicket(
       .where('ticket_id', ticketId)
       .select(
         'due_date', 'status_id', 'priority_id', 'sla_policy_id', 'sla_started_at',
-        'sla_response_due_at', 'sla_resolution_due_at', 'sla_resolution_at'
+        'sla_response_due_at', 'sla_resolution_due_at', 'sla_resolution_at',
+        'sla_response_at', 'sla_paused_at', 'sla_total_pause_minutes'
       )
       .first();
 
@@ -134,14 +136,35 @@ export async function startSlaForTicket(
         const target = policy?.targets.find(t => t.priority_id === currentTicket.priority_id);
         if (policy && target) {
           const schedule = await getBusinessHoursSchedule(trx, tenant, policy, target);
+          const startedAt = new Date(currentTicket.sla_started_at);
+          const totalPauseMinutes = Number(currentTicket.sla_total_pause_minutes) || 0;
+          // Targets may have been edited since initialization. Recover the clock's
+          // duration from its committed deadline, removing the wall-clock pause
+          // extension before counting business minutes. Null deadlines stay absent.
+          const recoveredMinutes = (deadline: Date | string | null): number | null => deadline
+            ? calculateElapsedBusinessMinutes(schedule, startedAt,
+                new Date(new Date(deadline).getTime() - totalPauseMinutes * 60_000)).businessMinutes
+            : null;
           const thresholds = await tenantScopedTable(trx, tenant, 'sla_notification_thresholds')
             .where('sla_policy_id', policy.sla_policy_id)
             .select('threshold_percent')
             .orderBy('threshold_percent', 'asc');
           backendActions.push({
             kind: 'start', ticketId, policyId: policy.sla_policy_id,
-            targets: [target], schedule,
+            targets: [{
+              ...target,
+              response_time_minutes: recoveredMinutes(currentTicket.sla_response_due_at),
+              resolution_time_minutes: recoveredMinutes(currentTicket.sla_resolution_due_at),
+            }], schedule,
             notificationThresholds: thresholds.map((t: { threshold_percent: number }) => t.threshold_percent),
+            recoveryTiming: {
+              startedAt: startedAt.toISOString(),
+              responseDeadline: currentTicket.sla_response_due_at ? new Date(currentTicket.sla_response_due_at).toISOString() : null,
+              resolutionDeadline: currentTicket.sla_resolution_due_at ? new Date(currentTicket.sla_resolution_due_at).toISOString() : null,
+              totalPauseMinutes,
+              pausedAt: currentTicket.sla_paused_at ? new Date(currentTicket.sla_paused_at).toISOString() : null,
+              responseCompleted: Boolean(currentTicket.sla_response_at),
+            },
           });
         }
       }

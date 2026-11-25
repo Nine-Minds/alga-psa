@@ -48,7 +48,48 @@ policy to an existing board.
 
 ## Testing
 
-Latest scoped repair on mc15 (SLA provenance, deadline recovery and guard CI):
+Current handoff on mc15:
+
+- Reviewed the existing Temporal recovery patch and preserved it. The focused SLA service,
+  subscriber, pause and backend checks passed again: **109 tests in seven files**. The actual
+  Temporal worker also passed its legacy-history replay (one selected case, 15 excluded).
+  REST standard-category filters passed all 11 cases and the board-help render check passed
+  its selected case (six unrelated cases excluded): **122 tests in ten files** in this run.
+- Main moved after the host merge below. Local `origin/main` and a read-only remote lookup now
+  agree at `7ead18eb06`; **20 commits remain outside this branch**. The requested merge failed
+  before applying changes: Git could not create the parent checkout's `ORIG_HEAD.lock`
+  (`Operation not permitted`). No Git write was retried. Mission Control must commit the
+  reviewed patch and merge the new main commits from the host; no push was attempted.
+- No UI change or browser repetition. The unisolated missing-clock observation remains
+  unresolved. This is focused code verification, not full-card or merged-runtime acceptance.
+
+Earlier verification of this Temporal recovery patch and the host main integration:
+
+- **145 focused tests passed across 11 files**: subscriber (17), recovery through the actual
+  worker (10), SLA service (29), backend signals (12), pause service (36), backend integration
+  (4), CE lifecycle (1), board-field guard (26), permission coverage (4), read coverage (5), and
+  the worker's legacy-history replay (1). The replay command selected one case; 15 unrelated
+  worker cases were excluded. No full-suite or hosted-CI result is claimed.
+- The recovery test executes the real subscriber, database services, dispatcher, Temporal adapter
+  and workflow with in-memory SQL and mocked Temporal primitives/network. It checks both worker
+  deadlines, notification and escalation times (including over 100%), delayed pause/resume,
+  continue-as-new, already-responded tickets, absent response deadlines and a business-hours
+  weekend. Disabling only the worker's recovery input makes the active case fail with a response
+  deadline ten minutes later than the persisted deadline; the implementation was restored.
+- Host merge `7a051b631e` includes current `origin/main` (`3812dd10f6`), including #4523.
+  Read-only remote verification agrees; no main commits remain absent. Both escalation replay
+  markers and the accepted REST filters, stage delivery and board-help ID remain intact.
+- `npm run generate:artifacts` regenerated OpenAPI, MCP/chat registries and pseudo-locales with
+  no diff; artifact drift check passes. Migration order remains after main's newest migrations;
+  `npm run lint:migrations` reports zero violations. Guard and pinned coverage checks pass.
+- No UI changed, so no browser check was repeated. Historical production-build and browser
+  evidence below is reused; it is not fresh verification of the merged runtime. The unisolated
+  missing-clock observation is unchanged. Following the latest scoped-repair instruction,
+  no install, full rebuild, slot migration/restart, live database test or full i18n/ITIL suite
+  was run. Dependencies and the lockfile did not change in the host merge. Runtime acceptance
+  remains with the pipeline; this report does not declare the entire card passed.
+
+Earlier scoped repair on mc15 (SLA provenance, deadline recovery and guard CI):
 
 - **152 focused tests passed across 12 files**: subscriber (17), real-service recovery (6), SLA
   service (29), backend signals (12), guard/CI wiring (26), stage transport (3), stage builders
