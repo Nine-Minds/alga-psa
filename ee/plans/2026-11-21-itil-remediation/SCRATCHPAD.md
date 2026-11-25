@@ -3098,3 +3098,106 @@ Alice checks the category key before opening the board door. 🗝️ 🚪
 
 No agents, scheduled follow-ups, stashes, external resources or production actions were used.
 In-memory SQL fixtures closed during test cleanup; there is nothing outside the worktree to remove.
+
+## Scoped review repair: import atomicity and refusal feedback (mc15, 2026-11-25)
+
+The latest review of `f2ffb7755c` supersedes broader verification requests for this round.
+Original groups 1–16 and the accepted operator corrections stay in place. The two newly
+reported defects were confirmed at the cited call sites before editing:
+
+- `referenceDataActions.ts:597` called the registered board lifecycle inside the import's
+  transaction, but its catch at line 618 converted every setup exception to a skipped item.
+  `boardCreateCore.ts:185` inserts before ITIL setup at line 226, so an application-level
+  priority-name collision could commit a partial board. The board branch now rethrows.
+  The transaction rolls back the entire batch, including earlier boards, partial priority/SLA
+  setup and queued creation events. Explicit skips and preflight duplicate handling are unchanged.
+  This chooses the review's allowed whole-import rollback rather than a savepoint whose event
+  hooks could outlive a failed item. No change to the common create core was needed.
+- `TicketingConfigStep.tsx:623` ignored the returned category permission envelope and its catch
+  only logged exceptions. It now checks both returned error shapes before recording success,
+  sends refusals through the existing `handleError`, and keeps the target, selection and dialog
+  intact. Thrown exceptions use a new translated fallback. Each attempt clears any old success
+  result. All shipped language packs and generated pseudo-locales carry the key; Spanish uses
+  usted. The existing controls and their ids are unchanged.
+
+Plan accounting: F111 and F141 now state these failure semantics explicitly. T294 and T295
+were added under their existing `board-lifecycle` and `category-rules` groups and marked only
+after their behavioral checks passed. T194's unregistered-creator assertion now expects rejection
+instead of a skipped item; its successful import parity assertions remain. The PRD documents
+the same behavior. There is no new architectural deviation or migration.
+
+### Testing for this repair
+
+From `server/`:
+
+```
+npx vitest run --config vitest.config.ts \
+  src/test/unit/itilBoardImportAtomicity.test.ts \
+  src/test/unit/itilBoardPriorityErrors.test.ts \
+  src/test/unit/itilReviewBoardLifecycle.test.ts \
+  src/test/unit/onboarding/ticketingConfigStepImportDialogs.test.tsx \
+  ../packages/reference-data/src/actions/referenceDataImport.test.ts \
+  ../packages/reference-data/src/actions/__tests__/referenceDataActions.boardImportAuthz.test.ts \
+  --coverage.enabled=false
+```
+
+Result: **6 files, 52 tests passed**. The final UI-only rerun passed **14/14** in 2.49 seconds.
+The first draft of the new UI fixture clicked an already auto-selected category, preventing
+submission; giving it an existing category made selection explicit. No case was removed.
+
+- `itilBoardImportAtomicity.test.ts` runs the actual importer, startup registration, shared
+  create core, ITIL priority seeder and transaction wrapper against connectionless SQL.
+  Collision tests cover a single board and a batch with a preceding completed board and partially
+  seeded priorities. A later injected SLA setup failure proves its partial writes roll back too.
+  Successful custom imports still commit with the fitting default and one final-row event.
+  Unregistered creation rejects without writes; foreign-tenant rows remain untouched.
+- The rendered onboarding suite uses the real error handler and toaster. Permission and action
+  envelopes, missing-board and ITIL-board exceptions are visible; no false success is rendered;
+  target/selection remain; retry succeeds; a subsequent failure clears an earlier success panel.
+  The permission fixture uses the actual Spanish locale message.
+- `node scripts/generate-pseudo-locales.cjs`: regenerated the two pseudo-locale keys.
+- `node scripts/validate-translations.cjs`: **0 errors, 0 warnings**.
+- `node --test tools/i18n/tests/glossary.test.mjs tools/i18n/tests/template-parity.test.mjs`:
+  **38 passed, 0 failed**.
+- `node scripts/guard-ticket-board-field-rules.mjs`: **passed**.
+- `git diff --check`: **passed**.
+
+Review after the focused checks confirmed that only board failures bypass the import's old
+catch; other import kinds keep their existing behavior. No shared-module, migration, schema,
+SLA delivery, API or registry change was made. Production build and PostgreSQL/Citus integration
+checks were not repeated; connectionless SQL does not prove Citus routing or locking. The changed
+T194 integration expectation is additionally exercised by the connectionless regression, while
+the full integration suite remains for the pipeline. No browser was driven: the outstanding main
+integration prevents merged-slot acceptance, and the affected UI interaction is rendered here.
+The previous missing-clock observation remains unisolated and receives no speculative fix.
+
+### Required host integration and commit handoff
+
+Read-only `git ls-remote origin refs/heads/main` returned
+`7ead18eb06fd7e4704e5caece1798688af21dcc7`, matching local `origin/main`.
+`git rev-list --left-right --count origin/main...HEAD` returned `20 78`.
+The earlier `ORIG_HEAD.lock` / `Operation not permitted` error is still host-owned. The latest
+operator instruction forbids retrying Git metadata writes, so no merge, staging, commit or
+permission write was retried. Nothing was pushed and no PR was opened or updated.
+
+Mission Control must commit this completed repair, merge main preserving the accepted work,
+then run the required merged-artifact and slot install/build/migrate/restart checks. Main
+integration and merged-slot verification remain **blocked, not passed**; implementation flags
+are not acceptance evidence for that outstanding requirement. This section supplies the actual
+Testing results for the host's PR-body update; it adds no new production or browser claim.
+
+Suggested host commit:
+
+```
+Fix import rollback and refusal feedback
+
+Roll back board imports when lifecycle setup fails, including earlier
+items and queued events. Keep category-import refusals visible in
+onboarding with selections intact, and cover rollback and retry behavior.
+
+Alice keeps unfinished boards behind the rollback door. 🚪 🗝️
+```
+
+All work ran in this session, without agents, schedules, stashes, external resources or
+production actions. Connectionless fixtures closed during cleanup. Only completed repair files
+remain for the host commit; temporary local test logs were removed.

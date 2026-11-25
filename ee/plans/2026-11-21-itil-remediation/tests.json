@@ -2651,5 +2651,25 @@
     ],
     "implemented": true,
     "description": "Execute reference-data deletion of unused standard parents and children: return translation metadata without deleting. Render TicketingConfigStep and its real DeleteEntityDialog with the keyed refusal in Spanish: the standard subcategory message is translated and deletion is unavailable. Reuse existing keys validated in every locale."
+  },
+  {
+    "id": "T294",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F105",
+      "F111"
+    ],
+    "implemented": true,
+    "description": "Execute the actual reference-data importer, registered board lifecycle and ITIL priority seeder: a name collision rejects the transaction and rolls back the new board, partial priorities and earlier batch items with no creation events. Later SLA setup failure also rolls back its writes; successful custom imports still commit once, and an unregistered creator rejects without writes."
+  },
+  {
+    "id": "T295",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141",
+      "F046"
+    ],
+    "implemented": true,
+    "description": "Render onboarding category import with a returned permission or action refusal and thrown missing-board or ITIL-board refusal: show a user-facing error, keep the selected categories and target in the open dialog, display no success, then retry successfully. Clear stale success results before a new attempt and validate the localized fallback in every locale."
   }
 ]

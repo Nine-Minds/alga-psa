@@ -419,9 +419,8 @@ describe('ITIL board lifecycle (integration)', () => {
       try {
         // Without the registration there is no second create to fall back on: the import refuses.
         clearBoardCreatorForTest();
-        const refused = await importReferenceData('boards', [standardBoardId]);
-        expect(refused.imported).toHaveLength(0);
-        expect(refused.skipped[0]?.reason).toContain('No board create is registered');
+        await expect(importReferenceData('boards', [standardBoardId]))
+          .rejects.toThrow('No board create is registered');
         expect(await tt('boards').where({ board_name: boardName }).first()).toBeUndefined();
 
         registerBoardLifecycle();

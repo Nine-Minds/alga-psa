@@ -996,7 +996,7 @@
       "Problem 4"
     ],
     "implemented": true,
-    "description": "Reference-data board import and the onboarding board insert go through the shared create function, with manual onboarding priorities available before board default selection"
+    "description": "Reference-data board import and the onboarding board insert go through the shared create function, with manual onboarding priorities available before board default selection. A lifecycle failure rejects the entire board import transaction, including earlier items, partial setup and queued creation events."
   },
   {
     "id": "F112",
@@ -1263,7 +1263,7 @@
     "id": "F141",
     "commitGroup": "category-rules",
     "implemented": true,
-    "description": "Reference-data category import requires ticket_settings:update before persistence and refuses ITIL and missing target boards inside its transaction; onboarding offers only custom boards as category import targets"
+    "description": "Reference-data category import requires ticket_settings:update before persistence and refuses ITIL and missing target boards inside its transaction; onboarding offers only custom boards as category import targets. Onboarding displays returned and thrown category-import refusals, preserves the dialog, target and selection, and allows retry without reporting success."
   },
   {
     "id": "F142",

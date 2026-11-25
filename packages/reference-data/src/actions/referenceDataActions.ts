@@ -616,6 +616,10 @@ export const importReferenceData = withAuth(async (
 
 	      importedItems.push(savedItem);
     } catch (insertError: any) {
+      // Board setup writes several related rows before it can fail. Let the import
+      // transaction roll back all of them, including any earlier boards and their
+      // queued events, rather than committing a partially configured skipped board.
+      if (dataType === 'boards') throw insertError;
       console.error('Error inserting item:', insertError);
       
       if (insertError.code === '23505') {

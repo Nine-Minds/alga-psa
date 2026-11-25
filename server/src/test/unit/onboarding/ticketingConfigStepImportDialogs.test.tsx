@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
+import { Toaster, toast } from 'react-hot-toast';
 import esTickets from '../../../../public/locales/es/features/tickets.json';
 
 import { TicketingConfigStep } from '../../../../../packages/onboarding/src/components/steps/TicketingConfigStep';
@@ -144,7 +145,7 @@ function deferred<T>() {
 
 const renderStep = async (data: WizardData = makeWizardData()) => {
   await act(async () => {
-    render(<TicketingConfigStep data={data} updateData={vi.fn()} />);
+    render(<><Toaster /><TicketingConfigStep data={data} updateData={vi.fn()} /></>);
   });
 };
 
@@ -185,9 +186,67 @@ beforeEach(async () => {
   mocks.importReferenceData.mockReset().mockResolvedValue({ success: true });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  toast.remove();
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
+  it.each([
+    ['permission', { permissionError: esTickets.errors.settings.updateDenied }],
+    ['action', { actionError: 'This board now uses ITIL categories.' }],
+    ['missing board', new Error('The selected board no longer exists')],
+    ['ITIL board', new Error('Cannot add categories to a board using ITIL standard categories')],
+  ] as const)('T295: displays a %s import refusal, retains selection and allows retry', async (_kind, refusal) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const category = { id: 'standard-hardware', category_name: 'Hardware', display_order: 1 };
+    mocks.getAvailableReferenceData.mockImplementation(async (type: string) => type === 'categories' ? [category] : []);
+    if (refusal instanceof Error) mocks.importReferenceData.mockRejectedValueOnce(refusal);
+    else mocks.importReferenceData.mockResolvedValueOnce(refusal);
+    await renderStep(makeWizardData({ categories: [
+      { category_id: 'existing-category', category_name: 'Existing', board_id: BOARD.board_id },
+    ] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('import-categories-button')!);
+    await userEvent.selectOptions(document.getElementById('import-category-target-select')!, BOARD.board_id);
+    await userEvent.click(await waitFor(() => {
+      const checkbox = document.getElementById(`select-category-${category.id}-checkbox`);
+      expect(checkbox).toBeInTheDocument();
+      return checkbox!;
+    }));
+    await userEvent.click(document.getElementById('confirm-import-categories')!);
+
+    const message = refusal instanceof Error
+      ? 'Failed to import categories. Please try again.'
+      : 'permissionError' in refusal ? refusal.permissionError : refusal.actionError;
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/Successfully imported/)).not.toBeInTheDocument();
+    expect(document.getElementById(`select-category-${category.id}-checkbox`)).toBeChecked();
+    expect(document.getElementById('import-category-target-select')).toHaveValue(BOARD.board_id);
+    expect(document.getElementById('confirm-import-categories')).toBeEnabled();
+    expect(mocks.importReferenceData).toHaveBeenLastCalledWith('categories', [category.id], { board_id: BOARD.board_id });
+
+    mocks.importReferenceData.mockResolvedValueOnce({
+      imported: [{ category_id: 'hardware', category_name: 'Hardware', board_id: BOARD.board_id }], skipped: [],
+    });
+    await userEvent.click(document.getElementById('confirm-import-categories')!);
+    await waitFor(() => expect(document.getElementById('confirm-import-categories')).not.toBeInTheDocument());
+    expect(mocks.importReferenceData).toHaveBeenCalledTimes(2);
+    expect(mocks.importReferenceData).toHaveBeenLastCalledWith('categories', [category.id], { board_id: BOARD.board_id });
+    await userEvent.click(document.getElementById('import-categories-button')!);
+    expect(await screen.findByText('Successfully imported 1 category.')).toBeInTheDocument();
+    expect(document.getElementById(`select-category-${category.id}-checkbox`)).not.toBeChecked();
+
+    // A later failed attempt must not keep the previous success panel visible.
+    mocks.importReferenceData.mockRejectedValueOnce(new Error('The selected board no longer exists'));
+    await userEvent.click(document.getElementById(`select-category-${category.id}-checkbox`)!);
+    await userEvent.click(document.getElementById('confirm-import-categories')!);
+    expect(await screen.findAllByText('Failed to import categories. Please try again.')).not.toHaveLength(0);
+    expect(screen.queryByText(/Successfully imported/)).not.toBeInTheDocument();
+    expect(document.getElementById(`select-category-${category.id}-checkbox`)).toBeChecked();
+  });
+
   it('T293: renders a standard subcategory deletion refusal in Spanish in the real dialog', async () => {
     mocks.spanish = true;
     const english = 'Standard ITIL category cannot be deleted while its board uses the standard ITIL categories.';

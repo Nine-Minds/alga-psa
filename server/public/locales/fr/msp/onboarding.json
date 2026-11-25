@@ -590,6 +590,7 @@
         "empty": "Ce tableau possède déjà toutes les catégories standard."
       },
       "errors": {
+        "import": "Échec de l’importation des catégories. Veuillez réessayer.",
         "missingParents": "Impossible d'importer les sous-catégories sans leurs catégories parentes. Veuillez également sélectionner : {{parents}}",
         "duplicate": "La catégorie existe déjà dans ce tableau",
         "create": "Impossible de créer la catégorie. Veuillez réessayer.",

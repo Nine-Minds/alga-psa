@@ -619,8 +619,10 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
     }
     
     setIsImporting(prev => ({ ...prev, categories: true }));
+    setImportResults(({ categories: _previous, ...rest }) => rest);
     try {
       const result = await importReferenceData('categories', selectedCategories, { board_id: importTargetBoard });
+      if (isReturnedActionError(result)) throw result;
       setImportResults(prev => ({ ...prev, categories: { 
         imported: result.imported?.length || 0, 
         skipped: result.skipped?.length || 0 
@@ -655,7 +657,9 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       setShowImportDialogs(prev => ({ ...prev, categories: false }));
       await loadAvailableCategories();
     } catch (error) {
-      console.error('Error importing categories:', error);
+      handleError(error, t('ticketingConfigStep.categories.errors.import', {
+        defaultValue: 'Failed to import categories. Please try again.'
+      }));
     } finally {
       setIsImporting(prev => ({ ...prev, categories: false }));
     }

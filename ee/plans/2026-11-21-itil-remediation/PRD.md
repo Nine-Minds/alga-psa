@@ -290,6 +290,11 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   and the `createBoardFromEmail` chain had no callers by import or by name and are deleted. There
   is one board create.
 
+  Board import also shares its transaction outcome: any lifecycle failure rejects the whole
+  import and rolls back earlier items, partial setup and queued creation events. Explicit user
+  skips and preflight duplicates still produce skipped results. An application-level setup
+  refusal must never be caught as a skipped row after the board insert (F105/F111, T294).
+
 - **`findTicketPatchBoardFieldProblems` (F005) has no direct product caller, and stays.** It is
   R5 stated at the patch level — "check the priority only when the patch changes the priority or
   the board, the category only when it changes the category, the subcategory or the board" — and
@@ -363,6 +368,11 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   R2/D9/R9 to consumers outside the original named surfaces; they change no settled decision.
   Co-managed and webhook priority lookups also share the server family predicate, including legacy
   null flags in the custom family. Their existing database tests now cover that case.
+
+  Onboarding checks the category import's returned error envelope and displays it through the
+  existing error handler. Thrown failures show a localized fallback. Both preserve the dialog,
+  selected categories and target board for retry; a new attempt clears the prior success result
+  (F141, T295). This closes the refusal presentation gap without changing category permissions.
 
 - **Onboarding Current Categories (F142, T252).** The cross-board table also follows D10:
   standard parents and children appear once through the shared category grouping helper, and its
