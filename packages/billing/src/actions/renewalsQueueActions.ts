@@ -1,6 +1,7 @@
 'use server';
 
 import { randomUUID } from 'node:crypto';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -41,7 +42,6 @@ const isRenewalWorkItemStatus = (value: unknown): value is RenewalWorkItemStatus
   typeof value === 'string' && RENEWAL_WORK_ITEM_STATUSES.includes(value as RenewalWorkItemStatus);
 const toRenewalWorkItemStatus = (value: unknown): RenewalWorkItemStatus =>
   isRenewalWorkItemStatus(value) ? value : 'pending';
-const getTodayDateOnly = (): string => new Date().toISOString().slice(0, 10);
 const addDaysToDateOnly = (dateOnly: string, days: number): string =>
   new Date(new Date(`${dateOnly}T00:00:00.000Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
 /**
@@ -429,6 +429,7 @@ export const listRenewalQueueRows = withAuth(async (
   const scope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
   const clientNarrowing = await scope.narrowing('client', 'cl');
   const scopedClientIds = clientNarrowing.apply(db.table('clients as cl').select('cl.client_id'));
+  const today = await getTenantLocalToday(knex, tenant);
 
   await db.table('client_contracts')
     .whereIn('client_id', scopedClientIds)
@@ -438,7 +439,7 @@ export const listRenewalQueueRows = withAuth(async (
     })
     .andWhereNot('status', 'completed')
     .whereNotNull('snoozed_until')
-    .andWhere('snoozed_until', '<=', getTodayDateOnly())
+    .andWhere('snoozed_until', '<=', today)
     .update({
       status: 'pending',
       snoozed_until: null,
@@ -466,12 +467,9 @@ export const listRenewalQueueRows = withAuth(async (
 
   clientNarrowing.apply(query);
   const rows = await query;
-  // The same business date the extension pass runs on, so a term's last day is still a
-  // queue row (and not yet lapsed) for tenants west of UTC.
-  const today = await getTenantLocalToday(knex, tenant);
 
   const visibleRows = rows
-    .map((row) => normalizeClientContract(row))
+    .map((row) => normalizeClientContract(row, { today }))
     .filter((row) => {
       if (!row.decision_due_date || typeof row.days_until_due !== 'number') return false;
       if (row.days_until_due > resolvedHorizonDays) return false;
@@ -603,7 +601,7 @@ async function loadLapsedAutoRenewAssignments(
     .andWhere((q) => q.whereNull('cc.status').orWhereNotIn('cc.status', ['non_renewing', 'completed']));
   const rows = await query;
   const lapsed = rows
-    .map((row) => normalizeClientContract(row))
+    .map((row) => normalizeClientContract(row, { today }))
     .filter((row) => {
       if (row.effective_renewal_mode !== 'auto') return false;
       const status = toRenewalWorkItemStatus((row as any).status);
@@ -688,17 +686,24 @@ export const markRenewalQueueItemRenewing = withAuth(async (
     const normalizedNote = normalizeActionNote(note);
 
     return knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const row = await db.table('client_contracts')
         .where({
           client_contract_id: clientContractId,
           is_active: true,
         })
-        .select('client_contract_id', 'status')
+        .select('client_contract_id', 'client_id', 'status')
         .first();
 
       if (!row) {
         throw new Error('Renewal work item not found');
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!await clientScope.permits('client', row.client_id)) {
+        return permissionError('Permission denied: Cannot change renewal work items for this client',
+          'msp/contracts:errors.contract.clientScopeDenied');
       }
 
       const previousStatus = toRenewalWorkItemStatus((row as any).status);
@@ -761,17 +766,24 @@ export const markRenewalQueueItemNonRenewing = withAuth(async (
     const normalizedNote = normalizeActionNote(note);
 
     return knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const row = await db.table('client_contracts')
         .where({
           client_contract_id: clientContractId,
           is_active: true,
         })
-        .select('client_contract_id', 'status')
+        .select('client_contract_id', 'client_id', 'status')
         .first();
 
       if (!row) {
         throw new Error('Renewal work item not found');
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!await clientScope.permits('client', row.client_id)) {
+        return permissionError('Permission denied: Cannot change renewal work items for this client',
+          'msp/contracts:errors.contract.clientScopeDenied');
       }
 
       const previousStatus = toRenewalWorkItemStatus((row as any).status);
@@ -845,6 +857,8 @@ async function createRenewalDraftInTransaction(
   }
 ): Promise<RenewalDraftCreationResult> {
   const { clientContractId } = params;
+  // Serialize the link read, clone and replacement with extension and activation.
+  await lockTenantBilling(trx, tenant);
   const db = tenantDb(trx, tenant);
   const sourceQuery = db.table('client_contracts as cc');
   db.tenantJoin(sourceQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
@@ -966,7 +980,7 @@ async function createRenewalDraftInTransaction(
     startsAfterLapse = sourceEndDate < params.today;
   } else if (sourceStartDate) {
     // Evergreen: the successor opens at the next review anchor and stays open-ended.
-    draftStartDate = computeNextEvergreenReviewAnchorDate({ startDate: sourceStartDate }) ?? sourceStartDate;
+    draftStartDate = computeNextEvergreenReviewAnchorDate({ startDate: sourceStartDate, now: params.today }) ?? sourceStartDate;
     draftEndDate = null;
   } else {
     throw new Error('Renewal draft dates could not be computed from the expiring term');
@@ -987,7 +1001,7 @@ async function createRenewalDraftInTransaction(
     is_active: false,
     status: 'draft',
     is_template: false,
-    // Durable renewal marker (the source's created_draft_contract_id link is nulled on cycle change).
+    // Durable renewal marker; only explicit replacement unlinks the successor.
     renewal_of_contract_id: (source as any).contract_id,
     created_at: nowIso,
     updated_at: nowIso,
@@ -1343,22 +1357,29 @@ export const snoozeRenewalQueueItem = withAuth(async (
   if (Number.isNaN(parsedSnoozeDate.getTime())) {
     throw new Error('Snooze target date is invalid');
   }
-  if (normalizedSnoozedUntil <= getTodayDateOnly()) {
+  if (normalizedSnoozedUntil <= await getTenantLocalToday(knex, tenant)) {
     throw new Error('Snooze target date must be in the future');
   }
 
   return knex.transaction(async (trx) => {
+    await lockTenantBilling(trx, tenant);
     const db = tenantDb(trx, tenant);
     const row = await db.table('client_contracts')
       .where({
         client_contract_id: clientContractId,
         is_active: true,
       })
-      .select('client_contract_id', 'status')
+      .select('client_contract_id', 'client_id', 'status')
       .first();
 
     if (!row) {
       throw new Error('Renewal work item not found');
+    }
+
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!await clientScope.permits('client', row.client_id)) {
+      return permissionError('Permission denied: Cannot change renewal work items for this client',
+        'msp/contracts:errors.contract.clientScopeDenied');
     }
 
     const previousStatus = toRenewalWorkItemStatus((row as any).status);
@@ -1421,6 +1442,7 @@ export const assignRenewalQueueItemOwner = withAuth(async (
     : null;
 
   return knex.transaction(async (trx) => {
+    await lockTenantBilling(trx, tenant);
     const db = tenantDb(trx, tenant);
     if (normalizedAssignedTo) {
       const ownerInTenant = await db.table('users')
@@ -1446,11 +1468,17 @@ export const assignRenewalQueueItemOwner = withAuth(async (
         client_contract_id: clientContractId,
         is_active: true,
       })
-      .select('client_contract_id', 'status')
+      .select('client_contract_id', 'client_id', 'status')
       .first();
 
     if (!row) {
       throw new Error('Renewal work item not found');
+    }
+
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!await clientScope.permits('client', row.client_id)) {
+      return permissionError('Permission denied: Cannot change renewal work items for this client',
+        'msp/contracts:errors.contract.clientScopeDenied');
     }
 
     const currentStatus = toRenewalWorkItemStatus((row as any).status);
@@ -1614,17 +1642,24 @@ export const completeRenewalQueueItemForNonRenewal = withAuth(async (
   const normalizedNote = normalizeActionNote(note);
 
   return knex.transaction(async (trx) => {
+    await lockTenantBilling(trx, tenant);
     const db = tenantDb(trx, tenant);
     const sourceRow = await db.table('client_contracts')
       .where({
         client_contract_id: clientContractId,
         is_active: true,
       })
-      .select('client_contract_id', 'status')
+      .select('client_contract_id', 'client_id', 'status')
       .first();
 
     if (!sourceRow) {
       throw new Error('Renewal work item not found');
+    }
+
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!await clientScope.permits('client', sourceRow.client_id)) {
+      return permissionError('Permission denied: Cannot change renewal work items for this client',
+        'msp/contracts:errors.contract.clientScopeDenied');
     }
 
     const previousStatus = toRenewalWorkItemStatus((sourceRow as any).status);
@@ -1707,6 +1742,12 @@ export const retryRenewalQueueTicketCreation = withAuth(async (
       throw new Error('Renewal work item not found');
     }
 
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!await clientScope.permits('client', sourceRow.client_id)) {
+      return permissionError('Permission denied: Cannot change renewal work items for this client',
+        'msp/contracts:errors.contract.clientScopeDenied');
+    }
+
     const existingTicketId = normalizeOptionalUuid((sourceRow as any).created_ticket_id);
     if (existingTicketId) {
       return {
@@ -1717,9 +1758,10 @@ export const retryRenewalQueueTicketCreation = withAuth(async (
       };
     }
 
-    const normalized = normalizeClientContract(sourceRow as any) as unknown as Record<string, unknown>;
+    const today = await getTenantLocalToday(trx, tenant);
+    const normalized = normalizeClientContract(sourceRow as any, { today }) as unknown as Record<string, unknown>;
     const decisionDueDate = typeof normalized.decision_due_date === 'string' ? normalized.decision_due_date : null;
-    if (!decisionDueDate || decisionDueDate > getTodayDateOnly()) {
+    if (!decisionDueDate || decisionDueDate > today) {
       throw new Error('Manual retry is only available for due renewal cycles');
     }
 

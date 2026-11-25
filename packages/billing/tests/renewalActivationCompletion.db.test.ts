@@ -438,3 +438,46 @@ describe.runIf(enabled)('renewal completion through the contract header update',
     expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).contract_line_id).toBe(w.successorLineId);
   });
 });
+
+ describe.runIf(enabled)('competing successor activation', () => {
+   it.each([false, true])('rolls back a competing successor (concurrent=%s)', async (concurrent) => {
+     const w = await setup();
+     const duplicateId = uuidv4();
+     const duplicateAssignmentId = uuidv4();
+     const header = await db('contracts').where({ tenant, contract_id: w.successorContractId }).first();
+     const assignment = await db('client_contracts').where({ tenant, client_contract_id: w.successorClientContractId }).first();
+     await db('contracts').insert({ ...header, contract_id: duplicateId, contract_name: 'Duplicate renewal' });
+     await db('client_contracts').insert({ ...assignment, client_contract_id: duplicateAssignmentId, contract_id: duplicateId });
+     const { activateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+     let winnerId = w.successorContractId;
+     let loserId = duplicateId;
+     let loserAssignmentId = duplicateAssignmentId;
+     let duplicate: any;
+     if (concurrent) {
+       // Legacy duplicates have no authoritative link yet: the first activation must
+       // record its identity under the lock, and the other must roll back completely.
+       await db('client_contracts').where({ tenant, client_contract_id: w.sourceClientContractId })
+         .update({ created_draft_contract_id: null });
+       const results: any[] = await Promise.all([
+         activateClientContractForBilling(w.successorClientContractId),
+         activateClientContractForBilling(duplicateAssignmentId),
+       ]);
+       expect(results.filter(result => result.actionError)).toHaveLength(1);
+       duplicate = results.find(result => result.actionError);
+       if (results[0].actionError) {
+         winnerId = duplicateId;
+         loserId = w.successorContractId;
+         loserAssignmentId = w.successorClientContractId;
+       }
+     } else {
+       const first: any = await activateClientContractForBilling(w.successorClientContractId);
+       expect(first.actionError).toBeUndefined();
+       duplicate = await activateClientContractForBilling(duplicateAssignmentId);
+     }
+     expect(duplicate).toHaveProperty('actionError');
+     expect(duplicate.messageKey).toBe('msp/contracts:errors.renewals.activation.conflictingSuccessor');
+     expect((await db('contracts').where({ tenant, contract_id: loserId }).first()).status).toBe('draft');
+     expect((await db('client_contracts').where({ tenant, client_contract_id: loserAssignmentId }).first()).is_active).toBe(false);
+     expect((await db('client_contracts').where({ tenant, client_contract_id: w.sourceClientContractId }).first()).created_draft_contract_id).toBe(winnerId);
+   });
+ });

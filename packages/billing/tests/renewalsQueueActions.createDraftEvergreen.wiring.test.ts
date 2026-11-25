@@ -14,7 +14,7 @@ describe('renewalsQueueActions evergreen draft wiring', () => {
 
     expect(createDraftSection).toContain("if (currentStatus !== 'pending' && currentStatus !== 'renewing' && currentStatus !== 'snoozed') {");
     // Evergreen source: the successor opens at the next review anchor and stays open-ended.
-    expect(createDraftSection).toContain("draftStartDate = computeNextEvergreenReviewAnchorDate({ startDate: sourceStartDate }) ?? sourceStartDate;");
+    expect(createDraftSection).toContain("draftStartDate = computeNextEvergreenReviewAnchorDate({ startDate: sourceStartDate, now: params.today }) ?? sourceStartDate;");
     expect(createDraftSection).toContain('draftEndDate = null;');
     expect(createDraftSection).toContain("created_draft_contract_id: draftContractId,");
     expect(createDraftSection).not.toContain('contract_type');

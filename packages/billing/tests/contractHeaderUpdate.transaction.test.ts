@@ -1,3 +1,4 @@
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 import type { IContract } from '@alga-psa/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

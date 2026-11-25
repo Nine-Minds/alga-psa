@@ -177,10 +177,11 @@ one shared completion in the same transaction (`completeRenewalActivation`):
 | b | REST assignment activation (`is_active: true`) | `ContractLineService.updateContractAssignment` → `activateClientContractAssignment` |
 | c | UI contract header edit draft → active | `updateContract` → `applyContractHeaderUpdate` |
 | d | REST `PUT /api/v1/contracts/{id}` | `ContractLineService.updateContract` → `applyContractHeaderUpdate` |
-| e | Wizard finalize of a resumed draft | `saveContractWizard` header flip |
+| e | Wizard finalize of a resumed renewal draft | Refused before rebuilding; review and activate on the contract page |
 
 The two shared writers that can set a contract active are covered: `activateClientContractAssignment`
-(`shared/billingClients/clientContracts.ts`) has exactly the callers (a) and (b);
+(`shared/billingClients/clientContracts.ts`) has callers (a), (b), and the generic billing
+assignment update described below;
 `checkAndReactivateExpiredContract` (`shared/billingClients/contracts.ts`) only moves an **expired**
 contract back to active and so can never take a draft live.
 
@@ -355,3 +356,64 @@ The wizard fixture now identifies its MSP principal, and scheduling assertions p
 linked drafts and non-renewal decisions as the approved behavior requires. Existing
 PostgreSQL and browser evidence was reused; no database suite, browser walkthrough,
 deployment, data revival or backfill was performed in this integration round.
+
+## Review follow-up: successor identity, scope and dates
+
+Create and Replace now acquire the tenant billing lock before reading the source link.
+Assignment activation and header application acquire that same lock before their first
+write, so draft creation, replacement, extension and activation serialize in one order.
+Completion records the activated successor in the existing source link, including for
+legacy unlinked renewals. A completed work item is idempotent only for that successor;
+a different successor receives a translated refusal and its activation rolls back.
+An open item already linked to a different successor is also refused. Existing rows are
+not backfilled or repaired automatically.
+
+All queue mutations enforce the source client's scope, including Mark renewing and
+Mark non-renewing. The decision writers hold the billing lock while checking and updating
+status, so their decision is ordered with the extension pass. Snooze, ownership changes,
+non-renewal completion and ticket retries enforce the same scope restriction.
+
+Evergreen draft anchors, queue cycle bounds, decision dates, overdue counts, snooze dates
+and job maintenance use the tenant business date. At 01:00 UTC on November 26, a New York
+November 25 anniversary still opens on November 25, rather than a year later. Expiration
+report labels now call `normalizeClientContract`, just as the extension does: a legacy
+raw-auto setting with tenant defaults enabled and no tenant mode resolves to Manual.
+
+Validation in this round covered 42 PostgreSQL cases across the draft and activation
+suites. This includes concurrent Create/Create and Create/Replace requests, sequential
+and simultaneous legacy-successor activation, rollback of the rejected activation, and
+out-of-scope decisions leaving status and audit fields unchanged. Focused unit/component
+checks covered shared activation, header/quick-add transactions, queue permissions,
+evergreen dates, seven report-mode combinations, job behavior, and widget/wiring paths.
+Billing source/tooling-test and jobs TypeScript checks passed. The isolated `repro-pg-mc9`
+container, its `renewal_check_mc9` database and Docker-created storage volume were removed. No shared database, browser
+walkthrough, deployment, data revival or back-billing was performed.
+
+## Required host Git handoff
+
+The 913-file PR diff is caused by commit `59c6c4908a` copying a main-branch snapshot
+without recording main as a merge parent. The cited opportunity/email migrations already
+exist on current `origin/main` (`7ead18eb06`); deleting them would undo main's work. Their
+contents, and the unrelated authentication, ticket, integration and CI files, are unchanged
+relative to current main in the prepared worktree. Main's newer pricing-schedule changes
+have been reconciled while preserving the renewal and quick-add integration.
+
+The sandbox denied `index.lock` and `ORIG_HEAD.lock` writes in the parent checkout's Git
+metadata. No commit was created and no broader permission was requested. Mission Control
+must record the prepared integration with **both the existing card HEAD and origin/main
+as parents**, then commit any remaining review fixes. A single-parent checkpoint is not
+sufficient: it would retain the unrelated files in the PR's merge-base diff. Include the
+restored main-owned files (already identical to main) and the new renewal authorization
+test; preserve unrelated pre-existing untracked evidence without adding it to the PR.
+No history reset, branch rebuild, force push or production action is needed.
+
+Suggested integration commit message:
+
+```text
+Merge main into contract renewal fixes
+
+Record the reconciled main ancestry and preserve atomic quick-add saves.
+Keep the review diff scoped to renewal behavior and its regression tests.
+
+The White Rabbit keeps one successor on the calendar. 🐇 📅
+```

@@ -770,3 +770,39 @@ describe.runIf(enabled)('lapsed auto-renew listing pages', () => {
     expect([...first.rows, ...second.rows].every((r: any) => r.end_date === ago(500))).toBe(true);
   });
 });
+
+ describe.runIf(enabled)('renewal draft serialization', () => {
+   it('concurrent creates return the same populated successor', async () => {
+     const w = await setup();
+     const results = await Promise.all([createDraft(w.clientContractId), createDraft(w.clientContractId)]);
+     expect(results[0].created_draft_contract_id).toBeTruthy();
+     expect(results[0].created_draft_contract_id).toBe(results[1].created_draft_contract_id);
+     expect(results.map(r => r.reused_existing_draft).sort()).toEqual([false, true]);
+     const successors = await db('contracts').where({ tenant, renewal_of_contract_id: w.contractId });
+     expect(successors).toHaveLength(1);
+     expect(await db('contract_lines').where({ tenant, contract_id: successors[0].contract_id })).toHaveLength(3);
+   });
+
+   it('concurrent replacement and create leave only one linked successor', async () => {
+     const w = await setup();
+     const original = await createDraft(w.clientContractId);
+     const results = await Promise.all([replaceDraft(w.clientContractId), createDraft(w.clientContractId)]);
+     expect(results.every(r => r.created_draft_contract_id)).toBe(true);
+     const successors = await db('contracts').where({ tenant, renewal_of_contract_id: w.contractId });
+     expect(successors).toHaveLength(1);
+     const source = await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first();
+     expect(source.created_draft_contract_id).toBe(successors[0].contract_id);
+     expect((await db('contracts').where({ tenant, contract_id: original.created_draft_contract_id }).first()).renewal_of_contract_id).toBeNull();
+   });
+
+   it('client scope blocks both renewal decisions before changing status or audit fields', async () => {
+     const w = await setup();
+     const { markRenewalQueueItemRenewing, markRenewalQueueItemNonRenewing } = await import('../src/actions/renewalsQueueActions');
+     scopedClientId = uuidv4();
+     const before = await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first();
+     for (const action of [markRenewalQueueItemRenewing, markRenewalQueueItemNonRenewing]) {
+       expect(await action(w.clientContractId)).toHaveProperty('permissionError');
+       expect(await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first()).toEqual(before);
+     }
+   });
+ });

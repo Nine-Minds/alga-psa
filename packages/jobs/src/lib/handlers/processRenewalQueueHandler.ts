@@ -163,7 +163,7 @@ export async function runAutoRenewalExtensionPass(
           tenant_default_renewal_mode: defaults?.default_renewal_mode,
           tenant_default_notice_period_days: defaults?.default_notice_period_days,
         };
-        const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
+        const normalized = normalizeClientContract(row as any, { today: businessDate }) as unknown as Record<string, unknown>;
         const endDate = normalizeOptionalDateOnly(normalized.end_date);
         const startDate = normalizeOptionalDateOnly(normalized.start_date);
         if (!endDate || !startDate) {
@@ -590,8 +590,8 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
   const extendedCount = extensionOutcomes.filter((outcome) => outcome.action === 'extended').length;
   const extensionFailureCount = extensionOutcomes.filter((outcome) => outcome.action === 'failed').length;
 
-  const today = toDateOnly(new Date());
-  const horizonDate = toDateOnly(addDays(new Date(), horizonDays));
+  const today = extensionBusinessDate;
+  const horizonDate = toDateOnly(addDays(new Date(`${today}T00:00:00.000Z`), horizonDays));
   const defaultSelections: string[] = [
     'dbs.default_renewal_mode as tenant_default_renewal_mode',
     'dbs.default_notice_period_days as tenant_default_notice_period_days',
@@ -642,7 +642,7 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
   const prepaidBlockBusinessDate = extensionBusinessDate;
   for (const row of candidateRows) {
     if ((row as any).status === 'completed') continue;
-    const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
+    const normalized = normalizeClientContract(row as any, { today }) as unknown as Record<string, unknown>;
     const cycleStart = normalizeOptionalDateOnly(
       normalized.end_date ? normalized.current_term_start_date : normalized.renewal_cycle_start,
     );
@@ -683,7 +683,7 @@ export async function processRenewalQueueHandler(data: RenewalQueueProcessorJobD
   }
 
   for (const row of candidateRows) {
-    const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;
+    const normalized = normalizeClientContract(row as any, { today }) as unknown as Record<string, unknown>;
     const decisionDueDate = normalizeOptionalDateOnly(normalized.decision_due_date);
     if (!decisionDueDate || decisionDueDate < today || decisionDueDate > horizonDate) {
       continue;

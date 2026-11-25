@@ -36,8 +36,9 @@ export {
  * assigned to several clients, and renewing it for one of them must not touch another's term.
  *
  * Activation IS the renewal decision: it completes the item from `pending`, `renewing`,
- * `snoozed` and `non_renewing` alike. Idempotent: an item already `completed`, or an
- * activated contract that is not a renewal, is a no-op, so call sites can be liberal.
+ * `snoozed` and `non_renewing` alike. Idempotent for the same successor: an item already
+ * `completed` by that successor, or a contract that is not a renewal, is a no-op.
+ * A different successor is refused before it can start billing.
  * Runs entirely in the caller's transaction.
  *
  * Nothing happens until the successor's own assignment is active, because only an active
@@ -130,6 +131,18 @@ export async function completeRenewalActivation(
   }
 
   const previousStatus = toStatus((sourceAssignment as any).status);
+  // A completed item is idempotent only for the successor that completed it. Legacy
+  // duplicate successors must not turn this no-op into permission to bill twice.
+  const linkedSuccessor = sourceAssignment.created_draft_contract_id;
+  if ((linkedSuccessor && linkedSuccessor !== params.activatedContractId)
+    || (previousStatus === 'completed' && linkedSuccessor !== params.activatedContractId)) {
+    throw new RenewalActivationError(
+      'conflicting_successor',
+      'This renewal work item is linked to another successor or is already completed. Refresh the renewals queue and open its linked contract.',
+      'msp/contracts:errors.renewals.activation.conflictingSuccessor',
+      {},
+    );
+  }
   if (previousStatus === 'completed') {
     return {
       completed: false,
@@ -243,6 +256,7 @@ export async function completeRenewalActivation(
     .where({ client_contract_id: sourceAssignment.client_contract_id })
     .update({
       status: 'completed',
+      created_draft_contract_id: params.activatedContractId,
       last_action: 'complete_after_activation',
       last_action_by: params.actorUserId,
       last_action_at: updatedAt,

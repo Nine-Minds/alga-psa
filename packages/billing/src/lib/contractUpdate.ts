@@ -12,6 +12,7 @@
  */
 
 import type { Knex } from 'knex';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import type { IContract } from '@alga-psa/types';
 import { withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -57,6 +58,8 @@ export async function applyContractHeaderUpdate(
   updateData: Partial<IContract>,
   actorUserId: string,
 ): Promise<AppliedContractHeaderUpdate> {
+  // Acquire before the header write so replacement and activation use the same lock order.
+  await lockTenantBilling(knex as Knex.Transaction, tenant);
   const contractId = currentContract.contract_id;
   const data: Partial<IContract> = { ...updateData };
 

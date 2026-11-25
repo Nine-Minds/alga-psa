@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeRenewalTermEndDate,
   computeTermLength,
+  normalizeClientContract,
   nextDayDateOnly,
   resolveCurrentTermStartDate,
 } from '@alga-psa/shared/billingClients/clientContracts';
@@ -174,3 +175,17 @@ describe('current term start', () => {
     })).toEqual({ startDate: '2028-01-01', endDate: '2028-12-31', termMonths: 12 });
   });
 });
+
+ describe('tenant-local evergreen renewal normalization', () => {
+   it('keeps the current anniversary, due date and cycle together west of UTC midnight', () => {
+     const row = normalizeClientContract({
+       start_date: '2020-11-25', end_date: null, is_active: true,
+       renewal_mode: 'manual', use_tenant_renewal_defaults: false, notice_period_days: 0,
+     }, { today: '2026-11-25' });
+     expect(row).toMatchObject({
+       evergreen_review_anchor_date: '2026-11-25', decision_due_date: '2026-11-25',
+       renewal_cycle_start: '2025-11-25', renewal_cycle_end: '2026-11-25',
+       renewal_cycle_key: 'evergreen:2026-11-25', days_until_due: 0,
+     });
+   });
+ });

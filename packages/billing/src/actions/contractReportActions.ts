@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { RenewalWorkItemStatus } from '@alga-psa/types';
+import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import {
   aggregateCentsByCurrency,
@@ -423,21 +424,7 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
       }
       const endDate = new Date(row.end_date);
       const daysUntilExpiration = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      const contractRenewalMode = row.renewal_mode === 'none' || row.renewal_mode === 'manual' || row.renewal_mode === 'auto'
-        ? row.renewal_mode
-        : null;
-      const tenantDefaultRenewalMode =
-        row.tenant_default_renewal_mode === 'none'
-        || row.tenant_default_renewal_mode === 'manual'
-        || row.tenant_default_renewal_mode === 'auto'
-          ? row.tenant_default_renewal_mode
-          : null;
-      const useTenantRenewalDefaults = row.use_tenant_renewal_defaults !== false;
-      const effectiveRenewalMode =
-        (useTenantRenewalDefaults
-          ? (tenantDefaultRenewalMode ?? contractRenewalMode)
-          : (contractRenewalMode ?? tenantDefaultRenewalMode))
-        ?? 'manual';
+      const effectiveRenewalMode = normalizeClientContract(row, { today: tenantToday }).effective_renewal_mode;
 
       const key = row.client_contract_id;
       const monthlyValue = monthlyValues.get(key)?.monthlyValueCents ?? 0;

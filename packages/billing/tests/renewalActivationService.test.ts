@@ -76,3 +76,25 @@ describe('renewal activation source identity and notification', () => {
     expect(state.commits).toHaveLength(0);
   });
 });
+
+ it.each(['pending', 'completed'])('refuses a different successor for a %s source before any billing changes', async (status) => {
+   state.sources[0].status = status;
+   state.sources[0].created_draft_contract_id = 'other-successor';
+   await expect(completeRenewalActivation(trx, 'tenant', params)).rejects.toMatchObject({
+     code: 'conflicting_successor', translationKey: 'msp/contracts:errors.renewals.activation.conflictingSuccessor',
+   });
+   expect(state.reown).not.toHaveBeenCalled();
+   expect(state.updates).toHaveLength(0);
+ });
+ it('records the successor identity for a legacy unlinked handoff and makes its retry idempotent', async () => {
+   state.sources[0].created_draft_contract_id = null;
+   expect(await completeRenewalActivation(trx, 'tenant', params)).toMatchObject({ completed: true });
+   expect(state.sources[0].created_draft_contract_id).toBe('successor');
+   expect(await completeRenewalActivation(trx, 'tenant', params)).toMatchObject({ reason: 'already_completed' });
+ });
+ it('refuses an already completed legacy source without a successor identity', async () => {
+   state.sources[0].status = 'completed';
+   state.sources[0].created_draft_contract_id = null;
+   await expect(completeRenewalActivation(trx, 'tenant', params)).rejects.toMatchObject({ code: 'conflicting_successor' });
+   expect(state.reown).not.toHaveBeenCalled();
+ });

@@ -1,3 +1,4 @@
+vi.mock('../billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import { activateClientContractAssignment, updateClientContractAssignment, ContractAlreadyActiveScheduledError } from '../clientContracts';

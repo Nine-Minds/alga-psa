@@ -7,6 +7,7 @@ import type { ClientContractAssignmentCreateInput } from './types';
 import { assertBoardScopedTicketStatusSelection } from '../lib/boardScopedTicketStatusValidation';
 import { deriveClientContractStatus } from './clientContractStatus';
 import { getTenantLocalToday } from './tenantLocalDate';
+import { lockTenantBilling } from './billingMutationLock';
 
 export type ClientContractErrorCode = 'NOT_FOUND' | 'CONFLICT' | 'INVALID';
 
@@ -513,7 +514,7 @@ export const normalizeClientContract = (
   const shouldSkipForLifecycleState = isInactiveAssignment;
   normalized.evergreen_review_anchor_date =
     !shouldSkipForLifecycleState && !normalizedEndDate && normalizedStartDate
-      ? computeNextEvergreenReviewAnchorDate({ startDate: normalizedStartDate })
+      ? computeNextEvergreenReviewAnchorDate({ startDate: normalizedStartDate, now: options.today })
       : undefined;
   const shouldSkipDecisionDueDate =
     shouldSkipForLifecycleState || (effectiveRenewalMode === 'none' && !normalized.evergreen_review_anchor_date);
@@ -526,13 +527,14 @@ export const normalizeClientContract = (
         ? computeEvergreenDecisionDueDate({
             startDate: normalizedStartDate,
             noticePeriodDays: effectiveNoticePeriodDays,
+            now: options.today,
           })
       : undefined;
   if (normalizedEndDate && normalizedStartDate) {
     normalized.renewal_cycle_start = normalizedStartDate;
     normalized.renewal_cycle_end = normalizedEndDate;
   } else if (!normalizedEndDate && normalizedStartDate && normalized.evergreen_review_anchor_date) {
-    const evergreenCycleBounds = computeEvergreenCycleBounds({ startDate: normalizedStartDate });
+    const evergreenCycleBounds = computeEvergreenCycleBounds({ startDate: normalizedStartDate, now: options.today });
     normalized.renewal_cycle_start = evergreenCycleBounds?.cycleStart;
     normalized.renewal_cycle_end = evergreenCycleBounds?.cycleEnd;
   } else {
@@ -549,7 +551,7 @@ export const normalizeClientContract = (
         : undefined
     : undefined;
   normalized.days_until_due = normalized.decision_due_date
-    ? computeDaysUntilDate({ targetDate: normalized.decision_due_date as string })
+    ? computeDaysUntilDate({ targetDate: normalized.decision_due_date as string, now: options.today })
     : undefined;
   normalized.assignment_status = deriveClientContractStatus({
     isActive: normalized.is_active === true,
@@ -1000,6 +1002,7 @@ export async function activateClientContractAssignment(
   tenant: string,
   clientContractId: string
 ): Promise<IClientContract> {
+  await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
   const existing = await getClientContractById(knexOrTrx, tenant, clientContractId);
   if (!existing) {
     throw new ClientContractError('NOT_FOUND', `Client contract ${clientContractId} not found`);

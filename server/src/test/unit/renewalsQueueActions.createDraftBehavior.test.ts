@@ -1,3 +1,5 @@
+vi.mock('@alga-psa/shared/billingClients/tenantLocalDate', () => ({ getTenantLocalToday: async () => '2026-11-25' }));
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createTenantKnex = vi.fn();
@@ -253,3 +255,22 @@ describe('renewalsQueueActions create draft behavior', () => {
     expect(tenantScopeSpy).toHaveBeenCalledWith('client_contracts', 'tenant-1');
   });
 });
+
+ it('dates an evergreen draft on the tenant anniversary even after UTC has rolled over', async () => {
+   vi.useFakeTimers();
+   vi.setSystemTime(new Date('2026-11-26T01:00:00.000Z'));
+   try {
+     hasPermission.mockResolvedValue(true);
+     randomUUID.mockReturnValue('evergreen-draft');
+     const { knex, insertedClientContracts } = buildKnexForDraftCreation({
+       client_contract_id: 'source', client_id: 'client-1', contract_id: 'contract-1',
+       start_date: '2020-11-25', end_date: null, status: 'pending',
+     });
+     createTenantKnex.mockResolvedValue({ knex });
+     const { createRenewalDraftForQueueItem } = await import('@alga-psa/billing/actions/renewalsQueueActions');
+     expect(await createRenewalDraftForQueueItem('source')).toMatchObject({ start_date: '2026-11-25', end_date: null });
+     expect(insertedClientContracts[0]).toMatchObject({ start_date: '2026-11-25', end_date: null });
+   } finally {
+     vi.useRealTimers();
+   }
+ });
