@@ -53,6 +53,7 @@ export type RenewalIssuanceOutcome =
   | { contractLineId: string; action: 'already_issued' }
   | { contractLineId: string; action: 'skipped_open_issuance'; openKind: string; openDueDate: string | null }
   | { contractLineId: string; action: 'skipped_pending_block' }
+  | { contractLineId: string; action: 'skipped_outside_line_window' }
   | { contractLineId: string; action: 'skipped_line_started_after_cycle' };
 
 export interface RolledRenewalCycle {
@@ -73,6 +74,8 @@ export interface RolledRenewalCycle {
  * kind is reported as `skipped_open_issuance`, a pending block as `skipped_pending_block`. A line whose
  * block config (or the line itself) was created on or after the cycle start never owed that renewal
  * (`skipped_line_started_after_cycle`), which keeps a deploy from back-filling old cycles.
+ * Authored line windows are half-open: start <= cycle start < end. Check them on every call,
+ * including retries after a pending block or open issuance has cleared.
  *
  * Idempotent per (line, assignment, cycle start): a `renewal` issuance already recorded for that
  * due date in any status (including `invoiced`, after the block was already issued) is not repeated.
@@ -99,7 +102,13 @@ export async function scheduleRenewalIssuancesForRolledCycle(
 
     const line = await table(trx, tenant, 'contract_lines')
       .where({ contract_line_id: contractLineId })
-      .first('created_at');
+      .first('created_at', 'start_date', 'end_date');
+    const lineStart = toDateOnly(line?.start_date);
+    const lineEnd = toDateOnly(line?.end_date);
+    if (!line || (lineStart && lineStart > cycle.newCycleStart) || (lineEnd && lineEnd <= cycle.newCycleStart)) {
+      outcomes.push({ contractLineId, action: 'skipped_outside_line_window' });
+      continue;
+    }
     const startedOn = await Promise.all(
       [config.created_at, line?.created_at].map((at) => (at ? resolvePrepaidBlockBusinessDate(trx, tenant, at) : null)),
     );

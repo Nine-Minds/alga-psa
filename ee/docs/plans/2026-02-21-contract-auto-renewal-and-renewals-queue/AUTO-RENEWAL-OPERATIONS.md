@@ -646,3 +646,44 @@ modes consistently in workflow tests and prepaid replenishment.
 
 The White Rabbit keeps each renewal on its appointed date. 🐇 📅
 ```
+
+## Review follow-up: prepaid line windows and expiration notices
+
+Renewal block scheduling now checks each line's authored window at the new cycle start:
+`start_date <= cycle start < end_date`, with missing bounds open-ended. This check lives
+in the shared scheduler, so both the auto-extension transaction and subsequent retry
+passes exclude ended lines and lines that have not started. Retrying after a pending
+block clears rechecks the window before creating an issuance.
+
+Expiration notifications now resolve the block's owner using `blockOwnerAtDate` on the
+tenant's business date. Activating a future successor therefore keeps the source's
+contract name in notices until the effective handoff, matching the portal and balance
+alerts. The notification threshold and block expiration date are unchanged.
+
+Validation: all 68 focused PostgreSQL tests passed across auto-renewal extension,
+prepaid renewal scheduling/activation, evergreen renewal handling and expiration jobs.
+Nine new regression cases cover authored line boundaries, retry after termination,
+December expiration before a January handoff, and both sides of New York midnight.
+Billing source/tooling and jobs TypeScript checks passed. The earlier host integration
+is now recorded: `origin/main` is an ancestor of HEAD. Existing plan implementation and
+documented wizard/lapsed-draft decisions remain unchanged.
+
+The disposable `repro-pg-mc9` container and its `renewal_review_mc9` database were
+removed; storage was tmpfs. No shared database, deployment, revival, back-billing,
+browser walkthrough, full-suite run or CI polling was performed.
+
+The commit attempt was blocked at the parent checkout's `index.lock` (`Operation not
+permitted`). No metadata write was retried or push attempted. Mission Control should
+commit these five prepared files from the host, preserving the existing untracked
+browser evidence. Suggested commit message:
+
+```text
+Fix prepaid renewal windows and notice owners
+
+Respect authored line dates when scheduling renewal blocks, including
+retries. Resolve expiration notice ownership on the tenant business date
+so future successor activation does not rename the current contract.
+Cover both fixes with database regressions and update the release notes.
+
+The White Rabbit delivers each block notice on its proper date. 🐇 📅
+```

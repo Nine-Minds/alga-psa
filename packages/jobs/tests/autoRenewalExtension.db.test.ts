@@ -384,6 +384,45 @@ describe.runIf(enabled)('auto-renew extension', () => {
     expect(await issuancesOf(w.lineId)).toHaveLength(0);
   });
 
+  it.each([
+    { startOffset: null, endOffset: -30, expected: 0 },
+    { startOffset: null, endOffset: 0, expected: 0 },
+    { startOffset: 1, endOffset: null, expected: 0 },
+    { startOffset: 0, endOffset: 1, expected: 1 },
+    { startOffset: null, endOffset: null, expected: 1 },
+  ])('respects the authored prepaid line window on extension and retry: %j', async ({ startOffset, endOffset, expected }) => {
+    const w = await setup();
+    await db('contract_lines').where({ tenant, contract_line_id: w.lineId }).update({
+      start_date: startOffset === null ? null : shiftDate(w.newCycleStart, startOffset),
+      end_date: endOffset === null ? null : shiftDate(w.newCycleStart, endOffset),
+    });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(expected);
+
+    // The next-day maintenance pass also calls the scheduler for the rolled cycle.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${w.newCycleStart}T12:00:00Z`));
+    await processRenewalQueueHandler({ tenantId: tenant });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(await issuancesOf(w.lineId)).toHaveLength(expected);
+  });
+
+  it('rechecks a line ended before a blocked renewal issuance can be retried', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w, 600, shiftDays(200));
+    await db('hour_blocks').where({ tenant, block_id: blockId }).update({ status: 'pending' });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+    await db('contract_lines').where({ tenant, contract_line_id: w.lineId })
+      .update({ end_date: w.newCycleStart });
+    await db('hour_blocks').where({ tenant, block_id: blockId }).update({ status: 'active' });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${w.newCycleStart}T12:00:00Z`));
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+  });
+
   it('never extends a term that already ended: it belongs on the lapsed list, not in this pass', async () => {
     const w = await setup({ endsInDays: -1 });
     await processRenewalQueueHandler({ tenantId: tenant });
