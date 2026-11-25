@@ -821,7 +821,10 @@
           "created": "Bacheca creata con successo",
           "updated": "Bacheca aggiornata con successo",
           "deleted": "Bacheca eliminata con successo",
-          "imported": "Bacheche importate con successo"
+          "imported": "Bacheche importate con successo",
+          "deletedWithCategories": "Bacheca eliminata. Categorie eliminate: {{deletedCount}}. Categorie mantenute per i ticket su altre bacheche: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Priorità ITIL eliminate: {{count}}.",
+          "itilPrioritiesRetained": "Alcune priorità ITIL sono state mantenute perché sono ancora in uso."
         },
         "error": {
           "fetchFailed": "Impossibile caricare le bacheche",

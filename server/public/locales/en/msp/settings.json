@@ -821,7 +821,10 @@
           "created": "Board created successfully",
           "updated": "Board updated successfully",
           "deleted": "Board deleted successfully",
-          "imported": "Boards imported successfully"
+          "imported": "Boards imported successfully",
+          "deletedWithCategories": "Board deleted. Categories deleted: {{deletedCount}}. Categories kept for tickets on other boards: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "ITIL priorities deleted: {{count}}.",
+          "itilPrioritiesRetained": "Some ITIL priorities were kept because they are still in use."
         },
         "error": {
           "fetchFailed": "Failed to load boards",

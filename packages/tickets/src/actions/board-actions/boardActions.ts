@@ -360,7 +360,8 @@ export const deleteBoard = withAuth(async (
   { tenant },
   boardId: string,
   force: boolean = false,
-  cleanupItil: boolean = false
+  cleanupItil: boolean = false,
+  confirmLastItilBoard: boolean = false
 ): Promise<DeleteBoardResult> => {
   const { knex: db } = await createTenantKnex();
 
@@ -376,7 +377,7 @@ export const deleteBoard = withAuth(async (
   // Every check and every cleanup lives in `deleteBoardCore`, which the REST delete calls too, so
   // the API cannot remove a board the web refuses to remove (F112).
   return withTransaction(db, (trx: Knex.Transaction) =>
-    deleteBoardCore({ db, trx }, tenant, { userId: user.user_id }, boardId, { force, cleanupItil })
+    deleteBoardCore({ db, trx }, tenant, { userId: user.user_id }, boardId, { force, cleanupItil, confirmLastItilBoard })
   );
 });
 

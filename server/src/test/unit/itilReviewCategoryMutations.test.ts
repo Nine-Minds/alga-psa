@@ -8,7 +8,7 @@ vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn
 vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), createTenantKnex: async () => ({ knex: fixture.db }) }));
 vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn() }));
-import { updateCategory } from '@alga-psa/tickets/actions/ticketCategoryActions';
+import { getTicketCategories, updateCategory } from '@alga-psa/tickets/actions/ticketCategoryActions';
 import { findTicketFieldReferenceProblems } from '@alga-psa/tickets/lib/ticketFieldReferences';
 
 beforeEach(() => {
@@ -103,4 +103,23 @@ it('saves a modern recurring schedule and instantiates its template on the secon
   expect(await fixture.db('tickets').where({ tenant, ticket_id: created.ticketId }).first()).toMatchObject({
     category_id: categories[2].category_id, subcategory_id: categories[3].category_id,
   });
+});
+
+
+it('the authenticated category loader includes only its tenant retained filter identities', async () => {
+  await fixture.db('categories').insert([
+    { tenant, category_id: 'copy', category_name: 'Hardware', board_id: 'itil', standard_category_id: 'hardware' },
+    { tenant, category_id: 'original', category_name: 'Original', board_id: 'custom', standard_category_id: null },
+    { tenant: otherTenant, category_id: 'foreign', category_name: 'Foreign', board_id: 'foreign', standard_category_id: 'hardware' },
+  ]);
+  await fixture.db('itil_category_remap').insert([
+    { tenant, kind: 'identity', old_category_id: 'original', standard_category_id: 'hardware' },
+    { tenant: otherTenant, kind: 'identity', old_category_id: 'foreign-original', standard_category_id: 'hardware' },
+  ]);
+  const result = await getTicketCategories();
+  expect(result).toHaveLength(2);
+  expect(result).toEqual(expect.arrayContaining([
+    expect.objectContaining({ category_id: 'copy', retained_filter_ids: ['original'] }),
+    expect.objectContaining({ category_id: 'original', standard_category_id: null }),
+  ]));
 });

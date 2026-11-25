@@ -396,6 +396,24 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Retained identities in client filters (F057/F058/F142, T283).** The authenticated category
+  loader attaches tenant-scoped migration identities as filter-only metadata on live standard
+  copies. Original custom/boardless rows keep their links, flags, labels and visibility unchanged.
+  `standardCategoryFilterOptions` exposes retained selections separately from live-copy aliases.
+  Portal and project comparisons mirror SQL: selecting an original matches that id plus migrated
+  copies; selecting a live copy does not absorb tickets still holding the original custom row.
+  The migration fixture compares actual SQL results with the client matcher; the action and all
+  three rendered surfaces exercise the loaded metadata and parent/child selection.
+- **Last ITIL board deletion (F112, T284).** Confirmation is separate from `cleanupItil`.
+  REST's DELETE is confirmed and preserves tenant-wide priorities; it still runs all dependency
+  checks. The web's "Delete only" choice confirms without opting into priority cleanup. No new
+  route or query parameter is needed.
+- **Localized deletion success (F112, T285).** The lifecycle returns a message key, category
+  deletion/retention counts and optional priority cleanup metadata. BoardsSettings translates
+  the complete success toast, including cleanup, in every locale. Existing blocking errors keep
+  their prior response contract. Spanish rendering and the real lifecycle's counts are tested.
+
+
 - **SLA transport failures (F129/T280).** Stage entry and completion request strict publication
   through the real publisher. Redis stream-write failures must reject at the subscriber boundary;
   awaiting a best-effort publish is insufficient. The transport regression mocks Redis only,
@@ -441,8 +459,8 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   rollback/failure, publication order and retries. This fixes surface-dependent publication; it
   does not establish the cause of the separate browser observation of unstarted SLA clocks.
 
-- **Portal and live category filters (F057/F058).** Portal inclusion and exclusion canonicalize
-  both selections and ticket ids through the option aliases. Live category comparisons return
+- **Portal and live category filters (F057/F058).** Portal inclusion and exclusion compare
+  live-copy aliases plus retained selection identities through the shared client matcher. Live category comparisons return
   unknown locally and trigger the existing counts-only list query, which resolves standard copies
   and retained migration identities. The query response owns the indicator; raw ids never decide
   category membership. No live-change route payload or authorization boundary changes.

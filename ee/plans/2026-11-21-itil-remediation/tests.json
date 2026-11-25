@@ -2550,5 +2550,34 @@
     ],
     "implemented": true,
     "description": "Call CSV import with board-field validation refusals through the real action-error translator: Spanish row and nested priority/category messages preserve parameters, no invalid ticket is written, and every locale translates the no-fitting-priority row without unresolved placeholders."
+  },
+  {
+    "id": "T283",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057",
+      "F058",
+      "F142"
+    ],
+    "implemented": true,
+    "description": "After migration clears original links, the authenticated category loader supplies only tenant-scoped retained identities; the client matcher agrees with SQL for parent, child, original and foreign identities, including exact retained-ticket behavior. Render portal inclusion/exclusion and both project selectors with retained original parent and child selections; both ITIL boards match and unrelated custom tickets do not."
+  },
+  {
+    "id": "T284",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112"
+    ],
+    "implemented": true,
+    "description": "Call REST BoardService.delete for the last unused ITIL board: delete it and its unused categories, keep tenant-wide priorities and foreign-tenant rows, and retain default-board, ticket, inbound, template and sender-route blockers. The web delete-only choice sends separate confirmation without opting into cleanup."
+  },
+  {
+    "id": "T285",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112"
+    ],
+    "implemented": true,
+    "description": "Board deletion returns translation metadata with deleted and retained category counts and optional priority cleanup results. Render the editor in Spanish and confirm the complete success toast translates all counts and cleanup details without raw English."
   }
 ]

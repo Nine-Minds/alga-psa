@@ -1060,10 +1060,19 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   const handleDeleteBoard = async (force = false, cleanupItil = false) => {
     try {
-      const result = await deleteBoard(deleteDialog.boardId, force, cleanupItil);
+      const result = await deleteBoard(deleteDialog.boardId, force, cleanupItil, Boolean(deleteDialog.confirmCleanupItil));
 
       if (result.success) {
-        toast.success(result.message || t('ticketing.boards.messages.success.deleted'));
+        const messages = [result.messageKey
+          ? t(result.messageKey, result.messageParams)
+          : result.message || t('ticketing.boards.messages.success.deleted')];
+        if (result.itilCleanup?.prioritiesDeleted) {
+          messages.push(t('ticketing.boards.messages.success.itilPrioritiesDeleted', { count: result.itilCleanup.prioritiesDeleted }));
+        }
+        if (result.itilCleanup?.prioritiesRetained) {
+          messages.push(t('ticketing.boards.messages.success.itilPrioritiesRetained'));
+        }
+        toast.success(messages.join(' '));
         setDeleteDialog({ isOpen: false, boardId: '', boardName: '' });
         await fetchBoards();
         return;

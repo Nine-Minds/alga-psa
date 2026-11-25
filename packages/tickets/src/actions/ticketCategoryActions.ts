@@ -4,7 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { ITicketCategory, DeletionDependency, DeletionValidationResult } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import { findCategoryParentBoardProblem, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { attachRetainedCategoryFilterIds, findCategoryParentBoardProblem, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -185,7 +185,7 @@ export const getTicketCategories = withAuth(async (user, { tenant }) => {
         .orderBy('category_name');
 
       // Order them hierarchically
-      return orderCategoriesHierarchically(categories);
+      return orderCategoriesHierarchically(await attachRetainedCategoryFilterIds(trx, tenant, categories));
     } catch (error) {
       const expected = categoryActionErrorFrom(error);
       if (expected) {

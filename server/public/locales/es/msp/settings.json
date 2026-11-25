@@ -821,7 +821,10 @@
           "created": "Tablero creado correctamente",
           "updated": "Tablero actualizado correctamente",
           "deleted": "Tablero eliminado correctamente",
-          "imported": "Tableros importados correctamente"
+          "imported": "Tableros importados correctamente",
+          "deletedWithCategories": "Tablero eliminado. Categorías eliminadas: {{deletedCount}}. Categorías conservadas para tickets de otros tableros: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Prioridades ITIL eliminadas: {{count}}.",
+          "itilPrioritiesRetained": "Se conservaron algunas prioridades ITIL porque todavía están en uso."
         },
         "error": {
           "fetchFailed": "Error al cargar los tableros",

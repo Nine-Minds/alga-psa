@@ -5,10 +5,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const fixtures = vi.hoisted(() => {
   const categories = [
-    { category_id: 'h1', category_name: 'Hardware', board_id: 'b1', parent_category: null, standard_category_id: 'hardware' },
-    { category_id: 'h2', category_name: 'Hardware', board_id: 'b2', parent_category: null, standard_category_id: 'hardware' },
-    { category_id: 's1', category_name: 'Server', board_id: 'b1', parent_category: 'h1', standard_category_id: 'server' },
-    { category_id: 's2', category_name: 'Server', board_id: 'b2', parent_category: 'h2', standard_category_id: 'server' },
+    { category_id: 'h1', category_name: 'Hardware', board_id: 'b1', parent_category: null, standard_category_id: 'hardware', retained_filter_ids: ['old-hardware'] },
+    { category_id: 'h2', category_name: 'Hardware', board_id: 'b2', parent_category: null, standard_category_id: 'hardware', retained_filter_ids: ['old-hardware'] },
+    { category_id: 's1', category_name: 'Server', board_id: 'b1', parent_category: 'h1', standard_category_id: 'server', retained_filter_ids: ['old-server'] },
+    { category_id: 's2', category_name: 'Server', board_id: 'b2', parent_category: 'h2', standard_category_id: 'server', retained_filter_ids: ['old-server'] },
+    { category_id: 'old-hardware', category_name: 'Original Hardware', board_id: 'b3', parent_category: null, standard_category_id: null },
+    { category_id: 'old-server', category_name: 'Original Server', board_id: null, parent_category: null, standard_category_id: null },
     { category_id: 'own', category_name: 'Hardware custom', board_id: 'b3', parent_category: null, standard_category_id: null },
   ];
   const tickets = [
@@ -40,7 +42,7 @@ vi.mock('@alga-psa/tickets/lib', async () => ({
 }));
 vi.mock('@alga-psa/tickets/components', () => ({ CategoryPicker: ({ categories, onSelect }: any) => <div>
   <div data-testid="options">{categories.map((row: any) => row.category_id).join(',')}</div>
-  {['h1', 'h2', 's1', 's2', 'own', 'no-category'].map(id => <React.Fragment key={id}>
+  {['h1', 'h2', 's1', 's2', 'old-hardware', 'old-server', 'own', 'no-category'].map(id => <React.Fragment key={id}>
     <button onClick={() => onSelect([id], [])}>include {id}</button>
     <button onClick={() => onSelect([], [id])}>exclude {id}</button>
   </React.Fragment>)}
@@ -52,8 +54,8 @@ afterEach(cleanup);
 it('filters both boards by a standard parent or child, including exclusions and saved aliases', async () => {
   render(<TicketList />);
   await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe('custom,empty,first,second'));
-  expect(screen.getByTestId('options').textContent).toBe('h1,s1,own');
-  for (const id of ['h1', 'h2', 's1', 's2']) {
+  expect(screen.getByTestId('options').textContent).toBe('h1,s1,old-hardware,old-server,own');
+  for (const id of ['h1', 'h2', 's1', 's2', 'old-hardware', 'old-server']) {
     fireEvent.click(screen.getByText(`include ${id}`));
     await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe('first,second'));
     fireEvent.click(screen.getByText(`exclude ${id}`));

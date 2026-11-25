@@ -7,7 +7,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import { createTicketQuerySchema } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { matchingRuleTemplateIds } from '@alga-psa/shared/lib/ticketChecklists/applyTemplates';
-import { translateStandardCategoryForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { attachRetainedCategoryFilterIds, translateStandardCategoryForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { itilSqliteKnex } from '../../test-utils/itilSqliteKnex';
 
 const file = resolve(__dirname, '../20261124120000_itil_categories_per_board.cjs');
@@ -180,4 +181,25 @@ it('rewrites only action.call tickets.create inputs in drafts and published defi
   await migration.revertTenant(fixture.db, tenant);
   expect(await readDraft()).toEqual(definition);
   expect(await readVersion()).toEqual(definition);
+});
+
+
+it('loads retained filter identities within the tenant and matches client filters exactly like SQL', async () => {
+  await up();
+  const foreignOld = randomUUID();
+  await fixture.db('itil_category_remap').insert({ tenant: otherTenant, remap_id: randomUUID(), kind: 'identity', old_category_id: foreignOld, standard_category_id: standard });
+  const rows = await fixture.db('categories').where({ tenant });
+  const options = standardCategoryFilterOptions(await attachRetainedCategoryFilterIds(fixture.db, tenant, rows));
+  expect(options.categories.find(row => row.category_id === old)).toMatchObject({ board_id: customBoard, standard_category_id: null });
+  expect(options.categories.find(row => row.category_id === oldChild)).toMatchObject({ board_id: null, standard_category_id: null });
+  expect(options.retainedAliases[foreignOld]).toBeUndefined();
+  for (const category of rows) {
+    await fixture.db('tickets').insert({ tenant, ticket_id: category.category_id, category_id: category.category_id });
+  }
+  for (const selection of [old, oldChild, foreignOld, await copy(board1), await copy(board2, childStandard)]) {
+    const fragment = compilePredicateFragment(createTicketQuerySchema(), and(clause('category_id', selection)), { rootAlias: 't', tenant });
+    const serverMatches = await fixture.db('tickets as t').where('t.tenant', tenant).whereRaw(fragment.sql, fragment.bindings).pluck('category_id');
+    const clientMatches = rows.filter(row => matchesStandardCategoryFilter(row.category_id, [selection], options.aliases, options.retainedAliases)).map(row => row.category_id);
+    expect(clientMatches.sort()).toEqual(serverMatches.sort());
+  }
 });

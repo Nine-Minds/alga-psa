@@ -821,7 +821,10 @@
           "created": "Tablica została utworzona pomyślnie",
           "updated": "Tablica została zaktualizowana pomyślnie",
           "deleted": "Tablica została usunięta pomyślnie",
-          "imported": "Tablice zostały zaimportowane pomyślnie"
+          "imported": "Tablice zostały zaimportowane pomyślnie",
+          "deletedWithCategories": "Tablica usunięta. Usunięte kategorie: {{deletedCount}}. Kategorie zachowane dla zgłoszeń na innych tablicach: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Usunięte priorytety ITIL: {{count}}.",
+          "itilPrioritiesRetained": "Niektóre priorytety ITIL zostały zachowane, ponieważ są nadal używane."
         },
         "error": {
           "fetchFailed": "Nie udało się załadować tablic",

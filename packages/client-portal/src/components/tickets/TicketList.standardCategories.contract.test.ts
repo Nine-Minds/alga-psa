@@ -26,9 +26,7 @@ function read(relativePath: string): string {
 describe('client portal ticket filter categories', () => {
   it('T109: the portal filter de-duplicates standard categories through the shared helper', () => {
     const source = read('./TicketList.tsx');
-    expect(source).toContain(
-      "import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';"
-    );
+    expect(source).toMatch(/import \{[^}]*\bstandardCategoryFilterOptions\b[^}]*\} from '@alga-psa\/shared\/lib\/tickets\/standardCategoryFilterOptions'/);
     expect(source).toContain('standardCategoryFilterOptions(categories)');
     expect(source).toContain('setCategories(dedupedCategories.categories)');
     expect(source).toContain('setCategoryAliases(dedupedCategories.aliases)');

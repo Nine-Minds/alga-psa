@@ -48,40 +48,46 @@ policy to an existing board.
 
 ## Testing
 
-Latest scoped repair on mc15 (strict SLA transport, mobile option freshness and CSV localization):
+Latest scoped repair on mc15 (retained category filters, last-ITIL-board deletion and localization):
 
-- **84 focused tests passed across 12 files** (final results per file): Redis transport regression
-  (3); mobile priority hook and family suites (17); CSV row localization, import permissions and
-  dialog priorities (25); SLA subscriber (14), stage builders (5), event-bus pending/poison
-  recovery (3), SLA contract (9), and priority-picker contract including T180 (8).
-- The new transport regression uses the real stage helper, publisher and EventBus, mocking only
-  Redis and infrastructure configuration/logging. A failed XADD rejects for entered, met and
-  breached events; retry retains the payload idempotency key. Subscriber assertions now require
-  the strict option as well as post-commit ordering. Initial assertion failures caused by the
-  added argument were corrected; the final subscriber run passed all 14 tests.
-- Mobile hook renders cover moving from custom to ITIL, returning through the board cache and
-  stale success/failure/throw responses while the new request remains pending.
-- CSV action tests use the real error-localization boundary and locale resources. Spanish nested
-  priority/category errors retain names; every locale translates the no-fitting-priority row.
-- Translation validation and the full locale audit pass with no errors or warnings; glossary and
-  template-parity checks pass **38 tests**. Pseudo-locales were regenerated.
-- The board-field guard and `git diff --check` pass. `npm run build:shared` could not acquire an
-  Nx lock in the parent checkout; `cd shared && ../node_modules/.bin/tsup --silent` built the
-  shared package successfully. This is not a production-server build.
+- **92 focused tests passed across 12 files**: migration/category compatibility (6), REST board
+  deletion (8), board editor rendering (7), project selectors (14), portal filtering and structural
+  contracts (4), category action/reference regressions (4), lifecycle wiring (6), REST category
+  results/counts (11), board mutation guards (28) and co-managed board protection (4).
+- The compatibility fixture runs the migration's data phase and compares the real SQL predicate
+  with the client matcher for original, live and foreign identities. The authenticated category
+  loader excludes foreign-tenant journal entries. Portal inclusion/exclusion and both project
+  selectors render retained parent/child selections. Original custom rows are not relinked.
+- REST service tests execute the lifecycle: the last unused ITIL board can be deleted without
+  removing shared priorities, other tenants are untouched, and dependencies still block. Web
+  rendering proves "Delete only" confirms independently of cleanup. The Spanish toast renders
+  translated category retention counts and optional priority cleanup details.
+- The tickets-package test configuration could not resolve `@alga-psa/auth/localizeActionError`
+  for the mutation-guard file; rerunning that same file with the server configuration passed all
+  28 tests. No cases were skipped or removed.
+- Locale validation and audits pass; glossary/template checks pass **38 tests**. All locale packs
+  include the success strings and pseudo-locales are regenerated. The board-field guard and
+  current-worktree `git diff --check` pass. Direct shared build
+  (`cd shared && ../node_modules/.bin/tsup --silent`) succeeds; the previously denied Nx metadata
+  lock was not retried.
+- Two existing Postgres deletion assertions now check returned cleanup metadata instead of
+  English text; that database suite was not rerun. Connectionless fixtures do not establish
+  PostgreSQL/Citus behavior. No API schema or migration changed.
 
-**Not passed: main integration remains blocked.** Read-only checks show remote main unchanged at
-`2472a1b74b`, with 49 main-only commits and 70 branch-only commits. The recorded merge failure was
-`ORIG_HEAD.lock: Operation not permitted` in the parent checkout's worktree metadata. In this
-round no Git metadata write or permission change was retried, as instructed. Mission Control
-must commit these changes and merge current main while preserving both sides' work. Post-merge
-artifact regeneration, install/build/migrate/restart and affected verification remain outstanding.
+**Not passed: required main integration is outstanding.** Read-only remote verification still
+shows `2472a1b74b`, with 49 main-only commits. The recorded `ORIG_HEAD.lock: Operation not permitted`
+requires Mission Control to merge from the host, preserving both sides' work, and commit this
+repair. No Git metadata write or permission change was retried. Post-merge artifact regeneration,
+install/build/migrate/restart and verification remain outstanding. A two-dot diff check against
+unmerged main also reports whitespace in untouched `ClientDetailsSettings.tsx`; this round's
+worktree diff is clean and the reviewed email-workflow trailing blank line is removed.
 
-Code review covered transport rejection through the subscriber's recovery boundary, board-keyed
-state and request invalidation, and both levels of CSV error translation before handoff. No
-browser, live database/Redis, full suite, production build, external PR edit or push was performed.
-The prior REST filter and help-button repairs are preserved. The missing-SLA-clock observation
-remains unisolated and is not claimed fixed. Earlier build, database and browser evidence below
-is historical, not a new verification of this checkout.
+Code review checked tenant scope, directional retained-identity matching, all deletion blockers,
+and localization through the rendered toast. No browser, live infrastructure, full test suite,
+production build, external PR edit or push was performed. Prior REST filtering, strict SLA
+transport, mobile freshness, CSV localization and the help-button ID are preserved. The missing
+SLA clock observation remains unisolated and has no new product fix. Historical database, build
+and browser evidence below is reused, not claimed as fresh or as verification of merged main.
 
 Suites run in earlier accepted rounds (before this round’s newest main check):
 

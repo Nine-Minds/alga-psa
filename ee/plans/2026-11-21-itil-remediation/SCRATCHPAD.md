@@ -2444,3 +2444,101 @@ Cover transport retries, stale responses and translated row failures.
 
 The White Rabbit delivers the SLA bell to the right board. 🐇 🔔
 ```
+
+
+## Scoped review repair: retained filters and board deletion (2026-11-25)
+
+Confirmed the latest review against clean HEAD `8815c74626`. The original 16 groups and earlier
+accepted operator findings were not reopened. The three code findings were reproduced by tracing
+`standardCategoryFilterOptions`, the category option action and portal/project comparisons;
+`BoardService.delete` through `deleteBoardCore`; and the deletion success result into the editor.
+
+Changes:
+
+- `boardFieldRules.attachRetainedCategoryFilterIds` reads the migration journal within `tenant`,
+  restricted to the standard identities present in the supplied categories. The authenticated
+  `getTicketCategories` action attaches that filter-only metadata without changing category
+  identity, flags, board, label or hierarchy. No new table reader outside the shared boundary.
+- `standardCategoryFilterOptions` separates live-copy `aliases` from `retainedAliases`. The
+  shared client matcher implements the SQL predicate's direction: an old selection matches its
+  original plus live copies; a live selection does not include tickets on retained custom rows.
+  Portal inclusion/exclusion and both project selectors use it. A migration data-phase fixture
+  compares real SQL and client results for parents, children, originals and foreign identities;
+  the real option action and three rendered surfaces cover the load and comparison boundaries.
+- `deleteBoardCore` accepts `confirmLastItilBoard` independently of `cleanupItil`. REST explicitly
+  confirms without priority cleanup. The web action carries that confirmation, and the existing
+  Delete only button now submits it. Force/confirmation bypass no dependency checks. Service tests
+  cover the last-board deletion, foreign-tenant preservation and default, ticket, email, template
+  and sender-route blockers. Existing co-managed and mutation guards remain green.
+- Successful deletion returns locale keys and category counts plus optional priority cleanup
+  metadata. BoardsSettings translates the full toast, including cleanup; the Spanish render test
+  verifies actual interpolated text. Every locale has the keys; pseudo-locales are regenerated.
+  The two Postgres assertions that formerly inspected English now inspect cleanup metadata.
+- Removed the reviewed extra trailing blank line in `emailWorkflowActions.ts`; no behavior change.
+
+PRD, F057/F058/F112/F142 and new T283–T285 describe these repairs, retaining original commitGroup
+values. All 146 features and 285 tests remain marked implemented; this is implementation
+accounting, not a pass of the main-integration or runtime gates. PR_BODY Testing now reports this
+round separately from earlier accepted evidence.
+
+Focused verification, final unique results (**12 files, 92 tests passed**):
+
+- From `server`, `../node_modules/.bin/vitest run
+  src/test/unit/api/boardService.itilDelete.test.ts
+  migrations/__tests__/itilCategoryCompatibility.test.ts --maxWorkers=1 --coverage.enabled=false`:
+  8 + 6 passed.
+- From `packages/tickets`, `../../node_modules/.bin/vitest run
+  src/components/settings/BoardsSettings.boardTypeSwitch.test.tsx --maxWorkers=1`: 7 passed.
+- From `packages/projects`, the same relative Vitest command for
+  `src/components/__tests__/PrefillFromTicketDialog.test.tsx` and
+  `src/components/__tests__/TaskTicketLinksPrefill.test.tsx`: 14 passed.
+- From `packages/client-portal`, the same command for
+  `src/components/tickets/TicketList.categoryFiltering.test.tsx` and
+  `src/components/tickets/TicketList.standardCategories.contract.test.ts`: 1 + 3 passed.
+- From `server`, the command above for `src/test/unit/itilReviewCategoryMutations.test.ts`,
+  `src/test/unit/itilBoardLifecycleContract.test.ts`, and
+  `src/test/unit/api/ticketService.standardCategories.test.ts`: 4 + 6 + 11 passed.
+- From `packages/tickets`, `boardActions.coManagedDeactivation.test.ts`: 4 passed. The adjacent
+  `boardActions.mutationGuard.test.ts` failed collection because that package's config cannot
+  resolve `@alga-psa/auth/localizeActionError`. From `server`, the server Vitest command for
+  `../packages/tickets/src/actions/board-actions/boardActions.mutationGuard.test.ts`: 28 passed.
+  No source/test change was needed for this config difference, and no case was skipped.
+- `node scripts/generate-pseudo-locales.cjs`, `node scripts/validate-translations.cjs`,
+  `node tools/i18n/audit-all.cjs`: passed. `node --test tools/i18n/tests/glossary.test.mjs
+  tools/i18n/tests/template-parity.test.mjs`: 38 passed.
+- `node scripts/guard-ticket-board-field-rules.mjs`: passed.
+- `cd shared && ../node_modules/.bin/tsup --silent`: exit 0. Used the direct build after the
+  previous round's Nx lock denial; did not retry parent metadata or change permissions.
+- Current-worktree `git diff --check`: passed. `git diff --check origin/main` (two-dot comparison
+  to unmerged main) also sees whitespace on lines 92–95 of untouched
+  `packages/client-portal/src/components/settings/ClientDetailsSettings.tsx`; no unrelated edit
+  was made there. The reviewed email-workflow trailing blank is removed.
+
+Review and host gate:
+
+Read-only `git ls-remote origin refs/heads/main` still returns `2472a1b74b`; the local remote ref
+agrees, with 49 main-only and 71 branch-only commits. The prior `ORIG_HEAD.lock: Operation not
+permitted` remains a host-owned integration gate, not a product defect or an acceptance waiver.
+Per the operator's explicit instruction, no merge/commit metadata writes were retried and no
+permission settings were changed. Mission Control must commit this repair and complete the
+merge, preserving existing work, then regenerate artifacts and synchronize/verify the slot.
+No current merged-main install, migration, restart or artifact verification can be claimed.
+
+No API schema or migration changed; no new OpenAPI/MCP/chat output is needed for these code
+repairs alone. No live database/Citus suite, full suite, production build or browser was run.
+The database deletion suite's two metadata assertions were updated but not executed here; the
+new connectionless service test drives the same lifecycle. Prior production/theme/switch evidence
+is historical. The missing-clock observation remains unisolated; no new SLA change was made.
+No external resources, agents, scheduled work, stashes, external PR mutation or push were created.
+
+Suggested host commit:
+
+```
+Fix retained filters and ITIL board deletion
+
+Match retained category identities in portal and project filters.
+Separate last-board confirmation from optional priority cleanup and
+localize deletion summaries. Add focused behavioral regressions.
+
+The Cheshire Cat keeps old category paths visible. 🐈 🗂️
+```

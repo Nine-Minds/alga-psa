@@ -821,7 +821,10 @@
           "created": "Bord succesvol aangemaakt",
           "updated": "Bord succesvol bijgewerkt",
           "deleted": "Bord succesvol verwijderd",
-          "imported": "Borden succesvol geïmporteerd"
+          "imported": "Borden succesvol geïmporteerd",
+          "deletedWithCategories": "Bord verwijderd. Verwijderde categorieën: {{deletedCount}}. Behouden categorieën voor tickets op andere borden: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Verwijderde ITIL-prioriteiten: {{count}}.",
+          "itilPrioritiesRetained": "Sommige ITIL-prioriteiten zijn behouden omdat ze nog in gebruik zijn."
         },
         "error": {
           "fetchFailed": "Kan borden niet laden",

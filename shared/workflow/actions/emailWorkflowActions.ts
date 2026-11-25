@@ -2021,4 +2021,3 @@ export async function getClientByIdForEmail(
       return client || null;
     });
 }
-

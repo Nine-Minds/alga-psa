@@ -15,9 +15,13 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import BoardsSettings from './BoardsSettings';
 import { toast } from 'react-hot-toast';
+import i18next from 'i18next';
+import spanishSettings from '../../../../../server/public/locales/es/msp/settings.json';
 
 const getAllBoardsMock = vi.fn();
 const createBoardMock = vi.fn();
+const deleteBoardMock = vi.fn();
+let translate = (key: string, _options?: any): string => key;
 const updateBoardMock = vi.fn();
 const getBoardTicketStatusesMock = vi.fn();
 const getAllPrioritiesMock = vi.fn();
@@ -37,7 +41,7 @@ vi.mock('@alga-psa/tickets/actions', () => ({
   createBoard: (...args: unknown[]) => createBoardMock(...args),
   getBoardTicketStatuses: (...args: unknown[]) => getBoardTicketStatusesMock(...args),
   updateBoard: (...args: unknown[]) => updateBoardMock(...args),
-  deleteBoard: vi.fn(),
+  deleteBoard: (...args: unknown[]) => deleteBoardMock(...args),
   getBoardCloseRules: () =>
     Promise.resolve({
       require_resolution_comment: false,
@@ -65,7 +69,7 @@ vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
   getBoardListStats: () => Promise.resolve({}),
   createBoard: (...args: unknown[]) => createBoardMock(...args),
   updateBoard: (...args: unknown[]) => updateBoardMock(...args),
-  deleteBoard: vi.fn(),
+  deleteBoard: (...args: unknown[]) => deleteBoardMock(...args),
   clearBoardDefaultView: vi.fn(),
   getBoardTypeSwitchSummary: (...args: unknown[]) => getBoardTypeSwitchSummaryMock(...args),
   switchBoardType: (...args: unknown[]) => switchBoardTypeMock(...args),
@@ -177,7 +181,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: any) => translate(key, options),
   }),
 }));
 
@@ -209,19 +213,21 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
 
 // The dialog is what this file is about, so it renders instead of being stubbed away.
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: ({ isOpen, title, message, confirmLabel, onConfirm, onClose, id }: any) =>
+  ConfirmationDialog: ({ isOpen, title, message, confirmLabel, onConfirm, onClose, id, thirdButtonLabel, onCancel }: any) =>
     isOpen ? (
       <div data-testid={id}>
         <h2>{title}</h2>
         <div>{message}</div>
         <button type="button" onClick={() => onConfirm()}>{confirmLabel ?? 'confirm'}</button>
         <button type="button" onClick={() => onClose()}>common.cancel</button>
+        {thirdButtonLabel && <button onClick={onCancel}>{thirdButtonLabel}</button>}
       </div>
     ) : null,
 }));
 
 vi.mock('@alga-psa/ui', () => ({
-  DeleteEntityDialog: () => null,
+  DeleteEntityDialog: ({ isOpen, onConfirmDelete }: any) => isOpen
+    ? <button onClick={onConfirmDelete}>confirm delete</button> : null,
 }));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
@@ -333,6 +339,7 @@ describe('BoardsSettings board type switch', () => {
       value: { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() },
     });
     vi.clearAllMocks();
+    translate = (key: string) => key;
     checkCurrentUserPermissionsMock.mockImplementation(async (checks) =>
       checks.map((check) => ({ ...check, granted: true }))
     );
@@ -397,6 +404,35 @@ describe('BoardsSettings board type switch', () => {
     expandSection('display');
     await waitFor(() => expect(document.getElementById('board-type-current')).toBeTruthy());
   };
+
+  it('confirms delete-only separately from shared ITIL cleanup', async () => {
+    deleteBoardMock.mockResolvedValueOnce({ success: false, code: 'LAST_ITIL_BOARD' })
+      .mockResolvedValueOnce({ success: true, messageKey: 'ticketing.boards.messages.success.deleted' });
+    renderBoardsSettings();
+    fireEvent.click((await screen.findAllByText('ticketing.boards.actions.delete'))[0]);
+    fireEvent.click(screen.getByText('confirm delete'));
+    fireEvent.click(await screen.findByText('ticketing.boards.dialog.deleteOnly'));
+    await waitFor(() => expect(deleteBoardMock).toHaveBeenLastCalledWith('board-own', false, false, true));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('ticketing.boards.messages.success.deleted'));
+  });
+
+  it('localizes the complete retention and cleanup success message in Spanish', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'es', resources: { es: { translation: spanishSettings } }, interpolation: { escapeValue: false } });
+    translate = (key, options) => i18n.t(key, options) as string;
+    deleteBoardMock.mockResolvedValue({ success: true,
+      messageKey: 'ticketing.boards.messages.success.deletedWithCategories',
+      messageParams: { deletedCount: 2, retainedCount: 1 },
+      itilCleanup: { prioritiesDeleted: 3, prioritiesRetained: true },
+    });
+    renderBoardsSettings();
+    fireEvent.click((await screen.findAllByText(i18n.t('ticketing.boards.actions.delete')))[0]);
+    fireEvent.click(screen.getByText('confirm delete'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(
+      'Tablero eliminado. Categorías eliminadas: 2. Categorías conservadas para tickets de otros tableros: 1. ' +
+      'Prioridades ITIL eliminadas: 3. Se conservaron algunas prioridades ITIL porque todavía están en uso.'
+    ));
+  });
 
   it('shows the localized action refusal without changing the board', async () => {
     const { default: pack } = await import('../../../../../server/public/locales/es/msp/settings.json');

@@ -821,7 +821,10 @@
           "created": "Tavlan har skapats",
           "updated": "Tavlan har uppdaterats",
           "deleted": "Tavlan har raderats",
-          "imported": "Tavlorna har importerats"
+          "imported": "Tavlorna har importerats",
+          "deletedWithCategories": "Tavlan har tagits bort. Borttagna kategorier: {{deletedCount}}. Kategorier som behålls för ärenden på andra tavlor: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Borttagna ITIL-prioriteter: {{count}}.",
+          "itilPrioritiesRetained": "Vissa ITIL-prioriteter behölls eftersom de fortfarande används."
         },
         "error": {
           "fetchFailed": "Det gick inte att läsa in tavlor",

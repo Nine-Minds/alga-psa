@@ -57,6 +57,29 @@ export interface BoardFieldCategory {
   standard_category_id?: string | null;
 }
 
+/** Filter-only identities: never turn a retained custom row back into a standard row. */
+export async function attachRetainedCategoryFilterIds<T extends BoardFieldCategory>(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  categories: readonly T[]
+): Promise<Array<T & { retained_filter_ids?: string[] }>> {
+  const standardIds = [...new Set(categories.flatMap(row => row.standard_category_id ? [row.standard_category_id] : []))];
+  if (!standardIds.length) return [...categories];
+  const identities = await tenantDb(conn, tenant).table('itil_category_remap')
+    .whereIn('standard_category_id', standardIds)
+    .whereNotNull('old_category_id')
+    .distinct('standard_category_id', 'old_category_id');
+  const retainedByStandard = new Map<string, string[]>();
+  for (const identity of identities) {
+    const ids = retainedByStandard.get(identity.standard_category_id) ?? [];
+    ids.push(identity.old_category_id);
+    retainedByStandard.set(identity.standard_category_id, ids);
+  }
+  return categories.map(row => row.standard_category_id
+    ? { ...row, retained_filter_ids: retainedByStandard.get(row.standard_category_id) ?? [] }
+    : row);
+}
+
 export type BoardFieldName = 'board_id' | 'priority_id' | 'category_id' | 'subcategory_id' | 'itil_impact' | 'itil_urgency';
 
 export interface BoardFieldProblem {

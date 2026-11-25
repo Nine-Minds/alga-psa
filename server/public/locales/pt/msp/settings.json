@@ -821,7 +821,10 @@
           "created": "Quadro criado com sucesso",
           "updated": "Quadro atualizado com sucesso",
           "deleted": "Quadro excluído com sucesso",
-          "imported": "Quadros importados com sucesso"
+          "imported": "Quadros importados com sucesso",
+          "deletedWithCategories": "Quadro excluído. Categorias excluídas: {{deletedCount}}. Categorias mantidas para tickets em outros quadros: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Prioridades ITIL excluídas: {{count}}.",
+          "itilPrioritiesRetained": "Algumas prioridades ITIL foram mantidas porque ainda estão em uso."
         },
         "error": {
           "fetchFailed": "Falha ao carregar quadros",

@@ -69,11 +69,13 @@ describe('TaskTicketLinks prefill', () => {
   it('offers one standard category and matches tickets from both ITIL boards', async () => {
     mockCtx = createMockTicketIntegration({
       getTicketCategories: vi.fn().mockResolvedValue([
-        { category_id: 'hardware-a', category_name: 'Hardware', board_id: 'a', standard_category_id: 'standard-hardware' },
-        { category_id: 'hardware-b', category_name: 'Hardware', board_id: 'b', standard_category_id: 'standard-hardware' },
-        { category_id: 'printer-a', category_name: 'Printer', board_id: 'a', parent_category: 'hardware-a', standard_category_id: 'standard-printer' },
-        { category_id: 'printer-b', category_name: 'Printer', board_id: 'b', parent_category: 'hardware-b', standard_category_id: 'standard-printer' },
+        { category_id: 'hardware-a', category_name: 'Hardware', board_id: 'a', standard_category_id: 'standard-hardware', retained_filter_ids: ['old-hardware'] },
+        { category_id: 'hardware-b', category_name: 'Hardware', board_id: 'b', standard_category_id: 'standard-hardware', retained_filter_ids: ['old-hardware'] },
+        { category_id: 'printer-a', category_name: 'Printer', board_id: 'a', parent_category: 'hardware-a', standard_category_id: 'standard-printer', retained_filter_ids: ['old-printer'] },
+        { category_id: 'printer-b', category_name: 'Printer', board_id: 'b', parent_category: 'hardware-b', standard_category_id: 'standard-printer', retained_filter_ids: ['old-printer'] },
         { category_id: 'own', category_name: 'Custom', board_id: 'c' },
+        { category_id: 'old-hardware', category_name: 'Original Hardware', board_id: 'c', standard_category_id: null },
+        { category_id: 'old-printer', category_name: 'Original Printer', board_id: null, standard_category_id: null },
       ]),
       getTicketsForList: vi.fn().mockResolvedValue([
         { ticket_id: 'a', title: 'First board ticket', ticket_number: '1', category_id: 'hardware-a', subcategory_id: 'printer-a', status_name: 'New' },
@@ -103,6 +105,12 @@ describe('TaskTicketLinks prefill', () => {
     expect(screen.getByLabelText('ticket-select').textContent).toContain('First board ticket');
     expect(screen.getByLabelText('ticket-select').textContent).toContain('Second board ticket');
     expect(screen.getByLabelText('ticket-select').textContent).not.toContain('Custom ticket');
+    for (const id of ['old-hardware', 'old-printer']) {
+      fireEvent.change(screen.getByLabelText('category-filter'), { target: { value: id } });
+      expect(screen.getByLabelText('ticket-select').textContent).toContain('First board ticket');
+      expect(screen.getByLabelText('ticket-select').textContent).toContain('Second board ticket');
+      expect(screen.getByLabelText('ticket-select').textContent).not.toContain('Custom ticket');
+    }
   });
   it('accepts taskData prop without error', () => {
     render(

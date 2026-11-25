@@ -19,7 +19,7 @@ import { getClientTickets, updateTicketStatus, getClientPortalTicketStatuses } f
 import { getTicketStatuses } from '@alga-psa/reference-data/actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { getTicketCategories } from '@alga-psa/tickets/actions/ticketCategoryActions';
-import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
+import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { ColumnDefinition } from '@alga-psa/types';
 import { ITicketCategory, TicketResponseState } from '@alga-psa/types';
 import type { ClientTicketListResponse } from '../../actions/client-portal-actions/clientTicketProjection';
@@ -84,6 +84,7 @@ export function TicketList() {
   // R9 alias map alongside `categories` (another board's copy of a standard category → the kept
   // representative), so a ticket's own board-specific category id still resolves to a label.
   const [categoryAliases, setCategoryAliases] = useState<Record<string, string>>({});
+  const [retainedCategoryAliases, setRetainedCategoryAliases] = useState<Record<string, string>>({});
   const [selectedStatus, setSelectedStatus] = useState<string>(TICKET_STATUS_FILTER_ALL);
   const [selectedResponseStatus, setSelectedResponseStatus] = useState<'all' | 'awaiting_client' | 'awaiting_internal' | 'none'>('all');
   const [selectedPriority, setSelectedPriority] = useState('all');
@@ -178,6 +179,7 @@ export function TicketList() {
         const dedupedCategories = standardCategoryFilterOptions(categories);
         setCategories(dedupedCategories.categories);
         setCategoryAliases(dedupedCategories.aliases);
+        setRetainedCategoryAliases(dedupedCategories.retainedAliases);
       } catch (error) {
         console.error('Failed to load options:', error);
         setError(t('messages.filtersError', 'Failed to load filter options.'));
@@ -294,10 +296,9 @@ export function TicketList() {
       // R9: both a saved selection and a ticket may hold another board's copy.
       const categoryMatches = (ticket: ClientTicketListResponse, selected: string[]) => {
         const ids = [ticket.category_id, ticket.subcategory_id].filter(Boolean) as string[];
-        const canonical = (id: string) => categoryAliases[id] ?? id;
         return selected.some(id => id === 'no-category'
           ? ids.length === 0
-          : ids.some(ticketId => canonical(ticketId) === canonical(id)));
+          : ids.some(ticketId => matchesStandardCategoryFilter(ticketId, [id], categoryAliases, retainedCategoryAliases)));
       };
       if (selectedCategories.length > 0) {
         filteredTickets = filteredTickets.filter(ticket => categoryMatches(ticket, selectedCategories));
@@ -354,7 +355,7 @@ export function TicketList() {
       setError(t('messages.loadingError', 'Failed to load tickets. Please try again.'));
     }
     setLoading(false);
-  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, debouncedSearchQuery, sortField, sortDirection, t]);
+  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, retainedCategoryAliases, debouncedSearchQuery, sortField, sortDirection, t]);
 
   // Load tickets on initial mount and when filters/sorting change
   useEffect(() => {

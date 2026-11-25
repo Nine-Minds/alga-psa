@@ -510,7 +510,7 @@
       "R9"
     ],
     "implemented": true,
-    "description": "The ticket list category filter, on the all-boards tab and on a board's tab, and the client portal ticket filter list a standard category once; non-standard categories are listed as today"
+    "description": "The ticket list category filter, on the all-boards tab and on a board's tab, and the client portal ticket filter list a standard category once; non-standard categories are listed as today; portal options also carry tenant-scoped retained migration identities without relinking or hiding original custom categories"
   },
   {
     "id": "F058",
@@ -519,7 +519,7 @@
       "R9"
     ],
     "implemented": true,
-    "description": "The predicate engine's category match treats a standard category as that standard category on every board in scope, whichever board's copy the value holds; this covers ticket list filters, saved view filters and checklist apply rules; REST TicketService category/subcategory filters use the same tenant-scoped standard identity match for both results and totals"
+    "description": "The predicate engine's category match treats a standard category as that standard category on every board in scope, whichever board's copy the value holds; this covers ticket list filters, saved view filters and checklist apply rules; REST TicketService category/subcategory filters use the same tenant-scoped standard identity match for both results and totals; client filtering matches retained original selections to their live standard copies with the same exact-or-standard semantics as SQL"
   },
   {
     "id": "F059",
@@ -1005,7 +1005,7 @@
       "Problem 4"
     ],
     "implemented": true,
-    "description": "REST board delete refuses with the same reasons as the web delete"
+    "description": "REST board delete refuses with the same reasons as the web delete; an explicit last-ITIL-board confirmation is independent of optional priority cleanup, REST confirms deletion without cleanup, and web deletion success localizes category retention counts"
   },
   {
     "id": "F113",
@@ -1269,7 +1269,7 @@
     "id": "F142",
     "commitGroup": "category-filters",
     "implemented": true,
-    "description": "Project ticket selectors, checklist rule options, global search and the onboarding Current Categories table show each standard category once; project filtering and stored checklist predicates resolve other boards copies; search reconciles old index keys and representative deletion; onboarding preserves custom rows and board-owned source data"
+    "description": "Project ticket selectors, checklist rule options, global search and the onboarding Current Categories table show each standard category once; project filtering and stored checklist predicates resolve other boards copies; search reconciles old index keys and representative deletion; onboarding preserves custom rows and board-owned source data; project selectors also match retained original parent and child selections after the migration clears their standard links"
   },
   {
     "id": "F143",

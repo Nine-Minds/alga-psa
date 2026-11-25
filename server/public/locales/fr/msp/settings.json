@@ -821,7 +821,10 @@
           "created": "Tableau créé avec succès",
           "updated": "Tableau mis à jour avec succès",
           "deleted": "Tableau supprimé avec succès",
-          "imported": "Tableaux importés avec succès"
+          "imported": "Tableaux importés avec succès",
+          "deletedWithCategories": "Tableau supprimé. Catégories supprimées : {{deletedCount}}. Catégories conservées pour les tickets sur d’autres tableaux : {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Priorités ITIL supprimées : {{count}}.",
+          "itilPrioritiesRetained": "Certaines priorités ITIL ont été conservées car elles sont encore utilisées."
         },
         "error": {
           "fetchFailed": "Échec du chargement des tableaux",

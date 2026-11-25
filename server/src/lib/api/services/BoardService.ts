@@ -82,6 +82,7 @@ export class BoardService extends BaseService<IBoard> {
       deleteBoardCore({ db: knex, trx }, tenant, { userId: context.userId }, id, {
         force: true,
         cleanupItil: false,
+        confirmLastItilBoard: true,
       })
     );
 

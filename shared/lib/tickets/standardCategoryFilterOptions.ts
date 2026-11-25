@@ -19,6 +19,8 @@ export interface StandardCategoryFilterRow {
   board_id?: string | null;
   parent_category?: string | null;
   standard_category_id?: string | null;
+  /** Tenant-scoped migration identities supplied by the option loader. */
+  retained_filter_ids?: string[];
 }
 
 export function dedupeStandardCategoriesForFilter<T extends StandardCategoryFilterRow>(
@@ -35,14 +37,14 @@ export function dedupeStandardCategoriesForFilter<T extends StandardCategoryFilt
  */
 export function standardCategoryFilterOptions<T extends StandardCategoryFilterRow>(
   categories: readonly T[]
-): { categories: T[]; aliases: Record<string, string> } {
+): { categories: T[]; aliases: Record<string, string>; retainedAliases: Record<string, string> } {
   const standardIdByCategoryId = new Map<string, string>();
   for (const category of categories) {
     if (category.standard_category_id) {
       standardIdByCategoryId.set(category.category_id, category.standard_category_id);
     }
   }
-  if (standardIdByCategoryId.size === 0) return { categories: [...categories], aliases: {} };
+  if (standardIdByCategoryId.size === 0) return { categories: [...categories], aliases: {}, retainedAliases: {} };
 
   const representativeByStandardId = new Map<string, T>();
   for (const category of categories) {
@@ -56,8 +58,16 @@ export function standardCategoryFilterOptions<T extends StandardCategoryFilterRo
 
   const kept: T[] = [];
   const aliases: Record<string, string> = {};
+  const retainedAliases: Record<string, string> = {};
   for (const category of categories) {
     const standardId = category.standard_category_id;
+    if (standardId) {
+      for (const id of category.retained_filter_ids ?? []) {
+        if (!standardIdByCategoryId.has(id)) {
+          retainedAliases[id] = representativeByStandardId.get(standardId)!.category_id;
+        }
+      }
+    }
     if (standardId && representativeByStandardId.get(standardId)?.category_id !== category.category_id) {
       aliases[category.category_id] = representativeByStandardId.get(standardId)!.category_id;
       continue;
@@ -74,7 +84,20 @@ export function standardCategoryFilterOptions<T extends StandardCategoryFilterRo
         : category
     );
   }
-  return { categories: kept, aliases };
+  return { categories: kept, aliases, retainedAliases };
+}
+
+/** Mirror the SQL predicate: a retained selection expands, a retained ticket stays exact. */
+export function matchesStandardCategoryFilter(
+  categoryId: string | null | undefined,
+  selectedIds: readonly string[],
+  aliases: Record<string, string>,
+  retainedAliases: Record<string, string>
+): boolean {
+  if (!categoryId) return false;
+  const canonicalId = aliases[categoryId] ?? categoryId;
+  return selectedIds.some(id => id === categoryId ||
+    canonicalId === (aliases[id] ?? retainedAliases[id] ?? id));
 }
 
 function rank(category: StandardCategoryFilterRow): string {

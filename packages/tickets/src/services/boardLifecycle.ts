@@ -474,6 +474,9 @@ export async function updateBoardCore(
 
 export interface DeleteBoardResult {
   success: boolean;
+  messageKey?: string;
+  messageParams?: Record<string, number>;
+  itilCleanup?: { prioritiesDeleted: number; prioritiesRetained: boolean };
   code?: string;
   message?: string;
   dependencies?: string[];
@@ -497,7 +500,7 @@ export async function deleteBoardCore(
   tenant: string,
   actor: BoardLifecycleActor,
   boardId: string,
-  options: { force?: boolean; cleanupItil?: boolean } = {}
+  options: { force?: boolean; cleanupItil?: boolean; confirmLastItilBoard?: boolean } = {}
 ): Promise<DeleteBoardResult> {
   const { db, trx } = connections;
   const force = options.force ?? false;
@@ -749,8 +752,9 @@ export async function deleteBoardCore(
 
     isLastItilBoard = Number(otherItilBoardsResult?.count || 0) === 0;
 
-    // If last ITIL board and cleanupItil not confirmed, prompt for confirmation
-    if (isLastItilBoard && !cleanupItil) {
+    // Confirmation is independent of optional tenant-wide priority cleanup. REST confirms
+    // deletion explicitly while preserving the shared priorities. Web cleanup also confirms.
+    if (isLastItilBoard && !cleanupItil && !options.confirmLastItilBoard) {
       return {
         success: false,
         code: 'LAST_ITIL_BOARD',
@@ -764,27 +768,13 @@ export async function deleteBoardCore(
   // cleanup counts ITIL boards, so the one being deleted is excluded). Doing
   // this before the DELETE keeps the FK teardown and the delete in one order
   // that both CE and prod accept.
-  let itilCleanupMessage = '';
+  let itilCleanup: DeleteBoardResult['itilCleanup'];
   if (isLastItilBoard && cleanupItil) {
     const cleanupResult = await ItilStandardsService.cleanupUnusedItilStandards(trx, tenant, [boardId]);
-
-    // Build informative message about what was cleaned up
-    const cleanedParts: string[] = [];
-    const skippedParts: string[] = [];
-
-    if (cleanupResult.prioritiesDeleted > 0) {
-      cleanedParts.push(`${cleanupResult.prioritiesDeleted} ITIL priorit${cleanupResult.prioritiesDeleted === 1 ? 'y' : 'ies'}`);
-    }
-    if (cleanupResult.prioritiesSkippedReason) {
-      skippedParts.push(`priorities (${cleanupResult.prioritiesSkippedReason})`);
-    }
-
-    if (cleanedParts.length > 0) {
-      itilCleanupMessage = ` Cleaned up: ${cleanedParts.join(', ')}.`;
-    }
-    if (skippedParts.length > 0) {
-      itilCleanupMessage += ` Could not clean up: ${skippedParts.join(', ')}.`;
-    }
+    itilCleanup = {
+      prioritiesDeleted: cleanupResult.prioritiesDeleted,
+      prioritiesRetained: Boolean(cleanupResult.prioritiesSkippedReason),
+    };
   }
 
   // The board's categories go with it (step 9); nothing is re-pointed to another board, because
@@ -832,7 +822,7 @@ export async function deleteBoardCore(
 
     return {
       success: true,
-      message: 'Board deleted.'
+      messageKey: 'ticketing.boards.messages.success.deleted'
     };
   }
 
@@ -908,13 +898,14 @@ export async function deleteBoardCore(
 
   return {
     success: true,
-    message: allCategoryIds.length > 0
-      ? `Board and ${allCategoryIds.length - keptBoardlessCategories} categor${allCategoryIds.length - keptBoardlessCategories === 1 ? 'y' : 'ies'} deleted.${
-          keptBoardlessCategories > 0
-            ? ` Kept ${keptBoardlessCategories} categor${keptBoardlessCategories === 1 ? 'y' : 'ies'} still used by tickets on other boards.`
-            : ''
-        }${itilCleanupMessage}`
-      : `Board deleted.${itilCleanupMessage}`
+    messageKey: allCategoryIds.length > 0
+      ? 'ticketing.boards.messages.success.deletedWithCategories'
+      : 'ticketing.boards.messages.success.deleted',
+    messageParams: {
+      deletedCount: allCategoryIds.length - keptBoardlessCategories,
+      retainedCount: keptBoardlessCategories,
+    },
+    itilCleanup,
   };
 }
 

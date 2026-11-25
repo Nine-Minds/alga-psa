@@ -261,7 +261,7 @@ describe('ITIL board deletion cleanup', () => {
     const result = await deleteBoard(itilBoardId, true, true);
 
     expect(result.success).toBe(true);
-    expect(result.message).toContain('Cleaned up');
+    expect(result.itilCleanup?.prioritiesDeleted).toBeGreaterThan(0);
 
     const remainingBoards = await tenantTable(tenantId, 'boards').pluck('board_id');
     expect(remainingBoards).toEqual([defaultBoardId]);
@@ -409,7 +409,7 @@ describe('ITIL board deletion cleanup', () => {
     const result = await deleteBoard(itilBoardId, true, true);
 
     expect(result.success).toBe(true);
-    expect(result.message).toContain('still in use');
+    expect(result.itilCleanup?.prioritiesRetained).toBe(true);
 
     const remainingPriorities = await tenantTable(tenantId, 'priorities').pluck('priority_id');
     expect(remainingPriorities).toEqual([usedPriorityId]);
