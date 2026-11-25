@@ -2,14 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TicketModel } from '../ticketModel';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
-import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { handCoManagedSeatTicketToClientIt, handCoManagedSeatTicketToMsp } from '../../../packages/co-managed/src/seatTicketHandoff';
+import { endCoManagedSeatArrangement } from '../../../packages/co-managed/src/seatArrangementEnd';
+import { releaseCoManagedSeatAllocation } from '@alga-psa/licensing';
+import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore, recordTicketAssigneeChange as recordTicketAssigneeChangeCore } from '../../../packages/db/src/lib/seatTicketWork';
 import { announceCoManagedSeatHandoff } from '../../../packages/co-managed/src/seatNotifications';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 
+vi.mock('@alga-psa/licensing', () => ({ lockCoManagedSponsorPool: vi.fn(), releaseCoManagedSeatAllocation: vi.fn(async () => ({ seats: 2 })) }));
+vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
 vi.mock('../../../packages/co-managed/src/seatNotifications', () => ({ announceCoManagedSeatHandoff: vi.fn() }));
 vi.mock('@alga-psa/tickets/lib/ticketLifecycleHooks', () => ({ dispatchTicketLifecycle: vi.fn() }));
 vi.mock('../../../packages/co-managed/src/seatArrangement', () => ({
+  CoManagedSeatArrangementError: class extends Error {},
   readCoManagedSeatBoardScope: async () => ({}), coManagedSeatBoardAccess: () => 'create',
 }));
 
@@ -19,7 +25,7 @@ vi.mock('@alga-psa/db', async () => ({
   tenantDb: (conn: any) => ({ table: conn, tenantJoin: (query: any) => query }),
   recordTicketAssigneeChange: vi.fn(),
   recordSeatTicketCreated: vi.fn(),
-  releaseSeatTicketOnMove: async () => ({ assigneeCleared: false }),
+  releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
 }));
 vi.mock('../../../packages/db/src/lib/tenantDb', () => ({
   tenantDb: (conn: any) => ({ table: conn }),
@@ -59,6 +65,8 @@ function fixture() {
       whereIn(key: string, values: any[]) { selected = selected.filter(row => values.includes(row[key])); return builder; },
       forUpdate: () => builder,
       forShare: () => builder,
+      orderBy: () => builder,
+      whereNull: (key: string) => builder.where(key, null),
       whereNot(key: string, value: any) { selected = selected.filter(row => row[key] !== value); return builder; },
       first: async () => selected[0] ? { ...selected[0] } : undefined,
       select: async () => selected.map(row => ({ ...row })),
@@ -77,6 +85,7 @@ function fixture() {
         (rows[table] ??= []).push(...incoming);
         return Object.assign(Promise.resolve(), { returning: async () => incoming.map(row => ({ ...row })) });
       },
+      del: () => builder.delete(),
       delete() { rows[table] = rows[table].filter(row => !selected.includes(row)); return Promise.resolve(); },
       update(data: any) {
         if (table === 'tickets' && 'assigned_to' in data) {
@@ -89,11 +98,12 @@ function fixture() {
         }
         writes.push({ table, data });
         selected.forEach(row => Object.assign(row, data));
-        return { returning: async () => selected.map(row => ({ ...row })) };
+        return { then: (resolve: any) => Promise.resolve(selected.length).then(resolve), returning: async () => selected.map(row => ({ ...row })) };
       },
     };
     return builder;
   };
+  trx.raw = () => 1;
   trx.fn = { now: () => new Date() };
   trx.transaction = async (work: any) => {
     const before = structuredClone(rows);
@@ -107,7 +117,9 @@ function fixture() {
 }
 
 beforeEach(() => {
+  vi.mocked(recordTicketAssigneeChange).mockReset();
   vi.clearAllMocks();
+  vi.mocked(releaseSeatTicketOnMove).mockImplementation(async () => ({ assigneeCleared: false }));
   vi.mocked(assertHumanWorkAssignee).mockResolvedValue(undefined);
   vi.mocked(assertActorMayAssign).mockResolvedValue(undefined);
 });
@@ -257,19 +269,19 @@ describe('model team column enforcement', () => {
 });
 
 describe('team creation followed by co-managed seat handoff', () => {
-  async function createTeamTicket() {
+  async function createTeamTicket(assignedTo?: string) {
     const { trx, rows } = fixture();
     const business = vi.spyOn(TicketModel, 'validateBusinessRules').mockResolvedValue({ valid: true });
     const billing = vi.spyOn(TicketModel, 'resolveTicketBillingProfileId').mockResolvedValue(null);
     try {
       const created = await TicketModel.createTicket({ title: 'Team handoff', client_id: id(11), board_id: id(12),
-        status_id: id(13), priority_id: id(14), assigned_team_id: teamId }, id(20), trx, {}, { publishTicketCreated: vi.fn() } as any);
+        status_id: id(13), priority_id: id(14), assigned_team_id: teamId, assigned_to: assignedTo }, id(20), trx, {}, { publishTicketCreated: vi.fn() } as any);
       rows.users = [lead, member, explicit].map(user_id => ({ user_id, user_type: 'internal', is_inactive: false }));
       rows.co_managed_seat_arrangements = [{ arrangement_id: id(30), client_id: id(11), state: 'active', handoff_defaults: {} }];
       rows.co_managed_seat_assignments = [member, explicit].map(user_id => ({ user_id, arrangement_id: id(30), state: 'active' }));
       rows.co_managed_seat_ticket_work = [];
       rows.co_managed_seat_ticket_handoffs = [];
-      rows.ticket_resources.push({ tenant: id(20), ticket_id: created.ticket_id, assigned_to: lead, additional_user_id: id(40), role: 'support' });
+      rows.ticket_resources.push({ tenant: id(20), ticket_id: created.ticket_id, assigned_to: assignedTo ?? lead, additional_user_id: id(40), role: 'support' });
       vi.mocked(recordTicketAssigneeChange).mockClear();
       const request = { sponsorTenant: id(20), ticketId: created.ticket_id, actorUserId: lead,
         operationId: id(31), expectedRevision: 0, note: 'Client IT takes over' };
@@ -297,20 +309,90 @@ describe('team creation followed by co-managed seat handoff', () => {
     expect(recordTicketAssigneeChange).not.toHaveBeenCalled(); // Handoff advances the revision itself.
   });
 
-  it.each([null, lead])('keeps hand-back behavior with MSP default %s and resource-bearing tickets', async defaultAssignee => {
+  it.each([null, lead, explicit])('retains the team principal with MSP default %s and resource-bearing tickets', async defaultAssignee => {
     const { trx, rows, request } = await createTeamTicket();
     await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
+    rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
     rows.co_managed_seat_arrangements[0].handoff_defaults = defaultAssignee ? { assigned_to: defaultAssignee } : {};
+    vi.mocked(recordTicketAssigneeChange).mockImplementationOnce(recordTicketAssigneeChangeCore);
     const receipt = await handCoManagedSeatTicketToMsp(trx, {
       ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1,
     });
-    expect(receipt).toMatchObject({ assignedTo: defaultAssignee, revision: 2 });
-    expect(rows.ticket_resources).toEqual(defaultAssignee ? [
+    expect(receipt).toMatchObject({ assignedTo: lead, revision: 2 });
+    expect(rows.co_managed_seat_ticket_work[0]).toMatchObject({ responsibility: 'msp', revision: 2 });
+    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
+    expect(rows.ticket_resources).toEqual([
+      expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'support' }),
+      expect.objectContaining({ assigned_to: lead, additional_user_id: id(40), role: 'support' }),
+    ]);
+  });
+
+  it('keeps teamless hand-back without a valid MSP default unassigned', async () => {
+    const { trx, rows, request } = await createTeamTicket();
+    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
+    rows.tickets.find(row => row.ticket_id === request.ticketId).assigned_team_id = null;
+    const receipt = await handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 });
+    expect(receipt).toMatchObject({ assignedTo: null, revision: 2 });
+    expect(rows.ticket_resources).toEqual([]);
+  });
+
+  it.each(['leadless', 'seat lead', 'guard refusal'])('rolls back an invalid team fallback on hand-back: %s', async reason => {
+    const { trx, rows, request } = await createTeamTicket();
+    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
+    if (reason === 'leadless') rows.teams[0].manager_id = null;
+    if (reason === 'seat lead') rows.teams[0].manager_id = member;
+    if (reason === 'guard refusal') vi.mocked(assertHumanWorkAssignee).mockRejectedValueOnce(new Error('Seat out of scope'));
+    const before = structuredClone(rows);
+    vi.mocked(announceCoManagedSeatHandoff).mockClear();
+    await expect(handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 }))
+      .rejects.toThrow(reason === 'leadless' ? 'Team lead not found' : reason === 'seat lead' ? 'technician' : 'Seat out of scope');
+    expect(rows).toEqual(before);
+    expect(announceCoManagedSeatHandoff).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('ends an arrangement with an MSP-held resource-bearing ticket (team %s)', async hasTeam => {
+    const { trx, rows, request } = await createTeamTicket(explicit);
+    if (!hasTeam) rows.tickets.find(row => row.ticket_id === request.ticketId).assigned_team_id = null;
+    vi.mocked(recordTicketAssigneeChange).mockImplementationOnce(recordTicketAssigneeChangeCore);
+    const result = await endCoManagedSeatArrangement(trx, { sponsorTenant: request.sponsorTenant, arrangementId: id(30), actorUserId: lead });
+    expect(result).toMatchObject({ ended: true, releasedSeats: 2, ticketsReturned: 1, deactivatedTechnicians: 2 });
+    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: hasTeam ? lead : null, assigned_team_id: hasTeam ? teamId : null });
+    expect(rows.ticket_resources).toEqual(hasTeam ? [
       expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' }),
       expect.objectContaining({ assigned_to: lead, additional_user_id: id(40), role: 'support' }),
     ] : []);
+    expect(rows.co_managed_seat_ticket_handoffs).toEqual([]);
+    expect(rows.co_managed_seat_ticket_work[0]).toMatchObject({ responsibility: 'msp', revision: 1 });
+    expect(releaseCoManagedSeatAllocation).toHaveBeenCalledTimes(1);
   });
 
+  it('rolls back arrangement termination before releasing seats when a retained team has no lead', async () => {
+    const { trx, rows, request } = await createTeamTicket();
+    await TicketModel.updateTicket(request.ticketId, { assigned_to: explicit }, request.sponsorTenant, trx);
+    rows.teams[0].manager_id = null;
+    const before = structuredClone(rows);
+    await expect(endCoManagedSeatArrangement(trx, { sponsorTenant: request.sponsorTenant, arrangementId: id(30), actorUserId: lead }))
+      .rejects.toMatchObject({ kind: 'team_lead_missing' });
+    expect(rows).toEqual(before);
+    expect(releaseCoManagedSeatAllocation).not.toHaveBeenCalled();
+  });
+
+  it.each(['board', 'client'])('restores the team principal after a %s-only move releases a technician', async placement => {
+    const { trx, rows, request } = await createTeamTicket();
+    // Only the explicit principal is a seat technician; the team's members are MSP staff.
+    rows.co_managed_seat_assignments = rows.co_managed_seat_assignments.filter(row => row.user_id === explicit);
+    await TicketModel.updateTicket(request.ticketId, { assigned_to: explicit }, request.sponsorTenant, trx);
+    vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
+    const publishTicketUpdated = vi.fn();
+    const validateStatus = vi.spyOn(TicketModel, 'validateStatusBelongsToBoard').mockResolvedValue({ valid: true });
+    try {
+      const patch = placement === 'board' ? { board_id: id(50), status_id: id(51) } : { client_id: id(50) };
+      await trx.transaction((conn: any) => TicketModel.updateTicket(request.ticketId, patch, request.sponsorTenant, conn, {}, { publishTicketUpdated } as any));
+      expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
+      expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, assigned_to: lead, role: 'team_member' })]);
+      expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ changes: expect.objectContaining({ assigned_to: { old: explicit, new: lead } }) }));
+    } finally { validateStatus.mockRestore(); }
+  });
   it('rolls back resources, principal and receipt if the transactional lifecycle hook fails', async () => {
     const { trx, rows, request } = await createTeamTicket();
     const before = structuredClone(rows);

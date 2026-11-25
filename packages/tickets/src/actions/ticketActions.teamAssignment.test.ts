@@ -34,6 +34,10 @@ function trx(table: string): any {
     andWhere: (key: string, value: any) => query.where(key, value),
     whereIn(key: string, values: any[]) { selected = selected.filter(row => values.includes(row[key])); return query; },
     select: () => query,
+    forUpdate: () => query,
+    forShare: () => query,
+    whereNot(key: string, value: any) { selected = selected.filter(row => row[key] !== value); return query; },
+    del: () => query.delete(),
     first: async () => selected[0] && { ...selected[0] },
     pluck: async (key: string) => selected.map(row => row[key]),
     insert(data: any) {
@@ -77,8 +81,10 @@ vi.mock('@alga-psa/db', () => ({
   },
   registerAfterCommit: (_trx: unknown, hook: () => Promise<unknown>) => state.hooks.push(hook),
   recordTicketAssigneeChange: vi.fn(), recordSeatTicketCreated: vi.fn(),
-  releaseSeatTicketOnMove: async () => ({ assigneeCleared: false }),
+  releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
 }));
+vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
+vi.mock('../../../db/src/lib/tenantDb', () => ({ tenantDb: (conn: any) => ({ table: conn }) }));
 vi.mock('@alga-psa/auth', async () => {
   const { localizeActionError } = await import('../../../auth/src/lib/localizeActionError');
   return {
@@ -129,12 +135,14 @@ import { addTicket, updateTicket } from './ticketActions';
 import { ticketInboundActions } from './inboundActions';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
-import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore } from '../../../db/src/lib/seatTicketWork';
+import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.mocked(releaseSeatTicketOnMove).mockImplementation(async () => ({ assigneeCleared: false }));
   state.events = []; state.eventsBeforeCommit = []; state.hooks = []; state.writes = [];
   state.locale = 'en';
   state.rows = {
@@ -149,8 +157,7 @@ beforeEach(() => {
   vi.spyOn(TicketModel, 'resolveTicketBillingProfileId').mockResolvedValue(null);
 });
 
-async function update(surface: string) {
-  const patch = { assigned_team_id: teamId, title: 'Changed' };
+async function update(surface: string, patch: Record<string, any> = { assigned_team_id: teamId, title: 'Changed' }) {
   if (surface === 'ordinary') return updateTicket(ticketId, patch);
   return ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!.handle({
     tenant, webhookSlug: 'team-lock', deliveryId: id(20), headers: {}, rawBody: {}, idempotencyKey: null,
@@ -158,6 +165,19 @@ async function update(surface: string) {
 }
 
 describe.each(['ordinary', 'inbound'])('%s team updates through the core', surface => {
+  it('restores the team principal on a client-only move that releases a technician', async () => {
+    Object.assign(state.rows.tickets[0], { master_ticket_id: null, assigned_team_id: teamId, assigned_to: explicit });
+    state.rows.ticket_resources = [{ tenant, ticket_id: ticketId, assigned_to: explicit, additional_user_id: member, role: 'team_member' }];
+    state.rows.co_managed_seat_assignments = [{ user_id: explicit, arrangement_id: id(80), state: 'active' }];
+    vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
+    await update(surface, { client_id: id(81) });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
+    expect(state.rows.ticket_resources.map(row => row.additional_user_id).sort()).toEqual([member, otherMember].sort());
+    expect(state.rows.ticket_resources.every(row => row.assigned_to === lead)).toBe(true);
+    if (surface === 'ordinary') expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    else expect(publishTicketTransitionsAfterCommit).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses implicit assignment on a sync_updates child before writing or publishing', async () => {
     const message = 'This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.';
     if (surface === 'inbound') {

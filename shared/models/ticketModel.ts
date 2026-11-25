@@ -1525,13 +1525,14 @@ export class TicketModel {
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if ((await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket)).assigneeCleared) {
+    const placementRelease = await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
 
-    // Clearing the principal alone must not leave an existing team ownerless.
+    // Explicit clearing or a placement release must not leave a retained team ownerless.
     // Resolve its lead through the same guarded core as an explicit team write.
-    const restoreTeamPrincipal = reassigning && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
+    const restoreTeamPrincipal = (reassigning || placementRelease.assigneeCleared) && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
     if (teamWasSupplied || restoreTeamPrincipal) {
       await applyTicketTeamColumnChange(trx, tenant, input.updated_by ?? userId ?? null, ticketId, {
         currentTeamId: currentTicket.assigned_team_id ?? null,

@@ -2519,14 +2519,15 @@ export class TicketService extends BaseService<ITicket> {
       }
 
       // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-      if (ticket && (await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket)).assigneeCleared) {
+      const placementRelease = await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      if (placementRelease.assigneeCleared) {
         ticket.assigned_to = null;
       }
 
       // Event snapshots include the resolved principal; child propagation only
       // receives an implicit principal when team enforcement actually changes it.
       const propagationData = { ...cleanedData };
-      const restoreTeamPrincipal = isChangingAssignment && !ticket.assigned_to && currentTicket.assigned_team_id;
+      const restoreTeamPrincipal = (isChangingAssignment || placementRelease.assigneeCleared) && !ticket.assigned_to && currentTicket.assigned_team_id;
       if (teamWasSupplied || restoreTeamPrincipal) {
         await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
           currentTeamId: currentTicket.assigned_team_id ?? null,

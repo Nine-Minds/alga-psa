@@ -44,6 +44,9 @@ function trx(expression: string): any {
     whereNull(key: string) { selected = selected.filter(row => row[column(key)] == null); return query; },
     select(...keys: Array<string | string[]>) { columns.push(...keys.flat()); return query; },
     forUpdate: () => query,
+    forShare: () => query,
+    whereNot(key: string, value: any) { selected = selected.filter(row => row[column(key)] !== value); return query; },
+    del: () => query.delete(),
     first: async () => selected[0] && project(selected[0]),
     insert(data: any) {
       const rows = (Array.isArray(data) ? data : [data]).map(row => ({ ...row }));
@@ -104,12 +107,13 @@ vi.mock('@alga-psa/db', async importOriginal => ({
   withTransaction: transaction,
   registerAfterCommit: (_trx: unknown, hook: () => Promise<unknown>) => state.hooks.push(hook),
   recordTicketAssigneeChange: vi.fn(),
-  releaseSeatTicketOnMove: async () => ({ assigneeCleared: false }),
+  releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
 }));
 // The real resource reassignment helper imports the facade directly.
 vi.mock('../../../../../packages/db/src/lib/tenantDb', () => ({
   tenantDb: (conn: any) => ({ table: conn }),
 }));
+vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn, withOptionalAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', () => ({ authorizeTicketRecordAccess: vi.fn() }));
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: vi.fn() }));
@@ -148,13 +152,15 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 import { TicketService } from '../../../lib/api/services/TicketService';
 import { updateTicketInTransaction } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
-import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore } from '../../../../../packages/db/src/lib/seatTicketWork';
+import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { publishTicketUpdate } from '@alga-psa/tickets/lib/liveUpdates';
 import { ticketActionErrorFrom } from '@alga-psa/tickets/actions/ticketActionErrors';
 import { localizeActionError } from '../../../../../packages/auth/src/lib/localizeActionError';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(releaseSeatTicketOnMove).mockImplementation(async () => ({ assigneeCleared: false }));
   vi.mocked(assertHumanWorkAssignee).mockReset();
   state.hooks = []; state.events = []; state.writes = [];
   const ticket = { tenant, title: 'Bundle ticket', status_id: openStatus, is_closed: false, board_id: board,
@@ -201,6 +207,22 @@ async function update(surface: string, patch: Record<string, any>, propagateToCh
 }
 
 describe.each(['REST', 'cached'])('%s team updates through real bundle propagation', surface => {
+  it.each(['board', 'client'])('restores a retained team principal after a %s-only move releases a seat technician', async placement => {
+    state.rows.tickets[0].assigned_team_id = team;
+    state.rows.boards = [{ board_id: id(81), is_inactive: false }];
+    state.rows.ticket_resources.push({ tenant, ticket_id: master, assigned_to: principal, additional_user_id: member, role: 'team_member' });
+    state.rows.co_managed_seat_assignments = [{ user_id: principal, arrangement_id: id(80), state: 'active' }];
+    vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
+    await update(surface, placement === 'board' ? { board_id: id(81), status_id: openStatus } : { client_id: id(82) });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: team });
+    expect(state.rows.ticket_resources.filter(row => row.ticket_id === master)).toEqual([
+      expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' }),
+    ]);
+    const assigned = state.events.filter(event => event.eventType === 'TICKET_ASSIGNED' && event.payload.ticketId === master);
+    expect(assigned).toHaveLength(1);
+    expect(assigned[0].payload).toMatchObject({ userId: lead });
+  });
+
   it.each([
     ['open', false], ['open', true], ['closed', true], ['close', false], ['close', true], ['reopen', true],
   ] as const)('refuses clearing a team-owned child principal (%s, resources: %s)', async (mode, withResources) => {

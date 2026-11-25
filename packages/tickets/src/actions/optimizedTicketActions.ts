@@ -3264,7 +3264,8 @@ export async function updateTicketInTransaction(
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if ((await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket)).assigneeCleared) {
+    const placementRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
 
@@ -3272,7 +3273,7 @@ export async function updateTicketInTransaction(
     // propagation. A team-only edit must not reassign children unless it fills
     // a missing principal on the master.
     const propagationData = { ...updateData };
-    const restoreTeamPrincipal = isChangingAssignment && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
+    const restoreTeamPrincipal = (isChangingAssignment || placementRelease.assigneeCleared) && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
     if (teamWasSupplied || restoreTeamPrincipal) {
       await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
         currentTeamId: currentTicket.assigned_team_id ?? null,
