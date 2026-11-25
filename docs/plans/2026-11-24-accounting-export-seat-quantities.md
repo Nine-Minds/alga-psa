@@ -1,0 +1,128 @@
+# PR description: Preserve fixed-plan export seat quantities
+
+A four-seat fixed-plan member allocated 55.99 previously exported as one unit.
+All five adapters now export four seats at 13.9975 when the target's price
+precision can reproduce the allocation. Line amounts, invoice totals, tax
+amounts and codes remain unchanged. The shared expansion replaces the
+Desktop-only quantity adjustment from merged PR #4341 (fe1d1de9f3).
+
+## Precision matrix and implementation decisions
+
+Price decimals below are in major currency units. Reconciliation subtracts the
+currency's fraction digits to determine fractional minor-unit precision. Separately,
+all five adapters reconcile repriced products at two-decimal **major-unit line
+amount** precision, rather than at the currency's minor-unit precision. For JPY,
+600 seats at 9.3317 would produce 5599.02, so Xero exports one unit at 5599;
+QuickBooks can retain 600 seats at its higher price precision. Existing quantity
+reconciliation for ordinary lines remains unchanged. The two-decimal IIF and CSV
+amount behavior is a conservative assumption pending the import checks below.
+
+| Target | Price precision used | Quantity × price / line amount behavior | Evidence and limits |
+| --- | --- | --- | --- |
+| QuickBooks Online API | 7 decimals | Amounts have 2 decimals. The product must round to the authoritative amount; error 6070 rejects inconsistent pairs. AST may calculate the amount from price instead of trusting the supplied amount. | [Intuit AST rounding rules](https://static.developer.intuit.com/output_html/qbo/docs/workflows/calculate-sales-tax/automated-sales-tax-for-us-locales.html) document 7-decimal prices and 2-decimal amounts. [Intuit developer discussion of 6070](https://help.developer.intuit.com/s/question/0D54R0000A0ZWUQSQ4/error-code-6070-amount-is-not-equal-to-unitprice-qty) illustrates the product check. Approximately half-cent slack follows from rounding; an exact tolerance contract is not documented there. [Intuit quantity discussion](https://quickbooks.intuit.com/learn-support/en-us/reports-and-accounting/re-is-there-a-way-to-override-the-quantity-on-an-invoice-from-7/01/777547/highlight/true) shows 7-decimal quantities; this change preserves integer seat counts and does not increase the existing derived-quantity cap. |
+| QuickBooks Desktop IIF | 5 decimals | The export requires the product to round to the allocated amount. Import acceptance and recalculation behavior still need verification. | [Intuit: Rate shows 5 decimal places](https://quickbooks.intuit.com/learn-support/en-us/other-questions/rate-shows-5-decimal-places/00/606769) documents the Desktop Mac rate field and discusses Windows rates. This supports the selected cap but is **not an IIF import precision guarantee**. |
+| QuickBooks CSV | 7 decimals, pending verification | Our format carries both `*ItemRate` and `*ItemAmount`. Which value governs the imported line and whether 7 decimals survive remain unverified. | [Intuit invoice import guide](https://digitalasset.intuit.com/DOCUMENT/A5EA0szyV/import-invoices-quickbooks-online-guide.pdf) lists ItemQuantity, ItemRate and ItemAmount but does not specify rate precision. |
+| Xero API | 4 decimals with `?unitdp=4` | LineAmount remains 2 decimals. The product must reproduce the supplied allocation after rounding. | [Xero rounding guide](https://developer.xero.com/documentation/best-practices/data-integrity/rounding/) documents the opt-in for POST/PUT invoices and 2-decimal summary amounts. [Invoice reference](https://developer.xero.com/documentation/api/accounting/invoices) defines the line amount calculation. |
+| Xero CSV | 4 decimals, pending verification | Our CSV has no line-amount column: quantity × unit amount determines the net line. The importer must preserve the rate precision for totals to agree. | [Xero customer invoice import guide](https://central.xero.com/0/article/Import-customer-invoices-GL) describes UnitAmount and tax calculation but does not specify accepted unit-price precision. |
+
+Only members identified as `pricingBasis: 'unit'` by the invoice's persisted
+`bundle_presentation` component containing the detail ID receive an authoritative
+seat count. Their stored pair is used when exact; otherwise the allocated amount
+is divided by that quantity and rounded to the adapter's price precision. If the
+product rounded to the target's line-amount precision does not match the allocation,
+that line remains one unit at its
+allocated amount. Authoritative seat counts never use fractional derived quantities.
+Products at either rounding boundary also fall back, with a magnitude-scaled
+floating-point margin to cover calculation and serialization error. For example,
+105 seats allocated 9.13 cannot use 0.087: the serialized product is 9.135 and
+rounds to 9.14, even though binary minor-unit multiplication falls just below
+the half-cent boundary. This line exports one unit at 9.13 instead.
+
+Bundle-priced members retain their stored quantity/rate only when the product
+exactly equals the allocation; otherwise they remain one unit. Older invoices
+without a snapshot follow this same bundle/unknown rule. Current service settings
+are not used to infer old invoice pricing. No migration or invoice-generation
+change is needed. Non-fixed-plan quantity reconciliation is unchanged.
+
+CSV and IIF formatting uses additional precision only for repriced lines. Xero
+invoice writes request `unitdp=4`, retaining integer minor-unit line and tax
+amounts. Desktop item-list PRICE uses the service catalog's default rate for
+allocation children (blank when absent), so an invoice's prorated price does not
+become an item's default price.
+
+Each adapter has one `*_MAX_UNIT_PRICE_DECIMALS` constant. If manual verification
+fails, reduce that adapter's cap to the currency precision (2 for USD) before
+shipping to make non-divisible seat allocations use the existing single-unit
+fallback. Currency-relative precision is calculated at the call site, including
+zero-decimal currencies such as JPY.
+The arithmetic fallback protects amounts at the configured precision; it cannot
+prove that an unverified importer preserves that precision. The CSV caps remain
+provisional until the manual checks below pass.
+
+## Manual verification still owed before trusting imports
+
+No real accounting import was performed in this session. In particular, **a real
+QuickBooks Desktop IIF import of a prorated seat line is still owed before this
+is trusted**. These are operator checks, not pipeline or agent actions.
+
+- Desktop IIF: import the four-seat 55.99 line, check imported quantity 4 (IIF
+  QNTY -4), rate 13.9975 and amount 55.99 (IIF AMOUNT -55.99). Check that the new
+  item's default price is the catalog rate, not 13.9975. Open and edit/save the
+  invoice in QuickBooks and confirm its total does not change. Verify unchanged
+  tax amounts and codes as well.
+- QuickBooks CSV: check imported quantity, rate and amount per line for a
+  full-period seat member, the four-seat 55.99 member, and a bundle member.
+  Establish whether ItemAmount or Qty × Rate drives the stored line, whether
+  precision survives import, and that opening/editing/saving the invoice does
+  not change its total. Also verify the unchanged tax amounts and codes.
+- Xero CSV: check imported quantity, rate and amount per line for the same three
+  members; confirm the four-decimal 13.9975 unit amount is preserved and produces
+  55.99. Verify tax and that opening/editing/saving the invoice does not change
+  its total.
+
+This repository PR description source includes the precision matrix and manual-import
+checklist for Mission Control to use when publishing the branch. No PR is created
+or pushed from this worktree; publication is outside this implementation session.
+
+The import samples must also include JPY allocations of 5599 for 600 seats:
+Xero CSV should import quantity 1 at 5599, QuickBooks CSV quantity 600 at
+9.3316667, and Desktop quantity 600 at 9.33167. In each case the imported line
+amount must be 5599.00 and remain unchanged after opening/editing/saving. A
+6000-seat Desktop line and a 600000-seat QuickBooks CSV line must fall back to
+quantity 1 at 5599. Check totals and tax for these samples too.
+
+## Validation
+
+This documentation-only follow-up reran 13 affected Vitest suites: all 134 tests
+passed. In-memory tests cover reconciliation (divisible/non-divisible, one seat,
+large quantities, insufficient precision, JPY at target amount precision, unchanged unflagged behavior),
+snapshot and legacy expansion, all five adapters' member quantities/prices,
+allocation sums and tax, Desktop catalog defaults, and Xero's request URL and
+four-decimal UnitAmount. The existing Xero REST contract test now expects
+`/Invoices?unitdp=4`, retaining authorization and payload assertions. Regression
+tests cover positive and negative half-cent boundaries at all three adapter price
+caps, serialized CSV rates and API payloads, and acceptance by the in-memory Xero
+provider core (which also rejects the original 105 × 0.087 / 9.13 pair).
+The existing currency scaling and delegated-tax expansion suites passed
+unmodified in this run. Formatter, CSV date and service-period regression tests
+also passed. This follow-up checked the committed implementation
+against the approved plan and confirmed that PR #4341's merge is an ancestor of
+HEAD. No app browser, database, container, shared infrastructure or CI polling was
+used. The implementation diff and documentation whitespace checks passed.
+
+Validation ran from `server` using `SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run
+--config vitest.config.ts` with these explicit file filters:
+
+- `../packages/billing/tests/accountingExportLineQuantity.test.ts`
+- `../packages/billing/tests/accounting/accountingExportChargeExpansion.seatQuantities.test.ts`
+- `../packages/billing/tests/accounting/accountingExportChargeExpansion.delegatedTax.test.ts`
+- `../packages/billing/tests/accounting/quickBooksDesktopAdapter.test.ts`
+- `../packages/billing/tests/accounting/accountingCsv.test.ts`
+- `../packages/billing/src/adapters/accounting/delegatedFixedPlanTaxExport.test.ts`
+- `../packages/billing/src/adapters/accounting/exportCurrencyScaling.test.ts`
+- `../packages/integrations/src/lib/xero/__tests__/xeroInvoiceMapping.test.ts`
+- `../packages/integrations/src/lib/xero/xeroClientService.currency.test.ts`
+- `src/test/unit/accounting/xeroClientService.spec.ts`
+- `../packages/core/src/lib/formatters.test.ts`
+- `../packages/billing/tests/accountingCsvAdapterDates.test.ts`
+- `../packages/billing/tests/accountingExportAdapters.servicePeriods.wiring.test.ts`
