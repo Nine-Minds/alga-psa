@@ -50,6 +50,8 @@ export interface ContractLinePresetOverrides {
 export type HourlyPresetField = 'minimum_billable_time' | 'round_up_to_nearest';
 
 export interface UseContractLinePresetSelectionOptions {
+  /** Destination identity and cycle for which a frequency choice was approved. */
+  frequencyApprovalContext?: string;
   /** Surfaces expected (returned) action errors, e.g. permission failures. */
   onActionError: (message: string) => void;
   /** Surfaces unexpected failures while loading the preset list. */
@@ -83,6 +85,7 @@ const hourlyDefaults = (preset: IContractLinePreset | undefined) => ({
  * state here so their preset editors cannot drift apart again.
  */
 export function useContractLinePresetSelection({
+  frequencyApprovalContext,
   onActionError,
   onLoadError,
   onDetailsError,
@@ -111,7 +114,17 @@ export function useContractLinePresetSelection({
 
   // Hourly preset configuration overrides
   const [hourlyPresetOverrides, setHourlyPresetOverrides] = useState<Record<string, { minimum_billable_time?: number; round_up_to_nearest?: number }>>({});
-  const [divergentResolutions, setDivergentResolutions] = useState<Record<string, DivergentFrequencyResolution>>({});
+  const [frequencyApprovals, setFrequencyApprovals] = useState<{
+    context: string | undefined;
+    resolutions: Record<string, DivergentFrequencyResolution>;
+  }>({ context: frequencyApprovalContext, resolutions: {} });
+  // Invalidate during render, before a submit can reuse a previous client's
+  // approval. An effect would leave one render with stale financial consent.
+  if (frequencyApprovals.context !== frequencyApprovalContext) {
+    setFrequencyApprovals({ context: frequencyApprovalContext, resolutions: {} });
+  }
+  const divergentResolutions = frequencyApprovals.context === frequencyApprovalContext
+    ? frequencyApprovals.resolutions : {};
   const [hourlyPresetInputs, setHourlyPresetInputs] = useState<Record<string, { minimum_billable_time: string; round_up_to_nearest: string }>>({});
 
   const loadPresets = useCallback(async () => {
@@ -254,10 +267,10 @@ export function useContractLinePresetSelection({
     const next = new Set(selectedPresetIds);
     if (next.has(presetId)) {
       next.delete(presetId);
-      setDivergentResolutions(prev => {
-        const resolutions = { ...prev };
+      setFrequencyApprovals(prev => {
+        const resolutions = { ...prev.resolutions };
         delete resolutions[presetId];
-        return resolutions;
+        return { ...prev, resolutions };
       });
     } else {
       next.add(presetId);
@@ -444,7 +457,7 @@ export function useContractLinePresetSelection({
     setPresetServiceInputs({});
     setHourlyPresetOverrides({});
     setHourlyPresetInputs({});
-    setDivergentResolutions({});
+    setFrequencyApprovals((prev) => ({ ...prev, resolutions: {} }));
   }, []);
 
   /**
@@ -479,8 +492,14 @@ export function useContractLinePresetSelection({
   );
 
   const setDivergentResolution = useCallback((presetId: string, resolution: DivergentFrequencyResolution) => {
-    setDivergentResolutions((prev) => ({ ...prev, [presetId]: resolution }));
-  }, []);
+    setFrequencyApprovals((prev) => ({
+      context: frequencyApprovalContext,
+      resolutions: {
+        ...(prev.context === frequencyApprovalContext ? prev.resolutions : {}),
+        [presetId]: resolution,
+      },
+    }));
+  }, [frequencyApprovalContext]);
 
   return {
     availablePresets,

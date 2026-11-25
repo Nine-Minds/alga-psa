@@ -27,6 +27,37 @@ describe('preset financial choice before writes', () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.services.mockResolvedValue([]); });
   afterEach(cleanup);
 
+  it.each([
+    ['another client with the same cycle', 'client-b', 'monthly'],
+    ['another client with a different cycle', 'client-b', 'annually'],
+    ['the same client with a changed cycle', 'client-a', 'annually'],
+    ['a matching-cycle destination', 'client-b', 'quarterly'],
+  ])('invalidates approval for %s before building a save payload', async (_label, clientId, cycle) => {
+    mocks.config.mockResolvedValue({ base_rate: 90000 });
+    const { result, rerender } = renderHook(
+      ({ clientId, cycle }) => useContractLinePresetSelection({
+        onActionError: mocks.error,
+        frequencyApprovalContext: JSON.stringify([clientId, cycle]),
+      }),
+      { initialProps: { clientId: 'client-a', cycle: 'monthly' } },
+    );
+    await act(() => result.current.loadPresets());
+    act(() => result.current.toggleSelect('quarterly'));
+    await waitFor(() => expect(result.current.presetDetailsLoaded.quarterly).toBe(true));
+    act(() => result.current.setDivergentResolution('quarterly', 'contract-cadence'));
+    rerender({ clientId: 'client-a', cycle: 'monthly' });
+    expect(result.current.buildPresetOverrides('quarterly')).toMatchObject({ divergent_frequency_resolution: 'contract-cadence' });
+    rerender({ clientId, cycle });
+    expect(result.current.divergentResolutions).toEqual({});
+    expect(result.current.buildPresetOverrides('quarterly')?.divergent_frequency_resolution).toBeUndefined();
+    if (cycle !== 'quarterly') expect(divergentPresetFrequencyBlocker(result.current, cycle)).not.toBeNull();
+    // Returning to the original destination must not revive the old consent.
+    rerender({ clientId: 'client-a', cycle: 'monthly' });
+    expect(divergentPresetFrequencyBlocker(result.current, 'monthly')).not.toBeNull();
+    act(() => result.current.setDivergentResolution('quarterly', 'client-period'));
+    expect(divergentPresetFrequencyBlocker(result.current, 'monthly')).toBeNull();
+  });
+
   it('loads the amount on checkbox selection without expansion and blocks approval until it arrives', async () => {
     let resolveConfig!: (value: unknown) => void;
     mocks.config.mockReturnValue(new Promise(resolve => { resolveConfig = resolve; }));

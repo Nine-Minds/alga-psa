@@ -338,6 +338,18 @@ export function resolveCopiedClientCadenceFrequency(input: {
   });
 
   if (intent.status === 'ok-client-cycle') {
+    // A matching destination cycle does not cancel an explicit choice of
+    // contract cadence. Only supported contract frequencies may take it.
+    if (input.resolution === 'contract-cadence') {
+      if (!isSupportedContractCadenceFrequency(intent.billingFrequency)) {
+        throw new ClientCadenceFrequencyNotAllowedError({
+          authoredFrequency: intent.billingFrequency,
+          authoredRate: input.authoredRate,
+          clientBillingCycle: canonicalCadenceName(input.clientBillingCycle) ?? intent.billingFrequency,
+        });
+      }
+      return { cadence_owner: 'contract', billing_frequency: intent.billingFrequency, intent };
+    }
     return { cadence_owner: 'client', billing_frequency: intent.billingFrequency, intent };
   }
   if (intent.status === 'unsupported') {

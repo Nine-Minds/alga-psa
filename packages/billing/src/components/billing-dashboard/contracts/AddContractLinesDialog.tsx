@@ -43,6 +43,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const presetSelection = useContractLinePresetSelection({
+    frequencyApprovalContext: JSON.stringify([contractId, clientBillingCycle]),
     onActionError: setError,
     onLoadError: () => setError(t('addLines.errors.failedToLoadPresets', {
       defaultValue: 'Failed to load contract line presets.',

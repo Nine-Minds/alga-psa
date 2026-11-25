@@ -7,6 +7,10 @@ const state = vi.hoisted(() => ({
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user', tenant: 'tenant' }, { tenant: 'tenant' }, ...args),
 }));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user', tenant: 'tenant' }, { tenant: 'tenant' }, ...args),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../src/lib/billing/contractAuthorization', () => ({
   assertContractLineMutationAuthorized: state.authorize,
   ContractScopeError: class extends Error {},
@@ -14,6 +18,7 @@ vi.mock('../src/lib/billing/contractAuthorization', () => ({
 vi.mock('../src/actions/recurringServicePeriodSync', () => ({ syncRecurringServicePeriodsForContractLine: state.periods }));
 vi.mock('../src/services/prepaidBlockIssuanceSync', () => ({ syncPrepaidBlockIssuancesForContractLine: state.blocks }));
 vi.mock('@alga-psa/db', () => ({
+  withTransaction: async (_db: any, run: any) => run(trx),
   createTenantKnex: async () => ({ knex: { transaction: (run: any) => run(trx) } }),
   tenantDb: (_conn: any, tenant: string) => {
     expect(tenant).toBe('tenant');
@@ -40,6 +45,7 @@ vi.mock('@alga-psa/db', () => ({
 const trx = { fn: { now: () => 'now' } } as any;
 import { updateContractLineAssociation } from '../src/actions/contractActions';
 import ContractLineMapping from '../src/models/contractLineMapping';
+import { addContractLine } from '../src/actions/contractLineMappingActions';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -81,5 +87,51 @@ describe.each(['exported action', 'mapping model'] as const)('%s association fre
     expect(state.line).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
     expect(state.writes).toHaveLength(1);
     if (path === 'exported action') expect(state.periods).toHaveBeenCalled();
+  });
+});
+
+
+describe.each(['attachment action', 'attachment model'] as const)('%s copy frequency policy', (path) => {
+  const attach = (resolution?: 'contract-cadence' | 'client-period') => path === 'attachment action'
+    ? addContractLine('contract', 'line', 90000, resolution)
+    : ContractLineMapping.addContractLine(trx, 'tenant', 'contract', 'line', 90000, resolution);
+  beforeEach(() => {
+    state.line.contract_id = null;
+    state.line.cadence_owner = 'client';
+  });
+
+  it('requires a choice for an unowned quarterly line before any attachment write', async () => {
+    if (path === 'attachment action') {
+      expect(await attach()).toMatchObject({ status: 'choice-required', authoredFrequency: 'quarterly', clientBillingCycle: 'monthly', authoredRate: 90000 });
+    } else {
+      await expect(attach()).rejects.toMatchObject({ choiceRequired: true, authoredFrequency: 'quarterly', clientBillingCycle: 'monthly' });
+    }
+    expect(state.writes).toEqual([]);
+    expect(state.line.contract_id).toBeNull();
+  });
+
+  it.each([
+    ['contract-cadence', 'contract', 'quarterly'],
+    ['client-period', 'client', 'monthly'],
+  ] as const)('attaches with the explicit %s resolution', async (resolution, owner, frequency) => {
+    await attach(resolution);
+    expect(state.writes).toHaveLength(1);
+    expect(state.line).toMatchObject({ contract_id: 'contract', cadence_owner: owner, billing_frequency: frequency, custom_rate: 90000 });
+  });
+
+  it('copies an authored contract-cadence line without requiring a choice', async () => {
+    state.line.cadence_owner = 'contract';
+    await attach();
+    expect(state.line).toMatchObject({ contract_id: 'contract', cadence_owner: 'contract', billing_frequency: 'quarterly' });
+  });
+
+  it.each(['weekly', 'bi-weekly'])('refuses unsupported %s intent before attaching', async (frequency) => {
+    state.line.billing_frequency = frequency;
+    if (path === 'attachment action') {
+      expect(await attach()).toMatchObject({ status: 'unsupported', clientBillingCycle: 'monthly', authoredFrequency: frequency });
+    } else {
+      await expect(attach()).rejects.toThrow(/client's billing schedule is monthly.*supports monthly, quarterly, semi-annually, and annual/);
+    }
+    expect(state.writes).toEqual([]);
   });
 });

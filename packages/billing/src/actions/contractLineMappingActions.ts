@@ -18,6 +18,8 @@ import {
 } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
 import { normalizeLiveRecurringStorage, normalizeRecurringStorageForLineType } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import { isClientCadenceFrequencyNotAllowedError, type DivergentFrequencyResolution } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { toDateOnly } from '../lib/billing/dateOnly';
 import { assertContractLineMutationAuthorized, ContractScopeError } from '../lib/billing/contractAuthorization';
 
@@ -37,6 +39,9 @@ class ContractLineMappingDomainError extends Error {
 }
 
 function contractLineMappingActionErrorFrom(error: unknown): ContractLineMappingActionError | null {
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }
@@ -628,7 +633,8 @@ export const addContractLine = withAuth(async (
   { tenant },
   contractId: string,
   contractLineId: string,
-  customRate?: number
+  customRate?: number,
+  divergentFrequencyResolution?: DivergentFrequencyResolution,
 ): Promise<IContractLineMapping | ContractLineMappingActionError> => {
   try {
     const { knex } = await createTenantKnex();
@@ -692,7 +698,7 @@ export const addContractLine = withAuth(async (
       await assertContractIsAuthorable(trx, tenant, contractId);
 
       return normalizeContractLineMapping(
-        await ContractLineMapping.addContractLine(contractId, contractLineId, customRate),
+        await ContractLineMapping.addContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution),
       );
     });
   } catch (error) {

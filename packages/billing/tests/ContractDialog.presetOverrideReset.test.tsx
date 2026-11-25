@@ -88,14 +88,20 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
   ClientPicker: ({ onSelect }: { onSelect: (id: string | null) => void }) => (
-    <button type="button" data-testid="client-picker" onClick={() => onSelect('client-1')}>
-      pick client
-    </button>
+    <>
+      <button type="button" data-testid="client-picker" onClick={() => onSelect('client-1')}>pick client</button>
+      <button type="button" data-testid="other-client-picker" onClick={() => onSelect('client-2')}>pick another client</button>
+    </>
   ),
 }));
 
 vi.mock('@alga-psa/ui/components/BillingProfilePicker', () => ({
   BillingProfilePicker: () => <div data-testid="billing-profile-picker" />,
+}));
+
+vi.mock('@alga-psa/ui/components/RadioGroup', () => ({
+  RadioGroup: ({ options, disabled, onChange }: any) => <div>{options.map((option: any) =>
+    <button type="button" key={option.value} disabled={disabled} onClick={() => onChange(option.value)}>{option.label}</button>)}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
@@ -202,6 +208,33 @@ describe('ContractDialog preset override reset', () => {
     // ...and are abandoned with it.
     fireEvent.click(document.getElementById('cancel-contract-btn')!);
   };
+
+  it('requires a new frequency choice after changing the selected client', async () => {
+    actionMocks.getContractLinePresets.mockResolvedValue([{ ...hourlyPreset, billing_frequency: 'quarterly', cadence_owner: 'client' }]);
+    actionMocks.getClientByIdForBilling.mockImplementation(async (id) => ({
+      client_id: id, client_name: id, default_currency_code: 'USD',
+      billing_cycle: id === 'client-1' ? 'monthly' : 'annually',
+    }));
+    renderDialog();
+    await openDialog();
+    fireEvent.change(document.getElementById('contract-name')!, { target: { value: 'Changed client' } });
+    fireEvent.click(screen.getByTestId('client-picker'));
+    fireEvent.click(screen.getAllByTestId('date-picker')[0]);
+    fireEvent.click(document.getElementById('preset-preset-hourly')!);
+    const firstChoice = await screen.findByText('Bill every monthly (client schedule)');
+    await waitFor(() => expect((firstChoice as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(firstChoice);
+    fireEvent.click(screen.getByTestId('other-client-picker'));
+    const newChoice = await screen.findByText('Bill every annually (client schedule)');
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    expect(actionMocks.saveQuickAddContract).not.toHaveBeenCalled();
+    fireEvent.click(newChoice);
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));
+    expect(actionMocks.saveQuickAddContract.mock.calls[0][0]).toMatchObject({
+      client_id: 'client-2', preset_lines: [{ preset_id: 'preset-hourly', overrides: { divergent_frequency_resolution: 'client-period' } }],
+    });
+  });
 
   it('cannot write a header when the client lookup fails', async () => {
     actionMocks.getClientByIdForBilling.mockRejectedValue(new Error('Lookup failed'));

@@ -176,6 +176,20 @@ describe('client-cadence billing frequency', () => {
   });
 
   describe('resolveCopiedClientCadenceFrequency (presets and templates)', () => {
+    it('preserves an explicit contract-cadence choice even when the destination cycle matches', () => {
+      expect(resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: 'client', sourceBillingFrequency: 'quarterly',
+        clientBillingCycle: 'quarterly', resolution: 'contract-cadence',
+      })).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly' });
+    });
+
+    it('does not enable unsupported contract cadence via a matching client cycle', () => {
+      expect(() => resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: 'client', sourceBillingFrequency: 'weekly',
+        clientBillingCycle: 'weekly', resolution: 'contract-cadence',
+      })).toThrow(/supports monthly, quarterly, semi-annually, and annual/);
+    });
+
     it("a source line stored cadence_owner='contract' copies through untouched", () => {
       expect(resolveCopiedClientCadenceFrequency({
         sourceCadenceOwner: 'contract',

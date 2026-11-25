@@ -110,9 +110,18 @@ export function ContractDialog({
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
 
+  // The selected client (currency source), looked up by id; the picker searches the server.
+  const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
+    useBillingClient(clientId || null);
+  // What the engine will bill these lines on. A subject without `billing:read`
+  // gets the client row with its billing columns stripped, so this can be null
+  // even for a client that has a cycle (see the PR body's known gaps).
+  const clientBillingCycle = selectedClient?.billing_cycle ?? null;
+
   // Contract line preset selection, rate editing and overrides (shared with
   // AddContractLinesDialog).
   const presetSelection = useContractLinePresetSelection({
+    frequencyApprovalContext: JSON.stringify([clientId, clientBillingCycle]),
     onActionError: (message) => setValidationErrors([message]),
   });
   const {
@@ -123,13 +132,6 @@ export function ContractDialog({
     reset: resetPresetSelection,
   } = presetSelection;
 
-  // The selected client (currency source), looked up by id; the picker searches the server.
-  const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
-    useBillingClient(clientId || null);
-  // What the engine will bill these lines on. A subject without `billing:read`
-  // gets the client row with its billing columns stripped, so this can be null
-  // even for a client that has a cycle (see the PR body's known gaps).
-  const clientBillingCycle = selectedClient?.billing_cycle ?? null;
   const intentMessage = useClientCadenceFrequencyIntentMessage();
   // Frequency approval needs the client cycle before the atomic save starts.
   const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);

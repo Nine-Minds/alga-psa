@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The UI action path (`saveContractLineEdit` → `updateContractLineInTransaction`).
+ * The update helper and the exported `saveContractLineEdit` action.
  *
  * The line editor sends `cadence_owner` on every save, so repeating the stored
  * values of a legacy mismatched line must save and must leave the stored
@@ -26,7 +26,36 @@ let storedLine: Record<string, unknown> = { ...STORED_LINE };
 let clientBillingCycle: string | null = 'monthly';
 const contractLineUpdate = vi.fn();
 
+const actionMocks = vi.hoisted(() => ({
+  transaction: vi.fn(), lock: vi.fn(), periods: vi.fn(), blocks: vi.fn(), memberUpdate: vi.fn(),
+}));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: actionMocks.lock }));
+vi.mock('../src/actions/recurringServicePeriodSync', () => ({ syncRecurringServicePeriodsForContractLine: actionMocks.periods }));
+vi.mock('../src/services/prepaidBlockIssuanceSync', () => ({ syncPrepaidBlockIssuancesForContractLine: actionMocks.blocks }));
+vi.mock('../src/actions/bucketOverlayActions', () => ({ deleteBucketOverlayInTransaction: vi.fn(), upsertBucketOverlayInTransaction: vi.fn() }));
+vi.mock('../src/lib/billing/contractLineMembership', () => ({ applyContractLineServiceMembershipChangesInTransaction: vi.fn() }));
+vi.mock('../src/services/contractLineServiceConfigurationService', () => ({
+  ContractLineServiceConfigurationService: class {
+    getConfigurationWithDetails = async () => ({ baseConfig: { quantity: 1 }, typeConfig: { base_rate: 90000 } });
+    updateConfiguration = actionMocks.memberUpdate;
+  },
+}));
+vi.mock('../src/lib/authHelpers', () => ({
+  getAnalyticsAsync: async () => ({ analytics: { capture: vi.fn() }, AnalyticsEvents: { BILLING_RULE_UPDATED: 'updated' } }),
+}));
+let actionConfigs: any[] = [];
+
 vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: trx }),
+  withTransaction: async (_db: any, run: any) => {
+    actionMocks.transaction();
+    const before = { ...storedLine };
+    try { return await run(trx); } catch (error) { storedLine = before; throw error; }
+  },
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
@@ -59,6 +88,7 @@ const trx: any = (table: string) => {
     builder.forUpdate = vi.fn(() => builder);
     builder.select = vi.fn(() => builder);
     builder.first = vi.fn(async () => ({ ...storedLine }));
+    builder.update = vi.fn(async (patch) => { Object.assign(storedLine, patch); return 1; });
     return builder;
   }
   if (table === 'recurring_service_periods') {
@@ -82,6 +112,12 @@ const trx: any = (table: string) => {
     builder.first = vi.fn(async () => (clientBillingCycle ? { billing_cycle: clientBillingCycle } : undefined));
     return builder;
   }
+  if (table === 'contract_line_service_configuration' || table === 'contract_line_service_fixed_config') {
+    const builder: any = {};
+    builder.where = builder.whereIn = () => builder;
+    builder.select = async () => actionConfigs;
+    return builder;
+  }
   // Everything else this path reads (protected-period claims, invoice charge
   // details, assignment windows) is empty for this fixture: a plain, unbilled
   // line whose only interesting property is its frequency.
@@ -101,6 +137,7 @@ const trx: any = (table: string) => {
   return empty;
 };
 trx.fn = { now: () => 'now' };
+trx.raw = (sql: string) => sql;
 
 async function update(patch: Record<string, unknown>) {
   const { updateContractLineInTransaction } = await import('../src/lib/billing/contractLineUpdate');
@@ -192,5 +229,78 @@ describe('updateContractLineInTransaction: client-cadence billing frequency', ()
     await update({ cadence_owner: 'client', billing_frequency: 'annually' });
 
     expect(contractLineUpdate.mock.calls[0][2].billing_frequency).toBe('annually');
+  });
+});
+
+// Exercise the public action, retaining the real draft filtering, authoring
+// policy, version computation/check and returned-error mapping. Only storage
+// and side effects are mocked; the action must use one transaction.
+import { getContractLineEditVersion, saveContractLineEdit, type ContractLineEditDraft } from '../src/actions/contractLineSaveAction';
+
+describe('saveContractLineEdit: legacy mismatched frequency', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    actionConfigs = [];
+    storedLine = { ...STORED_LINE, updated_at: '2026-11-01T00:00:00.000Z' };
+    clientBillingCycle = 'monthly';
+    contractLineUpdate.mockImplementation(async (_trx: unknown, _id: string, data: Record<string, unknown>) => {
+      Object.assign(storedLine, data);
+      return { ...storedLine };
+    });
+  });
+
+  async function draft(line: ContractLineEditDraft['line'] = {}): Promise<ContractLineEditDraft> {
+    return {
+      line: { cadence_owner: 'client', billing_timing: 'arrears', ...line },
+      members: [], removed_config_ids: [], added_service_ids: [], removed_service_ids: [], bucket_overlays: [],
+      expected_version: await getContractLineEditVersion('line-1') as string,
+    };
+  }
+
+  it.each(['quarterly', 'semi_annually'])('saves the editor payload without rewriting stored %s', async (frequency) => {
+    storedLine.billing_frequency = frequency;
+    const input = await draft({ invoice_line_description: 'Renamed invoice line' });
+    const result = await saveContractLineEdit('line-1', input);
+    expect(result).toMatchObject({ status: 'saved', rematerialized: false, line: { billing_frequency: frequency, invoice_line_description: 'Renamed invoice line' } });
+    expect(storedLine.billing_frequency).toBe(frequency);
+    expect(contractLineUpdate.mock.calls[0][2]).not.toHaveProperty('billing_frequency');
+    expect(actionMocks.transaction).toHaveBeenCalledTimes(1);
+    expect(actionMocks.lock).toHaveBeenCalledWith(trx, 'tenant-1');
+    expect(actionMocks.periods).not.toHaveBeenCalled();
+    expect(actionMocks.blocks).not.toHaveBeenCalled();
+    expect((result as any).version).not.toBe(input.expected_version);
+  });
+
+  it('re-rates a member while repeating the stored cadence and frequency', async () => {
+    actionConfigs = [{ config_id: 'config-1', service_id: 'service-1', configuration_type: 'Fixed', pricing_basis: 'bundle', base_rate_basis: 'share' }];
+    const input = await draft({ billing_frequency: 'quarterly' });
+    input.effective_boundary = '2026-12-01';
+    input.members = [{ config_id: 'config-1', service_id: 'service-1', base_rate: 95000 }];
+    const result = await saveContractLineEdit('line-1', input);
+    expect(result).toMatchObject({ status: 'saved', rematerialized: false, line: { billing_frequency: 'quarterly' } });
+    expect(actionMocks.memberUpdate).toHaveBeenCalledWith('config-1', {}, { base_rate: 95000, base_rate_basis: 'share' }, undefined, null);
+    expect(storedLine.billing_frequency).toBe('quarterly');
+    expect(actionMocks.periods).not.toHaveBeenCalled();
+  });
+
+  it('returns a conflict before writing when the editor version is stale', async () => {
+    const input = await draft({ invoice_line_description: 'Changed' });
+    storedLine.updated_at = '2026-11-02T00:00:00.000Z';
+    expect(await saveContractLineEdit('line-1', input)).toMatchObject({ status: 'contract-line-conflict' });
+    expect(contractLineUpdate).not.toHaveBeenCalled();
+    expect(actionMocks.memberUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(['frequency', 'cadence owner'])('returns the typed refusal for a changed %s without writing', async (change) => {
+    if (change === 'cadence owner') storedLine.cadence_owner = 'contract';
+    const input = await draft(change === 'frequency' ? { billing_frequency: 'annually' } : {});
+    const before = { ...storedLine };
+    expect(await saveContractLineEdit('line-1', input)).toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED', clientBillingCycle: 'monthly',
+    });
+    expect(storedLine).toEqual(before);
+    expect(contractLineUpdate).not.toHaveBeenCalled();
+    expect(actionMocks.memberUpdate).not.toHaveBeenCalled();
+    expect(actionMocks.periods).not.toHaveBeenCalled();
   });
 });

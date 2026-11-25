@@ -7,6 +7,7 @@ import {
   resolveRecurringAuthoringPolicy,
 } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
 import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { resolveCopiedClientCadenceFrequency, type DivergentFrequencyResolution } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 
 function normalizeContractLineMapping<T extends Partial<IContractLineMapping>>(
@@ -122,9 +123,14 @@ const ContractLineMapping = {
    * Link a contract line to a contract.
    * After migration 20251028090000, this updates contract_lines.contract_id directly.
    */
-  addContractLine: async (contractId: string, contractLineId: string, customRate?: number): Promise<IContractLineMapping> => {
-    const { knex: db, tenant } = await createTenantKnex();
-
+  addContractLine: async (
+    db: Knex.Transaction,
+    tenant: string,
+    contractId: string,
+    contractLineId: string,
+    customRate?: number,
+    divergentFrequencyResolution?: DivergentFrequencyResolution,
+  ): Promise<IContractLineMapping> => {
     if (!tenant) {
       throw new Error('Tenant context is required for adding contract line');
     }
@@ -150,16 +156,26 @@ const ContractLineMapping = {
         throw new Error(`Contract line ${contractLineId} not found`);
       }
 
-      const alreadyLinked = await ContractLineMapping.isContractLineAttached(contractId, contractLineId);
+      const alreadyLinked = contractLine.contract_id === contractId;
       if (alreadyLinked) {
         throw new Error(`Contract line ${contractLineId} is already linked to contract ${contractId}`);
       }
 
-      if (!contractLine.cadence_owner) {
-        throw new Error(
-          `Contract line ${contractLineId} is missing cadence_owner and must be normalized before linking.`,
-        );
-      }
+      // Attaching an unowned line is a new destination decision, not an
+      // unrelated edit of a legacy mismatch. Refuse before the first write.
+      const cadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: contractLine.cadence_owner,
+        sourceBillingFrequency: contractLine.billing_frequency,
+        authoredRate: customRate ?? contractLine.custom_rate,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(db, tenant, contractId),
+        resolution: divergentFrequencyResolution,
+      });
+      const policy = resolveRecurringAuthoringPolicy({
+        lineType: contractLine.contract_line_type,
+        cadenceOwner: cadence.cadence_owner,
+        billingFrequency: cadence.billing_frequency,
+        billingTiming: contractLine.billing_timing,
+      });
 
       // Update contract_lines directly to link it to the contract
       const [updatedLine] = await tenantScopedTable(db, tenant, 'contract_lines')
@@ -169,7 +185,9 @@ const ContractLineMapping = {
         .update({
           contract_id: contractId,
           custom_rate: customRate,
-          cadence_owner: contractLine.cadence_owner,
+          cadence_owner: policy.cadenceOwner,
+          billing_frequency: policy.billingFrequency,
+          billing_timing: policy.billingTiming,
           display_order: 0,
           updated_at: db.fn.now()
         })
