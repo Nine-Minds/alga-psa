@@ -125,3 +125,15 @@ on completing those Git operations. The staging attempt was denied access to the
 worktree's parent `index.lock`; no commit or ancestry repair could run in the sandbox.
 Mission Control must complete the host handoff. Nothing has been pushed or merged
 into main.
+
+
+Rechecked on 2026-11-25 at `8e5b4a3cbd`: fetching main succeeded and confirmed
+`7ead18eb06`; all 68 omitted main files match that commit byte-for-byte. The
+three-dot diff remains 1,060 paths until the host records ancestry. The reviewed
+tip-to-main delta is 231 paths after excluding those omissions (232 with the
+integration record). Engine code, migrations and the deferred client-cycle writers
+match main. Staging was again denied at the parent worktree's `index.lock`, so
+this round cannot claim the blocking scope finding is resolved. The handoff now
+pins the current HEAD, explicitly stages the preserved files and integration
+record, and checks the final three-dot path set after the ancestry merge. No
+runtime code changed, and existing test/browser evidence was reused.
