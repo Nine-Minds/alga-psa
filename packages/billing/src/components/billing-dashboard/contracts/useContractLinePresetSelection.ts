@@ -160,17 +160,13 @@ export function useContractLinePresetSelection({
   const initializeHourlyPreset = useCallback((presetId: string, preset: IContractLinePreset | undefined) => {
     const defaults = hourlyDefaults(preset);
 
+    // Loading defaults populates the form; only user edits create copy overrides.
     setHourlyPresetInputs(prev => ({
       ...prev,
       [presetId]: {
         minimum_billable_time: defaults.minimum_billable_time.toString(),
         round_up_to_nearest: defaults.round_up_to_nearest.toString(),
       },
-    }));
-
-    setHourlyPresetOverrides(prev => ({
-      ...prev,
-      [presetId]: defaults,
     }));
   }, []);
 

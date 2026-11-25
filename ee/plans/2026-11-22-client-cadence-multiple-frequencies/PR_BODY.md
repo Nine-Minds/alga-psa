@@ -441,3 +441,33 @@ main parent `e8e710cfad73edb145c50cc1b5a2aeec6d95f19f`, including `INTEGRATION.m
 another ordinary single-parent commit. The handoff has exact scope and instructions. Nothing was
 pushed. The REST client-cycle writer, service-request mapping and client merge remain the
 operator-approved known gaps; no production audit or customer remediation was executed.
+
+## Preset reset regression correction
+
+Reproduced the reported `ContractDialog.presetOverrideReset` failure on `00b2efc407`:
+checkbox selection loaded hourly defaults and incorrectly emitted both 15-minute values as
+overrides. Loading now initializes only the displayed inputs; explicit edits still produce
+overrides, including zero. Rate loading and the pre-write frequency approval gates remain intact.
+The neighboring Add Lines usage test now supplies the currency and client cycle required by
+the dialog, so its rate-only submission assertion actually reaches the copy action.
+
+Validation: 35 tests passed across six focused suites covering reset/reselect, explicit hourly
+overrides, preset loading/approval, usage copying, cadence copy actions and localization.
+Billing TypeScript and `git diff --check` passed. The reported pre-existing
+`draftContractForResumeActions.test.ts:805` message-key failure was not changed or rerun.
+No schemas or generated artifacts changed. The prior six-window database reproduction and
+browser evidence remain applicable; neither was repeated. The observed contracts-list refresh
+delay remains unattributed and is not claimed fixed.
+
+The code reconciliation with PR #4522 remains intact, including the shared quote builder and
+cadence helper. Main commit `e8e710cfad73edb145c50cc1b5a2aeec6d95f19f` is still not an ancestor of
+HEAD. For the host ancestry handoff, use the latest branch HEAD (this correction starts from
+`00b2efc407878ae78962f4a33f93d8b2a13b12d3`), not the older branch-parent hash recorded above
+and in `INTEGRATION.md`. Preserve all intervening fixes and unrelated untracked files.
+
+The requested commit attempt stopped at `git add`: the sandbox denied creation of
+`alga-psa/.git/worktrees/alga-psa-mc12/index.lock`. No retry or push was attempted.
+Mission Control must commit the four tracked changes in this round: this PR body,
+`useContractLinePresetSelection.ts`, `ContractDialog.presetOverrideReset.test.tsx`, and
+`AddContractLinesDialog.usagePreset.test.tsx`. The pre-existing untracked integration handoff
+remains available; no unrelated file was changed, and no external resources were created.

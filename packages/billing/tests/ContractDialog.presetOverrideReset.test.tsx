@@ -258,4 +258,29 @@ describe('ContractDialog preset override reset', () => {
     expect(rateInput().value).toBe('85.00');
     expect(minimumInput().value).toBe('15');
   });
+
+  it.each([
+    { field: 'minimum_billable_time', inputId: 'min-billable-preset-hourly', value: 0 },
+    { field: 'minimum_billable_time', inputId: 'min-billable-preset-hourly', value: 60 },
+    { field: 'round_up_to_nearest', inputId: 'round-up-preset-hourly', value: 0 },
+    { field: 'round_up_to_nearest', inputId: 'round-up-preset-hourly', value: 30 },
+  ])('copies only the edited hourly field $field=$value', async ({ field, inputId, value }) => {
+    renderDialog();
+    await openDialog();
+    await expandPreset(1);
+
+    const input = document.getElementById(inputId)!;
+    fireEvent.change(input, { target: { value: String(value) } });
+    fireEvent.blur(input);
+    fireEvent.click(document.getElementById('preset-preset-hourly')!);
+    fireEvent.change(document.getElementById('contract-name')!, { target: { value: 'Edited Contract' } });
+    fireEvent.click(screen.getByTestId('client-picker'));
+    fireEvent.click(screen.getAllByTestId('date-picker')[0]);
+
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+
+    await waitFor(() => expect(actionMocks.copyPresetToContractLine).toHaveBeenCalledTimes(1));
+    expect(actionMocks.copyPresetToContractLine.mock.calls[0][2]).toEqual({ [field]: value });
+  });
 });
