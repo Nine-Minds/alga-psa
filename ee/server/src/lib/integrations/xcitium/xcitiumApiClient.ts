@@ -19,8 +19,8 @@ export function normalizeXcitiumUrl(value: string): string {
 }
 
 /**
- * Experimental public v1 adapter. The personal API token's compatibility with
- * auth type 4 still needs verification; do not probe other auth schemes.
+ * Public v1 adapter using auth type 2, verified with a staff API token against
+ * company and device endpoints. No automatic fallback to other authentication schemes.
  * Only inventory reads are exposed (device/load is a read-only POST).
  */
 export class XcitiumApiClient {
@@ -29,7 +29,9 @@ export class XcitiumApiClient {
     const token = validateXcitiumToken(input.token);
     this.http = axios.create({
       baseURL: `${normalizeXcitiumUrl(input.instanceUrl)}/api/rest/v1`,
-      headers: { 'Content-Type': 'application/json', 'x-auth-type': '4', 'x-auth-token': token },
+      // Without the AJAX header this legacy endpoint silently ignores search
+      // and pagination and returns an unfiltered default page.
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'x-auth-type': '2', 'x-auth-token': token },
       timeout: 30_000, maxRedirects: 0, maxContentLength: 10 * 1024 * 1024,
     });
   }
@@ -40,8 +42,17 @@ export class XcitiumApiClient {
       return response.data;
     } catch (error) {
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      if ((status === 401 || status === 403) && axios.isAxiosError(error)) {
+        const body: unknown = error.response?.data;
+        const messages = body && typeof body === 'object'
+          ? [(body as Record<string, unknown>).message, (body as Record<string, unknown>).error] : [];
+        if (messages.some(message => typeof message === 'string'
+          && message.includes('JWTDecodeException') && message.includes('The token was expected to have 3 parts'))) {
+          throw new XcitiumError('Xcitium reports that this authentication method requires a JWT access token. Verify that the endpoint supports staff API tokens.');
+        }
+      }
       if (status === 401) throw new XcitiumError('Xcitium rejected the token. Verify its type, expiry, and API authentication requirements.');
-      if (status === 403) throw new XcitiumError('The Xcitium account does not have permission to read this resource.');
+      if (status === 403) throw new XcitiumError('Xcitium rejected the request (HTTP 403). Verify the API authentication method and token permissions.');
       if (status === 429) throw new XcitiumError('Xcitium rate limited this request. Please try again later.');
       // Never expose Axios config, credentials, response bodies or redirect URLs.
       throw new XcitiumError('Unable to read Xcitium inventory. Check the connection and API documentation.');
@@ -68,26 +79,49 @@ export class XcitiumApiClient {
 
   async listDevices(companyId: number): Promise<XcitiumDevice[]> {
     if (!xcitiumId.safeParse(companyId).success) throw new XcitiumError('Invalid Xcitium company ID.');
-    const parsed = z.object({
-      data: z.array(deviceSchema),
-      pagination: z.object({
-        currentPage: z.number().int(), pageCount: z.number().int().nonnegative(),
-        itemCount: z.number().int().nonnegative(), offset: z.number().int().nonnegative(),
-      }),
-    }).safeParse(await this.read('/device/load', undefined, {
-      search: { attributes: { companyIds: { value: [companyId] } } },
-    }));
-    if (!parsed.success) throw new XcitiumError('Xcitium returned invalid device data or missing pagination.');
-    const { data, pagination } = parsed.data;
-    // The docs describe response pagination but omit request pagination. Until
-    // verified, reject partial inventories instead of guessing how to advance.
-    if (pagination.currentPage !== 1 || pagination.pageCount > 1 || pagination.offset !== 0
-      || pagination.itemCount !== data.length) {
-      throw new XcitiumError('Device pagination needs verification. No devices were imported.');
+    const devices: XcitiumDevice[] = [];
+    const seen = new Set<number>();
+    let expected: { itemCount: number; pageCount: number; pageSize: number } | undefined;
+    for (let page = 0; page < 100; page++) {
+      const parsed = z.object({
+        data: z.array(deviceSchema).max(200),
+        pagination: z.object({
+          currentPage: z.number().int().nonnegative(), pageCount: z.number().int().nonnegative(),
+          pageSize: z.number().int().positive().max(200),
+          itemCount: z.number().int().nonnegative(), offset: z.number().int().nonnegative(),
+        }),
+      }).safeParse(await this.read('/device/load', undefined, {
+        // Verified against the portal's own device-list request. The older
+        // public companyIds filter was silently ignored by the live endpoint.
+        search: {
+          sort: { id: 'desc' },
+          attributes: { company_id: { value: companyId, type: 'eq:int', alias: 'company.id' } },
+          pagination: { pageSize: 200, currentPage: page },
+        },
+      }));
+      if (!parsed.success) throw new XcitiumError('Xcitium returned invalid device data or missing pagination.');
+      const { data, pagination } = parsed.data;
+      for (const device of data) {
+        if (device.company.id !== companyId || seen.has(device.id)) {
+          throw new XcitiumError('Xcitium returned devices outside the selected company or repeated device IDs. No devices were imported.');
+        }
+        seen.add(device.id);
+      }
+      const pageCount = Math.ceil(pagination.itemCount / pagination.pageSize);
+      const expectedLength = Math.min(pagination.pageSize, Math.max(0, pagination.itemCount - pagination.offset));
+      if (pagination.currentPage !== page || pagination.offset !== page * pagination.pageSize
+        || pagination.pageCount !== pageCount || pageCount > 100 || data.length !== expectedLength
+        || (expected && (pagination.itemCount !== expected.itemCount || pagination.pageCount !== expected.pageCount
+          || pagination.pageSize !== expected.pageSize))) {
+        throw new XcitiumError('Xcitium returned incomplete or changing device pagination. No devices were imported.');
+      }
+      expected ??= pagination;
+      devices.push(...data);
+      if (page + 1 >= pageCount) {
+        if (devices.length !== pagination.itemCount) throw new XcitiumError('Xcitium returned incomplete device inventory. No devices were imported.');
+        return devices;
+      }
     }
-    if (data.some(device => device.company.id !== companyId) || new Set(data.map(d => d.id)).size !== data.length) {
-      throw new XcitiumError('Xcitium returned devices outside the selected company or repeated device IDs.');
-    }
-    return data;
+    throw new XcitiumError('Xcitium device pagination exceeded the preview limit. No devices were imported.');
   }
 }

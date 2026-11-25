@@ -13,7 +13,7 @@ export const deviceSchema = z.object({
   friendly_name: z.string().optional(),
   company: z.object({ id: xcitiumId }),
   owner: z.object({ id: xcitiumId.optional(), username: z.string().optional(), email: z.string().optional() }).optional(),
-  model: z.string().optional(),
+  model: z.preprocess(value => value === null ? undefined : value, z.string().optional()),
   os_version: z.string().optional(),
   agent_version: z.string().optional(),
   is_online: z.boolean().optional(),

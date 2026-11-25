@@ -1,7 +1,9 @@
 # Xcitium integration preview (Enterprise)
 
-This branch implements a local development preview. It has not been validated
-against a live Xcitium account. No customer credentials, enrollment tokens,
+This branch implements a local development preview. A live read-only company
+request confirmed that v1 auth type 2 accepts the supplied staff API token.
+Company-scoped device inventory, pagination, and the selected device identity
+have also been verified with read-only calls. Alert access still needs verification. No customer credentials, enrollment tokens,
 hostnames, or device data belong in the repository or its fixtures.
 
 ## Implemented
@@ -51,10 +53,11 @@ Use a dedicated account restricted to a test company before enabling API access.
 Company discovery reads all companies the API account can see. Device import
 still reads the selected company's inventory, then imports only the device whose
 ID and UUID both match the supplied selection. Neither local client mapping nor
-the device selection restricts the API token's upstream access. The current developer session
-did not enable this flag or connect to the customer's portal.
+the device selection restricts the API token's upstream access. Local manual testing
+has been enabled. A read-only company request succeeded using auth type 2;
+no company or device data was imported by that check.
 
-## Public API assumptions that require verification
+## Verified authentication and remaining API assumptions
 
 Sources checked for this implementation:
 
@@ -65,17 +68,67 @@ Sources checked for this implementation:
   `POST /api/rest/v1/device/load`, company filters, inventory fields, and response
   pagination metadata.
 
-The settings-screen personal API token has not been proven compatible with
-`x-auth-type: 4`. The adapter uses the documented scheme and does not try multiple
-header formats, shared gateways, or undocumented endpoints.
+During authorized read-only testing on 2026-11-25, the company endpoint returned:
 
-The device documentation does not specify pagination request fields or the
-company filter's `type` values. This preview submits the documented `companyIds`
-value list and checks every returned company's ID. Until request pagination is
-verified, it accepts only a complete first page with matching item count and
-zero offset. Multi-page device inventories produce a clear error with no writes,
-even when only one test device is selected. No undocumented server-side device
-filter is used.
+- Auth type 4: HTTP 403 with a JWT decoding error for the UUID staff token.
+- Auth type 3: HTTP 400.
+- Auth type 2: HTTP 200 with a valid company list for the supplied staff token.
+- Auth type 2 with a synthetic invalid token: HTTP 401.
+
+The successful response was checked for the expected company schema using a page
+size of one. Customer records were not printed or persisted. Testing stopped
+after type 2 succeeded; type 1 was not tried. The adapter now uses type 2 with
+`x-auth-token` on the configured Endpoint Manager host. Subsequent device tests
+verified the same authentication method; alert access remains unverified.
+
+[Xcitium's staff-token guidance](https://forum.xcitium.com/t/about-api-usage/19544)
+points to the v2 ITSM specification. The v1 device-list page also lists auth types
+1, 2, and 3 without explaining their token requirements. A v2 migration is not
+required for the verified company call. The adapter does not
+automatically try multiple header formats, shared gateways, or undocumented endpoints.
+
+### Verified device request
+
+The portal's device-list payload supplied the filter and pagination structure.
+The [v2 specification](https://api-gw.cmdm.comodo.com/api/v2/itsm/spec/swagger.public.yml),
+accessible through the vendor-published documentation viewer credentials, identifies
+`X-Requested-With: XMLHttpRequest` as required for pagination. Live tests confirmed
+that the v1 endpoint also needs this header to apply search and pagination. Without
+it the endpoint silently returned an unfiltered default page. The scope guard
+prevented asset writes from those responses.
+
+The adapter now sends `POST /api/rest/v1/device/load` with auth type 2,
+`x-auth-token`, `Content-Type: application/json`, and the AJAX header. Its body is:
+
+```json
+{
+  "search": {
+    "sort": { "id": "desc" },
+    "attributes": {
+      "company_id": { "value": 1, "type": "eq:int", "alias": "company.id" }
+    },
+    "pagination": { "pageSize": 200, "currentPage": 0 }
+  }
+}
+```
+
+The company ID above is synthetic; the adapter uses the selected mapping's ID.
+Page numbers are zero-based. The adapter reads at most 100 pages, requires stable
+pagination totals and page sizes, checks offsets and page lengths, rejects
+foreign-company or duplicate device IDs across pages, and returns inventory only
+after all pages validate. Null hardware models are treated as unavailable.
+The selected device's ID and UUID are still checked before any asset writes.
+
+Read-only verification on 2026-11-25 confirmed:
+
+- Every returned device matched the selected company.
+- The selected test device matched both supplied identifiers.
+- A forced two-page read returned the same IDs as a single-page read.
+- A no-match company filter returned no devices.
+
+These diagnostics did not import assets or persist raw customer responses.
+The browser-only `/device/device/load` route requires a browser session and is
+not used by the integration.
 
 Numeric OS/form-factor enums are not guessed. Unknown types remain unknown unless
 the asset already has a type. Enrollment tokens and HTML are discarded by the
@@ -106,8 +159,9 @@ or filtered-out alerts as resolution. Absence-based reconciliation is not enable
 
 ## Remaining work before production
 
-1. Verify authentication, company filtering, and device pagination with a scoped
-   test account; update the wire adapter and add sanitized contract fixtures.
+1. Complete end-to-end local asset import and contact-assignment verification.
+   Authentication, company filtering, and device pagination have passed read-only
+   live checks; automated wire-contract fixtures remain synthetic.
 2. Verify real alert APIs for all requested products and connect the internal
    adapter to an explicit-state feed or a proven complete snapshot protocol.
 3. Verify remote-control link generation and authorization. No `crc:` link is

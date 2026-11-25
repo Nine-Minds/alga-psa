@@ -7,7 +7,7 @@ const request = vi.fn();
 const host = 'example-msp.itsm-us1.comodo.com';
 const makeClient = () => new XcitiumApiClient({ instanceUrl: host, token: 'synthetic-test-token' });
 const device = { id: 10, name: 'TEST-PC', company: { id: 1 }, mdm_token: 'must-not-be-stored', active_components_html: '<script>bad</script>' };
-const inventory = (data: unknown[] = [device]) => ({ data: { data, pagination: { currentPage: 1, pageCount: 1, offset: 0, itemCount: data.length } } });
+const inventory = (data: unknown[] = [device]) => ({ data: { data, pagination: { currentPage: 0, pageSize: 200, pageCount: data.length ? 1 : 0, offset: 0, itemCount: data.length } } });
 
 beforeEach(() => { vi.clearAllMocks(); request.mockReset(); vi.mocked(axios.create).mockReturnValue({ request } as any); });
 describe('Xcitium inventory client', () => {
@@ -20,11 +20,11 @@ describe('Xcitium inventory client', () => {
     expect(() => new XcitiumApiClient({ instanceUrl: host, token: 'test' })).toThrow();
     expect(axios.create).not.toHaveBeenCalled();
   });
-  it('normalizes the known host and disables redirects', () => {
+  it('uses the verified staff-token authentication type, normalizes the host, and disables redirects', () => {
     expect(normalizeXcitiumUrl(host)).toBe(`https://${host}`);
     makeClient();
     expect(axios.create).toHaveBeenCalledWith(expect.objectContaining({ maxRedirects: 0, timeout: 30000,
-      headers: { 'Content-Type': 'application/json', 'x-auth-type': '4', 'x-auth-token': 'synthetic-test-token' } }));
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'x-auth-type': '2', 'x-auth-token': 'synthetic-test-token' } }));
   });
   it('walks documented company pages', async () => {
     request.mockResolvedValueOnce({ data: { data: Array.from({ length: 200 }, (_, i) => ({ id: i + 1, name: `Company ${i}` })) } })
@@ -45,20 +45,69 @@ describe('Xcitium inventory client', () => {
     request.mockResolvedValue(inventory());
     expect(await makeClient().listDevices(1)).toEqual([{ id: 10, name: 'TEST-PC', company: { id: 1 } }]);
     expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', url: '/device/load',
-      data: { search: { attributes: { companyIds: { value: [1] } } } } }));
+      data: { search: { sort: { id: 'desc' }, attributes: { company_id: { value: 1, type: 'eq:int', alias: 'company.id' } }, pagination: { pageSize: 200, currentPage: 0 } } } }));
   });
-  it.each([{ currentPage: 2 }, { pageCount: 2 }, { offset: 1 }, { itemCount: 100 }])('rejects incomplete device inventory %s', async pagination => {
+  it('treats a null hardware model as unavailable without weakening device identity checks', async () => {
+    request.mockResolvedValue(inventory([{ ...device, model: null }]));
+    const devices = await makeClient().listDevices(1);
+    expect(devices[0].model).toBeUndefined();
+    expect(devices[0].id).toBe(10);
+    expect(devices[0].company.id).toBe(1);
+  });
+  it.each([{ currentPage: 1 }, { pageCount: 2 }, { pageCount: 0 }, { offset: 1 }, { itemCount: 100 }])('rejects incomplete device inventory %s', async pagination => {
     const response = inventory(); Object.assign(response.data.pagination, pagination);
     request.mockResolvedValue(response);
-    await expect(makeClient().listDevices(1)).rejects.toThrow('pagination needs verification');
+    await expect(makeClient().listDevices(1)).rejects.toThrow('incomplete or changing device pagination');
   });
   it('rejects missing pagination', async () => {
     request.mockResolvedValue({ data: { data: [device] } });
     await expect(makeClient().listDevices(1)).rejects.toThrow('missing pagination');
   });
+  it('reads all company pages before returning inventory, preserving the company filter', async () => {
+    const first = inventory([{ ...device, id: 30 }, { ...device, id: 20 }]);
+    Object.assign(first.data.pagination, { pageSize: 2, pageCount: 2, itemCount: 3 });
+    const second = inventory([device]);
+    Object.assign(second.data.pagination, { pageSize: 2, pageCount: 2, itemCount: 3, currentPage: 1, offset: 2 });
+    request.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    expect((await makeClient().listDevices(1)).map(d => d.id)).toEqual([30, 20, 10]);
+    expect(request).toHaveBeenNthCalledWith(2, expect.objectContaining({ data: { search: {
+      sort: { id: 'desc' }, attributes: { company_id: { value: 1, type: 'eq:int', alias: 'company.id' } },
+      pagination: { pageSize: 200, currentPage: 1 },
+    } } }));
+  });
+  it('accepts a complete empty company response', async () => {
+    request.mockResolvedValue(inventory([]));
+    expect(await makeClient().listDevices(1)).toEqual([]);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it.each(['duplicate', 'foreign', 'changed-count', 'missing-row', 'failed-page'])('rejects %s on a later device page', async failure => {
+    const first = inventory([{ ...device, id: 30 }]);
+    Object.assign(first.data.pagination, { pageSize: 1, pageCount: 2, itemCount: 2 });
+    const second = inventory([{ ...device, id: failure === 'duplicate' ? 30 : 20, company: { id: failure === 'foreign' ? 2 : 1 } }]);
+    Object.assign(second.data.pagination, { pageSize: 1, pageCount: 2, itemCount: failure === 'changed-count' ? 3 : 2, currentPage: 1, offset: 1 });
+    if (failure === 'missing-row') second.data.data = [];
+    request.mockResolvedValueOnce(first);
+    if (failure === 'failed-page') request.mockRejectedValueOnce({ isAxiosError: true, response: { status: 500 } });
+    else request.mockResolvedValueOnce(second);
+    await expect(makeClient().listDevices(1)).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
   it.each([{ devices: [{ ...device, company: { id: 2 } }] }, { devices: [device, device] }])('rejects foreign-company devices and duplicate IDs', async ({ devices }) => {
     request.mockResolvedValue(inventory(devices));
     await expect(makeClient().listDevices(1)).rejects.toThrow('outside the selected company or repeated');
+  });
+  it.each([401, 403])('identifies the JWT format rejection without exposing the upstream message on HTTP %s', async status => {
+    request.mockRejectedValue({ isAxiosError: true, response: { status, data: {
+      message: 'com.auth0.jwt.exceptions.JWTDecodeException: The token was expected to have 3 parts, but got 1. SECRET CUSTOMER-DATA',
+    } } });
+    const error = await makeClient().listCompanies().catch(error => error);
+    expect(error.message).toContain('requires a JWT access token');
+    expect(error.message).not.toMatch(/SECRET|CUSTOMER-DATA|JWTDecodeException/);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it.each([null, '<html>Forbidden</html>', { message: 'Forbidden' }])('does not assume every 403 is an account permission problem', async data => {
+    request.mockRejectedValue({ isAxiosError: true, response: { status: 403, data } });
+    await expect(makeClient().listCompanies()).rejects.toThrow('Verify the API authentication method and token permissions.');
   });
   it.each([401, 403, 429, 500, 302])('does not leak credentials or response data on HTTP %s', async status => {
     request.mockRejectedValue({ isAxiosError: true, response: { status, data: 'CUSTOMER-DATA' }, config: { token: 'SECRET' } });

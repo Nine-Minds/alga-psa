@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 const h = vi.hoisted(() => ({
   get: vi.fn(), save: vi.fn(), test: vi.fn(), discover: vi.fn(), sync: vi.fn(), update: vi.fn(), disconnect: vi.fn(),
 }));
@@ -11,9 +11,18 @@ vi.mock('../../../../lib/actions/integrations/xcitiumActions', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <div>{children}</div>,
   CardContent: ({ children }: any) => <div>{children}</div>, CardHeader: ({ children }: any) => <div>{children}</div>,
-  CardTitle: ({ children }: any) => <h2>{children}</h2> }));
+  CardTitle: ({ children }: any) => <h2>{children}</h2>, CardDescription: ({ children }: any) => <p>{children}</p> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ variant: _variant, children, ...props }: any) => <button {...props}>{children}</button> }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
+vi.mock('@alga-psa/ui/components/Input', () => ({ Input: ({ containerClassName: _containerClassName, ...props }: any) => <input {...props} /> }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  Dialog: ({ isOpen, children, title }: any) => isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null,
+  DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
+}));
+vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: ({ data, columns }: any) => <table><tbody>{data.map((row: any) =>
+  <tr key={row.mapping_id}>{columns.map((column: any) => <td key={column.dataIndex}>{column.render ? column.render(row[column.dataIndex], row) : row[column.dataIndex]}</td>)}</tr>
+)}</tbody></table> }));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ options, value, onValueChange, placeholder }: any) =>
+  <select aria-label={placeholder} value={value} onChange={event => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
@@ -31,13 +40,16 @@ describe('Xcitium preview settings', () => {
     }] } });
     h.sync.mockResolvedValue({ success: true, data: { imported: 1, assigned: 0 } });
     render(<XcitiumIntegrationSettings />);
-    const button = await screen.findByRole('button', { name: 'Import selected test device' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Import device' }));
+    expect(h.sync).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Import device' });
+    const button = within(dialog).getByRole('button', { name: 'Import device' });
     expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Test device ID'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Device ID'), { target: { value: '10' } });
     expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Test device UUID'), { target: { value: 'invalid' } });
+    fireEvent.change(screen.getByLabelText('Device UUID'), { target: { value: 'invalid' } });
     expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Test device UUID'), { target: { value: '{ABCDEF12-ABCD-4BCD-8BCD-ABCDEF123456}' } });
+    fireEvent.change(screen.getByLabelText('Device UUID'), { target: { value: '{ABCDEF12-ABCD-4BCD-8BCD-ABCDEF123456}' } });
     expect(button).toBeEnabled();
     fireEvent.click(button);
     await waitFor(() => expect(h.sync).toHaveBeenCalledWith(mappingId, { id: 10, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456' }));
@@ -47,7 +59,7 @@ describe('Xcitium preview settings', () => {
     await screen.findByText('A token is saved. Leave blank to keep it.');
     expect(h.test).not.toHaveBeenCalled(); expect(h.discover).not.toHaveBeenCalled(); expect(h.sync).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Discover companies' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeDisabled();
   });
   it('saves only the edited configuration and clears the token from the form', async () => {
     render(<XcitiumIntegrationSettings />);
