@@ -1,6 +1,10 @@
 import axios, { type AxiosInstance } from 'axios';
 import { z } from 'zod';
+import { xcitiumDeviceSelectionSchema, type XcitiumDeviceSelection } from './deviceIdentity';
 import { companySchema, deviceSchema, xcitiumId, XcitiumError, validateXcitiumToken, type XcitiumDevice } from './contracts';
+
+// Enrollment tokens stay inside this client and are never returned as inventory.
+const remoteDeviceSchema = deviceSchema.extend({ mdm_token: z.string().max(4096).nullish() });
 
 /** Only known Endpoint Manager host families; never send a token to an arbitrary URL. */
 export function normalizeXcitiumUrl(value: string): string {
@@ -21,7 +25,7 @@ export function normalizeXcitiumUrl(value: string): string {
 /**
  * Public v1 adapter using auth type 2, verified with a staff API token against
  * company and device endpoints. No automatic fallback to other authentication schemes.
- * Only inventory reads are exposed (device/load is a read-only POST).
+ * Inventory reads and on-demand remote link generation are exposed. No session is opened by this client.
  */
 export class XcitiumApiClient {
   private readonly http: AxiosInstance;
@@ -36,7 +40,7 @@ export class XcitiumApiClient {
     });
   }
 
-  private async read(path: '/company' | '/device/load', params?: Record<string, number>, data?: unknown): Promise<unknown> {
+  private async read(path: '/company' | '/device/load' | '/web-rtc/remote-control', params?: Record<string, number>, data?: unknown): Promise<unknown> {
     try {
       const response = await this.http.request({ method: data ? 'POST' : 'GET', url: path, params, data });
       return response.data;
@@ -55,7 +59,7 @@ export class XcitiumApiClient {
       if (status === 403) throw new XcitiumError('Xcitium rejected the request (HTTP 403). Verify the API authentication method and token permissions.');
       if (status === 429) throw new XcitiumError('Xcitium rate limited this request. Please try again later.');
       // Never expose Axios config, credentials, response bodies or redirect URLs.
-      throw new XcitiumError('Unable to read Xcitium inventory. Check the connection and API documentation.');
+      throw new XcitiumError('Unable to complete the Xcitium request. Check the connection and API documentation.');
     }
   }
 
@@ -78,13 +82,49 @@ export class XcitiumApiClient {
   }
 
   async listDevices(companyId: number): Promise<XcitiumDevice[]> {
+    return (await this.loadDevices(companyId)).map(device => deviceSchema.parse(device));
+  }
+
+  async getRemoteControlUrl(companyId: number, selection: XcitiumDeviceSelection): Promise<string> {
+    const selected = xcitiumDeviceSelectionSchema.safeParse(selection);
+    if (!selected.success) throw new XcitiumError('Re-import this device to verify its Xcitium identity before connecting.');
+    const device = (await this.loadDevices(companyId)).find(item => item.id === selected.data.id);
+    if (!device || device.uuid !== selected.data.uuid || device.is_deleted || !device.mdm_token) {
+      throw new XcitiumError('The selected Xcitium device is unavailable or its identity has changed. Refresh the device before connecting.');
+    }
+    const response = await this.read('/web-rtc/remote-control', undefined, { mdmTokens: [device.mdm_token] });
+    const entry = z.object({ status: z.number().int(), message: z.string().optional() }).safeParse(
+      response && typeof response === 'object' ? (response as Record<string, unknown>)[device.mdm_token] : undefined,
+    );
+    if (!entry.success) throw new XcitiumError('Xcitium returned an invalid remote-control response.');
+    if (entry.data.status !== 1) {
+      const messages: Record<number, string> = {
+        2: 'The Xcitium device is offline.', 3: 'The Xcitium device has been deleted.',
+        4: 'This device does not support Xcitium remote control.',
+        5: 'This device is outside the Xcitium token’s access scope.',
+        6: 'Xcitium denied remote-control access to this device.',
+        7: 'Remote control is disabled in the Xcitium portal.',
+      };
+      throw new XcitiumError(messages[entry.data.status] ?? 'Xcitium could not generate a remote-control link.');
+    }
+    // CRC is documented; CRCC is verified against the current desktop client.
+    // These opaque links may contain session credentials: never persist or log them.
+    const link = entry.data.message;
+    // eslint-disable-next-line no-control-regex -- reject control characters in native-client URLs
+    if (!link || link.length > 16384 || !/^crcc?:\/\/[^\s\x00-\x1f\x7f]+$/i.test(link)) {
+      throw new XcitiumError('Xcitium returned an unsupported remote-control link.');
+    }
+    return link;
+  }
+
+  private async loadDevices(companyId: number): Promise<z.infer<typeof remoteDeviceSchema>[]> {
     if (!xcitiumId.safeParse(companyId).success) throw new XcitiumError('Invalid Xcitium company ID.');
-    const devices: XcitiumDevice[] = [];
+    const devices: z.infer<typeof remoteDeviceSchema>[] = [];
     const seen = new Set<number>();
     let expected: { itemCount: number; pageCount: number; pageSize: number } | undefined;
     for (let page = 0; page < 100; page++) {
       const parsed = z.object({
-        data: z.array(deviceSchema).max(200),
+        data: z.array(remoteDeviceSchema).max(200),
         pagination: z.object({
           currentPage: z.number().int().nonnegative(), pageCount: z.number().int().nonnegative(),
           pageSize: z.number().int().positive().max(200),

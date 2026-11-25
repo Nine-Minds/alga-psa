@@ -31,10 +31,10 @@ const RMM_PROVIDER_REGISTRY: RmmProviderMetadata[] = [
   {
     id: 'xcitium',
     title: 'Xcitium',
-    description: 'Preview: configure company and device sync. API access is disabled by default; alerts and remote control are pending verification.',
+    description: 'Sync selected devices and launch Xcitium remote control. Alert ingestion is pending API verification.',
     icon: 'xcitium',
     badge: { label: 'Enterprise · Preview', variant: 'secondary' },
-    capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: false },
+    capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
     requiresEnterprise: true,
   },
   {

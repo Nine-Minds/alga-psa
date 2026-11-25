@@ -118,3 +118,34 @@ describe('Xcitium inventory client', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Xcitium remote link generation', () => {
+  const selection = { id: 10, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456' };
+  const remoteDevice = { ...device, uuid: selection.uuid };
+  it.each(['crc', 'crcc'])('returns a fresh %s link for only the verified device', async scheme => {
+    request.mockResolvedValueOnce(inventory([remoteDevice])).mockResolvedValueOnce({ data: {
+      'must-not-be-stored': { status: 1, message: `${scheme}://synthetic-session` },
+    } });
+    await expect(makeClient().getRemoteControlUrl(1, selection)).resolves.toBe(`${scheme}://synthetic-session`);
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/web-rtc/remote-control', method: 'POST', data: { mdmTokens: ['must-not-be-stored'] } }));
+  });
+  it.each([
+    { uuid: '11111111-1111-4111-8111-111111111111' }, { is_deleted: true }, { mdm_token: null }, { company: { id: 2 } },
+  ])('does not generate a link for an unverified or unavailable device', async patch => {
+    request.mockResolvedValueOnce(inventory([{ ...remoteDevice, ...patch }]));
+    await expect(makeClient().getRemoteControlUrl(1, selection)).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it.each(['javascript:alert(1)', 'https://example.test/', 'file:///tmp/test', 'crcc://bad\nvalue', 'crcc://'])('rejects unsafe launch URLs', async link => {
+    request.mockResolvedValueOnce(inventory([remoteDevice])).mockResolvedValueOnce({ data: {
+      'must-not-be-stored': { status: 1, message: link },
+    } });
+    await expect(makeClient().getRemoteControlUrl(1, selection)).rejects.toThrow('unsupported remote-control link');
+  });
+  it.each([2, 3, 4, 5, 6, 7, 99])('reports status %s without leaking the enrollment token or upstream message', async status => {
+    request.mockResolvedValueOnce(inventory([remoteDevice])).mockResolvedValueOnce({ data: {
+      'must-not-be-stored': { status, message: 'secret-upstream-message' },
+    } });
+    await expect(makeClient().getRemoteControlUrl(1, selection)).rejects.toThrow();
+  });
+});

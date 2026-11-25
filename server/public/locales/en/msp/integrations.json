@@ -1265,7 +1265,7 @@
           "confirming": "Confirming…",
           "import": "Import as new client",
           "importing": "Importing…",
-        "selectedClient": "the selected client",
+          "selectedClient": "the selected client",
           "preselectExact": "Preselect Exact Matches",
           "refresh": "Refresh Preview",
           "skip": "Skip",
@@ -1756,7 +1756,7 @@
           "importDoneTitle": "Hudu import finished",
           "syncDoneTitle": "Hudu sync finished",
           "importing": "Importing…",
-        "selectedClient": "the selected client",
+          "selectedClient": "the selected client",
           "importAll": "Import all mapped clients",
           "syncing2": "Syncing…",
           "syncAll": "Sync all",
@@ -3618,11 +3618,14 @@
         "loading": "Loading companies…",
         "emptyCompanies": "No companies found. Click Sync Companies to load them from Xcitium.",
         "noMatches": "No companies match your search or filter.",
-        "previewLimits": "Preview supports manual device imports. Scheduled sync, alert tickets, automatic closure, and remote control are not available yet.",
+        "previewLimits": "Import devices individually, then opt their company into scheduled refresh. Only imported devices are refreshed. Remote Desktop opens the installed Xcitium client; re-import older devices once to record their UUID. Alert tickets and automatic closure are pending API verification.",
         "apiDisabled": "API access is disabled. Ask your administrator to enable the Xcitium preview to test the connection and sync companies.",
         "cancel": "Cancel",
         "importing": "Importing…",
-        "selectedClient": "the selected client"
+        "selectedClient": "the selected client",
+        "autoSync": "Scheduled refresh",
+        "autoSyncCompany": "Refresh imported devices for {{company}}",
+        "syncSaved": "Scheduled refresh preference saved."
       }
     },
     "sso": {

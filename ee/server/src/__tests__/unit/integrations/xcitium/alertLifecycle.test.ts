@@ -156,7 +156,7 @@ describe('Xcitium explicit resolution through the shared ticket pipeline', () =>
     expect(h.state.afterCommit).toEqual(hooksAfterReset);
     expect(h.publishWorkflowEvent).toHaveBeenCalledTimes(1);
   });
-  it.each(['rmm', 'edr', 'itdr'])('closes the linked ticket for explicit %s resolution or closure', async product => {
+  it.each(['rmm', 'av', 'edr', 'itdr'])('closes the linked ticket for explicit %s resolution or closure', async product => {
     for (const status of ['resolved', 'closed']) {
       h.state.alertStatus = 'active';
       h.state.updates = [];

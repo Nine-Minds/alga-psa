@@ -17,9 +17,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
+import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
 import { xcitiumDeviceSelectionSchema } from '../../../lib/integrations/xcitium/deviceIdentity';
 import { getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies,
-  syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium } from '../../../lib/actions/integrations/xcitiumActions';
+  syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync } from '../../../lib/actions/integrations/xcitiumActions';
 
 type SettingsResult = Awaited<ReturnType<typeof getXcitiumSettings>>;
 type Settings = Extract<SettingsResult, { success: true }>['data'];
@@ -99,6 +100,15 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
         aria-label={t('integrations.rmm.xcitium.ownerForCompany', { defaultValue: 'Match owners to contacts for {{company}}', company: mapping.external_organization_name })} />,
+    },
+    {
+      title: t('integrations.rmm.xcitium.autoSync', { defaultValue: 'Scheduled refresh' }),
+      dataIndex: 'auto_sync_assets', sortable: false,
+      render: (_value, mapping) => <Switch id={`xcitium-auto-sync-${mapping.mapping_id}`}
+        checked={Boolean(mapping.auto_sync_assets)} disabled={!canReadApi || !mapping.client_id}
+        aria-label={t('integrations.rmm.xcitium.autoSyncCompany', { defaultValue: 'Refresh imported devices for {{company}}', company: mapping.external_organization_name })}
+        onCheckedChange={enabled => void perform(() => setXcitiumCompanyAutoSync({ mappingId: mapping.mapping_id, enabled }),
+          () => t('integrations.rmm.xcitium.syncSaved', { defaultValue: 'Scheduled refresh preference saved.' }))} />,
     },
     {
       title: t('integrations.rmm.xcitium.lastImport', { defaultValue: 'Last Import' }),
@@ -198,10 +208,11 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
             : <DataTable id="xcitium-company-mappings" data={filteredMappings} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
           <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.ownerHelp', { defaultValue: 'Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.' })}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.previewLimits', { defaultValue: 'Preview supports manual device imports. Scheduled sync, alert tickets, automatic closure, and remote control are not available yet.' })}</p>
+        <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.previewLimits', { defaultValue: 'Import devices individually, then opt their company into scheduled refresh. Only imported devices are refreshed. Remote Desktop opens the installed Xcitium client; re-import older devices once to record their UUID. Alert tickets and automatic closure are pending API verification.' })}</p>
         {settings && !settings.previewEnabled && <Alert><AlertDescription>{t('integrations.rmm.xcitium.apiDisabled', { defaultValue: 'API access is disabled. Ask your administrator to enable the Xcitium preview to test the connection and sync companies.' })}</AlertDescription></Alert>}
       </CardContent>
     </Card>
+    {settings?.previewEnabled && settings.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}
     <Dialog id="xcitium-import-device-dialog" isOpen={Boolean(importMapping)} onClose={() => { if (!busy) { setImportMapping(null); setError(null); } }}
       title={t('integrations.rmm.xcitium.importDevice', { defaultValue: 'Import device' })}>
       <DialogContent>

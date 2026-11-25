@@ -4,7 +4,7 @@ import { getAvailableRmmProviderRegistry, getRmmProviderMetadata } from './provi
 describe('RMM provider registry', () => {
   it('exposes the Xcitium preview only in EE without advertising unverified alert or remote-control support', () => {
     expect(getRmmProviderMetadata('xcitium')).toMatchObject({
-      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: false },
+      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
     });
     expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('xcitium');
     expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('xcitium');

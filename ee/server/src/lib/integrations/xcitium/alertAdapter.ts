@@ -3,12 +3,12 @@ import type { NormalizedRmmAlertEvent } from '@alga-psa/shared/rmm/alerts/contra
 import { XcitiumError } from './contracts';
 
 /** INTERNAL seam for a future verified transport, NOT a claimed Xcitium wire format.
- * RMM, EDR and ITDR may reuse IDs, so scope identity by product and company.
+ * RMM, AV, EDR and ITDR may reuse IDs, so scope identity by product and company.
  * No absence-based resolution or outbound writes are supported in this preview.
  */
 const observationSchema = z.object({
   id: z.string().min(1).max(100), companyId: z.string().min(1).max(100),
-  product: z.enum(['rmm', 'edr', 'itdr']),
+  product: z.enum(['rmm', 'av', 'edr', 'itdr']),
   status: z.enum(['active', 'acknowledged', 'resolved', 'closed']),
   severity: z.enum(['critical', 'major', 'moderate', 'minor', 'none']),
   occurredAt: z.string().datetime({ offset: true }),

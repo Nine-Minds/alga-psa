@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   allowed: true, tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(), build: vi.fn(), discover: vi.fn(), sync: vi.fn(),
-  writes: [] as any[], filters: [] as any[], existing: undefined as any,
+  updateCount: 1, writes: [] as any[], filters: [] as any[], existing: undefined as any,
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => h.allowed }));
@@ -16,22 +16,23 @@ vi.mock('@alga-psa/db', () => {
     h.query(tenant, table);
     const query: any = {
       where: (filter: any) => { h.filters.push({ tenant, table, filter }); return query; },
+      whereNotNull: () => query,
       first: async () => table === 'rmm_integrations' ? h.existing : undefined,
       select: () => query, orderBy: async () => [],
       insert: (patch: any) => { h.writes.push({ tenant, table, patch }); return query; },
-      update: async (patch: any) => { h.writes.push({ tenant, table, patch }); },
+      update: async (patch: any) => { h.writes.push({ tenant, table, patch }); return h.updateCount; },
       onConflict: () => query, merge: async () => undefined,
     };
     return query;
   } }) };
 });
 import { getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies, syncXcitiumDevices,
-  updateXcitiumMapping, disconnectXcitium } from '../../../../lib/actions/integrations/xcitiumActions';
+  updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync } from '../../../../lib/actions/integrations/xcitiumActions';
 const user = { user_id: 'actor' };
 const context = { tenant: 'tenant-a' };
 // withAuth is replaced with its authenticated callback for these tests.
 const invoke = (action: unknown, ...args: unknown[]) => (action as any)(user, context, ...args);
-beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); });
+beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: 'version-before-test' }, client: { listCompanies: async () => [] } }); });
 
 describe('Xcitium authenticated actions', () => {
   it.each([undefined, {}, { id: 10 }, { id: 10, uuid: 'invalid' }])('refuses unbounded device imports at the server action boundary', async selection => {
@@ -52,7 +53,7 @@ describe('Xcitium authenticated actions', () => {
     expect(h.query).toHaveBeenCalledWith('tenant-a', 'rmm_integrations');
   });
   it.each([getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies,
-    syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium])('denies unauthorized actions before any database, secret or API access', async action => {
+    syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync])('denies unauthorized actions before any database, secret or API access', async action => {
     h.allowed = false;
     expect(await invoke(action)).toEqual({ success: false, error: 'Forbidden' });
     expect(h.query).not.toHaveBeenCalled(); expect(h.getSecret).not.toHaveBeenCalled();
@@ -86,5 +87,23 @@ describe('Xcitium authenticated actions', () => {
     expect(h.setSecret).toHaveBeenCalledWith('tenant-a', 'xcitium_api_token', null);
     expect(h.writes).toEqual([{ tenant: 'tenant-a', table: 'rmm_integrations', patch: { is_active: false, connected_at: null, updated_at: 'now' } }]);
     expect(h.filters).toContainEqual({ tenant: 'tenant-a', table: 'rmm_integrations', filter: { provider: 'xcitium' } });
+  });
+});
+
+describe('Xcitium schedule activation', () => {
+  it('marks a verified connection active without enabling a schedule', async () => {
+    expect(await invoke(testXcitiumConnection)).toMatchObject({ success: true });
+    expect(h.writes[0].patch).toEqual({ is_active: true, connected_at: 'now', updated_at: 'now' });
+  });
+  it('does not reactivate a connection changed or disconnected during the request', async () => {
+    h.updateCount = 0;
+    expect(await invoke(testXcitiumConnection)).toMatchObject({ success: false, error: expect.stringContaining('changed during') });
+    expect(h.filters[0].filter.updated_at).toBe('version-before-test');
+  });
+  it('opts in only the selected company and integration', async () => {
+    const mappingId = '11111111-1111-4111-8111-111111111111';
+    expect(await invoke(setXcitiumCompanyAutoSync, { mappingId, enabled: true })).toMatchObject({ success: true });
+    expect(h.filters).toContainEqual({ tenant: 'tenant-a', table: 'rmm_organization_mappings', filter: { integration_id: 'integration', mapping_id: mappingId } });
+    expect(h.writes[0].patch).toEqual({ auto_sync_assets: true, updated_at: 'now' });
   });
 });

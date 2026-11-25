@@ -28,6 +28,7 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
+vi.mock('@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings', () => ({ RmmDeviceSyncSettings: () => null }));
 import XcitiumIntegrationSettings from '../../../../components/settings/integrations/XcitiumIntegrationSettings';
 const data = { instanceUrl: 'https://example-msp.itsm-us1.comodo.com', hasToken: true, previewEnabled: false, mappings: [] };
 beforeEach(() => { vi.clearAllMocks(); h.get.mockResolvedValue({ success: true, data }); h.save.mockResolvedValue({ success: true, data: { saved: true } }); });

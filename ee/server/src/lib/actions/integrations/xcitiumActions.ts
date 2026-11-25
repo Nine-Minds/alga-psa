@@ -25,16 +25,16 @@ function action<A extends unknown[], R>(permission: 'read' | 'update', handler: 
 export const getXcitiumSettings = action('read', async (_user, tenant) => {
   const { knex } = await createTenantKnex();
   const db = tenantDb(knex, tenant);
-  const row = await db.table('rmm_integrations').where({ provider: 'xcitium' }).first('integration_id', 'instance_url');
+  const row = await db.table('rmm_integrations').where({ provider: 'xcitium' }).first('integration_id', 'instance_url', 'is_active');
   const secrets = await getSecretProviderInstance();
   const hasToken = Boolean(await secrets.getTenantSecret(tenant, XCITIUM_TOKEN_SECRET));
   const mappings: Array<{
     mapping_id: string; external_organization_name: string; external_organization_id: string;
-    client_id: string | null; contact_assignment_mode: string; last_synced_at: string | null;
+    client_id: string | null; auto_sync_assets: boolean; contact_assignment_mode: string; last_synced_at: string | null;
   }> = row ? await db.table('rmm_organization_mappings').where({ integration_id: row.integration_id })
-    .select('mapping_id', 'external_organization_name', 'external_organization_id', 'client_id', 'contact_assignment_mode', 'last_synced_at')
+    .select('mapping_id', 'external_organization_name', 'external_organization_id', 'client_id', 'auto_sync_assets', 'contact_assignment_mode', 'last_synced_at')
     .orderBy('external_organization_name') : [];
-  return { instanceUrl: row?.instance_url ?? '', hasToken, previewEnabled: xcitiumPreviewEnabled(), mappings };
+  return { isActive: Boolean(row?.is_active), instanceUrl: row?.instance_url ?? '', hasToken, previewEnabled: xcitiumPreviewEnabled(), mappings };
 });
 
 export const saveXcitiumConfiguration = action('update', async (_user, tenant, input: { instanceUrl: string; token?: string }) => {
@@ -76,8 +76,12 @@ export const saveXcitiumConfiguration = action('update', async (_user, tenant, i
 });
 
 export const testXcitiumConnection = action('update', async (_user, tenant) => {
-  const { client } = await buildXcitiumClient(tenant);
+  const { knex, integration, client } = await buildXcitiumClient(tenant);
   const companies = await client.listCompanies();
+  const activated = await tenantDb(knex, tenant).table('rmm_integrations')
+    .where({ integration_id: integration.integration_id, instance_url: integration.instance_url, updated_at: integration.updated_at })
+    .update({ is_active: true, connected_at: knex.fn.now(), updated_at: knex.fn.now() });
+  if (!activated) throw new XcitiumError('The Xcitium configuration changed during the connection test. Please test again.');
   return { companies: companies.length };
 });
 
@@ -127,4 +131,16 @@ export const disconnectXcitium = action('update', async (_user, tenant) => {
   const secrets = await getSecretProviderInstance();
   await secrets.setTenantSecret(tenant, XCITIUM_TOKEN_SECRET, null);
   return { disconnected: true };
+});
+
+export const setXcitiumCompanyAutoSync = action('update', async (user, tenant, input: { mappingId: string; enabled: boolean }) => {
+  const parsed = z.object({ mappingId: z.string().uuid(), enabled: z.boolean() }).safeParse(input);
+  if (!parsed.success) throw new XcitiumError('Invalid sync settings.');
+  if (parsed.data.enabled && !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot sync assets.');
+  const { knex, integration } = await buildXcitiumClient(tenant);
+  const changed = await tenantDb(knex, tenant).table('rmm_organization_mappings')
+    .where({ integration_id: integration.integration_id, mapping_id: parsed.data.mappingId }).whereNotNull('client_id')
+    .update({ auto_sync_assets: parsed.data.enabled, updated_at: knex.fn.now() });
+  if (!changed) throw new XcitiumError('Map this company to an Alga client first.');
+  return { saved: true };
 });

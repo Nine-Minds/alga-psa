@@ -15,6 +15,6 @@ export function mapXcitiumDevice(device: XcitiumDevice, integrationId: string): 
       pendingPatches: device.patches_available_count },
     // The owner is an enrollment identity, not the current signed-in user.
     // Preserve only selected fields, never raw payloads containing mdm_token.
-    metadata: { owner: device.owner ?? null },
+    metadata: { owner: device.owner ?? null, uuid: device.uuid ?? null },
   };
 }

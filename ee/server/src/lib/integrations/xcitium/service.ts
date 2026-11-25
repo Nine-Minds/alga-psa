@@ -37,8 +37,8 @@ export async function discoverXcitiumCompanies(tenant: string) {
   return companies.length;
 }
 
-/** Manual test-device import only. No scheduler is registered by this preview. */
-export async function syncXcitiumCompany(tenant: string, mappingId: string, actorUserId: string, selection: XcitiumDeviceSelection) {
+/** Import or refresh one identity explicitly selected by an operator. */
+export async function syncXcitiumCompany(tenant: string, mappingId: string, actorUserId: string | undefined, selection: XcitiumDeviceSelection, scheduled = false) {
   const selected = xcitiumDeviceSelectionSchema.safeParse(selection);
   if (!selected.success) throw new XcitiumError('Enter the test device ID and UUID before importing.');
   const { knex, integration, client } = await buildXcitiumClient(tenant);
@@ -46,6 +46,7 @@ export async function syncXcitiumCompany(tenant: string, mappingId: string, acto
   const mapping = await db.table('rmm_organization_mappings')
     .where({ integration_id: integration.integration_id, mapping_id: mappingId }).first();
   if (!mapping?.client_id) throw new XcitiumError('Map this Xcitium company to an Alga client first.');
+  if (scheduled && !mapping.auto_sync_assets) return { imported: 0, assigned: 0 };
   // The documented API still reads company inventory. Restrict writes to the
   // explicitly selected identity; this is not an upstream permission boundary.
   const inventory = await client.listDevices(Number(mapping.external_organization_id));
@@ -60,6 +61,7 @@ export async function syncXcitiumCompany(tenant: string, mappingId: string, acto
     const current = await scoped.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();
     if (!current || current.client_id !== mapping.client_id) throw new XcitiumError('The company mapping changed. Please retry the sync.');
+    if (scheduled && !current.auto_sync_assets) return { imported: 0, assigned: 0 };
     let imported = 0;
     let assigned = 0;
     for (const device of devices) {
@@ -97,4 +99,33 @@ export async function syncXcitiumCompany(tenant: string, mappingId: string, acto
       .update({ last_sync_at: trx.fn.now(), sync_status: 'completed', sync_error: null, updated_at: trx.fn.now() });
     return { imported, assigned };
   });
+}
+
+/** Scheduled refresh is restricted to identities already imported by an operator.
+ * Discovering or mapping a company never imports its other devices implicitly.
+ */
+export async function syncXcitiumImportedDevices(tenant: string, integrationId: string) {
+  const { knex, integration } = await buildXcitiumClient(tenant);
+  if (integration.integration_id !== integrationId) throw new XcitiumError('Xcitium integration changed.');
+  const db = tenantDb(knex, tenant);
+  const mappings = await db.table('rmm_organization_mappings')
+    .where({ integration_id: integrationId, auto_sync_assets: true }).whereNotNull('client_id')
+    .select('mapping_id', 'external_organization_id');
+  let devicesProcessed = 0;
+  for (const mapping of mappings) {
+    const identities = await db.table('tenant_external_entity_mappings').where({
+      integration_type: 'xcitium', alga_entity_type: 'asset', external_realm_id: mapping.external_organization_id,
+    }).select('external_entity_id', 'metadata');
+    // Validate the scope before processing any member of it.
+    const selections = identities.map((identity: { external_entity_id: string; metadata?: { uuid?: string } }) => {
+      const selected = xcitiumDeviceSelectionSchema.safeParse({ id: Number(identity.external_entity_id), uuid: identity.metadata?.uuid });
+      if (!selected.success) throw new XcitiumError('Re-import existing Xcitium devices to record their UUIDs before enabling scheduled sync.');
+      return selected.data;
+    });
+    for (const selection of selections) {
+      const result = await syncXcitiumCompany(tenant, mapping.mapping_id, undefined, selection, true);
+      devicesProcessed += result.imported;
+    }
+  }
+  return { devicesProcessed };
 }
