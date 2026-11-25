@@ -3176,9 +3176,10 @@
     "followsClientScheduleUnknownCycle": "Les lignes suivent le calendrier de facturation du client."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "Facturer {{rate}} {{frequency}} selon le calendrier propre au contrat",
+    "contractCadenceWithRate": "Facturer le forfait de {{rate}} {{frequency}} selon le calendrier propre au contrat",
     "contractCadence": "Facturer {{frequency}} selon le calendrier propre au contrat",
-    "clientPeriodWithRate": "Facturer {{rate}} à chaque période {{cycle}} (calendrier client)",
-    "clientPeriod": "Facturer à chaque période {{cycle}} (calendrier client)"
+    "clientPeriodWithRate": "Facturer le forfait de {{rate}} chaque {{cycle}} (calendrier du client)",
+    "clientPeriod": "Facturer à chaque période {{cycle}} (calendrier client)",
+    "bundleRateScope": "Les tarifs du forfait excluent les services facturés à l’unité. Ces services sont facturés séparément selon le calendrier sélectionné."
   }
 }

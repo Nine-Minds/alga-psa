@@ -471,3 +471,34 @@ Mission Control must commit the four tracked changes in this round: this PR body
 `useContractLinePresetSelection.ts`, `ContractDialog.presetOverrideReset.test.tsx`, and
 `AddContractLinesDialog.usagePreset.test.tsx`. The pre-existing untracked integration handoff
 remains available; no unrelated file was changed, and no external resources were created.
+
+
+## Copy approval review corrections and current integration status
+
+Unit-only fixed presets now complete their frequency choice after loading, even when their
+bundle rate is null. Failed loads still block submission. Both preset and template choices
+label the displayed amount as the **bundle** portion and state that unit-priced services are
+charged separately on the selected schedule. A 900.00 bundle plus two 100.00 units therefore
+no longer claims a 900.00 per-period total. The wording is translated in all supported locales.
+Explicit zero and cleared overrides remain accurate, and stale unit-only bundle rates are hidden.
+
+The exported `contractActions.addContractLine` action now accepts the divergent-frequency
+resolution and forwards it to the transactional clone. It awaits that transaction so its typed
+choice-required and unsupported errors are returned with their localized payloads.
+
+Validation: **200 tests passed across 18 focused suites**, billing TypeScript passed, translation
+validation passed for all 10 locales with zero errors/warnings, and whitespace checks passed.
+The earlier six-window engine/MRR reproduction and browser evidence are retained; no new runtime
+or database verification is claimed. No schema changed, so generated API artifacts are unchanged.
+
+Main was fetched through `2a8c32161ed9ca0dc7bea6e5a6850730286a7d88`; its 18 new file changes were
+applied after verifying no overlap with this branch. The merged quote builder/cadence helper
+reconciliation remains intact. **Merge ancestry and committed-diff approval remain blocked:**
+the sandbox refused `ORIG_HEAD.lock`. HEAD is still `ee8d55c2b8`, with the old merge base.
+`INTEGRATION.md` now supersedes the earlier host instructions with the exact latest main parent,
+staging instructions for 70 byte-identical untracked main files, and compliant commit messages.
+An ordinary commit alone will not fix the review scope. Nothing was pushed.
+
+The REST contract-line 400 compatibility change, deployment-time MRR change with unchanged engine
+billing, and excluded REST/service-request/client-merge cycle writers remain as documented above.
+No production exposure query or customer remediation was performed.

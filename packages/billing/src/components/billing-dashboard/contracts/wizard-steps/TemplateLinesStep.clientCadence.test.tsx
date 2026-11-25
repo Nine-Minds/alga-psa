@@ -112,8 +112,8 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
   it('asks the divergent line which cadence it means, with both rates spelled out', () => {
     const { container } = render(<Harness view={makeView({ frequency: 'quarterly' })} />);
     expect(container.querySelector('[data-automation-id="tpl-line-frequency-choice-l1"]')).not.toBeNull();
-    expect(screen.getByText(/Bill \$900\.00 quarterly on the contract’s own schedule/)).toBeTruthy();
-    expect(screen.getByText(/Bill \$900\.00 every monthly \(client schedule\)/)).toBeTruthy();
+    expect(screen.getByText(/Bill bundle \$900\.00 quarterly on the contract’s own schedule/)).toBeTruthy();
+    expect(screen.getByText(/Bill bundle \$900\.00 every monthly \(client schedule\)/)).toBeTruthy();
   });
 
   it('records the answer as the line edit the clone reads', () => {
@@ -123,6 +123,22 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     expect(latest).toEqual([
       { template_line_id: 'l1', divergent_frequency_resolution: 'contract-cadence' },
     ]);
+  });
+
+  it('qualifies a mixed fixed bundle amount and its additional unit charges before approval', () => {
+    const view = makeView({ frequency: 'quarterly' });
+    view.lines[0].services.push({
+      ...view.lines[0].services[0],
+      service_id: 'seats',
+      service_name: 'Seats',
+      pricing_basis: 'unit',
+      quantity: 2,
+      rate: field({ slot_key: 'seats', template_amount: 10000, amount: 10000 }),
+    });
+    render(<Harness view={view} />);
+    expect(screen.getByText(/Bill bundle \$900\.00 every monthly/)).toBeInTheDocument();
+    expect(screen.getByText('Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule.')).toBeInTheDocument();
+    expect(screen.queryByText(/Bill \$900\.00/)).toBeNull();
   });
 
   // A bi-weekly or semi-annually client has no matching value in the line

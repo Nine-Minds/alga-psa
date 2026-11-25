@@ -25,6 +25,11 @@ import {
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import {
+  isClientCadenceFrequencyNotAllowedError,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
@@ -69,6 +74,9 @@ class ContractActionDomainError extends Error {
 }
 
 function contractActionErrorFrom(error: unknown, permissionMessageKey?: string): ContractActionError | null {
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }
@@ -407,15 +415,16 @@ export const addContractLine = withAuth(async (
   { tenant },
   contractId: string,
   contractLineId: string,
-  customRate?: number
+  customRate?: number,
+  divergentFrequencyResolution?: DivergentFrequencyResolution
 ): Promise<IContractLineMapping | ContractActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
     await assertBillingPermission(user, tenant, 'create', 'modify contract lines');
 
-    return knex.transaction((trx: Knex.Transaction) =>
-      repoAddContractLine(trx, tenant, contractId, contractLineId, customRate).then(async (mapping) => {
+    return await knex.transaction((trx: Knex.Transaction) =>
+      repoAddContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution).then(async (mapping) => {
         // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
         await syncRecurringServicePeriodsForContractLine(trx, {
           tenant,

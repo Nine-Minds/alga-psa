@@ -3176,9 +3176,10 @@
     "followsClientScheduleUnknownCycle": "Lines follow the client's billing schedule."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "Bill {{rate}} {{frequency}} on the contract’s own schedule",
+    "contractCadenceWithRate": "Bill bundle {{rate}} {{frequency}} on the contract’s own schedule",
     "contractCadence": "Bill {{frequency}} on the contract’s own schedule",
-    "clientPeriodWithRate": "Bill {{rate}} every {{cycle}} (client schedule)",
-    "clientPeriod": "Bill every {{cycle}} (client schedule)"
+    "clientPeriodWithRate": "Bill bundle {{rate}} every {{cycle}} (client schedule)",
+    "clientPeriod": "Bill every {{cycle}} (client schedule)",
+    "bundleRateScope": "Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule."
   }
 }

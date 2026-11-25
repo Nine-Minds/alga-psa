@@ -3176,9 +3176,10 @@
     "followsClientScheduleUnknownCycle": "Raderna följer kundens faktureringsschema."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "Fakturera {{rate}} {{frequency}} enligt avtalets eget schema",
+    "contractCadenceWithRate": "Fakturera paketet på {{rate}} {{frequency}} enligt avtalets eget schema",
     "contractCadence": "Fakturera {{frequency}} enligt avtalets eget schema",
-    "clientPeriodWithRate": "Fakturera {{rate}} varje {{cycle}} period (kundens schema)",
-    "clientPeriod": "Fakturera varje {{cycle}} period (kundens schema)"
+    "clientPeriodWithRate": "Fakturera paketet på {{rate}} varje {{cycle}} (kundens schema)",
+    "clientPeriod": "Fakturera varje {{cycle}} period (kundens schema)",
+    "bundleRateScope": "Paketpriser inkluderar inte tjänster med styckpris. Dessa tjänster debiteras separat enligt det valda schemat."
   }
 }

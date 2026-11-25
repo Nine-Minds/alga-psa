@@ -273,7 +273,7 @@ function TemplateLinesBody({
         // asks, before anything is written, when the two differ.
         const followsClientSchedule = (line.cadence_owner ?? 'client') === 'client';
         const cadenceIntent = templateLineClientCadenceIntent(line, view.client_billing_cycle, edit);
-        const rateInContractCurrency = lineRate == null ? null : contractMoney(lineRate);
+        const rateInContractCurrency = line.line_type !== 'Fixed' || lineRate == null ? null : contractMoney(lineRate);
         return (
           <section key={lineId} className="space-y-4 rounded-md border p-4">
             <div className="flex items-center justify-between gap-2">
@@ -319,6 +319,11 @@ function TemplateLinesBody({
                       data-automation-id={`tpl-line-frequency-choice-${lineId}`}
                     >
                       <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(cadenceIntent)}</p>
+                      {line.line_type === 'Fixed' && (
+                        <p className="text-sm">{t('divergentPresetFrequency.bundleRateScope', {
+                          defaultValue: 'Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule.',
+                        })}</p>
+                      )}
                       <RadioGroup
                         id={`tpl-line-frequency-resolution-${lineId}`}
                         name={`tpl-line-frequency-resolution-${lineId}`}
@@ -333,7 +338,7 @@ function TemplateLinesBody({
                             value: 'contract-cadence',
                             label: rateInContractCurrency
                               ? t('divergentPresetFrequency.contractCadenceWithRate', {
-                                  defaultValue: 'Bill {{rate}} {{frequency}} on the contract’s own schedule',
+                                  defaultValue: 'Bill bundle {{rate}} {{frequency}} on the contract’s own schedule',
                                   rate: rateInContractCurrency,
                                   frequency: formatCadenceName(cadenceIntent.authoredFrequency),
                                 })
@@ -346,7 +351,7 @@ function TemplateLinesBody({
                             value: 'client-period',
                             label: rateInContractCurrency
                               ? t('divergentPresetFrequency.clientPeriodWithRate', {
-                                  defaultValue: 'Bill {{rate}} every {{cycle}} (client schedule)',
+                                  defaultValue: 'Bill bundle {{rate}} every {{cycle}} (client schedule)',
                                   rate: rateInContractCurrency,
                                   cycle: formatCadenceName(cadenceIntent.clientCycle),
                                 })

@@ -3176,9 +3176,10 @@
     "followsClientScheduleUnknownCycle": "As linhas seguem o cronograma de faturamento do cliente."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "Faturar {{rate}} {{frequency}} na programação do próprio contrato",
+    "contractCadenceWithRate": "Faturar o pacote de {{rate}} {{frequency}} segundo o calendário do contrato",
     "contractCadence": "Faturar {{frequency}} na programação do próprio contrato",
-    "clientPeriodWithRate": "Faturar {{rate}} a cada período {{cycle}} (programação do cliente)",
-    "clientPeriod": "Faturar a cada período {{cycle}} (programação do cliente)"
+    "clientPeriodWithRate": "Faturar o pacote de {{rate}} a cada {{cycle}} (calendário do cliente)",
+    "clientPeriod": "Faturar a cada período {{cycle}} (programação do cliente)",
+    "bundleRateScope": "As tarifas do pacote excluem serviços com preço por unidade. Esses serviços são cobrados separadamente segundo o calendário selecionado."
   }
 }

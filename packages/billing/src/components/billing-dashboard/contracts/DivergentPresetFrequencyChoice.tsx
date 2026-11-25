@@ -15,6 +15,7 @@ import {
   useFormatClientBillingCycle,
 } from './ClientCadenceFrequencyNotice';
 import type { ContractLinePresetSelection } from './useContractLinePresetSelection';
+import { hasBundleFixedService } from '../../../lib/fixedServiceBasis';
 
 /** An intent that still needs the user: a choice to make, or a refusal to read. */
 export type UnresolvedPresetFrequencyIntent = Extract<
@@ -30,14 +31,18 @@ interface DivergentPresetFrequencyChoiceProps {
 }
 
 function presetRate(selection: ContractLinePresetSelection, presetId: string): number | null {
-  const rate = selection.buildPresetOverrides(presetId)?.base_rate
-    ?? selection.presetFixedConfigs[presetId]?.base_rate;
+  const services = selection.presetServices[presetId] ?? [];
+  // The copy discards a stale bundle rate when every member is unit-priced.
+  if (services.length > 0 && !hasBundleFixedService(services)) return null;
+  const override = selection.buildPresetOverrides(presetId)?.base_rate;
+  const rate = override !== undefined ? override : selection.presetFixedConfigs[presetId]?.base_rate;
   return rate != null && Number.isFinite(Number(rate)) ? Number(rate) : null;
 }
 
-function ratesReady(selection: ContractLinePresetSelection, presetId: string, type: string): boolean {
-  return selection.presetDetailsLoaded[presetId] === true
-    && (type !== 'Fixed' || presetRate(selection, presetId) !== null);
+function ratesReady(selection: ContractLinePresetSelection, presetId: string): boolean {
+  // A successful load may legitimately contain no bundle rate (unit-only or
+  // catalog-priced services). Only the loading state determines readiness.
+  return selection.presetDetailsLoaded[presetId] === true;
 }
 
 /**
@@ -70,7 +75,7 @@ export function DivergentPresetFrequencyChoice({
         const presetId = preset.preset_id;
         const baseRate = presetRate(presetSelection, presetId);
         const rate = baseRate == null ? null : money(baseRate, currencyCode);
-        const ready = ratesReady(presetSelection, presetId, preset.contract_line_type);
+        const ready = ratesReady(presetSelection, presetId);
         if (intent.status === 'unsupported') {
           return (
             <Alert key={presetId} variant="destructive" data-automation-id={`divergent-preset-unsupported-${presetId}`}>
@@ -91,6 +96,11 @@ export function DivergentPresetFrequencyChoice({
             {!ready ? <p role="status">{t('addLines.loading', {
               defaultValue: 'Loading contract line presets...',
             })}</p> : null}
+            {ready && preset.contract_line_type === 'Fixed' ? (
+              <p className="text-sm">{t('divergentPresetFrequency.bundleRateScope', {
+                defaultValue: 'Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule.',
+              })}</p>
+            ) : null}
             {ready && preset.contract_line_type !== 'Fixed' ? (
               <ul className="text-sm">
                 {(presetSelection.presetServices[presetId] ?? []).map((service) => (
@@ -117,7 +127,7 @@ export function DivergentPresetFrequencyChoice({
                   value: 'contract-cadence',
                   label: rate
                     ? t('divergentPresetFrequency.contractCadenceWithRate', {
-                        defaultValue: 'Bill {{rate}} {{frequency}} on the contract’s own schedule',
+                        defaultValue: 'Bill bundle {{rate}} {{frequency}} on the contract’s own schedule',
                         rate,
                         frequency: formatCycle(intent.authoredFrequency),
                       })
@@ -130,7 +140,7 @@ export function DivergentPresetFrequencyChoice({
                   value: 'client-period',
                   label: rate
                     ? t('divergentPresetFrequency.clientPeriodWithRate', {
-                        defaultValue: 'Bill {{rate}} every {{cycle}} (client schedule)',
+                        defaultValue: 'Bill bundle {{rate}} every {{cycle}} (client schedule)',
                         rate,
                         cycle: formatCycle(intent.clientCycle),
                       })
@@ -162,7 +172,7 @@ export function divergentPresetFrequencyBlocker(
 ): { presetName: string; intent: UnresolvedPresetFrequencyIntent } | null {
   for (const { preset, intent } of presetSelection.divergentPresetIntents(clientBillingCycle)) {
     if (intent.status === 'unsupported'
-      || !ratesReady(presetSelection, preset.preset_id, preset.contract_line_type)
+      || !ratesReady(presetSelection, preset.preset_id)
       || !presetSelection.divergentResolutions[preset.preset_id]) {
       return { presetName: preset.preset_name, intent };
     }

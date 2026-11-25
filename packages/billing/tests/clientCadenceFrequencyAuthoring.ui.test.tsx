@@ -285,9 +285,10 @@ describe('resumed draft whose line frequencies are not the client cycle', () => 
   });
 });
 
-it('confirms the effective overridden preset rate, including an explicit zero', () => {
+it('confirms the effective overridden preset rate, including explicit zero and cleared rates', () => {
   const selection = {
     presetFixedConfigs: { preset: { base_rate: 90000 } },
+    presetServices: {},
     presetDetailsLoaded: { preset: true },
     divergentPresetIntents: () => [{
       preset: { preset_id: 'preset', preset_name: 'Quarterly support', contract_line_type: 'Fixed' },
@@ -297,12 +298,16 @@ it('confirms the effective overridden preset rate, including an explicit zero', 
     buildPresetOverrides: () => ({ base_rate: 120000 }),
   } as any;
   const { rerender } = render(<DivergentPresetFrequencyChoice presetSelection={selection} clientBillingCycle="monthly" />);
-  expect(screen.getByText('Bill 1200.00 quarterly on the contract’s own schedule')).toBeTruthy();
-  expect(screen.getByText('Bill 1200.00 every monthly (client schedule)')).toBeTruthy();
+  expect(screen.getByText('Bill bundle 1200.00 quarterly on the contract’s own schedule')).toBeTruthy();
+  expect(screen.getByText('Bill bundle 1200.00 every monthly (client schedule)')).toBeTruthy();
   expect(screen.queryByText(/900.00/)).toBeNull();
   selection.buildPresetOverrides = () => ({ base_rate: 0 });
   rerender(<DivergentPresetFrequencyChoice presetSelection={selection} clientBillingCycle="monthly" />);
-  expect(screen.getByText('Bill 0.00 every monthly (client schedule)')).toBeTruthy();
+  expect(screen.getByText('Bill bundle 0.00 every monthly (client schedule)')).toBeTruthy();
+  selection.buildPresetOverrides = () => ({ base_rate: null });
+  rerender(<DivergentPresetFrequencyChoice presetSelection={selection} clientBillingCycle="monthly" />);
+  expect(screen.getByText('Bill every monthly (client schedule)')).toBeTruthy();
+  expect(screen.queryByText(/900.00/)).toBeNull();
 });
 
 it('the draft keep-frequency choice updates the submitted line owner and passes authoring validation', () => {

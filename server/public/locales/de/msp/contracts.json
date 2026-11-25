@@ -3176,9 +3176,10 @@
     "followsClientScheduleUnknownCycle": "Positionen folgen dem Kundenabrechnungsplan."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "{{rate}} {{frequency}} nach dem eigenen Vertragsplan abrechnen",
+    "contractCadenceWithRate": "Paketpreis {{rate}} {{frequency}} nach dem eigenen Vertragsplan abrechnen",
     "contractCadence": "{{frequency}} nach dem eigenen Vertragsplan abrechnen",
-    "clientPeriodWithRate": "{{rate}} pro {{cycle}} Zeitraum abrechnen (Kundenplan)",
-    "clientPeriod": "Pro {{cycle}} Zeitraum abrechnen (Kundenplan)"
+    "clientPeriodWithRate": "Paketpreis {{rate}} jeden {{cycle}} abrechnen (Kundenplan)",
+    "clientPeriod": "Pro {{cycle}} Zeitraum abrechnen (Kundenplan)",
+    "bundleRateScope": "Paketpreise enthalten keine nach Einheiten berechneten Leistungen. Diese Leistungen werden nach dem gewählten Zeitplan zusätzlich berechnet."
   }
 }

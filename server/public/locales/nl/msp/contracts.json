@@ -3176,9 +3176,10 @@
     "followsClientScheduleUnknownCycle": "Regels volgen het facturatieschema van de klant."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "{{rate}} {{frequency}} factureren op het eigen schema van het contract",
+    "contractCadenceWithRate": "Factureer het pakket van {{rate}} {{frequency}} volgens het eigen contractschema",
     "contractCadence": "{{frequency}} factureren op het eigen schema van het contract",
-    "clientPeriodWithRate": "{{rate}} per {{cycle}} periode factureren (klantschema)",
-    "clientPeriod": "Per {{cycle}} periode factureren (klantschema)"
+    "clientPeriodWithRate": "Factureer het pakket van {{rate}} elke {{cycle}} (klantschema)",
+    "clientPeriod": "Per {{cycle}} periode factureren (klantschema)",
+    "bundleRateScope": "Pakkettarieven zijn exclusief diensten met een eenheidsprijs. Deze diensten worden afzonderlijk gefactureerd volgens het gekozen schema."
   }
 }

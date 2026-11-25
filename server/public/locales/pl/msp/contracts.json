@@ -3188,9 +3188,10 @@
     "followsClientScheduleUnknownCycle": "Pozycje są zgodne z harmonogramem rozliczeń klienta."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "Fakturuj {{rate}} {{frequency}} według własnego harmonogramu umowy",
+    "contractCadenceWithRate": "Nalicz opłatę za pakiet {{rate}} {{frequency}} według harmonogramu umowy",
     "contractCadence": "Fakturuj {{frequency}} według własnego harmonogramu umowy",
-    "clientPeriodWithRate": "Fakturuj {{rate}} w każdym okresie {{cycle}} (harmonogram klienta)",
-    "clientPeriod": "Fakturuj w każdym okresie {{cycle}} (harmonogram klienta)"
+    "clientPeriodWithRate": "Nalicz opłatę za pakiet {{rate}} co {{cycle}} (harmonogram klienta)",
+    "clientPeriod": "Fakturuj w każdym okresie {{cycle}} (harmonogram klienta)",
+    "bundleRateScope": "Stawki pakietowe nie obejmują usług rozliczanych za jednostkę. Te usługi są naliczane oddzielnie według wybranego harmonogramu."
   }
 }

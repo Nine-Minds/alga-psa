@@ -43,8 +43,8 @@ describe('preset financial choice before writes', () => {
     expect(divergentPresetFrequencyBlocker(result.current, 'monthly')).not.toBeNull();
     await act(async () => resolveConfig({ base_rate: 90000 }));
     choice.rerender(<DivergentPresetFrequencyChoice presetSelection={result.current} clientBillingCycle="monthly" />);
-    expect(screen.getByText('Bill 900.00 quarterly on the contract’s own schedule')).toBeEnabled();
-    fireEvent.click(screen.getByText('Bill 900.00 every monthly (client schedule)'));
+    expect(screen.getByText('Bill bundle 900.00 quarterly on the contract’s own schedule')).toBeEnabled();
+    fireEvent.click(screen.getByText('Bill bundle 900.00 every monthly (client schedule)'));
     expect(divergentPresetFrequencyBlocker(result.current, 'monthly')).toBeNull();
     expect(result.current.buildPresetOverrides('quarterly')).toMatchObject({ divergent_frequency_resolution: 'client-period' });
   });
@@ -60,5 +60,57 @@ describe('preset financial choice before writes', () => {
     act(() => result.current.toggleSelect('quarterly'));
     await waitFor(() => expect(result.current.presetDetailsLoaded.quarterly).toBe(true));
     expect(mocks.config).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['contract-cadence', 'client-period'] as const)(
+    'allows a loaded unit-only preset with no bundle rate to choose %s', async (resolution) => {
+      mocks.config.mockResolvedValue({ base_rate: null });
+      mocks.services.mockResolvedValue([
+        { service_id: 'seats', pricing_basis: 'unit', quantity: 2, custom_rate: 10000 },
+      ]);
+      const { result } = renderHook(() => useContractLinePresetSelection({ onActionError: mocks.error }));
+      await act(() => result.current.loadPresets());
+      act(() => result.current.toggleSelect('quarterly'));
+      await waitFor(() => expect(result.current.presetDetailsLoaded.quarterly).toBe(true));
+      render(<DivergentPresetFrequencyChoice presetSelection={result.current} clientBillingCycle="monthly" />);
+      expect(screen.queryByRole('status')).toBeNull();
+      for (const button of screen.getAllByRole('button')) expect(button).toBeEnabled();
+      expect(divergentPresetFrequencyBlocker(result.current, 'monthly')).not.toBeNull();
+      fireEvent.click(screen.getByText(resolution === 'contract-cadence'
+        ? 'Bill quarterly on the contract’s own schedule'
+        : 'Bill every monthly (client schedule)'));
+      expect(divergentPresetFrequencyBlocker(result.current, 'monthly')).toBeNull();
+      expect(result.current.buildPresetOverrides('quarterly')).toEqual({ divergent_frequency_resolution: resolution });
+    },
+  );
+
+  it('identifies the bundle portion and additional unit charges instead of promising a 900.00 total', async () => {
+    mocks.config.mockResolvedValue({ base_rate: 90000 });
+    mocks.services.mockResolvedValue([
+      { service_id: 'support', pricing_basis: 'bundle', quantity: 1 },
+      { service_id: 'seats', pricing_basis: 'unit', quantity: 2, custom_rate: 10000 },
+    ]);
+    const { result } = renderHook(() => useContractLinePresetSelection({ onActionError: mocks.error }));
+    await act(() => result.current.loadPresets());
+    act(() => result.current.toggleSelect('quarterly'));
+    await waitFor(() => expect(result.current.presetDetailsLoaded.quarterly).toBe(true));
+    render(<DivergentPresetFrequencyChoice presetSelection={result.current} clientBillingCycle="monthly" />);
+    expect(screen.getByText('Bill bundle 900.00 every monthly (client schedule)')).toBeEnabled();
+    expect(screen.getByText('Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule.')).toBeInTheDocument();
+    expect(screen.queryByText('Bill 900.00 every monthly (client schedule)')).toBeNull();
+  });
+
+  it('does not show a stale bundle rate that the unit-only copy discards', async () => {
+    mocks.config.mockResolvedValue({ base_rate: 90000 });
+    mocks.services.mockResolvedValue([
+      { service_id: 'seats', pricing_basis: 'unit', quantity: 2, custom_rate: 10000 },
+    ]);
+    const { result } = renderHook(() => useContractLinePresetSelection({ onActionError: mocks.error }));
+    await act(() => result.current.loadPresets());
+    act(() => result.current.toggleSelect('quarterly'));
+    await waitFor(() => expect(result.current.presetDetailsLoaded.quarterly).toBe(true));
+    render(<DivergentPresetFrequencyChoice presetSelection={result.current} clientBillingCycle="monthly" />);
+    expect(screen.queryByText(/900\.00/)).toBeNull();
+    expect(screen.getByText('Bill every monthly (client schedule)')).toBeEnabled();
   });
 });

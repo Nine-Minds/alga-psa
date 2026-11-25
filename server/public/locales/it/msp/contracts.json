@@ -3176,9 +3176,10 @@
     "followsClientScheduleUnknownCycle": "Le righe seguono il piano di fatturazione del cliente."
   },
   "divergentPresetFrequency": {
-    "contractCadenceWithRate": "Fatturare {{rate}} {{frequency}} sulla pianificazione propria del contratto",
+    "contractCadenceWithRate": "Fattura il pacchetto di {{rate}} {{frequency}} secondo il calendario del contratto",
     "contractCadence": "Fatturare {{frequency}} sulla pianificazione propria del contratto",
-    "clientPeriodWithRate": "Fatturare {{rate}} per ogni periodo {{cycle}} (pianificazione del cliente)",
-    "clientPeriod": "Fatturare per ogni periodo {{cycle}} (pianificazione del cliente)"
+    "clientPeriodWithRate": "Fattura il pacchetto di {{rate}} ogni {{cycle}} (calendario del cliente)",
+    "clientPeriod": "Fatturare per ogni periodo {{cycle}} (pianificazione del cliente)",
+    "bundleRateScope": "Le tariffe del pacchetto escludono i servizi con prezzo unitario. Questi servizi vengono addebitati separatamente secondo il calendario selezionato."
   }
 }
