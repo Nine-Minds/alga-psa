@@ -324,6 +324,37 @@ describe.runIf(enabled)('renewal draft dates', () => {
     expect(result.end_date).toBe('2027-12-31');
   });
 
+  it('uses a rolled fallback boundary for both the draft and queue prediction', async () => {
+    const w = await setup();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-02-27T12:00:00Z'));
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      start_date: '2026-01-01', end_date: '2026-02-27',
+      renewal_cycle_start: '2026-01-30', renewal_cycle_end: '2026-02-27',
+      renewal_cycle_key: 'fixed-term:2026-02-27', renewal_term_months: null, renewal_mode: 'auto',
+    });
+    const { listRenewalQueueRows } = await import('../src/actions/renewalsQueueActions');
+    const view: any = await listRenewalQueueRows();
+    expect(view.rows.find((row: any) => row.client_contract_id === w.clientContractId)).toMatchObject({
+      auto_renews_on: '2026-02-28', auto_renews_until: '2026-03-27', renewal_term_months: 1,
+    });
+    expect(await createDraft(w.clientContractId)).toMatchObject({ start_date: '2026-02-28', end_date: '2026-03-27' });
+  });
+
+  it('invalidates a recorded boundary when the assignment start is edited', async () => {
+    const w = await setup();
+    await db('contracts').where({ tenant, contract_id: w.contractId }).update({ status: 'draft', is_active: false });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      renewal_cycle_start: '2026-07-01', renewal_cycle_end: '2026-12-31',
+      renewal_cycle_key: 'fixed-term:2026-12-31',
+    });
+    const { updateClientContractAssignment, resolveCurrentTermStartDate } = await import('@alga-psa/shared/billingClients/clientContracts');
+    await updateClientContractAssignment(db, tenant, w.clientContractId, { start_date: '2025-06-01' });
+    const edited = await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first();
+    expect(edited.renewal_cycle_start).toBeNull();
+    expect(resolveCurrentTermStartDate(edited)).toBe('2025-06-01');
+  });
+
   it('preserves a future authored line start after the evergreen review anchor', async () => {
     const w = await setup();
     await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
@@ -703,6 +734,7 @@ describe.runIf(enabled)('renewal draft dates after an auto-renewal', () => {
       end_date: '2027-12-31',
       renewal_cycle_start: '2027-01-01',
       renewal_cycle_end: '2027-12-31',
+      renewal_cycle_key: 'fixed-term:2027-12-31',
       renewal_term_months: null,
     });
 

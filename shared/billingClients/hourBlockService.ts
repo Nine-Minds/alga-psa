@@ -552,7 +552,7 @@ export async function isEntryEligibleForBlockBurn(
  * without a dated boundary retain their original immediate-transfer behavior.
  */
 export function blockOwnerAtDate(
-  trx: Knex | Knex.Transaction, tenant: string, workDate: string,
+  trx: Knex | Knex.Transaction, tenant: string, workDate: string | Knex.Raw,
   column: 'contract_line_id' | 'client_contract_id',
 ): Knex.Raw {
   return trx.raw(`COALESCE((SELECT (handoff.metadata->>?)::uuid

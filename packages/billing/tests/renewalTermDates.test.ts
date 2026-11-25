@@ -73,106 +73,60 @@ describe('renewal term dates', () => {
   });
 });
 
-/**
- * Which stored `renewal_cycle_start` is the current term's first day. Three writers touch
- * that column — this branch's extension pass, the renewal queue's maintenance loop and the
- * 2026-02-21 backfill — and only the extension means "this term began here", so a value is
- * trusted only when it is a term boundary of the assignment itself. Trusting a stale value
- * would renew the row for a shorter term than its contract; distrusting a real one would
- * double the term.
- */
 describe('current term start', () => {
-  it('measures from the assignment start when nothing was ever rolled', () => {
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-01-01',
-      end_date: '2026-12-31',
-      renewal_cycle_start: null,
-    })).toBe('2026-01-01');
-
-    // What the backfill and the pre-feature maintenance loop wrote: the start date itself.
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-01-01',
-      end_date: '2026-12-31',
-      renewal_cycle_start: '2026-01-01',
-    })).toBe('2026-01-01');
+  const recordedTerm = (start: string, end: string) => ({
+    start_date: '2026-01-01', end_date: end,
+    renewal_cycle_start: start, renewal_cycle_end: end,
+    renewal_cycle_key: `fixed-term:${end}`,
   });
 
-  it('trusts a boundary one term along, and a second one after that', () => {
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-01-01',
-      end_date: '2027-12-31',
-      renewal_cycle_start: '2027-01-01',
-    })).toBe('2027-01-01');
-
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-01-01',
-      end_date: '2028-12-31',
-      renewal_cycle_start: '2028-01-01',
-    })).toBe('2028-01-01');
+  it('uses a coherent recorded boundary without reconstructing earlier terms', () => {
+    for (const [start, end] of [
+      ['2027-01-01', '2027-12-31'], ['2028-01-01', '2028-12-31'],
+      ['2026-01-30', '2026-02-27'], ['2026-03-28', '2026-04-27'],
+    ]) {
+      const row = recordedTerm(start, end);
+      expect(resolveCurrentTermStartDate(row)).toBe(start);
+      // Normalization must preserve the boundary when a consumer normalizes twice.
+      const normalized = normalizeClientContract({ ...row, is_active: true, renewal_mode: 'auto' });
+      expect(resolveCurrentTermStartDate(normalized)).toBe(start);
+    }
   });
 
-  it('trusts an end-of-month chain, where the walk clamps exactly as the extension did', () => {
-    // 31 Jan 2026 – 28 Feb 2026 is a 29-day term, repeated: 1 Mar, then 30 Mar.
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-01-31',
-      end_date: '2026-03-29',
-      renewal_cycle_start: '2026-03-01',
-    })).toBe('2026-03-01');
-
-    // A monthly chain that clamps: 31 Jan -> 28 Feb -> 28 Mar, which is NOT 31 Jan + 2 months.
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-01-31',
-      end_date: '2026-04-27',
-      renewal_cycle_start: '2026-03-28',
-    })).toBe('2026-03-28');
+  it('falls back for missing, evergreen, mismatched or out-of-bounds cycle metadata', () => {
+    const row = recordedTerm('2026-07-01', '2026-12-31');
+    for (const changes of [
+      { renewal_cycle_start: null }, { renewal_cycle_end: null }, { renewal_cycle_key: null },
+      { renewal_cycle_key: 'evergreen:2026-12-31' },
+      { end_date: '2027-12-31' }, { end_date: null },
+      { renewal_cycle_start: '2025-12-31' }, { renewal_cycle_start: '2027-01-01' },
+    ]) {
+      expect(resolveCurrentTermStartDate({ ...row, ...changes })).toBe('2026-01-01');
+    }
   });
 
-  it('ignores an evergreen anniversary left behind when an end date was added', () => {
-    // The maintenance loop wrote the evergreen cycle start while the row had no end date.
-    // 2027-09-30 is not a term boundary of a contract that started 2026-03-15.
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-03-15',
-      end_date: '2027-09-30',
-      renewal_cycle_start: '2027-03-15',
-    })).toBe('2026-03-15');
+  it('repeats fallback renewals when a day term becomes a whole calendar month', () => {
+    let row = recordedTerm('2026-01-01', '2026-01-29');
+    for (const [start, end, months] of [
+      ['2026-01-30', '2026-02-27', null],
+      ['2026-02-28', '2026-03-27', 1],
+      ['2026-03-28', '2026-04-27', 1],
+      ['2026-04-28', '2026-05-27', 1],
+    ] as const) {
+      const term = computeRenewalTermEndDate({
+        currentStartDate: resolveCurrentTermStartDate(row)!, currentEndDate: row.end_date,
+      });
+      expect(term).toEqual({ startDate: start, endDate: end, termMonths: months });
+      row = recordedTerm(start, end);
+    }
   });
 
-  it('ignores a cycle start stranded by a start date that moved', () => {
-    // start moved back to 2025-06-01; the stored 2026-01-01 is a year before the end but
-    // not a whole term from the new start, so the term is measured from the assignment.
-    expect(resolveCurrentTermStartDate({
-      start_date: '2025-06-01',
-      end_date: '2026-12-31',
-      renewal_cycle_start: '2026-01-01',
-    })).toBe('2025-06-01');
-
-    // start moved forward past the stored value.
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-06-01',
-      end_date: '2026-12-31',
-      renewal_cycle_start: '2026-01-01',
-    })).toBe('2026-06-01');
-  });
-
-  it('never measures an evergreen assignment from a stored cycle start', () => {
-    expect(resolveCurrentTermStartDate({
-      start_date: '2026-03-15',
-      end_date: null,
-      renewal_cycle_start: '2027-03-15',
-    })).toBe('2026-03-15');
-  });
-
-  it('renews a trusted rolled term for its own length, not for the whole assignment', () => {
-    // Two terms already run (2026 and 2027): the next term is 12 months, not 24.
+  it('keeps explicit term changes and centuries of recorded renewals bounded to the current term', () => {
+    expect(resolveCurrentTermStartDate(recordedTerm('2080-01-01', '2080-01-31'))).toBe('2080-01-01');
     expect(computeRenewalTermEndDate({
-      currentStartDate: resolveCurrentTermStartDate({
-        start_date: '2026-01-01',
-        end_date: '2027-12-31',
-        renewal_cycle_start: '2027-01-01',
-      })!,
-      currentEndDate: '2027-12-31',
-      renewalTermMonths: null,
-    })).toEqual({ startDate: '2028-01-01', endDate: '2028-12-31', termMonths: 12 });
+      currentStartDate: resolveCurrentTermStartDate(recordedTerm('2027-01-01', '2027-03-31'))!,
+      currentEndDate: '2027-03-31',
+    })).toEqual({ startDate: '2027-04-01', endDate: '2027-06-30', termMonths: 3 });
   });
 });
 

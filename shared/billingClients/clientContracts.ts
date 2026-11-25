@@ -184,8 +184,8 @@ const addMonthsToDateOnly = (dateOnly: string, months: number): string | undefin
  * repeats as its 29-day length. The fallback term length when a contract carries no
  * `renewal_term_months`.
  *
- * A term authored as "the same day next year" (2 Jan 2026 – 2 Jan 2027) is 367 days and
- * no whole number of months, so it repeats as 367 days and its end date walks forward a
+ * A term authored as "the same day next year" (2 Jan 2026 – 2 Jan 2027) is 366 days and
+ * no whole number of months, so it repeats as 366 days and its end date walks forward a
  * day each renewal. A contract that must renew on calendar months sets
  * `renewal_term_months`, which always wins over this fallback.
  */
@@ -270,65 +270,21 @@ export const computeRenewalTermEndDate = (params: {
 };
 
 /**
- * Walking forward from `startDate` in whole terms of the length `candidate -> endDate` runs,
- * does the walk land exactly on `candidate`?
+ * First day of the current term, recorded atomically by the extension with its end
+ * and fixed-term cycle key. Never infer past boundaries from the latest term's
+ * length: a day-based term can become an exact calendar month on its next renewal.
  *
- * This is what makes a stored `renewal_cycle_start` trustworthy without a new column: an
- * extension always rolls the term by exactly one term length (new start = old end + 1 day,
- * new end = new start + the same length − 1 day), so every boundary it writes lies on the
- * lattice of term boundaries measured from the assignment's own start — including the
- * end-of-month cases, because the walk applies the same clamped month addition in the same
- * steps. A value that is NOT on that lattice was written by something else (an evergreen
- * anniversary left behind when an end date was added, a start date later moved) and is not
- * the current term's first day.
- */
-const TERM_BOUNDARY_WALK_LIMIT = 600;
-const isRolledTermBoundary = (params: {
-  startDate: string;
-  endDate: string;
-  candidate: string;
-}): boolean => {
-  const term = computeTermLength({ startDate: params.candidate, endDate: params.endDate });
-  if (!term) return false;
-  let cursor = params.startDate;
-  for (let step = 0; step < TERM_BOUNDARY_WALK_LIMIT; step += 1) {
-    const next = term.months !== null
-      ? addMonthsToDateOnly(cursor, term.months)
-      : addDaysToDateOnly(cursor, term.days);
-    if (!next || next <= cursor) return false;
-    if (next === params.candidate) return true;
-    if (next > params.candidate) return false;
-    cursor = next;
-  }
-  return false;
-};
-
-/**
- * First day of the term that is ending — the figure every renewal term length is measured
- * from, so one renewal never doubles the next.
- *
- * `start_date` is the first day of the assignment, not of its current term: the auto-renew
- * extension pass moves `end_date` and leaves `start_date` alone, so after one renewal
- * `start_date -> end_date` spans two terms and a 12-month contract would renew for 24
- * months, then 48. The pass therefore records the rolled term's first day in
- * `renewal_cycle_start` and every reader measures from here instead.
- *
- * `renewal_cycle_start` has three writers, and only one of them means "this term began
- * here": the extension pass (above), the renewal queue's maintenance loop, which re-derives
- * it (`start_date` for a fixed-term row before this pass existed, the evergreen cycle start
- * for a row with no end date), and the 2026-02-21 backfill, which set it to `start_date`.
- * So a value can predate this feature — an evergreen anniversary that stayed behind when an
- * end date was added, or a start date later moved — and trusting it blindly would renew such
- * a row for a shorter term than its contract. A stored value is therefore used only when it
- * is a term boundary of this assignment ({@link isRolledTermBoundary}): strictly after the
- * start date, inside a fixed term, and exactly one or more whole terms along from the start.
- * Everything else measures from `start_date`, which is where an un-extended term begins, so
- * nothing has to be backfilled or rewritten.
+ * Matching cycle identity distinguishes a rolled fixed term from a stale evergreen
+ * anniversary or an edited end date. Start-date edits invalidate that identity in
+ * the assignment writer. Legacy rows without a matching cycle use start_date.
+ * No audit label is required: later queue actions may overwrite last_action.
  */
 export const resolveCurrentTermStartDate = (row: {
   start_date?: unknown;
   end_date?: unknown;
   renewal_cycle_start?: unknown;
+  renewal_cycle_end?: unknown;
+  renewal_cycle_key?: unknown;
 }): string | undefined => {
   const startDate = normalizeDateOnly(row.start_date);
   const endDate = normalizeDateOnly(row.end_date);
@@ -339,7 +295,8 @@ export const resolveCurrentTermStartDate = (row: {
     endDate &&
     rolledCycleStart > startDate &&
     rolledCycleStart <= endDate &&
-    isRolledTermBoundary({ startDate, endDate, candidate: rolledCycleStart })
+    normalizeDateOnly(row.renewal_cycle_end) === endDate &&
+    row.renewal_cycle_key === `fixed-term:${endDate}`
   ) {
     return rolledCycleStart;
   }
@@ -531,7 +488,7 @@ export const normalizeClientContract = (
           })
       : undefined;
   if (normalizedEndDate && normalizedStartDate) {
-    normalized.renewal_cycle_start = normalizedStartDate;
+    normalized.renewal_cycle_start = normalized.current_term_start_date;
     normalized.renewal_cycle_end = normalizedEndDate;
   } else if (!normalizedEndDate && normalizedStartDate && normalized.evergreen_review_anchor_date) {
     const evergreenCycleBounds = computeEvergreenCycleBounds({ startDate: normalizedStartDate, now: options.today });
@@ -962,6 +919,9 @@ export async function updateClientContractAssignment(
     if (contract && contract.is_active) {
       throw new ClientContractError('CONFLICT', 'Start date cannot be changed for active contracts. Set the contract to draft first.');
     }
+    // The stored cycle describes the previous assignment dates, not this edited term.
+    sanitized.renewal_cycle_start = null;
+    sanitized.renewal_cycle_end = null;
   }
 
   const [updated] = await tenantDb(knexOrTrx, tenant).table<IClientContract>('client_contracts')

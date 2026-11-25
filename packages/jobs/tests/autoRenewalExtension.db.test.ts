@@ -501,6 +501,28 @@ describe.runIf(enabled)('auto-renew and the prepaid forfeiture pass', () => {
     expect(daysBetween(shiftDays(1), dateOnly(third.end_date))).toBe(firstTermDays);
   });
 
+  it('preserves the recorded boundary when a 29-day fallback becomes a calendar month', async () => {
+    const w = await setup({ renewalTermMonths: null });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      start_date: '2026-01-01', end_date: '2026-01-29',
+      renewal_cycle_start: '2026-01-01', renewal_cycle_end: '2026-01-29',
+      renewal_cycle_key: 'fixed-term:2026-01-29',
+    });
+    for (const [businessDate, start, end] of [
+      ['2026-01-29', '2026-01-30', '2026-02-27'],
+      ['2026-02-27', '2026-02-28', '2026-03-27'],
+      ['2026-03-27', '2026-03-28', '2026-04-27'],
+    ]) {
+      expect(await runAutoRenewalExtensionPass(db, tenant, businessDate)).toEqual([
+        expect.objectContaining({ action: 'extended', newEndDate: end }),
+      ]);
+      const row = await assignment(w.clientContractId);
+      expect(dateOnly(row.renewal_cycle_start)).toBe(start);
+      expect(dateOnly(row.start_date)).toBe('2026-01-01');
+      expect(await runAutoRenewalExtensionPass(db, tenant, businessDate)).toEqual([]);
+    }
+  });
+
   // Two renewals were covered; the third is where a term that measured itself from the
   // assignment start instead of the term that is ending would already have drifted (12, then
   // 24, then 48 months). Driven by the pass's own business date, so the row's dates are moved

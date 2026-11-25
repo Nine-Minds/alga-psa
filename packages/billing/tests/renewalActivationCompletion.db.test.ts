@@ -23,13 +23,19 @@ let db: Knex;
 let tenant: string;
 let userId: string;
 let userType = 'internal';
+let portalClientId: string;
 
 vi.mock('@alga-psa/auth', () => ({
+  withOptionalAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: userType, tenant }, { tenant }, ...args),
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: userType, tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: userType, tenant }, { tenant }, ...args),
+}));
+vi.mock('../../client-portal/src/actions/client-portal-actions/clientBillingPermissions', () => ({
+  getClientIdFromPortalUser: vi.fn(async () => portalClientId),
+  hasClientBillingReadPermission: vi.fn(async () => true),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
@@ -51,7 +57,7 @@ vi.mock('@alga-psa/formatting/avatarUtils', () => ({
 }));
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
-  return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db, tenant })) };
+  return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db, tenant })), getConnection: vi.fn(async () => db) };
 });
 
 const dateOnly = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
@@ -82,6 +88,7 @@ async function setup(opts: {
   tenant = uuidv4();
   userId = uuidv4();
   const clientId = uuidv4();
+  portalClientId = clientId;
   const typeId = uuidv4();
   const serviceId = uuidv4();
   const sourceContractId = uuidv4();
@@ -264,6 +271,14 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     expect((await draw('2027-01-01', w.sourceLineId)).allocations).toHaveLength(0);
     expect((await draw('2027-01-01', w.successorLineId)).allocations).toHaveLength(1);
     expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).remaining_minutes).toBe(30);
+    const { getClientHourBlockBurnHistory } = await import('../../client-portal/src/actions/client-portal-actions/client-billing');
+    const history: any = await getClientHourBlockBurnHistory();
+    expect(history).toHaveLength(3);
+    expect(history).toEqual(expect.arrayContaining([
+      expect.objectContaining({ entry_date: '2026-11-20', contract_name: 'Term A' }),
+      expect.objectContaining({ entry_date: '2026-12-15', contract_name: 'Term A' }),
+      expect.objectContaining({ entry_date: '2027-01-01', contract_name: 'Term A (Renewal Draft)' }),
+    ]));
   });
 
   it.each([120, 0])('keeps the panel and alerts on the effective owner with %i minutes remaining', async (remaining) => {
@@ -313,6 +328,35 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
       .update({ trigger_on_exhaustion: true, trigger_threshold_percent: 75 });
     expect((await evaluatePrepaidBalanceAlertsForTenant(db, tenant, w.clientId)).prepaidBlockAlertsOpened).toBe(1);
     expect(await db('prepaid_balance_alerts').where({ tenant, hour_block_id: blockId, contract_line_id: w.successorLineId }).first()).toBeDefined();
+  });
+
+  it('shows the dated owner in the portal, client block list and usage report', async () => {
+    const w = await setup();
+    const blockId = await insertBlock(w);
+    await db('tenant_settings').insert({ tenant, settings: { timezone: 'America/New_York' } });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
+    await activateViaUiAction(w.successorClientContractId);
+    const { getClientHourBlocks } = await import('../../client-portal/src/actions/client-portal-actions/client-billing');
+    const { listHourBlocks, getHourBlockDetail } = await import('../src/actions/hourBlockActions');
+    const { getHourBlockUsageReport } = await import('../src/actions/contractReportActions');
+    for (const [now, name, lineName, lineId, assignmentId] of [
+      ['2027-01-01T02:00:00Z', 'Term A', 'Block A', w.sourceLineId, w.sourceClientContractId],
+      ['2027-01-01T05:00:00Z', 'Term A (Renewal Draft)', 'Block B', w.successorLineId, w.successorClientContractId],
+    ]) {
+      vi.setSystemTime(new Date(now));
+      const portal: any = await getClientHourBlocks();
+      expect(portal).toEqual(expect.arrayContaining([expect.objectContaining({ block_id: blockId, contract_name: name })]));
+      const client: any = await listHourBlocks(w.clientId);
+      expect(client).toEqual(expect.arrayContaining([expect.objectContaining({ block_id: blockId,
+        contract_name: name, contract_line_name: lineName, contract_line_id: lineId, client_contract_id: assignmentId })]));
+      const detail: any = await getHourBlockDetail(blockId);
+      expect(detail.block).toMatchObject({ contract_name: name, contract_line_name: lineName,
+        contract_line_id: lineId, client_contract_id: assignmentId });
+      const report: any = await getHourBlockUsageReport();
+      expect(report).toEqual(expect.arrayContaining([expect.objectContaining({ block_id: blockId,
+        contract_name: name })]));
+    }
   });
 
   it('re-owns blocks, truncates the extended source term and completes the work item', async () => {
@@ -558,3 +602,42 @@ describe.runIf(enabled)('renewal completion through the contract header update',
      expect((await db('client_contracts').where({ tenant, client_contract_id: w.sourceClientContractId }).first()).created_draft_contract_id).toBe(winnerId);
    });
  });
+
+
+describe.runIf(enabled)('renewal prepaid issuance through UI and REST assignment activation', () => {
+  it.each([['REST', true], ['REST', false], ['UI', true], ['UI', false]] as const)(
+    '%s schedules the opening prepaid issuance with renewal trigger %s', async (path, trigger) => {
+      const w = await setup();
+      const blockId = await insertBlock(w);
+      await db('contract_line_prepaid_blocks').where({ tenant }).update({ trigger_on_renewal: trigger });
+      const sourceIssuanceId = uuidv4();
+      await db('contract_line_block_issuances').insert({
+        tenant, issuance_id: sourceIssuanceId, contract_line_id: w.sourceLineId,
+        client_contract_id: w.sourceClientContractId, client_id: w.clientId,
+        trigger_kind: 'renewal', due_date: '2027-01-01', status: 'scheduled',
+      });
+      const { ContractLineService } = await import('../../../server/src/lib/api/services/ContractLineService');
+      const api = new ContractLineService();
+      vi.spyOn(api as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
+      const context = { tenant, userId, user: { user_id: userId, user_type: 'internal', tenant } } as any;
+      if (path === 'REST') {
+        await api.updateContractAssignment(w.successorContractId, w.successorClientContractId, { is_active: true }, context);
+      } else {
+        expect(await activateViaUiAction(w.successorClientContractId)).not.toHaveProperty('actionError');
+      }
+      expect((await sourceRow(w)).status).toBe('completed');
+      expect(dateOnly((await sourceRow(w)).end_date)).toBe('2026-12-31');
+      expect(await db('hour_blocks').where({ tenant, block_id: blockId }).first()).toMatchObject({ contract_line_id: w.successorLineId });
+      expect(await db('contract_line_block_issuances').where({ tenant, issuance_id: sourceIssuanceId }).first()).toMatchObject({ status: 'cancelled' });
+      const issuances = () => db('contract_line_block_issuances').where({ tenant, contract_line_id: w.successorLineId });
+      const opening = await issuances();
+      expect(opening).toHaveLength(trigger ? 1 : 0);
+      if (trigger) {
+        expect(opening[0]).toMatchObject({ trigger_kind: 'renewal', status: 'scheduled', client_contract_id: w.successorClientContractId });
+        expect(dateOnly(opening[0].due_date)).toBe('2027-01-01');
+      }
+      // Repeated REST saves must not duplicate the opening charge.
+      await api.updateContractAssignment(w.successorContractId, w.successorClientContractId, {}, context);
+      expect(await issuances()).toEqual(opening);
+    });
+});

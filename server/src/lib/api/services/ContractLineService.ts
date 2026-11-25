@@ -94,6 +94,7 @@ import {
   updateClientContractAssignment,
 } from '@alga-psa/shared/billingClients';
 import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
+import { syncPrepaidBlockIssuancesForContract } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
 import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';
@@ -1561,6 +1562,9 @@ export class ContractLineService extends BaseService<IContractLine> {
         contractId,
         sourceRunPrefix: 'api_client_contract_assignment_update',
       });
+      // Completion cancels the source's superseded renewal. Schedule the successor's
+      // opening block in this transaction, just as UI assignment activation does.
+      await syncPrepaidBlockIssuancesForContract(trx, context.tenant, contractId);
       return result;
     });
 

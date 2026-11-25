@@ -42,15 +42,16 @@ renewal. The end date is the last day *inside* the term: for a term starting 2 J
 **1 Jan 2027**, or set `renewal_term_months` to pin the renewal to calendar months whatever the end
 date says.
 
-**Which stored cycle start counts.** `renewal_cycle_start` has three writers, and only the extension
-pass means "this term began here": the queue's maintenance loop re-derives it (the evergreen cycle
-start while a row has no end date), and the 2026-02-21 backfill set it to `start_date`. A stored
-value is therefore used as the current term's first day only when it is a term boundary of the
-assignment itself — strictly after the start date, inside the fixed term, and exactly one or more
-whole terms along from the start, walked with the same clamped month addition the extension uses.
-An evergreen anniversary left behind when an end date was added, or a value stranded by a start date
-that moved, is ignored and the term is measured from `start_date`. Nothing is backfilled and no
-stored row is rewritten to make this true.
+**Which stored cycle start counts.** The extension records `renewal_cycle_start`,
+`renewal_cycle_end` and `renewal_cycle_key` atomically. A recorded start inside the assignment
+is trusted when its end and `fixed-term:<end>` key match the current end date. Normalization
+preserves that boundary; it does not reconstruct history from the latest term's length.
+For example, 1–29 January 2026 repeats as 30 January–27 February. That new term is exactly
+one clamped calendar month, so the following term is 28 February–27 March, not 58 days.
+The same rule drives the job, draft dates and queue predictions. A stale evergreen key or
+changed end date falls back to `start_date`; editing the assignment start invalidates the
+recorded boundary. Later queue actions can overwrite `last_action` without losing it.
+No migration or backfill is needed.
 
 **A page load cannot stop a renewal.** `Contract.getAll` derives `expired` for the contract header
 as soon as `end_date < now`, which is already true on the term's last day — exactly when the
@@ -210,6 +211,11 @@ Additional assignment-writer inventory:
   writer; activate its existing draft assignment instead.
 - `checkAndReactivateExpiredContract` only reactivates expired headers, never draft headers.
   The wizard still refuses to rebuild a live-contract renewal clone, as documented above.
+
+REST assignment saves synchronize prepaid issuances in the same transaction as completion
+and recurring periods, matching the UI. Completion cancels the source's superseded opening
+issuance; the successor schedules exactly one `renewal` issuance at its start when
+`trigger_on_renewal` is enabled, and none when disabled. A repeated save creates no duplicate.
 
 Completion waits for the successor's **own assignment** to be active, because only an active
 assignment bills (`whereLiveRecurringContractLine`). Paths (c) and (d) can move the contract header
@@ -510,4 +516,66 @@ Resolve prepaid balances and alerts at their dated ownership boundary.
 Respect renewal decisions and show full terms and effective portal modes.
 
 The White Rabbit keeps each balance on its proper date. 🐇 📅
+```
+
+
+## Reviewer follow-up: term boundaries, REST issuance and remaining owner reads
+
+The calendar-shape boundary validator has been removed. Existing cycle identity now supplies
+the current term boundary directly. Draft creation selects all three cycle fields, and a
+manual assignment-start edit clears the old boundary. Regression coverage runs the reported
+January 1–29 sequence through multiple job renewals, draft creation and queue prediction.
+
+The client portal balance list, MSP client block list and block detail drawer, and prepaid
+usage report now resolve `blockOwnerAtDate` on the tenant's calendar date. Returned owner IDs
+match the displayed labels. Portal burn history resolves the owner at each entry's work date,
+so historical burns do not change contracts after a handoff. The tests exercise both sides of
+New York midnight, including the hours when UTC is already on the next date.
+
+The REST assignment activation test executes `ContractLineService.updateContractAssignment`
+against PostgreSQL, alongside the UI path, with the renewal trigger both on and off. It checks
+source truncation/completion, block re-ownership, cancellation of the superseded issuance,
+successor opening issuance and repeat-save idempotency.
+
+Validation: 183 distinct focused tests passed across 15 files (84 unit/wiring tests and
+99 PostgreSQL cases). This includes repeated fallback renewals, draft/queue agreement,
+REST/UI issuance parity, dated balances/detail/history, existing clone fidelity,
+authorization, activation guards, prepaid forfeiture ordering and post-renewal billing.
+Billing source/tooling, jobs and client-portal TypeScript checks passed, as did
+`git diff --check`. Initial test-harness and incomplete cycle-fixture failures were corrected
+before the final passing runs. No full suite or CI polling was used.
+
+Only disposable `repro-pg-mc9` / `renewal_review_mc9` was used. The container, database and
+its temporary storage were removed, along with the temporary Vitest configuration and
+secret-provider directory. No production/shared database writes, browser walkthrough,
+deployment, backfill, revival or back-billing occurred. Existing browser evidence is reused;
+the unrelated report-pagination and missing payment-provider-table findings remain outside
+this change.
+
+### Git integration remains a host action
+
+This round attempted `git fetch origin main`; the sandbox denied writing
+`.git/worktrees/alga-psa-mc9/FETCH_HEAD` in the parent checkout. No metadata write was retried,
+and no commit or push was attempted after that denial. A read-only `git ls-remote` confirms
+main is still `7ead18eb06fd7e4704e5caece1798688af21dcc7`, matching local `origin/main`.
+HEAD is `30c7c8b7af`. Main is still not its ancestor, and the three-dot diff still contains
+947 files. **Reviewer finding 4 remains blocked until the host records the integration.**
+
+All 68 main-owned files absent from HEAD still exist byte-for-byte in the worktree. The
+worktree's actual content differs from main in 95 renewal implementation, test, translation
+and operations-document paths; unrelated upstream migrations are unchanged. Do not delete
+upstream files or replace this branch. Mission Control must include those 68 main-owned
+paths and record the prepared integration with both existing HEAD and main as parents,
+preserving these review fixes and other existing work. Then verify main is an ancestor and
+review the resulting three-dot diff. Another single-parent snapshot will not resolve this.
+
+Suggested review-fix commit message (after recording main integration):
+
+```text
+Fix renewal boundaries and prepaid handoffs
+
+Trust recorded term boundaries across calendar changes. Synchronize REST
+renewal issuances and show prepaid ownership at its effective date.
+
+The White Rabbit keeps January's renewal on its own page. 🐇 📅
 ```

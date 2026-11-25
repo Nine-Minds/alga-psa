@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { RenewalWorkItemStatus } from '@alga-psa/types';
+import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
 import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import {
@@ -633,7 +634,11 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
         'clients.client_name'
       );
     db.tenantJoin(blockQuery, 'clients', 'hb.client_id', 'clients.client_id', { type: 'left' });
-    db.tenantJoin(blockQuery, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+    const businessDate = await getTenantLocalToday(knex, tenant);
+    blockQuery.leftJoin('contract_lines as cl', function () {
+      this.on('cl.tenant', '=', 'hb.tenant')
+        .andOn('cl.contract_line_id', '=', blockOwnerAtDate(knex, tenant, businessDate, 'contract_line_id'));
+    });
     db.tenantJoin(blockQuery, 'contracts as c', 'cl.contract_id', 'c.contract_id', { type: 'left' });
     db.tenantJoin(blockQuery, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
     blockQuery.whereNotNull('hb.purchased_at').andWhere('hb.status', '!=', 'pending');

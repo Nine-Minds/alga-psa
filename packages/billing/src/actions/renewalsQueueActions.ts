@@ -878,6 +878,8 @@ async function createRenewalDraftInTransaction(
       // The current term's own first day when the pass has already extended this
       // assignment: the successor's length is measured from there, not from start_date.
       'cc.renewal_cycle_start',
+      'cc.renewal_cycle_end',
+      'cc.renewal_cycle_key',
       'cc.status',
       'cc.created_draft_contract_id',
       'cc.renewal_mode',

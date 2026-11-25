@@ -20,6 +20,9 @@ describe('renewalsQueueActions create-renewal-draft wiring', () => {
     expect(source).toContain('Renewal draft can only be created for pending, renewing or snoozed work items');
     // The draft is a successor term, not an empty one-day header.
     expect(source).toContain('const term = computeRenewalTermEndDate({');
+    for (const column of ['renewal_cycle_start', 'renewal_cycle_end', 'renewal_cycle_key']) {
+      expect(source).toContain(`'cc.${column}'`);
+    }
     expect(source).toContain('start_date: draftStartDate,');
     expect(source).toContain('end_date: draftEndDate,');
     expect(source).toContain('await cloneContractLinesForRenewalDraft(trx, tenant, {');
