@@ -147,10 +147,9 @@ inactive discount, or one whose end has passed by then, is spent and is not copi
 
 A line the MSP **ended inside** the expiring term is not cloned: an in-place extension leaves such a
 line ended, so resurrecting it on the successor would make the draft bill more than the extension it
-stands in for. A line whose end date falls inside the **new** term keeps that end date on the
-successor, for the same reason: it stops billing exactly where the extended term would have stopped
-billing it. (The authored line *start* is still not copied — it belongs to the term it was authored
-in.)
+stands in for. Every authored future line end is preserved, including one beyond the first
+successor term: a subsequent auto-extension still stops billing at that boundary. Authored starts
+after the successor opens are preserved too; earlier starts are clipped by the successor assignment.
 
 A successor is a clone of the **live** contract, so it does not carry `template_contract_id`:
 provenance runs through `renewal_of_contract_id` to the source instead. Carrying it would mark the
@@ -578,4 +577,72 @@ Trust recorded term boundaries across calendar changes. Synchronize REST
 renewal issuances and show prepaid ownership at its effective date.
 
 The White Rabbit keeps January's renewal on its own page. 🐇 📅
+```
+
+
+## Current review follow-up: normal merge and renewal readers
+
+The host preserved the 68 main-owned files in `17fd4962a7` and started the normal merge
+of `origin/main` (`7ead18eb06`). The three conflict files are resolved in the worktree:
+`contractWizardActions.ts`, `contractUpdate.ts`, and `readCoveragePinned.ts`. The shared
+`applyContractHeaderUpdate` retains main's applied-result shape and accepts the actor;
+renewal completion and expired-header reactivation occur in the writing transaction,
+and `publishContractHeaderUpdated` runs after commit. Quick-add retains its atomic
+header/preset/assignment save. The read-coverage exception for assignment updates stays
+removed because that path now checks client scope.
+
+The additional review fixes are:
+
+- Renewal clones preserve every authored future line termination, including an end beyond
+  the first successor term. The database regression creates the draft through the real
+  action and verifies that the engine's billing window stays capped after a later extension.
+- Workflow contract picker values resolve the effective renewal mode with tenant defaults,
+  matching scheduled renewal-decision events. Database tests compare the picker, Run dialog
+  occurrence builder and scheduler for inherited, explicit and absent tenant defaults.
+- Prepaid replenishment treats effective auto-renewals as continuing unless the work item
+  is non-renewing or completed. Both line top-ups and client-wide credit retain their
+  policies, while actual terminations remain suppressed. Eligibility and issuance dates
+  use the tenant business date. Database tests cover all open statuses, explicit overrides,
+  recorded decisions with overdue notice dates, mixed client assignments and New York
+  midnight before UTC's next date would have incorrectly hidden the assignment.
+
+Validation: 81 focused tests passed across six files, including 34 draft-clone cases,
+17 quick-add atomic-save cases, four header-transaction cases, three quick-add renewal
+activation cases, 17 replenishment cases and six workflow picker/scheduler cases.
+Billing source and tooling TypeScript checks passed. The first test attempt used an
+incorrect temporary configuration path; the first database run exposed missing required
+fixture fields and template defaults, corrected before the affected suites passed.
+Prior card evidence covers unchanged engine, extension, activation and UI behavior;
+no full suite, CI polling or repeated browser walkthrough was performed.
+
+Before recording the merge, the endpoint worktree diff against main contains 98 tracked
+paths plus the new workflow database test, all renewal implementation, related readers,
+tests, translations or this operations note. There are no endpoint changes to migrations
+or CI. The current three-dot diff still has 1,017 files because main is not yet an ancestor
+of HEAD; it cannot serve as the final scoped PR review until the two-parent merge is committed.
+Preserve the existing untracked browser evidence. Do not replace the merge with a snapshot.
+
+The requested stage/commit attempt was denied at
+`/Users/natalliabukhtsik/Desktop/projects/alga-psa/.git/worktrees/alga-psa-mc9/index.lock`
+(`Operation not permitted`). No metadata write was retried and nothing was pushed.
+`MERGE_HEAD` remains `7ead18eb06fd7e4704e5caece1798688af21dcc7`; the conflict markers are
+resolved on disk, but the index still needs the host to stage those resolutions.
+Mission Control must commit the existing normal merge, verify main is an ancestor, and
+review `origin/main...HEAD`. That ancestry verification remains blocked until the host commit.
+
+The disposable `repro-pg-mc9` container and its `renewal_review_mc9` database have been
+removed. Its database storage was a tmpfs; no persistent volume or shared database was
+created. Temporary configuration and logs from this follow-up were removed. No production
+action, deployment, revival or back-billing occurred.
+
+Prepared merge commit message:
+
+```text
+Merge main and align renewal billing readers
+
+Preserve atomic contract saves and transactional renewal activation while
+integrating main. Carry future line ends and resolve effective renewal
+modes consistently in workflow tests and prepaid replenishment.
+
+The White Rabbit keeps each renewal on its appointed date. 🐇 📅
 ```

@@ -1098,8 +1098,8 @@ async function createRenewalDraftInTransaction(
  * A line the MSP ended inside the term (`contract_lines.end_date`, exclusive) is NOT
  * cloned: an in-place extension leaves such a line ended, so resurrecting it on the
  * successor would make the draft bill more than the extension it stands in for. A line
- * whose end date falls INSIDE the successor's term keeps that end date, so it stops billing
- * on the successor exactly where it would have stopped on an extended term.
+ * with an authored future end keeps that boundary even beyond the successor's first term,
+ * so later auto-renewals cannot bill past the MSP's original termination date.
  *
  * Returns source line id -> cloned line id for the lines that were copied.
  */
@@ -1152,11 +1152,8 @@ async function cloneContractLinesForRenewalDraft(
         ? Number(activeSchedule.custom_rate)
         : null;
 
-    // An end date inside the new term is carried: the MSP already decided this line stops
-    // then. One past the successor's own end covers the whole term, so the clone stays
-    // open-ended and the term's end is the only boundary.
-    const carriedLineEndDate =
-      lineEndDate && (!params.draftEndDate || lineEndDate <= params.draftEndDate) ? lineEndDate : undefined;
+    // Preserve the authored boundary across later extensions of the successor as well.
+    const carriedLineEndDate = lineEndDate ?? undefined;
 
     const cloned = await cloneContractLineToContract(trx, tenant, line.contract_line_id, params.draftContractId, {
       ...(scheduledRate !== null && Number.isFinite(scheduledRate)

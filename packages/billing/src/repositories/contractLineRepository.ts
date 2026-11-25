@@ -1335,7 +1335,7 @@ export interface CloneContractLineResult {
  *
  * An authored line start later than the successor opening is preserved via `lineStartDate`.
  * Earlier starts are clipped by the successor assignment window. The authored end is copied only when the caller passes
- * `lineEndDate` — a line the MSP ended on a date that falls inside the NEW term has to stop
+ * `lineEndDate` — an authored future line termination (even beyond the new term) has to stop
  * there on the successor too, exactly as it would have on an in-place extension.
  *
  * Contract-to-contract counterpart of {@link cloneTemplateLineToContract}; both feed

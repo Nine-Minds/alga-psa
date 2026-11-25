@@ -594,6 +594,24 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(draftLineNames).toEqual(expect.arrayContaining(['Managed Seats', 'Backup Storage']));
   });
 
+  it('retains a future line termination beyond the successor first term', async () => {
+    const w = await setup();
+    // Existing assignments can have been shortened without editing their line windows.
+    await db('contract_lines').where({ tenant, contract_line_id: w.fixedLineId })
+      .update({ end_date: '2028-06-15' });
+    const result = await createDraft(w.clientContractId);
+    expect(result.end_date).toBe('2027-12-31');
+    const line = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Managed Seats' }).first();
+    expect(dateOnly(line.end_date)).toBe('2028-06-15');
+    // The engine must still cap coverage if the successor later extends another year.
+    const { resolveContractLineBillingWindow } = await import('../src/lib/billing/contractLineWindow');
+    expect(resolveContractLineBillingWindow({ start_date: result.start_date, end_date: '2028-12-31' }, line))
+      .toMatchObject({ coverageEndExclusive: '2028-06-15', inclusiveEnd: '2028-06-14' });
+    expect(dateOnly((await db('contract_lines').where({ tenant, contract_line_id: w.fixedLineId }).first()).end_date))
+      .toBe('2028-06-15');
+  });
+
   it('carries the discounts still in force and leaves the spent ones behind', async () => {
     const w = await setup();
     const liveLineDiscount = uuidv4();
