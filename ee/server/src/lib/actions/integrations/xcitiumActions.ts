@@ -11,6 +11,7 @@ import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizat
 import { XCITIUM_TOKEN_SECRET, XcitiumError, xcitiumErrorMessage, xcitiumPreviewEnabled, validateXcitiumToken } from '../../integrations/xcitium/contracts';
 import { normalizeXcitiumUrl } from '../../integrations/xcitium/xcitiumApiClient';
 import { buildXcitiumClient, discoverXcitiumCompanies, syncXcitiumCompany } from '../../integrations/xcitium/service';
+import { xcitiumDeviceSelectionSchema, type XcitiumDeviceSelection } from '../../integrations/xcitium/deviceIdentity';
 
 function action<A extends unknown[], R>(permission: 'read' | 'update', handler: (user: IUserWithRoles, tenant: string, ...args: A) => Promise<R>) {
   return withAuth(async (user, { tenant }, ...args: A): Promise<{ success: true; data: R } | { success: false; error: string }> => {
@@ -111,10 +112,12 @@ export const updateXcitiumMapping = action('update', async (user, tenant, input:
   return { saved: true };
 });
 
-export const syncXcitiumDevices = action('update', async (user, tenant, mappingId: string) => {
+export const syncXcitiumDevices = action('update', async (user, tenant, mappingId: string, selection: XcitiumDeviceSelection) => {
   if (!z.string().uuid().safeParse(mappingId).success) throw new XcitiumError('Invalid company mapping.');
+  const selected = xcitiumDeviceSelectionSchema.safeParse(selection);
+  if (!selected.success) throw new XcitiumError('Enter the test device ID and UUID before importing.');
   if (!await hasPermission(user, 'asset', 'create') || !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot sync assets.');
-  return syncXcitiumCompany(tenant, mappingId, user.user_id);
+  return syncXcitiumCompany(tenant, mappingId, user.user_id, selected.data);
 });
 
 export const disconnectXcitium = action('update', async (_user, tenant) => {

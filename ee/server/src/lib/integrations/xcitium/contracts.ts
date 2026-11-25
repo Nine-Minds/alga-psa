@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import process from 'node:process';
+import { xcitiumId, xcitiumUuid } from './deviceIdentity';
+export { xcitiumId } from './deviceIdentity';
 
 // Public v1 contracts, not captured customer payloads. Unknown fields (including
 // enrollment tokens and HTML) are deliberately discarded at this boundary.
-export const xcitiumId = z.number().int().positive().safe();
 export const companySchema = z.object({ id: xcitiumId, name: z.string().trim().min(1).max(255) });
 export const deviceSchema = z.object({
   id: xcitiumId,
+  uuid: xcitiumUuid.optional(),
   name: z.string().trim().min(1).max(255),
   friendly_name: z.string().optional(),
   company: z.object({ id: xcitiumId }),

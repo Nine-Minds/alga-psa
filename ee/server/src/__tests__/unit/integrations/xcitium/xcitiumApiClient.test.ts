@@ -11,6 +11,10 @@ const inventory = (data: unknown[] = [device]) => ({ data: { data, pagination: {
 
 beforeEach(() => { vi.clearAllMocks(); request.mockReset(); vi.mocked(axios.create).mockReturnValue({ request } as any); });
 describe('Xcitium inventory client', () => {
+  it('retains and normalizes the documented UUID for device identity verification', async () => {
+    request.mockResolvedValue(inventory([{ ...device, uuid: '{ABCDEF12-ABCD-4BCD-8BCD-ABCDEF123456}' }]));
+    expect((await makeClient().listDevices(1))[0].uuid).toBe('abcdef12-abcd-4bcd-8bcd-abcdef123456');
+  });
   it.each(['http://'+host, 'https://'+host+'/path', 'https://'+host+'?key=x', 'https://'+host+'#x',
     'https://user:pass@'+host, 'https://'+host+':444', 'https://127.0.0.1', 'https://'+host+'.evil.example', 'https://comodo.com'])('rejects unsafe host %s before creating a client', host => {
     expect(() => new XcitiumApiClient({ instanceUrl: host, token: 'test' })).toThrow();

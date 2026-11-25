@@ -23,6 +23,25 @@ import XcitiumIntegrationSettings from '../../../../components/settings/integrat
 const data = { instanceUrl: 'https://example-msp.itsm-us1.comodo.com', hasToken: true, previewEnabled: false, mappings: [] };
 beforeEach(() => { vi.clearAllMocks(); h.get.mockResolvedValue({ success: true, data }); h.save.mockResolvedValue({ success: true, data: { saved: true } }); });
 describe('Xcitium preview settings', () => {
+  it('requires both identifiers before enabling the single-device import', async () => {
+    const mappingId = '11111111-1111-4111-8111-111111111111';
+    h.get.mockResolvedValue({ success: true, data: { ...data, previewEnabled: true, mappings: [{
+      mapping_id: mappingId, client_id: 'client-a', external_organization_name: 'Synthetic company',
+      external_organization_id: '1', contact_assignment_mode: 'off', last_synced_at: null,
+    }] } });
+    h.sync.mockResolvedValue({ success: true, data: { imported: 1, assigned: 0 } });
+    render(<XcitiumIntegrationSettings />);
+    const button = await screen.findByRole('button', { name: 'Import selected test device' });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Test device ID'), { target: { value: '10' } });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Test device UUID'), { target: { value: 'invalid' } });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Test device UUID'), { target: { value: '{ABCDEF12-ABCD-4BCD-8BCD-ABCDEF123456}' } });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() => expect(h.sync).toHaveBeenCalledWith(mappingId, { id: 10, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456' }));
+  });
   it('loads local settings without automatically testing, discovering, or syncing', async () => {
     render(<XcitiumIntegrationSettings />);
     await screen.findByText('A token is saved. Leave blank to keep it.');

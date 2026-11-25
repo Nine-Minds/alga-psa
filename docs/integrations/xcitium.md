@@ -15,8 +15,11 @@ hostnames, or device data belong in the repository or its fixtures.
   errors. Only inventory reads are exposed.
 - Company discovery with explicit client mapping. Discovery does not create
   clients or enable device/alert automation. Rediscovery preserves the mapping.
-- Manual import of one mapped company's devices through shared asset ingestion.
-  The full response is validated before any writes; a company import is atomic.
+- Manual import of one explicitly selected device in a mapped company through
+  shared asset ingestion. Both its numeric device ID and UUID are required and
+  must match the same returned device. UUID comparison accepts surrounding braces
+  and is case-insensitive. Missing or mismatched identities produce no writes.
+  The full response is validated before any writes; the import is atomic.
   Partial inventories, duplicate devices, and unexpected company IDs are rejected.
   Missing devices are never interpreted as deleted devices.
 - Optional assignment from the enrollment owner's email through the existing
@@ -39,14 +42,16 @@ API calls are disabled unless the server administrator sets
 and token is possible while API access remains disabled. Opening settings only
 reads Alga's local configuration.
 
-Enabling the flag permits explicit connection-test, discovery, and per-company
+Enabling the flag permits explicit connection-test, discovery, and test-device
 import buttons; it does not enable scheduled work. Integration records remain
 inactive and this provider registers no scheduled device-sync strategy, alert
 fetcher, outbound reset adapter, or remote-control action.
 
 Use a dedicated account restricted to a test company before enabling API access.
-Company discovery reads all companies the API account can see; local client
-mapping is not an upstream access-control boundary. The current developer session
+Company discovery reads all companies the API account can see. Device import
+still reads the selected company's inventory, then imports only the device whose
+ID and UUID both match the supplied selection. Neither local client mapping nor
+the device selection restricts the API token's upstream access. The current developer session
 did not enable this flag or connect to the customer's portal.
 
 ## Public API assumptions that require verification
@@ -68,7 +73,9 @@ The device documentation does not specify pagination request fields or the
 company filter's `type` values. This preview submits the documented `companyIds`
 value list and checks every returned company's ID. Until request pagination is
 verified, it accepts only a complete first page with matching item count and
-zero offset. Multi-page device inventories produce a clear error with no writes.
+zero offset. Multi-page device inventories produce a clear error with no writes,
+even when only one test device is selected. No undocumented server-side device
+filter is used.
 
 Numeric OS/form-factor enums are not guessed. Unknown types remain unknown unless
 the asset already has a type. Enrollment tokens and HTML are discarded by the

@@ -10,6 +10,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
+import { xcitiumDeviceSelectionSchema } from '../../../lib/integrations/xcitium/deviceIdentity';
 import { getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies,
   syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium } from '../../../lib/actions/integrations/xcitiumActions';
 
@@ -22,6 +23,8 @@ export default function XcitiumIntegrationSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [host, setHost] = useState('');
   const [token, setToken] = useState('');
+  const [testDeviceId, setTestDeviceId] = useState('');
+  const [testDeviceUuid, setTestDeviceUuid] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -49,6 +52,7 @@ export default function XcitiumIntegrationSettings() {
       () => t('integrations.rmm.xcitium.mappingSaved', { defaultValue: 'Company mapping saved.' }));
   }
   const canReadApi = Boolean(settings?.previewEnabled && settings.hasToken && !busy && host === settings.instanceUrl && !token);
+  const selectedDevice = xcitiumDeviceSelectionSchema.safeParse({ id: Number(testDeviceId), uuid: testDeviceUuid });
   return <div className="space-y-6">
     <Card><CardHeader><CardTitle>{t('integrations.rmm.xcitium.title', { defaultValue: 'Xcitium preview' })}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
@@ -78,6 +82,13 @@ export default function XcitiumIntegrationSettings() {
         <Button id="xcitium-discover" variant="outline" disabled={!canReadApi} onClick={() => void perform(syncXcitiumCompanies,
           data => t('integrations.rmm.xcitium.discovered', { defaultValue: '{{count}} companies discovered. Map a client before importing devices.', count: data.companies }))}>{t('integrations.rmm.xcitium.discover', { defaultValue: 'Discover companies' })}</Button>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.ownerHelp', { defaultValue: 'Owner matching uses the enrollment owner’s email, not the signed-in user. Enable it only when enrollment owners represent device users. Manual assignments are preserved.' })}</p>
+        <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.testDeviceHelp', { defaultValue: 'This preview imports only the device matching both identifiers below. The API request still reads company inventory; other devices are not imported.' })}</p>
+        <div><Label htmlFor="xcitium-test-device-id">{t('integrations.rmm.xcitium.testDeviceId', { defaultValue: 'Test device ID' })}</Label>
+          <Input id="xcitium-test-device-id" type="number" min={1} step={1} value={testDeviceId} disabled={busy}
+            onChange={event => setTestDeviceId(event.target.value)} /></div>
+        <div><Label htmlFor="xcitium-test-device-uuid">{t('integrations.rmm.xcitium.testDeviceUuid', { defaultValue: 'Test device UUID' })}</Label>
+          <Input id="xcitium-test-device-uuid" value={testDeviceUuid} disabled={busy}
+            onChange={event => setTestDeviceUuid(event.target.value)} /></div>
         {settings?.mappings.map(mapping => <div key={mapping.mapping_id} className="space-y-3 rounded border p-4">
           <p className="font-medium">{mapping.external_organization_name || mapping.external_organization_id}</p>
           <ClientPicker id={`xcitium-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
@@ -88,10 +99,10 @@ export default function XcitiumIntegrationSettings() {
           <Switch id={`xcitium-owner-${mapping.mapping_id}`} checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
             onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
             label={t('integrations.rmm.xcitium.ownerMatching', { defaultValue: 'Assign devices using the Xcitium owner' })} />
-          <Button id={`xcitium-sync-${mapping.mapping_id}`} variant="outline" disabled={!canReadApi || !mapping.client_id}
-            onClick={() => void perform(() => syncXcitiumDevices(mapping.mapping_id),
-              data => t('integrations.rmm.xcitium.synced', { defaultValue: '{{count}} devices imported; {{assigned}} contacts assigned.', count: data.imported, assigned: data.assigned }))}>
-            {t('integrations.rmm.xcitium.sync', { defaultValue: 'Import this company’s devices' })}
+          <Button id={`xcitium-sync-${mapping.mapping_id}`} variant="outline" disabled={!canReadApi || !mapping.client_id || !selectedDevice.success}
+            onClick={() => { if (selectedDevice.success) void perform(() => syncXcitiumDevices(mapping.mapping_id, selectedDevice.data),
+              data => t('integrations.rmm.xcitium.synced', { defaultValue: '{{count}} devices imported; {{assigned}} contacts assigned.', count: data.imported, assigned: data.assigned })); }}>
+            {t('integrations.rmm.xcitium.sync', { defaultValue: 'Import selected test device' })}
           </Button>
         </div>)}
       </CardContent>

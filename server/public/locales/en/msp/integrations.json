@@ -3578,7 +3578,10 @@
         "ownerHelp": "Owner matching uses the enrollment owner’s email, not the signed-in user. Enable it only when enrollment owners represent device users. Manual assignments are preserved.",
         "ownerMatching": "Assign devices using the Xcitium owner",
         "synced": "{{count}} devices imported; {{assigned}} contacts assigned.",
-        "sync": "Import this company’s devices"
+        "sync": "Import selected test device",
+        "testDeviceHelp": "This preview imports only the device matching both identifiers below. The API request still reads company inventory; other devices are not imported.",
+        "testDeviceId": "Test device ID",
+        "testDeviceUuid": "Test device UUID"
       }
     },
     "sso": {

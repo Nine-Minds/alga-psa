@@ -36,7 +36,8 @@ vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({ ingestNorma
 vi.mock('@alga-psa/shared/rmm/autoAssignFromSignedInUser', () => ({ applyRmmSignedInUserAssignment: h.assign }));
 import { buildXcitiumClient, discoverXcitiumCompanies, syncXcitiumCompany } from '../../../../lib/integrations/xcitium/service';
 
-const device = { id: 10, name: 'SYNTHETIC-PC', company: { id: 1 }, owner: { email: 'owner@example.test' } };
+const selection = { id: 10, uuid: '11111111-1111-4111-8111-111111111111' };
+const device = { ...selection, name: 'SYNTHETIC-PC', company: { id: 1 }, owner: { email: 'owner@example.test' } };
 beforeEach(() => {
   vi.clearAllMocks(); h.queries = []; h.existingAsset = undefined;
   h.mapping.contact_assignment_mode = 'off'; h.mapping.client_id = 'client-a';
@@ -49,6 +50,35 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('Xcitium manual sync', () => {
+  it('imports only the selected device from a company containing other devices', async () => {
+    h.listDevices.mockResolvedValue([{ ...device, id: 11 }, device, { ...device, id: 12 }]);
+    expect(await syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).toEqual({ imported: 1, assigned: 0 });
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+    expect(h.ingest.mock.calls[0][0].snapshot.externalDeviceId).toBe('10');
+  });
+  it.each([undefined, {}, { id: 10 }, { ...selection, id: 0 }, { ...selection, uuid: 'invalid' }])('rejects missing or invalid selection before API access', async input => {
+    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor', input as any)).rejects.toThrow('ID and UUID');
+    expect(h.createClient).not.toHaveBeenCalled(); expect(h.listDevices).not.toHaveBeenCalled();
+    expect(h.ingest).not.toHaveBeenCalled();
+  });
+  it.each([
+    { devices: [] },
+    { devices: [{ ...device, id: 11 }] },
+    { devices: [{ ...device, uuid: '22222222-2222-4222-8222-222222222222' }] },
+    { devices: [{ ...device, uuid: undefined }] },
+    { devices: [{ ...device, company: { id: 2 } }] },
+    { devices: [device, device] },
+  ])('rejects absent, mismatched, foreign or duplicate identities before writes', async ({ devices }) => {
+    h.listDevices.mockResolvedValue(devices);
+    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).rejects.toThrow('not found together');
+    expect(h.transaction).not.toHaveBeenCalled(); expect(h.ingest).not.toHaveBeenCalled();
+    expect(h.queries.every(q => !q.patch)).toBe(true);
+  });
+  it('matches UUIDs with braces and uppercase characters', async () => {
+    const uuid = 'abcdef12-abcd-4bcd-8bcd-abcdef123456';
+    h.listDevices.mockResolvedValue([{ ...device, uuid: `{${uuid.toUpperCase()}}` }]);
+    expect(await syncXcitiumCompany('tenant-a', 'mapping', 'actor', { id: 10, uuid })).toEqual({ imported: 1, assigned: 0 });
+  });
   it('blocks API access by default before reading secrets or constructing the client', async () => {
     vi.stubEnv('XCITIUM_API_PREVIEW_ENABLED', '');
     await expect(buildXcitiumClient('tenant-a')).rejects.toThrow('disabled');
@@ -62,7 +92,7 @@ describe('Xcitium manual sync', () => {
     expect(h.queries.every(q => q.tenant === 'tenant-a')).toBe(true);
   });
   it('only imports a selected mapping in this tenant and integration', async () => {
-    expect(await syncXcitiumCompany('tenant-a', 'mapping', 'actor')).toEqual({ imported: 1, assigned: 0 });
+    expect(await syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).toEqual({ imported: 1, assigned: 0 });
     expect(h.listDevices).toHaveBeenCalledWith(1);
     expect(h.ingest).toHaveBeenCalledWith(expect.objectContaining({ tenant: 'tenant-a', resolvedClientId: 'client-a',
       snapshot: expect.objectContaining({ provider: 'xcitium', integrationId: 'integration', externalScopeId: '1' }) }));
@@ -71,40 +101,40 @@ describe('Xcitium manual sync', () => {
   });
   it('does not request device inventory for an unmapped company', async () => {
     h.mapping.client_id = '';
-    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor')).rejects.toThrow('Map this');
+    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).rejects.toThrow('Map this');
     expect(h.listDevices).not.toHaveBeenCalled();
   });
   it('does not write anything on an API or pagination failure', async () => {
     h.listDevices.mockRejectedValue(new Error('partial inventory'));
-    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor')).rejects.toThrow();
+    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).rejects.toThrow();
     expect(h.transaction).not.toHaveBeenCalled(); expect(h.ingest).not.toHaveBeenCalled();
     expect(h.queries.every(q => !q.patch)).toBe(true);
   });
   it('aborts if the company is remapped while inventory is fetched', async () => {
     h.listDevices.mockImplementation(async () => { h.mapping.client_id = 'client-b'; return [device]; });
-    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor')).rejects.toThrow('mapping changed');
+    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).rejects.toThrow('mapping changed');
     expect(h.ingest).not.toHaveBeenCalled();
   });
   it('preserves serial, location and classified asset type when the API cannot supply them', async () => {
     h.existingAsset = { asset_id: 'asset', client_id: 'client-a', asset_type: 'server', serial_number: 'MANUAL-SERIAL', location: 'Rack 1' };
-    await syncXcitiumCompany('tenant-a', 'mapping', 'actor');
+    await syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection);
     expect(h.ingest.mock.calls[0][0].snapshot).toMatchObject({ assetType: 'server', serialNumber: 'MANUAL-SERIAL', location: 'Rack 1' });
   });
   it('uses guarded assignment only after opt-in, without writing owner as current user', async () => {
     h.mapping.contact_assignment_mode = 'auto';
-    expect(await syncXcitiumCompany('tenant-a', 'mapping', 'actor')).toEqual({ imported: 1, assigned: 1 });
+    expect(await syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).toEqual({ imported: 1, assigned: 1 });
     expect(h.assign).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ tenant: 'tenant-a', clientId: 'client-a',
       provider: 'xcitium', currentUser: 'owner@example.test', actorUserId: 'actor' }));
     expect(h.ingest.mock.calls[0][0].snapshot.extension.currentUser).toBeUndefined();
   });
   it('does not reassign an asset manually moved to another client', async () => {
     h.mapping.contact_assignment_mode = 'auto'; h.existingAsset = { asset_id: 'asset', client_id: 'client-b', asset_type: 'server' };
-    await syncXcitiumCompany('tenant-a', 'mapping', 'actor');
+    await syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection);
     expect(h.assign).not.toHaveBeenCalled();
   });
   it('aborts the transaction on ingest failure without recording a successful sync', async () => {
     h.ingest.mockResolvedValue({ action: 'failed' });
-    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor')).rejects.toThrow('rolled back');
+    await expect(syncXcitiumCompany('tenant-a', 'mapping', 'actor', selection)).rejects.toThrow('rolled back');
     expect(h.queries.every(q => !q.patch)).toBe(true);
   });
 });

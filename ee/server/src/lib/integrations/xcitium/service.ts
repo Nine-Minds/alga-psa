@@ -5,6 +5,7 @@ import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignF
 import { mapXcitiumDevice } from './mappers';
 import { assertXcitiumPreviewEnabled, XCITIUM_TOKEN_SECRET, XcitiumError } from './contracts';
 import { XcitiumApiClient } from './xcitiumApiClient';
+import { xcitiumDeviceSelectionSchema, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
 
 export async function buildXcitiumClient(tenant: string) {
   assertXcitiumPreviewEnabled();
@@ -36,15 +37,24 @@ export async function discoverXcitiumCompanies(tenant: string) {
   return companies.length;
 }
 
-/** Manual, one-company sync only. No scheduler is registered by this preview. */
-export async function syncXcitiumCompany(tenant: string, mappingId: string, actorUserId: string) {
+/** Manual test-device import only. No scheduler is registered by this preview. */
+export async function syncXcitiumCompany(tenant: string, mappingId: string, actorUserId: string, selection: XcitiumDeviceSelection) {
+  const selected = xcitiumDeviceSelectionSchema.safeParse(selection);
+  if (!selected.success) throw new XcitiumError('Enter the test device ID and UUID before importing.');
   const { knex, integration, client } = await buildXcitiumClient(tenant);
   const db = tenantDb(knex, tenant);
   const mapping = await db.table('rmm_organization_mappings')
     .where({ integration_id: integration.integration_id, mapping_id: mappingId }).first();
   if (!mapping?.client_id) throw new XcitiumError('Map this Xcitium company to an Alga client first.');
-  // Fetch and validate the whole inventory before any writes.
-  const devices = await client.listDevices(Number(mapping.external_organization_id));
+  // The documented API still reads company inventory. Restrict writes to the
+  // explicitly selected identity; this is not an upstream permission boundary.
+  const inventory = await client.listDevices(Number(mapping.external_organization_id));
+  const devices = inventory.filter(device => device.id === selected.data.id);
+  const reportedUuid = xcitiumUuid.safeParse(devices[0]?.uuid);
+  if (devices.length !== 1 || !reportedUuid.success || reportedUuid.data !== selected.data.uuid
+    || String(devices[0].company.id) !== String(mapping.external_organization_id)) {
+    throw new XcitiumError('The selected device ID and UUID were not found together in this company. No devices were imported.');
+  }
   return knex.transaction(async trx => {
     const scoped = tenantDb(trx, tenant);
     const current = await scoped.table('rmm_organization_mappings')

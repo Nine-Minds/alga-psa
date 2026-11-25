@@ -34,6 +34,16 @@ const invoke = (action: unknown, ...args: unknown[]) => (action as any)(user, co
 beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); });
 
 describe('Xcitium authenticated actions', () => {
+  it.each([undefined, {}, { id: 10 }, { id: 10, uuid: 'invalid' }])('refuses unbounded device imports at the server action boundary', async selection => {
+    const result = await invoke(syncXcitiumDevices, '11111111-1111-4111-8111-111111111111', selection);
+    expect(result).toMatchObject({ success: false });
+    expect(h.sync).not.toHaveBeenCalled();
+  });
+  it('passes the explicit normalized identity to the sync service', async () => {
+    const mappingId = '11111111-1111-4111-8111-111111111111';
+    await invoke(syncXcitiumDevices, mappingId, { id: 10, uuid: '{ABCDEF12-ABCD-4BCD-8BCD-ABCDEF123456}' });
+    expect(h.sync).toHaveBeenCalledWith('tenant-a', mappingId, 'actor', { id: 10, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456' });
+  });
   it('returns only token presence, never the secret', async () => {
     const result = await invoke(getXcitiumSettings);
     expect(result).toMatchObject({ success: true, data: { hasToken: true } });
