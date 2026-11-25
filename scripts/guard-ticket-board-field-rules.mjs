@@ -122,7 +122,7 @@ const READ_ALLOW_LIST = new Map([
   ['packages/tickets/src/models/ticket.ts', DISPLAY_JOIN],
   ['packages/user-activities/src/actions/activityAggregationActions.ts', DISPLAY_JOIN],
   ['server/src/lib/api/services/ProjectService.ts', DISPLAY_JOIN],
-  ['server/src/lib/api/services/TicketService.ts', `${DISPLAY_JOIN}; its writes go through prepareTicketFieldPatch`],
+  ['server/src/lib/api/services/TicketService.ts', `${DISPLAY_JOIN}; result/count category filters use the shared standard-category predicate; writes go through prepareTicketFieldPatch`],
   ['server/src/lib/eventBus/subscribers/slaNotificationSubscriber.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookTicketPayload.ts', DISPLAY_JOIN],

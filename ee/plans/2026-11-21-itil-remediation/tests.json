@@ -2496,5 +2496,32 @@
     ],
     "implemented": true,
     "description": "Call recordResolution with the real stored deadline to build met/breached completion; the close subscriber publishes it once after commit and retries failed publication with the same idempotency key. Failed or untracked resolutions publish none and MSP closes emit no duplicate stage completion."
+  },
+  {
+    "id": "T277",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "Call REST TicketService.list with standard category and subcategory selections from either ITIL board or the retained migration identity: both boards match, paginated results and totals agree, custom selections stay exact, foreign identities do not expand, and board scope and field-read authorization constrain both queries."
+  },
+  {
+    "id": "T278",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "The ticket-created subscriber propagates a failed stage-entered publication after commit and retries with the same payload and idempotency key; the real after-commit hook queue cannot swallow the failure. Failed commits publish neither the stage event nor backend actions."
+  },
+  {
+    "id": "T279",
+    "commitGroup": "board-type-switch",
+    "featureIds": [
+      "F121"
+    ],
+    "implemented": true,
+    "description": "Render the board editor: the board-type help button has the kebab-case id board-type-help-button and opens the ITIL explanation."
   }
 ]

@@ -10,7 +10,6 @@
  */
 
 import logger from '@alga-psa/core/logger';
-import { registerAfterCommit } from '@alga-psa/db';
 import {
   buildTicketResolutionSlaStageEnteredEvent,
   publishWorkflowTicketSlaStageEvent,
@@ -190,7 +189,7 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
           }
           const createdTicket = ticket;
 
-          const backendActions = await withTransaction(knex, async (trx: Knex.Transaction) => {
+          const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const collected: SlaBackendAction[] = [];
 
             const startResult = await startSlaForTicket(
@@ -205,33 +204,6 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
 
             if (startResult.success && startResult.sla_policy_id) {
               collected.push(...(startResult.backendActions ?? []));
-
-              // F129: the resolution stage is entered the moment the SLA starts, and the event
-              // carries the ticket's own policy and due time — not a guess from a hard-coded table
-              // of hours. A ticket with no policy (the branch below) emits none.
-              const enteredSlaEvent = buildTicketResolutionSlaStageEnteredEvent({
-                tenantId,
-                ticketId,
-                slaPolicyId: startResult.sla_policy_id,
-                slaStartedAt: startResult.sla_started_at,
-                slaResolutionDueAt: startResult.sla_resolution_due_at,
-                enteredAt: createdTicket.entered_at,
-              });
-              if (enteredSlaEvent) {
-                registerAfterCommit(trx, () =>
-                  publishWorkflowTicketSlaStageEvent(enteredSlaEvent, {
-                    tenantId,
-                    actor: userId
-                      ? { actorType: 'USER' as const, actorUserId: userId }
-                      : { actorType: 'SYSTEM' as const },
-                    occurredAt:
-                      (startResult.sla_started_at instanceof Date
-                        ? startResult.sla_started_at.toISOString()
-                        : startResult.sla_started_at) ?? new Date().toISOString(),
-                  }),
-                  `${enteredSlaEvent.eventType} ticket=${ticketId}`
-                );
-              }
 
               logger.info('[SlaSubscriber] Started SLA tracking for ticket', {
                 tenantId,
@@ -269,10 +241,34 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
               throw new Error(startResult.error || 'startSlaForTicket failed');
             }
             // If no policy assigned, that's normal - just log at debug level
-            return collected;
+            return {
+              backendActions: collected,
+              // F129: use the policy and deadline just persisted, not estimated targets.
+              // A ticket with no policy or resolution deadline emits no stage event.
+              enteredSlaEvent: buildTicketResolutionSlaStageEnteredEvent({
+                tenantId,
+                ticketId,
+                slaPolicyId: startResult.sla_policy_id,
+                slaStartedAt: startResult.sla_started_at,
+                slaResolutionDueAt: startResult.sla_resolution_due_at,
+                enteredAt: createdTicket.entered_at,
+              }),
+            };
           });
 
-          await dispatchSlaBackendActions(backendActions);
+          // This handler owns the transaction. Await publication after commit so a failure
+          // reaches event-bus/inbound delivery recovery; after-commit hooks swallow rejection.
+          // The builder's idempotency key is retained on redelivery.
+          if (result.enteredSlaEvent) {
+            await publishWorkflowTicketSlaStageEvent(result.enteredSlaEvent, {
+              tenantId,
+              actor: userId
+                ? { actorType: 'USER' as const, actorUserId: userId }
+                : { actorType: 'SYSTEM' as const },
+              occurredAt: result.enteredSlaEvent.payload.enteredAt,
+            });
+          }
+          await dispatchSlaBackendActions(result.backendActions);
         });
       }
     );

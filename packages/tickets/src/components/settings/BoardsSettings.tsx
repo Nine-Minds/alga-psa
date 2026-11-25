@@ -3228,6 +3228,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     <div className="flex items-center gap-2">
                       <Label>{t('ticketing.boards.fields.boardType.label')}</Label>
                       <button
+                        id="board-type-help-button"
                         type="button"
                         onClick={() => setShowItilInfoModal(true)}
                         className="text-muted-foreground hover:text-foreground transition-colors"

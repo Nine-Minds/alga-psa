@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushAfterCommitHooks, registerAfterCommit } from '../../../../../packages/db/src/lib/afterCommit';
 
 const loggerMock = vi.hoisted(() => ({
   info: vi.fn(),
@@ -224,7 +225,6 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
       expect(publishWorkflowEventMock).not.toHaveBeenCalled();
       expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
       order.push('commit');
-      for (const [, hook] of registerAfterCommitMock.mock.calls) await hook();
       return actions;
     });
     publishWorkflowEventMock.mockImplementation(async () => { order.push('stage'); });
@@ -238,7 +238,7 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
       '00000000-0000-0000-0000-000000000011',
       '00000000-0000-0000-0000-000000000012', startedAt
     );
-    expect(registerAfterCommitMock).toHaveBeenCalledOnce();
+    expect(registerAfterCommitMock).not.toHaveBeenCalled();
     expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
       eventType: 'TICKET_SLA_STAGE_ENTERED',
       payload: expect.objectContaining({
@@ -252,6 +252,61 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
     }));
     expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith([startAction]);
     expect(order).toEqual(['commit', 'stage', 'timer']);
+  });
+
+  it('T278: propagates a post-commit stage publication failure and retries with the same idempotency key', async () => {
+    startSlaForTicketMock.mockResolvedValue({
+      success: true,
+      sla_policy_id: startAction.policyId,
+      sla_started_at: new Date('2026-04-28T22:00:00Z'),
+      sla_resolution_due_at: new Date('2026-04-29T22:00:00Z'),
+      backendActions: [startAction],
+    });
+    syncPauseStateMock.mockResolvedValue({ success: true, is_now_paused: false });
+    // Use the real hook queue: its flush deliberately swallows failures. A mock that simply
+    // awaited each hook would incorrectly make the old subscriber appear to propagate them.
+    registerAfterCommitMock.mockImplementation(registerAfterCommit);
+    let commits = 0;
+    withTransactionMock.mockImplementation(async (_knex, callback) => {
+      const trx = {};
+      const result = await callback(trx);
+      commits++;
+      await flushAfterCommitHooks(trx);
+      return result;
+    });
+    publishWorkflowEventMock.mockImplementationOnce(async () => {
+      expect(commits).toBe(1);
+      throw new Error('stage publication unavailable');
+    }).mockImplementationOnce(async () => { expect(commits).toBe(2); });
+
+    await expect(__testHooks.handleTicketCreatedEvent(createdEvent()))
+      .rejects.toThrow('stage publication unavailable');
+    expect(commits).toBe(1);
+    expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+
+    await __testHooks.handleTicketCreatedEvent(createdEvent());
+    expect(publishWorkflowEventMock).toHaveBeenCalledTimes(2);
+    const [first, retry] = publishWorkflowEventMock.mock.calls.map(([event]) => event);
+    expect(first.idempotencyKey).toBe(`ticket:${TICKET_ID}:sla:resolution:entered:2026-04-28T22:00:00.000Z`);
+    expect(retry).toEqual(first);
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledExactlyOnceWith([startAction]);
+  });
+
+  it('T278: publishes no stage or timer when committing the SLA transaction fails', async () => {
+    startSlaForTicketMock.mockResolvedValue({
+      success: true, sla_policy_id: startAction.policyId,
+      sla_started_at: new Date('2026-04-28T22:00:00Z'),
+      sla_resolution_due_at: new Date('2026-04-29T22:00:00Z'),
+      backendActions: [startAction],
+    });
+    syncPauseStateMock.mockResolvedValue({ success: true, is_now_paused: false });
+    withTransactionMock.mockImplementation(async (_knex, callback) => {
+      await callback('trx');
+      throw new Error('commit failed');
+    });
+    await expect(__testHooks.handleTicketCreatedEvent(createdEvent())).rejects.toThrow('commit failed');
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
   });
 
   it('does not start or pause a timer for a ticket created closed', async () => {

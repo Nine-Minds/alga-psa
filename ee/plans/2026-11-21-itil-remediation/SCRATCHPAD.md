@@ -2265,3 +2265,88 @@ boundary. Add behavioral regressions and update the review evidence.
 
 The White Rabbit keeps one resolution clock for every closing door. 🐇 ⏱️
 ```
+
+### Scoped review repair: REST filters and SLA entry delivery (mc15)
+
+Started clean at `6408a03840`, read all four plan files, and confirmed the latest review's exact
+paths before editing. The original sixteen groups and prior accepted review corrections remain
+intact. No settled decision or migration body changed.
+
+- **F058/T277:** `TicketService.applyTicketFilters` used exact category/subcategory equality.
+  Both queries in `list` call it, so both now use `sameCategoryOrStandardCopy` with the tenant.
+  Field-read authorization still precedes filtering, the outer queries retain tenant scope,
+  and board/other constraints remain combined with the parenthesized standard-identity predicate.
+  The service regression executes result/count queries with pagination, two boards, both parent
+  and child ids, retained migration ids, custom rows and foreign tenants. The guard allow-list
+  reason now documents this matching as well as the existing display joins.
+- **F129/T278:** the ticket-created subscriber registered SLA entry publication on the generic
+  after-commit queue. `flushAfterCommitHooks` logs and swallows rejection by design, so the
+  handler could acknowledge a failed publication. It now returns the event with the backend
+  actions from its transaction and awaits publication after that transaction resolves. Failure
+  reaches the event bus, or `withInboundOutboxDelivery` records it for recovery; successful
+  delivery proceeds to timer dispatch. The builder and its idempotency key are unchanged.
+  Tests use the real hook queue for the failure case (rather than a mock that propagates hook
+  errors), retry the handler, and assert no event/timer on a failed commit. The completion path,
+  SLA policy resolution, start service and shared after-commit implementation are unchanged.
+- **F121/T279:** added `board-type-help-button` to the reviewed edit-mode help button. The render
+  test checks the id and opens the existing ITIL explanation. No new UI text or theme change.
+
+Code review checked query grouping/tenant bindings and result/count parity, unreadable field
+handling, transaction ownership, the normal handler's rethrow, and the inbound ledger's failure
+recording before acknowledgement. These are the reviewed defects; no cause or product fix is
+invented for the unisolated browser observation of missing SLA clocks.
+
+Focused verification, from `server/`:
+
+```sh
+../node_modules/.bin/vitest run \
+  src/test/unit/api/ticketService.standardCategories.test.ts \
+  src/test/unit/api/ticketListTenantScopedAuth.contract.test.ts \
+  src/test/unit/sla/slaSubscriber.test.ts \
+  ../shared/services/tickets/__tests__/ticketSlaStageEvents.test.ts \
+  ../packages/event-bus/src/index.pending.test.ts \
+  ../packages/event-bus/src/index.poison.test.ts \
+  ../packages/tickets/src/components/settings/BoardsSettings.boardTypeSwitch.test.tsx \
+  src/test/unit/itilSlaContract.test.ts --maxWorkers=1 --coverage.enabled=false
+```
+
+Final result: **8 files / 48 tests passed**. The first three-file run passed the 11 REST and 14
+subscriber tests; the new UI test initially asserted a nonexistent explanation text key. Corrected
+it to the existing categories heading, then all five UI cases passed in the final run above.
+`npm run guard:ticket-board-field-rules` passed. `npm run lint:migrations` passed against fetched
+origin/main: **0 violations, 22 annotations honored, 0 stale**. `git diff --check` passed.
+No shared module, API schema or locale changed, so build:shared, artifact regeneration and i18n
+were not repeated. The SQL fixtures are connectionless and do not claim PostgreSQL/Citus coverage.
+All 146 features and 279 listed tests retain commitGroup and implemented=true; this accounting
+is not a pass of the outstanding main/runtime gates. PRD and PR_BODY describe this exact scope.
+
+Main integration and host handoff:
+
+- `git fetch origin main` succeeded. Available and final remote main is `2472a1b74b`, with 49
+  commits absent from HEAD. The three ITIL migrations still sort after its last migration,
+  `20261124000000_create_client_portal_notices.cjs`.
+- The one `git merge --no-commit origin/main` attempt failed before mutation:
+  `fatal: update_ref failed for ref 'ORIG_HEAD': cannot lock ref 'ORIG_HEAD'` /
+  `ORIG_HEAD.lock: Operation not permitted` in the parent checkout's worktree metadata.
+  Per the operator's explicit instruction, no Git metadata write was retried and no permission
+  settings were changed. No merge or commit is claimed. Mission Control must merge current main
+  and commit the verified repair from the host; preserve both sides' existing work.
+- Post-merge install, package rebuild, migrations, restart and affected verification remain
+  blocked on that merge. No slot/shared infrastructure was touched. No browser was driven before
+  the required main integration; the pipeline owns the narrow runtime acceptance check. Prior
+  production-build, theme and board-switch evidence was not rerun or claimed as fresh.
+- Only repository files were changed. No external resources, agents, scheduled work, stashes or
+  push were created. Temporary test logs are removed before handoff. The local PR_BODY Testing
+  section is updated; no external PR was opened or edited.
+
+Suggested host commit (the failed merge prevented the requested Git work):
+
+```
+Fix ITIL REST filters and SLA entry delivery
+
+Match standard categories across boards in REST results and counts.
+Propagate post-commit SLA entry publication failures for recovery, and
+identify the board type help button. Cover each repair with regressions.
+
+The White Rabbit rings the SLA bell only after COMMIT. 🐇 🔔
+```

@@ -48,40 +48,39 @@ policy to an existing board.
 
 ## Testing
 
-Latest review correction on mc15 (category ownership, Activities freshness and SLA completion):
+Latest scoped repair on mc15 (REST category filters, SLA entry delivery and the help-button id):
 
-- Focused Vitest checks: **31 files / 255 tests passed across the run and targeted rerun**.
-  The initial run found missing category-create permission gates and the obsolete SLA publisher
-  pin; both were corrected and their suites pass. Coverage includes all ITIL unit contracts,
-  permission/read coverage, category mutations (11), Activities rendering (3), SLA service (29),
-  SLA subscriber (12), MSP update events (27), category copy (6), inbound-default location (9),
-  the shared priority-family predicate and real-SLA payload builders.
-- Category tests execute web create/update and REST service create/update/move with same-board,
-  foreign-board, missing and foreign-tenant parents, board moves and malformed ticket children.
-  Activities tests cover board moves, same-id type changes on reopen/remount and delayed requests.
-  SLA tests cover met/breached deadlines, post-commit publication, retry keys, absent tracking and
-  no duplicate completion from MSP. They do not claim a browser or live REST request was driven.
-- Tickets and SLA workspace typechecks passed, as did direct `tsc` for user-activities (that
-  workspace has no typecheck script). `npm run build:shared` failed in Nx with `Operation not
-  permitted`, including with plugin isolation disabled. The underlying shared target,
-  `npm run build --workspace=@alga-psa/shared` (`tsup`), passed.
-- Board-field guard passed. Migration lint: zero violations, 22 annotations honored, none stale.
-  i18n validation/audits and all 81 tests passed. Artifact regeneration completed; OpenAPI,
-  MCP/chat and pseudo-locales are unchanged, and the artifact drift check is clean.
-- Corrected T035's stale expected message key to the specific localized missing-priority error.
-  Its PostgreSQL integration file was not rerun here; the pipeline must verify it.
+- **48 tests passed across 8 files** in one final focused run:
+  `ticketService.standardCategories` (11), `ticketListTenantScopedAuth.contract` (1),
+  `slaSubscriber` (14), `ticketSlaStageEvents` (5), event-bus `index.pending` (1) and
+  `index.poison` (2), `BoardsSettings.boardTypeSwitch` (5), and `itilSlaContract` (9).
+- The REST tests call `TicketService.list`, executing both result and count SQL with two boards,
+  standard parents/children, retained migration identities, custom and foreign-tenant selections,
+  board constraints, field-read authorization and pagination. They use in-memory SQL fixtures;
+  no live API/database check is claimed.
+- The SLA subscriber tests use the real after-commit hook queue when checking publication
+  rejection, so a mock cannot hide its swallow-on-error behavior. They verify publication after
+  commit, propagated failure, retry with the same payload/key, and no publication on commit
+  failure. The existing event-bus cases verify failed delivery recovery.
+- The board editor render test checks `board-type-help-button` and opens its ITIL explanation.
+  Existing confirmation, legacy-board, refusal and form-rebaseline cases still pass.
+- `npm run guard:ticket-board-field-rules` and `npm run lint:migrations` pass (zero violations,
+  22 annotations honored, none stale). `git diff --check` passes. No schema, shared-module or
+  locale changes require artifact regeneration, a shared build or repeated i18n checks here.
 
-Fetch and merge still fail on read-only external Git metadata (`FETCH_HEAD` and `ORIG_HEAD.lock`:
-`Operation not permitted`), including the final retry. Available origin/main remains 44 commits
-outside HEAD. The three card migrations sort after that ref's latest migration; unfetched main
-and a merged tree are not verified. Staging/commit is also blocked by the same metadata boundary.
+**Not passed: main integration remains blocked.** Fetch succeeded and the final read-only remote
+check still reports `2472a1b74b`, with 49 commits absent from HEAD. `git merge --no-commit
+origin/main` failed before changing files: `ORIG_HEAD.lock: Operation not permitted` in the parent
+checkout's worktree metadata. Per operator instruction, no Git-write retry or permission change
+was attempted. Mission Control must merge main and create the repair commit from the host.
+The three card migrations still follow fetched main's last migration; that is not verification
+of a merged branch. Dependent install/build/migrate/restart and affected post-merge checks remain
+outstanding.
 
-**Not passed:** host/pipeline must merge current main, commit, install/rebuild/migrate/restart this
-slot and complete PostgreSQL/Citus, second-board surface and runtime acceptance. This round made
-no database connection or infrastructure change. No browser walkthrough or production build check
-was repeated under the pipeline boundary. The separate missing-SLA-clock observation remains
-unisolated; the completion-event fix does not prove SLA start delivery works on the slot. Earlier
-production-build and browser evidence below is historical. No external PR was changed or pushed.
+Code review preceded the acceptance decision. No browser was driven against the unmerged slot;
+no full suite, production build, shared-infrastructure operation or external PR edit was performed.
+The missing-SLA-clock observation remains unisolated and is not claimed fixed. Earlier build,
+database and browser evidence below is historical and reused only for unchanged behavior.
 
 Suites run in earlier accepted rounds (before this round’s newest main check):
 

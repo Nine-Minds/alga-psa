@@ -440,6 +440,14 @@ describe('BoardsSettings board type switch', () => {
     await waitFor(() => expect(switchBoardTypeMock).toHaveBeenCalledWith('board-own', 'itil'));
   });
 
+  it('T279: the board type help button has a stable id and opens the ITIL explanation', async () => {
+    await openEditor('board-own');
+    const button = screen.getByRole('button', { name: 'ticketing.boards.itilInfo.tooltip' });
+    expect(button).toHaveAttribute('id', 'board-type-help-button');
+    fireEvent.click(button);
+    expect(await screen.findByText('ticketing.boards.itilInfo.categoriesTitle')).toBeInTheDocument();
+  });
+
   it('T207: a legacy mixed board shows both kinds read-only and is offered the switch', async () => {
     getBoardTypeSwitchSummaryMock.mockResolvedValue({
       boardId: 'board-mixed',

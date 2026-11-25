@@ -59,6 +59,7 @@ import {
   type BundleAttachFailure,
 } from '@alga-psa/tickets/actions/ticketBundleUtils';
 import { findPriorityBoardTypeProblem } from '@alga-psa/tickets/lib/ticketFieldReferences';
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import {
   isBoardFieldRuleError,
   prepareTicketFieldPatch,
@@ -3695,14 +3696,18 @@ export class TicketService extends BaseService<ITicket> {
         case 'ticket_number':
           query.whereILike('t.ticket_number', `%${value}%`);
           break;
+        case 'category_id':
+        case 'subcategory_id': {
+          const category = sameCategoryOrStandardCopy('t', key, [value as string], tenant);
+          query.whereRaw(category.sql, category.bindings);
+          break;
+        }
         case 'board_id':
         case 'client_id':
         case 'location_id':
         case 'contact_name_id':
         case 'status_id':
         case 'status_ids':
-        case 'category_id':
-        case 'subcategory_id':
         case 'entered_by':
         case 'assigned_to':
         case 'priority_id':

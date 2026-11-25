@@ -396,6 +396,21 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **REST category filters (F058/T277).** `TicketService.list` uses the shared tenant-scoped
+  standard-category predicate for both `category_id` and `subcategory_id`, in both its results
+  and count queries. Selections from either board or a retained migration identity match every
+  board's copy. Custom categories, board constraints and field-read authorization keep their
+  existing semantics. The regression executes the service with pagination and foreign-tenant
+  fixtures; it does not replace PostgreSQL/Citus execution.
+- **SLA entry delivery (F129/T278).** The ticket-created subscriber awaits stage-entry publication
+  after its transaction resolves, as completion already does. It cannot use the best-effort
+  after-commit hook queue for this effect: that queue swallows failures. Publication rejection now
+  reaches event-bus retry or the inbound-outbox failure ledger, and retry keeps the builder's
+  idempotency key. This repairs the reviewed delivery gap without attributing the separate,
+  unisolated missing-clock observation to it.
+- **Board type help (F121/T279).** The editor's help button carries
+  `id="board-type-help-button"`; its render test opens the existing ITIL explanation through it.
+
 - **Category hierarchy ownership (F040/F048/F049, T274).** Web create/reparent and REST
   create/update/move validate the effective parent's board through the shared rules. Board-only
   moves cannot leave a child attached across boards. The web parent move retains its existing
