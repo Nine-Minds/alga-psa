@@ -626,6 +626,7 @@ export interface ClonedServiceConfigurationSpec {
     overtime_threshold: number | null;
     enable_after_hours_rate: boolean;
     after_hours_multiplier: number | null;
+    user_type_rates?: Array<{ user_type: string; rate: number }>;
   } | null;
   usage?: {
     unit_of_measure?: string | null;
@@ -707,6 +708,17 @@ async function writeClonedServiceConfiguration(
       created_at: now,
       updated_at: now,
     });
+    for (const override of spec.hourly.user_type_rates ?? []) {
+      await tenantScopedTable(trx, tenant, 'user_type_rates').insert({
+        tenant,
+        rate_id: uuidv4(),
+        config_id: spec.config_id,
+        user_type: override.user_type,
+        rate: override.rate,
+        created_at: now,
+        updated_at: now,
+      });
+    }
   }
 
   if (spec.usage) {
@@ -1420,7 +1432,7 @@ export async function cloneContractLineToContract(
     configIdMap[configuration.config_id] = newConfigId;
     const configurationType: string = configuration.configuration_type ?? lineType;
 
-    const [sourceFixed, sourceHourlyTerms, sourceHourlyRate, sourceUsage] = await Promise.all([
+    const [sourceFixed, sourceHourlyTerms, sourceHourlyRate, sourceUsage, sourceUserTypeRates] = await Promise.all([
       tenantScopedTable(trx, tenant, 'contract_line_service_fixed_config')
         .where('config_id', configuration.config_id)
         .first(),
@@ -1433,6 +1445,9 @@ export async function cloneContractLineToContract(
       tenantScopedTable(trx, tenant, 'contract_line_service_usage_config')
         .where('config_id', configuration.config_id)
         .first(),
+      tenantScopedTable(trx, tenant, 'user_type_rates')
+        .where('config_id', configuration.config_id)
+        .select('user_type', 'rate'),
     ]);
 
     const usageState = sourceUsage
@@ -1476,6 +1491,10 @@ export async function cloneContractLineToContract(
             overtime_threshold: sourceHourlyTerms?.overtime_threshold ?? null,
             enable_after_hours_rate: sourceHourlyTerms?.enable_after_hours_rate ?? false,
             after_hours_multiplier: sourceHourlyTerms?.after_hours_multiplier ?? null,
+            user_type_rates: sourceUserTypeRates.map((override: { user_type: string; rate: string | number }) => ({
+              user_type: override.user_type,
+              rate: Number(override.rate),
+            })),
           }
         : null,
       usage: usageState ? usageState.usage : null,

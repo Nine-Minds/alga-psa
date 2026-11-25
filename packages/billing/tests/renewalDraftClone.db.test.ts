@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
+import { computeTimeBasedCharges } from '../src/lib/billing/compute/computeTimeBasedCharges';
+import { ClientContractServiceConfigurationService } from '../src/services/clientContractServiceConfigurationService';
 
 // Guarded DB tests for the renewal draft: it is a reviewable SUCCESSOR of the expiring term
 // (correct dates, every line and every table hanging off it copied), not the empty one-day
@@ -132,7 +134,7 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
   await db('contract_lines').insert({
     tenant, contract_line_id: fixedLineId, contract_id: contractId, contract_line_name: 'Managed Seats',
     description: 'Per seat', invoice_line_description: 'Managed seats', invoice_line_subtitle: 'Monthly',
-    billing_frequency: 'monthly', contract_line_type: 'Fixed', is_custom: false, is_active: true,
+    billing_frequency: 'monthly', contract_line_type: 'Fixed', is_template: false, is_custom: false, is_active: true,
     custom_rate: 250000, rate_provenance: 'custom', display_order: 1, billing_timing: 'advance',
     cadence_owner: 'client', enable_proration: true, billing_cycle_alignment: 'start',
     minimum_billable_time: 15, round_up_to_nearest: 15, location_id: locationId,
@@ -152,7 +154,7 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
   });
   await db('contract_line_service_defaults').insert({
     tenant, default_id: uuidv4(), contract_line_id: fixedLineId, service_id: serviceId,
-    line_type: 'Fixed', default_tax_behavior: null, metadata: null,
+    line_type: 'Fixed', default_tax_behavior: 'taxable', metadata: { source: 'negotiated', region: 'EU' },
   });
   await db('contract_line_unit_pricing_revisions').insert({
     tenant, revision_id: uuidv4(), contract_line_id: fixedLineId, service_id: serviceId, config_id: fixedConfigId,
@@ -170,7 +172,7 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
   // An Hourly Prepaid Block line.
   await db('contract_lines').insert({
     tenant, contract_line_id: blockLineId, contract_id: contractId, contract_line_name: 'Block Line',
-    billing_frequency: 'monthly', contract_line_type: 'Hourly', display_order: 2,
+    billing_frequency: 'monthly', contract_line_type: 'Hourly', is_template: false, display_order: 2,
     custom_rate: null, rate_provenance: 'inherited', created_at: '2026-01-01T00:00:00Z',
   });
   await db('contract_line_services').insert({ tenant, contract_line_id: blockLineId, service_id: otherServiceId, quantity: 1, custom_rate: 11000 });
@@ -186,6 +188,11 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
     enable_overtime: true, overtime_rate: 16500, overtime_threshold: 40,
     enable_after_hours_rate: true, after_hours_multiplier: 1.5,
   });
+  await db('user_type_rates').insert([
+    { tenant, rate_id: uuidv4(), config_id: blockConfigId, user_type: 'internal', rate: 8750.25 },
+    { tenant, rate_id: uuidv4(), config_id: blockConfigId, user_type: 'contractor', rate: 9500 },
+    { tenant, rate_id: uuidv4(), config_id: blockConfigId, user_type: 'trainee', rate: 0 },
+  ]);
   await db('contract_line_prepaid_blocks').insert({
     tenant, contract_line_id: blockLineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
     trigger_on_expiry: true, trigger_on_renewal: true, sold_as_service_id: otherServiceId,
@@ -195,7 +202,7 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
   // line-level billing profile: the semantics a clone must not quietly rewrite.
   await db('contract_lines').insert({
     tenant, contract_line_id: usageLineId, contract_id: contractId, contract_line_name: 'Backup Storage',
-    billing_frequency: 'monthly', contract_line_type: 'Usage', display_order: 3,
+    billing_frequency: 'monthly', contract_line_type: 'Usage', is_template: false, display_order: 3,
     custom_rate: null, rate_provenance: 'inherited', billing_profile_id: profileId,
     created_at: '2026-01-01T00:00:00Z',
   });
@@ -258,7 +265,7 @@ afterEach(async () => {
     'contract_line_discounts', 'contract_discount_assignments', 'discounts',
     'contract_pricing_schedules', 'contract_line_unit_pricing_revisions', 'contract_line_service_defaults',
     'contract_line_bucket_services', 'contract_line_buckets', 'contract_line_prepaid_blocks',
-    'usage_measurement_revisions', 'contract_line_service_rate_tiers',
+    'usage_measurement_revisions', 'contract_line_service_rate_tiers', 'user_type_rates',
     'contract_line_service_usage_config', 'contract_line_service_hourly_config', 'contract_line_service_hourly_configs',
     'contract_line_service_fixed_config', 'contract_line_service_configuration', 'contract_line_services',
     'contract_lines',
@@ -349,88 +356,94 @@ describe.runIf(enabled)('renewal draft content', () => {
     const sourceLines = await db('contract_lines').where({ tenant, contract_id: w.contractId }).orderBy('display_order');
     expect(draftLines).toHaveLength(sourceLines.length);
 
-    const comparableLine = (row: any) => ({
-      contract_line_name: row.contract_line_name,
-      description: row.description,
-      invoice_line_description: row.invoice_line_description,
-      invoice_line_subtitle: row.invoice_line_subtitle,
-      billing_frequency: row.billing_frequency,
-      contract_line_type: row.contract_line_type,
-      custom_rate: row.custom_rate === null ? null : Number(row.custom_rate),
-      rate_provenance: row.rate_provenance,
-      enable_overtime: row.enable_overtime,
-      overtime_rate: row.overtime_rate,
-      overtime_threshold: row.overtime_threshold,
-      enable_after_hours_rate: row.enable_after_hours_rate,
-      after_hours_multiplier: row.after_hours_multiplier,
-      minimum_billable_time: row.minimum_billable_time,
-      round_up_to_nearest: row.round_up_to_nearest,
-      billing_timing: row.billing_timing,
-      cadence_owner: row.cadence_owner,
-      enable_proration: row.enable_proration,
-      billing_cycle_alignment: row.billing_cycle_alignment,
-      display_order: row.display_order,
-      location_id: row.location_id,
-      billing_profile_id: row.billing_profile_id,
-    });
-    expect(draftLines.map(comparableLine)).toEqual(sourceLines.map(comparableLine));
+    // Compare full rows, excluding only generated identities/timestamps. Map every
+    // foreign key to the source identity; a missing or defaulted billing field fails.
+    const identities = new Map<string, string>([[result.created_draft_contract_id, w.contractId]]);
+    const omitted = new Set(['created_at', 'updated_at', 'default_id', 'revision_id', 'tier_id', 'rate_id']);
+    const normalize = (rows: any[]) => rows.map(row => Object.fromEntries(Object.entries(row)
+      .filter(([key]) => !omitted.has(key))
+      .map(([key, value]) => [key, typeof value === 'string' ? identities.get(value) ?? value : value])))
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    const compare = async (table: string, sourceFilter: any, draftFilter: any) => {
+      const source = await db(table).where({ tenant, ...sourceFilter });
+      const draft = await db(table).where({ tenant, ...draftFilter });
+      expect(normalize(draft), table).toEqual(normalize(source));
+    };
 
-    const draftFixedLine = draftLines.find((l) => l.contract_line_name === 'Managed Seats')!;
-    const draftBlockLine = draftLines.find((l) => l.contract_line_name === 'Block Line')!;
+    for (let i = 0; i < sourceLines.length; i++) {
+      const source = sourceLines[i];
+      const draft = draftLines[i];
+      identities.set(draft.contract_line_id, source.contract_line_id);
+      const sourceLine = { contract_line_id: source.contract_line_id };
+      const draftLine = { contract_line_id: draft.contract_line_id };
+      for (const table of ['contract_lines', 'contract_line_services', 'contract_line_service_defaults', 'contract_line_prepaid_blocks']) {
+        await compare(table, sourceLine, draftLine);
+      }
+      const sourceConfigs = await db('contract_line_service_configuration').where({ tenant, ...sourceLine }).orderBy('service_id');
+      const draftConfigs = await db('contract_line_service_configuration').where({ tenant, ...draftLine }).orderBy('service_id');
+      expect(draftConfigs).toHaveLength(sourceConfigs.length);
+      for (let j = 0; j < sourceConfigs.length; j++) {
+        identities.set(draftConfigs[j].config_id, sourceConfigs[j].config_id);
+        for (const table of [
+          'contract_line_service_configuration', 'contract_line_service_fixed_config',
+          'contract_line_service_hourly_configs', 'contract_line_service_hourly_config',
+          'user_type_rates', 'contract_line_service_usage_config', 'contract_line_service_rate_tiers',
+        ]) {
+          await compare(table, { config_id: sourceConfigs[j].config_id }, { config_id: draftConfigs[j].config_id });
+        }
+      }
+      const sourcePools = await db('contract_line_buckets').where({ tenant, ...sourceLine }).orderBy('bucket_name');
+      const draftPools = await db('contract_line_buckets').where({ tenant, ...draftLine }).orderBy('bucket_name');
+      expect(draftPools).toHaveLength(sourcePools.length);
+      for (let j = 0; j < sourcePools.length; j++) {
+        identities.set(draftPools[j].bucket_id, sourcePools[j].bucket_id);
+        await compare('contract_line_bucket_services', { bucket_id: sourcePools[j].bucket_id }, { bucket_id: draftPools[j].bucket_id });
+      }
+      await compare('contract_line_buckets', sourceLine, draftLine);
+      const revisions = await db('contract_line_unit_pricing_revisions').where({ tenant, ...sourceLine });
+      const draftRevisions = await db('contract_line_unit_pricing_revisions').where({ tenant, ...draftLine });
+      // The resolved state opens at the new term, with fresh revision history.
+      expect(normalize(draftRevisions)).toEqual(normalize(revisions.map(row => ({
+        ...row, effective_period_start: new Date(`${result.start_date}T00:00:00.000Z`), version: 1,
+      }))));
+    }
+  });
 
-    // Services, with quantities and rates.
-    const services = async (lineId: string) => (await db('contract_line_services').where({ tenant, contract_line_id: lineId }).orderBy('service_id'))
-      .map((r: any) => ({ service_id: r.service_id, quantity: r.quantity, custom_rate: r.custom_rate === null ? null : Number(r.custom_rate) }));
-    expect(await services(draftFixedLine.contract_line_id)).toEqual(await services(w.fixedLineId));
-    expect(await services(draftBlockLine.contract_line_id)).toEqual(await services(w.blockLineId));
-
-    // Configuration + Fixed typed config.
-    const draftConfig = await db('contract_line_service_configuration')
-      .where({ tenant, contract_line_id: draftFixedLine.contract_line_id }).first();
-    expect(draftConfig).toMatchObject({ configuration_type: 'Fixed', service_id: w.serviceId, quantity: 10 });
-    const draftFixedConfig = await db('contract_line_service_fixed_config').where({ tenant, config_id: draftConfig.config_id }).first();
-    expect(Number(draftFixedConfig.base_rate)).toBe(20000);
-    expect(draftFixedConfig).toMatchObject({ pricing_basis: 'unit', base_rate_basis: 'per_unit', rate_provenance: 'custom' });
-
-    // Hourly typed configs: both tables.
-    const draftBlockConfig = await db('contract_line_service_configuration')
-      .where({ tenant, contract_line_id: draftBlockLine.contract_line_id }).first();
-    const hourlyRate = await db('contract_line_service_hourly_configs').where({ tenant, config_id: draftBlockConfig.config_id }).first();
-    const hourlyTerms = await db('contract_line_service_hourly_config').where({ tenant, config_id: draftBlockConfig.config_id }).first();
-    expect(Number(hourlyRate.hourly_rate)).toBe(11000);
-    expect(hourlyRate).toMatchObject({ minimum_billable_time: 30, round_up_to_nearest: 15 });
-    expect(hourlyTerms).toMatchObject({ enable_overtime: true, overtime_threshold: 40, enable_after_hours_rate: true });
-    expect(Number(hourlyTerms.overtime_rate)).toBe(16500);
-
-    // Pools and their members.
-    const draftPool = await db('contract_line_buckets').where({ tenant, contract_line_id: draftFixedLine.contract_line_id }).first();
-    expect(draftPool).toMatchObject({ bucket_name: 'Included hours', total_minutes: 600, allow_rollover: true, billing_period: 'monthly' });
-    expect(Number(draftPool.overage_rate)).toBe(15000);
-    expect(draftPool.bucket_id).not.toBe(null);
-    const draftPoolMembers = await db('contract_line_bucket_services').where({ tenant, bucket_id: draftPool.bucket_id });
-    expect(draftPoolMembers).toHaveLength(1);
-    expect(draftPoolMembers[0]).toMatchObject({ service_id: w.otherServiceId });
-    expect(Number(draftPoolMembers[0].burn_multiplier)).toBe(2);
-
-    // Prepaid Block overlay, including the triggers.
-    const draftBlockConfigRow = await db('contract_line_prepaid_blocks').where({ tenant, contract_line_id: draftBlockLine.contract_line_id }).first();
-    expect(draftBlockConfigRow).toMatchObject({
-      block_minutes: 600, expiry_months: 12, trigger_on_expiry: true, trigger_on_renewal: true,
-      sold_as_service_id: w.otherServiceId,
-    });
-    expect(Number(draftBlockConfigRow.block_price)).toBe(100000);
-
-    // Line service defaults.
-    expect(await db('contract_line_service_defaults').where({ tenant, contract_line_id: draftFixedLine.contract_line_id }))
-      .toHaveLength(1);
-
-    // The unit-pricing state in force opens the successor line at its start date.
-    const revisions = await db('contract_line_unit_pricing_revisions').where({ tenant, contract_line_id: draftFixedLine.contract_line_id });
-    expect(revisions).toHaveLength(1);
-    expect(revisions[0]).toMatchObject({ quantity: 12, price_policy: 'override', version: 1, service_id: w.serviceId });
-    expect(Number(revisions[0].unit_rate_cents)).toBe(21000);
-    expect(dateOnly(revisions[0].effective_period_start)).toBe('2027-01-01');
-    expect(revisions[0].config_id).toBe(draftConfig.config_id);
+  it('bills source and successor hourly work identically with user-type overrides', async () => {
+    const w = await setup();
+    const result = await createDraft(w.clientContractId);
+    const draftLine = await db('contract_lines').where({ tenant, contract_id: result.created_draft_contract_id, contract_line_type: 'Hourly' }).first();
+    const loader = new ClientContractServiceConfigurationService(db, tenant);
+    const charge = async (lineId: string, userType: string) => {
+      const [details] = await loader.getConfigurationsForClientContractLine(lineId);
+      const hourly = details.typeConfig as any;
+      const plan = await db('contract_lines').where({ tenant, contract_line_id: lineId }).first();
+      return computeTimeBasedCharges({
+        billingPeriod: { startDate: '2027-01-01', endDate: '2027-02-01' },
+        clientContractLine: { client_contract_line_id: lineId, contract_line_id: lineId,
+          client_id: w.clientId, start_date: '2027-01-01', end_date: null, is_active: true,
+          contract_line_type: 'Hourly', billing_timing: 'arrears', currency_code: 'EUR' },
+        timing: { duePosition: 'arrears', servicePeriodStart: '2027-01-01', servicePeriodEnd: '2027-01-31',
+          servicePeriodStartExclusive: '2027-01-01', servicePeriodEndExclusive: '2027-02-01', coverageRatio: 1 },
+        client: { client_id: w.clientId, is_tax_exempt: true }, plan, contractCurrency: 'EUR',
+        serviceConfigMap: new Map([[w.otherServiceId, {
+          config: { ...hourly, custom_rate: details.baseConfig.custom_rate },
+          userTypeRates: new Map((details.userTypeRates ?? []).map(row => [row.user_type, Number(row.rate)])),
+        }]]),
+        timeEntries: [{ entry_id: 'entry', user_id: userId, user_type: userType,
+          start_time: new Date('2027-01-05T10:00:00Z'), end_time: new Date('2027-01-05T11:00:00Z'),
+          service_id: w.otherServiceId, service_name: 'Remote Support', billable_duration: 60 }],
+      }, {
+        getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
+        getLocationTaxRegionCode: () => null, getClientDefaultTaxRegionCode: () => null,
+        isTaxExemptForProfile: () => true, calculateTax: () => ({ taxRate: 0, taxAmount: 0 }),
+      }).charges.map(({ rate, total }) => ({ rate, total }));
+    };
+    for (const [type, rate] of [['internal', 8751], ['contractor', 9500], ['trainee', 0], ['other', 11000]] as const) {
+      const source = await charge(w.blockLineId, type);
+      expect(source).toEqual([{ rate, total: rate }]);
+      expect(await charge(draftLine.contract_line_id, type)).toEqual(source);
+    }
   });
 
   it('keeps usage measurement semantics and tier bands on the successor', async () => {
@@ -613,6 +626,27 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(copiedAssignmentLinks).toHaveLength(1);
     expect(copiedAssignmentLinks[0].discount_name).toBe('Account rebate');
     expect(copiedAssignmentLinks[0].discount_id).not.toBe(liveAssignmentDiscount);
+
+    // Compare all definition/link fields as well as eligibility, normalizing only
+    // newly allocated identities and lifecycle timestamps.
+    const ids = new Map([
+      [result.draft_client_contract_id, w.clientContractId], [draftFixedLineId, w.fixedLineId],
+      [copiedLineLinks[0].discount_id, liveLineDiscount],
+      [copiedAssignmentLinks[0].discount_id, liveAssignmentDiscount],
+    ]);
+    const comparable = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row)
+      .filter(([key]) => !['assignment_id', 'created_at', 'updated_at'].includes(key))
+      .map(([key, value]) => [key, typeof value === 'string' ? ids.get(value) ?? value : value]));
+    for (const [table, originalId, clonedId] of [
+      ['discounts', liveLineDiscount, copiedLineLinks[0].discount_id],
+      ['discounts', liveAssignmentDiscount, copiedAssignmentLinks[0].discount_id],
+      ['contract_line_discounts', liveLineDiscount, copiedLineLinks[0].discount_id],
+      ['contract_discount_assignments', liveAssignmentDiscount, copiedAssignmentLinks[0].discount_id],
+    ]) {
+      const original = await db(table).where({ tenant, discount_id: originalId }).first();
+      const cloned = await db(table).where({ tenant, discount_id: clonedId }).first();
+      expect(comparable(cloned), table).toEqual(comparable(original));
+    }
 
     // The old term keeps billing with its own discounts to its last day.
     const sourceLinks = await db('contract_line_discounts')

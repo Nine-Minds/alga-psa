@@ -125,6 +125,12 @@ source with its services, configuration, rates and provenance, pools, prepaid-bl
 unit-pricing state. PO fields stay reset; the billing profile carries over, at contract and at line
 level.
 
+Hourly user-type rate overrides (`user_type_rates`) also carry over, with new row IDs and
+the successor's configuration IDs. These overrides take precedence over the ordinary hourly
+contract rate; decimal and zero rates are preserved. Source and successor configurations
+are read through the production configuration loader and compared through the hourly charge
+calculator in the renewal draft database suite.
+
 Usage semantics carry over with everything else: a service that bills **one reported count per
 period** stays period-total on the successor, with its tier bands. Where the mode (or its pricing)
 was set prospectively — a dated `usage_measurement_revisions` row rather than the configuration row
@@ -389,9 +395,33 @@ Billing source/tooling-test and jobs TypeScript checks passed. The isolated `rep
 container, its `renewal_check_mc9` database and Docker-created storage volume were removed. No shared database, browser
 walkthrough, deployment, data revival or back-billing was performed.
 
-## Required host Git handoff
+## Review follow-up: activation principals and clone fidelity
 
-The 913-file PR diff is caused by commit `59c6c4908a` copying a main-branch snapshot
+Both assignment activation entry points now require an MSP principal in the authenticated
+tenant before opening their writing transaction: `activateClientContractForBilling` and
+`updateClientContractForBilling` when `is_active` is true. Their existing `client:update`
+permission and client-scope checks remain required. A portal principal holding that permission
+is refused even in a tenant without published authorization bundles, whose scope resolver
+permits every client. Database tests exercise both real actions and compare contracts,
+assignments, blocks and recurring periods before and after the refusal.
+
+The shared configuration writer now writes hourly user-type overrides supplied by the live
+reader. Clone coverage compares complete rows across lines, services, configurations, both
+hourly tables, user-type rates, fixed/usage configuration, usage tiers, pools and members,
+prepaid configuration, defaults, opening unit pricing and discounts. Only regenerated IDs,
+timestamps and the intentional opening revision date/version are normalized. Nonempty
+default metadata and fractional/zero hourly overrides are seeded explicitly.
+
+This follow-up passed 85 focused tests: 29 unit/wiring tests, 19 activation database tests,
+26 renewal draft database tests and 11 template-clone database tests. Billing source and
+tooling TypeScript checks and `git diff --check` passed. Initial test setup/fixture errors
+were corrected before those results. The database runs used only disposable
+`repro-pg-mc9` / `renewal_check_mc9`; the container and its storage were removed afterward.
+No browser walkthrough, deployment, shared database write or back-billing was performed.
+
+## Required host Git handoff (still blocked)
+
+The 942-file PR diff is caused by commit `59c6c4908a` copying a main-branch snapshot
 without recording main as a merge parent. The cited opportunity/email migrations already
 exist on current `origin/main` (`7ead18eb06`); deleting them would undo main's work. Their
 contents, and the unrelated authentication, ticket, integration and CI files, are unchanged
@@ -406,6 +436,18 @@ sufficient: it would retain the unrelated files in the PR's merge-base diff. Inc
 restored main-owned files (already identical to main) and the new renewal authorization
 test; preserve unrelated pre-existing untracked evidence without adding it to the PR.
 No history reset, branch rebuild, force push or production action is needed.
+
+The follow-up fetched main successfully, then `git merge --no-commit --no-ff origin/main`
+failed to create `ORIG_HEAD.lock` with `Operation not permitted`. No merge or commit was
+created; metadata writes were not retried. HEAD remains
+`4af5549bcdfc6bd4ba36c67b8c040271251ae3ed`, and fetched main is
+`7ead18eb06fd7e4704e5caece1798688af21dcc7`. All 68 files present on main but absent from
+HEAD were checked byte-for-byte against the untracked worktree copies: all match main,
+none are missing. Include those exact main-owned paths in the integration, not unrelated
+untracked evidence. Include this round's `billingClientsActivationAuthorization.test.ts`
+alongside the tracked renewal changes. Verify afterward that main is an ancestor and the
+merge-base review diff contains only renewal changes. The ancestry finding remains open
+until the host records that two-parent integration.
 
 Suggested integration commit message:
 

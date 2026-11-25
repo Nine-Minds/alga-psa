@@ -22,13 +22,14 @@ const config = {
 let db: Knex;
 let tenant: string;
 let userId: string;
+let userType = 'internal';
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: userType, tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: userType, tenant }, { tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
@@ -76,6 +77,7 @@ async function setup(opts: {
   sourceEnd?: string;
   linkRenewal?: boolean;
 } = {}): Promise<World> {
+  userType = 'internal';
   db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
   tenant = uuidv4();
   userId = uuidv4();
@@ -210,6 +212,30 @@ const activateViaHeaderUpdate = async (contractId: string) => {
 const sourceRow = (w: World) => db('client_contracts').where({ tenant, client_contract_id: w.sourceClientContractId }).first();
 
 describe.runIf(enabled)('renewal completion through the UI activation path', () => {
+  it.each(['activate', 'update'] as const)('refuses portal %s with client:update and no bundles without changing the renewal', async (path) => {
+    const w = await setup();
+    await insertBlock(w);
+    const snapshot = async () => Promise.all([
+      db('contracts').where({ tenant }).orderBy('contract_id'),
+      db('client_contracts').where({ tenant }).orderBy('client_contract_id'),
+      db('hour_blocks').where({ tenant }).orderBy('block_id'),
+      db('recurring_service_periods').where({ tenant }).orderBy('record_id'),
+    ]);
+    // setup creates no bundles; the real scope resolver is unrestricted.
+    const { createClientScopeContext } = await import('@alga-psa/authorization/clientScopeAuthorization');
+    const portalUser = { user_id: userId, tenant, user_type: 'client' } as any;
+    const scope = await createClientScopeContext(db, tenant, portalUser);
+    expect(await scope.permits('client', w.clientId)).toBe(true);
+    const before = await snapshot();
+    userType = 'client';
+    const { updateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+    const result = path === 'activate'
+      ? await activateViaUiAction(w.successorClientContractId)
+      : await updateClientContractForBilling(w.successorClientContractId, { is_active: true, start_date: '2027-02-01' });
+    expect(result).toHaveProperty('permissionError');
+    expect(await snapshot()).toEqual(before);
+  });
+
   it('keeps source work covered before a future handoff and successor work covered from its start', async () => {
     const w = await setup();
     const blockId = await insertBlock(w);

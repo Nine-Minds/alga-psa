@@ -5,6 +5,7 @@ import { projectClientForSubject, projectClientsForSubject } from '@alga-psa/aut
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { IClient, IClientContract } from '@alga-psa/types';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import {
   getAllClientsPaginated,
   getClientsWithBillingCycleRangePaginated,
@@ -162,6 +163,14 @@ async function assertClientContractAssignmentIsAuthorable(
 // Not exported: this module is `'use server'`, where only async functions may be.
 const CLIENT_CONTRACT_CLIENT_SCOPE_DENIED =
   'Permission denied: Cannot change contract assignments for this client';
+
+function assertMspAssignmentActivation(user: IUserWithRoles, tenant: string): void {
+  // Portal roles may hold client:update, and tenants without bundles have an
+  // unrestricted client scope. Neither grants the MSP renewal handoff.
+  if (user.tenant !== tenant || !isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Permission denied: Cannot activate client contract assignments');
+  }
+}
 
 async function assertClientContractAssignmentInClientScope(
   trx: Knex.Transaction,
@@ -326,6 +335,9 @@ export const updateClientContractForBilling = withAuth(async (
   updateData: Partial<IClientContract>
 ): Promise<IClientContract | BillingClientsActionError> => {
   return withBillingClientsActionErrors(async () => {
+  if (updateData.is_active === true) {
+    assertMspAssignmentActivation(user, tenant);
+  }
   if (!await hasPermission(user, 'client', 'update')) {
     throw new Error('Permission denied: Cannot update client contract assignments');
   }
@@ -366,6 +378,7 @@ export const activateClientContractForBilling = withAuth(async (
   clientContractId: string
 ): Promise<IClientContract | BillingClientsActionError> => {
   return withBillingClientsActionErrors(async () => {
+  assertMspAssignmentActivation(user, tenant);
   if (!await hasPermission(user, 'client', 'update')) {
     throw new Error('Permission denied: Cannot update client contract assignments');
   }
