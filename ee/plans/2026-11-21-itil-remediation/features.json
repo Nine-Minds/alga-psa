@@ -402,7 +402,7 @@
       "R2"
     ],
     "implemented": true,
-    "description": "A standard row on an ITIL board cannot be changed or deleted through REST CategoryService or the reference-data delete; both the standard-row and permission-denied reference-data refusals carry localization metadata and onboarding translates them before rendering the deletion dialog."
+    "description": "A standard row on an ITIL board cannot be changed or deleted through REST CategoryService or the reference-data delete; both the standard-row and permission-denied reference-data refusals carry localization metadata and onboarding translates them before rendering the deletion dialog. Web category deletion supplies the same keys at preflight and delete time, and Categories settings translates them before rendering its deletion dialog."
   },
   {
     "id": "F046",
@@ -1263,7 +1263,7 @@
     "id": "F141",
     "commitGroup": "category-rules",
     "implemented": true,
-    "description": "Reference-data category import requires ticket_settings:update before persistence and refuses ITIL and missing target boards inside its transaction; onboarding offers only custom boards as category import targets. Onboarding displays returned and thrown category-import refusals, preserves the dialog, target and selection, and allows retry without reporting success."
+    "description": "Reference-data category import requires ticket_settings:update before persistence and refuses ITIL and missing target boards inside its transaction; onboarding offers only custom boards as category import targets. Onboarding displays returned and thrown category-import refusals, preserves the dialog, target and selection, and allows retry without reporting success. Categories settings also handles returned refusals in both ordinary and conflict-resolution imports, preserving the selection, board and conflict choices for retry."
   },
   {
     "id": "F142",

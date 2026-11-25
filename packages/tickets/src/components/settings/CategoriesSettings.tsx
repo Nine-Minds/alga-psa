@@ -22,6 +22,7 @@ import {
   isActionPermissionError,
   type ActionMessageError,
   type ActionPermissionError,
+  type ActionResultMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -53,7 +54,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     categoryId: '',
     categoryName: ''
   });
-  const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
+  const [deleteValidation, setDeleteValidation] = useState<(DeletionValidationResult & ActionResultMessageKey) | null>(null);
   const [isDeleteValidating, setIsDeleteValidating] = useState(false);
   const [isDeleteProcessing, setIsDeleteProcessing] = useState(false);
   
@@ -315,15 +316,20 @@ const CategoriesSettings = (): React.JSX.Element => {
 
       const importOptions = { board_id: importTargetBoard };
       
-      if (importConflicts.length > 0) {
-        await importReferenceData('categories', selectedImportCategories, importOptions, conflictResolutions);
-      } else {
+      if (importConflicts.length === 0) {
         const conflicts = await checkImportConflicts('categories', selectedImportCategories, importOptions);
         if (conflicts.length > 0) {
           setImportConflicts(conflicts);
           return;
         }
-        await importReferenceData('categories', selectedImportCategories, importOptions);
+      }
+
+      const result = importConflicts.length > 0
+        ? await importReferenceData('categories', selectedImportCategories, importOptions, conflictResolutions)
+        : await importReferenceData('categories', selectedImportCategories, importOptions);
+      if (isReturnedActionError(result)) {
+        handleError(result, t('settings.categories.importFailed', 'Failed to import categories'));
+        return;
       }
       
       toast.success(t('settings.categories.importSuccess', 'Categories imported successfully'));
@@ -547,7 +553,12 @@ const CategoriesSettings = (): React.JSX.Element => {
         onConfirmDelete={() => handleDeleteCategory(false)}
         onAlternativeAction={handleDeleteAlternativeAction}
         entityName={deleteDialog.categoryName || t('fields.category', 'Category')}
-        validationResult={deleteValidation}
+        validationResult={deleteValidation && {
+          ...deleteValidation,
+          message: deleteValidation.messageKey
+            ? t(deleteValidation.messageKey, { defaultValue: deleteValidation.message, ...deleteValidation.messageParams })
+            : deleteValidation.message,
+        }}
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
       />

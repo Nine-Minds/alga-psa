@@ -408,6 +408,14 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Categories settings refusal boundaries (F045/F054/F141, T299–T300).** Both ordinary
+  and conflict-resolution imports check returned action/permission errors before success or
+  state reset. A refusal keeps the dialog, selected rows, board and conflict choices for retry.
+  Web category preflight and delete return the existing standard-lock and permission keys;
+  settings translates them before rendering the deletion dialog. Rendered Spanish tests cover
+  both standard refusals and permission revoked after preflight. This completes the existing
+  authorization/localization contract without changing permissions or introducing new strings.
+
 - **KB selection identity and REST parity (F146, T296–T297).** Grouped KB category options
   retain aliases for other boards' copies. The editor resolves its displayed selection through
   those aliases while preserving the original article category id on load and unrelated saves.

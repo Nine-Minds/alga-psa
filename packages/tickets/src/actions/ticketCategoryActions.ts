@@ -13,6 +13,7 @@ import {
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
+  type ActionResultMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
 
 type CategoryActionError = ActionMessageError | ActionPermissionError;
@@ -774,7 +775,7 @@ async function validateCategoryDeletionInternal(
   trx: Knex.Transaction,
   tenant: string,
   categoryId: string
-): Promise<DeletionValidationResult> {
+): Promise<DeletionValidationResult & ActionResultMessageKey> {
   const category = await tenantScopedTable(trx, 'categories', tenant)
     .where({ category_id: categoryId })
     .first();
@@ -795,6 +796,7 @@ async function validateCategoryDeletionInternal(
       canDelete: false,
       code: 'VALIDATION_FAILED',
       message: `${STANDARD_CATEGORY_LOCKED_PREFIX} ‘${category.category_name}’ cannot be deleted while its board uses the standard ITIL categories. Change the board's type or delete the board.`,
+      messageKey: 'features/tickets:errors.category.standardLocked',
       dependencies: [],
       alternatives: []
     };
@@ -855,7 +857,7 @@ export const validateCategoryDeletion = withAuth(async (
   _user,
   { tenant },
   categoryId: string
-): Promise<DeletionValidationResult> => {
+): Promise<DeletionValidationResult & ActionResultMessageKey> => {
   const { knex: db } = await createTenantKnex();
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -873,7 +875,7 @@ export const validateCategoryDeletion = withAuth(async (
  * @param categoryId - The category to delete
  * @param force - If true, delete subcategories too (still blocks on tickets)
  */
-type DeleteCategoryResult = DeletionValidationResult & {
+type DeleteCategoryResult = DeletionValidationResult & ActionResultMessageKey & {
   success: boolean;
   deleted?: boolean;
   error?: string;
@@ -894,6 +896,7 @@ export const deleteCategory = withAuth(async (
       canDelete: false,
       code: 'PERMISSION_DENIED',
       message: 'Permission denied: Cannot delete ticket settings',
+      messageKey: 'features/tickets:errors.category.deleteDenied',
       dependencies: [],
       alternatives: [],
       success: false

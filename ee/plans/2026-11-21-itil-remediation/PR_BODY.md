@@ -48,7 +48,29 @@ policy to an existing board.
 
 ## Testing
 
-Current scoped repair on mc15 (concurrent ITIL board creation):
+Current scoped repair on mc15 (category Settings refusals):
+
+- Both import branches handle returned permission/action errors before reporting success or
+  clearing the dialog. Selected categories, target board and conflict resolutions survive a
+  refusal and are reused on retry.
+- Web category preflight and deletion return existing translation keys; Categories settings
+  translates them before passing them to its deletion dialog. Spanish render tests cover
+  standard-row refusals and permission revoked after a successful preflight.
+- **65 tests passed across six focused files**: `itilCategorySettingsErrors.test.tsx` (7),
+  `itilCategoryOwnership.test.ts` (14), `itilCategoryStrings.contract.test.ts` (3),
+  `ticketingConfigStepImportDialogs.test.tsx` (15), `referenceDataImport.test.ts` (19), and
+  `CategoriesSettings.contract.test.ts` (7). No skipped cases.
+- The board-field guard and translation validator passed (10 locales, 0 errors/warnings).
+  Plan accounting covers 146 features and 300 tests, all implemented with commit groups.
+- Read-only remote inspection confirms main is still `7ead18eb06`, already included in HEAD.
+  Prior merge, production-build, browser and concurrency evidence is retained below; no broad
+  suite, browser tour, infrastructure operation or CI monitoring was repeated. The unisolated
+  missing-clock observation remains outside this repair.
+
+The single staging attempt was denied on the parent checkout's `index.lock`. Mission Control
+will commit the nine completed repair files from the host; no metadata retry or push was made.
+
+Prior concurrent ITIL board creation verification (not rerun this round):
 
 - **57 tests passed across four focused suites**: `itilCategoryBoardRules.integration.test.ts`
   (29), `itilSlaPolicy.integration.test.ts` (9), `itilSlaContract.test.ts` (9), and

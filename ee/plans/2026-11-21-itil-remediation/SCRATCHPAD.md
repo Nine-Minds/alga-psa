@@ -3394,3 +3394,84 @@ Exercise real overlapping board creates and record focused verification.
 
 Alice lets both boards through one SLA door. 🚪 🗝️
 ```
+
+
+## Scoped review repair: category Settings refusals (mc15, 2026-11-25)
+
+The two current findings were confirmed at `CategoriesSettings.tsx:319/326` (discarded import
+results), `ticketCategoryActions.ts:797/896` (unkeyed deletion refusals), and the unchanged
+`DeleteEntityDialog` message display. The four plan files retain the accepted sixteen groups;
+this round completes the category-rules error boundaries without revisiting decisions or
+accepted deviations. No plan/code contradiction required a scope change.
+
+- `CategoriesSettings.tsx` now handles the returned error after either import call, before any
+  success toast, refresh or state reset. Selection, target and conflict choices remain available
+  for retry. Existing thrown-error handling stays in place.
+- `ticketCategoryActions.ts` adds `ActionResultMessageKey` to category deletion results and
+  returns the existing `standardLocked` and `deleteDenied` keys. Settings translates keyed
+  messages at the deletion-dialog boundary, covering both validation and delete responses.
+  The wrapper does not translate plain deletion `message` fields, so the UI boundary is needed.
+  No permission, dependency, forced-delete or persistence rule changes.
+- `itilCategorySettingsErrors.test.tsx` renders Settings, real toasts and the real deletion dialog.
+  Four import cases cover permission/action envelopes with and without conflicts, no false
+  success/refresh, retained state, identical retry arguments and resetting only after success.
+  Three Spanish deletion cases cover standard preflight, standard delete-time refusal and
+  revoked permission after preflight, with no remaining confirm-delete action.
+- `itilCategoryOwnership.test.ts` calls the actual deletion actions over in-memory SQL: denied
+  permission and standard parent/child protection return keys and leave all rows untouched,
+  including forced standard deletion. UI shells/actions are mocked only in the rendering suite;
+  the action suite executes its queries and closes its SQLite fixture.
+- F045/F141 and T299–T300 describe this repair in category-rules. PRD and the local PR_BODY
+  record it. Existing keys already exist in all ten locales; no strings, controls or schema are
+  added. All 146 features and 300 tests retain implemented flags and commitGroup.
+
+Focused verification from `server/`:
+
+```sh
+../node_modules/.bin/vitest run \
+  src/test/unit/itilCategorySettingsErrors.test.tsx \
+  src/test/unit/itilCategoryOwnership.test.ts \
+  src/test/unit/itilCategoryStrings.contract.test.ts \
+  src/test/unit/onboarding/ticketingConfigStepImportDialogs.test.tsx \
+  ../packages/reference-data/src/actions/referenceDataImport.test.ts \
+  ../packages/tickets/src/components/settings/__tests__/CategoriesSettings.contract.test.ts \
+  --coverage.enabled=false
+```
+
+Result: **6 files, 65 passed**, no skipped cases (7 Settings UI, 14 category ownership,
+3 locale keys, 15 onboarding UI, 19 reference-data import, 7 existing Settings contracts).
+The initial three-file focused run also passed all 24 cases. No test failed or was removed.
+`node scripts/guard-ticket-board-field-rules.mjs` and `node scripts/validate-translations.cjs`
+passed; translation validation checked ten locales with zero errors and zero warnings.
+JSON accounting and `git diff --check` passed.
+
+Final code review traced both returned-error branches through retry and both deletion response
+paths to the actual dialog. Translation is keyed and retains a fallback; success state changes
+occur only after an accepted import. Prior accepted groups and operator repairs are unchanged.
+Read-only `git ls-remote origin refs/heads/main` returned `7ead18eb06fd7e4704e5caece1798688af21dcc7`;
+`git rev-list --count HEAD..origin/main` returned 0. Main integration is already satisfied.
+No API/shared/build/migration artifacts changed, so no regeneration, install, package build,
+migration, slot restart or broad regression run was needed under the latest scoped instructions.
+No browser was driven; real rendered component tests provide the changed-scenario checks.
+Prior accepted production-build, browser/theme and concurrency evidence remains historical.
+The unisolated missing-clock finding was neither attributed to this patch nor changed.
+
+All work ran in this session, without agents, schedules, stashes, external resources, production
+actions, pushes or remote PR edits. The local PR_BODY Testing section is ready for the host.
+
+Commit handoff: the single requested `git add` attempt failed with
+`Unable to create .../.git/worktrees/alga-psa-mc15/index.lock: Operation not permitted`.
+No Git metadata write was retried or permission changed. Mission Control must commit the nine
+completed files from the host; this metadata limitation does not invalidate the repair.
+
+Suggested host commit:
+
+```
+Fix category settings refusal feedback
+
+Handle failed imports before success or state reset, and translate
+category deletion refusals at the Settings dialog boundary. Cover both
+import branches and Spanish deletion errors with focused regressions.
+
+Alice keeps the category keys when the door stays closed. 🗝️ 🚪
+```

@@ -2700,5 +2700,24 @@
     ],
     "implemented": true,
     "description": "Reference-data category deletion with revoked permission returns a keyed refusal and leaves all rows untouched. Render onboarding and its real deletion dialog after successful preflight: the refusal appears in Spanish with no delete action; the new key exists and is translated in every locale."
+  },
+  {
+    "id": "T299",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141"
+    ],
+    "implemented": true,
+    "description": "Render Categories settings imports with and without conflicts: permission and action refusals show errors with no success or refresh, preserve selected categories, target and conflict choices, and allow a successful retry with the same arguments. Only success closes and resets the dialog."
+  },
+  {
+    "id": "T300",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F045",
+      "F054"
+    ],
+    "implemented": true,
+    "description": "Execute web category preflight and deletion for standard parents and children and denied permission: return translation metadata without deleting, including forced attempts. Render Categories settings with its real deletion dialog in Spanish: preflight and delete-time standard refusals and permission revoked after preflight are translated and offer no delete action."
   }
 ]

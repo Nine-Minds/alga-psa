@@ -10,13 +10,15 @@ vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), createTen
 vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn() }));
 vi.mock('../../lib/api/middleware/apiMiddleware', async () => await import('../../lib/api/middleware/apiErrors'));
-import { createCategory, updateCategory, createTicketCategory, updateTicketCategory } from '@alga-psa/tickets/actions/ticketCategoryActions';
+import { createCategory, updateCategory, createTicketCategory, updateTicketCategory, deleteCategory, validateCategoryDeletion } from '@alga-psa/tickets/actions/ticketCategoryActions';
 import { findBoardFieldProblems, prepareTicketFieldPatch } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { CategoryService } from '../../lib/api/services/CategoryService';
+import { deleteEntityWithValidation } from '@alga-psa/core/server';
 
 let service: CategoryService;
 const context = { tenant, userId } as any;
 beforeEach(async () => {
+  vi.clearAllMocks();
   permitted = true;
   fixture = itilSqliteKnex();
   fixture.sqlite.exec(`
@@ -37,6 +39,30 @@ beforeEach(async () => {
   ]);
   service = new CategoryService();
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: fixture.db });
+});
+
+it('T300: denied deletion supplies a locale key and leaves categories untouched', async () => {
+  permitted = false;
+  const before = await fixture.db('categories').select('*');
+  expect(await deleteCategory('own')).toMatchObject({
+    success: false, canDelete: false, code: 'PERMISSION_DENIED',
+    messageKey: 'features/tickets:errors.category.deleteDenied', dependencies: [], alternatives: [],
+  });
+  expect(deleteEntityWithValidation).not.toHaveBeenCalled();
+  expect(await fixture.db('categories').select('*')).toEqual(before);
+});
+
+it.each(['standard', 'standard-child'])('T300: standard %s refusals are keyed at preflight and deletion', async categoryId => {
+  await fixture.db('categories').insert({ tenant, category_id: 'standard-child', category_name: 'Printer',
+    board_id: 'itil', parent_category: 'standard', standard_category_id: 'printer' });
+  const before = await fixture.db('categories').select('*');
+  const refusal = { canDelete: false, code: 'VALIDATION_FAILED',
+    messageKey: 'features/tickets:errors.category.standardLocked', dependencies: [], alternatives: [] };
+  expect(await validateCategoryDeletion(categoryId)).toMatchObject(refusal);
+  expect(await deleteCategory(categoryId)).toMatchObject({ ...refusal, success: false });
+  expect(await deleteCategory(categoryId, true)).toMatchObject({ ...refusal, success: false });
+  expect(deleteEntityWithValidation).not.toHaveBeenCalled();
+  expect(await fixture.db('categories').select('*')).toEqual(before);
 });
 afterEach(async () => { vi.restoreAllMocks(); await fixture.close(); });
 
