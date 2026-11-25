@@ -843,9 +843,9 @@ export async function deleteBoardCore(
       if (row.subcategory_id && allCategoryIds.includes(row.subcategory_id)) keep.add(row.subcategory_id);
     }
 
-    const rows: Array<{ category_id: string; parent_category: string | null }> = await tenantScopedTable('categories')
+    const rows: Array<{ category_id: string; parent_category: string | null; standard_category_id: string | null }> = await tenantScopedTable('categories')
       .where({ board_id: boardId })
-      .select('category_id', 'parent_category');
+      .select('category_id', 'parent_category', 'standard_category_id');
     // A kept child keeps its parent alive, so the hierarchy it shows stays readable.
     for (const row of rows) {
       if (!row.parent_category || !keep.has(row.category_id)) continue;
@@ -865,6 +865,21 @@ export async function deleteBoardCore(
     }
 
     const deletable = rows.filter(row => !keep.has(row.category_id));
+    // Boardless views/rules and fixed workflow inputs can still name these copies. Keep their
+    // standard identity, including copies seeded after the migration, without re-pointing any
+    // stored reference or retaining unused category rows. The journal has no board/category FK.
+    for (const row of deletable) {
+      if (!row.standard_category_id) continue;
+      const identity = await tenantScopedTable('itil_category_remap')
+        .where({ old_category_id: row.category_id, standard_category_id: row.standard_category_id })
+        .first('remap_id');
+      if (!identity) {
+        await tenantScopedTable('itil_category_remap').insert({
+          tenant, remap_id: uuidv4(), kind: 'identity', board_id: boardId,
+          old_category_id: row.category_id, standard_category_id: row.standard_category_id,
+        });
+      }
+    }
     const childIds = deletable.filter(row => row.parent_category).map(row => row.category_id);
     if (childIds.length > 0) {
       await tenantScopedTable('categories').whereIn('category_id', childIds).delete();

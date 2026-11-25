@@ -139,15 +139,6 @@ const WRITE_ALLOW_LIST = new Set([
   'shared/services/emailService.ts',
 ]);
 
-// A table is named through `.table('x')`, `from('x')` or a helper whose name ends in `table`
-// (`tenantScopedTable(trx, 'tickets', tenant)`), so the table literal may follow earlier
-// arguments. The helper is often called with an explicit type argument
-// (`tenantScopedTable<ITicket>(trx, 'tickets', tenant)`), which must not hide the call.
-// Matching the helper shape too keeps a writer from hiding behind one.
-const TYPE_ARGS = String.raw`(?:\s*<[^<>()]*(?:<[^<>()]*>)?[^<>()]*>)?`;
-const TABLE_CALL = String.raw`\b[\w.]*(?:table|from)${TYPE_ARGS}\s*\(\s*(?:[^()'"]*,\s*)?`;
-const TICKETS_TABLE_PATTERN = new RegExp(`${TABLE_CALL}['"]tickets(?:\\s+as\\s+\\w+)?['"]`, 'gi');
-
 // Inspect syntax nodes rather than guessing where a call begins. This covers type arguments,
 // aliases, arbitrary helper names and multiline calls without treating comments as product code.
 const TABLE_NAME_LITERAL = /^(priorities|categories)(?:\s+as\s+\w+)?$/i;
@@ -159,8 +150,8 @@ const NON_TABLE_CALLS = new Set([
   'toggleSection', 'setActiveSection', 'setActiveTab',
 ]);
 const COLLECTION_METHODS = new Set(['has', 'add', 'get', 'set', 'delete', 'includes', 'indexOf', 'push']);
-const BOARD_FIELD_PATTERN = /\b(priority_id|category_id|subcategory_id|board_id)\b\s*:/;
-const WRITE_CALL_PATTERN = /\.(update|insert)\(/;
+const BOARD_FIELDS = new Set(['priority_id', 'category_id', 'subcategory_id', 'board_id']);
+const TICKETS_TABLE_NAME = /^tickets(?:\s+as\s+\w+)?$/i;
 
 function getFlag(flag) {
   const index = process.argv.indexOf(flag);
@@ -226,38 +217,48 @@ function findTableReads(source, file) {
 /**
  * A write is "direct" when an update/insert on `tickets` names one of the board-owned columns.
  *
- * Only an object literal is read, and only as far as its own closing brace, so a later statement
- * cannot be mistaken for this one's payload — `.update(slaUpdateData)` followed by an event log
+ * Only literal payload objects (including insert arrays) are read, so a later statement cannot
+ * be mistaken for this one's payload — `.update(slaUpdateData)` followed by an event log
  * that carries `priority_id` is not a ticket field write. A payload built elsewhere and passed by
  * name is not a shape this guard can judge; the contract test (F136) covers those writers.
  */
-function findDirectTicketWrites(source) {
+function findDirectTicketWrites(source, file) {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const findings = [];
-  for (const match of source.matchAll(TICKETS_TABLE_PATTERN)) {
-    const window = source.slice(match.index + match[0].length, match.index + 900);
-    const callAt = window.search(WRITE_CALL_PATTERN);
-    if (callAt === -1) continue;
-    const payload = objectLiteralAfter(window.slice(callAt));
-    if (!payload) continue;
-    const field = BOARD_FIELD_PATTERN.exec(payload);
-    if (field) findings.push({ line: lineOf(source, match.index), field: field[1] });
-  }
-  return findings;
-}
-
-/** The `{ ... }` an `.update(`/`.insert(` opens with, up to its matching brace; null for anything else. */
-function objectLiteralAfter(text) {
-  const open = text.indexOf('{');
-  if (open === -1 || /[^\s(]/.test(text.slice(text.indexOf('(') + 1, open))) return null;
-  let depth = 0;
-  for (let i = open; i < text.length; i += 1) {
-    if (text[i] === '{') depth += 1;
-    else if (text[i] === '}') {
-      depth -= 1;
-      if (depth === 0) return text.slice(open, i + 1);
+  const namesTickets = (arg) => ts.isStringLiteralLike(arg) && TICKETS_TABLE_NAME.test(arg.text);
+  // Follow only this write's receiver chain, never a nearby statement or a nested callback.
+  // Callable knex/transaction roots, table/from and tenant helpers all name the table in args.
+  function ticketRoot(node) {
+    if (ts.isCallExpression(node)) {
+      if (node.arguments.some(arg => namesTickets(arg) ||
+        (ts.isObjectLiteralExpression(arg) && arg.properties.some(property =>
+          ts.isPropertyAssignment(property) && namesTickets(property.initializer))))) return node;
+      return ticketRoot(node.expression);
     }
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) return ticketRoot(node.expression);
+    if (ts.isParenthesizedExpression(node)) return ticketRoot(node.expression);
+    return null;
   }
-  return text.slice(open);
+  function visit(node) {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+      ['update', 'insert'].includes(node.expression.name.text)) {
+      const root = ticketRoot(node.expression.expression);
+      const payload = node.arguments[0];
+      const objects = payload && ts.isObjectLiteralExpression(payload) ? [payload]
+        : payload && ts.isArrayLiteralExpression(payload) ? payload.elements.filter(ts.isObjectLiteralExpression) : [];
+      if (root) for (const object of objects) {
+        for (const property of object.properties) {
+          const name = property.name;
+          if (name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) && BOARD_FIELDS.has(name.text)) {
+            findings.push({ line: lineOf(source, root.getStart(tree)), field: name.text });
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  return findings;
 }
 
 const violations = [];
@@ -292,7 +293,7 @@ for (const dir of scannedRoots) {
     }
 
     if (!WRITE_ALLOW_LIST.has(rel)) {
-      for (const finding of findDirectTicketWrites(source)) {
+      for (const finding of findDirectTicketWrites(source, file)) {
         violations.push(
           `${rel}:${finding.line} writes \`tickets.${finding.field}\` directly — go through TicketModel.createTicket or prepareTicketFieldPatch`
         );

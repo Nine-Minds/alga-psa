@@ -298,16 +298,16 @@ export async function translateStandardCategoryForBoard(
 ): Promise<string | null> {
   if (!categoryId || !boardId) return null;
   const category = await loadCategory(conn, tenant, categoryId);
-  if (!category) return null;
-  if (category.board_id === boardId) return null;
+  if (category?.board_id === boardId) return null;
   // The migration clears the old flag/link on custom and boardless rows, while settings without
-  // a board deliberately retain their ids. Their standard identity survives in the journal.
-  const identity = category.standard_category_id ? null : await tenantDb(conn, tenant)
+  // a board deliberately retain their ids. Board deletion also journals standard copies before
+  // removing them. Their standard identity survives even when the source row no longer exists.
+  const identity = category?.standard_category_id ? null : await tenantDb(conn, tenant)
     .table('itil_category_remap')
     .where({ old_category_id: categoryId })
     .whereNotNull('standard_category_id')
     .first('standard_category_id');
-  const standardId = category.standard_category_id ?? identity?.standard_category_id;
+  const standardId = category?.standard_category_id ?? identity?.standard_category_id;
   if (!standardId) return null;
 
   const copy = await tenantDb(conn, tenant)

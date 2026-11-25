@@ -48,28 +48,29 @@ policy to an existing board.
 
 ## Testing
 
-Current scoped repair on mc15 (retained category editing, localization and inactive boards):
+Current scoped repair on mc15 (category deletion identity, completion retries and callable writes):
 
-- Web and REST accept an unchanged board when editing a retained custom category on ITIL.
-  New categories, moves into ITIL and edits of ITIL standard rows remain refused.
-- Create/update permission errors carry the existing translation key through `withAuth`.
-  Quick Add and Settings render the actual action's Spanish refusal, keep the dialog open
-  and write nothing. Inactive ITIL standard rows keep their badges and disabled controls;
-  standard identity and current board mutability are separate.
-- **61 current cases passed across eight focused files**: category ownership (16), rendered
-  Settings mutations (7), prior Settings refusal regressions (7), category locale keys (3),
-  existing Settings contracts (5), REST category display order (14), REST category tenant scope
-  (1), and Quick Add (8). The initial combined run passed 60; the expanded rendered suite then
-  passed all 7. T095/T096 now exercise rendered behavior rather than source strings.
-- Board-field guard, translation validation (10 locales, zero errors/warnings), plan accounting
-  (146 features, 303 tests, all implemented with commit groups) and whitespace checks passed.
-- Read-only remote main is still `7ead18eb06`, already included in HEAD. No schema, shared
-  module or generated API changed. Prior main integration, build, browser/theme and concurrency
-  evidence remains historical; no browser or broad suite was repeated. Runtime acceptance
-  belongs to the pipeline. The unisolated missing-clock observation remains unchanged.
-
-The requested staging attempt was denied on the parent checkout's `index.lock`. Mission Control
-must commit the twelve completed files from the host; there was no metadata retry or push.
+- **124 tests passed across eight focused suites**: `boardService.itilDelete.test.ts` (10),
+  `slaSubscriber.completionRecovery.test.ts` (4), `slaSubscriber.test.ts` (17),
+  `slaService.test.ts` (29), `itilBoardFieldRulesGuard.test.ts` (34),
+  `itilLiveCategoryMembership.test.ts` (3), `itilCategoryOwnership.test.ts` (16), and
+  `ticketService.standardCategories.test.ts` (11). No skipped cases. The deletion fixture's
+  initial non-UUID predicate selection was corrected before its passing run.
+- The deletion regression executes the REST service, retained identity loading, the SQL predicate
+  shared by views/checklist rules, and workflow category translation before/after deletion.
+  SLA recovery executes the real service and audit SQL across commit, transport failure,
+  reopening, policy/deadline changes, another close, redelivery and rollback. In-memory SQLite
+  executes portable SQL; Postgres locks and live transports are outside these focused tests.
+- The repository guard passes with syntax-tree write scanning and callable-root failing fixtures.
+  Shared `npx tsup` build passed; `npm run build:shared` was attempted but Nx's parent-checkout
+  cache lock was denied. No dependency or API artifact changed.
+- Main integration remains pending: `git fetch origin main` succeeded for `d4bbf6a82c`, but
+  `git merge --no-edit origin/main` failed creating the parent worktree's `ORIG_HEAD.lock`
+  (Operation not permitted). No metadata retry, staging, commit or push followed. Mission Control
+  must merge and commit from the host. No merged-state validation is claimed.
+- Prior production-build, browser/theme/switch, concurrency and locale evidence below is
+  historical. No browser, slot mutation, production build, broad suite or CI monitoring was
+  repeated. The unisolated missing-clock observation remains outside this repair.
 
 Previous category Settings refusal verification (not all suites rerun this round):
 

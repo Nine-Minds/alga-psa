@@ -433,7 +433,8 @@ async function handleTicketClosedEvent(event: unknown): Promise<void> {
             tenantId,
             ticketId,
             closedAt,
-            userId
+            userId,
+            validated.id
           );
 
           if (resolutionResult.success && resolutionResult.met !== null) {

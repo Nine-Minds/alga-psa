@@ -384,7 +384,7 @@
       "R2"
     ],
     "implemented": true,
-    "description": "Board delete removes the board's categories with it, except a category still used by a ticket on another board, which is kept without a board; the re-pointing step and the category half of cleanupUnusedItilStandards are removed"
+    "description": "Board delete removes the board's categories with it, except a category still used by a ticket on another board, which is kept without a board; the re-pointing step and the category half of cleanupUnusedItilStandards are removed; removed standard copies retain a journal identity for cross-board filters and fixed workflow selections, including copies seeded after deployment"
   },
   {
     "id": "F044",
@@ -1005,7 +1005,7 @@
       "Problem 4"
     ],
     "implemented": true,
-    "description": "REST board delete refuses with the same reasons as the web delete; an explicit last-ITIL-board confirmation is independent of optional priority cleanup, REST confirms deletion without cleanup, and web deletion success localizes category retention counts"
+    "description": "REST board delete refuses with the same reasons as the web delete; an explicit last-ITIL-board confirmation is independent of optional priority cleanup, REST confirms deletion without cleanup, and web deletion success localizes category retention counts Board deletion journals each removed standard category's identity so boardless views/rules and fixed workflow selections still match or translate on surviving boards without re-pointing stored references."
   },
   {
     "id": "F113",
@@ -1158,7 +1158,7 @@
       "Problem 5"
     ],
     "implemented": true,
-    "description": "TICKET_SLA_STAGE events are built from the ticket's SLA start and resolution due time; a ticket without an SLA emits none; shared/lib/itil/slaTargets.ts is deleted. Resolution completion is built by the shared SLA resolution service and published after commit by its subscriber for every close surface; MSP and bundle writers do not duplicate it. Stage entry publication is awaited after the SLA transaction commits so failures reach event-bus or inbound-outbox delivery recovery, retaining the event idempotency key on retry. Publish stage events in strict mode so actual Redis stream-write failures reach subscriber recovery. Creation redelivery reconstructs a committed pause when starting the backend, without rewriting its timestamp or duplicating its audit entry; failed pause synchronization rejects the transaction. Stage-entry forwarding preserves workflowRunId and workflowLineage. Recovery reads the locked committed SLA snapshot instead of recalculating deadlines, preserves pause/resume adjustments and audit history, and never restarts a resolved timer. Carry committed timing into Temporal recovery, including the original start, deadlines, pause total/timestamp and response completion; worker notifications and escalations use the recovered clock, including after continue-as-new."
+    "description": "TICKET_SLA_STAGE events are built from the ticket's SLA start and resolution due time; a ticket without an SLA emits none; shared/lib/itil/slaTargets.ts is deleted. Resolution completion is built by the shared SLA resolution service and published after commit by its subscriber for every close surface; MSP and bundle writers do not duplicate it. Stage entry publication is awaited after the SLA transaction commits so failures reach event-bus or inbound-outbox delivery recovery, retaining the event idempotency key on retry. Publish stage events in strict mode so actual Redis stream-write failures reach subscriber recovery. Creation redelivery reconstructs a committed pause when starting the backend, without rewriting its timestamp or duplicating its audit entry; failed pause synchronization rejects the transaction. Stage-entry forwarding preserves workflowRunId and workflowLineage. Recovery reads the locked committed SLA snapshot instead of recalculating deadlines, preserves pause/resume adjustments and audit history, and never restarts a resolved timer. Carry committed timing into Temporal recovery, including the original start, deadlines, pause total/timestamp and response completion; worker notifications and escalations use the recovered clock, including after continue-as-new. Close-event recovery persists the completion result and source event id atomically in the resolution audit row, then reuses that immutable snapshot and idempotency key on redelivery even after reopening, policy/deadline changes or another close."
   },
   {
     "id": "F130",
@@ -1212,7 +1212,7 @@
       "Acceptance Criteria"
     ],
     "implemented": true,
-    "description": "scripts/guard-ticket-board-field-rules.mjs fails on a direct read of priorities or categories, or a direct write of a ticket's priority, category or board, outside an allow-list; wired as an npm script and a CI step; CI installs the TypeScript scanner dependency before execution on a clean checkout"
+    "description": "scripts/guard-ticket-board-field-rules.mjs fails on a direct read of priorities or categories, or a direct write of a ticket's priority, category or board, outside an allow-list; wired as an npm script and a CI step; CI installs the TypeScript scanner dependency before execution on a clean checkout The write scanner follows syntax-tree receiver chains, including callable Knex/transaction roots, helpers, aliases, multiline/generic calls and literal insert arrays; variable payloads remain covered by writer contracts."
   },
   {
     "id": "F136",

@@ -243,6 +243,9 @@ is created and no breach notification is emitted.
 Resolution completion events are built by `recordResolution()` from the ticket's stored SLA
 and published by the close subscriber after commit. REST, MSP and bundle closes therefore share
 one completion path; individual ticket writers must not publish a second stage completion.
+The resolution audit row retains the source close-event id and its completion snapshot. If
+publication fails, redelivery reuses that snapshot and idempotency key without changing the
+recorded resolution, even if the ticket was reopened or its policy/deadline changed meanwhile.
 
 ## Where the code lives
 
@@ -265,7 +268,10 @@ The superseded design document is kept at `docs/archive/ITIL_Integration_Plan.md
 
 The migration also retains the standard identity of original category ids in `itil_category_remap`.
 Filters and fixed workflow selections that deliberately keep an old id resolve through that journal
-when its live link was cleared. Checklist rules scoped to one board have their executable predicate
+when its live link was cleared. Board deletion also records identities for removed standard copies,
+including copies seeded after deployment. Their ids keep matching surviving boards and translating
+in fixed workflow inputs even after the source row is gone; no stored references are re-pointed.
+Checklist rules scoped to one board have their executable predicate
 updated and reversed with the other board-owned references. Ghost Usage and Knowledge Base filters
 use the same standard-category matching as ticket lists.
 

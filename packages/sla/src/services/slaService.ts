@@ -426,16 +426,33 @@ export async function recordFirstResponse(
  * @param ticketId - Ticket ID
  * @param resolvedAt - When the ticket was resolved
  * @param resolvedBy - User ID of resolver
+ * @param sourceEventId - Close event identity, used to recover its committed completion on redelivery
  */
 export async function recordResolution(
   trx: Knex.Transaction,
   tenant: string,
   ticketId: string,
   resolvedAt: Date = new Date(),
-  resolvedBy?: string
+  resolvedBy?: string,
+  sourceEventId?: string
 ): Promise<RecordSlaEventResult> {
   try {
     await acquireTicketSlaLock(trx, tenant, ticketId);
+
+    // Publication happens after commit and may fail. Recover this delivery's exact result,
+    // not a new resolution based on a ticket that may have been reopened or changed meanwhile.
+    // The existing audit row and resolution write commit atomically under the ticket SLA lock.
+    if (sourceEventId) {
+      const recorded = await tenantScopedTable(trx, tenant, 'sla_audit_log')
+        .where({ ticket_id: ticketId, event_type: 'resolution_recorded' })
+        .whereRaw("event_data ->> 'source_event_id' = ?", [sourceEventId])
+        .first('event_data');
+      if (recorded) {
+        const data = typeof recorded.event_data === 'string' ? JSON.parse(recorded.event_data) : recorded.event_data;
+        const snapshot = data.completion_result;
+        if (snapshot) return { ...snapshot, recorded_at: new Date(snapshot.recorded_at) };
+      }
+    }
 
     // Get current ticket SLA state
     const ticket = await tenantScopedTable(trx, tenant, 'tickets')
@@ -474,16 +491,7 @@ export async function recordResolution(
         sla_resolution_met: met
       });
 
-    // Log event
-    await logSlaEvent(trx, tenant, ticketId, 'resolution_recorded', {
-      resolved_at: resolvedAt.toISOString(),
-      resolved_by: resolvedBy,
-      due_at: ticket.sla_resolution_due_at,
-      total_pause_minutes: ticket.sla_total_pause_minutes,
-      met
-    });
-
-    return {
+    const result: RecordSlaEventResult = {
       success: true,
       met,
       recorded_at: resolvedAt,
@@ -498,6 +506,16 @@ export async function recordResolution(
       }),
       backendActions: [{ kind: 'complete', ticketId, type: 'resolution', met }]
     };
+
+    await logSlaEvent(trx, tenant, ticketId, 'resolution_recorded', {
+      resolved_at: resolvedAt.toISOString(),
+      resolved_by: resolvedBy,
+      due_at: ticket.sla_resolution_due_at,
+      total_pause_minutes: ticket.sla_total_pause_minutes,
+      met,
+      ...(sourceEventId ? { source_event_id: sourceEventId, completion_result: result } : {}),
+    });
+    return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Error recording resolution:', error);

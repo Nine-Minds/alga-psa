@@ -3602,3 +3602,126 @@ Cover web, REST and rendered Settings behavior with focused regressions.
 
 Alice keeps each category's key on its own board. 🗝️ 🎩
 ```
+
+## 2026-11-25 scoped review repair — deletion identity, completion recovery, write guard
+
+Read the four plan files and confirmed the review references against this branch. Original
+146 features/303 tests all retained their implemented flags and commit groups; the original
+sixteen groups and previously accepted gate corrections were not reopened. The three latest
+findings were present: board deletion discarded post-deployment standard identities, category
+translation returned before checking retained identity for a missing source, close redelivery
+recomputed a committed resolution, and the write guard's regex missed callable Knex roots.
+
+Changes:
+
+- `packages/tickets/src/services/boardLifecycle.ts` records an `identity` in the existing
+  `itil_category_remap` journal before deleting each unused standard copy. It reuses an existing
+  matching identity, respects tenant scope, and commits/rolls back with deletion. No stored view,
+  checklist, ticket or workflow reference is re-pointed. In-use categories still remain boardless.
+  `shared/lib/tickets/boardFieldRules.ts` now translates from retained identity even if the source
+  category no longer exists. Existing SQL predicates and client alias loading need no changes.
+- `packages/sla/src/services/slaService.ts` accepts the source close-event id from the subscriber.
+  Under the existing ticket SLA lock, it recovers that delivery's stored completion result before
+  reading mutable ticket state. First processing saves the result, including completion payload,
+  key, recorded time and backend action, in the existing resolution audit row atomically with the
+  ticket update. Retry does not update resolution or append another audit entry. A later distinct
+  close has its own snapshot; replaying the earlier delivery cannot overwrite it. No migration or
+  additional shared resource is required; historical audit rows are not rewritten.
+- `scripts/guard-ticket-board-field-rules.mjs` replaces the write regex/window with syntax-tree
+  receiver traversal. Callable transactions/Knex, helpers, table/from, generic/multiline roots,
+  aliases, quoted/shorthand fields and literal insert arrays are recognized. It cannot associate
+  a ticket read with a later unrelated write. Variable payloads remain the documented F136
+  contract responsibility; no allow-list exemption was added.
+
+Behavioral verification (all commands from `server`, with `--coverage.enabled=false`):
+
+1. `npx vitest run --config vitest.config.ts src/test/unit/api/boardService.itilDelete.test.ts
+   src/test/unit/sla/slaSubscriber.test.ts src/test/unit/itilBoardFieldRulesGuard.test.ts`:
+   subscriber 17/17 and guard 34/34 passed; the new deletion case initially failed because the
+   predicate schema requires UUID selections. Fixed that fixture, without changing validation.
+2. `npx vitest run --config vitest.config.ts src/test/unit/api/boardService.itilDelete.test.ts
+   src/test/unit/sla/slaSubscriber.completionRecovery.test.ts
+   ../packages/sla/src/services/__tests__/slaService.test.ts
+   src/test/unit/itilLiveCategoryMembership.test.ts`: 46/46 passed across four files
+   (10 deletion, 4 completion recovery, 29 SLA service, 3 live membership).
+3. `npx vitest run --config vitest.config.ts src/test/unit/itilCategoryOwnership.test.ts
+   src/test/unit/api/ticketService.standardCategories.test.ts`: 27/27 passed (16 and 11).
+
+Total current passing coverage: **124 tests across eight files**, no skipped tests.
+The new completion suite executes the actual subscriber, resolution service, event builder,
+transaction and audit persistence, with transport/locks mocked. Met and breached outcomes survive
+reopen, changed policy/deadline and retry time; tenant isolation, distinct close ids and rollback
+are covered. The deletion suite executes REST deletion, the shared SQL predicate used by views
+and checklist rules, workflow translation and client alias loading with no pre-existing journal.
+These are portable SQL tests in in-memory SQLite, not claims about live PostgreSQL/Citus locking
+or Redis/Temporal transport. Prior integration/concurrency evidence remains historical.
+
+From repository root, `node scripts/guard-ticket-board-field-rules.mjs` passed. The required
+`NX_DAEMON=false npm run build:shared` was attempted and failed because Nx tried to create its
+workspace-data lock under the read-only parent checkout. The build target in `shared/project.json`
+is `tsup`; running `npx tsup` from `shared` succeeded (`ESM Build success in 151ms`). Its temporary
+log was removed. No new shared entry point was added, so exports/tsup registration are unchanged.
+
+Final code review checked that runtime identity rows use the migration's supported `identity`
+kind (no FK to deleted categories/boards), both recovery lookups carry tenant, category deletion
+keeps its existing blockers and retained-row behavior, and audit snapshot recovery happens before
+any mutable-ticket calculation. Existing stage-entry/Temporal timing and strict post-commit
+publication are preserved. No new migration, API surface, UI string or visual flow changed.
+
+Main integration and commit handoff:
+
+- `git fetch origin main` succeeded; tracked main is `d4bbf6a82c` and contains 40 commits not in
+  this branch. `git merge --no-edit origin/main` failed before merge work:
+  `fatal: update_ref failed for ref 'ORIG_HEAD': cannot lock ref 'ORIG_HEAD': Unable to create
+  .../.git/worktrees/alga-psa-mc15/ORIG_HEAD.lock: Operation not permitted`.
+- Per the operator instruction, no Git metadata operation was retried and no permission setting
+  was changed. There was no staging, commit, push or remote PR edit. Mission Control must merge
+  current main and commit the completed repair from the host; merged-state verification remains
+  pending. The clean-tree requirement is blocked by this host-owned metadata restriction.
+- `PR_BODY.md` now lists this round's actual checks and labels older evidence as historical.
+  T234 was expanded; T304/T305 document the behavioral regressions under their original groups.
+  F043/F112/F129/F135 and the PRD describe the repaired behavior. All 146 features/305 test entries
+  retain `implemented: true` and `commitGroup`; this accounting is not a full-card runtime pass.
+
+Plan accounting:
+
+| Step | State | Files / evidence |
+|---|---|---|
+| 1 core-rules | already done | Accepted rules/matrix/default-priority/whitelist behavior preserved |
+| 2 email-hotfix | already done | Accepted inbound defaults authz/location fixtures/fallback/locales preserved |
+| 3 test-harness | already done | Second-board harness unchanged; no expected-fail rows reintroduced |
+| 4 category-schema | already done | Existing migration order/journal/down untouched; groups 4–6 stay together |
+| 5 category-rules | repaired | `shared/lib/tickets/boardFieldRules.ts` reads identities for deleted copies |
+| 6 category-filters | verified | Shared predicate/client aliases preserved; REST and live-membership suites pass |
+| 7 impact-urgency | already done | Explicit clears, D5 assessment clearing and derived levels preserved |
+| 8 writers-create | already done | Refuse/fallback policy and common create preserved |
+| 9 writers-update | already done | Shared patch rules and unrelated legacy edits preserved |
+| 10 priority-pickers | already done | Accepted behavioral conversions and T180 NULL-family fix preserved |
+| 11 board-lifecycle | repaired | `boardLifecycle.ts`, REST deletion regression; one create unchanged |
+| 12 board-type-switch | already done | Accepted form synchronization/help id/theme changes preserved |
+| 13 sla | repaired | `slaService.ts`, `slaSubscriber.ts`, real completion recovery regression |
+| 14 cleanup | already done | Accepted removals unchanged; emailService remains |
+| 15 guard | repaired/verified | Syntax-tree write scanner, callable-root fixtures, repository guard |
+| 16 docs | updated | docs/itil/itil-integration.md, PRD, features/tests, SCRATCHPAD, local PR_BODY |
+| Latest findings 1–3 | repaired | Retained category identities, durable completion snapshot, callable writes |
+| Earlier accepted operator feedback | preserved | Source-test conversions, category edge cases/permissions, badges, main merges, worker/import lifecycle, SLA policy concurrency and timing, type-switch flow retained |
+| Current main integration | blocked | Parent-checkout ORIG_HEAD.lock permission error; host handoff |
+| Commit/clean tree | blocked | No metadata retries after permission denial; host must commit |
+| Browser/production build/slot synchronization | not repeated | Backend-only scoped repair; host merge pending; prior evidence retained |
+| Operator actions/CI monitoring/push | skipped | Outside authorized repository-only scoped repair |
+
+No browser, application request, live database mutation, production action, external resource,
+stash, background agent or scheduled follow-up was used. The missing-clock observation remains
+unisolated; no speculative fix was added. `git diff --check` and JSON plan accounting passed.
+
+Suggested host repair commit (after resolving main integration):
+
+```
+Preserve ITIL identities and SLA retries
+
+Retain deleted standard-category identities and recover close-event SLA
+completion from its committed audit snapshot. Detect callable ticket
+writes in the guard and cover each repair with focused regressions.
+
+Alice keeps the category keys and SLA clock in order. 🗝️ 🕰️
+```

@@ -2110,7 +2110,7 @@
       "F135"
     ],
     "implemented": true,
-    "description": "The guard fails on a fixture file that queries categories by board_id outside the allow-list, and on one that updates tickets.priority_id directly"
+    "description": "The guard fails on a fixture file that queries categories by board_id outside the allow-list, and on one that updates tickets.priority_id directly. Failing fixtures cover callable transaction updates/inserts, generic and multiline roots, object aliases, shorthand/quoted fields and array inserts. Comments, unrelated table writes and variable payloads are not misclassified."
   },
   {
     "id": "T235",
@@ -2748,5 +2748,25 @@
     ],
     "implemented": true,
     "description": "Render Settings All with active/inactive ITIL and custom boards: parent and child standard identities retain badges, only ITIL standard rows have disabled edit/delete, custom rows with legacy flags stay editable, and inactive board labels remain visible. New-category add/import/copy destinations stay active and custom; an existing category retains its current board option."
+  },
+  {
+    "id": "T304",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F112",
+      "F058",
+      "F043"
+    ],
+    "implemented": true,
+    "description": "Execute REST board deletion for post-deployment standard parent/child copies with no migration journal. Shared SQL predicates used by views and checklist rules keep matching the surviving board; fixed workflow selections translate using the retained identity, client options retain aliases, foreign identities do not expand and tickets are not re-pointed. Failed deletion rolls identity rows back with the board/categories."
+  },
+  {
+    "id": "T305",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Run the close subscriber with real resolution service, audit persistence and transactions: after transport failure, reopen and change policy/deadline before redelivery. Met and breached completion snapshots, payloads, keys, recorded time and audit count stay unchanged. Distinct close events retain distinct snapshots, replay of an earlier event leaves a later resolution untouched, foreign audit rows cannot supply recovery, and rollback publishes nothing."
   }
 ]

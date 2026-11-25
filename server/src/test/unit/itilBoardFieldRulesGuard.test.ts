@@ -135,6 +135,38 @@ export async function setPriority(trx: unknown, tenant: string, ticketId: string
     }
   }, 120_000);
 
+  it.each([
+    ['callable transaction update', "trx('tickets').update({ priority_id: id })", 'priority_id'],
+    ['callable transaction insert', "trx('tickets').insert({ board_id: board })", 'board_id'],
+    ['generic callable knex', "knex<Ticket>('tickets as t').where({ tenant }).update({ category_id: id })", 'category_id'],
+    ['multiline callable root', "trx(\n `tickets`\n).where({ tenant })\n.update(\n{ subcategory_id: id })", 'subcategory_id'],
+    ['object alias', "trx({ t: 'tickets' }).update({ 'priority_id': id })", 'priority_id'],
+    ['shorthand field', "trx('tickets').update({ priority_id })", 'priority_id'],
+    ['array insert', "trx('tickets').insert([{ board_id: board }])", 'board_id'],
+  ])('T234: rejects %s', (_name, body, field) => {
+    const root = fixtureTree('packages/tickets/src/actions/newWrite.ts', body);
+    try {
+      const result = runGuard(root);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(`writes \`tickets.${field}\` directly`);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('T234: does not associate a ticket read with a different table write or comments', () => {
+    const root = fixtureTree('packages/tickets/src/actions/readTicket.ts', `
+      trx('tickets').where({ tenant }).first();
+      trx('audit_log').insert({ board_id: board });
+      // trx('tickets').update({ priority_id: id });
+    `);
+    try {
+      expect(runGuard(root).status).toBe(0);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('T234: an update whose payload is built elsewhere is not a ticket field write', () => {
     // The payload is a variable, so the guard cannot read it; a nearby `priority_id` in an
     // unrelated call must not be mistaken for this update's. F136 covers those writers instead.

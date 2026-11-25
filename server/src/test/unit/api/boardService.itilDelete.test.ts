@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BoardService } from '../../../lib/api/services/BoardService';
 import { deleteBoardCore } from '@alga-psa/tickets/services/boardLifecycle';
+import { attachRetainedCategoryFilterIds, translateStandardCategoryPairForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { compilePredicateFragment } from '@alga-psa/predicates/sql';
+import { createTicketQuerySchema } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
 
 const cleanup = vi.hoisted(() => vi.fn(async () => ({ prioritiesDeleted: 2, prioritiesSkippedReason: 'still used' })));
@@ -24,7 +27,10 @@ beforeEach(async () => {
   fixture = itilSqliteKnex();
   fixture.sqlite.exec(`
     CREATE TABLE boards (tenant text, board_id text, is_default integer, category_type text, priority_type text);
-    CREATE TABLE categories (tenant text, category_id text, board_id text, parent_category text);
+    CREATE TABLE categories (tenant text, category_id text, board_id text, parent_category text,
+      category_name text, is_from_itil_standard boolean, standard_category_id text);
+    CREATE TABLE itil_category_remap (tenant text, remap_id text, kind text, board_id text,
+      old_category_id text, standard_category_id text);
     CREATE TABLE tickets (tenant text, ticket_id text, board_id text, category_id text, subcategory_id text);
     CREATE TABLE priorities (tenant text, priority_id text);
     CREATE TABLE statuses (tenant text, status_id text, board_id text, status_type text);
@@ -67,6 +73,63 @@ it('web confirmation can delete without opting into shared priority cleanup', as
   expect(await coreDelete({ force: true })).toMatchObject({ success: false, code: 'LAST_ITIL_BOARD' });
   expect(await coreDelete({ force: true, confirmLastItilBoard: true })).toMatchObject({ success: true });
   expect(cleanup).not.toHaveBeenCalled();
+});
+
+it('preserves post-deployment parent/child identities for views, boardless rules and workflow selections after deletion', async () => {
+  await fixture.db('boards').insert({ tenant, board_id: 'surviving', category_type: 'itil', priority_type: 'itil' });
+  const lastHardware = randomUUID(), lastLaptop = randomUUID(), survivingHardware = randomUUID(), survivingLaptop = randomUUID(), foreignOnly = randomUUID();
+  const copies = ['last', 'surviving'].flatMap(board => [
+    { tenant, board_id: board, category_id: board === 'last' ? lastHardware : survivingHardware, category_name: 'Hardware', parent_category: null,
+      standard_category_id: 'hardware', is_from_itil_standard: true },
+    { tenant, board_id: board, category_id: board === 'last' ? lastLaptop : survivingLaptop, category_name: 'Laptop', parent_category: board === 'last' ? lastHardware : survivingHardware,
+      standard_category_id: 'laptop', is_from_itil_standard: true },
+  ]);
+  await fixture.db('categories').insert(copies);
+  await fixture.db('tickets').insert({ tenant, ticket_id: 'surviving-ticket', board_id: 'surviving',
+    category_id: survivingHardware, subcategory_id: survivingLaptop });
+  // These copies were seeded after deployment: there is deliberately no migration journal.
+  const matched = async (path: string, id: string) => {
+    const predicate = compilePredicateFragment(createTicketQuerySchema(), {
+      join: 'and', clauses: [{ path, operator: 'equals', value: id }],
+    }, { rootAlias: 't', tenant });
+    return fixture.db('tickets as t').where('t.tenant', tenant).whereRaw(predicate.sql, predicate.bindings).pluck('ticket_id');
+  };
+  for (const [path, id] of [['category_id', lastHardware], ['subcategory_id', lastLaptop]]) {
+    expect(await matched(path, id)).toEqual(['surviving-ticket']);
+  }
+  const ticketBefore = await fixture.db('tickets').where({ tenant }).first();
+  // A foreign retained identity with the same source id must neither suppress journaling nor
+  // supply a standard mapping in this tenant.
+  await fixture.db('itil_category_remap').insert([
+    { tenant: foreignTenant, old_category_id: lastHardware, standard_category_id: 'hardware' },
+    { tenant: foreignTenant, old_category_id: foreignOnly, standard_category_id: 'hardware' },
+  ]);
+  await service.delete('last', context);
+  expect(await fixture.db('categories').where({ tenant, board_id: 'last' })).toEqual([]);
+  expect(await fixture.db('itil_category_remap').where({ tenant })).toHaveLength(2);
+  expect(await fixture.db('tickets').where({ tenant }).first()).toEqual(ticketBefore);
+  for (const [path, id] of [['category_id', lastHardware], ['subcategory_id', lastLaptop]]) {
+    expect(await matched(path, id)).toEqual(['surviving-ticket']);
+  }
+  expect(await matched('category_id', foreignOnly)).toEqual([]);
+  expect(await translateStandardCategoryPairForBoard(fixture.db, tenant, 'surviving', lastHardware, lastLaptop))
+    .toEqual({ categoryId: survivingHardware, subcategoryId: survivingLaptop });
+  expect(await translateStandardCategoryPairForBoard(fixture.db, tenant, 'surviving', foreignOnly))
+    .toEqual({ categoryId: foreignOnly, subcategoryId: null });
+  const options = await attachRetainedCategoryFilterIds(fixture.db, tenant, copies.filter(row => row.board_id === 'surviving'));
+  expect(options.map(row => row.retained_filter_ids)).toEqual([[lastHardware], [lastLaptop]]);
+});
+
+it('rolls category identities back with a failed board deletion transaction', async () => {
+  await fixture.db('categories').where({ tenant, category_id: 'unused' }).update({ standard_category_id: 'hardware' });
+  await expect(fixture.db.transaction(async trx => {
+    expect(await deleteBoardCore({ db: fixture.db, trx }, tenant, { userId }, 'last',
+      { force: true, confirmLastItilBoard: true })).toMatchObject({ success: true });
+    throw new Error('rollback');
+  })).rejects.toThrow('rollback');
+  expect(await fixture.db('itil_category_remap').where({ tenant })).toEqual([]);
+  expect(await fixture.db('categories').where({ tenant, category_id: 'unused' }).first()).toBeDefined();
+  expect(await fixture.db('boards').where({ tenant, board_id: 'last' }).first()).toBeDefined();
 });
 
 it.each(['default', 'tickets', 'inbound_ticket_defaults', 'ticket_templates', 'email_sender_routes'])

@@ -408,6 +408,20 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Deletion identity and completion recovery (2026-11-25 review, T304–T305).** Runtime board
+  deletion preserves each removed standard copy's identity in `itil_category_remap`, including
+  categories seeded after deployment. The same transaction deletes unused rows; it re-points no
+  references. Translation now consults the retained identity even when the source row is gone.
+  Existing SQL predicates and client aliases therefore keep all-board views and boardless rules
+  compatible. This extends the retained journal's runtime use; migration order/down are unchanged.
+  SLA completion stores the source close-event id and full result (completion event/key, recorded
+  time, met status and backend action) in its existing resolution audit row, atomically with the
+  resolution. Redelivery recovers that event's snapshot before examining mutable ticket state.
+  Reopening, policy/deadline edits and a later distinct close cannot rewrite an earlier delivery.
+  No schema or migration is added. The guard's write half uses the syntax tree, covering callable
+  Knex/transaction roots as well as table/from/helpers; T234 covers each supported call shape.
+
+
 - **Retained category edits and inactive boards (F046/F049/F051, T301–T303).** Web and REST
   updates compare the destination with the stored board before applying the no-new-category
   rule. Settings retains all board metadata for labels and locks, keeps active destinations for
