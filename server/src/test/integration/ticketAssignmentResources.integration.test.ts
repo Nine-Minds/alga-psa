@@ -403,6 +403,7 @@ describe('ticket assignment and additional agents', () => {
       expect(await update({ assigned_team_id: teamId })).toBe('success');
       expect(assignments()).toHaveLength(1);
       expect(assignments()[0].payload).toMatchObject({ newAssigneeId: userA, assignedTeamId: teamId });
+      expect(assignments()[0].payload.changes).not.toHaveProperty('assigned_team_id');
       expect((await resourcesFor(ticketId)).map((row: any) => row.additional_user_id).sort()).toEqual([userB, userC].sort());
       expect(await update({ assigned_team_id: teamId })).toBe('success');
       expect(assignments()).toHaveLength(1);

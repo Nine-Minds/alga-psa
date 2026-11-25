@@ -150,7 +150,7 @@ vi.mock('@alga-psa/shared/lib/contacts/contactEvents', () => ({
 vi.mock('@alga-psa/auth', async () => ({
   withAuth: (fn: any) => (...args: any[]) =>
     fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
-  localizeActionError: (await import('@alga-psa/auth/lib/localizeActionError')).localizeActionError,
+  localizeActionError: (await import('../../../auth/src/lib/localizeActionError')).localizeActionError,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/db', () => ({

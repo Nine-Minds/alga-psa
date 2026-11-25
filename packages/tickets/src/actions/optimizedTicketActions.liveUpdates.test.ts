@@ -626,6 +626,7 @@ describe('updateTicketWithCache live updates', () => {
     const assignments = () => publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
     expect(assignments()).toHaveLength(1);
     expect(assignments()[0].payload).toMatchObject({ newAssigneeId: 'explicit-user', assignedTeamId: 'team-2' });
+    expect(assignments()[0].payload.changes).not.toHaveProperty('assigned_team_id');
     expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-2' })).toBe('success');
     expect(assignments()).toHaveLength(1);
     expect(resources).toHaveLength(3);
