@@ -1796,7 +1796,8 @@
       "duplicate": "En kategori med de här inställningarna finns redan.",
       "invalidValue": "Ett av kategorivärdena är ogiltigt. Ladda om sidan och försök igen.",
       "standardLocked": "En standardkategori för ITIL kan inte ändras så länge tavlan använder standardkategorierna för ITIL.",
-      "itilBoardOwnsItsSet": "Den här tavlan använder standardkategorierna för ITIL; lägg till kategorin på en tavla med egna kategorier."
+      "itilBoardOwnsItsSet": "Den här tavlan använder standardkategorierna för ITIL; lägg till kategorin på en tavla med egna kategorier.",
+      "deleteDenied": "Åtkomst nekad: det går inte att ta bort ärendekategorier"
     },
     "import": {
       "invalidValue": "Ett av de importerade ärendevärdena är ogiltigt. Uppdatera referensdata och försök igen.",

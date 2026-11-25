@@ -1934,7 +1934,8 @@
       "duplicate": "A category with these settings already exists.",
       "invalidValue": "One of the category values is invalid. Please refresh and try again.",
       "standardLocked": "A standard ITIL category cannot be changed while its board uses the standard ITIL categories.",
-      "itilBoardOwnsItsSet": "This board uses the standard ITIL categories; add the category to a board with its own categories instead."
+      "itilBoardOwnsItsSet": "This board uses the standard ITIL categories; add the category to a board with its own categories instead.",
+      "deleteDenied": "Permission denied: Cannot delete ticket categories"
     },
     "import": {
       "invalidValue": "One of the imported ticket values is invalid. Please refresh reference data and try again.",

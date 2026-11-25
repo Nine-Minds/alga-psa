@@ -1944,7 +1944,8 @@
       "duplicate": "Kategoria o tych ustawieniach już istnieje.",
       "invalidValue": "Jedna z wartości kategorii jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
       "standardLocked": "Standardowej kategorii ITIL nie można zmienić, dopóki jej tablica korzysta ze standardowych kategorii ITIL.",
-      "itilBoardOwnsItsSet": "Ta tablica korzysta ze standardowych kategorii ITIL; dodaj kategorię do tablicy z własnymi kategoriami."
+      "itilBoardOwnsItsSet": "Ta tablica korzysta ze standardowych kategorii ITIL; dodaj kategorię do tablicy z własnymi kategoriami.",
+      "deleteDenied": "Odmowa dostępu: nie można usuwać kategorii zgłoszeń"
     },
     "import": {
       "invalidValue": "Jedna z zaimportowanych wartości zgłoszenia jest nieprawidłowa. Odśwież dane referencyjne i spróbuj ponownie.",

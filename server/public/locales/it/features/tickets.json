@@ -1934,7 +1934,8 @@
       "duplicate": "Esiste già una categoria con queste impostazioni.",
       "invalidValue": "Uno dei valori della categoria non è valido. Aggiornare la pagina e riprovare.",
       "standardLocked": "Una categoria ITIL standard non può essere modificata finché la sua bacheca usa le categorie ITIL standard.",
-      "itilBoardOwnsItsSet": "Questa bacheca usa le categorie ITIL standard; aggiunga la categoria a una bacheca con categorie proprie."
+      "itilBoardOwnsItsSet": "Questa bacheca usa le categorie ITIL standard; aggiunga la categoria a una bacheca con categorie proprie.",
+      "deleteDenied": "Permesso negato: impossibile eliminare le categorie dei ticket"
     },
     "import": {
       "invalidValue": "Uno dei valori del ticket importati non è valido. Aggiornare i dati di riferimento e riprovare.",

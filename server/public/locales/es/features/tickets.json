@@ -1934,7 +1934,8 @@
       "duplicate": "Ya existe una categoría con esta configuración.",
       "invalidValue": "Uno de los valores de la categoría no es válido. Actualice la página e inténtelo de nuevo.",
       "standardLocked": "Una categoría estándar de ITIL no se puede cambiar mientras su tablero use las categorías estándar de ITIL.",
-      "itilBoardOwnsItsSet": "Este tablero usa las categorías estándar de ITIL; agregue la categoría a un tablero con sus propias categorías."
+      "itilBoardOwnsItsSet": "Este tablero usa las categorías estándar de ITIL; agregue la categoría a un tablero con sus propias categorías.",
+      "deleteDenied": "Permiso denegado: no se pueden eliminar categorías de tickets"
     },
     "import": {
       "invalidValue": "Uno de los valores de ticket importados no es válido. Actualice los datos de referencia e inténtelo de nuevo.",

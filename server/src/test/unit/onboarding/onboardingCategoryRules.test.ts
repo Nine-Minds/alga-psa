@@ -112,3 +112,13 @@ it.each(['standard', 'child'])('T293: standard category %s deletion returns loca
   expect(deleteEntityWithValidation).not.toHaveBeenCalled();
   expect(await fixture.db('categories').where({ tenant, category_id: id }).first()).toBeDefined();
 });
+
+it('T298: revoked category-delete permission returns localization metadata without deleting', async () => {
+  allowed = false;
+  const before = await fixture.db('categories').select('*');
+  const result = await (deleteReferenceDataItem as any)({ user_id: userId }, { tenant }, 'categories', 'own');
+  expect(result).toMatchObject({ success: false, canDelete: false, code: 'PERMISSION_DENIED',
+    messageKey: 'features/tickets:errors.category.deleteDenied', dependencies: [], alternatives: [] });
+  expect(deleteEntityWithValidation).not.toHaveBeenCalled();
+  expect(await fixture.db('categories').select('*')).toEqual(before);
+});

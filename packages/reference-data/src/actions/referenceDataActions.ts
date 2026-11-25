@@ -722,9 +722,9 @@ export const deleteReferenceDataItem = withAuth(async (
         canDelete: false,
         code: guard.startsWith('Permission denied') ? 'PERMISSION_DENIED' : 'VALIDATION_FAILED',
         message: guard,
-        ...(!guard.startsWith('Permission denied') && {
-          messageKey: 'features/tickets:errors.category.standardLocked',
-        }),
+        messageKey: guard.startsWith('Permission denied')
+          ? 'features/tickets:errors.category.deleteDenied'
+          : 'features/tickets:errors.category.standardLocked',
         dependencies: [],
         alternatives: [],
       };

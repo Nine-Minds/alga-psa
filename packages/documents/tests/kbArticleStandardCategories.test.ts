@@ -36,7 +36,10 @@ beforeEach(async () => {
 afterEach(async () => fixture.close());
 
 it.each([getArticles, getArticlesWithTags])('the category option matches articles assigned either board copy, without widening custom or tenant scope', async action => {
-  expect(await getKnowledgeBaseCategories()).toEqual([{ id: 'a', name: 'Hardware' }, { id: 'custom', name: 'Hardware' }]);
+  expect(await getKnowledgeBaseCategories()).toEqual([
+    { id: 'a', name: 'Hardware', aliasIds: ['b'] },
+    { id: 'custom', name: 'Hardware', aliasIds: [] },
+  ]);
   const standard = await action(1, 20, { categoryId: 'a' });
   expect(standard.total).toBe(2);
   expect(standard.articles.map(row => row.article_id).sort()).toEqual(['a', 'b']);
@@ -46,4 +49,26 @@ it.each([getArticles, getArticlesWithTags])('the category option matches article
   expect(page.total).toBe(2);
   expect(page.totalPages).toBe(2);
   expect(page.articles).toHaveLength(1);
+});
+
+it('retains parent and child aliases when a new board changes the representative, without rewriting articles', async () => {
+  await fixture.db('categories').insert({ tenant: 'tenant-1', category_id: 'child-b', category_name: 'Printer',
+    board_id: 'b', parent_category: 'b', standard_category_id: 'printer' });
+  await fixture.db('categories').insert({ tenant: 'tenant-2', category_id: 'foreign', category_name: 'Hardware',
+    board_id: '0', standard_category_id: 'hardware' });
+  const before = await fixture.db('kb_articles').select('*');
+  expect(await getKnowledgeBaseCategories()).toContainEqual({ id: 'child-b', name: 'Hardware / Printer', aliasIds: [] });
+  for (const [id, name, parent, standard] of [
+    ['new-parent', 'Hardware', null, 'hardware'], ['new-child', 'Printer', 'new-parent', 'printer'],
+  ]) {
+    await fixture.db('categories').insert({ tenant: 'tenant-1', category_id: id, category_name: name,
+      board_id: '0', parent_category: parent, standard_category_id: standard });
+  }
+  const options = await getKnowledgeBaseCategories();
+  expect(options).toEqual([
+    { id: 'custom', name: 'Hardware', aliasIds: [] },
+    { id: 'new-parent', name: 'Hardware', aliasIds: ['a', 'b'] },
+    { id: 'new-child', name: 'Hardware / Printer', aliasIds: ['child-b'] },
+  ]);
+  expect(await fixture.db('kb_articles').select('*')).toEqual(before);
 });

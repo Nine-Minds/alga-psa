@@ -1796,7 +1796,8 @@
       "duplicate": "Eine Kategorie mit diesen Einstellungen existiert bereits.",
       "invalidValue": "Einer der Kategoriewerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "standardLocked": "Eine Standard-ITIL-Kategorie kann nicht geändert werden, solange ihr Board die Standard-ITIL-Kategorien verwendet.",
-      "itilBoardOwnsItsSet": "Dieses Board verwendet die Standard-ITIL-Kategorien; fügen Sie die Kategorie stattdessen einem Board mit eigenen Kategorien hinzu."
+      "itilBoardOwnsItsSet": "Dieses Board verwendet die Standard-ITIL-Kategorien; fügen Sie die Kategorie stattdessen einem Board mit eigenen Kategorien hinzu.",
+      "deleteDenied": "Zugriff verweigert: Ticketkategorien können nicht gelöscht werden"
     },
     "import": {
       "invalidValue": "Einer der importierten Ticketwerte ist ungültig. Bitte aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",

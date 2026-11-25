@@ -3201,3 +3201,99 @@ Alice keeps unfinished boards behind the rollback door. 🚪 🗝️
 All work ran in this session, without agents, schedules, stashes, external resources or
 production actions. Connectionless fixtures closed during cleanup. Only completed repair files
 remain for the host commit; temporary local test logs were removed.
+
+## Scoped review repair: KB selection and REST parity (mc15, 2026-11-25)
+
+Reviewed the four plan files and the findings against committed HEAD `651275cfd1`.
+Original groups 1–16 and accepted operator repairs remain in place. The cited paths still
+held: `kbArticleActions.ts:681` discarded grouping aliases, `KnowledgeBasePage.tsx:120/227`
+passed the reduced list directly to the editor, the editor retained the saved id at line 178,
+and CustomSelect required an exact option at line 215. REST KB line 218 applied exact-id
+filters to both queries. Reference-data deletion line 725 omitted a key for permission denial.
+Work order was confirmation, the three scoped code repairs, behavioral checks, diff review and
+plan/PR-body accounting. No settled decision or migration was changed.
+
+Changes:
+
+- `kbArticleActions.ts` now returns the shared grouping helper's aliases with each representative
+  as `aliasIds`. The query still scopes both category and parent to the tenant. Same-named custom
+  rows stay separate. `KBArticleEditor.tsx` resolves only its select's displayed value through
+  those aliases, preserving its original form category id. Loading and unrelated metadata saves
+  never rewrite the article's category; deliberate category selection still works. The touched
+  select has the kebab-case id `kb-editor-category`. No change to KnowledgeBasePage is needed:
+  it already passes the entire options array through without remapping.
+- `KbArticleService.ts` applies `sameCategoryOrStandardCopy` to both data and count queries,
+  passing the request tenant and the appropriate table alias. Existing read-authorization scope,
+  other filters, sorting and pagination remain in place. This includes retained migration
+  identities exactly as the web filter does; it introduces no new writer or API field.
+- `referenceDataActions.ts` supplies `features/tickets:errors.category.deleteDenied` for the
+  permission refusal. The existing wizard translation boundary now renders that message before
+  passing it to DeleteEntityDialog. All shipped locale packs include the key and pseudo-locales
+  were regenerated. Spanish uses the impersonal form, with no informal address.
+- F045/F146, T296–T298, the PRD and PR_BODY describe the repair under the existing category-rules
+  and category-filters groups. All 146 features and 298 tests have implemented flags and commit
+  groups; no accepted group or previous test was removed.
+
+Focused checks, from `server`, with `../node_modules/.bin/vitest run --config vitest.config.ts
+--maxWorkers=1 --coverage.enabled=false`:
+
+| File | Passed |
+| --- | ---: |
+| `../packages/documents/tests/kbArticleStandardCategories.test.ts` | 3 |
+| `../packages/documents/src/components/kb/KBArticleEditor.test.tsx` | 10 |
+| `src/test/unit/api/kbArticleService.standardCategories.test.ts` | 7 |
+| `src/test/unit/api/kbArticleServiceTenantScoped.contract.test.ts` | 2 |
+| `src/test/unit/onboarding/onboardingCategoryRules.test.ts` | 13 |
+| `src/test/unit/onboarding/ticketingConfigStepImportDialogs.test.tsx` | 15 |
+| `src/test/unit/itilCategoryStrings.contract.test.ts` | 3 |
+
+Total: **53 passing tests across seven files**, no skipped cases. The first editor run had one
+failure and an unhandled `target.hasPointerCapture is not a function`: unlike its previous stub,
+the real Radix select needs browser pointer APIs absent from jsdom. Adding the existing test
+convention's pointer/focus shims fixed it. The editor suite was rerun and passed all ten cases,
+including after strengthening initial saved-alias coverage; the other six files passed initially.
+The SQL fixtures execute real Knex queries over in-memory SQLite and close on cleanup. They cover
+result/count pagination, retained identities, same-id foreign categories/documents, caller read
+scope and custom categories, but do not claim PostgreSQL/Citus routing or locking verification.
+
+Additional checks:
+
+- `node scripts/generate-pseudo-locales.cjs`: regenerated the new key; no unrelated locale diff.
+- `node scripts/validate-translations.cjs`: **0 errors, 0 warnings**.
+- `node --test tools/i18n/tests/glossary.test.mjs tools/i18n/tests/template-parity.test.mjs`:
+  **38 passed**.
+- `node scripts/guard-ticket-board-field-rules.mjs`, JSON plan accounting and `git diff --check`:
+  **passed**.
+
+Diff review confirmed that selection resolution changes display only; the page preserves aliases;
+the REST predicates are ANDed within both authorized queries; and permission denial reaches the
+existing localized wizard dialog without deleting. No shared-source, migration, SLA, ticket,
+priority, schema or generated-registry changes were made. Prior production-build, board-switch,
+theme, REST ticket and SLA recovery evidence is retained as historical, not claimed as a new run.
+No full suite, browser, install/build/migrate/restart or CI monitoring was repeated under the
+scoped-repair instruction. The previous missing-clock observation remains unisolated.
+
+Main and Git handoff are still outstanding. Read-only `git ls-remote origin refs/heads/main`
+returned `7ead18eb06fd7e4704e5caece1798688af21dcc7`, matching local origin/main;
+`git rev-list --left-right --count origin/main...HEAD` returned `20 79`.
+The recorded `ORIG_HEAD.lock: Operation not permitted` is host-owned. The operator forbids
+retrying Git metadata writes or changing permissions, so no fetch, merge, stage or commit was
+retried. Mission Control must commit these completed changes, merge main preserving accepted
+work, and perform dependent artifact regeneration and merged-slot verification. Main integration
+is **blocked, not passed**. The local PR_BODY includes the actual results for the host; no remote
+PR was opened or edited and nothing was pushed.
+
+Suggested host commit:
+
+```
+Fix KB category identity and filter parity
+
+Preserve grouped category aliases for saved article selections and use
+tenant-scoped standard matching for REST KB results and counts. Localize
+revoked category-delete permission and cover all three paths in tests.
+
+Alice follows Hardware's aliases through the category door. 🗝️ 🚪
+```
+
+All work ran in this session without agents, schedules, stashes, external resources or production
+actions. The completed repair remains in the worktree for the host commit.

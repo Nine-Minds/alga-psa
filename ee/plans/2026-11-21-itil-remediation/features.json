@@ -402,7 +402,7 @@
       "R2"
     ],
     "implemented": true,
-    "description": "A standard row on an ITIL board cannot be changed or deleted through REST CategoryService or the reference-data delete; the reference-data refusal carries localization metadata and onboarding translates it before rendering the deletion dialog."
+    "description": "A standard row on an ITIL board cannot be changed or deleted through REST CategoryService or the reference-data delete; both the standard-row and permission-denied reference-data refusals carry localization metadata and onboarding translates them before rendering the deletion dialog."
   },
   {
     "id": "F046",
@@ -1293,6 +1293,6 @@
     "id": "F146",
     "commitGroup": "category-filters",
     "implemented": true,
-    "description": "Ghost Usage counts, review candidates and classification, and both Knowledge Base article-list actions match every board copy of a selected standard category; custom category and tenant scope remain exact"
+    "description": "Ghost Usage counts, review candidates and classification, both Knowledge Base article-list actions and REST KB result/count filters match every board copy of a selected standard category; custom category, tenant and authorization scope remain exact. Grouped KB options retain aliases so existing article selections display without rewriting stored metadata."
   }
 ]

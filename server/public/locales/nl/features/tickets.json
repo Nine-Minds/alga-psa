@@ -1934,7 +1934,8 @@
       "duplicate": "Er bestaat al een categorie met deze instellingen.",
       "invalidValue": "Een van de categoriewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "standardLocked": "Een standaard ITIL-categorie kan niet worden gewijzigd zolang het bord de standaard ITIL-categorieën gebruikt.",
-      "itilBoardOwnsItsSet": "Dit bord gebruikt de standaard ITIL-categorieën; voeg de categorie toe aan een bord met eigen categorieën."
+      "itilBoardOwnsItsSet": "Dit bord gebruikt de standaard ITIL-categorieën; voeg de categorie toe aan een bord met eigen categorieën.",
+      "deleteDenied": "Toegang geweigerd: ticketcategorieën kunnen niet worden verwijderd"
     },
     "import": {
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",

@@ -2671,5 +2671,32 @@
     ],
     "implemented": true,
     "description": "Render onboarding category import with a returned permission or action refusal and thrown missing-board or ITIL-board refusal: show a user-facing error, keep the selected categories and target in the open dialog, display no success, then retry successfully. Clear stale success results before a new attempt and validate the localized fallback in every locale."
+  },
+  {
+    "id": "T296",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F146"
+    ],
+    "implemented": true,
+    "description": "The KB category loader retains parent/child aliases and excludes foreign tenants when a new board changes the representative. Render the editor with its real select: saved aliases show their labels on load and after regrouping, loading and unrelated metadata saves preserve the original category id, and a deliberate category selection still saves."
+  },
+  {
+    "id": "T297",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F146"
+    ],
+    "implemented": true,
+    "description": "Call REST KbArticleService.list with parent, child and retained standard selections: both board copies match, paginated results and counts agree, custom ids stay exact, foreign live/retained identities and duplicate foreign ids cannot expand results, and read authorization plus additional filters constrain both queries."
+  },
+  {
+    "id": "T298",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F045"
+    ],
+    "implemented": true,
+    "description": "Reference-data category deletion with revoked permission returns a keyed refusal and leaves all rows untouched. Render onboarding and its real deletion dialog after successful preflight: the refusal appears in Spanish with no delete action; the new key exists and is translated in every locale."
   }
 ]

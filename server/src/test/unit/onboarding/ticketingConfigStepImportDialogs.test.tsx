@@ -267,6 +267,26 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
     expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument();
   });
 
+  it('T298: translates a permission revoked after successful deletion preflight', async () => {
+    mocks.spanish = true;
+    const english = 'Permission denied: Cannot delete ticket settings';
+    mocks.deleteReferenceDataItem.mockResolvedValue({
+      success: false, canDelete: false, code: 'PERMISSION_DENIED', message: english,
+      messageKey: 'features/tickets:errors.category.deleteDenied', dependencies: [], alternatives: [],
+    });
+    await renderStep(makeWizardData({ categories: [
+      { category_id: 'custom', category_name: 'Hardware', board_id: 'board-1', parent_category: null },
+    ] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('remove-category-custom-button')!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete', exact: true }));
+    expect(mocks.preCheckDeletion).toHaveBeenCalled();
+    expect(mocks.deleteReferenceDataItem).toHaveBeenCalledWith('categories', 'custom');
+    expect(await screen.findByText(esTickets.errors.category.deleteDenied)).toBeInTheDocument();
+    expect(screen.queryByText(english)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument();
+  });
+
   it('T252: shows standard parents and children once across boards, with the displayed count', async () => {
     const categories = ['board-b', 'board-a'].flatMap(board_id => [
       { category_id: `${board_id}-hardware`, category_name: 'Hardware', board_id,

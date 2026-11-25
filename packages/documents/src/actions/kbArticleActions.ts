@@ -25,7 +25,7 @@ import {
   publishKbArticleCreated,
   syncKbArticleClientVisibility,
 } from '@alga-psa/shared/models/kbArticleModel';
-import { dedupeStandardCategoriesForFilter } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import type {
   ArticleAudience,
   ArticleStatus,
@@ -82,6 +82,8 @@ export interface IArticleFilters {
 export interface IKBArticleCategory {
   id: string;
   name: string;
+  /** Other board copies represented by this option; stored article ids stay unchanged. */
+  aliasIds?: string[];
 }
 
 function tenantScopedTable(
@@ -678,7 +680,7 @@ export const getKnowledgeBaseCategories = withAuth(
 
     // R9: every ITIL board owns its own copy of each standard category, so this tenant-wide list
     // would otherwise offer "Hardware" once per ITIL board. One entry stands for all the copies.
-    return dedupeStandardCategoriesForFilter(
+    const grouped = standardCategoryFilterOptions(
       rows as Array<{
         category_id: string;
         board_id: string | null;
@@ -687,9 +689,17 @@ export const getKnowledgeBaseCategories = withAuth(
         name: string;
         parentName?: string | null;
       }>
-    ).map((row) => ({
+    );
+    const aliasIdsByCategory = new Map<string, string[]>();
+    for (const [alias, representative] of Object.entries(grouped.aliases)) {
+      const aliases = aliasIdsByCategory.get(representative) ?? [];
+      aliases.push(alias);
+      aliasIdsByCategory.set(representative, aliases);
+    }
+    return grouped.categories.map((row) => ({
       id: row.category_id,
       name: row.parentName ? `${row.parentName} / ${row.name}` : row.name,
+      aliasIds: aliasIdsByCategory.get(row.category_id) ?? [],
     }));
   }
 );

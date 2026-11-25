@@ -25,6 +25,7 @@ const NEW_KEYS: Array<{ namespace: string; key: string }> = [
   { namespace: 'features/tickets', key: 'settings.categories.standardBadge' },
   { namespace: 'features/tickets', key: 'settings.categories.itilBoardNotice' },
   { namespace: 'features/tickets', key: 'errors.category.standardLocked' },
+  { namespace: 'features/tickets', key: 'errors.category.deleteDenied' },
   { namespace: 'features/tickets', key: 'errors.category.itilBoardOwnsItsSet' },
   { namespace: 'features/tickets', key: 'importDialog.resolve.itilCategoryCreateDisabled' },
 ];

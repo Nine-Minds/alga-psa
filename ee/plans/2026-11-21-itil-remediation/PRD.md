@@ -406,6 +406,18 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **KB selection identity and REST parity (F146, T296–T297).** Grouped KB category options
+  retain aliases for other boards' copies. The editor resolves its displayed selection through
+  those aliases while preserving the original article category id on load and unrelated saves.
+  REST article results and counts use the same tenant-scoped standard-category predicate as the
+  web actions, within the existing authorization scope. Parent/child copies, retained identities,
+  pagination, custom ids and foreign tenants are exercised with SQL and rendered-select tests.
+  This completes the existing D10 behavior; no article metadata migration is introduced.
+- **Revoked category deletion permission (F045, T298).** The reference-data deletion refusal
+  carries a category-specific permission translation key as well as the standard-row refusal's
+  existing key. The onboarding dialog translates it even when permission changes after a
+  successful preflight. Every locale includes the new key; the action and Spanish dialog are tested.
+
 - **Category mutation entry points (F045/F046/F048/F141, T291–T293).** Reference-data
   category import checks `ticket_settings:update` before opening persistence, matching ordinary
   category creation. Onboarding retains its workspace-setup gate and adds this category permission

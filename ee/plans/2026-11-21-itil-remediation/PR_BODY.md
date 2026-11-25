@@ -48,7 +48,33 @@ policy to an existing board.
 
 ## Testing
 
-Current handoff on mc15:
+Current scoped repair on mc15 (KB categories and deletion localization):
+
+- **53 tests passed across seven focused files**: KB web category actions (3), KB editor with
+  the real select (10), REST KB standard-category SQL (7), REST KB tenant contracts (2),
+  onboarding category actions (13), onboarding import/deletion rendering (15), and category
+  locale keys (3). Rows and counts match across boards without widening tenant or authorization
+  scope; saved parent/child selections survive regrouping without metadata rewrites; revoked
+  deletion permission renders in Spanish after successful preflight.
+- The first editor run needed jsdom pointer API shims for Radix Select. After adding them,
+  all 10 editor cases passed; no case was skipped or removed. The other six files passed in
+  the initial run. Connectionless SQL coverage does not establish PostgreSQL/Citus behavior.
+- Translation validation: **0 errors, 0 warnings**. Glossary/template checks: **38 passed**.
+  The board-field guard, plan accounting and `git diff --check` passed. All 146 features and
+  298 tests retain their commit groups and implemented flags.
+- Code review traced loader → page → editor → real select, both REST queries and their read
+  scope, and action → wizard → deletion dialog. No browser was driven while merged-slot
+  acceptance is blocked; earlier browser/production evidence below is historical. No migration,
+  schema, shared module or generated API artifact changed. The missing-clock observation
+  remains unisolated, with no new SLA fix.
+- Required main integration is **blocked, not passed**. Read-only checks still show
+  `origin/main` at `7ead18eb06`, with **20 commits absent**. The recorded
+  `ORIG_HEAD.lock: Operation not permitted` requires host intervention. Per operator direction,
+  no Git metadata write or permission operation was retried. Mission Control must commit this
+  repair and merge main preserving accepted work, then perform the dependent artifact and
+  slot install/build/migrate/restart verification. Nothing was pushed or published.
+
+Prior category entry-point verification (not rerun in this scoped repair):
 
 - Category entry-point repair: reference-data category import now requires
   `ticket_settings:update`; onboarding manual categories check that permission, the tenant's
