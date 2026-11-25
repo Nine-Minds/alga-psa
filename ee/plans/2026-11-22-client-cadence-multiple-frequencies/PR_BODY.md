@@ -60,7 +60,8 @@ not a rebase away.
   retain client cadence; divergent supported items retain their frequency on contract cadence,
   including hourly/usage items. Unsupported divergent items fail before any write. The wizard
   preserves the resulting mixed cadences when reopening and saving the draft. The standalone
-  function is ready for the shared conversion builder (card 06e219d1).
+  function also runs inside the shared conversion builder from PR #4522, so both paths
+  preserve the quoted frequency and the quantity-based rate using the same construction.
 - No screen offers a frequency the engine will ignore. Under the client's schedule the wizard,
   quick-add, the add-lines dialog and the custom line dialog state the cycle ("Lines follow the
   client's billing schedule (monthly)") and say how to bill on a different one — choose the
@@ -374,3 +375,36 @@ periods/ledger/coverage). Billing TypeScript, translation validation across all 
 pseudo-locale regeneration, and `git diff --check` passed. Database and browser reproduction
 were not repeated in this round; the earlier slot evidence above remains the reproduction.
 No external resources were created, and the pre-existing browser evidence directory was untouched.
+
+
+## Integration after PR #4522
+
+Integrated the merged quote-to-contract quantity work into this existing branch. Both the billing
+service and workflow runtime now use `shared/billingClients/quoteToContractLines.ts`; neither
+retains its old duplicate line/config construction. They still validate every item's cadence before
+creating the contract header. The builder uses `resolveConvertedRecurringLineCadence` for each
+line, preserving matching client cadence and divergent supported contract cadence while keeping
+PR #4522's per-unit, bundle, product, hourly and usage pricing intact.
+
+The divergent-frequency database parity case now includes a quantity of three (3 × 200.00 annually
+on a monthly client); both conversion paths must store contract cadence and resolve to 600.00 per
+quoted period. The full row-parity comparison also includes `cadence_owner`. A new focused shared
+builder suite checks the inserted configurations with the engine's fixed-rate resolver, including
+3 × 300.00 = 900.00, mixed cadence, metered rates, matching weekly/bi-weekly cycles and refusal before
+any sibling insert for unsupported divergence.
+
+An error-wrapper type in `inboundEmailRulesActions.ts` now uses the shared `ActionMessageParams`
+type so the integrated server accepts this card's translated enum interpolation values.
+
+Verification this round: **185 tests passed across 12 focused suites** (shared builder/rates,
+authoring, resumed drafts, quick-add localization, legacy updates, REST, bucket fallback and quote
+preview). OpenAPI and both MCP registries were regenerated; their outputs match the automatic merge.
+Billing and server TypeScript checks, translation validation and the diff whitespace check passed.
+The previously recorded six-window
+engine reproduction and browser evidence were reused; no browser walkthrough or database suite
+was repeated. The expanded database parity case remains for the pipeline's database lane.
+
+Git could fetch main but could not write `ORIG_HEAD.lock` in the parent checkout. The merged file
+tree and conflict resolutions are present in this worktree; Mission Control must record the merge
+ancestry and commit from the host. See `INTEGRATION.md` beside this file for the exact parents and
+review scope. Nothing was pushed, and no production or shared infrastructure was queried.

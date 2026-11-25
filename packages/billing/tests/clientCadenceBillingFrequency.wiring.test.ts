@@ -105,9 +105,14 @@ describe('client-cadence frequency: every write path is wired', () => {
       expect(source).toContain('resolveConvertedRecurringLineCadence({');
       expect(source).toContain('quotedBillingFrequency: item.billing_frequency || billingFrequency');
       expect(source).not.toContain('pricedPerPeriod');
-      expect(source).toContain('cadence_owner: convertedCadences[index].cadence_owner');
+      expect(source).toContain('await insertQuoteContractLines(knexOrTrx, tenant, {');
+      expect(source).toContain('    clientBillingCycle,\n    nowIso,');
+      expect(source).not.toContain("table('contract_lines').insert(");
       expect(source).toContain('billing_frequency: convertedCadences[0].billing_frequency');
     }
+    const builder = read('../../../shared/billingClients/quoteToContractLines.ts');
+    expect(builder).toContain('resolveConvertedRecurringLineCadence({');
+    expect(builder).toContain('...convertedCadences[index]');
   });
 
   it('a client cycle change refreshes only the lines that agreed with the old cycle', () => {
