@@ -10,8 +10,8 @@ Desktop-only quantity adjustment from merged PR #4341 (fe1d1de9f3).
 
 Price decimals below are in major currency units. Reconciliation subtracts the
 currency's fraction digits to determine fractional minor-unit precision. Separately,
-all five adapters reconcile repriced products at two-decimal **major-unit line
-amount** precision, rather than at the currency's minor-unit precision. For JPY,
+all five adapters require repriced products to preserve both the currency's
+minor-unit allocation and the two-decimal **major-unit line amount**. For JPY,
 600 seats at 9.3317 would produce 5599.02, so Xero exports one unit at 5599;
 QuickBooks can retain 600 seats at its higher price precision. Existing quantity
 reconciliation for ordinary lines remains unchanged. The two-decimal IIF and CSV
@@ -29,9 +29,14 @@ Only members identified as `pricingBasis: 'unit'` by the invoice's persisted
 `bundle_presentation` component containing the detail ID receive an authoritative
 seat count. Their stored pair is used when exact; otherwise the allocated amount
 is divided by that quantity and rounded to the adapter's price precision. If the
-product rounded to the target's line-amount precision does not match the allocation,
-that line remains one unit at its
-allocated amount. Authoritative seat counts never use fractional derived quantities.
+product does not preserve both amounts after rounding, that line remains one
+unit at its allocated amount. The target rounding interval is centered on the
+rounded allocation, not the original allocation. For example, BHD 5.596 for
+99 seats cannot use 0.0565: its product is 5.5935, which rounds to 5.59 instead
+of the allocation's 5.60. This line falls back to one unit at 5.596. The same
+check applies at Desktop's 5dp and QuickBooks' 7dp price limits. This changes
+only export quantity and price; existing amount serialization stays unchanged.
+Authoritative seat counts never use fractional derived quantities.
 Products at either rounding boundary also fall back, with a magnitude-scaled
 floating-point margin to cover calculation and serialization error. For example,
 105 seats allocated 9.13 cannot use 0.087: the serialized product is 9.135 and
@@ -96,10 +101,26 @@ amount must be 5599.00 and remain unchanged after opening/editing/saving. A
 6000-seat Desktop line and a 600000-seat QuickBooks CSV line must fall back to
 quantity 1 at 5599. Check totals and tax for these samples too.
 
+Include BHD 5.596 allocations with 99 seats for Xero CSV, 990 seats for Desktop,
+and 99000 seats for QuickBooks CSV. These must fall back to quantity 1 at 5.596
+(IIF QNTY -1), preserving the original allocation and its target-rounded 5.60
+amount. Also check an eight-seat allocation at 0.6995, which can retain its
+seats. Verify imported quantity, rate, amount, tax and unchanged totals after
+opening/editing/saving, using the same checklists above.
+
 ## Validation
 
-This currency-default follow-up reran 13 affected Vitest suites: all 136 tests
-passed. In-memory tests cover reconciliation (divisible/non-divisible, one seat,
+This rounding follow-up ran 13 affected Vitest suites across two focused
+invocations: all 153 tests passed. New BHD regressions cover positive and negative
+allocations at each adapter price cap, loss of minor-unit precision even when
+target rounding agrees, and crossing the target boundary even when minor-unit
+rounding agrees. All five adapters have serialized-output coverage for fallback
+and valid eight-seat repricing, with unchanged amounts and tax. The Xero client
+test verifies that the in-memory provider accepts the corrected BHD payload and
+rejects the original 99 × 0.0565 / 5.596 pair. QuickBooks CSV tests now inspect the
+generated CSV from its in-memory file-generation step.
+
+In-memory tests cover reconciliation (divisible/non-divisible, one seat,
 large quantities, insufficient precision, JPY at target amount precision, unchanged unflagged behavior),
 snapshot and legacy expansion, all five adapters' member quantities/prices,
 allocation sums and tax, Desktop catalog defaults, and Xero's request URL and

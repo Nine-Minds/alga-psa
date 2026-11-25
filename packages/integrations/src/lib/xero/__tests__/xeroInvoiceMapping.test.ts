@@ -33,7 +33,7 @@ vi.mock('axios', () => {
 });
 
 import { XeroClientService, type XeroInvoicePayload } from '../xeroClientService';
-import { minorUnitsToUnitPriceText } from '@alga-psa/core';
+import { currencyFractionDigits, minorUnitsToUnitPriceText } from '@alga-psa/core';
 import { reconcileExportLineQuantity } from '../../../../../billing/src/adapters/accounting/exportLineQuantity';
 import { XeroEmulatorCore } from '../../../../../emulators/xero/src/core';
 
@@ -151,28 +151,34 @@ describe('XeroClientService.createInvoices payload mapping', () => {
   });
 
   it.each([
-    [105, 913, 1, 9.13],
-    [4, 5599, 4, 13.9975],
-  ])('preserves the amount for %i seats through CSV and API serialization and provider validation', async (
-    quantity, amountCents, expectedQuantity, expectedPrice,
+    ['USD', 105, 913, 1, 9.13],
+    ['USD', 4, 5599, 4, 13.9975],
+    ['BHD', 99, 5596, 1, 5.596],
+    ['BHD', 8, 5596, 8, 0.6995],
+  ] as const)('preserves the %s amount for %i seats through CSV and API serialization and provider validation', async (
+    currency, quantity, amountCents, expectedQuantity, expectedPrice,
   ) => {
+    const digits = currencyFractionDigits(currency);
+    const scale = 10 ** digits;
     const reconciled = reconcileExportLineQuantity({
       quantity, unitPriceCents: null, amountCents, maxQuantityDecimals: 4,
-      authoritativeQuantity: true, maxUnitPriceFractionDigits: 2, lineAmountFractionDigits: 0,
+      authoritativeQuantity: true, maxUnitPriceFractionDigits: 4 - digits, lineAmountFractionDigits: 2 - digits,
     });
     const invoice = JSON.parse(JSON.stringify(await postedInvoice(basePayload({
-      amountCents,
+      amountCents, currency,
       lines: [{
         lineId: 'seat-member', amountCents, quantity: reconciled.quantity,
         unitAmountCents: reconciled.unitPriceCents, taxAmountCents: 91,
       }],
     }))));
-    const csvPrice = minorUnitsToUnitPriceText(reconciled.unitPriceCents, 'USD', 4);
+    const csvPrice = minorUnitsToUnitPriceText(reconciled.unitPriceCents, currency, 4);
     expect(invoice.LineItems[0]).toMatchObject({
-      Quantity: expectedQuantity, UnitAmount: expectedPrice, LineAmount: amountCents / 100, TaxAmount: 0.91,
+      Quantity: expectedQuantity, UnitAmount: expectedPrice, LineAmount: amountCents / scale, TaxAmount: 91 / scale,
     });
     expect(Number(csvPrice)).toBe(expectedPrice);
-    expect(Math.round(reconciled.quantity * Number(csvPrice) * 100)).toBe(amountCents);
+    expect(Math.round(reconciled.quantity * Number(csvPrice) * scale)).toBe(amountCents);
+    expect(Math.round(reconciled.quantity * Number(csvPrice) * 100))
+      .toBe(Math.round(amountCents / scale * 100));
 
     // Pure in-memory provider core: no server, database or external API.
     const provider = new XeroEmulatorCore({
@@ -183,6 +189,9 @@ describe('XeroClientService.createInvoices payload mapping', () => {
     expect(() => provider.upsertInvoice(tenantId, {
       LineItems: [{ Quantity: 105, UnitAmount: 0.087, LineAmount: 9.13 }],
     })).toThrow('The line total 9.13 does not match the expected line total 9.14');
+    expect(() => provider.upsertInvoice(tenantId, {
+      CurrencyCode: 'BHD', LineItems: [{ Quantity: 99, UnitAmount: 0.0565, LineAmount: 5.596 }],
+    })).toThrow('The line total 5.60 does not match the expected line total 5.59');
   });
 
   it('never falls back to the Alga invoice id as InvoiceNumber and defaults LineAmountTypes when not provided', async () => {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { currencyFractionDigits } from '@alga-psa/core';
 import type { AccountingExportAdapterContext, AccountingExportLine } from '@alga-psa/types';
 
 /**
@@ -270,45 +271,52 @@ describe('fixed-plan seat presentation across API adapters', () => {
     ['quickbooks_online', 'JPY', 600, 600, 9.3316667],
     ['xero', 'JPY', 600, 1, 5599],
     ['quickbooks_online', 'JPY', 600000, 1, 5599],
+    ['quickbooks_online', 'BHD', 99000, 1, 5596],
+    ['xero', 'BHD', 99, 1, 5596],
+    ['quickbooks_online', 'BHD', 8, 8, 699.5],
+    ['xero', 'BHD', 8, 8, 699.5],
   ] as const)('%s preserves amounts and tax in %s with %i seats', async (adapterType, currency, seats, exportedSeats, price) => {
+    const allocation = currency === 'BHD' ? 5596 : 5599;
+    const net = 23196 + allocation;
+    const total = net + 2880;
     const lines = seedFixedPlanInvoice(adapterType, 'external', 2880, [1920, 560, 400]);
-    harness.rows.invoices[0].total_amount = 31675;
+    harness.rows.invoices[0].total_amount = total;
     harness.rows.invoices[0].currency_code = currency;
     lines[0].currency_code = currency;
-    const scale = currency === 'JPY' ? 1 : 100;
+    const scale = 10 ** currencyFractionDigits(currency);
     Object.assign(harness.rows.invoice_charges[0], {
-      net_amount: 28795, total_price: 31675,
+      net_amount: net, total_price: total,
       bundle_presentation: { components: [
         { detailItemIds: ['detail-1'], pricingBasis: 'unit' },
         { detailItemIds: ['detail-2'], pricingBasis: 'unit' },
         { detailItemIds: ['detail-3'], pricingBasis: 'bundle' },
       ] }
     });
-    [[4, 4799, 19196], [seats, Math.round(5599 / seats), 5599], [2, 2000, 4000]].forEach(([quantity, rate, allocated_amount], i) =>
+    [[4, 4799, 19196], [seats, Math.round(allocation / seats), allocation], [2, 2000, 4000]].forEach(([quantity, rate, allocated_amount], i) =>
       Object.assign(harness.rows.invoice_charge_details[i], { quantity, rate, allocated_amount }));
-    lines[0].amount_cents = 31675;
+    lines[0].amount_cents = total;
     const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
     const { XeroAdapter } = await import('./xeroAdapter');
     const adapter = adapterType === 'xero' ? new XeroAdapter() : new QuickBooksOnlineAdapter();
     const result = await adapter.transform(context(adapterType, lines, false));
-    const invoice = (result.documents[0].payload as any).invoice;
+    const invoice = JSON.parse(JSON.stringify((result.documents[0].payload as any).invoice));
     if (adapterType === 'xero') {
       expect(invoice.lines.map((line: any) => [line.quantity, line.unitAmountCents, line.amountCents, line.taxAmountCents, line.taxType]))
-        .toEqual([[4, 4799, 19196, 1920, 'OUTPUT'], [exportedSeats, price, 5599, 560, 'OUTPUT'], [2, 2000, 4000, 400, 'OUTPUT']]);
-      expect(invoice.lines.reduce((sum: number, line: any) => sum + line.amountCents + line.taxAmountCents, 0)).toBe(31675);
-      expect(invoice.amountCents).toBe(28795);
+        .toEqual([[4, 4799, 19196, 1920, 'OUTPUT'], [exportedSeats, price, allocation, 560, 'OUTPUT'], [2, 2000, 4000, 400, 'OUTPUT']]);
+      expect(invoice.lines.reduce((sum: number, line: any) => sum + line.amountCents + line.taxAmountCents, 0)).toBe(total);
+      expect(invoice.amountCents).toBe(net);
       for (const line of invoice.lines) {
-        expect(Math.round(line.quantity * line.unitAmountCents / scale * 100) / 100).toBe(line.amountCents / scale);
+        expect(Math.round(line.quantity * line.unitAmountCents / scale * 100) / 100).toBe(Math.round(line.amountCents / scale * 100) / 100);
       }
     } else {
       expect(invoice.Line.map((line: any) => [line.SalesItemLineDetail.Qty, line.SalesItemLineDetail.UnitPrice, line.Amount]))
-        .toEqual([[4, 4799 / scale, 19196 / scale], [exportedSeats, price / scale, 5599 / scale], [2, 2000 / scale, 4000 / scale]]);
+        .toEqual([[4, 4799 / scale, 19196 / scale], [exportedSeats, price / scale, allocation / scale], [2, 2000 / scale, 4000 / scale]]);
       for (const line of invoice.Line) {
-        expect(Math.round(line.SalesItemLineDetail.Qty * line.SalesItemLineDetail.UnitPrice * 100) / 100).toBe(line.Amount);
+        expect(Math.round(line.SalesItemLineDetail.Qty * line.SalesItemLineDetail.UnitPrice * 100) / 100).toBe(Math.round(line.Amount * 100) / 100);
       }
       expect(invoice.TxnTaxDetail).toEqual({ TotalTax: 2880 / scale });
       expect(invoice.Line.every((line: any) => line.SalesItemLineDetail.TaxCodeRef === undefined)).toBe(true);
-      expect(invoice.Line.reduce((sum: number, line: any) => sum + Math.round(line.Amount * scale), 2880)).toBe(31675);
+      expect(invoice.Line.reduce((sum: number, line: any) => sum + Math.round(line.Amount * scale), 2880)).toBe(total);
     }
   });
 });

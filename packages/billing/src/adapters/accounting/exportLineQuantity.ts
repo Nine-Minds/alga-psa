@@ -56,8 +56,13 @@ export function reconcileExportLineQuantity(input: ExportLineQuantityInput): Exp
       // conservatively lump either boundary rather than depend on tie rules.
       const roundingMargin = Number.EPSILON * Math.max(1, Math.abs(product), Math.abs(amountCents)) * 8;
       const halfAmountUnit = 0.5 / 10 ** (input.lineAmountFractionDigits ?? 0);
+      const targetAmount = roundTo(amountCents, input.lineAmountFractionDigits ?? 0);
+      // Preserve both the currency's minor-unit allocation and the target's
+      // rounded amount. For BHD, 5596 minor units rounds to 5.60, whereas
+      // 99 × 0.0565 rounds to 5.59 despite being within five minor units.
       if (Number.isFinite(price)
-        && Math.abs(product - amountCents) < halfAmountUnit - roundingMargin) {
+        && Math.abs(product - amountCents) < 0.5 - roundingMargin
+        && Math.abs(product - targetAmount) < halfAmountUnit - roundingMargin) {
         return { quantity: storedQuantity, unitPriceCents: price, strategy: 'repriced' };
       }
     }
