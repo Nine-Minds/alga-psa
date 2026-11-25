@@ -73,9 +73,10 @@ not a rebase away.
   between billing the authored frequency on the contract's own schedule and billing that rate every
   client period. The source line's own `cadence_owner` is decisive — a line stored
   `cadence_owner='contract'` copies through with its frequency untouched. **The choice is made
-  before the first write** (quick-add commits the header before copying presets; the add-lines
-  dialog copies presets in parallel transactions), so nothing is ever half-written; the server's
-  choice-required and unsupported results stay as the backstop and write nothing.
+  before the first write**. Quick Add now saves its header, preset copies and assignment in one
+  transaction through `saveQuickAddContract`; its frequency resolution reaches
+  `copyPresetToContractLineInTransaction`. Add Lines collects every choice before starting its
+  copies. The server's choice-required and unsupported results remain the backstop.
 - Changing a client's billing cycle says what it does first. `previewClientCadenceChange` now also
   reports how many contract lines bill per client period, and `ClientBillingSchedule` states before
   saving that their per-period rate does not scale.
@@ -501,4 +502,34 @@ An ordinary commit alone will not fix the review scope. Nothing was pushed.
 
 The REST contract-line 400 compatibility change, deployment-time MRR change with unchanged engine
 billing, and excluded REST/service-request/client-merge cycle writers remain as documented above.
+No production exposure query or customer remediation was performed.
+
+
+## Latest integration verification (November 25)
+
+This section supersedes the earlier integration hashes and host instructions. Main is reconciled
+through `7ead18eb06fd7e4704e5caece1798688af21dcc7`. Existing committed and uncommitted card work is
+preserved. The shared quote builder still owns line construction and calls the shared cadence
+helper; the atomic Quick Add path passes frequency approval through its transactional preset
+copy. Main's pricing-schedule changes are retained alongside the simulator's client-cycle labels
+and frequency controls.
+
+Incoming Quick Add tests now wait for the client-cycle lookup before submitting and assert the
+atomic save payload, including explicit zero overrides. The mixed-cadence first-invoice preview
+fixture now supplies the anchor API's required cadence context. These were integration test
+failures, corrected and rerun; the production client-cycle guard remains intact.
+
+Fresh focused verification: **279 distinct tests across 30 suites passed**, covering authoring,
+legacy edits, preset approvals, Quick Add, REST, shared quote construction, audit/rate warnings,
+German labels, portal service labels, contract reports, first-invoice grouping and the simulator.
+Billing TypeScript (including tooling tests), server TypeScript, translation validation
+(10 locales, no errors or warnings) and whitespace checks passed. Server TypeScript initially
+exhausted the default 8 GiB Node heap; it passed with `NODE_OPTIONS=--max-old-space-size=14336`. The earlier six-window engine/MRR reproduction and
+browser evidence are reused; no new browser walkthrough or database fixture was created. No
+schema changed in this integration; the previously generated OpenAPI and MCP artifacts remain.
+
+Git fetched main but the sandbox denied `ORIG_HEAD.lock` before the merge could begin. No retry,
+push or broader-access request was made. The reconciled files are ready for Mission Control to
+commit and record main ancestry; `INTEGRATION.md` lists the exact pinned parent and staging scope.
+The REST client update, service-request mapping and client merge remain the approved known gaps.
 No production exposure query or customer remediation was performed.

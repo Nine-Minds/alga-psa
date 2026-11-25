@@ -1415,9 +1415,12 @@ export async function updateContractLine(
 
   const existingLine = await tenantScopedTable(knex, tenant, 'contract_lines')
     .where({ contract_id: contractId, contract_line_id: contractLineId })
-    .first(['cadence_owner', 'billing_timing', 'contract_line_type']);
+    .first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);
   const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
     lineType: existingLine?.contract_line_type ?? null,
+    billingFrequency: payload.billing_frequency,
+    fallbackBillingFrequency: existingLine?.billing_frequency,
+    clientBillingCycle: await getOwnerClientBillingCycleForContract(knex, tenant, contractId),
     cadenceOwner: payload.cadence_owner,
     fallbackCadenceOwner: existingLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
     billingTiming: payload.billing_timing,
@@ -1428,6 +1431,7 @@ export async function updateContractLine(
     .where({ contract_id: contractId, contract_line_id: contractLineId })
     .update({
       ...rateUpdate,
+      ...(payload.billing_frequency === undefined ? {} : { billing_frequency: recurringAuthoringPolicy.billingFrequency }),
       display_order: payload.display_order ?? undefined,
       billing_timing: recurringAuthoringPolicy.billingTiming,
       cadence_owner: recurringAuthoringPolicy.cadenceOwner,

@@ -302,8 +302,8 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
   );
   const hasUsageServices = !!(data.usage_services && data.usage_services.length > 0);
 
-  const recurringCadenceOwnerLabel =
-    data.cadence_owner === 'contract'
+  const recurringCadenceOwnerLabel = (cadenceOwner: 'client' | 'contract' | undefined) =>
+    cadenceOwner === 'contract'
       ? t('wizardReview.recurring.cadenceOwner.contractAnniversary', {
           defaultValue: 'Contract anniversary',
         })
@@ -623,7 +623,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 <div className="text-[rgb(var(--color-text-500))] space-y-1">
                   <p>
                     <strong>{t('wizardReview.recurring.cadenceOwner.label', { defaultValue: 'Cadence owner:' })}</strong>{' '}
-                    {recurringCadenceOwnerLabel}
+                    {recurringCadenceOwnerLabel(line.cadence_owner ?? data.cadence_owner)}
                   </p>
                   <p>
                     <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}

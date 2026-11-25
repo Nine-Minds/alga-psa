@@ -80,10 +80,12 @@ describe('client-cadence frequency: every write path is wired', () => {
 
   it('preset and custom-line copies go through the copy rule', () => {
     const source = read('../src/actions/contractLinePresetActions.ts');
-    expect(source).toContain('resolveCopiedClientCadenceFrequency({');
-    expect(source).toContain('resolution: overrides?.divergent_frequency_resolution');
+    const copy = read('../src/services/contractLinePresetCopyService.ts');
+    expect(source).toContain('copyPresetToContractLineInTransaction(');
+    expect(copy).toContain('resolveCopiedClientCadenceFrequency({');
+    expect(copy).toContain('resolution: overrides?.divergent_frequency_resolution');
     expect(source).toContain('billingFrequency: input.billing_frequency');
-    expect(source).toContain('isClientCadenceFrequencyNotAllowedError');
+    expect(read('../src/actions/contractLinePresetActionErrors.ts')).toContain('isClientCadenceFrequencyNotAllowedError');
   });
 
   it('the template clone takes the destination client cycle and a per-line resolution', () => {

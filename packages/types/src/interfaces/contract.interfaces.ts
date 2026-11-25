@@ -78,6 +78,7 @@ export interface IContractLineMapping extends TenantEntity {
   rate_provenance?: 'custom' | 'inherited' | 'unreviewed' | null;
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
   location_id?: string | null;
   created_at?: ISO8601String;
 }

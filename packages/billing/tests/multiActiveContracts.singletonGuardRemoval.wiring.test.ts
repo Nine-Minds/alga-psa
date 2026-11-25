@@ -47,7 +47,7 @@ describe('Multi-active contracts singleton blocker removal wiring', () => {
     // now also waits for the client's billing cycle, which the client-cadence
     // frequency choice needs before the header is committed.
     expect(contractDialogSource).toContain(
-      'const isSaveBlocked = !contractName.trim() || !clientId || isClientCycleUnknown;',
+      'const isSaveBlocked = !contractName.trim() || !clientId || isClientCycleUnknown || isSaving;',
     );
     expect(contractDialogSource).toContain('disabled={isSaveBlocked}');
   });

@@ -6,6 +6,7 @@ import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
 } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
+import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 
 function normalizeContractLineMapping<T extends Partial<IContractLineMapping>>(
@@ -277,9 +278,14 @@ const ContractLineMapping = {
           contract_id: contractId,
           contract_line_id: contractLineId,
         })
-        .first(['cadence_owner', 'billing_timing', 'contract_line_type']);
+        .first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);
       const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         lineType: existingLine?.contract_line_type ?? null,
+        billingFrequency: dataToUpdate.billing_frequency,
+        fallbackBillingFrequency: existingLine?.billing_frequency,
+        clientBillingCycle: existingLine
+          ? await getOwnerClientBillingCycleForContract(db, tenant, contractId)
+          : null,
         cadenceOwner: dataToUpdate.cadence_owner,
         fallbackCadenceOwner: existingLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
         billingTiming: dataToUpdate.billing_timing,
@@ -294,6 +300,7 @@ const ContractLineMapping = {
         })
         .update({
           ...dataToUpdate,
+          ...(dataToUpdate.billing_frequency === undefined ? {} : { billing_frequency: recurringAuthoringPolicy.billingFrequency }),
           billing_timing: recurringAuthoringPolicy.billingTiming,
           cadence_owner: recurringAuthoringPolicy.cadenceOwner,
           updated_at: db.fn.now()
