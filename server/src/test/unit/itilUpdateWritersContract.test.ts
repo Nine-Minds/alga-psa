@@ -63,20 +63,10 @@ describe('ITIL update writers wiring', () => {
 
   it('T162: both bundle write sites drop the master’s priority for the children that refuse it', () => {
     const utils = source('packages/tickets/src/actions/ticketBundleUtils.ts');
-    expect(utils).toContain("import { findBoardFieldProblems } from '@alga-psa/shared/lib/tickets/boardFieldRules'");
-    expect(utils).toContain('async function childIdsRefusingPriority(');
-    const calls = [...utils.matchAll(/childIdsRefusingPriority\(/g)].map((match) => match.index!);
-    // The declaration plus one call per write site.
-    expect(calls).toHaveLength(3);
-
-    const propagate = utils.slice(utils.indexOf('export async function propagateBundleMasterStatus'));
-    // Legacy mirror: the per-child field set drops the priority, and children are written in groups.
-    expect(propagate).toContain("if (priorityRefusedBy.has(child.ticket_id as string)) delete fields.priority_id;");
-    expect(propagate).toContain('for (const group of writeGroups.values())');
-    // Boundary propagation: the refusing children are written without the priority.
-    expect(propagate).toContain('const propagateWithoutPriority = { ...propagate };');
-    expect(propagate).toContain('delete propagateWithoutPriority.priority_id;');
-    expect(propagate).toContain('propagateForChild(child.ticket_id)');
+    // Structure only: both writers must use the shared patch rule. Behavioral coverage
+    // (including D5 and retained assessments on refusal) is in itilBundlePriorityPropagation.
+    expect(utils).toContain('prepareTicketFieldPatch');
+    expect(utils.match(/await prepareBundleChildFields\(/g)).toHaveLength(2);
   });
 
   it('T164: the bulk board move reports a refused ticket instead of counting it as moved', () => {

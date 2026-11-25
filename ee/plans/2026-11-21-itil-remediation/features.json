@@ -321,7 +321,7 @@
       "Reversal"
     ],
     "implemented": true,
-    "description": "Migration down() uses itil_category_remap to restore every re-pointed reference, removes the inserted copies, restores parents, flags and links, and drops the table and column"
+    "description": "Migration down() reverses category pairs through itil_category_remap subject to the documented many-to-one ambiguity, removes inserted copies, restores parents and changed flags, and drops the table and link column"
   },
   {
     "id": "F037",
@@ -780,7 +780,7 @@
       "R6"
     ],
     "implemented": true,
-    "description": "Bundle sync does not copy the master's priority onto a child whose board has the other priority family"
+    "description": "Bundle sync prepares each child's full patch: it retains a refused priority and assessment, and clears Impact/Urgency on an accepted direct priority change in both mirror and boundary propagation"
   },
   {
     "id": "F088",

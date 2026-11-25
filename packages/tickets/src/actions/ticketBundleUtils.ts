@@ -5,7 +5,7 @@ import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
-import { findBoardFieldProblems } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { prepareTicketFieldPatch, type TicketFieldPatchState } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import {
   getBoardCloseRulesRow,
   openBundleChildrenCount,
@@ -1167,7 +1167,7 @@ export async function changeBundleSettings(
   return { ok: true, value: { settings: updated, publications } };
 }
 
-interface DerivedBundleChildRow {
+interface DerivedBundleChildRow extends TicketFieldPatchState {
   ticket_id: string;
   ticket_number: string | null;
   title: string | null;
@@ -1180,33 +1180,31 @@ interface DerivedBundleChildRow {
   propagation_id: string | null;
 }
 
-/**
- * R3/R6 for bundle sync: the children whose board uses the other priority family. They keep their
- * own priority — the master's would not fit their board — and every other mirrored field still
- * applies to them. Nothing is refused: the master's edit is about the master.
- */
-async function childIdsRefusingPriority(
+/** R3/R4/R6: prepare each child's patch, retaining its priority on a refused copy. */
+async function prepareBundleChildFields(
   trx: Knex.Transaction,
   tenant: string,
-  childIds: string[],
-  priorityId: unknown
-): Promise<Set<string>> {
-  const refusing = new Set<string>();
-  if (typeof priorityId !== 'string' || !priorityId || childIds.length === 0) return refusing;
+  child: TicketFieldPatchState,
+  fields: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const patch = { ...fields };
+  const problems = await prepareTicketFieldPatch(trx, tenant, child, patch, 'refuse');
+  // Only priority is mirrored from the board-field group. A refusal must not prevent the
+  // other workflow fields from propagating or disturb the child's existing assessment.
+  if (problems.length > 0) delete patch.priority_id;
+  return patch;
+}
 
-  const rows = await tenantScopedTable(trx, 'tickets', tenant)
-    .whereIn('ticket_id', childIds)
-    .select('ticket_id', 'board_id');
-  const fitsByBoard = new Map<string, boolean>();
-  for (const row of rows as Array<{ ticket_id: string; board_id: string | null }>) {
-    if (!row.board_id) continue;
-    if (!fitsByBoard.has(row.board_id)) {
-      const problems = await findBoardFieldProblems(trx, tenant, { boardId: row.board_id, priorityId });
-      fitsByBoard.set(row.board_id, problems.length === 0);
-    }
-    if (!fitsByBoard.get(row.board_id)) refusing.add(row.ticket_id);
+function groupChildPatches(patches: Map<string, Record<string, unknown>>) {
+  const groups = new Map<string, { fields: Record<string, unknown>; ids: string[] }>();
+  for (const [id, fields] of patches) {
+    if (Object.keys(fields).length === 0) continue;
+    const key = JSON.stringify(Object.keys(fields).sort().map(key => [key, fields[key]]));
+    const group = groups.get(key) ?? { fields, ids: [] };
+    group.ids.push(id);
+    groups.set(key, group);
   }
-  return refusing;
+  return groups.values();
 }
 
 /** Records the assignee change of each child whose assignee a propagated write actually changed. */
@@ -1278,6 +1276,9 @@ async function deriveBundleChildren(
       't.status_id',
       't.assigned_to',
       't.priority_id',
+      't.board_id',
+      't.itil_impact',
+      't.itil_urgency',
       't.closed_at',
       't.closed_by',
       't.is_closed',
@@ -1293,6 +1294,9 @@ async function deriveBundleChildren(
     is_closed: Boolean(row.is_closed),
     assigned_to: (row.assigned_to as string | null) ?? null,
     priority_id: (row.priority_id as string | null) ?? null,
+    board_id: (row.board_id as string | null) ?? null,
+    itil_impact: (row.itil_impact as number | null) ?? null,
+    itil_urgency: (row.itil_urgency as number | null) ?? null,
     closed_at: (row.closed_at as string | null) ?? null,
     closed_by: (row.closed_by as string | null) ?? null,
     propagation_id: (row.propagation_id as string | null) ?? null,
@@ -1482,24 +1486,19 @@ export async function propagateBundleMasterStatus(
 
     const childRows = await tenantScopedTable(trx, 'tickets', ctx.tenant)
       .where({ master_ticket_id: masterId })
-      .select(['ticket_id', 'status_id', 'assigned_to', 'priority_id', 'closed_at', 'closed_by', 'is_closed']);
+      .select(['ticket_id', 'board_id', 'itil_impact', 'itil_urgency', 'status_id', 'assigned_to', 'priority_id', 'closed_at', 'closed_by', 'is_closed']);
 
     // `tickets.is_closed` is authoritative. A closed child keeps its status on
     // a non-boundary master change; stamping the master's (open) status onto it
     // would make the next close preview classify it as open, so a later
     // propagated reopen would reopen a ticket closed independently.
-    const priorityRefusedBy = await childIdsRefusingPriority(
-      trx,
-      ctx.tenant,
-      childRows.map((child: Record<string, unknown>) => child.ticket_id as string),
-      propagateFields.priority_id
-    );
-    const fieldsForChild = (child: Record<string, unknown>): Record<string, unknown> => {
+    const patches = new Map<string, Record<string, unknown>>();
+    for (const child of childRows) {
       const fields = { ...propagateFields };
       if (child.is_closed) delete fields.status_id;
-      if (priorityRefusedBy.has(child.ticket_id as string)) delete fields.priority_id;
-      return fields;
-    };
+      patches.set(child.ticket_id, await prepareBundleChildFields(trx, ctx.tenant, child, fields));
+    }
+    const fieldsForChild = (child: Record<string, unknown>) => patches.get(child.ticket_id as string)!;
 
     const childPublishes = childRows
       .map((child: Record<string, unknown>) => ({
@@ -1509,18 +1508,6 @@ export async function propagateBundleMasterStatus(
       .filter((publish: { ticketId: string; updatedFields: string[] }) => publish.updatedFields.length > 0);
 
     const updatedAt = nowIso();
-    // Children that end up with the same set of fields share one UPDATE: open or closed, and
-    // taking the master's priority or keeping their own.
-    const writeGroups = new Map<string, { fields: Record<string, unknown>; ids: string[] }>();
-    for (const child of childRows as Array<Record<string, unknown>>) {
-      const fields = fieldsForChild(child);
-      if (Object.keys(fields).length === 0) continue;
-      const key = Object.keys(fields).sort().join(',');
-      const group = writeGroups.get(key) ?? { fields, ids: [] };
-      group.ids.push(child.ticket_id as string);
-      writeGroups.set(key, group);
-    }
-
     const childSnapshots = new Map<string, Awaited<ReturnType<typeof captureTicketTransitionSnapshot>>>();
     for (const child of childRows as Array<Record<string, unknown>>) {
       childSnapshots.set(
@@ -1529,7 +1516,7 @@ export async function propagateBundleMasterStatus(
       );
     }
 
-    for (const group of writeGroups.values()) {
+    for (const group of groupChildPatches(patches)) {
       await tenantScopedTable(trx, 'tickets', ctx.tenant)
         .whereIn('ticket_id', group.ids)
         // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
@@ -1612,16 +1599,11 @@ export async function propagateBundleMasterStatus(
   if (Object.prototype.hasOwnProperty.call(updateData, 'priority_id')) {
     propagate.priority_id = updateData.priority_id;
   }
-  const priorityRefusedBy = await childIdsRefusingPriority(
-    trx,
-    ctx.tenant,
-    affectedChildIds,
-    propagate.priority_id
-  );
-  const propagateWithoutPriority = { ...propagate };
-  delete propagateWithoutPriority.priority_id;
-  const propagateForChild = (childId: string): Record<string, unknown> =>
-    priorityRefusedBy.has(childId) ? propagateWithoutPriority : propagate;
+  const patches = new Map<string, Record<string, unknown>>();
+  for (const child of affected) {
+    patches.set(child.ticket_id, await prepareBundleChildFields(trx, ctx.tenant, child, propagate));
+  }
+  const propagateForChild = (childId: string) => patches.get(childId)!;
 
   const childPublishes = affected
     .map((child) => ({
@@ -1638,11 +1620,7 @@ export async function propagateBundleMasterStatus(
     propagateSnapshots.set(childId, await captureTicketTransitionSnapshot(trx, ctx.tenant, childId));
   }
 
-  for (const [fields, ids] of [
-    [propagate, affectedChildIds.filter((childId) => !priorityRefusedBy.has(childId))],
-    [propagateWithoutPriority, affectedChildIds.filter((childId) => priorityRefusedBy.has(childId))],
-  ] as Array<[Record<string, unknown>, string[]]>) {
-    if (ids.length === 0) continue;
+  for (const { fields, ids } of groupChildPatches(patches)) {
     await tenantScopedTable(trx, 'tickets', ctx.tenant)
       .whereIn('ticket_id', ids)
       // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE

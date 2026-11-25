@@ -1754,7 +1754,12 @@
       "notificationEmailIsUser": "Benachrichtigungsregel {{rule}}: {{address}} ist die E-Mail-Adresse eines Alga-Benutzers. Wählen Sie stattdessen den Benutzer aus.",
       "notificationEmailIsContact": "Benachrichtigungsregel {{rule}}: {{address}} gehört zu einem Kundenkontakt oder Standort und kann kein Empfänger sein.",
       "notificationEmailClientDomain": "Benachrichtigungsregel {{rule}}: {{address}} befindet sich auf der E-Mail-Domain eines Kunden und kann kein Empfänger sein.",
-      "notificationEmailInboundMailbox": "Benachrichtigungsregel {{rule}}: {{address}} ist ein verbundenes Eingangspostfach und kann kein Empfänger sein."
+      "notificationEmailInboundMailbox": "Benachrichtigungsregel {{rule}}: {{address}} ist ein verbundenes Eingangspostfach und kann kein Empfänger sein.",
+      "defaultPriorityMissing": "Die ausgewählte Standardpriorität existiert nicht mehr.",
+      "defaultPriorityNotTicket": "Die Priorität „{{priority}}“ ist keine Ticketpriorität.",
+      "defaultPriorityRequiresItil": "Die Priorität „{{priority}}“ ist keine ITIL-Priorität und kann nicht als Standard für dieses Board verwendet werden.",
+      "defaultPriorityRequiresCustom": "Die Priorität „{{priority}}“ ist eine ITIL-Priorität und kann nicht als Standard für ein Board mit eigenen Prioritäten verwendet werden.",
+      "itilPriorityNameCollision": "Die ITIL-Priorität „{{priority}}“ kann nicht hinzugefügt werden, da bereits eine Priorität diesen Namen verwendet. Benennen Sie die vorhandene Priorität um und versuchen Sie es erneut."
     },
     "material": {
       "invalidValue": "Einer der ausgewählten Materialwerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

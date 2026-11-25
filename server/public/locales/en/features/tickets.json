@@ -1892,7 +1892,12 @@
       "notificationEmailIsUser": "Notification rule {{rule}}: {{address}} is an Alga user's email address. Choose the user instead.",
       "notificationEmailIsContact": "Notification rule {{rule}}: {{address}} belongs to a client contact or location and cannot be a recipient.",
       "notificationEmailClientDomain": "Notification rule {{rule}}: {{address}} is on a client's email domain and cannot be a recipient.",
-      "notificationEmailInboundMailbox": "Notification rule {{rule}}: {{address}} is a connected inbound mailbox and cannot be a recipient."
+      "notificationEmailInboundMailbox": "Notification rule {{rule}}: {{address}} is a connected inbound mailbox and cannot be a recipient.",
+      "defaultPriorityMissing": "The selected default priority no longer exists.",
+      "defaultPriorityNotTicket": "Priority “{{priority}}” is not a ticket priority.",
+      "defaultPriorityRequiresItil": "Priority “{{priority}}” is not an ITIL priority and cannot be the default for this board.",
+      "defaultPriorityRequiresCustom": "Priority “{{priority}}” is an ITIL priority and cannot be the default for a board using custom priorities.",
+      "itilPriorityNameCollision": "Cannot add ITIL priority “{{priority}}” because a priority already uses that name. Rename the existing priority and try again."
     },
     "material": {
       "invalidValue": "One of the selected material values is invalid. Please refresh and try again.",

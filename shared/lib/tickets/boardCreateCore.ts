@@ -36,7 +36,11 @@ export interface BoardCreateActor {
  */
 export class BoardLifecycleError extends Error {
   readonly code = 'BOARD_LIFECYCLE_REFUSED';
-  constructor(message: string, readonly messageKey?: string) {
+  constructor(
+    message: string,
+    readonly messageKey?: string,
+    readonly messageParams?: Record<string, string | number>
+  ) {
     super(message);
     this.name = 'BoardLifecycleError';
   }
@@ -104,16 +108,25 @@ export async function assertDefaultPriorityFitsKind(
     .where({ priority_id: priorityId })
     .first('priority_name', 'item_type', 'is_from_itil_standard');
   if (!priority) {
-    throw new BoardLifecycleError('The selected default priority no longer exists');
+    throw new BoardLifecycleError(
+      'The selected default priority no longer exists',
+      'features/tickets:errors.board.defaultPriorityMissing'
+    );
   }
   if ((priority.item_type ?? 'ticket') !== 'ticket') {
-    throw new BoardLifecycleError(`Priority ‘${priority.priority_name}’ is not a ticket priority`);
+    throw new BoardLifecycleError(
+      `Priority ‘${priority.priority_name}’ is not a ticket priority`,
+      'features/tickets:errors.board.defaultPriorityNotTicket',
+      { priority: priority.priority_name }
+    );
   }
   if (Boolean(priority.is_from_itil_standard) !== (kind === 'itil')) {
     throw new BoardLifecycleError(
       kind === 'itil'
         ? `Priority ‘${priority.priority_name}’ is not an ITIL priority, so it cannot be the default of a board that uses ITIL priorities`
-        : `Priority ‘${priority.priority_name}’ is an ITIL priority, so it cannot be the default of a board that uses this tenant’s own priorities`
+        : `Priority ‘${priority.priority_name}’ is an ITIL priority, so it cannot be the default of a board that uses this tenant’s own priorities`,
+      kind === 'itil' ? 'features/tickets:errors.board.defaultPriorityRequiresItil' : 'features/tickets:errors.board.defaultPriorityRequiresCustom',
+      { priority: priority.priority_name }
     );
   }
 }

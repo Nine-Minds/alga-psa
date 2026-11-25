@@ -202,7 +202,11 @@ Outcomes worth stating:
 
 `down()` reads `itil_category_remap` newest first and undoes each kind: `'replace'` moves every reference in step 4 back to its old id, `'reparent'` restores the parent, `'unflag'` restores the flag, `'insert'` deletes the copy, and `'identity'` needs no reversal because it changes no category. Links need no restoring: the column is dropped with the table at the end. The table is otherwise kept, so a setting found later that still holds an old id for a board can be corrected by looking up `(board_id, old_category_id)`.
 
-One limit, by construction: if a tenant held two mapped rows for the same standard category and one board referenced both, `down()` cannot tell which reference came from which id and restores them in journal order.
+One limit, by construction: if a board referenced both its existing copy and another mapped row
+for the same standard category, `up()` combines those references onto the board's copy. The journal
+records category pairs, not individual record/field provenance. `down()` cannot distinguish those
+references and reverses the pair in journal order, including references that already used the
+correct copy before `up()`. This is not exact restoration of the original reference ids.
 
 ## Rollout
 
@@ -392,6 +396,27 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Portal and live category filters (F057/F058).** Portal inclusion and exclusion canonicalize
+  both selections and ticket ids through the option aliases. Live category comparisons return
+  unknown locally and trigger the existing counts-only list query, which resolves standard copies
+  and retained migration identities. The query response owns the indicator; raw ids never decide
+  category membership. No live-change route payload or authorization boundary changes.
+- **Bundle priority propagation (F087/T162).** Both mirror and close/reopen propagation prepare
+  each child's full patch through `prepareTicketFieldPatch`. Accepted direct priority changes clear
+  the assessment; refused copies retain the child's priority and assessment. Identical prepared
+  patches are grouped by values, and published fields reflect each child's actual patch.
+- **Board validation (F011/F106).** Priority-name collisions are keyed `BoardLifecycleError`s;
+  the create/switch actions return their translation parameters. Default-priority missing,
+  non-ticket and wrong-family errors carry locale keys too. Behavioral tests execute the actions,
+  transaction rollback and Spanish localization.
+- **Migration workflow scope (F028).** Only `action.call` nodes whose `actionId` is `tickets.create`
+  have fixed board/category inputs repointed. Other actions and control-node inputs are preserved
+  in drafts and published definitions, including nested branches.
+- **F036 rollback limitation.** Reversal is pair-based, not record/field-based. The documented
+  many-to-one ambiguity above includes previously correct references to an existing destination
+  copy. The acceptance criterion and guide now state that limit rather than promising exact
+  restoration. No additional migration or customer-data repair is introduced.
+
 - **Stored category identity (F028/F037/F056/F058).** The prior implementation cleared the old
   live link while deliberately leaving boardless settings unchanged. The journal now records all
   mapped identities, not just replaced references. Translation and the query predicate consult
@@ -506,11 +531,10 @@ Still pinned as text, with the reason:
   `ClientCrossFeatureContext` → the two providers. The resolution is also driven in
   `ticketListPresentation.test.ts` (`formatCategoryLabel`) and in
   `itilCategoryFilters.integration.test.ts` (T107, the de-duplication).
-- **`TicketList.standardCategories.contract.test.ts` (T109, the client portal half).** Mostly
-  text (the import and the two setter calls), but its last case drives
-  `standardCategoryFilterOptions` directly against five rows and asserts the kept list and the
-  alias map it returns — the one piece of this file that is its own behaviour, not a pointer to
-  someone else's.
+- **T109, the client portal half, is now rendered** in
+  `TicketList.categoryFiltering.test.tsx`: parent and child selections, saved alias ids, inclusion,
+  exclusion, custom categories and mixed empty/category selections all check the actual table rows.
+  The existing contract retains the structural import/alias-threading checks.
 
 ## Acceptance Criteria
 
@@ -519,7 +543,7 @@ Still pinned as text, with the reason:
 - A ticket that already breaks R2 or R3 saves a change to its title, status, assignee and description.
 - Creating an ITIL board through the settings screen, onboarding and `POST /api/v1/boards` produces the same rows: statuses, 35 standard categories owned by the board, a default priority of the ITIL family and, on PSA, the ITIL SLA policy assigned.
 - Creating a second ITIL board never changes a category on any other board.
-- After the migration, every ticket, template, schedule, inbound default and saved view on an ITIL board that referenced a standard category references that board's own copy of it, whichever board or no board the original row sat on; `down()` restores the original ids.
+- After the migration, every ticket, template, schedule, inbound default and saved view on an ITIL board that referenced a standard category references that board's own copy of it, whichever board or no board the original row sat on; `down()` reverses the recorded category pairs subject to the many-to-one limitation in Reversal; it does not guarantee original ids for individual references.
 - A saved view on a second ITIL board keeps its category filter.
 - The all-boards and client portal category filters list each standard category once and return its tickets from every ITIL board.
 - A board with different category and priority kinds cannot be created or produced by an update; an existing one still saves other edits.

@@ -291,24 +291,19 @@ export function TicketList() {
         });
       }
 
+      // R9: both a saved selection and a ticket may hold another board's copy.
+      const categoryMatches = (ticket: ClientTicketListResponse, selected: string[]) => {
+        const ids = [ticket.category_id, ticket.subcategory_id].filter(Boolean) as string[];
+        const canonical = (id: string) => categoryAliases[id] ?? id;
+        return selected.some(id => id === 'no-category'
+          ? ids.length === 0
+          : ids.some(ticketId => canonical(ticketId) === canonical(id)));
+      };
       if (selectedCategories.length > 0) {
-        filteredTickets = filteredTickets.filter(ticket => {
-          if (selectedCategories.includes('no-category')) {
-            return !ticket.category_id && !ticket.subcategory_id;
-          }
-          return selectedCategories.includes(ticket.category_id || '') ||
-                 selectedCategories.includes(ticket.subcategory_id || '');
-        });
+        filteredTickets = filteredTickets.filter(ticket => categoryMatches(ticket, selectedCategories));
       }
-
       if (excludedCategories.length > 0) {
-        filteredTickets = filteredTickets.filter(ticket => {
-          if (excludedCategories.includes('no-category')) {
-            return ticket.category_id || ticket.subcategory_id;
-          }
-          return !excludedCategories.includes(ticket.category_id || '') &&
-                 !excludedCategories.includes(ticket.subcategory_id || '');
-        });
+        filteredTickets = filteredTickets.filter(ticket => !categoryMatches(ticket, excludedCategories));
       }
 
       if (selectedPriority !== 'all') {
@@ -359,7 +354,7 @@ export function TicketList() {
       setError(t('messages.loadingError', 'Failed to load tickets. Please try again.'));
     }
     setLoading(false);
-  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, debouncedSearchQuery, sortField, sortDirection, t]);
+  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, debouncedSearchQuery, sortField, sortDirection, t]);
 
   // Load tickets on initial mount and when filters/sorting change
   useEffect(() => {

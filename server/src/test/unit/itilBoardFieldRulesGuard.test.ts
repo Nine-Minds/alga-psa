@@ -310,7 +310,7 @@ export function label(trx: any, tenant: string, query: any) {
       ['packages/tickets/src/actions/optimizedTicketActions.ts', 'prepareTicketFieldPatchOrThrow'],
       ['server/src/lib/api/services/TicketService.ts', 'prepareTicketFieldPatch'],
       ['packages/user-activities/src/actions/activityStatusActions.ts', 'prepareTicketFieldPatch'],
-      ['packages/tickets/src/actions/ticketBundleUtils.ts', 'findBoardFieldProblems'],
+      ['packages/tickets/src/actions/ticketBundleUtils.ts', 'prepareTicketFieldPatch'],
       ['packages/co-managed/src/ticketEditing.ts', 'findBoardFieldProblems'],
       // Board lifecycle: the rules decide a board's default priority and its kind.
       ['packages/tickets/src/services/boardLifecycle.ts', 'defaultPriorityForBoardRow'],

@@ -1,3 +1,4 @@
+import { BoardLifecycleError } from '@alga-psa/shared/lib/tickets/boardCreateCore';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -66,8 +67,10 @@ export class ItilStandardsService {
         .first('priority_id', 'priority_name');
 
       if (nameCollision) {
-        throw new Error(
-          `Cannot add the ITIL priority ‘${stdPriority.priority_name}’: a priority of this tenant already uses that name. Rename ‘${nameCollision.priority_name}’ and try again.`
+        throw new BoardLifecycleError(
+          `Cannot add the ITIL priority ‘${stdPriority.priority_name}’: a priority of this tenant already uses that name. Rename ‘${nameCollision.priority_name}’ and try again.`,
+          'features/tickets:errors.board.itilPriorityNameCollision',
+          { priority: nameCollision.priority_name }
         );
       }
 

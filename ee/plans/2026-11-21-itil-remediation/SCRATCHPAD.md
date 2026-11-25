@@ -2074,3 +2074,106 @@ and cover the corrected boundaries with behavioral regressions.
 
 The Cheshire Cat waits for COMMIT before ringing the board bell. 🐈 🔔
 ```
+
+### Review correction follow-up on mc15
+
+The checkout started clean at `82ad34cad1`. Read the four plan files and confirmed the newly
+reported paths before editing. The ledger's previous eight corrections describe the prior review;
+these new findings were still present at this HEAD. No accepted group or decision D1–D10 was
+reopened. The original sixteen groups remain on this branch together.
+
+- **F057/T268, portal:** `TicketList.tsx` canonicalizes ticket and selected category ids through
+  `categoryAliases` for inclusion and exclusion. Empty-category selections combine with other
+  selections. The loader depends on the aliases so late option loading is reflected.
+  `TicketList.categoryFiltering.test.tsx` renders the actual list, selects standard parents and
+  children (including second-board ids), and checks both directions, custom and empty selections.
+- **F058/T269, live list:** `listChangeFilters.ts` returns unknown for category comparisons needing
+  standard identity expansion. `ChangedSinceLoad.needsQueryReconciliation` and
+  `liveTicketChangeWiring.ts` invoke the existing authoritative counts query, even for repeated
+  events. No authorization/enrichment route change or new category query is needed.
+  `itilLiveCategoryMembership.test.ts` executes the shared SQL predicate with two standard copies,
+  a retained migration identity and a foreign tenant, then drives indicator reconciliation before
+  and after membership changes. The wiring suite also covers nested predicates.
+- **F087/T162/T270, bundle:** both paths in `ticketBundleUtils.ts` read each child's board and
+  assessment, then call `prepareTicketFieldPatch` through `prepareBundleChildFields`. A refused
+  copy drops only the priority from that child's patch; an accepted direct change clears the
+  assessment. Equal patches are grouped by values, not just field names; published changed fields
+  are diffed per child. `itilBundlePriorityPropagation.test.ts` calls the real mirror, close and
+  reopen writes using SQL, including unchanged/refused priorities and tenant isolation.
+  T162 retains only the structural shared-rule check; T235 follows the stronger helper.
+- **F011/F106/T272–T273, expected localized errors:** the priority seeder throws a keyed
+  `BoardLifecycleError` on collision. The shared default-priority validator supplies keys for
+  missing/non-ticket/wrong-family priorities. Its messageParams survive board action boundaries.
+  Every locale has the five keys, with regenerated pseudo locales. `itilBoardPriorityErrors`
+  calls actual create/switch actions and Spanish localization, verifying transaction rollback
+  without adopting a colliding custom row.
+- **F028/T271, migration scope:** `repointWorkflowSteps` requires both `type: action.call` and
+  `config.actionId: tickets.create`. The compatibility test executes drafts and published versions,
+  including nested steps, other action mappings, control-node mappings and foreign tenants; the
+  latter inputs stay unchanged on up and down. The migration phase order is unchanged.
+- **F036, rollback wording:** the reviewer confirmed the documented pair-journal limitation.
+  The PRD acceptance criterion, feature description and guide now agree: a many-to-one remap
+  cannot restore individual reference provenance, including a reference already using the correct
+  destination copy. No new migration or data repair was added. The guide's stale reference-import
+  exception was corrected to describe the accepted registered single-create path.
+
+Added T268–T273 under their owning commit groups. All 146 features and 273 tests retain commitGroup
+and implemented=true. These flags account for implementation/tests, not pending runtime gates.
+The PRD's converted/stayed list names the new portal rendering and bundle behavior coverage.
+
+Verification (focused only, no full suite or CI watching):
+
+- From `server/`, `../node_modules/.bin/vitest run src/test/unit/itil` plus permission/read-coverage
+  contracts, migration compatibility, listChangeFilters, changedSinceLoad, liveTicketChangeWiring,
+  both portal category files, boardActions.mutationGuard, ticketBundleUtils.collaboratorAuthority,
+  optimizedTicketActions.tenantScopedAuth, inboundTicketDefaultsActions.location and
+  boardFieldRules.priorityKind, with `--maxWorkers=1 --coverage.enabled=false`:
+  **33 files, 237 passed / 1 failed**. The failure was T235's stale requirement for
+  `findBoardFieldProblems` in bundle propagation. It now requires `prepareTicketFieldPatch`;
+  the whole guard suite rerun passed **25/25**. All 33 files pass across these runs; counts overlap.
+- New regressions included above: portal render **1**, SQL live membership **3**, bundle writes
+  **3**, board action errors **6**, migration compatibility **5 total**. Initial bundle-fixture
+  failures were missing SQLite columns/default handling; corrected without weakening assertions
+  or mocking the shared rules. These fixtures do not replace PostgreSQL/Citus validation.
+- Tickets and client-portal workspace typechecks passed. `npm run build:shared` passed with
+  NX_DAEMON=false and task-local NX cache/data directories.
+- `npm run test:i18n`: locale validation/audits and **81/81** tests passed.
+- Board-field guard passed. Migration lint: **0 violations**, 22 annotations, none stale. The
+  three card migrations follow available origin/main's latest migration, the portal-notices file.
+- `npm run generate:artifacts` passed. OpenAPI and MCP/chat registries are unchanged. Artifact
+  drift reports only the intentionally changed xx/yy ticket pseudo-locales pending commit;
+  that check against committed HEAD is not a pass. `git diff --check` passed.
+
+Outstanding host/pipeline work; the card is **not passed**:
+
+- Fetch fails opening `FETCH_HEAD` (`Operation not permitted`). Merge fails before changing
+  files because `ORIG_HEAD.lock` cannot be created. Git metadata resides outside the writable
+  worktree. Available origin/main has 44 commits absent from HEAD; the final remote check returned
+  `2873e9c2ee`. No claim is made about unfetched main's migration order or a merged tree. The host
+  must merge, not rebase, and repeat affected checks.
+- Post-merge slot install/rebuild/migration/restart remains outstanding. No database connection
+  was attempted or claimed to fail. This round changed repository files only under the latest
+  scope. PostgreSQL/Citus, the 44-surface suite and runtime checks remain pipeline work.
+- Real-SLA tracking remains unisolated and unverified. No cause is invented. Subscriber/recovery
+  tests and the historical production-build proof do not establish that runtime acceptance now
+  passes. No production build or browser walkthrough was repeated under the pipeline boundary.
+- `PR_BODY.md` contains this run's Testing update, distinguishing it from historical evidence.
+  The external PR was not modified or opened.
+
+No agents, scheduled tasks, stashes, external containers or databases were created. Task-local
+build caches/logs are removed before handoff. Nothing was pushed.
+
+The requested staging attempt (`git add -A`) failed creating the external worktree metadata's
+`index.lock`: `Operation not permitted`. No commit was created. The verified diff remains for
+Mission Control's authorized host commit; a clean committed tree cannot be produced here.
+Suggested commit message:
+
+```
+Fix ITIL filters and propagation boundaries
+
+Match portal categories across boards and reconcile live membership
+through the list query. Prepare bundle child patches, limit workflow
+migration scope, and return localized board priority errors.
+
+The Cheshire Cat clears each child's assessment before changing hats. 🐈 🎩
+```

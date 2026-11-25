@@ -717,7 +717,7 @@ function repointWorkflowSteps(steps, boardId, repoint, replaced) {
     const config = asObject(node.config);
     if (config) {
       const mapping = asObject(config.inputMapping);
-      if (mapping && mapping.board_id === boardId) {
+      if (node.type === 'action.call' && config.actionId === 'tickets.create' && mapping && mapping.board_id === boardId) {
         if (swapCategoryKeys(mapping, repoint, replaced, OVERRIDE_CATEGORY_KEYS)) changed = true;
       }
       for (const key of ['body', 'steps', 'then', 'else', 'try', 'catch', 'finally']) {

@@ -1892,7 +1892,12 @@
       "notificationEmailIsUser": "Règle de notification {{rule}} : {{address}} est l'adresse e-mail d'un utilisateur Alga. Choisissez plutôt l'utilisateur.",
       "notificationEmailIsContact": "Règle de notification {{rule}} : {{address}} appartient à un contact ou à un site d'un client et ne peut pas être destinataire.",
       "notificationEmailClientDomain": "Règle de notification {{rule}} : {{address}} se trouve sur le domaine e-mail d'un client et ne peut pas être destinataire.",
-      "notificationEmailInboundMailbox": "Règle de notification {{rule}} : {{address}} est une boîte de réception connectée et ne peut pas être destinataire."
+      "notificationEmailInboundMailbox": "Règle de notification {{rule}} : {{address}} est une boîte de réception connectée et ne peut pas être destinataire.",
+      "defaultPriorityMissing": "La priorité par défaut sélectionnée n’existe plus.",
+      "defaultPriorityNotTicket": "La priorité « {{priority}} » n’est pas une priorité de ticket.",
+      "defaultPriorityRequiresItil": "La priorité « {{priority}} » n’est pas une priorité ITIL et ne peut pas être la priorité par défaut de ce tableau.",
+      "defaultPriorityRequiresCustom": "La priorité « {{priority}} » est une priorité ITIL et ne peut pas être la priorité par défaut d’un tableau utilisant des priorités personnalisées.",
+      "itilPriorityNameCollision": "Impossible d’ajouter la priorité ITIL « {{priority}} », car une priorité porte déjà ce nom. Renommez la priorité existante et réessayez."
     },
     "material": {
       "invalidValue": "L’une des valeurs de matériel sélectionnées n’est pas valide. Veuillez actualiser la page et réessayer.",

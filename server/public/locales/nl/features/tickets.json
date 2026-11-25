@@ -1892,7 +1892,12 @@
       "notificationEmailIsUser": "Meldingsregel {{rule}}: {{address}} is het e-mailadres van een Alga-gebruiker. Kies in plaats daarvan de gebruiker.",
       "notificationEmailIsContact": "Meldingsregel {{rule}}: {{address}} hoort bij een klantcontact of locatie en kan geen ontvanger zijn.",
       "notificationEmailClientDomain": "Meldingsregel {{rule}}: {{address}} staat op het e-maildomein van een klant en kan geen ontvanger zijn.",
-      "notificationEmailInboundMailbox": "Meldingsregel {{rule}}: {{address}} is een gekoppelde inkomende mailbox en kan geen ontvanger zijn."
+      "notificationEmailInboundMailbox": "Meldingsregel {{rule}}: {{address}} is een gekoppelde inkomende mailbox en kan geen ontvanger zijn.",
+      "defaultPriorityMissing": "De geselecteerde standaardprioriteit bestaat niet meer.",
+      "defaultPriorityNotTicket": "Prioriteit “{{priority}}” is geen ticketprioriteit.",
+      "defaultPriorityRequiresItil": "Prioriteit “{{priority}}” is geen ITIL-prioriteit en kan niet de standaardprioriteit voor dit bord zijn.",
+      "defaultPriorityRequiresCustom": "Prioriteit “{{priority}}” is een ITIL-prioriteit en kan niet de standaardprioriteit zijn voor een bord met eigen prioriteiten.",
+      "itilPriorityNameCollision": "De ITIL-prioriteit “{{priority}}” kan niet worden toegevoegd omdat er al een prioriteit met die naam bestaat. Wijzig de naam van de bestaande prioriteit en probeer het opnieuw."
     },
     "material": {
       "invalidValue": "Een van de geselecteerde materiaalwaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",

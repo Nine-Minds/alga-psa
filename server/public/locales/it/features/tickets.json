@@ -1892,7 +1892,12 @@
       "notificationEmailIsUser": "Regola di notifica {{rule}}: {{address}} è l'indirizzo e-mail di un utente Alga. Scegli invece l'utente.",
       "notificationEmailIsContact": "Regola di notifica {{rule}}: {{address}} appartiene a un contatto o a una sede di un cliente e non può essere un destinatario.",
       "notificationEmailClientDomain": "Regola di notifica {{rule}}: {{address}} appartiene al dominio e-mail di un cliente e non può essere un destinatario.",
-      "notificationEmailInboundMailbox": "Regola di notifica {{rule}}: {{address}} è una casella in entrata collegata e non può essere un destinatario."
+      "notificationEmailInboundMailbox": "Regola di notifica {{rule}}: {{address}} è una casella in entrata collegata e non può essere un destinatario.",
+      "defaultPriorityMissing": "La priorità predefinita selezionata non esiste più.",
+      "defaultPriorityNotTicket": "La priorità «{{priority}}» non è una priorità del ticket.",
+      "defaultPriorityRequiresItil": "La priorità «{{priority}}» non è una priorità ITIL e non può essere quella predefinita per questa bacheca.",
+      "defaultPriorityRequiresCustom": "La priorità «{{priority}}» è una priorità ITIL e non può essere quella predefinita per una bacheca con priorità personalizzate.",
+      "itilPriorityNameCollision": "Impossibile aggiungere la priorità ITIL «{{priority}}» perché esiste già una priorità con questo nome. Rinominare la priorità esistente e riprovare."
     },
     "material": {
       "invalidValue": "Uno dei valori del materiale selezionati non è valido. Aggiornare la pagina e riprovare.",

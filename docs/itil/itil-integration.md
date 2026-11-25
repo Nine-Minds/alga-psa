@@ -164,7 +164,7 @@ their children. A write that names another board's copy of a standard category i
 
 `server/migrations/20261124120000_itil_categories_per_board.cjs` moves a tenant from "one flagged
 set somewhere" to "a set per ITIL board". It is idempotent, runs per tenant and is Citus-safe, and
-it journals everything it does in `itil_category_remap` so `down()` can undo it:
+it journals category pairs and structural changes in `itil_category_remap` for `down()`:
 
 1. Add `standard_category_id` and create the journal table.
 2. Map every flagged category to its standard row by name and parent name — the only name match,
@@ -183,15 +183,22 @@ Settings that hold a category without a board — a workflow `tickets.update_fie
 checklist rule with no board, a view across all boards — are not re-pointed. They keep working
 through translation on write (R2) and standard-aware matching (R9).
 
+Rollback reverses category pairs rather than individual record/field changes. If both an existing
+board-owned copy and another mapped category were referenced before migration, those references
+converge on the board-owned copy. `down()` cannot distinguish them: it can also repoint references
+that already used the correct copy. It therefore does not guarantee exact original reference ids.
+Workflow migration only rewrites fixed inputs of `action.call` nodes for `tickets.create`; other
+actions' inputs are preserved, even when they contain board and category fields.
+
 ## Board lifecycle
 
 `createBoardCore()`, `updateBoardCore()` and `deleteBoardCore()` in
 `packages/tickets/src/services/boardLifecycle.ts` are the one implementation; the settings actions,
 the REST `BoardService` and the onboarding wizard all call them, so a board created through
 `POST /api/v1/boards` has the same statuses, categories, default priority and SLA assignment as one
-created in settings. (The reference-data board import is the exception: importing the create back
-into `packages/reference-data` would be a dependency cycle, so it applies R7 through the shared
-rules module instead.)
+created in settings. Reference-data imports call the lifecycle creator registered at startup,
+avoiding the dependency cycle. The wrapper delegates creation to `createBoardRecord` in
+`shared/lib/tickets/boardCreateCore.ts`, which Temporal provisioning also calls directly.
 
 Deleting the last ITIL board runs its cleanup before the board row is removed: categories of the
 board are released, references that would block a priority delete

@@ -2412,5 +2412,60 @@
     ],
     "implemented": true,
     "description": "New category and priority rule refusals carry keys and parameters through ticketActionErrorFrom and localizeActionError; the Spanish result is translated with names interpolated."
+  },
+  {
+    "id": "T268",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F057"
+    ],
+    "implemented": true,
+    "description": "Render the portal TicketList with two ITIL boards: standard parent and child inclusion/exclusion and saved alias selections match both boards, custom categories remain exact and mixed empty/category selections work."
+  },
+  {
+    "id": "T269",
+    "commitGroup": "category-filters",
+    "featureIds": [
+      "F058"
+    ],
+    "implemented": true,
+    "description": "Live category comparisons request authoritative reconciliation, including repeat events; the shared SQL predicate matches both board copies and retained identities, excludes foreign tenants and updates counts when a ticket stops matching."
+  },
+  {
+    "id": "T270",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F087",
+      "F063"
+    ],
+    "implemented": true,
+    "description": "Execute bundle mirror, close and reopen propagation: accepted priority changes clear each child assessment; unchanged and refused priorities preserve assessments; other mirrored fields still apply and foreign-tenant children are untouched."
+  },
+  {
+    "id": "T271",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F028"
+    ],
+    "implemented": true,
+    "description": "Execute workflow migration for drafts and published definitions: only action.call tickets.create fixed inputs change, including nested branches; other action ids, control-node mappings and foreign tenants are preserved on up and down."
+  },
+  {
+    "id": "T272",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F106"
+    ],
+    "implemented": true,
+    "description": "Call board create with a missing, non-ticket or wrong-family default priority: returned keyed errors localize with Spanish interpolation and no board is created."
+  },
+  {
+    "id": "T273",
+    "commitGroup": "core-rules",
+    "featureIds": [
+      "F011"
+    ],
+    "implemented": true,
+    "description": "Call board create and type switch with a custom priority name collision: return the expected keyed error naming the collision, localize it to Spanish and roll back without adopting the custom row."
   }
 ]

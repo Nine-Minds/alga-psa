@@ -48,28 +48,36 @@ policy to an existing board.
 
 ## Testing
 
-This round's targeted checks:
+Latest review-correction checks on mc15:
 
-- Reference-data import: 18 passed; project prefill/link selectors: 14 passed.
-- Category indexer: 5 passed; search indexers: 41 passed; reconciliation: 8 passed;
-  search subscriber: 23 passed; its tenant-scope contract: 1 passed.
-- Checklist category options: 1 passed; onboarding import dialogs: 6 passed;
-  priority-family SQL predicate: 2 passed; portable schema contract: 5 passed.
-- Guard fixtures: 25 passed; permission/read-coverage contracts: 9 passed;
-  SLA/cleanup/documentation contracts: 19 passed.
-- Shared build and search typecheck pass. i18n: 81 passed. Artifact regeneration produced no diff;
-  artifact-drift is clean. Explicit migration lint on the three renamed files: 0 violations,
-  21 annotations honoured. The guard passes on the repository.
+- Focused Vitest run: 33 files, 237 passed and one stale writer-wiring assertion. Updated that
+  assertion to require `prepareTicketFieldPatch` for bundle propagation; the entire guard file
+  then passed 25/25. All 33 files are green across these runs; this is not a full-suite result.
+- New behavior: portal rendering (1), live category SQL/reconciliation (3), bundle mirror/close/
+  reopen propagation (3), board validation and Spanish action-error localization (6), plus workflow
+  preservation in the migration compatibility suite (5 total).
+- Included existing ITIL contracts, T180 and legacy-NULL family behavior, inbound-default location
+  checks (9), board mutation guards (28), permission coverage (4), read coverage (5), category and
+  lifecycle regression suites, list-change state and tenant-scoping contracts.
+- Shared build and tickets/client-portal typechecks passed. i18n validation/audits and all 81 tests
+  passed. Board-field guard passed; migration lint: zero violations, 22 annotations, none stale.
+- Regenerated OpenAPI, MCP/chat registries and pseudo-locales. OpenAPI/registry output is unchanged;
+  artifact drift reports only the two expected pseudo-locale files pending this commit.
 
-Database picker fixtures now cover nullable custom-family flags; their integration rerun is left
-for the pipeline. No full-suite or browser walkthrough was repeated. Earlier production-build and
-browser results below remain historical evidence, not checks rerun in this sandbox.
+Rollback remains pair-based: when references converge onto an existing category copy, `down()`
+cannot restore each reference's original id. The PRD and guide now state this limitation explicitly.
 
-The final remote check found newer main at `6d90b69e1f` (not present locally). Merging and staging were denied by the
-sandbox's read-only Git metadata (`ORIG_HEAD.lock` / `index.lock`). Host work remains: merge current
-main, commit, reconcile the review slot's applied migration filenames with the three new names,
-then recheck migration order and sync and verify the slot. The renames put this card's migrations after main's new portal-notice
-schema without changing their bodies. This round does not claim the PR gate has passed.
+Fetch and merge are blocked by read-only Git metadata (`FETCH_HEAD` and `ORIG_HEAD.lock`:
+`Operation not permitted`). The final remote main check returned `2873e9c2ee`; available local
+origin/main has 44 commits absent from HEAD. The three card migrations follow the latest migration
+in that available ref, but unfetched main and a merged tree are not verified.
+
+Host/pipeline work remains: merge current main, commit, install/rebuild/migrate/restart this slot,
+and run PostgreSQL/Citus, second-board surface and runtime acceptance. No database connection was
+attempted or claimed to fail in this repository-only round. No browser walkthrough or production
+build check was repeated. Earlier production-build and browser results below are historical;
+the latest browser finding of missing real-SLA tracking remains unresolved and is not a pass.
+The external PR was not edited; this file supplies its repository-local Testing update.
 
 Suites run in earlier accepted rounds (before this round’s newest main check):
 

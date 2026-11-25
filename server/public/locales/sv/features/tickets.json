@@ -1754,7 +1754,12 @@
       "notificationEmailIsUser": "Aviseringsregel {{rule}}: {{address}} är en Alga-användares e-postadress. Välj användaren i stället.",
       "notificationEmailIsContact": "Aviseringsregel {{rule}}: {{address}} tillhör en kundkontakt eller plats och kan inte vara mottagare.",
       "notificationEmailClientDomain": "Aviseringsregel {{rule}}: {{address}} finns på en kunds e-postdomän och kan inte vara mottagare.",
-      "notificationEmailInboundMailbox": "Aviseringsregel {{rule}}: {{address}} är en ansluten inkommande brevlåda och kan inte vara mottagare."
+      "notificationEmailInboundMailbox": "Aviseringsregel {{rule}}: {{address}} är en ansluten inkommande brevlåda och kan inte vara mottagare.",
+      "defaultPriorityMissing": "Den valda standardprioriteten finns inte längre.",
+      "defaultPriorityNotTicket": "Prioriteten ”{{priority}}” är inte en ärendeprioritet.",
+      "defaultPriorityRequiresItil": "Prioriteten ”{{priority}}” är inte en ITIL-prioritet och kan inte vara standard för den här tavlan.",
+      "defaultPriorityRequiresCustom": "Prioriteten ”{{priority}}” är en ITIL-prioritet och kan inte vara standard för en tavla med egna prioriteringar.",
+      "itilPriorityNameCollision": "Det går inte att lägga till ITIL-prioriteten ”{{priority}}” eftersom en prioritet redan har det namnet. Byt namn på den befintliga prioriteten och försök igen."
     },
     "material": {
       "invalidValue": "Ett av de valda materialvärdena är ogiltigt. Ladda om sidan och försök igen.",

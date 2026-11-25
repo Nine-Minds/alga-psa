@@ -147,3 +147,37 @@ it('repoints template-inherited schedule and client categories through all board
   for (const row of definitions) expect(await read('recurring_ticket_definitions', 'definition_id', row.definition_id)).toEqual(category);
   for (const row of clients) expect(await read('recurring_ticket_definition_clients', 'definition_client_id', row.definition_client_id)).toEqual(category);
 });
+
+it('rewrites only action.call tickets.create inputs in drafts and published definitions, including nested steps', async () => {
+  fixture.sqlite.exec(`
+    CREATE TABLE workflow_definitions (tenant text, workflow_id text, draft_definition text);
+    CREATE TABLE workflow_definition_versions (tenant text, version_id text, definition_json text);
+  `);
+  const inputMapping = { board_id: board2, category_id: old, subcategory_id: oldChild };
+  const action = (actionId: string, type = 'action.call') => ({ type, config: { actionId, inputMapping: { ...inputMapping } } });
+  const definition = { steps: [
+    action('tickets.create'),
+    action('assets.create_maintenance_ticket'),
+    action('tickets.update_fields'),
+    action('tickets.create', 'control.if'),
+    { type: 'control.if', config: { then: [action('tickets.create')], else: [action('other.action')] } },
+  ] };
+  await fixture.db('workflow_definitions').insert([
+    { tenant, workflow_id: 'draft', draft_definition: JSON.stringify(definition) },
+    { tenant: otherTenant, workflow_id: 'foreign', draft_definition: JSON.stringify(definition) },
+  ]);
+  await fixture.db('workflow_definition_versions').insert({ tenant, version_id: 'version', definition_json: JSON.stringify(definition) });
+  await up();
+  const expected = structuredClone(definition);
+  const translated = { ...inputMapping, category_id: await copy(board2), subcategory_id: await copy(board2, childStandard) };
+  expected.steps[0].config!.inputMapping = translated;
+  expected.steps[4].config!.then![0].config.inputMapping = translated;
+  const readDraft = async (id = 'draft') => JSON.parse((await fixture.db('workflow_definitions').where({ workflow_id: id }).first()).draft_definition);
+  const readVersion = async () => JSON.parse((await fixture.db('workflow_definition_versions').first()).definition_json);
+  expect(await readDraft()).toEqual(expected);
+  expect(await readVersion()).toEqual(expected);
+  expect(await readDraft('foreign')).toEqual(definition);
+  await migration.revertTenant(fixture.db, tenant);
+  expect(await readDraft()).toEqual(definition);
+  expect(await readVersion()).toEqual(definition);
+});

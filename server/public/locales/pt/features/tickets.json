@@ -1892,7 +1892,12 @@
       "notificationEmailIsUser": "Regra de notificação {{rule}}: {{address}} é o endereço de e-mail de um usuário Alga. Selecione o usuário em vez disso.",
       "notificationEmailIsContact": "Regra de notificação {{rule}}: {{address}} pertence a um contato ou local de um cliente e não pode ser destinatário.",
       "notificationEmailClientDomain": "Regra de notificação {{rule}}: {{address}} pertence ao domínio de e-mail de um cliente e não pode ser destinatário.",
-      "notificationEmailInboundMailbox": "Regra de notificação {{rule}}: {{address}} é uma caixa de correio de entrada conectada e não pode ser destinatário."
+      "notificationEmailInboundMailbox": "Regra de notificação {{rule}}: {{address}} é uma caixa de correio de entrada conectada e não pode ser destinatário.",
+      "defaultPriorityMissing": "A prioridade predefinida selecionada já não existe.",
+      "defaultPriorityNotTicket": "A prioridade «{{priority}}» não é uma prioridade de ticket.",
+      "defaultPriorityRequiresItil": "A prioridade «{{priority}}» não é uma prioridade ITIL e não pode ser a predefinida deste quadro.",
+      "defaultPriorityRequiresCustom": "A prioridade «{{priority}}» é uma prioridade ITIL e não pode ser a predefinida de um quadro com prioridades personalizadas.",
+      "itilPriorityNameCollision": "Não é possível adicionar a prioridade ITIL «{{priority}}» porque já existe uma prioridade com esse nome. Altere o nome da prioridade existente e tente novamente."
     },
     "material": {
       "invalidValue": "Um dos valores de material selecionados é inválido. Atualize a página e tente novamente.",
