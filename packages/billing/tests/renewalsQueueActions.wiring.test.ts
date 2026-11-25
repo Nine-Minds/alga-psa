@@ -21,7 +21,8 @@ describe('renewalsQueueActions wiring', () => {
     expect(source).toContain("export const listRenewalQueueRows = withAuth(async (");
     expect(source).toContain('requireBillingReadPermission(user, tenant);');
     expect(source).toContain('horizonDays: number = DEFAULT_RENEWALS_HORIZON_DAYS');
-    expect(source).toContain(".map((row) => normalizeClientContract(row))");
+    expect(source).toContain('const today = await getTenantLocalToday(knex, tenant);');
+    expect(source).toContain('.map((row) => normalizeClientContract(row, { today }))');
     expect(source).toContain('.filter(');
     expect(source).toContain('if (!row.decision_due_date || typeof row.days_until_due !== \'number\') return false;');
     expect(source).toContain('if (row.days_until_due >= 0) return true;');
