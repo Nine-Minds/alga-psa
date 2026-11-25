@@ -10,7 +10,10 @@ import { xcitiumDeviceSelectionSchema, xcitiumUuid, type XcitiumDeviceSelection 
 export async function buildXcitiumClient(tenant: string) {
   assertXcitiumPreviewEnabled();
   const { knex } = await createTenantKnex();
-  const integration = await tenantDb(knex, tenant).table('rmm_integrations').where({ provider: 'xcitium' }).first();
+  // Preserve PostgreSQL's microsecond precision for optimistic concurrency.
+  // A JS Date truncates it to milliseconds and cannot round-trip unchanged rows.
+  const integration = await tenantDb(knex, tenant).table('rmm_integrations').where({ provider: 'xcitium' })
+    .first('*', knex.raw('updated_at::text AS configuration_version'));
   const secrets = await getSecretProviderInstance();
   const token = await secrets.getTenantSecret(tenant, XCITIUM_TOKEN_SECRET);
   if (!integration?.instance_url || !token) throw new XcitiumError('Save the Xcitium host and API token first.');

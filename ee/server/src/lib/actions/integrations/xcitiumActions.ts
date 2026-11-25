@@ -79,7 +79,7 @@ export const testXcitiumConnection = action('update', async (_user, tenant) => {
   const { knex, integration, client } = await buildXcitiumClient(tenant);
   const companies = await client.listCompanies();
   const activated = await tenantDb(knex, tenant).table('rmm_integrations')
-    .where({ integration_id: integration.integration_id, instance_url: integration.instance_url, updated_at: integration.updated_at })
+    .where({ integration_id: integration.integration_id, instance_url: integration.instance_url, updated_at: integration.configuration_version })
     .update({ is_active: true, connected_at: knex.fn.now(), updated_at: knex.fn.now() });
   if (!activated) throw new XcitiumError('The Xcitium configuration changed during the connection test. Please test again.');
   return { companies: companies.length };

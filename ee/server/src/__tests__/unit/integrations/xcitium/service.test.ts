@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   transaction: vi.fn(),
 }));
 vi.mock('@alga-psa/db', () => {
-  const knex = { transaction: (fn: any) => h.transaction(fn), fn: { now: () => 'now' } };
+  const knex = { transaction: (fn: any) => h.transaction(fn), fn: { now: () => 'now' }, raw: vi.fn() };
   return {
     createTenantKnex: async () => ({ knex }),
     tenantDb: (_conn: unknown, tenant: string) => ({ table: (table: string) => {

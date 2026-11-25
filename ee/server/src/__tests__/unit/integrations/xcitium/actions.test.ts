@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   allowed: true, tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(), build: vi.fn(), discover: vi.fn(), sync: vi.fn(),
-  updateCount: 1, writes: [] as any[], filters: [] as any[], existing: undefined as any,
+  version: '2026-11-25 12:00:00.123456+00', updateCount: 1, writes: [] as any[], filters: [] as any[], existing: undefined as any,
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => h.allowed }));
@@ -20,7 +20,13 @@ vi.mock('@alga-psa/db', () => {
       first: async () => table === 'rmm_integrations' ? h.existing : undefined,
       select: () => query, orderBy: async () => [],
       insert: (patch: any) => { h.writes.push({ tenant, table, patch }); return query; },
-      update: async (patch: any) => { h.writes.push({ tenant, table, patch }); return h.updateCount; },
+      update: async (patch: any) => {
+        h.writes.push({ tenant, table, patch });
+        // PostgreSQL compares the full timestamp, unlike the Date returned by pg.
+        if (table === 'rmm_integrations' && patch.is_active === true
+          && !h.filters.some(entry => entry.filter.updated_at === h.version)) return 0;
+        return h.updateCount;
+      },
       onConflict: () => query, merge: async () => undefined,
     };
     return query;
@@ -32,7 +38,7 @@ const user = { user_id: 'actor' };
 const context = { tenant: 'tenant-a' };
 // withAuth is replaced with its authenticated callback for these tests.
 const invoke = (action: unknown, ...args: unknown[]) => (action as any)(user, context, ...args);
-beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: 'version-before-test' }, client: { listCompanies: async () => [] } }); });
+beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: new Date('2026-11-25T12:00:00.123Z'), configuration_version: h.version }, client: { listCompanies: async () => [] } }); });
 
 describe('Xcitium authenticated actions', () => {
   it.each([undefined, {}, { id: 10 }, { id: 10, uuid: 'invalid' }])('refuses unbounded device imports at the server action boundary', async selection => {
@@ -91,14 +97,14 @@ describe('Xcitium authenticated actions', () => {
 });
 
 describe('Xcitium schedule activation', () => {
-  it('marks a verified connection active without enabling a schedule', async () => {
+  it('activates an unchanged connection with microsecond precision without enabling a schedule', async () => {
     expect(await invoke(testXcitiumConnection)).toMatchObject({ success: true });
     expect(h.writes[0].patch).toEqual({ is_active: true, connected_at: 'now', updated_at: 'now' });
   });
   it('does not reactivate a connection changed or disconnected during the request', async () => {
     h.updateCount = 0;
     expect(await invoke(testXcitiumConnection)).toMatchObject({ success: false, error: expect.stringContaining('changed during') });
-    expect(h.filters[0].filter.updated_at).toBe('version-before-test');
+    expect(h.filters[0].filter.updated_at).toBe(h.version);
   });
   it('opts in only the selected company and integration', async () => {
     const mappingId = '11111111-1111-4111-8111-111111111111';
