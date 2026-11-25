@@ -48,36 +48,40 @@ policy to an existing board.
 
 ## Testing
 
-Latest review-correction checks on mc15:
+Latest review correction on mc15 (category ownership, Activities freshness and SLA completion):
 
-- Focused Vitest run: 33 files, 237 passed and one stale writer-wiring assertion. Updated that
-  assertion to require `prepareTicketFieldPatch` for bundle propagation; the entire guard file
-  then passed 25/25. All 33 files are green across these runs; this is not a full-suite result.
-- New behavior: portal rendering (1), live category SQL/reconciliation (3), bundle mirror/close/
-  reopen propagation (3), board validation and Spanish action-error localization (6), plus workflow
-  preservation in the migration compatibility suite (5 total).
-- Included existing ITIL contracts, T180 and legacy-NULL family behavior, inbound-default location
-  checks (9), board mutation guards (28), permission coverage (4), read coverage (5), category and
-  lifecycle regression suites, list-change state and tenant-scoping contracts.
-- Shared build and tickets/client-portal typechecks passed. i18n validation/audits and all 81 tests
-  passed. Board-field guard passed; migration lint: zero violations, 22 annotations, none stale.
-- Regenerated OpenAPI, MCP/chat registries and pseudo-locales. OpenAPI/registry output is unchanged;
-  artifact drift reports only the two expected pseudo-locale files pending this commit.
+- Focused Vitest checks: **31 files / 255 tests passed across the run and targeted rerun**.
+  The initial run found missing category-create permission gates and the obsolete SLA publisher
+  pin; both were corrected and their suites pass. Coverage includes all ITIL unit contracts,
+  permission/read coverage, category mutations (11), Activities rendering (3), SLA service (29),
+  SLA subscriber (12), MSP update events (27), category copy (6), inbound-default location (9),
+  the shared priority-family predicate and real-SLA payload builders.
+- Category tests execute web create/update and REST service create/update/move with same-board,
+  foreign-board, missing and foreign-tenant parents, board moves and malformed ticket children.
+  Activities tests cover board moves, same-id type changes on reopen/remount and delayed requests.
+  SLA tests cover met/breached deadlines, post-commit publication, retry keys, absent tracking and
+  no duplicate completion from MSP. They do not claim a browser or live REST request was driven.
+- Tickets and SLA workspace typechecks passed, as did direct `tsc` for user-activities (that
+  workspace has no typecheck script). `npm run build:shared` failed in Nx with `Operation not
+  permitted`, including with plugin isolation disabled. The underlying shared target,
+  `npm run build --workspace=@alga-psa/shared` (`tsup`), passed.
+- Board-field guard passed. Migration lint: zero violations, 22 annotations honored, none stale.
+  i18n validation/audits and all 81 tests passed. Artifact regeneration completed; OpenAPI,
+  MCP/chat and pseudo-locales are unchanged, and the artifact drift check is clean.
+- Corrected T035's stale expected message key to the specific localized missing-priority error.
+  Its PostgreSQL integration file was not rerun here; the pipeline must verify it.
 
-Rollback remains pair-based: when references converge onto an existing category copy, `down()`
-cannot restore each reference's original id. The PRD and guide now state this limitation explicitly.
+Fetch and merge still fail on read-only external Git metadata (`FETCH_HEAD` and `ORIG_HEAD.lock`:
+`Operation not permitted`), including the final retry. Available origin/main remains 44 commits
+outside HEAD. The three card migrations sort after that ref's latest migration; unfetched main
+and a merged tree are not verified. Staging/commit is also blocked by the same metadata boundary.
 
-Fetch and merge are blocked by read-only Git metadata (`FETCH_HEAD` and `ORIG_HEAD.lock`:
-`Operation not permitted`). The final remote main check returned `2873e9c2ee`; available local
-origin/main has 44 commits absent from HEAD. The three card migrations follow the latest migration
-in that available ref, but unfetched main and a merged tree are not verified.
-
-Host/pipeline work remains: merge current main, commit, install/rebuild/migrate/restart this slot,
-and run PostgreSQL/Citus, second-board surface and runtime acceptance. No database connection was
-attempted or claimed to fail in this repository-only round. No browser walkthrough or production
-build check was repeated. Earlier production-build and browser results below are historical;
-the latest browser finding of missing real-SLA tracking remains unresolved and is not a pass.
-The external PR was not edited; this file supplies its repository-local Testing update.
+**Not passed:** host/pipeline must merge current main, commit, install/rebuild/migrate/restart this
+slot and complete PostgreSQL/Citus, second-board surface and runtime acceptance. This round made
+no database connection or infrastructure change. No browser walkthrough or production build check
+was repeated under the pipeline boundary. The separate missing-SLA-clock observation remains
+unisolated; the completion-event fix does not prove SLA start delivery works on the slot. Earlier
+production-build and browser evidence below is historical. No external PR was changed or pushed.
 
 Suites run in earlier accepted rounds (before this round’s newest main check):
 

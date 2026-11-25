@@ -19,6 +19,10 @@ import { Knex } from 'knex';
 import { normalizeHolidayRows } from '../utils/holidayUtils';
 import { tenantDb } from '@alga-psa/db';
 import {
+  buildTicketResolutionSlaStageCompletionEvent,
+  type WorkflowTicketSlaStageCompletionEvent,
+} from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
+import {
   ISlaPolicy,
   ISlaPolicyTarget,
   ISlaPolicyWithTargets,
@@ -72,6 +76,8 @@ export interface RecordSlaEventResult {
   error?: string;
   /** Dispatch with dispatchSlaBackendActions() after the transaction commits. */
   backendActions?: SlaBackendAction[];
+  /** Publish after commit, alongside the timer completion, for every resolution surface. */
+  stageCompletionEvent?: WorkflowTicketSlaStageCompletionEvent | null;
 }
 
 /**
@@ -378,7 +384,9 @@ export async function recordResolution(
         'sla_policy_id',
         'sla_resolution_at',
         'sla_resolution_due_at',
-        'sla_total_pause_minutes'
+        'sla_total_pause_minutes',
+        'sla_started_at',
+        'entered_at'
       )
       .first();
 
@@ -419,6 +427,15 @@ export async function recordResolution(
       success: true,
       met,
       recorded_at: resolvedAt,
+      stageCompletionEvent: buildTicketResolutionSlaStageCompletionEvent({
+        tenantId: tenant,
+        ticketId,
+        slaPolicyId: ticket.sla_policy_id,
+        slaStartedAt: ticket.sla_started_at,
+        slaResolutionDueAt: ticket.sla_resolution_due_at,
+        enteredAt: ticket.entered_at,
+        closedAt: resolvedAt,
+      }),
       backendActions: [{ kind: 'complete', ticketId, type: 'resolution', met }]
     };
   } catch (error) {

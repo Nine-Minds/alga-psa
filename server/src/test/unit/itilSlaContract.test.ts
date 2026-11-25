@@ -182,13 +182,15 @@ describe('ITIL SLA wiring', () => {
     expect(subscriber).toContain('slaPolicyId: startResult.sla_policy_id');
     expect(subscriber).toContain('slaResolutionDueAt: startResult.sla_resolution_due_at');
 
-    // And the close paths compare the close time with the ticket's own due time.
+    // Completion is owned by recordResolution and delivered by the subscriber.
+    // Behavior is exercised by slaService.test.ts and slaSubscriber.test.ts; these
+    // pins prohibit duplicate surface-specific publishers.
     for (const file of [
       'packages/tickets/src/actions/ticketActions.ts',
       'packages/tickets/src/actions/optimizedTicketActions.ts',
       'packages/tickets/src/actions/ticketBundleUtils.ts',
     ]) {
-      expect(source(file), `${file} completion event`).toMatch(/slaResolutionDueAt:/);
+      expect(source(file), `${file} must not duplicate completion`).not.toContain('buildTicketResolutionSlaStageCompletionEvent');
       expect(source(file), `${file} must not guess from a level`).not.toContain('itilPriorityLevel:');
     }
   });

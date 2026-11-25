@@ -119,12 +119,7 @@ describe('ITIL priority picker wiring', () => {
     expect(importedPackages('packages/assets/src')).not.toContain('@alga-psa/tickets');
   });
 
-  it('T178: the Activities inline picker asks for the ticket board’s priorities', () => {
-    const picker = source('packages/user-activities/src/components/InlinePriorityPicker.tsx');
-    expect(picker).toContain("getPrioritiesByBoardType(boardId, 'ticket')");
-    // The cache cannot serve one board's list to another.
-    expect(picker).toContain('const key = `${itemType}:${boardId ?? \'\'}`');
-  });
+  // T178 is rendered in InlinePriorityPicker.test.tsx, including board moves and type switches.
 
   it('T180: the webhook and RMM rule lookups offer ticket priorities only', () => {
     const webhook = source('server/src/lib/actions/inboundWebhookLookups.ts');

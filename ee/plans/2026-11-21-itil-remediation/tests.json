@@ -2467,5 +2467,34 @@
     ],
     "implemented": true,
     "description": "Call board create and type switch with a custom priority name collision: return the expected keyed error naming the collision, localize it to Spanish and roll back without adopting the custom row."
+  },
+  {
+    "id": "T274",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F040",
+      "F048",
+      "F049"
+    ],
+    "implemented": true,
+    "description": "Execute web category creates/updates and REST create/update/move: refuse foreign-board, foreign-tenant and missing parents, preserve same-board operations and parent/child ownership on board moves; ticket validation refuses malformed foreign or boardless children while unrelated legacy edits remain valid. Both web creates require ticket_settings permission."
+  },
+  {
+    "id": "T275",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F098"
+    ],
+    "implemented": true,
+    "description": "Render Activities priorities across a custom-to-ITIL board move, reopen and remount after the same board changes type, and complete an obsolete request: only the current board family is offered."
+  },
+  {
+    "id": "T276",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Call recordResolution with the real stored deadline to build met/breached completion; the close subscriber publishes it once after commit and retries failed publication with the same idempotency key. Failed or untracked resolutions publish none and MSP closes emit no duplicate stage completion."
   }
 ]

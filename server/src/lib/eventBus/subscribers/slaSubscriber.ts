@@ -457,6 +457,17 @@ async function handleTicketClosedEvent(event: unknown): Promise<void> {
           throw new Error(resolutionResult.error || 'recordResolution failed');
         });
 
+        // The shared resolution service builds completion from its locked SLA snapshot.
+        // Publish only after the write commits, regardless of which surface closed the ticket.
+        if (result.stageCompletionEvent) {
+          await publishWorkflowTicketSlaStageEvent(result.stageCompletionEvent, {
+            tenantId,
+            actor: userId
+              ? { actorType: 'USER', actorUserId: userId }
+              : { actorType: 'SYSTEM' },
+            occurredAt: result.recorded_at.toISOString(),
+          });
+        }
         await runWithTenant(tenantId, () => dispatchSlaBackendActions(result.backendActions));
       }
     );

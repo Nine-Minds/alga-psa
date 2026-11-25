@@ -2177,3 +2177,91 @@ migration scope, and return localized board priority errors.
 
 The Cheshire Cat clears each child's assessment before changing hats. 🐈 🎩
 ```
+
+### Review corrections: ownership, picker freshness and SLA completion (mc15)
+
+Started from clean `85740cc204`, read the four plan files and confirmed the review's three code
+references. All original groups remain together; accepted changes and D1–D10 are preserved.
+
+- **F040/F048/F049, T274:** `boardFieldRules.findCategoryParentBoardProblem` is shared by web
+  category creates/reparenting and REST create/update/move. The effective board matters on a
+  board-only move too. Web parent moves keep the existing child cascade but refuse foreign or
+  locked children; REST refuses a move that strands children. Ticket validation checks a child's
+  board even when its parent id matches. Legacy unrelated ticket edits remain valid. Both web
+  creates now require ticket_settings/update; the permission scanner exposed the missing gates
+  after the shared hierarchy lookup made their tenant reads visible. The REST cycle helper also
+  stops treating every new child (no id yet) as a cycle. Same-board positive cases cover this.
+- **F098, T178/T275:** `InlinePriorityPicker` has no module cache. It reloads on opening and board
+  changes and ignores superseded responses. Its render suite covers moving from custom to ITIL,
+  changing the same board's type and reopening/remounting, and an old request arriving last. The
+  source-text cache-key test is replaced, and the PRD converted/stayed list records that change.
+- **F129, T224/T276:** `slaService.recordResolution` builds completion from the locked ticket
+  snapshot used to persist the result. The subscriber publishes it after commit and retains the
+  builder's idempotency key on retries. Both MSP writers and bundle close stop publishing their
+  own completion. Service/subscriber regressions cover met/breached, missing policy/deadline,
+  failure and publication order; the MSP update test asserts no duplicate. Existing structural
+  SLA pins now prohibit per-writer completion. This is not proof of the missing-clock report's
+  cause; start-event delivery on the running slot remains unverified.
+- **T035:** the inbound-default integration assertion still expected the generic invalid-priority
+  key, although the shared validator returns the specific localized missing-priority key. Fixed
+  that assertion without changing the refusal, fixture or case. Its database suite is not claimed
+  as run in this round.
+
+The PRD, feature descriptions and test list reflect these corrections. All 146 features and 276
+listed tests retain commitGroup and implemented=true. Flags describe code/tests, not acceptance.
+
+Verification:
+
+- From `server/`, `../node_modules/.bin/vitest run src/test/unit/itil` plus permission/read-coverage,
+  `slaSubscriber`, `boardFieldRules.priorityKind`, `ticketSlaStageEvents`, `slaService`,
+  `InlinePriorityPicker`, `optimizedTicketActions.liveUpdates` and inbound-default location suites,
+  with `--maxWorkers=1 --coverage.enabled=false`: 30 files, 245 passed / 2 failed initially.
+  The failures were the missing create permission gates and stale per-writer SLA source pin above.
+  Reran those files plus category ownership, subscriber and category copy after fixing them:
+  **5 files / 42 passed**. Taking the last result of each file, **31 files / 255 tests pass**.
+  An initial new-test collection error was an incorrect relative import, fixed before these runs.
+- Category ownership **11**, Activities render **3**, SLA service **29**, subscriber **12**, MSP
+  event updates **27**, category copy **6**, inbound-default location **9**. SQL fixtures execute
+  real Knex DML in memory; they do not substitute for PostgreSQL locks or Citus validation.
+- `npm run typecheck --workspace=@alga-psa/tickets` and `--workspace=@alga-psa/sla` passed.
+  user-activities has no typecheck script; `node_modules/.bin/tsc --noEmit -p
+  packages/user-activities/tsconfig.json` passed instead.
+- `npm run build:shared` failed in Nx with `Operation not permitted`, also with
+  `NX_ISOLATE_PLUGINS=false` and worktree-local NX cache/data directories. The target's underlying
+  `npm run build --workspace=@alga-psa/shared` (`tsup`) passed. No claim that Nx succeeded.
+- `npm run guard:ticket-board-field-rules` passed, including after the final code changes.
+  `npm run lint:migrations`: **0 violations, 22 annotations honored, 0 stale**. The card migrations
+  still sort after available origin/main's `20261124000000_create_client_portal_notices.cjs`.
+- `npm run test:i18n`: validation/audits clean, **81 passed**. `npm run generate:artifacts` passed
+  with no generated-file changes. `node scripts/ci/artifact-drift.mjs --no-generate`: clean.
+
+Outstanding gates (not passed):
+
+- Initial and final `git fetch origin main` fail opening external worktree metadata's `FETCH_HEAD`:
+  `Operation not permitted`. `git merge origin/main` fails creating `ORIG_HEAD.lock` in that same
+  directory. Available origin/main has 44 commits absent from HEAD. No merge was performed; no
+  current-main, install, post-merge package rebuild, migration or dev-server restart is claimed.
+- PostgreSQL/Citus, full second-board surface and live runtime checks remain pipeline/host work
+  under the latest repository-only boundary. No database connection was attempted or claimed to
+  fail. No browser or production-build repeat was made. The missing real-SLA start observation
+  remains unisolated and is not marked passed.
+- `PR_BODY.md` has this round's Testing section, distinguishing current focused evidence from
+  historical production-build/browser checks. No external PR edit or push occurred.
+
+No agents, scheduled tasks, stashes, external databases or containers were created. Only this
+worktree was changed; temporary build/test logs and caches are removed before handoff.
+
+The final `git add` attempt failed creating the external worktree metadata's `index.lock`:
+`Operation not permitted`. No commit could be made. Changes remain in the worktree for the
+operator-authorized host commit; a clean committed tree is impossible under these permissions.
+Suggested commit message:
+
+```
+Fix ITIL ownership and SLA completion
+
+Enforce category hierarchy ownership, refresh Activities priorities when
+boards change, and publish SLA completion through the shared resolution
+boundary. Add behavioral regressions and update the review evidence.
+
+The White Rabbit keeps one resolution clock for every closing door. 🐇 ⏱️
+```

@@ -240,6 +240,10 @@ for that reason.
 AlgaDesk tenants are skipped: they get the matrix, the priorities and the categories, but no policy
 is created and no breach notification is emitted.
 
+Resolution completion events are built by `recordResolution()` from the ticket's stored SLA
+and published by the close subscriber after commit. REST, MSP and bundle closes therefore share
+one completion path; individual ticket writers must not publish a second stage completion.
+
 ## Where the code lives
 
 | File | What it is |

@@ -151,10 +151,6 @@ import { createTicketRichTextParagraph } from '../lib/ticketRichText';
 import { assertAllowedTicketUpdateOptions } from '../lib/ticketUpdateAuthorization';
 import { revertBundlePropagationForChild } from './ticketBundleUtils';
 import {
-  buildTicketResolutionSlaStageCompletionEvent,
-  publishWorkflowTicketSlaStageEvent,
-} from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
-import {
   parseTicketStatusFilterValue,
   shouldApplyOpenOnlyStatusFilter,
 } from '../lib/ticketStatusFilter';
@@ -1946,21 +1942,6 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           fromState: currentTicket.status_id,
           toState: updatedTicket.status_id,
         });
-
-        const slaCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
-          tenantId: tenant,
-          ticketId: id,
-          // The ticket's own SLA decides whether resolution was met: its policy, its start and the
-          // resolution due time the SLA service stamped (F129).
-          slaPolicyId: updatedTicket.sla_policy_id ?? currentTicket.sla_policy_id ?? null,
-          slaStartedAt: updatedTicket.sla_started_at ?? currentTicket.sla_started_at ?? null,
-          slaResolutionDueAt: updatedTicket.sla_resolution_due_at ?? currentTicket.sla_resolution_due_at ?? null,
-          enteredAt: currentTicket.entered_at,
-          closedAt: occurredAt,
-        });
-        if (slaCompletionEvent) {
-          await publishWorkflowTicketSlaStageEvent(slaCompletionEvent, workflowCtx);
-        }
 
         // Track ticket resolved analytics
         captureAnalytics('ticket_resolved', {

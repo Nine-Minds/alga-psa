@@ -4,7 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { ITicketCategory, DeletionDependency, DeletionValidationResult } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import { listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { findCategoryParentBoardProblem, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -209,7 +209,15 @@ export const createTicketCategory = withAuth(async (user, { tenant }, categoryNa
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      if (!await hasPermission(user, 'ticket_settings', 'update', trx)) {
+        throw new Error('Permission denied: Cannot update ticket settings');
+      }
       await assertBoardAcceptsNewCategory(trx, tenant, boardId);
+
+      if (parentCategory) {
+        const problem = await findCategoryParentBoardProblem(trx, tenant, boardId, parentCategory);
+        if (problem) return actionError(problem.message, problem.messageKey, problem.messageParams);
+      }
 
       // Check if category with same name exists in the board
       const existingCategory = await tenantScopedTable(trx, 'categories', tenant)
@@ -388,6 +396,13 @@ export const updateTicketCategory = withAuth(async (user, { tenant }, categoryId
       if (categoryData.display_order !== undefined) updateData.display_order = categoryData.display_order;
       if (categoryData.parent_category !== undefined) updateData.parent_category = categoryData.parent_category;
 
+      if (updateData.parent_category) {
+        const category = await tenantScopedTable(trx, 'categories', tenant)
+          .where({ category_id: categoryId }).first();
+        const problem = await findCategoryParentBoardProblem(trx, tenant, category?.board_id as string | undefined, updateData.parent_category);
+        if (problem) return actionError(problem.message, problem.messageKey, problem.messageParams);
+      }
+
       // Check if new name conflicts with existing category in the same board
       if (updateData.category_name) {
         const categoryForBoard = await tenantScopedTable(trx, 'categories', tenant)
@@ -550,7 +565,15 @@ export const createCategory = withAuth(async (user, { tenant }, data: {
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      if (!await hasPermission(user, 'ticket_settings', 'update', trx)) {
+        throw new Error('Permission denied: Cannot update ticket settings');
+      }
       await assertBoardAcceptsNewCategory(trx, tenant, data.board_id);
+
+      if (data.parent_category) {
+        const problem = await findCategoryParentBoardProblem(trx, tenant, data.board_id, data.parent_category);
+        if (problem) return actionError(problem.message, problem.messageKey, problem.messageParams);
+      }
 
       // If no display_order provided, get the next available order
       let displayOrder = data.display_order;
@@ -654,6 +677,22 @@ export const updateCategory = withAuth(async (
       }
 
       if (Object.keys(updateData).length === 0) return currentCategory;
+
+      if (data.board_id !== undefined && data.board_id !== currentCategory.board_id) {
+        if (currentCategory.parent_category) {
+          const problem = await findCategoryParentBoardProblem(trx, tenant, data.board_id, currentCategory.parent_category);
+          if (problem) return actionError(problem.message, problem.messageKey, problem.messageParams);
+        } else {
+          // Do not move a foreign or locked child along with a legacy malformed hierarchy.
+          const children = await tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)
+            .where({ parent_category: categoryId }).select('*');
+          for (const child of children) {
+            await assertCategoryMutable(trx, tenant, child.category_id);
+            const problem = await findCategoryParentBoardProblem(trx, tenant, child.board_id, categoryId);
+            if (problem) return actionError(problem.message, problem.messageKey, problem.messageParams);
+          }
+        }
+      }
 
       // Update the category
       const [updatedCategory] = await tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)

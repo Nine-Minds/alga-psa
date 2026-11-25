@@ -146,7 +146,6 @@ import {
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractActiveWatcherContactIds } from '@alga-psa/authorization/portal/visibility';
 import { buildTicketCommunicationWorkflowEvents, publishTicketCommunicationWorkflowEvent } from '../lib/workflowTicketCommunicationEvents';
-import { buildTicketResolutionSlaStageCompletionEvent, publishWorkflowTicketSlaStageEvent } from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
 import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
   propagateBundleMasterStatus,
@@ -3454,22 +3453,6 @@ export async function updateTicketInTransaction(
         `TICKET_CLOSED ticket=${id}`
       );
 
-      const slaCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
-        tenantId: tenant,
-        ticketId: id,
-        // The ticket's own SLA decides whether resolution was met (F129).
-        slaPolicyId: updatedTicket.sla_policy_id ?? currentTicket.sla_policy_id ?? null,
-        slaStartedAt: updatedTicket.sla_started_at ?? currentTicket.sla_started_at ?? null,
-        slaResolutionDueAt: updatedTicket.sla_resolution_due_at ?? currentTicket.sla_resolution_due_at ?? null,
-        enteredAt: currentTicket.entered_at,
-        closedAt: occurredAt,
-      });
-      if (slaCompletionEvent) {
-        registerAfterCommit(trx, () =>
-          publishWorkflowTicketSlaStageEvent(slaCompletionEvent, workflowCtx),
-          `${slaCompletionEvent.eventType} ticket=${id}`
-        );
-      }
     } else if (updateData.assigned_to && updateData.assigned_to !== currentTicket.assigned_to) {
       // Ticket was assigned - userId should be the user being assigned, not the one making the update
       const newAssigneeId = updateData.assigned_to;

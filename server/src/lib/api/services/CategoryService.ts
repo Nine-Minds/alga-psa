@@ -5,6 +5,7 @@
  */
 
 import { Knex } from 'knex';
+import { findCategoryParentBoardProblem } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -387,6 +388,8 @@ export class CategoryService extends BaseService {
 
       // Validate parent category if provided
       if (data.parent_category) {
+        const problem = await findCategoryParentBoardProblem(trx, context.tenant, data.board_id, data.parent_category);
+        if (problem) throw new ValidationError(problem.message);
         const parent = await this.buildTenantScopedQuery(trx, context)
           .where('category_id', data.parent_category)
           .first();
@@ -472,6 +475,24 @@ export class CategoryService extends BaseService {
       await this.assertCategoryMutable(trx, context, id);
       if (data.board_id !== undefined) {
         await this.assertBoardAcceptsNewCategory(trx, context, data.board_id);
+      }
+
+      // Validate the effective hierarchy, including a board-only move with a retained parent.
+      if (data.parent_category !== undefined || data.board_id !== undefined) {
+        const current = await this.buildTenantScopedQuery(trx, context).where('category_id', id).first();
+        if (!current) throw new NotFoundError('Ticket category not found');
+        const boardId = data.board_id !== undefined ? data.board_id : current.board_id;
+        const parentId = data.parent_category !== undefined ? data.parent_category : current.parent_category;
+        if (parentId) {
+          const problem = await findCategoryParentBoardProblem(trx, context.tenant, boardId, parentId);
+          if (problem) throw new ValidationError(problem.message);
+        }
+        if (data.board_id !== undefined && data.board_id !== current.board_id) {
+          const children = await this.buildTenantScopedQuery(trx, context).where('parent_category', id).select('board_id');
+          if (children.some(child => child.board_id !== boardId)) {
+            throw new ValidationError('Cannot move a category away from its children');
+          }
+        }
       }
 
       // Validate parent category change if provided
@@ -647,6 +668,10 @@ export class CategoryService extends BaseService {
 
       // Validate new parent if provided
       if (newParentId) {
+        const category = await this.buildTenantScopedQuery(trx, context).where('category_id', categoryId).first();
+        if (!category) throw new NotFoundError('Ticket category not found');
+        const problem = await findCategoryParentBoardProblem(trx, context.tenant, category.board_id, newParentId);
+        if (problem) throw new ValidationError(problem.message);
         const parent = await this.buildTenantScopedQuery(trx, context)
           .where('category_id', newParentId)
           .first();
@@ -979,7 +1004,7 @@ export class CategoryService extends BaseService {
     tenant: string,
     trx: Knex.Transaction
   ): Promise<boolean> {
-    if (!categoryId || newParentId === categoryId) {
+    if (newParentId === categoryId) {
       return true;
     }
 

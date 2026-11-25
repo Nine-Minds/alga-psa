@@ -52,6 +52,7 @@ vi.mock('@alga-psa/sla', () => ({
   dispatchSlaBackendActions: (...args: unknown[]) => dispatchSlaBackendActionsMock(...args),
 }));
 
+import { buildTicketResolutionSlaStageCompletionEvent } from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
 import { __testHooks } from '../../../lib/eventBus/subscribers/slaSubscriber';
 
 function createClosedTicketTrx(closedAt = '2026-04-28T22:24:44Z') {
@@ -293,12 +294,56 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
 });
 
 describe('slaSubscriber TICKET_CLOSED handling', () => {
+  it('rejects a failed completion publication so redelivery can reuse the same idempotency key', async () => {
+    const stageCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
+      tenantId: TENANT_ID, ticketId: TICKET_ID, slaPolicyId: startAction.policyId,
+      slaStartedAt: '2026-04-28T20:00:00.000Z', slaResolutionDueAt: '2026-04-28T23:00:00.000Z',
+      closedAt: '2026-04-28T22:24:44.000Z',
+    });
+    recordResolutionMock.mockResolvedValue({ success: true, met: true, recorded_at: new Date('2026-04-28T22:24:44.000Z'), stageCompletionEvent });
+    withTenantTransactionRetryReadOnlyMock.mockImplementation(async (_tenantId, callback) => callback(createClosedTicketTrx()));
+    publishWorkflowEventMock.mockRejectedValueOnce(new Error('event delivery unavailable')).mockResolvedValueOnce(undefined);
+    const event = { ...createdEvent(), eventType: 'TICKET_CLOSED' };
+    await expect(__testHooks.handleTicketClosedEvent(event)).rejects.toThrow('event delivery unavailable');
+    expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+    await __testHooks.handleTicketClosedEvent(event);
+    expect(publishWorkflowEventMock.mock.calls.map(([published]) => published.idempotencyKey)).toEqual([stageCompletionEvent!.idempotencyKey, stageCompletionEvent!.idempotencyKey]);
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledOnce();
+  });
+
+  it.each(['TICKET_SLA_STAGE_MET', 'TICKET_SLA_STAGE_BREACHED'] as const)('publishes %s once after resolution commits, independent of the close producer', async eventType => {
+    publishWorkflowEventMock.mockReset();
+    dispatchSlaBackendActionsMock.mockReset();
+    const closedAt = '2026-04-28T22:24:44.000Z';
+    const stageCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
+      tenantId: TENANT_ID, ticketId: TICKET_ID, slaPolicyId: startAction.policyId,
+      slaStartedAt: '2026-04-28T20:00:00.000Z',
+      slaResolutionDueAt: eventType === 'TICKET_SLA_STAGE_MET' ? '2026-04-28T23:00:00.000Z' : '2026-04-28T21:00:00.000Z',
+      closedAt,
+    });
+    const order: string[] = [];
+    recordResolutionMock.mockResolvedValue({ success: true, met: eventType === 'TICKET_SLA_STAGE_MET', recorded_at: new Date(closedAt), stageCompletionEvent });
+    withTenantTransactionRetryReadOnlyMock.mockImplementation(async (_tenantId, callback) => {
+      const result = await callback(createClosedTicketTrx(closedAt));
+      expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+      order.push('commit');
+      return result;
+    });
+    publishWorkflowEventMock.mockImplementation(async () => { order.push('stage'); });
+    dispatchSlaBackendActionsMock.mockImplementation(async () => { order.push('timer'); });
+    await __testHooks.handleTicketClosedEvent({ ...createdEvent(), eventType: 'TICKET_CLOSED' });
+    expect(publishWorkflowEventMock).toHaveBeenCalledOnce();
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({ eventType, payload: stageCompletionEvent!.payload, idempotencyKey: stageCompletionEvent!.idempotencyKey }));
+    expect(order).toEqual(['commit', 'stage', 'timer']);
+  });
+
   beforeEach(() => {
     loggerMock.info.mockReset();
     loggerMock.error.mockReset();
     loggerMock.warn.mockReset();
     loggerMock.debug.mockReset();
     recordResolutionMock.mockReset();
+    publishWorkflowEventMock.mockReset();
     withTenantTransactionRetryReadOnlyMock.mockReset();
     dispatchSlaBackendActionsMock.mockReset();
   });
@@ -335,6 +380,7 @@ describe('slaSubscriber TICKET_CLOSED handling', () => {
     );
     // Nothing committed, so no backend action may be dispatched.
     expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 
   it('dispatches backend actions only after the transaction resolves', async () => {
@@ -374,5 +420,6 @@ describe('slaSubscriber TICKET_CLOSED handling', () => {
 
     expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith(backendActions);
     expect(callOrder).toEqual(['transaction-resolved', 'dispatch']);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 });

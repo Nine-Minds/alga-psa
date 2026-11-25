@@ -116,8 +116,6 @@ describe('ITIL Impact × Urgency wiring', () => {
       'packages/tickets/src/actions/optimizedTicketActions.ts',
     ]) {
       const text = source(file);
-      expect(text).toContain('buildTicketResolutionSlaStageCompletionEvent({');
-      expect(text).toContain('slaResolutionDueAt: updatedTicket.sla_resolution_due_at');
       expect(text).not.toContain('itilPriorityLevel:');
       expect(text).not.toContain('fullTicket.itil_priority_level');
       expect(text).not.toContain('currentTicket.itil_priority_level');

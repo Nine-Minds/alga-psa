@@ -66,7 +66,7 @@ Decided by Natallia (2026-11-22):
 
 **R1. Board kind.** `category_type` and `priority_type` must be equal on create, and on any change of either. An existing mixed board can still be edited in every other respect.
 
-**R2. Categories belong to a board.** A category is valid for a ticket when `category.board_id` equals the ticket's board; a subcategory must be a child of the ticket's category. This is the same rule for ITIL and non-ITIL boards.
+**R2. Categories belong to a board.** A category is valid for a ticket when `category.board_id` equals the ticket's board; a subcategory must belong to that same board and be a child of the ticket's category. This is the same rule for ITIL and non-ITIL boards.
 
 - Each ITIL board owns a copy of the standard set. Each standard row carries `standard_category_id`.
 - While its board is ITIL, a standard row cannot be renamed, re-parented, moved or deleted, and no other category can be added to that board (settings, REST, CSV import, copy between boards).
@@ -396,6 +396,25 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Category hierarchy ownership (F040/F048/F049, T274).** Web create/reparent and REST
+  create/update/move validate the effective parent's board through the shared rules. Board-only
+  moves cannot leave a child attached across boards. The web parent move retains its existing
+  same-board child cascade, but refuses malformed foreign children or locked standard children.
+  Ticket validation checks the child's board as well as its parent, including boardless children.
+  Unrelated edits to legacy invalid tickets remain valid (R5). Both web create actions check
+  `ticket_settings` before mutation. The REST cycle check no longer rejects every new child merely
+  because a new category has no id yet; same-board creation is covered alongside refusals.
+- **Activities option freshness (F098, T178/T275).** The picker reloads on each opening and board
+  change, and ignores superseded requests. It retains no module cache that could outlive a board
+  type switch. The component render suite replaces the former source-text cache-key assertion.
+- **Shared SLA completion (F129, T224/T276).** `recordResolution` builds the stage completion
+  from the ticket's locked SLA snapshot, alongside its recorded result and timer action. The
+  close subscriber publishes that completion after commit using its stable idempotency key;
+  delivery errors remain retryable. MSP and bundle writers publish the normal close event only.
+  Service and subscriber tests cover met/breached deadlines, no-policy/no-deadline results,
+  rollback/failure, publication order and retries. This fixes surface-dependent publication; it
+  does not establish the cause of the separate browser observation of unstarted SLA clocks.
+
 - **Portal and live category filters (F057/F058).** Portal inclusion and exclusion canonicalize
   both selections and ticket ids through the option aliases. Live category comparisons return
   unknown locally and trigger the existing counts-only list query, which resolves standard copies
@@ -508,6 +527,12 @@ Converted in this round, each driven with an ITIL board and with a custom board:
   board's copy shows the category's name, and without the alias map the same row reads "Unknown
   Category". Only the thread from the detail screen through the two providers stays as text.
 
+- **T178/T275, Activities** — `InlinePriorityPicker.test.tsx` renders the actual component
+  through board changes, reopen/remount after a type switch, and an out-of-order response.
+- **T224/T276, resolution completion** — `slaService.test.ts` executes resolution against the
+  stored deadline; `slaSubscriber.test.ts` drives post-commit delivery, failure and retry.
+  `optimizedTicketActions.liveUpdates.test.ts` asserts a close emits no duplicate stage event.
+
 Still pinned as text, with the reason:
 
 - **T136, T172** — their description is "the existing <name> tests pass". The named suites are the
@@ -515,8 +540,8 @@ Still pinned as text, with the reason:
 - **T133, T209** — "every new key exists in every locale and passes the glossary checks". The
   tests read the locale files, which is the data they are about, and `npm run test:i18n` is the
   gate.
-- **T174, T178, T180–T183** — what is left of them after the conversions above is structure: an
-  option payload that must carry the family, a lookup that must stay keyed by board, a cache key,
+- **T174, T180–T183** — what is left of them after the conversions above is structure: an
+  option payload that must carry the family, a lookup that must stay keyed by board,
   a build-graph edge that must not exist. The lists themselves are driven by
   `itilPriorityPickers.integration.test.ts` (server listers), the two render suites above and
   `boardDefaultPriority.test.ts` (the shared client helper).

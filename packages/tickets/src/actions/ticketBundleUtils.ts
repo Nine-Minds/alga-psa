@@ -45,7 +45,6 @@ import {
   publishTicketTransitionsAfterCommit,
 } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
-import { buildTicketResolutionSlaStageCompletionEvent } from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
 import {
   buildTicketClosedPayload,
   buildTicketMergedPayload,
@@ -574,32 +573,9 @@ export async function applyClosedMasterChoice(
         });
       }
 
-      // The canonical close path also records the resolution SLA stage
-      // outcome; child closes must do the same so the child's own SLA clock is
-      // resolved through the normal subscribers.
-      const slaCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
-        tenantId: tenant,
-        ticketId: childTicketId,
-        // The child's own SLA, as its snapshot carries it (F129): no policy or no due time, no event.
-        slaPolicyId: snapshot?.sla_policy_id ?? null,
-        slaStartedAt: snapshot?.sla_started_at ?? null,
-        slaResolutionDueAt: snapshot?.sla_resolution_due_at ?? null,
-        enteredAt: snapshot?.entered_at ?? null,
-        closedAt: occurredAt,
-      });
-      if (slaCompletionEvent?.eventType === 'TICKET_SLA_STAGE_MET') {
-        publications.push({
-          eventType: slaCompletionEvent.eventType,
-          payload: slaCompletionEvent.payload,
-          idempotencyKey: slaCompletionEvent.idempotencyKey,
-        });
-      } else if (slaCompletionEvent?.eventType === 'TICKET_SLA_STAGE_BREACHED') {
-        publications.push({
-          eventType: slaCompletionEvent.eventType,
-          payload: slaCompletionEvent.payload,
-          idempotencyKey: slaCompletionEvent.idempotencyKey,
-        });
-      }
+      // TICKET_CLOSED reaches the shared resolution subscriber, including the child's
+      // SLA stage completion. Do not emit a second completion from the bundle writer.
+
     }
     return publications;
   }

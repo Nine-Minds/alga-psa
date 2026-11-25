@@ -403,11 +403,31 @@ export async function findBoardFieldProblems(
           messageKey: 'features/tickets:errors.boardFields.subcategoryWrongParent',
           messageParams: { subcategory: sub.category_name },
         });
+      } else {
+        const boardProblem = describeCategoryBoardProblem(sub, board, boardId);
+        if (boardProblem) problems.push({ ...boardProblem, field: 'subcategory_id' });
       }
     }
   }
 
   return problems;
+}
+
+/** Category mutations must keep a parent and its children on the same board (R2). */
+export async function findCategoryParentBoardProblem(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  boardId: string | null | undefined,
+  parentId: string
+): Promise<Omit<BoardFieldProblem, 'field'> | null> {
+  const parent = await loadCategory(conn, tenant, parentId);
+  if (!parent || !boardId || parent.board_id !== boardId) {
+    return {
+      message: 'The selected board or parent category is no longer valid. Please refresh and try again.',
+      messageKey: 'features/tickets:errors.category.referenceInvalid',
+    };
+  }
+  return null;
 }
 
 /**

@@ -357,7 +357,7 @@
       "R2"
     ],
     "implemented": true,
-    "description": "findBoardFieldProblems checks that a category's board is the ticket's board and that a subcategory is a child of the category"
+    "description": "findBoardFieldProblems checks that a category and subcategory belong to the ticket's board and that the subcategory is a child of the category, including malformed legacy cross-board relationships"
   },
   {
     "id": "F041",
@@ -429,7 +429,7 @@
       "Problem 6"
     ],
     "implemented": true,
-    "description": "updateTicketCategory accepts only name, display order and parent; updateCategory accepts only name, display order and board. Neither public entry point accepts standard identity, flags or tenant fields."
+    "description": "updateTicketCategory accepts only name, display order and parent; updateCategory accepts only name, display order and board. Neither public entry point accepts standard identity, flags or tenant fields. Category create, reparent and board-move mutations preserve parent/child board ownership through the shared rules."
   },
   {
     "id": "F049",
@@ -438,7 +438,7 @@
       "Problem 6"
     ],
     "implemented": true,
-    "description": "deleteCategory, updateCategory, updateTicketCategory and deleteReferenceDataItem for categories require the ticket_settings permission"
+    "description": "createCategory, createTicketCategory, deleteCategory, updateCategory, updateTicketCategory and deleteReferenceDataItem for categories require the ticket_settings permission"
   },
   {
     "id": "F050",
@@ -879,7 +879,7 @@
       "UX / UI Notes"
     ],
     "implemented": true,
-    "description": "Activities inline priority picker lists priorities that fit the ticket's board"
+    "description": "Activities inline priority picker lists priorities that fit the ticket's board. Refresh options on every opening and board change, ignore obsolete requests, and retain no module cache across board type switches."
   },
   {
     "id": "F099",
@@ -1158,7 +1158,7 @@
       "Problem 5"
     ],
     "implemented": true,
-    "description": "TICKET_SLA_STAGE events are built from the ticket's SLA start and resolution due time; a ticket without an SLA emits none; shared/lib/itil/slaTargets.ts is deleted"
+    "description": "TICKET_SLA_STAGE events are built from the ticket's SLA start and resolution due time; a ticket without an SLA emits none; shared/lib/itil/slaTargets.ts is deleted. Resolution completion is built by the shared SLA resolution service and published after commit by its subscriber for every close surface; MSP and bundle writers do not duplicate it."
   },
   {
     "id": "F130",

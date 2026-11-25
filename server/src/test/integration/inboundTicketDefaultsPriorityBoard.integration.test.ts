@@ -292,7 +292,7 @@ describe('inbound ticket defaults priority vs board (integration)', () => {
     );
 
     expect(result.actionError).toContain('priority no longer exists');
-    expect(result.messageKey).toBe('msp/email-providers:errors.inboundDefaults.priorityNotValidForBoard');
+    expect(result.messageKey).toBe('features/tickets:errors.boardFields.priorityMissing');
     expect(await tt(fixture.tenantId, 'inbound_ticket_defaults').select('id')).toEqual([]);
   });
 
