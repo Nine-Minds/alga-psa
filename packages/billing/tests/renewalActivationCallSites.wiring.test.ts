@@ -38,9 +38,9 @@ describe('renewal activation completion call sites', () => {
   it('runs it inside the contract header update, with CONTRACT_UPDATED published after commit', () => {
     expect(contractUpdate).toContain('export async function applyContractHeaderUpdate(');
     expect(contractUpdate).toContain("if (currentContract.status === 'draft' && updated.status === 'active') {");
-    expect(contractUpdate).toContain('await completeRenewalActivation(knexOrTrx as Knex.Transaction, tenant, {');
-    expect(contractUpdate).toContain('const { contract, publishContractUpdated } = await withTransaction(knex, async (trx: Knex.Transaction) =>');
-    expect(contractUpdate).toContain('await publishContractUpdated();');
+    expect(contractUpdate).toContain('await completeRenewalActivation(knex as Knex.Transaction, tenant, {');
+    expect(contractUpdate).toContain('const applied = await withTransaction(knex, async (trx: Knex.Transaction) =>');
+    expect(contractUpdate).toContain('await publishContractHeaderUpdated(tenant, applied, actorUserId);');
   });
 
   it('runs it when the wizard finalizes a resumed draft', () => {

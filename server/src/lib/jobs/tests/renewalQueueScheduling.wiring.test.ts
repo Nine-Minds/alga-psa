@@ -55,7 +55,8 @@ describe('renewal queue scheduling wiring', () => {
     expect(renewalHandlerSource).toContain("updates.status = 'pending';");
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_key = nextCycleKey;');
     expect(renewalHandlerSource).toContain('updates.created_ticket_id = null;');
-    expect(renewalHandlerSource).toContain('updates.created_draft_contract_id = null;');
+    // Only explicit replacement may unlink a negotiated successor, even after a cycle roll.
+    expect(renewalHandlerSource).not.toContain('updates.created_draft_contract_id = null;');
     expect(renewalHandlerSource).toContain("await tenantScopedTable(knex, 'client_contracts', tenantId)");
     expect(renewalHandlerSource).toContain('.update({');
     expect(renewalHandlerSource).toContain('upsertedCount += 1;');
@@ -226,7 +227,8 @@ describe('renewal queue scheduling wiring', () => {
     expect(renewalHandlerSource).toContain('const previousCycleKey =');
     expect(renewalHandlerSource).toContain('const nextCycleKey =');
     expect(renewalHandlerSource).toContain('const cycleChanged =');
-    expect(renewalHandlerSource).toContain('const shouldNormalizeStatus = !isKnownRenewalStatus(currentStatus) || cycleChanged;');
+    expect(renewalHandlerSource).toContain("const protectedDecision = currentStatus === 'non_renewing' || Boolean((row as any).created_draft_contract_id);");
+    expect(renewalHandlerSource).toContain('const shouldNormalizeStatus = !isKnownRenewalStatus(currentStatus) || (cycleChanged && !protectedDecision);');
     expect(renewalHandlerSource).toContain("updates.status = 'pending';");
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_key = nextCycleKey;');
     expect(renewalHandlerSource).toContain('if (cycleChanged) {');

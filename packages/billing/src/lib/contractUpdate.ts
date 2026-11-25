@@ -4,6 +4,10 @@
  * handling, the draft-with-invoices guard, the update itself, the CONTRACT_UPDATED event and
  * the post-update reactivation of expired contracts.
  *
+ * `applyContractHeaderUpdate` (writes) and `publishContractHeaderUpdated` (announces) are
+ * separate so the quick-add save can write the header inside its own transaction and publish
+ * once that transaction has committed; `updateContractHeaderWithEvents` composes the two.
+ *
  * Authorization (billing `update`) is the caller's job.
  */
 
@@ -27,26 +31,32 @@ export class ContractUpdateError extends Error {
   }
 }
 
-export interface ContractHeaderUpdateResult {
-  contract: IContract;
-  /** CONTRACT_UPDATED, published by the caller once its transaction has committed. */
-  publishContractUpdated: () => Promise<void>;
-}
+/** A header update that has been written; the input to {@link publishContractHeaderUpdated}. */
+export type AppliedContractHeaderUpdate = {
+  /** The row the update returned. */
+  updated: IContract;
+  /** The row as it was before the update. */
+  before: IContract;
+  /** The patch actually written (system-managed and tenant columns stripped). */
+  patch: Record<string, unknown>;
+  occurredAt: string;
+};
 
 /**
- * The transactional half of a contract header update: the refusals, the update itself, the
- * renewal-activation completion when the update takes a renewal draft live, and the
- * expired-contract reactivation. Everything here runs on the caller's connection or
- * transaction; the CONTRACT_UPDATED event is handed back to publish AFTER commit.
+ * Apply the header rules and the update itself on a caller-owned connection or
+ * transaction: system-managed refusal, expired-status handling and the
+ * draft-with-invoices guard, renewal activation and expired-contract reactivation.
+ * Event publication is a separate step
+ * ({@link publishContractHeaderUpdated}) so a caller that writes more rows in
+ * the same transaction announces the change only once it has committed.
  */
 export async function applyContractHeaderUpdate(
-  knexOrTrx: Knex | Knex.Transaction,
+  knex: Knex | Knex.Transaction,
   tenant: string,
   currentContract: IContract,
   updateData: Partial<IContract>,
   actorUserId: string,
-): Promise<ContractHeaderUpdateResult> {
-  const knex = knexOrTrx as Knex;
+): Promise<AppliedContractHeaderUpdate> {
   const contractId = currentContract.contract_id;
   const data: Partial<IContract> = { ...updateData };
 
@@ -90,55 +100,55 @@ export async function applyContractHeaderUpdate(
     owner_client_id: _ignoredOwnerClientId,
     ...safeUpdateData
   } = data as any;
-  const updated = await Contract.update(knex, tenant, contractId, safeUpdateData);
-  const occurredAt = updated.updated_at ?? new Date().toISOString();
-  const publishContractUpdated = async (): Promise<void> => {
-    await publishWorkflowEvent({
-      eventType: 'CONTRACT_UPDATED',
-      payload: buildContractRecordUpdatedPayload({
-        contractId,
-        ownerClientId: updated.owner_client_id,
-        userId: actorUserId,
-        occurredAt: new Date(occurredAt).toISOString(),
-        status: updated.status,
-        patch: safeUpdateData,
-        before: currentContract as unknown as Record<string, unknown>,
-        after: updated as unknown as Record<string, unknown>,
-      }),
-      ctx: {
-        tenantId: tenant,
-        occurredAt,
-        actor: { actorType: 'USER' as const, actorUserId },
-      },
-      idempotencyKey: `contract_updated:${contractId}:${occurredAt}`,
-    });
-  };
-
-  // A header edit is one of the ways a renewal draft goes live: complete the renewal in
-  // the same transaction (blocks re-owned, expiring term truncated, work item closed).
+  let updated = await Contract.update(knex, tenant, contractId, safeUpdateData);
+  // A renewal header and its source handoff must commit or roll back together.
   if (currentContract.status === 'draft' && updated.status === 'active') {
-    await completeRenewalActivation(knexOrTrx as Knex.Transaction, tenant, {
+    await completeRenewalActivation(knex as Knex.Transaction, tenant, {
       activatedContractId: contractId,
       actorUserId,
     });
   }
 
-  // After updating, check if an expired contract should be reactivated based on end dates.
   if (currentContract.status === 'expired') {
     await Contract.checkAndReactivateExpiredContract(knex, tenant, contractId);
-    const reactivatedContract = await Contract.getById(knex, tenant, contractId);
-    return { contract: reactivatedContract!, publishContractUpdated };
+    updated = (await Contract.getById(knex, tenant, contractId))!;
   }
+  const occurredAt = updated.updated_at ?? new Date().toISOString();
 
-  return { contract: updated, publishContractUpdated };
+  return { updated, before: currentContract, patch: safeUpdateData, occurredAt };
+}
+
+/** Announce an applied header update. Call it after the writing transaction has committed. */
+export async function publishContractHeaderUpdated(
+  tenant: string,
+  applied: AppliedContractHeaderUpdate,
+  actorUserId: string,
+): Promise<void> {
+  const { updated, before, patch, occurredAt } = applied;
+  await publishWorkflowEvent({
+    eventType: 'CONTRACT_UPDATED',
+    payload: buildContractRecordUpdatedPayload({
+      contractId: updated.contract_id,
+      ownerClientId: updated.owner_client_id,
+      userId: actorUserId,
+      occurredAt: new Date(occurredAt).toISOString(),
+      status: updated.status,
+      patch,
+      before: before as unknown as Record<string, unknown>,
+      after: updated as unknown as Record<string, unknown>,
+    }),
+    ctx: {
+      tenantId: tenant,
+      occurredAt,
+      actor: { actorType: 'USER' as const, actorUserId },
+    },
+    idempotencyKey: `contract_updated:${updated.contract_id}:${occurredAt}`,
+  });
 }
 
 /**
  * Update a non-template contract header. `currentContract` must already be loaded by the
  * caller (the UI needs it first to decide between the contract and template branches).
- *
- * Owns the transaction frame: the update and any renewal-activation completion commit
- * together, and CONTRACT_UPDATED is published only once they have.
  */
 export async function updateContractHeaderWithEvents(
   knex: Knex,
@@ -147,9 +157,9 @@ export async function updateContractHeaderWithEvents(
   updateData: Partial<IContract>,
   actorUserId: string,
 ): Promise<IContract> {
-  const { contract, publishContractUpdated } = await withTransaction(knex, async (trx: Knex.Transaction) =>
+  const applied = await withTransaction(knex, async (trx: Knex.Transaction) =>
     applyContractHeaderUpdate(trx, tenant, currentContract, updateData, actorUserId),
   );
-  await publishContractUpdated();
-  return contract;
+  await publishContractHeaderUpdated(tenant, applied, actorUserId);
+  return applied.updated;
 }

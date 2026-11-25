@@ -186,6 +186,13 @@ contract back to active and so can never take a draft live.
 
 Additional assignment-writer inventory:
 
+- Quick-add's atomic edit (`saveQuickAddContract`, PR #4520) uses
+  `applyContractHeaderUpdate(trx, tenant, current, patch, actorUserId)` and publishes the
+  returned `AppliedContractHeaderUpdate` through `publishContractHeaderUpdated` only after
+  its header, preset copies and assignment commit. Renewal completion runs on that same
+  transaction. The shared assignment creator still refuses a new active assignment for a
+  renewal header; quick-add returns the translated instruction to use the existing
+  assignment's Set to Active action, rolling back the entire save.
 - `updateClientContractForBilling(..., { is_active: true })` now routes through the shared
   activation helper and completion, in one transaction with the client-scope check.
 - `ClientContract.updateClientContract` in the clients package reaches the generic shared
@@ -333,3 +340,18 @@ requires a non-null mode. Seventy focused queue, activation-wiring, job and work
 tests passed; billing and jobs package TypeScript checks and `git diff --check` passed.
 The disposable database and container were removed. No browser walkthrough, live workflow
 delivery, Citus execution, production build, deployment or operator data action was performed.
+
+## PR #4520 integration verification
+
+The merged quick-add API and renewal header API now share one applied-update result and
+an explicit actor argument. Header activation and renewal completion stay in the writing
+transaction; quick-add and ordinary header edits publish only after commit. Focused tests
+exercise rollback on completion refusal, the localized assignment-handoff refusal on
+quick-add, ordinary quick-add success, and expired-header reactivation.
+
+After reconciling the integration, 136 focused tests across 19 files passed, along with
+the billing package's source and tooling-test TypeScript checks and whitespace checks.
+The wizard fixture now identifies its MSP principal, and scheduling assertions preserve
+linked drafts and non-renewal decisions as the approved behavior requires. Existing
+PostgreSQL and browser evidence was reused; no database suite, browser walkthrough,
+deployment, data revival or backfill was performed in this integration round.
