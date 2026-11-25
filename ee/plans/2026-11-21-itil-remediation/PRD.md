@@ -435,7 +435,14 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   after its transaction resolves, as completion already does. It cannot use the best-effort
   after-commit hook queue for this effect: that queue swallows failures. Publication rejection now
   reaches event-bus retry or the inbound-outbox failure ledger, and retry keeps the builder's
-  idempotency key. This repairs the reviewed delivery gap without attributing the separate,
+  idempotency key. When creation starts a backend timer, pause synchronization also reconstructs
+  an already-committed pause action. A publication failure before dispatch therefore cannot lose
+  the pause on redelivery. This opt-in replay keeps the pause timestamp and audit history intact;
+  other synchronization callers retain their no-op behavior for an already-paused ticket. Failed
+  pause synchronization rejects the creation transaction rather than starting an active timer.
+  The regression runs the real start/pause services, dispatcher and Temporal adapter with
+  connectionless SQL and a mocked Temporal network client for all three pause reasons.
+  This repairs the reviewed delivery gap without attributing the separate,
   unisolated missing-clock observation to it.
 - **Board type help (F121/T279).** The editor's help button carries
   `id="board-type-help-button"`; its render test opens the existing ITIL explanation through it.

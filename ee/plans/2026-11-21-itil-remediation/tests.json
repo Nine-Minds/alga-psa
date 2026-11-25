@@ -2513,7 +2513,7 @@
       "F129"
     ],
     "implemented": true,
-    "description": "The ticket-created subscriber propagates a failed stage-entered publication after commit and retries with the same payload and idempotency key; the real after-commit hook queue cannot swallow the failure. Failed commits publish neither the stage event nor backend actions."
+    "description": "The ticket-created subscriber propagates a failed stage-entered publication after commit and retries with the same payload and idempotency key; the real after-commit hook queue cannot swallow the failure. Failed commits publish neither the stage event nor backend actions. Exercise real start/pause services and backend dispatch across publication failure and redelivery for status, awaiting-client and contributed pauses: the Temporal adapter starts then signals pause, preserving the committed pause timestamp and a single pause audit entry. Ordinary pause synchronization remains a no-op and active tickets gain no pause action; failed creation pause synchronization rolls back without publication or dispatch."
   },
   {
     "id": "T279",

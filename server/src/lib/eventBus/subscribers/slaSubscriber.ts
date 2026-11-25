@@ -219,7 +219,12 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
               // status never burns SLA time. Tickets created closed already have
               // their SLA closed out, so there is nothing to pause.
               if (!startResult.created_in_closed_status) {
-                const pauseResult = await syncPauseState(trx, tenantId, ticketId, userId);
+                const pauseResult = await syncPauseState(trx, tenantId, ticketId, userId, {
+                  replayPausedState: collected.some(action => action.kind === 'start'),
+                });
+                if (!pauseResult.success) {
+                  throw new Error(pauseResult.error || 'syncPauseState failed');
+                }
                 collected.push(...(pauseResult.backendActions ?? []));
 
                 if (pauseResult.is_now_paused) {

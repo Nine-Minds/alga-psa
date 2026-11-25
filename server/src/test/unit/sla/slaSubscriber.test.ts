@@ -153,7 +153,9 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
 
     await __testHooks.handleTicketCreatedEvent(createdEvent());
 
-    expect(syncPauseStateMock).toHaveBeenCalledWith('trx', TENANT_ID, TICKET_ID, USER_ID);
+    expect(syncPauseStateMock).toHaveBeenCalledWith('trx', TENANT_ID, TICKET_ID, USER_ID, {
+      replayPausedState: true,
+    });
     expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith([startAction, pauseAction]);
   });
 
@@ -188,6 +190,30 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
       expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
     }
   );
+
+  it.each(['pause lookup failed', undefined])('rolls back a failed creation pause (%s)', async error => {
+    startSlaForTicketMock.mockResolvedValue({
+      success: true,
+      sla_policy_id: startAction.policyId,
+      backendActions: [startAction],
+    });
+    syncPauseStateMock.mockResolvedValue({ success: false, error });
+    const rolledBack = vi.fn();
+    withTransactionMock.mockImplementation(async (_knex, callback) => {
+      try {
+        return await callback('trx');
+      } catch (failure) {
+        rolledBack();
+        throw failure;
+      }
+    });
+
+    await expect(__testHooks.handleTicketCreatedEvent(createdEvent()))
+      .rejects.toThrow(error || 'syncPauseState failed');
+    expect(rolledBack).toHaveBeenCalledOnce();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+  });
 
   it('treats a successful lookup with no policy as untracked, not a retryable failure', async () => {
     startSlaForTicketMock.mockResolvedValue({

@@ -48,7 +48,30 @@ policy to an existing board.
 
 ## Testing
 
-Latest scoped repair on mc15 (retained category filters, last-ITIL-board deletion and localization):
+Latest scoped repair on mc15 (committed SLA pause recovery):
+
+- **71 focused tests passed across 5 files**: subscriber (16), publication/redelivery with real
+  services and the Temporal adapter (3), pause service (36), backend signals (12), and pause
+  reevaluation (4). The board-field guard and `git diff --check` also pass.
+- A failed stage publication commits the ticket's pause but dispatches no timer. Redelivery now
+  reconstructs that pause alongside the start action, for status, awaiting-client and contributed
+  co-managed pauses. The regression executes real start/pause services, the dispatcher and Temporal
+  adapter, asserting start then pause on its mocked network client, unchanged ticket timestamps,
+  one pause audit entry and the same published event. Disabling replay fails all three cases.
+- Ordinary pause synchronization remains a no-op when already paused. A failed creation pause
+  rejects the transaction and publishes/dispatches nothing. The existing active, closed and
+  no-policy subscriber cases also pass.
+- This is connectionless SQL coverage, not PostgreSQL locking or a running Temporal worker.
+  Code review traced the pause signal into the workflow's existing pause handler. No UI changed;
+  no browser or broad suite was repeated, and the earlier missing-clock observation remains
+  unisolated. Prior production/browser evidence is historical.
+- Main integration remains blocked: remote/local `origin/main` is `2472a1b74b`, with 49 commits
+  absent from HEAD. The prior `ORIG_HEAD.lock: Operation not permitted` is host-owned; no Git
+  metadata write or permission change was retried. Mission Control must commit this repair and
+  merge main, then perform dependent artifact regeneration and slot synchronization/verification.
+  The card is **not passed** until that gate is complete.
+
+Earlier scoped repair (retained category filters, last-ITIL-board deletion and localization):
 
 - **92 focused tests passed across 12 files**: migration/category compatibility (6), REST board
   deletion (8), board editor rendering (7), project selectors (14), portal filtering and structural

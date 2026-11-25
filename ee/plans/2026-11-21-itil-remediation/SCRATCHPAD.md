@@ -2542,3 +2542,85 @@ localize deletion summaries. Add focused behavioral regressions.
 
 The Cheshire Cat keeps old category paths visible. 🐈 🗂️
 ```
+
+## Scoped review repair: committed SLA pause recovery (mc15)
+
+Started clean at `fe1cc44adb`. Read the four plan files and confirmed the review's subscriber,
+pause/start service, backend dispatcher and Temporal workflow references. All sixteen groups and
+the accepted review repairs remain in place; this round changes only the outstanding F129/T278
+recovery behavior and its evidence. The missing-clock observation remains unisolated.
+
+The review is correct: stage publication could fail after the creation pause committed, before
+backend dispatch. Redelivery gets a new start action but ordinary `syncPauseState` returns no
+action for an already-paused row. The Temporal workflow starts active and only reconciles lost
+resumes, so the original pause would never reach it.
+
+- `slaPauseService.syncPauseState` accepts opt-in `replayPausedState`. When the current pause
+  condition still holds and the row is already paused, it returns the pause action with the
+  current reason without writing the ticket or its audit log. Default behavior stays unchanged.
+- The creation subscriber requests replay only when it has a backend start action. Publication
+  still happens after commit and still rejects for delivery recovery. On a successful retry,
+  dispatch receives start then pause. A failed pause synchronization now rejects the transaction
+  rather than committing an active backend start without a known pause state.
+- `slaSubscriber.pauseRecovery.test.ts` executes the real start/pause services, real dispatcher
+  and real Temporal adapter. The existing SQLite fixture executes service DML and transactions;
+  the advisory lock and network client are substituted. It proves the first failure leaves a
+  committed pause with no timer dispatched; redelivery starts the same workflow and signals its
+  pause for status, awaiting-client and contributed co-managed reasons. It also asserts unchanged
+  ticket fields, one pause audit entry, and identical published payload/idempotency key.
+- The pause-service tests retain ordinary no-op behavior, exercise opt-in replay without writes,
+  and cover active tickets. Subscriber tests retain no-policy, created-closed, commit failure and
+  publication failure coverage and add failed-pause rollback cases with explicit/fallback errors.
+- F129 and T278 descriptions, PRD and PR_BODY Testing describe this behavior. All 146 features
+  and 285 test entries retain their commitGroup and implemented=true. Those flags do not satisfy
+  the outstanding main/runtime acceptance gate.
+
+Verification:
+
+```sh
+cd server
+../node_modules/.bin/vitest run \
+  src/test/unit/sla/slaSubscriber.test.ts \
+  src/test/unit/sla/slaSubscriber.pauseRecovery.test.ts \
+  ../packages/sla/src/services/__tests__/slaPauseService.test.ts \
+  ../packages/sla/src/services/__tests__/slaBackendSignals.test.ts \
+  ../packages/sla/src/services/__tests__/slaPauseReevaluation.test.ts \
+  --maxWorkers=1 --coverage.enabled=false
+```
+
+Final result: **5 files, 71 tests passed** (16 + 3 + 36 + 12 + 4). The initial new-file run had
+an incorrect relative import depth; it was corrected before running its behavior. As a negative
+control, temporarily disabling replay in the subscriber made all three recovery cases fail at
+the missing Temporal pause; the implementation was restored and the final run above passed.
+`node scripts/guard-ticket-board-field-rules.mjs` and `git diff --check` pass.
+
+Code review checked the optional argument's unchanged default for other callers, current pause
+reason selection, no timestamp/audit mutation on replay, rollback on sync failure, post-commit
+publication ordering, and sequential start/pause dispatch into Temporal's idempotent pause
+handler. It does not claim to repair network failures swallowed by the existing best-effort
+backend dispatcher or to prove the missing-clock observation's cause. No UI, locale, shared
+module, API schema or migration changed, so unrelated builds, artifact generation, i18n and
+browser checks were not repeated. No live PostgreSQL/Citus or Temporal service was used.
+
+Main/commit handoff remains blocked as previously recorded at the scoped REST/SLA repair:
+read-only `git ls-remote origin refs/heads/main` and `git rev-parse origin/main` both name
+`2472a1b74b`; `git rev-list --count HEAD..origin/main` is 49. The prior merge failed on
+`ORIG_HEAD.lock: Operation not permitted` in the parent checkout's worktree metadata. Per the
+operator, no Git metadata writes or permission changes were retried. Mission Control must
+commit these changes and merge main from the host, preserving existing work, then regenerate
+artifacts and install/rebuild/migrate/restart/verify the slot. This card is **not passed** while
+that integration gate is outstanding; no clean committed tree or current merged runtime is
+claimed. No external resources, agents, scheduled work, stash, external PR change or push were
+created. The in-memory SQL fixtures were closed by their test cleanup.
+
+Suggested host commit:
+
+```
+Fix SLA pause replay after publication failure
+
+Reconstruct committed pause actions when creation delivery restarts an
+SLA backend. Preserve pause timestamps and audit history, reject failed
+pause synchronization, and cover redelivery through the Temporal adapter.
+
+The White Rabbit remembers which SLA clock was paused. 🐇 ⏸️
+```
