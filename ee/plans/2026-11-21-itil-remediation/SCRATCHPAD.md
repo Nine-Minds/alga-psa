@@ -2350,3 +2350,97 @@ identify the board type help button. Cover each repair with regressions.
 
 The White Rabbit rings the SLA bell only after COMMIT. 🐇 🔔
 ```
+
+
+## Scoped review repair: transport, mobile and CSV (2026-11-25)
+
+Read the four plan files and confirmed the latest review references before changing code. All
+16 groups were already implemented; this round repairs F129, F102 and F071 rather than repeating
+accepted work. Prior REST standard-category filtering and the board-type help id are unchanged.
+
+- `shared/services/tickets/ticketSlaStageEvents.ts`: entered/met/breached now pass `strict: true`
+  to `publishWorkflowEvent`. The existing publisher forwards this to `EventBus.publish`, whose
+  catch now rethrows actual Redis failures to the awaiting subscriber. Its recovery boundary
+  therefore sees the failure after commit. The transport regression exercises that complete
+  helper → publisher → EventBus → XADD path with mocked Redis, then a successful retry with the
+  same payload idempotency key. No real Redis service or new recovery system was created.
+- `ee/mobile/src/features/ticketDetail/hooks/useTicketPriority.ts`: loaded options carry their
+  tenant/board key; a changed key clears the picker and invalidates outstanding requests. The
+  returned list cannot expose another board's loaded options. Stale success, failure and thrown
+  requests cannot replace the current list/error/loading state or populate its cache. The hook
+  tests also cover returning to the original board through its own cache. Existing assertions
+  that predated board-keyed requests were updated to expect the board parameter/key.
+- `packages/tickets/src/actions/ticketImportActions.ts`: localize each shared problem with its
+  messageKey/messageParams, then localize the row wrapper before returning a string. The missing
+  fitting priority has its own row key. No result schema or UI rendering changes are necessary.
+  All locale packs have both keys and pseudo-locales are regenerated. The new action test uses
+  the real localizeActionError boundary and i18next with the locale packs; field preparation is
+  isolated, with mismatch metadata produced by the real shared mismatch formatter.
+- `server/src/test/unit/sla/slaSubscriber.test.ts`: publication assertions also require strict
+  mode. Three assertions initially failed because the publisher gained its second argument;
+  after correcting both assertion sites, all 14 subscriber tests pass.
+
+Plan accounting: F071/F102/F129 descriptions now include these guarantees; T280–T282 record their
+behavioral regressions with their original commit groups. All 146 features and 282 tests retain
+commitGroup and implemented=true. This does not waive the outstanding main integration gate.
+PRD and the local PR_BODY Testing section describe the same scope and limitations.
+
+Focused commands and final results (no full suite):
+
+- From `packages/event-bus`: `npx vitest run src/ticketSlaStageEvents.transport.test.ts` — 3 passed.
+- From `ee/mobile`: `npx vitest run src/features/ticketDetail/hooks/useTicketPriority.test.ts
+  src/features/ticketDetail/hooks/useTicketPriority.family.test.ts` — 17 passed.
+- From `packages/tickets`: `npx vitest run src/actions/ticketImport.boardFields.test.ts
+  src/actions/ticketImport.permissions.test.ts src/components/TicketImportDialog.priorities.test.tsx`
+  — 25 passed.
+- From `server`: `../node_modules/.bin/vitest run src/test/unit/sla/slaSubscriber.test.ts
+  ../shared/services/tickets/__tests__/ticketSlaStageEvents.test.ts
+  ../packages/event-bus/src/index.pending.test.ts ../packages/event-bus/src/index.poison.test.ts
+  src/test/unit/itilSlaContract.test.ts --maxWorkers=1 --coverage.enabled=false` — final results
+  across these files: 31 passed. The subscriber was rerun separately after the assertion fixes:
+  14 passed. The other four files passed on their first run.
+- From `server`: the same Vitest command for `src/test/unit/itilPriorityPickersContract.test.ts`
+  — 8 passed, including the previously repaired T180; the shared family helper is preserved.
+- Total unique focused coverage: **12 files, 84 tests passed**.
+- `node scripts/generate-pseudo-locales.cjs`, `node scripts/validate-translations.cjs`,
+  `node tools/i18n/audit-all.cjs` — passed, no missing/untranslated/forbidden keys or placeholder
+  mismatches. `node --test tools/i18n/tests/glossary.test.mjs
+  tools/i18n/tests/template-parity.test.mjs` — 38 passed.
+- `node scripts/guard-ticket-board-field-rules.mjs` and `git diff --check` — passed.
+- `NX_DAEMON=false npm run build:shared` failed before building: Nx attempted a workspace-data
+  lock under the parent checkout and received `Operation not permitted (os error 1)`.
+  No permissions changed. Running the target's build command directly, `cd shared &&
+  ../node_modules/.bin/tsup --silent`, succeeded (exit 0). No production build is claimed.
+
+Review and remaining host gate:
+
+Code review followed strict publication into the actual catch/rethrow and the subscriber's
+post-commit await/retry boundary; checked board-keyed rendering, effect cleanup and stale request
+writes; and followed nested message translation into the unchanged dialog string rendering.
+There is no schema/migration change in this round. Existing migration/artifact evidence is reused;
+merged-main regeneration and runtime verification cannot be claimed before the host merge.
+
+`git status --short` was clean at the start. `git rev-list --left-right --count origin/main...HEAD`
+reports 49 main-only / 70 branch-only commits. Read-only `git ls-remote origin refs/heads/main`
+confirms the remote still names `2472a1b74bbda2e512b9b98f0f3a93fedb9c4c0e`. The previous round's
+`ORIG_HEAD.lock: Operation not permitted` is the outstanding host-owned merge blocker. Per the
+operator, no Git metadata writes, merge/commit retries or permission changes were attempted.
+Mission Control must commit this repair and complete the merge, preserving existing work, then
+regenerate artifacts and synchronize/verify the slot. This card is **not passed** until that gate
+is satisfied. A commit permission limitation alone is not a defect in these completed repairs.
+
+No agents, scheduled work, external resources, live infrastructure, browser session, stash,
+external PR mutation or push were used. The unisolated missing-clock observation is not assigned
+a cause and has no new product fix. Prior production/theme/switch evidence is not claimed fresh.
+
+Suggested host commit:
+
+```
+Fix SLA delivery and board priority freshness
+
+Propagate Redis failures from SLA stage publication, discard mobile
+priority options after board moves, and localize CSV board-field errors.
+Cover transport retries, stale responses and translated row failures.
+
+The White Rabbit delivers the SLA bell to the right board. 🐇 🔔
+```

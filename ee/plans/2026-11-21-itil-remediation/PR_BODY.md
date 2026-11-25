@@ -48,39 +48,40 @@ policy to an existing board.
 
 ## Testing
 
-Latest scoped repair on mc15 (REST category filters, SLA entry delivery and the help-button id):
+Latest scoped repair on mc15 (strict SLA transport, mobile option freshness and CSV localization):
 
-- **48 tests passed across 8 files** in one final focused run:
-  `ticketService.standardCategories` (11), `ticketListTenantScopedAuth.contract` (1),
-  `slaSubscriber` (14), `ticketSlaStageEvents` (5), event-bus `index.pending` (1) and
-  `index.poison` (2), `BoardsSettings.boardTypeSwitch` (5), and `itilSlaContract` (9).
-- The REST tests call `TicketService.list`, executing both result and count SQL with two boards,
-  standard parents/children, retained migration identities, custom and foreign-tenant selections,
-  board constraints, field-read authorization and pagination. They use in-memory SQL fixtures;
-  no live API/database check is claimed.
-- The SLA subscriber tests use the real after-commit hook queue when checking publication
-  rejection, so a mock cannot hide its swallow-on-error behavior. They verify publication after
-  commit, propagated failure, retry with the same payload/key, and no publication on commit
-  failure. The existing event-bus cases verify failed delivery recovery.
-- The board editor render test checks `board-type-help-button` and opens its ITIL explanation.
-  Existing confirmation, legacy-board, refusal and form-rebaseline cases still pass.
-- `npm run guard:ticket-board-field-rules` and `npm run lint:migrations` pass (zero violations,
-  22 annotations honored, none stale). `git diff --check` passes. No schema, shared-module or
-  locale changes require artifact regeneration, a shared build or repeated i18n checks here.
+- **84 focused tests passed across 12 files** (final results per file): Redis transport regression
+  (3); mobile priority hook and family suites (17); CSV row localization, import permissions and
+  dialog priorities (25); SLA subscriber (14), stage builders (5), event-bus pending/poison
+  recovery (3), SLA contract (9), and priority-picker contract including T180 (8).
+- The new transport regression uses the real stage helper, publisher and EventBus, mocking only
+  Redis and infrastructure configuration/logging. A failed XADD rejects for entered, met and
+  breached events; retry retains the payload idempotency key. Subscriber assertions now require
+  the strict option as well as post-commit ordering. Initial assertion failures caused by the
+  added argument were corrected; the final subscriber run passed all 14 tests.
+- Mobile hook renders cover moving from custom to ITIL, returning through the board cache and
+  stale success/failure/throw responses while the new request remains pending.
+- CSV action tests use the real error-localization boundary and locale resources. Spanish nested
+  priority/category errors retain names; every locale translates the no-fitting-priority row.
+- Translation validation and the full locale audit pass with no errors or warnings; glossary and
+  template-parity checks pass **38 tests**. Pseudo-locales were regenerated.
+- The board-field guard and `git diff --check` pass. `npm run build:shared` could not acquire an
+  Nx lock in the parent checkout; `cd shared && ../node_modules/.bin/tsup --silent` built the
+  shared package successfully. This is not a production-server build.
 
-**Not passed: main integration remains blocked.** Fetch succeeded and the final read-only remote
-check still reports `2472a1b74b`, with 49 commits absent from HEAD. `git merge --no-commit
-origin/main` failed before changing files: `ORIG_HEAD.lock: Operation not permitted` in the parent
-checkout's worktree metadata. Per operator instruction, no Git-write retry or permission change
-was attempted. Mission Control must merge main and create the repair commit from the host.
-The three card migrations still follow fetched main's last migration; that is not verification
-of a merged branch. Dependent install/build/migrate/restart and affected post-merge checks remain
-outstanding.
+**Not passed: main integration remains blocked.** Read-only checks show remote main unchanged at
+`2472a1b74b`, with 49 main-only commits and 70 branch-only commits. The recorded merge failure was
+`ORIG_HEAD.lock: Operation not permitted` in the parent checkout's worktree metadata. In this
+round no Git metadata write or permission change was retried, as instructed. Mission Control
+must commit these changes and merge current main while preserving both sides' work. Post-merge
+artifact regeneration, install/build/migrate/restart and affected verification remain outstanding.
 
-Code review preceded the acceptance decision. No browser was driven against the unmerged slot;
-no full suite, production build, shared-infrastructure operation or external PR edit was performed.
-The missing-SLA-clock observation remains unisolated and is not claimed fixed. Earlier build,
-database and browser evidence below is historical and reused only for unchanged behavior.
+Code review covered transport rejection through the subscriber's recovery boundary, board-keyed
+state and request invalidation, and both levels of CSV error translation before handoff. No
+browser, live database/Redis, full suite, production build, external PR edit or push was performed.
+The prior REST filter and help-button repairs are preserved. The missing-SLA-clock observation
+remains unisolated and is not claimed fixed. Earlier build, database and browser evidence below
+is historical, not a new verification of this checkout.
 
 Suites run in earlier accepted rounds (before this round’s newest main check):
 

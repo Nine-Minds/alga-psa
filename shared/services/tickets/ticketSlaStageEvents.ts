@@ -138,6 +138,7 @@ export function buildTicketResolutionSlaStageCompletionEvent(args: TicketSlaFiel
 
 /**
  * Publish an SLA stage event (entered / met / breached). Uses the event's own idempotency key.
+ * Transport failures must reach the subscriber's retry/acknowledgement boundary.
  * A switch because a union of branded events cannot go through one generic call.
  */
 export function publishWorkflowTicketSlaStageEvent(
@@ -147,10 +148,10 @@ export function publishWorkflowTicketSlaStageEvent(
   const idempotencyKey = event.idempotencyKey;
   switch (event.eventType) {
     case 'TICKET_SLA_STAGE_ENTERED':
-      return publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx, idempotencyKey });
+      return publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx, idempotencyKey }, { strict: true });
     case 'TICKET_SLA_STAGE_MET':
-      return publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx, idempotencyKey });
+      return publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx, idempotencyKey }, { strict: true });
     case 'TICKET_SLA_STAGE_BREACHED':
-      return publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx, idempotencyKey });
+      return publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx, idempotencyKey }, { strict: true });
   }
 }

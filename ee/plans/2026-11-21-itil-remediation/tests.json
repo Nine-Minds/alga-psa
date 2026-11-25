@@ -2523,5 +2523,32 @@
     ],
     "implemented": true,
     "description": "Render the board editor: the board-type help button has the kebab-case id board-type-help-button and opens the ITIL explanation."
+  },
+  {
+    "id": "T280",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F129"
+    ],
+    "implemented": true,
+    "description": "Publish entered, met and breached SLA stage events through the real helper, publisher and EventBus with a mocked Redis XADD failure: rejection propagates, and a successful retry retains the same payload idempotency key."
+  },
+  {
+    "id": "T281",
+    "commitGroup": "priority-pickers",
+    "featureIds": [
+      "F102"
+    ],
+    "implemented": true,
+    "description": "Render the mobile priority hook across a custom-to-ITIL board move and return: loaded options are cleared, the correct board cache is consulted, and stale successful, failed or thrown requests cannot replace options, errors, loading state or cache for the new board."
+  },
+  {
+    "id": "T282",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F071"
+    ],
+    "implemented": true,
+    "description": "Call CSV import with board-field validation refusals through the real action-error translator: Spanish row and nested priority/category messages preserve parameters, no invalid ticket is written, and every locale translates the no-fitting-priority row without unresolved placeholders."
   }
 ]

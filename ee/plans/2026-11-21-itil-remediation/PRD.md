@@ -396,6 +396,17 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **SLA transport failures (F129/T280).** Stage entry and completion request strict publication
+  through the real publisher. Redis stream-write failures must reject at the subscriber boundary;
+  awaiting a best-effort publish is insufficient. The transport regression mocks Redis only,
+  exercising the real helper, publisher and EventBus for entered, met and breached events.
+- **Mobile option freshness (F102/T281).** Local priority options belong to the tenant/board cache
+  key. A refreshed board change clears them and invalidates pending requests. An old response
+  cannot replace the current options, error, loading state or cache.
+- **CSV localization (F071/T282).** Board-field row refusals translate each shared rule's message
+  key and parameters before composing the translated row message. The no-fitting-priority row
+  has its own locale key. The existing string-array result contract and dialog rendering remain.
+
 - **REST category filters (F058/T277).** `TicketService.list` uses the shared tenant-scoped
   standard-category predicate for both `category_id` and `subcategory_id`, in both its results
   and count queries. Selections from either board or a retained migration identity match every

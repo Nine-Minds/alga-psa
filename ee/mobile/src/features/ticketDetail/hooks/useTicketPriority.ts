@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getTicketPriorities, updateTicketPriority, type TicketNotificationSuppressionOptions, type TicketPriority } from "../../../api/tickets";
 import { getClientMetadataHeaders } from "../../../device/clientMetadata";
 import { invalidateTicketsListCache } from "../../../cache/ticketsCache";
@@ -32,35 +32,52 @@ export function useTicketPriority(
   const { client, session, ticketId, t, showToast, fetchTicket } = deps;
 
   const [priorityPickerOpen, setPriorityPickerOpen] = useState(false);
-  const [priorityOptions, setPriorityOptions] = useState<TicketPriority[]>([]);
+  const tenantKey = `${session?.tenantId ?? "unknownTenant"}:${deps.boardId ?? ""}`;
+  const [loadedOptions, setLoadedOptions] = useState<{ key: string; options: TicketPriority[] } | null>(null);
+  const priorityOptions = loadedOptions?.key === tenantKey ? loadedOptions.options : [];
+  const requestVersion = useRef(0);
   const [priorityOptionsLoading, setPriorityOptionsLoading] = useState(false);
   const [priorityOptionsError, setPriorityOptionsError] = useState<string | null>(null);
   const [priorityUpdating, setPriorityUpdating] = useState(false);
   const [priorityUpdateError, setPriorityUpdateError] = useState<string | null>(null);
 
+  useEffect(() => {
+    // A refreshed ticket may have moved boards while this hook stayed mounted.
+    setLoadedOptions(null);
+    setPriorityPickerOpen(false);
+    setPriorityOptionsLoading(false);
+    setPriorityOptionsError(null);
+    return () => { requestVersion.current += 1; };
+  }, [tenantKey]);
+
   const openPriorityPicker = async () => {
     if (!client || !session) return;
     setPriorityPickerOpen(true);
     if (priorityOptions.length > 0) return;
-    // The list depends on the board, so the board is part of the cache key.
-    const tenantKey = `${session.tenantId ?? "unknownTenant"}:${deps.boardId ?? ""}`;
+    const version = ++requestVersion.current;
+    setPriorityOptionsError(null);
     const cached = getCachedTicketPriorities(tenantKey);
     if (Array.isArray(cached) && cached.length > 0) {
-      setPriorityOptions(cached as TicketPriority[]);
+      setLoadedOptions({ key: tenantKey, options: cached as TicketPriority[] });
+      setPriorityOptionsLoading(false);
       return;
     }
     setPriorityOptionsLoading(true);
-    setPriorityOptionsError(null);
     try {
       const res = await getTicketPriorities(client, { apiKey: session.accessToken, boardId: deps.boardId ?? null });
+      if (version !== requestVersion.current) return;
       if (!res.ok) {
         setPriorityOptionsError(t("detail.errors.unableToLoadPriorities"));
         return;
       }
-      setPriorityOptions(res.data.data);
+      setLoadedOptions({ key: tenantKey, options: res.data.data });
       setCachedTicketPriorities(tenantKey, res.data.data);
+    } catch {
+      if (version === requestVersion.current) {
+        setPriorityOptionsError(t("detail.errors.unableToLoadPriorities"));
+      }
     } finally {
-      setPriorityOptionsLoading(false);
+      if (version === requestVersion.current) setPriorityOptionsLoading(false);
     }
   };
 

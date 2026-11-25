@@ -1804,7 +1804,9 @@
       "referenceMissing": "Ein referenzierter Kunde, Kontakt, ein Board, Status, eine Priorität, Kategorie, ein Team oder Benutzer wurde nicht gefunden. Aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
       "missingValue": "Erforderlicher Importwert fehlt.",
       "missingValueNamed": "Erforderlicher Importwert fehlt: {{field}}.",
-      "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig."
+      "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig.",
+      "boardFieldRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — {{reason}}",
+      "noBoardPriorityRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — keine Priorität passt zum Zielboard"
     },
     "checklist": {
       "invalidReference": "Das ausgewählte Checklistenelement, die Vorlage oder die Regel ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

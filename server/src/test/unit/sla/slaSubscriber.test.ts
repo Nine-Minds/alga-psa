@@ -249,7 +249,7 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
         targetAt: resolutionDueAt.toISOString(),
       }),
       ctx: expect.objectContaining({ tenantId: TENANT_ID }),
-    }));
+    }), { strict: true });
     expect(dispatchSlaBackendActionsMock).toHaveBeenCalledWith([startAction]);
     expect(order).toEqual(['commit', 'stage', 'timer']);
   });
@@ -388,7 +388,7 @@ describe('slaSubscriber TICKET_CLOSED handling', () => {
     dispatchSlaBackendActionsMock.mockImplementation(async () => { order.push('timer'); });
     await __testHooks.handleTicketClosedEvent({ ...createdEvent(), eventType: 'TICKET_CLOSED' });
     expect(publishWorkflowEventMock).toHaveBeenCalledOnce();
-    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({ eventType, payload: stageCompletionEvent!.payload, idempotencyKey: stageCompletionEvent!.idempotencyKey }));
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({ eventType, payload: stageCompletionEvent!.payload, idempotencyKey: stageCompletionEvent!.idempotencyKey }), { strict: true });
     expect(order).toEqual(['commit', 'stage', 'timer']);
   });
 

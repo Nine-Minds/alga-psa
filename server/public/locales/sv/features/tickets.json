@@ -1804,7 +1804,9 @@
       "referenceMissing": "En refererad kund, kontakt, tavla, status, prioritet, kategori, team eller användare hittades inte. Uppdatera referensdata och försök igen.",
       "missingValue": "Ett obligatoriskt importvärde saknas.",
       "missingValueNamed": "Ett obligatoriskt importvärde saknas: {{field}}.",
-      "invalidForField": "Ett av de importerade värdena är ogiltigt för det här fältet."
+      "invalidForField": "Ett av de importerade värdena är ogiltigt för det här fältet.",
+      "boardFieldRow": "Rad {{row}}: det går inte att importera ”{{title}}” — {{reason}}",
+      "noBoardPriorityRow": "Rad {{row}}: det går inte att importera ”{{title}}” — ingen prioritet passar måltavlan"
     },
     "checklist": {
       "invalidReference": "Den valda checklistpunkten, mallen eller regeln är ogiltig. Ladda om sidan och försök igen.",

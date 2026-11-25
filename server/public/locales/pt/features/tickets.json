@@ -1942,7 +1942,9 @@
       "referenceMissing": "Um cliente, contato, quadro, status, prioridade, categoria, equipe ou usuário referenciado não foi encontrado. Atualize os dados de referência e tente novamente.",
       "missingValue": "Falta um valor de importação obrigatório.",
       "missingValueNamed": "Falta um valor de importação obrigatório: {{field}}.",
-      "invalidForField": "Um dos valores importados é inválido para este campo."
+      "invalidForField": "Um dos valores importados é inválido para este campo.",
+      "boardFieldRow": "Linha {{row}}: não é possível importar \"{{title}}\" — {{reason}}",
+      "noBoardPriorityRow": "Linha {{row}}: não é possível importar \"{{title}}\" — nenhuma prioridade corresponde ao quadro de destino"
     },
     "checklist": {
       "invalidReference": "O item da lista de verificação, o modelo ou a regra selecionados são inválidos. Atualize a página e tente novamente.",

@@ -1942,7 +1942,9 @@
       "referenceMissing": "A referenced client, contact, board, status, priority, category, team, or user was not found. Refresh reference data and try again.",
       "missingValue": "Missing required import value.",
       "missingValueNamed": "Missing required import value: {{field}}.",
-      "invalidForField": "One of the imported values is invalid for this field."
+      "invalidForField": "One of the imported values is invalid for this field.",
+      "boardFieldRow": "Row {{row}}: Cannot import \"{{title}}\" — {{reason}}",
+      "noBoardPriorityRow": "Row {{row}}: Cannot import \"{{title}}\" — no priority fits the destination board"
     },
     "checklist": {
       "invalidReference": "The selected checklist item, template, or rule is invalid. Please refresh and try again.",

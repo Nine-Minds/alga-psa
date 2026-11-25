@@ -758,14 +758,26 @@ export const importTickets = withAuth(async (
       const rowPriorityId = resolvedPriorityId || (await boardDefaultPriorityId(destinationBoardId));
       const prepared = await prepareRowFields(destinationBoardId, rowPriorityId, resolvedCategoryId || null);
       if (prepared.problems.length > 0) {
-        errors.push(
-          `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — ${prepared.problems.map((problem) => problem.message).join('; ')}`
-        );
+        const reasons = await Promise.all(prepared.problems.map(async (problem) => {
+          const localized = await localizeActionError(actionError(problem.message, problem.messageKey, problem.messageParams));
+          return localized.actionError;
+        }));
+        const localized = await localizeActionError(actionError(
+          `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — ${reasons.join('; ')}`,
+          'features/tickets:errors.import.boardFieldRow',
+          { row: ticket.rowNumber, title: ticket.title, reason: reasons.join('; ') },
+        ));
+        errors.push(localized.actionError);
         ticketsSkipped++;
         continue;
       }
       if (!prepared.priority_id) {
-        errors.push(`Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — no priority fits the destination board`);
+        const localized = await localizeActionError(actionError(
+          `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — no priority fits the destination board`,
+          'features/tickets:errors.import.noBoardPriorityRow',
+          { row: ticket.rowNumber, title: ticket.title },
+        ));
+        errors.push(localized.actionError);
         ticketsSkipped++;
         continue;
       }

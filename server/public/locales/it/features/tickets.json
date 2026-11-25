@@ -1942,7 +1942,9 @@
       "referenceMissing": "Un cliente, contatto, bacheca, stato, priorità, categoria, team o utente di riferimento non è stato trovato. Aggiornare i dati di riferimento e riprovare.",
       "missingValue": "Manca un valore di importazione obbligatorio.",
       "missingValueNamed": "Manca un valore di importazione obbligatorio: {{field}}.",
-      "invalidForField": "Uno dei valori importati non è valido per questo campo."
+      "invalidForField": "Uno dei valori importati non è valido per questo campo.",
+      "boardFieldRow": "Riga {{row}}: impossibile importare «{{title}}» — {{reason}}",
+      "noBoardPriorityRow": "Riga {{row}}: impossibile importare «{{title}}» — nessuna priorità corrisponde alla bacheca di destinazione"
     },
     "checklist": {
       "invalidReference": "L’elemento della lista di controllo, il modello o la regola selezionati non sono validi. Aggiornare la pagina e riprovare.",
