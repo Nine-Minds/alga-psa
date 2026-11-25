@@ -396,6 +396,13 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Ticket response levels (D8/F066, T290).** REST `TicketService.list` and `getById`, and the
+  `getTicketById` server action, replace the legacy ticket level with the tenant-scoped joined
+  priority's level. A stale or null stored ticket level never overrides the priority; a custom,
+  missing or absent priority returns null. Behavioral SQL tests serialize the responses through
+  field projection and verify tenant isolation and unchanged stored assessments. This closes a
+  reader gap in D8; it changes no write rule or stored data.
+
 - **Retained identities in client filters (F057/F058/F142, T283).** The authenticated category
   loader attaches tenant-scoped migration identities as filter-only metadata on live standard
   copies. Original custom/boardless rows keep their links, flags, labels and visibility unchanged.
@@ -600,6 +607,9 @@ Converted in this round, each driven with an ITIL board and with a custom board:
 
 - **T178/T275, Activities** — `InlinePriorityPicker.test.tsx` renders the actual component
   through board changes, reopen/remount after a type switch, and an out-of-order response.
+- **F066/T290, response levels** — `ticketItilLevel.responses.test.ts` executes the three
+  previously uncovered REST/action readers against in-memory SQL and checks serialized responses.
+  The existing Impact/Urgency source pins remain structural checks, not evidence for these readers.
 - **T224/T276, resolution completion** — `slaService.test.ts` executes resolution against the
   stored deadline; `slaSubscriber.test.ts` drives post-commit delivery, failure and retry.
   `optimizedTicketActions.liveUpdates.test.ts` asserts a close emits no duplicate stage event.

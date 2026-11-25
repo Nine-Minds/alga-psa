@@ -2907,3 +2907,86 @@ The White Rabbit resumes his clock without losing a minute. 🐇 🕰️
 
 No external resources, production actions, agents, scheduled follow-ups, stash or push were
 created. SQL fixtures used in-memory databases and closed them during test cleanup.
+
+## Scoped review repair: stale ticket response levels (mc15, 2026-11-25)
+
+The latest review names two open findings; earlier groups and repairs stay accepted. Confirmed
+the reported locations at this round's starting HEAD `05f66505e0`: REST `TicketService.ts:786`
+and `:1018`, and `ticketActions.ts:3081`, selected `t.*` without replacing the legacy level.
+That contradicted D8/F066 even though the existing optimized list and event paths were correct.
+The order of work was the reader correction, behavioral response tests, focused verification,
+then the main/commit handoff. No accepted group was rebuilt or reinterpreted.
+
+Changes:
+
+- `TicketService.list` and `getById` select the existing `pri` join's `itil_priority_level` after
+  `t.*`, replacing the legacy value, including with null. `getTicketById` adds a tenant-scoped
+  left join to priorities and the same projection. Missing/foreign-only priorities keep the
+  ticket readable and produce null. There is no name lookup, priority fallback, data migration
+  or write to priority, Impact or Urgency. The list's explicit field-selection contract is
+  unchanged (it does not expose the level).
+- `server/src/test/unit/api/ticketItilLevel.responses.test.ts` (T290/F066, `impact-urgency`)
+  invokes all three real readers against in-memory SQL, then serializes the projected response.
+  It covers a stored 1 and a stored null with a renamed P5 priority; a custom priority; missing,
+  absent and foreign-only priorities; duplicate ids in a different tenant; field redaction; and
+  unchanged stored assessment values. Authentication/authorization outcomes are supplied; the
+  priority queries, tenant joins, projection and action transaction run for real. PostgreSQL
+  integer casts and DISTINCT ON on the empty phone fixture are adapted for SQLite, so this does
+  not claim PostgreSQL/Citus or phone-ranking coverage. All fixtures close in cleanup.
+- PRD, F066, T290 and the local PR body now name these reader behaviors explicitly. Existing
+  implementation flags and commit groups are retained: 146 features and 290 tests, all marked
+  implemented with a commitGroup. No new feature or decision was invented.
+
+Fresh verification (from `server`, with `../node_modules/.bin/vitest run`,
+`--maxWorkers=1 --coverage.enabled=false`):
+
+1. `src/test/unit/api/ticketItilLevel.responses.test.ts`,
+   `src/test/unit/api/ticketService.standardCategories.test.ts`,
+   `src/test/unit/api/ticketService.avatarUrls.test.ts`,
+   `src/test/unit/itilImpactUrgencyContract.test.ts`,
+   `../packages/tickets/src/actions/ticketActions.ticketOrigin.test.ts`, and
+   `../packages/tickets/src/actions/ticketActions.authorizationNarrowing.test.ts`:
+   **6 files, 58 tests passed**.
+2. `src/test/unit/api/ticketServiceDetailTenantScoped.contract.test.ts`,
+   `src/test/unit/api/ticketListTenantScopedAuth.contract.test.ts`, and
+   `src/test/unit/product/readAuthorizationCoverage.contract.test.ts`:
+   **3 files, 7 tests passed**.
+3. Negative control: temporarily removed only the three derived-level selects and ran the new
+   response suite with `-t 'returns 5 for legacy'`. All **6 selected cases failed**, 15 unrelated
+   cases were excluded, exit 1. The corrected files were restored in `finally`. The initial
+   fixture run also exposed missing user-directory columns in the new test schema; those were
+   added before the successful run above. Neither failure is described as pre-existing.
+4. After restoring the fix and explicitly narrowing the fixture's nullable REST detail result,
+   the complete response suite passed again: **21 tests**, no exclusions.
+5. `node scripts/guard-ticket-board-field-rules.mjs` passed; `git diff --check` passed.
+
+Code review: both REST priority joins already enforce tenant scope; the action's new join uses
+the same facade. It is a display/read projection in an already allow-listed module, not a new
+picker or bypass of shared write rules. No schema, generated artifact, locale, shared package,
+SLA or browser code changed. The earlier REST standard-category result/count repair is covered
+by the 11 passing cases above; accepted SLA recovery and board-help work is preserved. No
+browser check, full suite, CI polling, rebuild, migration or slot restart was needed for this
+scoped repair. The unisolated missing-clock observation receives no new product fix or claim.
+
+Outstanding integration gate: `git ls-remote origin refs/heads/main` again returned
+`7ead18eb06fd7e4704e5caece1798688af21dcc7`; local `origin/main` agrees and
+`git rev-list --left-right --count origin/main...HEAD` returned `20 76`. The prior merge attempt
+failed creating the parent checkout's `ORIG_HEAD.lock` with `Operation not permitted`, as
+recorded above. Per the operator, this round did not retry Git metadata writes or change
+permissions. Mission Control must commit these finished changes and merge current main from
+the host. Main integration and merged-slot acceptance remain **blocked, not passed**. The
+requested clean committed tree therefore requires that host handoff; all working changes belong
+to this completed response repair. No external resources, production actions, stash, agents,
+scheduled follow-ups or push were created.
+
+Suggested host commit:
+
+```
+Fix derived ITIL levels in ticket responses
+
+Read REST and action ticket levels from the tenant-scoped priority instead
+of the legacy ticket column. Cover stale and null values, missing priorities,
+tenant isolation and response redaction with behavioral SQL tests.
+
+Alice finds P5 behind the right priority door. 🐇 🚪
+```

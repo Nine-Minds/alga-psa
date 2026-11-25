@@ -50,6 +50,25 @@ policy to an existing board.
 
 Current handoff on mc15:
 
+- D8 response repair: REST list/detail and the ticket-detail server action now derive
+  `itil_priority_level` from the tenant-scoped priority. **65 tests passed in nine files**:
+  `ticketItilLevel.responses` (21), REST standard-category filters (11), avatar enrichment (3),
+  Impact/Urgency contracts (9), ticket-origin actions (4), action authorization narrowing (10),
+  REST detail tenant scope (1), REST list tenant authorization (1), and pinned read coverage (5).
+  The new SQL tests serialize stale/non-null and null legacy values, custom/missing/foreign
+  priorities and redaction, and verify that reads leave the stored assessment unchanged.
+  Removing the three projection fixes makes all six selected stale/null P5 cases fail; the fixes
+  were restored. The board-field guard and `git diff --check` pass.
+- Read-only main verification still reports `7ead18eb06`, **20 commits absent from HEAD**.
+  The previously recorded `ORIG_HEAD.lock: Operation not permitted` remains host-owned.
+  No Git metadata write or permission operation was retried. Mission Control must commit this
+  finished reader repair and merge main while preserving existing work. No push was attempted.
+- No UI changed; no browser repetition, production build, database migration or slot restart
+  was performed for this scoped response fix. Earlier accepted evidence is historical; full-card
+  acceptance remains pending main integration. The missing-clock observation remains unisolated.
+
+Previous handoff verification (Temporal recovery, unchanged by the reader repair):
+
 - Reviewed the existing Temporal recovery patch and preserved it. The focused SLA service,
   subscriber, pause and backend checks passed again: **109 tests in seven files**. The actual
   Temporal worker also passed its legacy-history replay (one selected case, 15 excluded).

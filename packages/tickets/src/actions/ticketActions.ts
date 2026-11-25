@@ -3079,6 +3079,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
       const ticketQuery = tenantFacade.table<TicketQueryResult>('tickets as t')
       .select(
         't.*',
+        'p.itil_priority_level as itil_priority_level',
         's.name as status_name',
         's.is_closed',
         'ch.board_name as board_name',
@@ -3091,6 +3092,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
         'tt.name as created_from_template_name'
       );
       tenantFacade.tenantJoin(ticketQuery, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
+      tenantFacade.tenantJoin(ticketQuery, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'boards as ch', 't.board_id', 'ch.board_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'users as u_assignee', 't.assigned_to', 'u_assignee.user_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'users as u_creator', 't.entered_by', 'u_creator.user_id', { type: 'left' });

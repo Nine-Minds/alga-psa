@@ -591,7 +591,7 @@
       "Data Model and API"
     ],
     "implemented": true,
-    "description": "itil_priority_level is no longer accepted in the ticket schema or written; event payloads and list queries take the level from the priority row"
+    "description": "itil_priority_level is no longer accepted in the ticket schema or written; event payloads and ticket list/detail responses, including REST and getTicketById, take the level from the tenant-scoped priority row"
   },
   {
     "id": "F067",

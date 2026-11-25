@@ -2615,5 +2615,12 @@
     ],
     "implemented": true,
     "description": "Execute the real Temporal workflow with the recovered input produced by the SLA subscriber, services, dispatcher and adapter. Match database response/resolution deadlines despite edited policy targets; verify notification and escalation times, including over 100%, delayed pause replay and resume without double-counting, continue-as-new, completed responses, absent response deadlines and business hours across a weekend. Replay the pre-exact-threshold Temporal history to preserve existing workflow commands."
+  },
+  {
+    "id": "T290",
+    "commitGroup": "impact-urgency",
+    "featureIds": ["F066"],
+    "implemented": true,
+    "description": "Execute REST TicketService list/getById and the getTicketById server action with real tenant-scoped SQL: serialized responses derive the priority level despite stale non-null or null ticket values; custom, missing, absent and foreign-only priorities return null, duplicate foreign priority ids cannot affect results, field redaction still applies and reads do not rewrite the ticket assessment."
   }
 ]

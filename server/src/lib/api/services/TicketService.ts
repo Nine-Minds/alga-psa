@@ -784,6 +784,7 @@ export class TicketService extends BaseService<ITicket> {
       dataQuery = dataQuery
         .select(
           't.*',
+          'pri.itil_priority_level as itil_priority_level',
           'comp.client_name',
           'cont.full_name as contact_name',
           'stat.name as status_name',
@@ -1016,6 +1017,7 @@ export class TicketService extends BaseService<ITicket> {
     const ticket = await ticketQuery
       .select(
         't.*',
+        'pri.itil_priority_level as itil_priority_level',
         'mt.ticket_number as bundle_master_ticket_number',
         knex.raw(
           '(SELECT COUNT(*)::int FROM tickets tc WHERE tc.tenant = t.tenant AND tc.master_ticket_id = t.ticket_id) AS bundle_child_count'
