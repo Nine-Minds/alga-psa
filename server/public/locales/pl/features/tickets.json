@@ -1843,6 +1843,7 @@
     "validateDeletionFailed": "Nie udało się zweryfikować usunięcia. Spróbuj ponownie.",
     "deleteTicketUnexpected": "Wystąpił nieoczekiwany błąd podczas usuwania zgłoszenia.",
     "action": {
+      "bundledAssignmentLocked": "To zgłoszenie jest zgrupowane; przypisanie jest zablokowane. Zaktualizuj zgłoszenie główne.",
       "assigneeOutOfScope": "Spowodowałoby to przypisanie technikowi IT klienta pracy poza jego zakresem. Tacy technicy pracują wyłącznie nad zgłoszeniami własnego klienta, na udostępnionych im tablicach.",
       "assigneeInvalid": "Nie można przypisać co najmniej jednego z wybranych agentów. Wybierz aktywnych agentów wewnętrznych i spróbuj ponownie.",
       "ticketNotFound": "Nie znaleziono zgłoszenia. Mogło zostać usunięte lub przeniesione. Odśwież stronę i spróbuj ponownie.",

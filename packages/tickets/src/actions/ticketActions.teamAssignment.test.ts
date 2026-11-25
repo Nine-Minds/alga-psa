@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createInstance } from 'i18next';
 
 // Exercise the real actions, model, assignment core and removal core. Persistence
 // and unrelated effects are doubled; the database suite covers FK/rollback behavior.
@@ -7,10 +10,17 @@ const state = vi.hoisted(() => ({
   hooks: [] as Array<() => Promise<unknown>>,
   writes: [] as string[],
   events: [] as any[],
+  eventsBeforeCommit: [] as any[],
+  locale: 'en',
 }));
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tenant = id(1), ticketId = id(2), teamId = id(3), lead = id(4), member = id(5), otherMember = id(6);
 const actor = id(7), explicit = id(8), master = id(9), board = id(10), status = id(11), priority = id(12), client = id(13);
+const nonmember = id(14);
+const localesRoot = path.resolve(__dirname, '../../../../server/public/locales');
+const locales = readdirSync(localesRoot).filter(locale =>
+  readdirSync(path.join(localesRoot, locale)).includes('features'));
+const ticketMessages = (locale: string) => JSON.parse(readFileSync(path.join(localesRoot, locale, 'features/tickets.json'), 'utf8'));
 
 function trx(table: string): any {
   const source = state.rows[table] ??= [];
@@ -56,6 +66,7 @@ vi.mock('@alga-psa/db', () => ({
     const before = structuredClone(state.rows);
     try {
       const result = await callback(trx);
+      state.eventsBeforeCommit = [...state.events];
       for (const hook of state.hooks.splice(0)) await hook();
       return result;
     } catch (error) {
@@ -68,9 +79,21 @@ vi.mock('@alga-psa/db', () => ({
   recordTicketAssigneeChange: vi.fn(), recordSeatTicketCreated: vi.fn(),
   releaseSeatTicketOnMove: async () => ({ assigneeCleared: false }),
 }));
-vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: actor, user_type: 'internal' }, { tenant }, ...args),
-  withOptionalAuth: (fn: any) => fn, localizeActionError: (error: any) => error,
+vi.mock('@alga-psa/auth', async () => {
+  const { localizeActionError } = await import('../../../auth/src/lib/localizeActionError');
+  return {
+    withAuth: (fn: any) => async (...args: any[]) => localizeActionError(await fn({ user_id: actor, user_type: 'internal' }, { tenant }, ...args)),
+    withOptionalAuth: (fn: any) => fn, localizeActionError,
+  };
+});
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: state.locale, fallbackLng: false, resources: {
+      [state.locale]: { 'features/tickets': ticketMessages(state.locale) },
+    } });
+    return { t: i18n.getFixedT(state.locale, namespace) };
+  },
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: vi.fn(), assertTicketUpdateAllowed: vi.fn() }));
@@ -112,7 +135,8 @@ import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/ticket
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
-  state.events = []; state.hooks = []; state.writes = [];
+  state.events = []; state.eventsBeforeCommit = []; state.hooks = []; state.writes = [];
+  state.locale = 'en';
   state.rows = {
     tickets: [{ ticket_id: ticketId, tenant, title: 'Before', assigned_to: null, assigned_team_id: null,
       master_ticket_id: master, board_id: board, status_id: status, client_id: client, priority_id: priority }],
@@ -170,31 +194,66 @@ describe.each(['ordinary', 'inbound'])('%s team updates through the core', surfa
   });
 });
 
+describe('implicit bundle assignment refusal localization', () => {
+  it.each(locales)('returns the %s catalog message through the action localization boundary', async locale => {
+    state.locale = locale;
+    const expected = ticketMessages(locale).errors.action.bundledAssignmentLocked;
+    expect(expected).toBeTruthy();
+    if (locale !== 'en') expect(expected).not.toBe(ticketMessages('en').errors.action.bundledAssignmentLocked);
+    expect(await update('ordinary')).toEqual({
+      messageKey: 'features/tickets:errors.action.bundledAssignmentLocked',
+      actionError: expected,
+    });
+    expect(state.writes).toEqual([]);
+    expect(state.events).toEqual([]);
+  });
+});
+
 describe('Quick Add support roles through creation and removal cores', () => {
   it.each([undefined, explicit])('retains selected support agents after remove_all (principal %s)', async assignedTo => {
     const form = new FormData();
     for (const [key, value] of Object.entries({
       title: 'Selected support', client_id: client, board_id: board, status_id: status, priority_id: priority,
-      assigned_team_id: teamId, additional_agent_ids: JSON.stringify([member]),
+      assigned_team_id: teamId, additional_agent_ids: JSON.stringify([member, nonmember, member, assignedTo ?? lead]),
       ...(assignedTo ? { assigned_to: assignedTo } : {}),
     })) form.set(key, value);
     const created: any = await addTicket(form);
     expect(created.ticket_id).toBeTruthy();
     expect(created.assigned_to).toBe(assignedTo ?? lead);
+    expect(state.eventsBeforeCommit).toEqual([]);
     const resources = () => state.rows.ticket_resources.filter(row => row.ticket_id === created.ticket_id);
     expect(resources().filter(row => row.additional_user_id === member)).toEqual([
       expect.objectContaining({ role: 'support', assigned_to: assignedTo ?? lead }),
     ]);
     expect(resources().find(row => row.additional_user_id === otherMember)).toMatchObject({ role: 'team_member' });
-    expect(resources()).toHaveLength(assignedTo ? 3 : 2);
+    expect(resources()).toHaveLength(assignedTo ? 4 : 3);
     expect(state.events.filter(event => event.eventType === 'TICKET_CREATED')).toHaveLength(1);
     expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    const additionalEvents = state.events.filter(event => event.eventType === 'TICKET_ADDITIONAL_AGENT_ASSIGNED');
+    expect(additionalEvents).toHaveLength(2);
+    for (const additionalAgentId of [member, nonmember]) {
+      expect(additionalEvents.filter(event => event.payload.additionalAgentId === additionalAgentId)).toEqual([
+        expect.objectContaining({ payload: expect.objectContaining({
+          ticketId: created.ticket_id, primaryAgentId: assignedTo ?? lead,
+          additionalAgentId, assignedByUserId: actor,
+        }) }),
+      ]);
+      expect(state.rows.ticket_audit_logs.filter(row => JSON.parse(row.details).additional_agent_id === additionalAgentId)).toEqual([
+        expect.objectContaining({
+          ticket_id: created.ticket_id, event_type: 'TICKET_ASSIGNED', actor_user_id: actor,
+          details: JSON.stringify({ additional_agent_id: additionalAgentId, role: 'support' }),
+        }),
+      ]);
+    }
+    expect(state.rows.ticket_audit_logs).toHaveLength(2);
 
     await removeTeamFromTicketCore(trx as any, tenant, actor, created.ticket_id, { mode: 'remove_all' });
-    expect(resources()).toEqual([expect.objectContaining({ additional_user_id: member, role: 'support' })]);
+    expect(resources()).toEqual([member, nonmember].map(additional_user_id =>
+      expect.objectContaining({ additional_user_id, role: 'support' })));
     expect(state.rows.tickets.find(row => row.ticket_id === created.ticket_id)).toMatchObject({
       assigned_team_id: null, assigned_to: assignedTo ?? lead,
     });
     expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    expect(state.events.filter(event => event.eventType === 'TICKET_ADDITIONAL_AGENT_ASSIGNED')).toHaveLength(2);
   });
 });

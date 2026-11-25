@@ -1833,6 +1833,7 @@
     "validateDeletionFailed": "Falha ao validar a exclusão. Por favor, tente novamente.",
     "deleteTicketUnexpected": "Ocorreu um erro inesperado ao excluir o ticket.",
     "action": {
+      "bundledAssignmentLocked": "Este ticket está agrupado; a atribuição está bloqueada. Atualize o ticket principal.",
       "assigneeOutOfScope": "Isso deixaria um técnico de TI do cliente com trabalho fora do seu âmbito. Esses técnicos trabalham apenas nos tickets do próprio cliente, em quadros compartilhados com eles.",
       "assigneeInvalid": "Não é possível atribuir um ou mais agentes selecionados. Escolha agentes internos ativos e tente novamente.",
       "ticketNotFound": "Ticket não encontrado. Ele pode ter sido excluído ou movido. Atualize a página e tente novamente.",

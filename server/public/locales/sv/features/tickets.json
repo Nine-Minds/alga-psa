@@ -1695,6 +1695,7 @@
     "validateDeletionFailed": "Det gick inte att validera raderingen. Försök igen.",
     "deleteTicketUnexpected": "Ett oväntat fel uppstod när ärendet skulle raderas.",
     "action": {
+      "bundledAssignmentLocked": "Det här ärendet är grupperat; tilldelningen är låst. Uppdatera huvudärendet i stället.",
       "assigneeOutOfScope": "Detta skulle ge en kunds IT-tekniker arbete utanför sitt ansvarsområde. Dessa tekniker arbetar endast med sin egen kunds ärenden, på tavlor som delas med dem.",
       "assigneeInvalid": "En eller flera valda agenter kan inte tilldelas. Välj aktiva interna agenter och försök igen.",
       "ticketNotFound": "Ärendet hittades inte. Det kan ha raderats eller flyttats. Ladda om sidan och försök igen.",

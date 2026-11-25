@@ -1833,6 +1833,7 @@
     "validateDeletionFailed": "Impossibile convalidare l'eliminazione. Riprova.",
     "deleteTicketUnexpected": "Si è verificato un errore imprevisto durante l'eliminazione del ticket.",
     "action": {
+      "bundledAssignmentLocked": "Questo ticket è raggruppato; l’assegnazione è bloccata. Aggiorna invece il ticket principale.",
       "assigneeOutOfScope": "Questo lascerebbe un tecnico IT del cliente su attività fuori dal suo ambito. Questi tecnici lavorano solo sui ticket del proprio cliente, nelle bacheche condivise con loro.",
       "assigneeInvalid": "Non è possibile assegnare uno o più agenti selezionati. Scegli agenti interni attivi e riprova.",
       "ticketNotFound": "Ticket non trovato. Potrebbe essere stato eliminato o spostato. Aggiornare la pagina e riprovare.",

@@ -9,6 +9,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import { PriorityBoardTypeError } from '../lib/ticketFieldReferences';
+import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 
 export type TicketActionError = ActionMessageError | ActionPermissionError;
 
@@ -156,6 +157,10 @@ export function ticketActionErrorFrom(error: unknown): TicketActionError | null 
 
   if (error instanceof PriorityBoardTypeError) {
     return actionError(error.message, error.messageKey, error.messageParams);
+  }
+
+  if (error instanceof TicketBundleAssignmentLockedError) {
+    return actionError(error.message, 'features/tickets:errors.action.bundledAssignmentLocked');
   }
 
   const audienceCode = (error as { code?: unknown } | null)?.code;

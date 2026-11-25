@@ -1695,6 +1695,7 @@
     "validateDeletionFailed": "Die Löschung konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
     "deleteTicketUnexpected": "Beim Löschen des Tickets ist ein unerwarteter Fehler aufgetreten.",
     "action": {
+      "bundledAssignmentLocked": "Dieses Ticket ist gebündelt; die Zuweisung ist gesperrt. Aktualisieren Sie stattdessen das Hauptticket.",
       "assigneeOutOfScope": "Dadurch würde einem Kunden-IT-Techniker Arbeit außerhalb seines Zuständigkeitsbereichs zugewiesen. Kunden-IT-Techniker bearbeiten nur Tickets ihres eigenen Kunden auf mit ihnen geteilten Boards.",
       "assigneeInvalid": "Mindestens ein ausgewählter Agent kann nicht zugewiesen werden. Wählen Sie aktive interne Agenten und versuchen Sie es erneut.",
       "ticketNotFound": "Ticket nicht gefunden. Es wurde möglicherweise gelöscht oder verschoben. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

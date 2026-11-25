@@ -2,6 +2,15 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isChildWorkflowLocked } from '../../../packages/tickets/src/lib/bundleWorkflowLock';
 
+export class TicketBundleAssignmentLockedError extends Error {
+  readonly code = 'TICKET_BUNDLE_ASSIGNMENT_LOCKED';
+
+  constructor() {
+    super('This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.');
+    this.name = 'TicketBundleAssignmentLockedError';
+  }
+}
+
 /** A team-only patch can change the principal just as an explicit assignment does. */
 export async function assertImplicitTeamAssignmentUnlocked(
   trx: Knex.Transaction,
@@ -15,6 +24,6 @@ export async function assertImplicitTeamAssignmentUnlocked(
     .where({ master_ticket_id: currentTicket.master_ticket_id })
     .first();
   if (isChildWorkflowLocked({ isBundledChild: true, masterSettings })) {
-    throw new Error('This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.');
+    throw new TicketBundleAssignmentLockedError();
   }
 }
