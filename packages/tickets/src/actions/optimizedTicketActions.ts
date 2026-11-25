@@ -3268,6 +3268,10 @@ export async function updateTicketInTransaction(
       updatedTicket.assigned_to = null;
     }
 
+    // Keep final event values separate from the fields requested for bundle
+    // propagation. A team-only edit must not reassign children unless it fills
+    // a missing principal on the master.
+    const propagationData = { ...updateData };
     const restoreTeamPrincipal = isChangingAssignment && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
     if (teamWasSupplied || restoreTeamPrincipal) {
       await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
@@ -3277,6 +3281,9 @@ export async function updateTicketInTransaction(
       Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
       updateData.assigned_to = updatedTicket.assigned_to;
+      if (propagationData.assigned_to !== undefined || updatedTicket.assigned_to !== currentTicket.assigned_to) {
+        propagationData.assigned_to = updatedTicket.assigned_to;
+      }
       updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
     }
 
@@ -3648,7 +3655,7 @@ export async function updateTicketInTransaction(
         collaborator: Boolean(collaboration),
       },
       id,
-      updateData as Record<string, unknown>,
+      propagationData as Record<string, unknown>,
       { propagateToChildren: options?.propagateToChildren },
     );
 

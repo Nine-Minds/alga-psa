@@ -2523,6 +2523,9 @@ export class TicketService extends BaseService<ITicket> {
         ticket.assigned_to = null;
       }
 
+      // Event snapshots include the resolved principal; child propagation only
+      // receives an implicit principal when team enforcement actually changes it.
+      const propagationData = { ...cleanedData };
       const restoreTeamPrincipal = isChangingAssignment && !ticket.assigned_to && currentTicket.assigned_team_id;
       if (teamWasSupplied || restoreTeamPrincipal) {
         await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
@@ -2532,6 +2535,9 @@ export class TicketService extends BaseService<ITicket> {
         Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
         cleanedData.assigned_team_id = ticket.assigned_team_id;
         cleanedData.assigned_to = ticket.assigned_to;
+        if (propagationData.assigned_to !== undefined || ticket.assigned_to !== currentTicket.assigned_to) {
+          propagationData.assigned_to = ticket.assigned_to;
+        }
       }
 
       if (clearsResponseStateOnClose) {
@@ -2580,7 +2586,7 @@ export class TicketService extends BaseService<ITicket> {
           previousMasterStatusId: currentTicket.status_id,
         },
         id,
-        cleanedData as Record<string, unknown>,
+        propagationData as Record<string, unknown>,
         { propagateToChildren }
       );
 

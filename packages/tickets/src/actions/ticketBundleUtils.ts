@@ -3,6 +3,7 @@
 import type { Knex } from 'knex';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { v4 as uuidv4 } from 'uuid';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import {
@@ -1163,6 +1164,28 @@ interface DerivedBundleChildRow {
   propagation_id: string | null;
 }
 
+/** Detach child resource foreign keys before the bulk principal write. */
+async function prepareChildResourceReassignments(
+  trx: Knex.Transaction,
+  tenant: string,
+  children: ReadonlyArray<{ ticket_id?: unknown; assigned_to?: unknown }>,
+  written: Record<string, unknown>,
+): Promise<() => Promise<void>> {
+  const finalizers: Array<() => Promise<void>> = [];
+  if (written.assigned_to !== undefined) {
+    for (const child of children) {
+      if ((child.assigned_to ?? null) === written.assigned_to) continue;
+      finalizers.push(await prepareTicketResourceReassignment(
+        trx, tenant, child.ticket_id as string,
+        child.assigned_to as string | null, written.assigned_to as string | null,
+      ));
+    }
+  }
+  return async () => {
+    for (const finalize of finalizers) await finalize();
+  };
+}
+
 /** Records the assignee change of each child whose assignee a propagated write actually changed. */
 async function recordChildAssigneeChanges(
   trx: Knex.Transaction,
@@ -1473,6 +1496,7 @@ export async function propagateBundleMasterStatus(
       );
     }
 
+    const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, childRows, propagateFields);
     if (openChildIds.length > 0) {
       await tenantScopedTable(trx, 'tickets', ctx.tenant)
         .whereIn('ticket_id', openChildIds)
@@ -1489,6 +1513,7 @@ export async function propagateBundleMasterStatus(
         .whereIn('ticket_id', closedChildIds)
         .update({ ...closedFields, updated_by: ctx.user.user_id, updated_at: updatedAt });
     }
+    await finalizeChildResources();
     await recordChildAssigneeChanges(trx, ctx.tenant, childRows, propagateFields);
 
     for (const before of childSnapshots.values()) {
@@ -1574,10 +1599,12 @@ export async function propagateBundleMasterStatus(
     propagateSnapshots.set(childId, await captureTicketTransitionSnapshot(trx, ctx.tenant, childId));
   }
 
+  const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, affected, propagate);
   await tenantScopedTable(trx, 'tickets', ctx.tenant)
     .whereIn('ticket_id', affectedChildIds)
     // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
     .update({ ...propagate, ...ticketStatusClockPatch(trx, propagate.status_id as string | null | undefined) });
+  await finalizeChildResources();
   await recordChildAssigneeChanges(trx, ctx.tenant, affected, propagate);
 
   for (const before of propagateSnapshots.values()) {
