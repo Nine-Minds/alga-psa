@@ -223,5 +223,22 @@
       "restoreSection": "Restore onboarding section"
     }
   },
-  "mspDashboard": "MSP Dashboard"
+  "mspDashboard": "MSP Dashboard",
+  "externalPages": {
+    "title": "My dashboard pages",
+    "add": "Add page",
+    "help": "Add an HTTPS dashboard, such as your backup console. Pages are saved for your account. Some sites require a separate sign-in or do not allow embedding; use Open in new tab for those sites.",
+    "invalid": "Enter a title and an HTTPS URL without credentials. You can add up to five pages.",
+    "saveFailed": "Could not save your dashboard pages. Please try again.",
+    "open": "Open in new tab",
+    "edit": "Edit page",
+    "remove": "Remove page",
+    "configure": "Dashboard page",
+    "name": "Title",
+    "url": "HTTPS URL",
+    "height": "Height (pixels)",
+    "externalOnly": "Choose a page outside AlgaPSA.",
+    "cancel": "Cancel",
+    "save": "Save page"
+  }
 }

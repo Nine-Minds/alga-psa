@@ -1,4 +1,6 @@
 import { Suspense } from 'react';
+import ExternalPages from '@/components/dashboard/ExternalPages';
+import { getDashboardExternalPages } from '@/lib/actions/dashboardExternalPagesActions';
 import DashboardContainer from '@/components/dashboard/DashboardContainer';
 import AlgaDeskDashboard from '@/components/dashboard/AlgaDeskDashboard';
 import { getDashboardMobileAppCardDismissedAction } from '@/lib/actions/dashboardMobileAppActions';
@@ -32,6 +34,7 @@ async function DashboardPage() {
     return <AlgaDeskDashboard summary={summary} />;
   }
 
+  const externalPages = isEnterprise ? await getDashboardExternalPages().catch(() => null) : null;
   const mobileAppCardDismissed = await getDashboardMobileAppCardDismissedAction().catch(() => false);
   const selfHost = await isSelfHostLicensing().catch(() => false);
   // Opt-in, and only when there is a company to name — the banner must never
@@ -41,6 +44,7 @@ async function DashboardPage() {
 
   return (
     <DashboardContainer
+      externalPagesSection={externalPages !== null ? <ExternalPages initialPages={externalPages} /> : undefined}
       onboardingSection={
         isEnterprise ? (
           <Suspense fallback={<DashboardOnboardingSkeleton />}>

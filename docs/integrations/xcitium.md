@@ -3,7 +3,8 @@
 This branch implements a local development preview. A live read-only company
 request confirmed that v1 auth type 2 accepts the supplied staff API token.
 Company-scoped device inventory, pagination, and the selected device identity
-have also been verified with read-only calls. Alert access still needs verification. No customer credentials, enrollment tokens,
+have also been verified with read-only calls. Remote link generation has been verified
+against the authorized management device without opening a session. Alert access still needs verification. No customer credentials, enrollment tokens,
 hostnames, or device data belong in the repository or its fixtures.
 
 ## Implemented
@@ -14,7 +15,7 @@ hostnames, or device data belong in the repository or its fixtures.
 - An experimental inventory client using the public v1 company and device APIs.
   It restricts credential destinations to known Endpoint Manager host families,
   requires HTTPS, disables redirects, limits response size/time, and sanitizes
-  errors. Only inventory reads are exposed.
+  errors. Inventory reads and explicit remote-link generation are exposed.
 - Company discovery with explicit client mapping. Discovery does not create
   clients or enable device/alert automation. Rediscovery preserves the mapping.
 - Manual import of one explicitly selected device in a mapped company through
@@ -29,7 +30,14 @@ hostnames, or device data belong in the repository or its fixtures.
   shared workspaces are protected. This identity is not stored as a signed-in
   user; owner matching is off by default. Devices can also be assigned manually
   through the normal asset UI.
-- An internal alert normalization/ingestion seam covering RMM, EDR and ITDR.
+- Scheduled refresh through the shared RMM job and schedule controls. It is off
+  by default and requires both a global schedule and company opt-in. It refreshes
+  only previously imported device ID/UUID pairs, not other company devices.
+- Asset refresh and Remote Desktop through the existing provider dispatch and
+  remote-access UI. Links are generated on demand, validated as `crc://` or
+  `crcc://`, and never stored. Remote launch requires asset update plus the shared
+  `rmm:execute_command` permission. Reboots/scripts are not implemented.
+- An internal alert normalization/ingestion seam covering RMM, AV, EDR and ITDR.
   Explicit resolved/closed observations become shared `reset` events. IDs are
   scoped by product and company. ITDR alerts need not have a device ID.
 
@@ -44,12 +52,14 @@ API calls are disabled unless the server administrator sets
 and token is possible while API access remains disabled. Opening settings only
 reads Alga's local configuration.
 
-Enabling the flag permits explicit connection-test, discovery, and test-device
-import buttons; it does not enable scheduled work. Integration records remain
-inactive and this provider registers no scheduled device-sync strategy, alert
-fetcher, outbound reset adapter, or remote-control action.
+Enabling the flag permits connection tests, discovery, imports, asset refresh,
+remote-link generation, and the registered device-sync strategy. Saving credentials
+leaves the integration inactive. A successful connection test marks it active but
+does not enable a schedule. The shared scheduler runs only when the integration
+is active and its device-sync setting is enabled; company opt-in is also required.
+No alert fetcher or outbound reset adapter is registered.
 
-Use a dedicated account restricted to a test company before enabling API access.
+Use account permissions appropriate to the intended test scope.
 Company discovery reads all companies the API account can see. Device import
 still reads the selected company's inventory, then imports only the device whose
 ID and UUID both match the supplied selection. Neither local client mapping nor
@@ -131,12 +141,12 @@ The browser-only `/device/device/load` route requires a browser session and is
 not used by the integration.
 
 Numeric OS/form-factor enums are not guessed. Unknown types remain unknown unless
-the asset already has a type. Enrollment tokens and HTML are discarded by the
-response schema. Public inventory fields do not establish AV/EDR health.
+the asset already has a type. Enrollment tokens and HTML are discarded from returned inventory. The remote-link
+method retains enrollment tokens only transiently inside the API client. Public inventory fields do not establish AV/EDR health.
 
 ## Alert closure requirement
 
-The requested direction is **Xcitium → AlgaPSA**: when an RMM, EDR, or ITDR alert
+The requested direction is **Xcitium → AlgaPSA**: when an RMM, AV, EDR, or ITDR alert
 is resolved automatically or closed by an operator in Xcitium, its linked Alga
 ticket should close according to its rule. This does not authorize writing alert
 closures back to Xcitium.
@@ -144,7 +154,7 @@ closures back to Xcitium.
 The internal adapter passes explicit resolutions through the shared pipeline.
 The rule must enable `autoResolveTicket`. Existing safeguards only auto-close
 untouched tickets; technician-modified tickets stay open. Tests cover both
-behaviors, duplicate resolution delivery, all three products, malformed/partial
+behaviors, duplicate resolution delivery, all four products, malformed/partial
 batches, and empty batches. An empty response never synthesizes a resolution.
 
 Before wiring a transport, obtain verified examples for each product showing:
@@ -157,19 +167,63 @@ Before wiring a transport, obtain verified examples for each product showing:
 Never treat errors, timeouts, missing pages, permission changes, event expiration,
 or filtered-out alerts as resolution. Absence-based reconciliation is not enabled.
 
+## Remote launch verification
+
+The [vendor remote-control API](https://developer.xcitium.com/frontend/web/topic/takeover-action-from-service-desk)
+accepts `POST /api/rest/v1/web-rtc/remote-control` with `mdmTokens` and auth type 2.
+Authorized testing on 2026-11-25 returned status 1 and a `crcc://` link. The actual
+implemented client passed the same test. No desktop client or remote session was
+started. The documented `crc://` scheme is also accepted; other schemes and
+control characters are rejected.
+
+The adapter resolves the asset's company and stored UUID from tenant-scoped
+external entity mappings, checks that its current Alga client still matches, then
+verifies ID, UUID and company against fresh inventory. Older imported assets must
+be imported once more to record their UUID. Device enrollment tokens and launch
+links are never written to asset metadata.
+
+## HTTPS dashboard pages
+
+The Enterprise dashboard now has personal HTTPS page panels, independent of
+Xcitium. Users can add, edit, and remove up to five panels with a title, URL and
+height. Existing user preferences store them per tenant and signed-in user; no
+migration is required. URLs are validated, never fetched by the Alga server, and
+receive no integration credentials. Frames are sandboxed and cannot navigate the
+top-level application. Alga's own origin is not embedded.
+
+A Veeam page still needs its own authenticated browser session and must permit
+embedding. Browser cookie restrictions or the provider's CSP/X-Frame-Options can
+prevent rendering. Every panel provides an Open in new tab link; no framing
+restriction is bypassed. No customer Veeam URL or live Veeam session has been tested.
+
 ## Remaining work before production
 
-1. Complete end-to-end local asset import and contact-assignment verification.
-   Authentication, company filtering, and device pagination have passed read-only
-   live checks; automated wire-contract fixtures remain synthetic.
-2. Verify real alert APIs for all requested products and connect the internal
-   adapter to an explicit-state feed or a proven complete snapshot protocol.
-3. Verify remote-control link generation and authorization. No `crc:` link is
-   fabricated or launched by this preview; custom HTTP link validation is unchanged.
-4. Add activation/scheduling, connection health, operational limits, and a real
-   tenant-database integration test once the contracts are verified.
+1. Connect a verified alert transport for RMM, AV, EDR and ITDR. The vendor v2
+   specification lists monitoring and alert log endpoints, but the supplied staff
+   token received HTTP 401 using documented `Authorization: CONESSO` authentication
+   on the documented gateway. The same v2 path on the Endpoint Manager host
+   returned 404. This does not prove the customer account lacks alert APIs.
+2. Obtain a scoped Alerts-page read request and active/resolved examples. Capture
+   only the request URL, body and necessary field names for the authorized test
+   device; omit cookies, authorization headers and unrelated customer records.
+   Monitoring "On/Off" flags must not be assumed to mean incident resolution.
+3. Verify the complete alert lifecycle, including technician-modified tickets,
+   tenant database persistence, duplicate delivery and reconnection behavior.
+4. Run end-to-end contact assignment, scheduled job and desktop-client launch tests.
+   Automated tests use synthetic fixtures and mocked database boundaries. The
+   scheduler currently refreshes each imported identity separately; it is intended
+   for the limited preview scope, not large-fleet deployment.
 
-Veeam/embedded HTTPS dashboards remain a separate feature.
+## Local next steps
+
+- Test the connection again to mark the saved integration connected.
+- Re-import the authorized test device once to record its UUID, then use its asset
+  Remote Desktop action from a machine with the Xcitium desktop client installed.
+- To exercise recurring refresh, opt the mapped company into Scheduled refresh
+  and enable the shared schedule. The Alga job worker/reconciler must also run.
+- Use Dashboard → My dashboard pages → Add page for an HTTPS backup-console URL.
+- Alert ticket creation and auto-close remain unavailable until the transport is
+  verified. Deploying AV/EDR supplies test events but does not itself connect them.
 
 ## Local checks
 
