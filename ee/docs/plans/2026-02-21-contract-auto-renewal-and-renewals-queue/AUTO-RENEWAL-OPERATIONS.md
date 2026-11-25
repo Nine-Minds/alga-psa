@@ -687,3 +687,49 @@ Cover both fixes with database regressions and update the release notes.
 
 The White Rabbit delivers each block notice on its proper date. 🐇 📅
 ```
+
+## Review follow-up: prepaid invoice readers and inclusive ends
+
+The billing engine now resolves both prepaid coverage and consumption ownership at
+an entry's work date, using the same reassignment history as allocation. Activating
+a successor therefore preserves coverage for approved, uninvoiced source-term work
+and preserves holds on pending blocks. The invoice regression activates through the
+UI action, calculates the source invoice, and persists its charges: purchased time
+is recorded at zero, only the 30-minute overage is charged, and pending-block work
+remains uninvoiced.
+
+Service-period repair now converts the inclusive assignment end to the shared
+exclusive boundary for both client and contract cadence, and clips contract-cadence
+coverage to that boundary. Line validation accepts an authored exclusive end on the
+day after the assignment's last day. A one-day fallback renewal can schedule its
+renewal block when the new term starts and ends on the same day; authored line ends
+remain exclusive and repeat runs still produce no duplicate issuance.
+
+These changes address all four findings on `33b4ad630a`. They preserve the earlier
+explicit draft replacement, wizard refusal, activation guards, no-lookback rule,
+durable audit/events, and dated expiration-notice ownership. No schema change,
+stored-data rewrite, operator action, deployment or back-billing is included.
+
+Validation: 122 focused tests passed across six suites (including 98 tests in the
+unchanged passing suites and the corrected 24-test prepaid renewal suite). The old
+renewal test asserted the now-rejected exclusive assignment end; it now checks ends
+before, on and after the cycle start, including idempotency. Billing source and
+tooling TypeScript checks and `git diff --check` passed. The disposable
+`repro-pg-mc9` container and `renewal_review_mc9` database were removed. Existing
+browser evidence was preserved; no browser run or CI polling was needed for these
+backend changes.
+
+Commit handoff: staging was denied at the parent checkout's `index.lock`
+(`Operation not permitted`). No Git metadata write was retried and nothing was
+pushed. Mission Control can commit the ten changed files, preserving the existing
+untracked browser evidence, with:
+
+```text
+Fix renewal billing ownership and end dates
+
+Resolve prepaid invoice coverage by work date after renewal activation.
+Align repair, line validation and renewal issuance with inclusive term
+ends, with invoice and one-day renewal regressions.
+
+The White Rabbit keeps prepaid hours on their rightful dates. 🐇 📅
+```

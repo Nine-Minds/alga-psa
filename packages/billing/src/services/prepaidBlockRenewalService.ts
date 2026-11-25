@@ -79,7 +79,8 @@ export interface RolledRenewalCycle {
  *
  * Idempotent per (line, assignment, cycle start): a `renewal` issuance already recorded for that
  * due date in any status (including `invoiced`, after the block was already issued) is not repeated.
- * "Continues" = evergreen, or end_date falls after the new cycle start; otherwise nothing is done.
+ * "Continues" = evergreen, or inclusive end_date falls on or after the new cycle start;
+ * otherwise nothing is done.
  */
 export async function scheduleRenewalIssuancesForRolledCycle(
   trx: Knex.Transaction,
@@ -87,7 +88,7 @@ export async function scheduleRenewalIssuancesForRolledCycle(
   cycle: RolledRenewalCycle,
 ): Promise<RenewalIssuanceOutcome[]> {
   const endDate = toDateOnly(cycle.endDate);
-  if (endDate && endDate <= cycle.newCycleStart) return [];
+  if (endDate && endDate < cycle.newCycleStart) return [];
 
   const lineIds = await blockLineIds(trx, tenant, cycle.contractId, { triggerOnRenewal: true });
 

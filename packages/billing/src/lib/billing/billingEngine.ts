@@ -1,3 +1,4 @@
+import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
 import { capAppliesToInvoiceCurrency, resolveInvoiceCurrency } from './compute/projectCapMath';
@@ -3300,9 +3301,14 @@ export class BillingEngine {
     query
       .where({
         "hb.client_id": clientId,
-        "hb.contract_line_id": clientContractLine.contract_line_id,
         "te.invoiced": false,
       })
+      .whereRaw("? = ?", [
+        blockOwnerAtDate(this.knex, this.tenant,
+          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
+          "contract_line_id"),
+        clientContractLine.contract_line_id,
+      ])
       .whereRaw(commercialTimeEntrySql("te"))
       .where("te.approval_status", "APPROVED");
     if (carriedWindows.length === 0) {
@@ -6206,7 +6212,7 @@ export class BillingEngine {
   /**
    * Data supply for the resolver's prepaid coverage (see applyPrepaidCoverage
    * in chargeResolution/prepaidBlockRules.ts): the allocations of the given
-   * time entries to blocks owned by this contract line, with the block status.
+   * time entries to blocks owned by this contract line on the work date, with the block status.
    * Ad-hoc blocks are untouched. Lines without blocks pay one indexed lookup.
    */
   private async loadPrepaidCoverageRows(
@@ -6227,7 +6233,12 @@ export class BillingEngine {
       valid_from: unknown;
       expiration_date: unknown;
     }> = await query
-      .where("hb.contract_line_id", contractLineId)
+      .whereRaw("? = ?", [
+        blockOwnerAtDate(this.knex, this.tenant as string,
+          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
+          "contract_line_id"),
+        contractLineId,
+      ])
       .whereIn("hba.time_entry_id", entryIds)
       .whereRaw(commercialTimeEntrySql("te"))
       .select(

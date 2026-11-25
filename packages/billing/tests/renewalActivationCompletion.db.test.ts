@@ -160,7 +160,8 @@ afterEach(async () => {
   vi.useRealTimers();
   if (!db) return;
   for (const table of [
-    'prepaid_balance_alerts', 'client_billing_settings', 'tenant_settings',
+    'prepaid_balance_alerts', 'client_billing_settings', 'client_billing_cycles', 'tenant_settings',
+    'invoice_time_entries', 'invoice_charge_details',
     'hour_block_time_allocations', 'time_entries', 'tickets',
     'recurring_service_periods', 'invoice_charges', 'invoices', 'hour_block_audit', 'hour_blocks',
     'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_services', 'contract_lines',
@@ -168,7 +169,7 @@ afterEach(async () => {
     await db(table).where({ tenant }).delete();
   }
   await db('client_contracts').where({ tenant }).update({ created_draft_contract_id: null });
-  for (const table of ['client_contracts', 'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tenants']) {
+  for (const table of ['client_contracts', 'client_billing_profiles', 'contracts', 'service_prices', 'service_catalog', 'service_types', 'users', 'clients', 'tenants']) {
     await db(table).where({ tenant }).delete();
   }
   await db.destroy();
@@ -279,6 +280,70 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
       expect.objectContaining({ entry_date: '2026-12-15', contract_name: 'Term A' }),
       expect.objectContaining({ entry_date: '2027-01-01', contract_name: 'Term A (Renewal Draft)' }),
     ]));
+  });
+
+  it('invoices source-term work after activation with prepaid coverage and pending holds intact', async () => {
+    const w = await setup();
+    const profileId = uuidv4();
+    await db('client_billing_profiles').insert({ tenant, billing_profile_id: profileId,
+      client_id: w.clientId, name: 'Monthly billing', is_default: true });
+    await db('client_billing_cycles').insert({ tenant, billing_cycle_id: uuidv4(),
+      billing_profile_id: profileId, client_id: w.clientId, billing_cycle: 'monthly',
+      effective_date: '2026-12-01', period_start_date: '2026-12-01', period_end_date: '2027-01-01' });
+    await db('client_contracts').where({ tenant }).update({ billing_profile_id: profileId });
+    await db('service_prices').insert({ tenant, service_id: w.serviceId, currency_code: 'EUR', rate: 11000 });
+    const active = await insertBlock(w);
+    const pending = await insertBlock(w);
+    await db('hour_blocks').where({ tenant, block_id: active }).update({ total_minutes: 120, remaining_minutes: 0 });
+    await db('hour_blocks').where({ tenant, block_id: pending }).update({
+      status: 'pending', purchased_at: null, total_minutes: 60, remaining_minutes: 0, valid_from: '2026-11-22',
+    });
+    await db('contract_lines').where({ tenant }).update({ billing_timing: 'arrears', is_active: true });
+    const ticketId = uuidv4();
+    await db('tickets').insert({ tenant, ticket_id: ticketId, client_id: w.clientId,
+      title: 'Source prepaid work', ticket_number: `RA-${ticketId.slice(0, 8)}` });
+    const entries: string[] = [];
+    for (const [index, minutes] of [60, 90, 60].entries()) {
+      const entryId = uuidv4();
+      const workDate = `2026-11-${20 + index}`;
+      entries.push(entryId);
+      await db('time_entries').insert({ tenant, entry_id: entryId, user_id: userId, service_id: w.serviceId,
+        work_item_id: ticketId, work_item_type: 'ticket', contract_line_id: w.sourceLineId,
+        start_time: `${workDate}T10:00:00Z`,
+        end_time: `${workDate}T11:${minutes === 90 ? '30' : '00'}:00Z`,
+        work_date: workDate, work_timezone: 'UTC', billable_duration: minutes,
+        approval_status: 'APPROVED', invoiced: false });
+      await db('hour_block_time_allocations').insert({ tenant, time_entry_id: entryId,
+        block_id: index === 2 ? pending : active, minutes: 60 });
+    }
+    await activateViaUiAction(w.successorClientContractId);
+    expect(await db('hour_blocks').where({ tenant }).pluck('contract_line_id'))
+      .toEqual([w.successorLineId, w.successorLineId]);
+    const { BillingEngine } = await import('../src/lib/billing/billingEngine');
+    const { persistInvoiceCharges } = await import('../src/services/invoiceService');
+    const invoiceId = uuidv4();
+    await db('invoices').insert({ tenant, invoice_id: invoiceId, client_id: w.clientId,
+      invoice_number: `RA-${invoiceId.slice(0, 8)}`, invoice_date: '2026-12-01', due_date: '2026-12-31',
+      total_amount: 0, subtotal: 0, tax: 0, status: 'draft', currency_code: 'EUR' });
+    await db.transaction(async (trx) => {
+      const result = await BillingEngine.forTransaction(trx, tenant)
+        .calculateBillingForExecutionWindow(w.clientId, '2026-12-01', '2027-01-01');
+      expect(result.error).toBeUndefined();
+      const charges = result.charges.filter((charge) => charge.client_contract_line_id === w.sourceLineId);
+      // Only the 30-minute overage costs money; covered and held work are not charged again.
+      expect(charges.reduce((sum, charge) => sum + charge.total, 0)).toBe(5500);
+      expect(charges).toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: 'hour_block', block_id: active, total: 0,
+          hoursUsed: 2, coveredEntryIds: [entries[0]] }),
+      ]));
+      await persistInvoiceCharges(trx, invoiceId, charges, { client_id: w.clientId, tax_region: null },
+        { user: { id: userId } } as any, tenant, { requireRecurringServicePeriodLinkage: false });
+    });
+    const saved = await db('invoice_charges').where({ tenant, invoice_id: invoiceId });
+    expect(saved.reduce((sum, row) => sum + Number(row.net_amount), 0)).toBe(5500);
+    const marked = await db('time_entries').where({ tenant }).whereIn('entry_id', entries).orderBy('start_time');
+    expect(marked.map((entry) => entry.invoiced)).toEqual([true, true, false]);
+    expect(await db('invoice_time_entries').where({ tenant, entry_id: entries[2] })).toHaveLength(0);
   });
 
   it.each([120, 0])('keeps the panel and alerts on the effective owner with %i minutes remaining', async (remaining) => {

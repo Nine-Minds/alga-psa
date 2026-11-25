@@ -224,12 +224,16 @@ describe.runIf(enabled)('Prepaid Block renewal cycle rollover', () => {
     expect(rows[0].trigger_kind).toBe('exhaustion');
   });
 
-  it('only continues past the new cycle start: a term ending on or before it issues nothing; one ending after it does', async () => {
-    const w = await setup({ endDate: '2027-01-01' });
-    expect(await rollover(w, '2027-01-01', '2027-01-01')).toEqual([]);
-    expect(await issuancesOf(w.lineId)).toHaveLength(0);
-    expect(await rollover(w, '2027-01-01', '2027-06-30')).toHaveLength(1);
-    expect(await issuancesOf(w.lineId)).toHaveLength(1);
+  it.each([
+    ['2026-12-31', 0],
+    ['2027-01-01', 1],
+    ['2027-06-30', 1],
+  ] as const)('respects the inclusive assignment end %s at the new cycle start', async (endDate, count) => {
+    const w = await setup({ endDate });
+    expect(await rollover(w, '2027-01-01', endDate)).toHaveLength(count);
+    expect(await issuancesOf(w.lineId)).toHaveLength(count);
+    await rollover(w, '2027-01-01', endDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(count);
   });
 });
 

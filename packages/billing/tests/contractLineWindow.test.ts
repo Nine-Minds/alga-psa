@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  validateContractLineWindow,
   isValidDateOnly,
   normalizeContractLineDate,
   resolveContractLineBillingWindow,
@@ -154,5 +155,22 @@ describe('date-only validation', () => {
     expect(normalizeContractLineDate(new Date(Date.UTC(2026, 3, 1)))).toBe('2026-04-01');
     expect(normalizeContractLineDate('2026-02-30')).toBeNull();
     expect(normalizeContractLineDate(null)).toBeNull();
+  });
+});
+
+describe('validateContractLineWindow assignment boundary', () => {
+  it.each([
+    ['2027-01-01', null],
+    ['2027-01-02', 'Line end date cannot be after the client contract ends.'],
+  ])('validates the exclusive line end %s against the inclusive assignment end', async (end, error) => {
+    const query: any = {
+      where: vi.fn().mockReturnThis(),
+      join: vi.fn().mockReturnThis(),
+      first: vi.fn().mockResolvedValue({ start_date: '2026-01-01', end_date: '2026-12-31' }),
+    };
+    const trx: any = Object.assign(vi.fn(() => query), { raw: vi.fn() });
+    expect(await validateContractLineWindow(trx, 'tenant', 'contract', {
+      start_date: '2026-12-31', end_date: end,
+    })).toBe(error);
   });
 });

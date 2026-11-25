@@ -121,7 +121,7 @@ export async function validateContractLineWindow(
     .first('cc.start_date', 'cc.end_date');
 
   const assignmentStart = normalizeContractLineDate(assignment?.start_date);
-  const assignmentEnd = normalizeContractLineDate(assignment?.end_date);
+  const assignmentEnd = assignmentEndExclusive(normalizeContractLineDate(assignment?.end_date));
 
   if (start && assignmentStart && start < assignmentStart) {
     return 'Line start date cannot be before the client contract starts.';

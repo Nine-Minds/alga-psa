@@ -346,6 +346,23 @@ describe.runIf(enabled)('auto-renew extension', () => {
     expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(dateOnly(first.end_date));
   });
 
+  it.each([true, false])('schedules a one-day fallback renewal exactly once when its trigger is %s', async (triggerOnRenewal) => {
+    const w = await setup({ renewalTermMonths: null, triggerOnRenewal });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ start_date: w.endDate });
+    await runAutoRenewalExtensionPass(db, tenant, w.endDate);
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newCycleStart);
+    const first = await issuancesOf(w.lineId);
+    expect(first).toHaveLength(triggerOnRenewal ? 1 : 0);
+    if (triggerOnRenewal) {
+      expect(first[0].trigger_kind).toBe('renewal');
+      expect(dateOnly(first[0].due_date)).toBe(w.newCycleStart);
+    }
+    await runAutoRenewalExtensionPass(db, tenant, w.endDate);
+    expect(await issuancesOf(w.lineId)).toEqual(first);
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newCycleStart);
+  });
+
   it('retries a renewal issuance after the pending block is finalized', async () => {
     const w = await setup();
     const blockId = await insertBlock(w, 600, shiftDays(200));
