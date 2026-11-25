@@ -179,6 +179,30 @@ const rollover = (w: World, newCycleStart = '2027-01-01', endDate: unknown = nul
   }));
 
 describe.runIf(enabled)('Prepaid Block renewal cycle rollover', () => {
+  it('rechecks activation after waiting for the config lock', async () => {
+    const w = await setup({ endDate: null });
+    const lock = await db.transaction();
+    await lock('contract_line_prepaid_blocks').where({ tenant, contract_line_id: w.lineId }).forUpdate().first();
+    let renewal: Promise<unknown> | undefined;
+    let onQuery: (query: { sql: string }) => void;
+    const waiting = new Promise<void>((resolve) => {
+      onQuery = (query) => {
+        if (query.sql.includes('contract_line_prepaid_blocks') && query.sql.includes('for update')) resolve();
+      };
+      db.on('query', onQuery);
+    });
+    try {
+      renewal = rollover(w);
+      await waiting;
+      await db('contract_lines').where({ tenant, contract_line_id: w.lineId }).update({ is_active: false });
+    } finally {
+      db.off('query', onQuery!);
+      await lock.commit();
+    }
+    expect(await renewal).toEqual([{ contractLineId: w.lineId, action: 'skipped_inactive_line' }]);
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+  });
+
   it('inserts exactly one renewal issuance due on the new cycle start, idempotently, leaving blocks untouched', async () => {
     const w = await setup({ endDate: null });
     const blockId = await insertBlock(w, w.lineId, w.clientContractId, { remaining: 90, expiration: '2027-06-30' });

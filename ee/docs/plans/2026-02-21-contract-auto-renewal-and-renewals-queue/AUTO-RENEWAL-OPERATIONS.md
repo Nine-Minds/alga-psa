@@ -26,7 +26,8 @@ term end unless a non-renewing decision was recorded. The extension:
   the event bus runs sits inside the publish try/catch, so a null would be rejected, logged and
   dropped — no subscriber would run and the client-contract search index would keep the old end
   date;
-- issues the `trigger_on_renewal` prepaid block for the new term, due on its first day;
+- issues the `trigger_on_renewal` prepaid block for active lines within their authored window,
+  due on the new term's first day; retries recheck line activation and dates;
 - materializes the new term's `recurring_service_periods`, so the engine bills it.
 
 **One term is one term.** The new term's length is measured from the start of the term that is
@@ -733,3 +734,34 @@ ends, with invoice and one-day renewal regressions.
 
 The White Rabbit keeps prepaid hours on their rightful dates. 🐇 📅
 ```
+
+## Review follow-up: inactive lines, coverage audit and successor policies
+
+Renewal issuance selection now excludes inactive lines and rechecks activation after
+acquiring the prepaid configuration lock. Deactivation while waiting for that lock,
+or before retrying a renewal previously blocked by a pending block, prevents a new
+purchase. Block ownership transfer behavior is unchanged.
+
+The read-only contract-cadence coverage audit includes the assignment's last day and
+requires service periods through end + 1 day. Coverage ending at the audit date is
+exhausted, because service-period ends are exclusive. The operational SQL example
+uses the same boundaries.
+
+Creating or explicitly replacing a renewal draft preserves assignment ticket policy,
+board, status, priority and assignee overrides, plus all four prepaid replenishment
+overrides. Null inheritance and a zero-day replenishment horizon remain intact; PO
+fields still reset. Existing linked drafts remain untouched unless explicitly replaced.
+
+Validation: 113 PostgreSQL tests passed across draft cloning, prepaid renewal,
+auto-extension and coverage audit suites, plus 26 focused date, activation and wiring
+tests. Billing source/tooling and jobs type checks passed. Tests used only the disposable
+`repro-pg-mc9` container and `renewal_review_mc9` database. No shared infrastructure,
+production data, deployment, revival or back-billing was involved. Existing browser
+evidence is reused for this backend-only follow-up.
+
+The disposable container and its tmpfs database storage have been removed, along
+with the temporary test configuration and secret-provider directory. `git diff
+--check` passed. The requested commit could not be created because staging was
+denied at the parent checkout's `index.lock` (`Operation not permitted`). No Git
+metadata write was retried and nothing was pushed. Mission Control should commit
+the nine changed files, preserving the pre-existing untracked browser evidence.

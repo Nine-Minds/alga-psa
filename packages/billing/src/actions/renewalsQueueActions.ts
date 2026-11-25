@@ -887,6 +887,15 @@ async function createRenewalDraftInTransaction(
       'cc.renewal_term_months',
       'cc.use_tenant_renewal_defaults',
       'cc.billing_profile_id',
+      'cc.renewal_due_date_action_policy',
+      'cc.renewal_ticket_board_id',
+      'cc.renewal_ticket_status_id',
+      'cc.renewal_ticket_priority',
+      'cc.renewal_ticket_assignee_id',
+      'cc.prepaid_replenishment_tier',
+      'cc.prepaid_credit_replenishment_amount',
+      'cc.prepaid_bucket_replenishment_minutes',
+      'cc.prepaid_replenishment_horizon_days',
       'c.contract_name',
       'c.contract_description',
       'c.billing_frequency',
@@ -1037,6 +1046,21 @@ async function createRenewalDraftInTransaction(
   clientContractInsert.notice_period_days = (source as any).notice_period_days ?? null;
   clientContractInsert.renewal_term_months = (source as any).renewal_term_months ?? null;
   clientContractInsert.use_tenant_renewal_defaults = (source as any).use_tenant_renewal_defaults ?? true;
+  // Keep explicit automation policies and routing, including null inheritance and a
+  // zero-day replenishment horizon. Renewal must not silently opt into tenant automation.
+  for (const field of [
+    'renewal_due_date_action_policy',
+    'renewal_ticket_board_id',
+    'renewal_ticket_status_id',
+    'renewal_ticket_priority',
+    'renewal_ticket_assignee_id',
+    'prepaid_replenishment_tier',
+    'prepaid_credit_replenishment_amount',
+    'prepaid_bucket_replenishment_minutes',
+    'prepaid_replenishment_horizon_days',
+  ]) {
+    clientContractInsert[field] = (source as any)[field] ?? null;
+  }
 
   await db.table('client_contracts').insert(clientContractInsert);
 

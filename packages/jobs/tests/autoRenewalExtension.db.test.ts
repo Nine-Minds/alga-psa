@@ -425,14 +425,22 @@ describe.runIf(enabled)('auto-renew extension', () => {
     expect(await issuancesOf(w.lineId)).toHaveLength(expected);
   });
 
-  it('rechecks a line ended before a blocked renewal issuance can be retried', async () => {
+  it('does not purchase a renewal block for an inactive line', async () => {
+    const w = await setup();
+    await db('contract_lines').where({ tenant, contract_line_id: w.lineId }).update({ is_active: false });
+    await processRenewalQueueHandler({ tenantId: tenant });
+    expect(dateOnly((await assignment(w.clientContractId)).end_date)).toBe(w.newEndDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+  });
+
+  it.each(['ended', 'deactivated'])('rechecks a line %s before a blocked renewal issuance can be retried', async (change) => {
     const w = await setup();
     const blockId = await insertBlock(w, 600, shiftDays(200));
     await db('hour_blocks').where({ tenant, block_id: blockId }).update({ status: 'pending' });
     await processRenewalQueueHandler({ tenantId: tenant });
     expect(await issuancesOf(w.lineId)).toHaveLength(0);
     await db('contract_lines').where({ tenant, contract_line_id: w.lineId })
-      .update({ end_date: w.newCycleStart });
+      .update(change === 'ended' ? { end_date: w.newCycleStart } : { is_active: false });
     await db('hour_blocks').where({ tenant, block_id: blockId }).update({ status: 'active' });
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${w.newCycleStart}T12:00:00Z`));

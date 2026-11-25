@@ -41,7 +41,7 @@ async function blockLineIds(
   const query = db.table('contract_lines as cl');
   db.tenantJoin(query, 'contract_line_prepaid_blocks as cfg', 'cfg.contract_line_id', 'cl.contract_line_id');
   query.where({ 'cl.contract_id': contractId });
-  if (filter.triggerOnRenewal) query.where({ 'cfg.trigger_on_renewal': true });
+  if (filter.triggerOnRenewal) query.where({ 'cfg.trigger_on_renewal': true, 'cl.is_active': true });
   const rows: Array<{ contract_line_id: string }> = await query
     .orderBy('cl.contract_line_id', 'asc')
     .select('cl.contract_line_id');
@@ -53,6 +53,7 @@ export type RenewalIssuanceOutcome =
   | { contractLineId: string; action: 'already_issued' }
   | { contractLineId: string; action: 'skipped_open_issuance'; openKind: string; openDueDate: string | null }
   | { contractLineId: string; action: 'skipped_pending_block' }
+  | { contractLineId: string; action: 'skipped_inactive_line' }
   | { contractLineId: string; action: 'skipped_outside_line_window' }
   | { contractLineId: string; action: 'skipped_line_started_after_cycle' };
 
@@ -75,7 +76,8 @@ export interface RolledRenewalCycle {
  * block config (or the line itself) was created on or after the cycle start never owed that renewal
  * (`skipped_line_started_after_cycle`), which keeps a deploy from back-filling old cycles.
  * Authored line windows are half-open: start <= cycle start < end. Check them on every call,
- * including retries after a pending block or open issuance has cleared.
+ * including retries after a pending block or open issuance has cleared. Only active lines
+ * can renew; recheck activation after acquiring the config lock as well as during selection.
  *
  * Idempotent per (line, assignment, cycle start): a `renewal` issuance already recorded for that
  * due date in any status (including `invoiced`, after the block was already issued) is not repeated.
@@ -103,7 +105,11 @@ export async function scheduleRenewalIssuancesForRolledCycle(
 
     const line = await table(trx, tenant, 'contract_lines')
       .where({ contract_line_id: contractLineId })
-      .first('created_at', 'start_date', 'end_date');
+      .first('created_at', 'start_date', 'end_date', 'is_active');
+    if (line && !line.is_active) {
+      outcomes.push({ contractLineId, action: 'skipped_inactive_line' });
+      continue;
+    }
     const lineStart = toDateOnly(line?.start_date);
     const lineEnd = toDateOnly(line?.end_date);
     if (!line || (lineStart && lineStart > cycle.newCycleStart) || (lineEnd && lineEnd <= cycle.newCycleStart)) {

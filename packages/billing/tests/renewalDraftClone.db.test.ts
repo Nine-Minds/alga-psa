@@ -295,6 +295,29 @@ const replaceDraft = async (clientContractId: string) => {
 };
 
 describe.runIf(enabled)('renewal draft dates', () => {
+  it.each(['queue_only', 'create_ticket', null] as const)('preserves automation overrides and inheritance (%s)', async (policy) => {
+    const w = await setup();
+    const overrides = {
+      renewal_due_date_action_policy: policy,
+      renewal_ticket_board_id: policy ? uuidv4() : null,
+      renewal_ticket_status_id: policy ? uuidv4() : null,
+      renewal_ticket_priority: policy ? uuidv4() : null,
+      renewal_ticket_assignee_id: policy ? userId : null,
+      prepaid_replenishment_tier: policy ? 'notify' : null,
+      prepaid_credit_replenishment_amount: policy ? '12345' : null,
+      prepaid_bucket_replenishment_minutes: policy ? '240' : null,
+      prepaid_replenishment_horizon_days: policy ? 0 : null,
+    };
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update(overrides);
+    for (const action of [createDraft, replaceDraft]) {
+      const result = await action(w.clientContractId);
+      const successor = await db('client_contracts')
+        .where({ tenant, client_contract_id: result.draft_client_contract_id }).first();
+      expect(successor).toMatchObject(overrides);
+      expect(successor.use_tenant_renewal_defaults).toBe(false);
+    }
+  });
+
   it('starts the day after the expiring term ends and runs renewal_term_months', async () => {
     const w = await setup();
     const result = await createDraft(w.clientContractId);
