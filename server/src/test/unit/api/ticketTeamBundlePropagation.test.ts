@@ -149,6 +149,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   },
 }));
 
+import { removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { TicketService } from '../../../lib/api/services/TicketService';
 import { updateTicketInTransaction } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -207,6 +208,24 @@ async function update(surface: string, patch: Record<string, any>, propagateToCh
 }
 
 describe.each(['REST', 'cached'])('%s team updates through real bundle propagation', surface => {
+  it('preserves support resources through principal restoration and remove_all', async () => {
+    state.rows.ticket_bundle_settings = [];
+    await update(surface, { assigned_team_id: team });
+    state.rows.ticket_resources.find(row => row.ticket_id === master && row.additional_user_id === member).role = 'support';
+    state.rows.ticket_resources.push({ tenant, ticket_id: master, assigned_to: principal, additional_user_id: support, role: 'support' });
+    state.events = [];
+    await update(surface, { assigned_to: null });
+    const resources = () => state.rows.ticket_resources.filter(row => row.ticket_id === master);
+    expect(resources()).toHaveLength(2);
+    expect(resources()).toEqual(expect.arrayContaining([member, support].map(additional_user_id =>
+      expect.objectContaining({ additional_user_id, assigned_to: lead, role: 'support' }))));
+    expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED' && event.payload.ticketId === master)).toHaveLength(1);
+    await removeTeamFromTicketCore(trx as any, tenant, actor, master, { mode: 'remove_all' });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: null });
+    expect(resources()).toHaveLength(2);
+    expect(resources().every(row => row.role === 'support' && row.assigned_to === lead)).toBe(true);
+  });
+
   it.each(['board', 'client'])('restores a retained team principal after a %s-only move releases a seat technician', async placement => {
     state.rows.tickets[0].assigned_team_id = team;
     state.rows.boards = [{ board_id: id(81), is_inactive: false }];

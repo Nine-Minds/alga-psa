@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TicketModel } from '../ticketModel';
+import { removeTeamFromTicketCore } from '../../services/tickets/teamAssignmentCore';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
@@ -172,6 +173,51 @@ describe('model team column enforcement', () => {
       changes: expect.objectContaining({ assigned_to: { old: lead, new: nextAssignee } }),
     }));
   });
+  it.each([lead, explicit])('preserves support roles through principal restoration from %s and team removal', async previousPrincipal => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: previousPrincipal }, id(20), trx);
+    rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
+    rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: previousPrincipal, additional_user_id: id(40), role: 'support' });
+    const publishTicketUpdated = vi.fn(async () => {
+      expect(rows.ticket_resources).toHaveLength(2);
+      expect(rows.ticket_resources).toEqual(expect.arrayContaining([member, id(40)].map(additional_user_id =>
+        expect.objectContaining({ additional_user_id, assigned_to: lead, role: 'support' }))));
+    });
+    await trx.transaction((conn: any) => TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), conn, {}, { publishTicketUpdated } as any));
+    expect(publishTicketUpdated).toHaveBeenCalledTimes(1);
+    await removeTeamFromTicketCore(trx, id(20), null, ticketId, { mode: 'remove_all' });
+    expect(rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: null });
+    expect(rows.ticket_resources).toHaveLength(2);
+    expect(rows.ticket_resources.every(row => row.role === 'support' && row.assigned_to === lead)).toBe(true);
+  });
+
+  it('prunes stranded seat support after restoring a principal during a placement change', async () => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    rows.ticket_resources[0].role = 'support';
+    rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(40), role: 'support' });
+    rows.co_managed_seat_assignments = [{ user_id: id(40), arrangement_id: id(80), state: 'active' }];
+    vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
+    await TicketModel.updateTicket(ticketId, { assigned_to: null, client_id: id(81) }, id(20), trx);
+    expect(rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
+    expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, assigned_to: lead, role: 'support' })]);
+    expect(releaseSeatTicketOnMove).toHaveBeenCalledTimes(2); // Initial team setup and the placement patch.
+  });
+
+  it('rolls back detached support resources when restoring a leadless team is refused', async () => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    rows.ticket_resources[0].role = 'support';
+    rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(40), role: 'support' });
+    rows.teams[0].manager_id = null;
+    const before = structuredClone(rows);
+    const publishTicketUpdated = vi.fn();
+    await expect(trx.transaction((conn: any) => TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), conn, {}, { publishTicketUpdated } as any)))
+      .rejects.toMatchObject({ kind: 'team_lead_missing' });
+    expect(rows).toEqual(before);
+    expect(publishTicketUpdated).not.toHaveBeenCalled();
+  });
+
   it('restores the guarded lead when clearing a principal while retaining its team', async () => {
     const { trx, rows } = fixture();
     await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: explicit }, id(20), trx);

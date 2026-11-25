@@ -165,6 +165,27 @@ async function update(surface: string, patch: Record<string, any> = { assigned_t
 }
 
 describe.each(['ordinary', 'inbound'])('%s team updates through the core', surface => {
+  it('preserves both support roles through principal restoration and remove_all', async () => {
+    state.rows.tickets[0].master_ticket_id = null;
+    await update(surface, { assigned_team_id: teamId, assigned_to: explicit });
+    state.rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
+    state.rows.ticket_resources.push({ tenant, ticket_id: ticketId, assigned_to: explicit, additional_user_id: nonmember, role: 'support' });
+    state.events = [];
+    vi.mocked(publishTicketTransitionsAfterCommit).mockClear();
+    const result = await update(surface, { assigned_to: null });
+    expect(surface === 'ordinary' ? result === 'success' : (result as any).success).toBe(true);
+    expect(state.rows.tickets[0].assigned_to).toBe(lead);
+    expect(state.rows.ticket_resources).toHaveLength(3);
+    expect(state.rows.ticket_resources).toEqual(expect.arrayContaining([member, nonmember].map(additional_user_id =>
+      expect.objectContaining({ additional_user_id, assigned_to: lead, role: 'support' }))));
+    expect(state.rows.ticket_resources.find(row => row.additional_user_id === otherMember)).toMatchObject({ role: 'team_member', assigned_to: lead });
+    if (surface === 'ordinary') expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    else expect(publishTicketTransitionsAfterCommit).toHaveBeenCalledTimes(1);
+    await removeTeamFromTicketCore(trx as any, tenant, actor, ticketId, { mode: 'remove_all' });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: null });
+    expect(state.rows.ticket_resources.map(row => row.additional_user_id).sort()).toEqual([member, nonmember].sort());
+  });
+
   it('restores the team principal on a client-only move that releases a technician', async () => {
     Object.assign(state.rows.tickets[0], { master_ticket_id: null, assigned_team_id: teamId, assigned_to: explicit });
     state.rows.ticket_resources = [{ tenant, ticket_id: ticketId, assigned_to: explicit, additional_user_id: member, role: 'team_member' }];

@@ -2495,7 +2495,7 @@ export class TicketService extends BaseService<ITicket> {
       }
       // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
       // after the write, clears and drops the seat technicians it strands (F094).
-      const finalizeResourceReassignment = isChangingAssignment
+      let finalizeResourceReassignment = isChangingAssignment
         ? await prepareTicketResourceReassignment(
           trx,
           context.tenant,
@@ -2512,14 +2512,19 @@ export class TicketService extends BaseService<ITicket> {
         .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id as string | null | undefined) })
         .returning('*');
 
-      if (finalizeResourceReassignment) {
-        await finalizeResourceReassignment();
+      // Retain detached resources until a temporarily null principal is resolved.
+      if (finalizeResourceReassignment && ticket.assigned_to) {
+        await finalizeResourceReassignment(ticket.assigned_to);
+        finalizeResourceReassignment = null;
+      }
+
+      if (isChangingAssignment) {
         // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
         await recordTicketAssigneeChange(trx, context.tenant, id);
       }
 
       // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-      const placementRelease = await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
       if (placementRelease.assigneeCleared) {
         ticket.assigned_to = null;
       }
@@ -2539,6 +2544,12 @@ export class TicketService extends BaseService<ITicket> {
         if (propagationData.assigned_to !== undefined || ticket.assigned_to !== currentTicket.assigned_to) {
           propagationData.assigned_to = ticket.assigned_to;
         }
+      }
+
+      if (finalizeResourceReassignment) {
+        await finalizeResourceReassignment(ticket.assigned_to);
+        // Seat cleanup must see the restored resources when the patch also moves the ticket.
+        await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
       }
 
       if (clearsResponseStateOnClose) {

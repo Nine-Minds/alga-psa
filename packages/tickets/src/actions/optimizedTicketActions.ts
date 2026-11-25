@@ -3238,10 +3238,9 @@ export async function updateTicketInTransaction(
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
 
-    // Remove resource foreign keys before changing the principal. A null
-    // principal drops the old resources; team enforcement below adds its members
-    // against the resolved lead, never a null resource assignee.
-    const finalizeResourceReassignment = isChangingAssignment
+    // Remove resource foreign keys before changing the principal, retaining
+    // their roles until the final principal is known.
+    let finalizeResourceReassignment = isChangingAssignment
       ? await prepareTicketResourceReassignment(
         trx, tenant, id, currentTicket.assigned_to, updateData.assigned_to,
       )
@@ -3253,8 +3252,13 @@ export async function updateTicketInTransaction(
       .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
       .returning('*');
 
-    if (finalizeResourceReassignment) {
-      await finalizeResourceReassignment();
+    // Retain detached resources until a temporarily null principal is resolved.
+    if (finalizeResourceReassignment && updatedTicket.assigned_to) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      finalizeResourceReassignment = null;
+    }
+
+    if (isChangingAssignment) {
       // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
       await recordTicketAssigneeChange(trx, tenant, id);
     }
@@ -3264,7 +3268,7 @@ export async function updateTicketInTransaction(
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    const placementRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
     if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
@@ -3286,6 +3290,12 @@ export async function updateTicketInTransaction(
         propagationData.assigned_to = updatedTicket.assigned_to;
       }
       updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+    }
+
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      // Seat cleanup must see the restored resources when the patch also moves the ticket.
+      await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
     }
 
     // Emit expanded domain transition events for workflow v2 triggers.

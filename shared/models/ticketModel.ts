@@ -1499,7 +1499,7 @@ export class TicketModel {
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
 
-    const finalizeResourceReassignment = reassigning
+    let finalizeResourceReassignment = reassigning
       ? await prepareTicketResourceReassignment(trx, tenant, ticketId, currentTicket.assigned_to, updateData.assigned_to)
       : null;
 
@@ -1517,7 +1517,12 @@ export class TicketModel {
       throw new Error('Ticket not found or update failed');
     }
 
-    if (finalizeResourceReassignment) await finalizeResourceReassignment();
+    // A null intermediate principal may still resolve to the retained team's lead.
+    // Keep detached resources until then; explicit principals finalize before seat cleanup.
+    if (finalizeResourceReassignment && updatedTicket.assigned_to) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      finalizeResourceReassignment = null;
+    }
 
     if ('assigned_to' in updateData && (updateData.assigned_to ?? null) !== (currentTicket.assigned_to ?? null)) {
       // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
@@ -1525,7 +1530,7 @@ export class TicketModel {
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    const placementRelease = await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
     if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
@@ -1542,6 +1547,12 @@ export class TicketModel {
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
       updateData.assigned_to = updatedTicket.assigned_to;
     }
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      // Seat cleanup must see the restored resources when the patch also moves the ticket.
+      await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    }
+
     const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
 
     // Publish update event if publisher provided
