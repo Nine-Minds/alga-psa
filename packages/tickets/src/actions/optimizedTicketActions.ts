@@ -3484,7 +3484,9 @@ export async function updateTicketInTransaction(
             ticketId: id,
             userId: newAssigneeId, // Legacy: assigned user
             assignedByUserId: user.user_id,
-            assignedTeamId: updatedTicket.assigned_team_id ?? undefined,
+            assignedTeamId: updatedTicket.assigned_team_id !== currentTicket.assigned_team_id
+              ? updatedTicket.assigned_team_id ?? undefined
+              : undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
             newAssigneeId,

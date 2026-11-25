@@ -2068,7 +2068,9 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
             ticketId: id,
             userId: updatedTicket.assigned_to, // Legacy: assigned user
             assignedByUserId: user.user_id,
-            assignedTeamId: updatedTicket.assigned_team_id ?? undefined,
+            assignedTeamId: updatedTicket.assigned_team_id !== currentTicket.assigned_team_id
+              ? updatedTicket.assigned_team_id ?? undefined
+              : undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
             newAssigneeId: updatedTicket.assigned_to,

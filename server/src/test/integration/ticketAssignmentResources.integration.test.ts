@@ -382,7 +382,17 @@ describe('ticket assignment and additional agents', () => {
         expect.objectContaining({ assigned_to: userA, additional_user_id: userB, role: 'team_member' }),
       ]);
       expect(assignments()).toHaveLength(1);
-      expect(assignments()[0].payload).toMatchObject({ newAssigneeId: userA, assignedTeamId: teamId });
+      expect(assignments()[0].payload).toMatchObject({ newAssigneeId: userA });
+      expect(assignments()[0].payload).not.toHaveProperty('assignedTeamId');
+    });
+
+    it('keeps person-only reassignments individual on a team-owned ticket', async () => {
+      await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, teamId));
+      expect(await update({ assigned_to: userC })).toBe('success');
+      expect(assignments()).toHaveLength(1);
+      expect(assignments()[0].payload).toMatchObject({ previousAssigneeId: userA, newAssigneeId: userC });
+      expect(assignments()[0].payload).not.toHaveProperty('assignedTeamId');
+      expect(assignments()[0].payload.changes).not.toHaveProperty('assigned_team_id');
     });
 
     it('announces a new team once with an unchanged explicit principal', async () => {

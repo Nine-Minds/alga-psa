@@ -599,7 +599,20 @@ describe('updateTicketWithCache live updates', () => {
     expect(resources).toEqual([expect.objectContaining({ assigned_to: 'lead-1', additional_user_id: 'member-1' })]);
     const assignments = publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
     expect(assignments).toHaveLength(1);
-    expect(assignments[0].payload).toMatchObject({ newAssigneeId: 'lead-1', assignedTeamId: explicitTeam ? 'team-2' : 'team-1' });
+    expect(assignments[0].payload).toMatchObject({ newAssigneeId: 'lead-1' });
+    expect(assignments[0].payload.assignedTeamId).toBe(explicitTeam ? 'team-2' : undefined);
+  });
+
+  it('keeps a person-only reassignment individual when the ticket retains its team', async () => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }),
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: 'explicit-user' })).toBe('success');
+    const assignments = publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0].payload).toMatchObject({ previousAssigneeId: 'old-user', newAssigneeId: 'explicit-user' });
+    expect(assignments[0].payload).not.toHaveProperty('assignedTeamId');
   });
 
   it('announces a team change once while preserving the principal and old resources', async () => {

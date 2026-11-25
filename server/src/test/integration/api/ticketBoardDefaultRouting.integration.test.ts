@@ -214,7 +214,8 @@ describe('REST ticket creation applies board-default routing', () => {
     ]);
     const assignments = () => vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED');
     expect(assignments()).toHaveLength(1);
-    expect(assignments()[0][0].payload).toMatchObject({ newAssigneeId: otherUserId, assignedTeamId: defaultTeamId });
+    expect(assignments()[0][0].payload).toMatchObject({ newAssigneeId: otherUserId });
+    expect(assignments()[0][0].payload).not.toHaveProperty('assignedTeamId');
     await service.update(ticket.ticket_id!, { assigned_to: null }, { tenant, userId: actorId } as any);
     expect(assignments()).toHaveLength(1);
     const cleared = await service.update(ticket.ticket_id!, { assigned_to: null, assigned_team_id: null }, { tenant, userId: actorId } as any);

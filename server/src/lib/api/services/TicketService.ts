@@ -2608,7 +2608,9 @@ export class TicketService extends BaseService<ITicket> {
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: context.tenant,
         publishAssignment: true,
-        assignmentPayloadExtras: { suppressContactNotifications, suppressInternalNotifications },
+        // TICKET_UPDATED below notifies the final principal and all resources.
+        // Retain the assignment event without notifying those staff twice.
+        assignmentPayloadExtras: { suppressContactNotifications, suppressInternalNotifications: true },
         before: {
           ticketId: id,
           statusId: currentTicket.status_id,

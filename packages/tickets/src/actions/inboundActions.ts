@@ -250,6 +250,8 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
         tenant: ctx.tenant,
         before: transitionBefore,
         publishAssignment: true,
+        // The model's TICKET_UPDATED already notifies the principal/resources.
+        assignmentPayloadExtras: { suppressInternalNotifications: true },
         correlationId: ctx.deliveryId,
       });
       return updated;

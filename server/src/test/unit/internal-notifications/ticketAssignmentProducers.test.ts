@@ -1,0 +1,186 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Exercise real REST/webhook orchestration, lifecycle payloads and notification
+// handlers. Only persistence, unrelated write effects and delivery are doubled.
+const state = vi.hoisted(() => ({
+  ticket: {} as Record<string, any>,
+  events: [] as Array<{ eventType: string; payload: Record<string, any> }>,
+  notify: vi.fn(async () => undefined),
+}));
+
+function table(name: string) {
+  let updated = false;
+  const rows = () => {
+    if (name.startsWith('tickets')) return [{ ...state.ticket }];
+    if (name === 'ticket_resources') return [{ additional_user_id: 'member' }, { additional_user_id: 'support' }];
+    if (name === 'team_members') return [{ user_id: 'lead' }, { user_id: 'member' }];
+    if (name === 'teams') return [{ team_name: 'Support team' }];
+    if (name === 'users') return [{ first_name: 'Test', last_name: 'Agent' }];
+    return [];
+  };
+  const query: any = {
+    select: () => query, where: () => query, whereIn: () => query,
+    andWhere: () => query, whereNotNull: () => query,
+    first: async () => rows()[0],
+    update: (data: Record<string, any>) => {
+      if (!name.startsWith('tickets')) throw new Error(`Unexpected write: ${name}`);
+      Object.assign(state.ticket, data);
+      updated = true;
+      return query;
+    },
+    returning: async () => {
+      expect(updated).toBe(true);
+      return rows();
+    },
+    then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows()).then(resolve),
+  };
+  return query;
+}
+
+function createKnex() {
+  return {
+    raw: vi.fn(),
+    transaction: async (callback: (trx: any) => Promise<unknown>) => {
+      const trx = { raw: vi.fn(), commit: vi.fn(async () => undefined), rollback: vi.fn(async () => undefined) };
+      try {
+        const result = await callback(trx);
+        await trx.commit();
+        return result;
+      } catch (error) {
+        await trx.rollback();
+        throw error;
+      }
+    },
+  };
+}
+
+vi.mock('@alga-psa/db', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/db')>(),
+  createTenantKnex: async () => ({ knex: createKnex() }),
+  tenantDb: () => ({ table, tenantJoin: vi.fn() }),
+  releaseSeatTicketOnMove: async () => ({ assigneeCleared: false }),
+  recordTicketAssigneeChange: async () => undefined,
+}));
+vi.mock('@alga-psa/db/reassignTicketResources', () => ({ prepareTicketResourceReassignment: async () => async () => undefined }));
+vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: async () => undefined }));
+vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: async () => undefined }));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: async () => undefined }));
+vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', () => ({ propagateBundleMasterStatus: async () => undefined }));
+vi.mock('@alga-psa/shared/lib/ticketActivity', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/shared/lib/ticketActivity')>(),
+  buildCuratedTicketDiffWithLabels: async () => ({}),
+}));
+vi.mock('@alga-psa/shared/services/tickets/teamAssignmentCore', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/shared/services/tickets/teamAssignmentCore')>(),
+  applyTicketTeamColumnChange: async (_trx: unknown, _tenant: string, _actor: string, _id: string, change: any) => {
+    state.ticket.assigned_team_id = change.nextTeamId;
+    state.ticket.assigned_to ??= 'lead';
+  },
+}));
+vi.mock('@alga-psa/shared/models/ticketModel', () => ({
+  TicketModel: {
+    updateTicket: async (_id: string, patch: Record<string, any>, tenant: string, _trx: unknown, _options: unknown, publisher: any) => {
+      const before = { ...state.ticket };
+      Object.assign(state.ticket, patch);
+      if (state.ticket.assigned_team_id) state.ticket.assigned_to ??= 'lead';
+      const changes = Object.fromEntries(['assigned_to', 'assigned_team_id', 'title']
+        .filter(key => before[key] !== state.ticket[key])
+        .map(key => [key, { old: before[key], new: state.ticket[key] }]));
+      await publisher.publishTicketUpdated({ tenantId: tenant, ticketId: state.ticket.ticket_id, changes });
+      return { ...state.ticket };
+    },
+  },
+}));
+vi.mock('@alga-psa/shared/inboundWebhooks/externalEntityMappings', () => ({ lookupAlgaEntityByExternalId: async () => ({ algaEntityId: 'ticket' }) }));
+vi.mock('@alga-psa/event-bus/publishers', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: async (event: any) => { state.events.push({ ...event, payload: { ...event.payload, tenantId: 'tenant' } }); },
+  publishBuiltWorkflowPayload: async (event: any) => { state.events.push(event); },
+}));
+vi.mock('@alga-psa/notifications/actions', () => ({ createNotificationFromTemplateInternal: state.notify }));
+vi.mock('../../../lib/utils/notificationLinkResolver', () => ({ resolveNotificationLinks: async () => ({ internalUrl: '/ticket', portalUrl: '/portal/ticket' }) }));
+
+import { TicketService } from '../../../lib/api/services/TicketService';
+import { ticketInboundActions } from '@alga-psa/tickets/actions/inboundActions';
+import { internalNotificationSubscriberTestHarness as subscriber } from '../../../lib/eventBus/subscribers/internalNotificationSubscriber';
+import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.events = [];
+  state.ticket = {
+    ticket_id: 'ticket', tenant: 'tenant', ticket_number: 'T-1', title: 'Assignment test',
+    status_id: 'status', board_id: 'board', priority_id: 'priority', client_id: 'client',
+    assigned_to: null, assigned_team_id: null, contact_name_id: null,
+    entered_at: '2026-01-01T00:00:00Z', attributes: {},
+  };
+});
+
+async function update(surface: string, patch: Record<string, unknown>) {
+  if (surface === 'REST') {
+    const service = new TicketService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: createKnex() });
+    await service.update('ticket', patch as any, { tenant: 'tenant', userId: 'actor' } as any);
+  } else {
+    const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
+    expect(await action.handle({
+      tenant: 'tenant', webhookSlug: 'team-rule', deliveryId: 'delivery', headers: {}, rawBody: {}, idempotencyKey: null,
+    }, { external_id: 'external', ...patch } as any)).toMatchObject({ success: true });
+  }
+}
+
+async function deliver() {
+  const opts = { db: { raw: vi.fn() } as any, propagateErrors: true };
+  for (const event of state.events) {
+    if (event.eventType === 'TICKET_ASSIGNED') await subscriber.handleTicketAssigned(event as any, opts);
+    if (event.eventType === 'TICKET_UPDATED') await subscriber.handleTicketUpdated(event as any, opts);
+  }
+}
+
+describe.each(['REST', 'webhook'])('%s assignment event delivery', surface => {
+  it.each([false, true])('notifies each final staff recipient once (mixed update: %s)', async mixed => {
+    await update(surface, { assigned_team_id: 'team', ...(mixed ? { title: 'Changed title' } : {}) });
+    expect(state.events.map(event => event.eventType).sort()).toEqual(['TICKET_ASSIGNED', 'TICKET_UPDATED']);
+    expect(state.events.find(event => event.eventType === 'TICKET_ASSIGNED')?.payload).toMatchObject({
+      assignedTeamId: 'team', userId: 'lead', suppressInternalNotifications: true,
+    });
+    await deliver();
+    const notifications = state.notify.mock.calls.map((call: any) => call[1]);
+    expect(notifications.map(n => n.user_id).sort()).toEqual(['lead', 'member', 'support']);
+    expect(notifications.every(n => n.template_name === 'ticket-reassigned')).toBe(true);
+  });
+
+  it('preserves individual reassignment semantics on a team-owned ticket', async () => {
+    Object.assign(state.ticket, { assigned_team_id: 'team', assigned_to: 'previous-user' });
+    await update(surface, { assigned_to: 'lead' });
+    const assignment = state.events.find(event => event.eventType === 'TICKET_ASSIGNED')!;
+    expect(assignment.payload).toMatchObject({ previousAssigneeId: 'previous-user', newAssigneeId: 'lead' });
+    expect(readAssignedTeamId(assignment.payload)).toBeUndefined();
+    await deliver();
+    expect(state.notify.mock.calls.map((call: any) => call[1].user_id).sort()).toEqual(['lead', 'member', 'support']);
+  });
+
+  it('announces a team switch with an unchanged principal and delivers once', async () => {
+    Object.assign(state.ticket, { assigned_team_id: 'previous-team', assigned_to: 'lead' });
+    await update(surface, { assigned_team_id: 'team' });
+    expect(state.events.map(event => event.eventType).sort()).toEqual(['TICKET_ASSIGNED', 'TICKET_UPDATED']);
+    expect(readAssignedTeamId(state.events.find(event => event.eventType === 'TICKET_ASSIGNED')!.payload)).toBe('team');
+    await deliver();
+    expect(state.notify.mock.calls.map((call: any) => call[1].user_id).sort()).toEqual(['lead', 'member', 'support']);
+  });
+
+  it('notifies staff on an ordinary update with no assignment event', async () => {
+    Object.assign(state.ticket, { assigned_team_id: 'team', assigned_to: 'lead' });
+    await update(surface, { title: 'Changed title' });
+    expect(state.events.map(event => event.eventType)).toEqual(['TICKET_UPDATED']);
+    await deliver();
+    expect(state.notify).toHaveBeenCalledTimes(3);
+  });
+});
+
+it('honors REST internal suppression across both domain events', async () => {
+  await update('REST', { assigned_team_id: 'team', suppressContactNotifications: true, suppressInternalNotifications: true });
+  expect(state.events.map(event => event.eventType).sort()).toEqual(['TICKET_ASSIGNED', 'TICKET_UPDATED']);
+  await deliver();
+  expect(state.notify).not.toHaveBeenCalled();
+});

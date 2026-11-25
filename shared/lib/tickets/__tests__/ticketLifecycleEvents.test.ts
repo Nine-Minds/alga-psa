@@ -75,6 +75,17 @@ function createKnex() {
 }
 
 describe('buildTicketTransitionEvents', () => {
+  it.each(['team', null])('keeps person-only reassignment individual (retained team: %s)', assignedTeamId => {
+    const events = buildTicketTransitionEvents({
+      before: { ...base, assignedTeamId },
+      after: { ...base, assignedTeamId, assignedTo: 'u2' },
+      ctx: { ...ctx, publishAssignment: true },
+    });
+    expect(types(events)).toEqual(['TICKET_ASSIGNED']);
+    expect(events[0].payload).toMatchObject({ previousAssigneeId: 'u1', newAssigneeId: 'u2' });
+    expect(events[0].payload).not.toHaveProperty('assignedTeamId');
+  });
+
   it.each([null, 'u1'])('announces a team change once with resolved principal (before: %s)', assignedTo => {
     const before = { ...base, assignedTo, assignedTeamId: null };
     const after = { ...base, assignedTeamId: 'team' };

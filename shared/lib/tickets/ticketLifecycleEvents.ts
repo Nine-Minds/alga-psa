@@ -183,7 +183,9 @@ export function buildTicketTransitionEvents(params: {
       payload: buildTicketAssignedPayload({
         ticketId: after.ticketId,
         userId: newAssignedTo,
-        assignedTeamId: after.assignedTeamId ?? undefined,
+        assignedTeamId: after.assignedTeamId !== normalizeUuid(before.assignedTeamId)
+          ? after.assignedTeamId ?? undefined
+          : undefined,
         assignedByUserId: ctx.actorUserId,
         previousAssigneeId: previousAssignedTo,
         previousAssigneeType: previousAssignedTo ? 'user' : undefined,

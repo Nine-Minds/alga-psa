@@ -31,7 +31,10 @@ describe('inbound team assignment refusals', () => {
     const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
     expect(await action.handle(ctx, { external_id: 'external', ...fields } as any)).toMatchObject({ success: true });
     expect(state.update).toHaveBeenCalledExactlyOnceWith('ticket', fields, 'tenant', expect.anything(), {}, expect.any(WorkflowEventPublisher));
-    expect(state.transitions).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ publishAssignment: true }));
+    expect(state.transitions).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
+      publishAssignment: true,
+      assignmentPayloadExtras: { suppressInternalNotifications: true },
+    }));
   });
 
   it.each(['createTicket', 'updateTicketByExternalId'])('%s reports the readable reason after transaction rollback', async name => {
