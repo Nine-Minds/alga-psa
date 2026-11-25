@@ -24,6 +24,7 @@ import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
   assertBundlePropagationAuthority,
   BundlePropagationConfirmationRequiredError,
+  BundleTeamAssignmentRequiredError,
   type BundlePropagationChild,
   type BundlePropagationUnaffectedChild,
   type BundlePropagationUser,
@@ -1158,6 +1159,7 @@ interface DerivedBundleChildRow {
   status_id: string | null;
   is_closed: boolean;
   assigned_to: string | null;
+  assigned_team_id: string | null;
   priority_id: string | null;
   closed_at: string | null;
   closed_by: string | null;
@@ -1168,9 +1170,15 @@ interface DerivedBundleChildRow {
 async function prepareChildResourceReassignments(
   trx: Knex.Transaction,
   tenant: string,
-  children: ReadonlyArray<{ ticket_id?: unknown; assigned_to?: unknown }>,
+  children: ReadonlyArray<{ ticket_id?: unknown; assigned_to?: unknown; assigned_team_id?: unknown }>,
   written: Record<string, unknown>,
 ): Promise<() => Promise<void>> {
+  // Check the entire affected set before detaching any resources. A null
+  // principal cannot be restored by the resource finalizer; retaining a team
+  // in that state would also violate the ticket assignment rule.
+  if (written.assigned_to === null && children.some(child => child.assigned_team_id)) {
+    throw new BundleTeamAssignmentRequiredError();
+  }
   const finalizers: Array<() => Promise<void>> = [];
   if (written.assigned_to !== undefined) {
     for (const child of children) {
@@ -1254,6 +1262,7 @@ async function deriveBundleChildren(
       't.title',
       't.status_id',
       't.assigned_to',
+      't.assigned_team_id',
       't.priority_id',
       't.closed_at',
       't.closed_by',
@@ -1269,6 +1278,7 @@ async function deriveBundleChildren(
     status_id: (row.status_id as string | null) ?? null,
     is_closed: Boolean(row.is_closed),
     assigned_to: (row.assigned_to as string | null) ?? null,
+    assigned_team_id: (row.assigned_team_id as string | null) ?? null,
     priority_id: (row.priority_id as string | null) ?? null,
     closed_at: (row.closed_at as string | null) ?? null,
     closed_by: (row.closed_by as string | null) ?? null,
@@ -1459,7 +1469,7 @@ export async function propagateBundleMasterStatus(
 
     const childRows = await tenantScopedTable(trx, 'tickets', ctx.tenant)
       .where({ master_ticket_id: masterId })
-      .select(['ticket_id', 'status_id', 'assigned_to', 'priority_id', 'closed_at', 'closed_by', 'is_closed']);
+      .select(['ticket_id', 'status_id', 'assigned_to', 'assigned_team_id', 'priority_id', 'closed_at', 'closed_by', 'is_closed']);
 
     // `tickets.is_closed` is authoritative. A closed child keeps its status on
     // a non-boundary master change; stamping the master's (open) status onto it

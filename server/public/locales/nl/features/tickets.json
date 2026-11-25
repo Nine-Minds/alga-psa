@@ -1834,6 +1834,7 @@
     "deleteTicketUnexpected": "Er is een onverwachte fout opgetreden bij het verwijderen van het ticket.",
     "action": {
       "bundledAssignmentLocked": "Dit ticket is gebundeld; de toewijzing is vergrendeld. Werk in plaats daarvan het hoofdticket bij.",
+      "bundleTeamAssigneeRequired": "De toegewezen agent kan niet worden verwijderd omdat een betrokken gebundeld ticket een team heeft. Selecteer in plaats daarvan een agent.",
       "assigneeOutOfScope": "Hierdoor zou een IT-technicus van de klant werk buiten diens bereik krijgen. Deze technici werken alleen aan tickets van hun eigen klant, op borden die met hen zijn gedeeld.",
       "assigneeInvalid": "Een of meer geselecteerde agents kunnen niet worden toegewezen. Kies actieve interne agents en probeer het opnieuw.",
       "ticketNotFound": "Ticket niet gevonden. Het is mogelijk verwijderd of verplaatst. Vernieuw de pagina en probeer het opnieuw.",

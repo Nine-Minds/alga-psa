@@ -1,4 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createInstance } from 'i18next';
+
+let currentLocale = 'en';
+const localesRoot = path.resolve(__dirname, '../../../../public/locales');
+const locales = readdirSync(localesRoot).filter(locale =>
+  readdirSync(path.join(localesRoot, locale)).includes('features'));
+const ticketMessages = (locale: string) => JSON.parse(readFileSync(path.join(localesRoot, locale, 'features/tickets.json'), 'utf8'));
 
 // Real REST/cached updates, team core, resource reassignment and bundle engine.
 // Persistence is doubled, including the immediate composite resource FK; this
@@ -20,6 +29,10 @@ function trx(expression: string): any {
   const source = state.rows[table] ??= [];
   let selected = source;
   const column = (key: string) => key.split('.').pop()!;
+  const columns: string[] = [];
+  const project = (row: any) => columns.length && !columns.some(key => column(key) === '*')
+    ? Object.fromEntries(columns.map(key => [column(key), row[column(key)]]))
+    : { ...row };
   const query: any = {
     where(criteria: any, value?: any) {
       const entries = typeof criteria === 'string' ? [[criteria, value]] : Object.entries(criteria);
@@ -29,9 +42,9 @@ function trx(expression: string): any {
     andWhere: (key: string, value: any) => query.where(key, value),
     whereIn(key: string, values: any[]) { selected = selected.filter(row => values.includes(row[column(key)])); return query; },
     whereNull(key: string) { selected = selected.filter(row => row[column(key)] == null); return query; },
-    select: () => query,
+    select(...keys: Array<string | string[]>) { columns.push(...keys.flat()); return query; },
     forUpdate: () => query,
-    first: async () => selected[0] && { ...selected[0] },
+    first: async () => selected[0] && project(selected[0]),
     insert(data: any) {
       const rows = (Array.isArray(data) ? data : [data]).map(row => ({ ...row }));
       if (table === 'ticket_resources') {
@@ -65,7 +78,7 @@ function trx(expression: string): any {
       return query;
     },
     returning: async () => selected.map(row => ({ ...row })),
-    then: (resolve: any, reject: any) => Promise.resolve(selected.map(row => ({ ...row }))).then(resolve, reject),
+    then: (resolve: any, reject: any) => Promise.resolve(selected.map(project)).then(resolve, reject),
   };
   return query;
 }
@@ -122,12 +135,23 @@ vi.mock('@alga-psa/tickets/lib/liveUpdates', async importOriginal => ({
   publishTicketUpdate: vi.fn(),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: currentLocale, fallbackLng: false, resources: {
+      [currentLocale]: { 'features/tickets': ticketMessages(currentLocale) },
+    } });
+    return { t: i18n.getFixedT(currentLocale, namespace) };
+  },
+}));
 
 import { TicketService } from '../../../lib/api/services/TicketService';
 import { updateTicketInTransaction } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
 import { publishTicketUpdate } from '@alga-psa/tickets/lib/liveUpdates';
+import { ticketActionErrorFrom } from '@alga-psa/tickets/actions/ticketActionErrors';
+import { localizeActionError } from '../../../../../packages/auth/src/lib/localizeActionError';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -150,6 +174,23 @@ beforeEach(() => {
   };
 });
 
+it.each(locales)('localizes the cached propagation refusal in %s', async locale => {
+  currentLocale = locale;
+  state.rows.tickets[1].assigned_team_id = team;
+  const before = structuredClone(state.rows);
+  const error = await update('cached', { assigned_to: null }).catch(error => error);
+  const expected = ticketMessages(locale).errors.action.bundleTeamAssigneeRequired;
+  expect(expected).toBeTruthy();
+  if (locale !== 'en') expect(expected).not.toBe(ticketMessages('en').errors.action.bundleTeamAssigneeRequired);
+  expect(await localizeActionError(ticketActionErrorFrom(error))).toEqual({
+    messageKey: 'features/tickets:errors.action.bundleTeamAssigneeRequired',
+    actionError: expected,
+  });
+  expect(state.rows).toEqual(before);
+  expect(state.events).toEqual([]);
+  expect(publishTicketUpdate).not.toHaveBeenCalled();
+});
+
 async function update(surface: string, patch: Record<string, any>, propagateToChildren?: boolean) {
   if (surface === 'REST') {
     const service = new TicketService();
@@ -160,6 +201,59 @@ async function update(surface: string, patch: Record<string, any>, propagateToCh
 }
 
 describe.each(['REST', 'cached'])('%s team updates through real bundle propagation', surface => {
+  it.each([
+    ['open', false], ['open', true], ['closed', true], ['close', false], ['close', true], ['reopen', true],
+  ] as const)('refuses clearing a team-owned child principal (%s, resources: %s)', async (mode, withResources) => {
+    state.rows.tickets[1].assigned_team_id = team;
+    if (!withResources) state.rows.ticket_resources = [];
+    else state.rows.ticket_resources.push({ tenant, ticket_id: child, assigned_to: childPrincipal,
+      additional_user_id: member, role: 'team_member', assigned_at: '2026-01-02T00:00:00Z' });
+    if (mode === 'closed' || mode === 'reopen') {
+      Object.assign(state.rows.tickets[1], { status_id: closedStatus, is_closed: true });
+    }
+    if (mode === 'reopen') {
+      Object.assign(state.rows.tickets[0], { status_id: closedStatus, is_closed: true });
+      state.rows.tickets[1].propagation_id = id(17);
+    }
+    // A preceding unteamed child must not lose resources before the refusal.
+    state.rows.tickets.splice(1, 0, { ...state.rows.tickets[1], ticket_id: id(16), assigned_team_id: null });
+    state.rows.ticket_resources.push({ tenant, ticket_id: id(16), assigned_to: childPrincipal,
+      additional_user_id: support, role: 'support' });
+    const before = structuredClone(state.rows);
+    const boundary = mode === 'close' || mode === 'reopen';
+    const error = await update(surface, { assigned_to: null,
+      ...(boundary ? { status_id: mode === 'close' ? closedStatus : openStatus } : {}),
+    }, boundary ? true : undefined).catch(error => error);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe('Cannot clear the assignee because an affected bundled ticket has a team. Select an assignee instead.');
+    if (surface === 'REST') expect(error.statusCode).toBe(400);
+    else expect(ticketActionErrorFrom(error)).toMatchObject({
+      messageKey: 'features/tickets:errors.action.bundleTeamAssigneeRequired',
+    });
+    expect(state.rows).toEqual(before);
+    expect(state.writes.filter(write => write.table === 'ticket_resources')).toEqual([]);
+    expect(state.events).toEqual([]);
+    expect(publishTicketUpdate).not.toHaveBeenCalled();
+    expect(state.hooks).toEqual([]);
+  });
+
+  it('still clears principals on children without teams', async () => {
+    await update(surface, { assigned_to: null });
+    expect(state.rows.tickets.every(ticket => ticket.assigned_to === null)).toBe(true);
+    expect(state.rows.ticket_resources).toEqual([]);
+  });
+
+  it.each([false, true])('leaves an unaffected team-owned child staffed on master close (propagate: %s)', async propagate => {
+    state.rows.tickets[1].assigned_team_id = team;
+    if (propagate) Object.assign(state.rows.tickets[1], { status_id: closedStatus, is_closed: true });
+    const previousChild = structuredClone(state.rows.tickets[1]);
+    const previousResources = structuredClone(state.rows.ticket_resources);
+    await update(surface, { assigned_to: null, status_id: closedStatus }, propagate);
+    expect(state.rows.tickets[0].assigned_to).toBeNull();
+    expect(state.rows.tickets[1]).toEqual(previousChild);
+    expect(state.rows.ticket_resources).toEqual(previousResources);
+  });
+
   it.each([false, true])('keeps a different child principal on team assignment (resources: %s)', async withResources => {
     if (!withResources) state.rows.ticket_resources = [];
     const previousChild = structuredClone(state.rows.tickets[1]);

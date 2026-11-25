@@ -69,6 +69,14 @@ export interface PropagateBundleMasterStatusResult {
   affectedChildIds: string[];
 }
 
+/** Refuse a propagated unassignment that would leave a child with only a team. */
+export class BundleTeamAssignmentRequiredError extends Error {
+  constructor() {
+    super('Cannot clear the assignee because an affected bundled ticket has a team. Select an assignee instead.');
+    this.name = 'BundleTeamAssignmentRequiredError';
+  }
+}
+
 /**
  * Thrown by the server write path when a status change on a sync-mode bundle
  * master would close or reopen children and the caller has not chosen whether

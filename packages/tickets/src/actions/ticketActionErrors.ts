@@ -10,6 +10,7 @@ import {
 
 import { PriorityBoardTypeError } from '../lib/ticketFieldReferences';
 import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
+import { BundleTeamAssignmentRequiredError } from '../lib/ticketBundlePropagation';
 
 export type TicketActionError = ActionMessageError | ActionPermissionError;
 
@@ -161,6 +162,10 @@ export function ticketActionErrorFrom(error: unknown): TicketActionError | null 
 
   if (error instanceof TicketBundleAssignmentLockedError) {
     return actionError(error.message, 'features/tickets:errors.action.bundledAssignmentLocked');
+  }
+
+  if (error instanceof BundleTeamAssignmentRequiredError) {
+    return actionError(error.message, 'features/tickets:errors.action.bundleTeamAssigneeRequired');
   }
 
   const audienceCode = (error as { code?: unknown } | null)?.code;

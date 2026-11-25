@@ -62,7 +62,7 @@ import {
   findPriorityBoardTypeProblem,
   findTicketUpdatePriorityBoardTypeProblem,
 } from '@alga-psa/tickets/lib/ticketFieldReferences';
-import { BundlePropagationConfirmationRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
+import { BundlePropagationConfirmationRequiredError, BundleTeamAssignmentRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
 import {
   BundleConcurrentModificationError,
   type ClosedMasterChoice,
@@ -2588,7 +2588,12 @@ export class TicketService extends BaseService<ITicket> {
         id,
         propagationData as Record<string, unknown>,
         { propagateToChildren }
-      );
+      ).catch((error) => {
+        if (error instanceof BundleTeamAssignmentRequiredError) {
+          throw new ValidationError(error.message);
+        }
+        throw error;
+      });
 
       // A sync_updates child can no longer be reopened through this REST path:
       // the BUNDLE_CHILD_LOCKED_FIELDS gate above rejects any change to its
