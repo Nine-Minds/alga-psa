@@ -3,7 +3,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   queries: [] as Array<{ tenant: string; table: string; filters: Record<string, unknown>[]; patch?: any }>,
   mapping: { mapping_id: 'mapping', client_id: 'client-a', external_organization_id: '1', contact_assignment_mode: 'off', auto_sync_assets: false },
-  existingAsset: undefined as any, identities: [] as any[],
+  assets: [] as any[], existingAsset: undefined as any, identities: [] as any[],
   listCompanies: vi.fn(), listDevices: vi.fn(), ingest: vi.fn(), assign: vi.fn(), secret: vi.fn(), createClient: vi.fn(),
   transaction: vi.fn(),
 }));
@@ -18,7 +18,8 @@ vi.mock('@alga-psa/db', () => {
         where: (filter: Record<string, unknown>) => { record.filters.push(filter); return query; },
         forUpdate: () => query,
         whereNotNull: () => query,
-        select: async () => table === 'rmm_organization_mappings' ? (h.mapping.auto_sync_assets ? [{ ...h.mapping }] : []) : h.identities,
+        whereIn: (_column: string, values: unknown[]) => { record.filters.push({ deviceIds: values }); return query; },
+        select: async () => table === 'rmm_organization_mappings' ? (h.mapping.auto_sync_assets ? [{ ...h.mapping }] : []) : table === 'assets' ? h.assets : h.identities,
         first: async () => table === 'rmm_integrations' ? { integration_id: 'integration', instance_url: 'example-msp.itsm-us1.comodo.com' }
           : table === 'assets' ? h.existingAsset : { ...h.mapping },
         update: async (patch: unknown) => { record.patch = patch; },
@@ -36,12 +37,12 @@ vi.mock('../../../../lib/integrations/xcitium/xcitiumApiClient', () => ({
 }));
 vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({ ingestNormalizedRmmDeviceSnapshot: h.ingest }));
 vi.mock('@alga-psa/shared/rmm/autoAssignFromSignedInUser', () => ({ applyRmmSignedInUserAssignment: h.assign }));
-import { buildXcitiumClient, discoverXcitiumCompanies, syncXcitiumCompany, syncXcitiumImportedDevices } from '../../../../lib/integrations/xcitium/service';
+import { buildXcitiumClient, discoverXcitiumCompanies, syncXcitiumCompany, syncXcitiumImportedDevices, syncXcitiumDeviceBatch, listXcitiumCompanyDevices } from '../../../../lib/integrations/xcitium/service';
 
 const selection = { id: 10, uuid: '11111111-1111-4111-8111-111111111111' };
 const device = { ...selection, name: 'SYNTHETIC-PC', company: { id: 1 }, owner: { email: 'owner@example.test' } };
 beforeEach(() => {
-  vi.clearAllMocks(); h.queries = []; h.existingAsset = undefined;
+  vi.clearAllMocks(); h.queries = []; h.existingAsset = undefined; h.assets = [];
   h.mapping.auto_sync_assets = false; h.identities = [];
   h.mapping.contact_assignment_mode = 'off'; h.mapping.client_id = 'client-a';
   h.secret.mockResolvedValue('synthetic-token'); h.listDevices.mockResolvedValue([device]);
@@ -172,4 +173,49 @@ describe('Xcitium scheduled refresh scope', () => {
     await expect(syncXcitiumImportedDevices('tenant-a', 'other-integration')).rejects.toThrow('changed');
     expect(h.listDevices).not.toHaveBeenCalled();
   });
+});
+
+describe('Xcitium inventory browser and selected import', () => {
+  it('lists inventory and import status without writes or enrollment secrets', async () => {
+    h.listDevices.mockResolvedValue([{ ...device, mdm_token: 'secret', unexpected: 'private' }]);
+    h.assets = [{ asset_id: 'asset', rmm_device_id: '10', client_id: 'client-a' }];
+    const result = await listXcitiumCompanyDevices('tenant-a', 'mapping');
+    expect(result).toMatchObject({ clientId: 'client-a', devices: [{ id: 10, name: 'SYNTHETIC-PC', assetId: 'asset', differentClient: false }] });
+    expect(JSON.stringify(result)).not.toMatch(/secret|private|mdm_token/);
+    expect(h.ingest).not.toHaveBeenCalled(); expect(h.transaction).not.toHaveBeenCalled();
+  });
+  it('imports multiple selections with one inventory read and one transaction', async () => {
+    h.listDevices.mockResolvedValue([device, { ...device, id: 11 }, { ...device, id: 12 }]);
+    expect(await syncXcitiumDeviceBatch('tenant-a', 'mapping', 'actor', [selection, { ...selection, id: 11 }], { expectedClientId: 'client-a' }))
+      .toEqual({ imported: 2, assigned: 0 });
+    expect(h.listDevices).toHaveBeenCalledTimes(1); expect(h.transaction).toHaveBeenCalledTimes(1);
+    expect(h.ingest.mock.calls.map(call => call[0].snapshot.externalDeviceId)).toEqual(['10', '11']);
+  });
+  it.each([[], [selection, selection], Array.from({ length: 201 }, (_, i) => ({ ...selection, id: i + 1 }))])('rejects invalid batch bounds before upstream access', async selections => {
+    await expect(syncXcitiumDeviceBatch('tenant-a', 'mapping', 'actor', selections)).rejects.toThrow('200');
+    expect(h.listDevices).not.toHaveBeenCalled(); expect(h.ingest).not.toHaveBeenCalled();
+  });
+  it('validates the entire selected batch before importing the first device', async () => {
+    h.listDevices.mockResolvedValue([device, { ...device, id: 11, uuid: '22222222-2222-4222-8222-222222222222' }]);
+    await expect(syncXcitiumDeviceBatch('tenant-a', 'mapping', 'actor', [selection, { ...selection, id: 11 }])).rejects.toThrow('not found together');
+    expect(h.transaction).not.toHaveBeenCalled(); expect(h.ingest).not.toHaveBeenCalled();
+  });
+  it('rejects a stale client mapping from the browser', async () => {
+    await expect(syncXcitiumDeviceBatch('tenant-a', 'mapping', 'actor', [selection], { expectedClientId: 'old-client' })).rejects.toThrow('mapping changed');
+    expect(h.listDevices).not.toHaveBeenCalled(); expect(h.ingest).not.toHaveBeenCalled();
+  });
+  it('refuses to import an asset already mapped to a different client', async () => {
+    h.existingAsset = { asset_id: 'asset', client_id: 'other-client' };
+    await expect(syncXcitiumDeviceBatch('tenant-a', 'mapping', 'actor', [selection], { expectedClientId: 'client-a' })).rejects.toThrow('another Alga client');
+    expect(h.ingest).not.toHaveBeenCalled();
+  });
+});
+
+it('refreshes multiple imported devices together on the shared schedule', async () => {
+  h.mapping.auto_sync_assets = true;
+  h.identities = [10, 11].map(id => ({ external_entity_id: String(id), metadata: { uuid: selection.uuid } }));
+  h.listDevices.mockResolvedValue([device, { ...device, id: 11 }, { ...device, id: 12 }]);
+  expect(await syncXcitiumImportedDevices('tenant-a', 'integration')).toEqual({ devicesProcessed: 2 });
+  expect(h.listDevices).toHaveBeenCalledTimes(1);
+  expect(h.ingest.mock.calls.map(call => call[0].snapshot.externalDeviceId)).toEqual(['10', '11']);
 });

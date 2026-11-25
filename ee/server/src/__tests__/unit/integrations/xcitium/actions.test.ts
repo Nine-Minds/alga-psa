@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
-  allowed: true, tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(), build: vi.fn(), discover: vi.fn(), sync: vi.fn(),
+  deniedPermissions: [] as string[], mapping: undefined as any, allowed: true, tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(), build: vi.fn(), discover: vi.fn(), sync: vi.fn(), list: vi.fn(), batch: vi.fn(),
   version: '2026-11-25 12:00:00.123456+00', updateCount: 1, writes: [] as any[], filters: [] as any[], existing: undefined as any,
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => h.allowed }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, operation: string) => h.allowed && !h.deniedPermissions.includes(`${resource}:${operation}`) }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: h.tier }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => ({ getTenantSecret: h.getSecret, setTenantSecret: h.setSecret }) }));
 vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({ moveRmmOrganizationAssets: vi.fn() }));
-vi.mock('../../../../lib/integrations/xcitium/service', () => ({ buildXcitiumClient: h.build, discoverXcitiumCompanies: h.discover, syncXcitiumCompany: h.sync }));
+vi.mock('../../../../lib/integrations/xcitium/service', () => ({ buildXcitiumClient: h.build, discoverXcitiumCompanies: h.discover, syncXcitiumCompany: h.sync, listXcitiumCompanyDevices: h.list, syncXcitiumDeviceBatch: h.batch }));
 vi.mock('@alga-psa/db', () => {
   const knex: any = { fn: { now: () => 'now' }, raw: vi.fn() };
   knex.transaction = async (fn: any) => fn(knex);
@@ -17,7 +17,8 @@ vi.mock('@alga-psa/db', () => {
     const query: any = {
       where: (filter: any) => { h.filters.push({ tenant, table, filter }); return query; },
       whereNotNull: () => query,
-      first: async () => table === 'rmm_integrations' ? h.existing : undefined,
+      forUpdate: () => query,
+      first: async () => table === 'rmm_integrations' ? h.existing : table === 'rmm_organization_mappings' ? h.mapping : undefined,
       select: () => query, orderBy: async () => [],
       insert: (patch: any) => { h.writes.push({ tenant, table, patch }); return query; },
       update: async (patch: any) => {
@@ -33,12 +34,12 @@ vi.mock('@alga-psa/db', () => {
   } }) };
 });
 import { getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies, syncXcitiumDevices,
-  updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync } from '../../../../lib/actions/integrations/xcitiumActions';
+  updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync, listXcitiumDevices, importXcitiumDevices } from '../../../../lib/actions/integrations/xcitiumActions';
 const user = { user_id: 'actor' };
 const context = { tenant: 'tenant-a' };
 // withAuth is replaced with its authenticated callback for these tests.
 const invoke = (action: unknown, ...args: unknown[]) => (action as any)(user, context, ...args);
-beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: new Date('2026-11-25T12:00:00.123Z'), configuration_version: h.version }, client: { listCompanies: async () => [] } }); });
+beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.deniedPermissions = []; h.mapping = undefined; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: new Date('2026-11-25T12:00:00.123Z'), configuration_version: h.version }, client: { listCompanies: async () => [] } }); });
 
 describe('Xcitium authenticated actions', () => {
   it.each([undefined, {}, { id: 10 }, { id: 10, uuid: 'invalid' }])('refuses unbounded device imports at the server action boundary', async selection => {
@@ -59,7 +60,7 @@ describe('Xcitium authenticated actions', () => {
     expect(h.query).toHaveBeenCalledWith('tenant-a', 'rmm_integrations');
   });
   it.each([getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies,
-    syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync])('denies unauthorized actions before any database, secret or API access', async action => {
+    syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync, listXcitiumDevices, importXcitiumDevices])('denies unauthorized actions before any database, secret or API access', async action => {
     h.allowed = false;
     expect(await invoke(action)).toEqual({ success: false, error: 'Forbidden' });
     expect(h.query).not.toHaveBeenCalled(); expect(h.getSecret).not.toHaveBeenCalled();
@@ -112,4 +113,41 @@ describe('Xcitium schedule activation', () => {
     expect(h.filters).toContainEqual({ tenant: 'tenant-a', table: 'rmm_organization_mappings', filter: { integration_id: 'integration', mapping_id: mappingId } });
     expect(h.writes[0].patch).toEqual({ auto_sync_assets: true, updated_at: 'now' });
   });
+});
+
+describe('Xcitium browser actions', () => {
+  const mappingId = '11111111-1111-4111-8111-111111111111';
+  const clientId = '22222222-2222-4222-8222-222222222222';
+  const device = { id: 10, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456' };
+  it('lists only the requested tenant-scoped company', async () => {
+    await invoke(listXcitiumDevices, mappingId);
+    expect(h.list).toHaveBeenCalledWith('tenant-a', mappingId);
+    expect(h.batch).not.toHaveBeenCalled();
+  });
+  it('passes verified selections and the displayed client to the batch importer', async () => {
+    await invoke(importXcitiumDevices, { mappingId, clientId, devices: [device] });
+    expect(h.batch).toHaveBeenCalledWith('tenant-a', mappingId, 'actor', [device], { expectedClientId: clientId });
+  });
+  it.each([{}, { devices: [] }, { devices: [device, device] }, { devices: [{ id: 10 }] }, { clientId: null, devices: [device] }])('rejects incomplete or unbounded imports', async input => {
+    expect(await invoke(importXcitiumDevices, { mappingId, clientId, ...input })).toMatchObject({ success: false });
+    expect(h.batch).not.toHaveBeenCalled();
+  });
+});
+
+it('does not overwrite a mapping changed while the new-client form was open', async () => {
+  h.existing = { integration_id: 'integration' };
+  h.mapping = { client_id: '22222222-2222-4222-8222-222222222222' };
+  const result = await invoke(updateXcitiumMapping, {
+    mappingId: '11111111-1111-4111-8111-111111111111', clientId: '33333333-3333-4333-8333-333333333333', expectedClientId: null, assignByOwner: false,
+  });
+  expect(result).toMatchObject({ success: false, error: expect.stringContaining('mapping changed') });
+  expect(h.writes).toEqual([]);
+});
+it.each(['asset:read', 'asset:create', 'asset:update'])('requires %s in addition to settings access', async permission => {
+  h.deniedPermissions = [permission];
+  const mappingId = '11111111-1111-4111-8111-111111111111';
+  const result = permission === 'asset:read' ? await invoke(listXcitiumDevices, mappingId)
+    : await invoke(importXcitiumDevices, { mappingId, clientId: mappingId, devices: [{ id: 10, uuid: mappingId }] });
+  expect(result).toMatchObject({ success: false, error: expect.stringContaining('Permission denied') });
+  expect(h.list).not.toHaveBeenCalled(); expect(h.batch).not.toHaveBeenCalled();
 });

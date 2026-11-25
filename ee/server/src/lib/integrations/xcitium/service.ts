@@ -5,7 +5,7 @@ import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignF
 import { mapXcitiumDevice } from './mappers';
 import { assertXcitiumPreviewEnabled, XCITIUM_TOKEN_SECRET, XcitiumError } from './contracts';
 import { XcitiumApiClient } from './xcitiumApiClient';
-import { xcitiumDeviceSelectionSchema, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
+import { xcitiumDeviceSelectionSchema, xcitiumDeviceSelectionsSchema, XCITIUM_IMPORT_BATCH_LIMIT, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
 
 export async function buildXcitiumClient(tenant: string) {
   assertXcitiumPreviewEnabled();
@@ -44,21 +44,68 @@ export async function discoverXcitiumCompanies(tenant: string) {
 export async function syncXcitiumCompany(tenant: string, mappingId: string, actorUserId: string | undefined, selection: XcitiumDeviceSelection, scheduled = false) {
   const selected = xcitiumDeviceSelectionSchema.safeParse(selection);
   if (!selected.success) throw new XcitiumError('Enter the test device ID and UUID before importing.');
+  return syncXcitiumDeviceBatch(tenant, mappingId, actorUserId, [selected.data], { scheduled });
+}
+
+/** Read all validated company inventory without importing or enrolling anything. */
+export async function listXcitiumCompanyDevices(tenant: string, mappingId: string) {
+  const { knex, integration, client } = await buildXcitiumClient(tenant);
+  const db = tenantDb(knex, tenant);
+  const mapping = await db.table('rmm_organization_mappings')
+    .where({ integration_id: integration.integration_id, mapping_id: mappingId }).first();
+  if (!mapping) throw new XcitiumError('Company mapping not found.');
+  const inventory = await client.listDevices(Number(mapping.external_organization_id));
+  type ImportedAsset = { asset_id: string; rmm_device_id: string; client_id: string | null };
+  const assets: ImportedAsset[] = inventory.length ? await db.table('assets').where({ rmm_provider: 'xcitium' })
+    .whereIn('rmm_device_id', inventory.map(device => String(device.id))).select('asset_id', 'rmm_device_id', 'client_id') : [];
+  const assetsById = new Map<string, { asset_id: string; client_id: string | null }>(assets.map(asset => [asset.rmm_device_id, asset]));
+  return {
+    clientId: mapping.client_id as string | null,
+    devices: inventory.map(device => {
+      const asset = assetsById.get(String(device.id));
+      return {
+        id: device.id, uuid: device.uuid ?? null, name: device.friendly_name || device.name,
+        os: device.os_version ?? '', online: device.is_online ?? null,
+        ownerEmail: device.owner?.email ?? '', deleted: Boolean(device.is_deleted),
+        assetId: asset?.asset_id ?? null, differentClient: Boolean(asset && asset.client_id !== mapping.client_id),
+      };
+    }),
+  };
+}
+
+/** Validate every selected identity before one atomic import, using a single inventory read. */
+export async function syncXcitiumDeviceBatch(
+  tenant: string, mappingId: string, actorUserId: string | undefined, selections: XcitiumDeviceSelection[],
+  options: { scheduled?: boolean; expectedClientId?: string } = {},
+) {
+  const selected = xcitiumDeviceSelectionsSchema.safeParse(selections);
+  if (!selected.success) throw new XcitiumError('Select between 1 and 200 distinct devices to import.');
+  const scheduled = options.scheduled === true;
   const { knex, integration, client } = await buildXcitiumClient(tenant);
   const db = tenantDb(knex, tenant);
   const mapping = await db.table('rmm_organization_mappings')
     .where({ integration_id: integration.integration_id, mapping_id: mappingId }).first();
   if (!mapping?.client_id) throw new XcitiumError('Map this Xcitium company to an Alga client first.');
+  if (options.expectedClientId !== undefined && mapping.client_id !== options.expectedClientId) {
+    throw new XcitiumError('The company mapping changed. Reload the device list before importing.');
+  }
   if (scheduled && !mapping.auto_sync_assets) return { imported: 0, assigned: 0 };
   // The documented API still reads company inventory. Restrict writes to the
   // explicitly selected identity; this is not an upstream permission boundary.
   const inventory = await client.listDevices(Number(mapping.external_organization_id));
-  const devices = inventory.filter(device => device.id === selected.data.id);
-  const reportedUuid = xcitiumUuid.safeParse(devices[0]?.uuid);
-  if (devices.length !== 1 || !reportedUuid.success || reportedUuid.data !== selected.data.uuid
-    || String(devices[0].company.id) !== String(mapping.external_organization_id)) {
-    throw new XcitiumError('The selected device ID and UUID were not found together in this company. No devices were imported.');
-  }
+  const devices = selected.data.map(selection => {
+    const matches = inventory.filter(device => device.id === selection.id);
+    const device = matches[0];
+    const reportedUuid = xcitiumUuid.safeParse(device?.uuid);
+    if (matches.length !== 1 || !reportedUuid.success || reportedUuid.data !== selection.uuid
+      || String(device.company.id) !== String(mapping.external_organization_id)) {
+      throw new XcitiumError('A selected device ID and UUID were not found together in this company. Reload the device list. No devices were imported.');
+    }
+    if (options.expectedClientId !== undefined && device.is_deleted) {
+      throw new XcitiumError('A selected device was deleted in Xcitium. Reload the device list. No devices were imported.');
+    }
+    return device;
+  });
   return knex.transaction(async trx => {
     const scoped = tenantDb(trx, tenant);
     const current = await scoped.table('rmm_organization_mappings')
@@ -71,6 +118,9 @@ export async function syncXcitiumCompany(tenant: string, mappingId: string, acto
       const snapshot = mapXcitiumDevice(device, integration.integration_id);
       const existing = await scoped.table('assets').where({ rmm_provider: 'xcitium', rmm_device_id: String(device.id) })
         .first('asset_id', 'asset_type', 'client_id', 'serial_number', 'location');
+      if (options.expectedClientId !== undefined && existing && existing.client_id !== current.client_id) {
+        throw new XcitiumError('A selected device belongs to another Alga client. Review its asset mapping before importing.');
+      }
       // Public v1 has neither serial nor location; preserve technician-entered
       // values because shared ingestion treats omitted values as empty strings.
       if (existing) {
@@ -125,8 +175,9 @@ export async function syncXcitiumImportedDevices(tenant: string, integrationId: 
       if (!selected.success) throw new XcitiumError('Re-import existing Xcitium devices to record their UUIDs before enabling scheduled sync.');
       return selected.data;
     });
-    for (const selection of selections) {
-      const result = await syncXcitiumCompany(tenant, mapping.mapping_id, undefined, selection, true);
+    for (let offset = 0; offset < selections.length; offset += XCITIUM_IMPORT_BATCH_LIMIT) {
+      const result = await syncXcitiumDeviceBatch(tenant, mapping.mapping_id, undefined,
+        selections.slice(offset, offset + XCITIUM_IMPORT_BATCH_LIMIT), { scheduled: true });
       devicesProcessed += result.imported;
     }
   }

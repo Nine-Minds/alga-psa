@@ -18,11 +18,16 @@ hostnames, or device data belong in the repository or its fixtures.
   errors. Inventory reads and explicit remote-link generation are exposed.
 - Company discovery with explicit client mapping. Discovery does not create
   clients or enable device/alert automation. Rediscovery preserves the mapping.
-- Manual import of one explicitly selected device in a mapped company through
-  shared asset ingestion. Both its numeric device ID and UUID are required and
-  must match the same returned device. UUID comparison accepts surrounding braces
-  and is case-insensitive. Missing or mismatched identities produce no writes.
-  The full response is validated before any writes; the import is atomic.
+  The shared client picker offers Add new client for unmapped companies, opening
+  the standard client form with an editable company-name suggestion. The new
+  client is then mapped back to that company with a stale-mapping check.
+- A searchable, paginated company device list with online/OS/owner information,
+  import status and links to existing assets. Browsing does not import devices.
+  Users can select devices individually or select filtered results, up to 200 per
+  batch. The server re-reads inventory once per batch and checks every selected
+  device ID/UUID and the displayed client mapping before writing. IDs and UUIDs
+  are carried internally; users no longer need to find or type them.
+  Each selected batch imports atomically through shared asset ingestion.
   Partial inventories, duplicate devices, and unexpected company IDs are rejected.
   Missing devices are never interpreted as deleted devices.
 - Optional assignment from the enrollment owner's email through the existing
@@ -211,14 +216,17 @@ restriction is bypassed. No customer Veeam URL or live Veeam session has been te
    tenant database persistence, duplicate delivery and reconnection behavior.
 4. Run end-to-end contact assignment, scheduled job and desktop-client launch tests.
    Automated tests use synthetic fixtures and mocked database boundaries. The
-   scheduler currently refreshes each imported identity separately; it is intended
-   for the limited preview scope, not large-fleet deployment.
+   scheduler refreshes imported identities in batches of up to 200 per company;
+   new devices are imported only after explicit selection in the device browser.
 
 ## Local next steps
 
 - Test the connection again to mark the saved integration connected.
-- Re-import the authorized test device once to record its UUID, then use its asset
-  Remote Desktop action from a machine with the Xcitium desktop client installed.
+- In Company Mapping, choose an existing client or use Add new client in the picker.
+  Click View devices to browse the company inventory, select devices and click
+  Import selected. Existing linked devices are refreshed; no duplicates are created.
+- Use View asset to manage contact assignments or launch Remote Desktop from a
+  machine with the Xcitium desktop client installed.
 - To exercise recurring refresh, opt the mapped company into Scheduled refresh
   and enable the shared schedule. The Alga job worker/reconciler must also run.
 - Use Dashboard → My dashboard pages → Add page for an HTTPS backup-console URL.

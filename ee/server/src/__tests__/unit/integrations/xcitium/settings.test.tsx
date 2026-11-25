@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 const h = vi.hoisted(() => ({
   get: vi.fn(), save: vi.fn(), test: vi.fn(), discover: vi.fn(), sync: vi.fn(), update: vi.fn(), disconnect: vi.fn(),
 }));
@@ -25,7 +25,13 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ options, va
   <select aria-label={placeholder} value={value} onChange={event => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
-vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ onAddNew }: any) => onAddNew ? <button onClick={onAddNew}>Add new client</button> : null }));
+vi.mock('@alga-psa/ui/context', () => ({ useQuickAddClient: () => ({
+  renderQuickAddClient: (props: any) => props.open ? <div role="dialog" aria-label="New client">
+    <span>{props.initialClientName}</span><button onClick={() => props.onClientAdded({ client_id: 'new-client' })}>Create client</button>
+  </div> : null,
+}) }));
+vi.mock('../../../../components/settings/integrations/XcitiumDeviceBrowser', () => ({ default: ({ mapping }: any) => <div role="dialog" aria-label="Devices">{mapping.external_organization_name}</div> }));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings', () => ({ RmmDeviceSyncSettings: () => null }));
@@ -33,27 +39,26 @@ import XcitiumIntegrationSettings from '../../../../components/settings/integrat
 const data = { instanceUrl: 'https://example-msp.itsm-us1.comodo.com', hasToken: true, previewEnabled: false, mappings: [] };
 beforeEach(() => { vi.clearAllMocks(); h.get.mockResolvedValue({ success: true, data }); h.save.mockResolvedValue({ success: true, data: { saved: true } }); });
 describe('Xcitium preview settings', () => {
-  it('requires both identifiers before enabling the single-device import', async () => {
-    const mappingId = '11111111-1111-4111-8111-111111111111';
+  it('opens the company device browser instead of asking for IDs', async () => {
     h.get.mockResolvedValue({ success: true, data: { ...data, previewEnabled: true, mappings: [{
-      mapping_id: mappingId, client_id: 'client-a', external_organization_name: 'Synthetic company',
-      external_organization_id: '1', contact_assignment_mode: 'off', last_synced_at: null,
+      mapping_id: 'mapping', client_id: 'client-a', external_organization_name: 'Synthetic company', external_organization_id: '1',
     }] } });
-    h.sync.mockResolvedValue({ success: true, data: { imported: 1, assigned: 0 } });
     render(<XcitiumIntegrationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Import device' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'View devices' }));
+    expect(screen.getByRole('dialog', { name: 'Devices' })).toHaveTextContent('Synthetic company');
+    expect(screen.queryByLabelText('Device ID')).toBeNull();
     expect(h.sync).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('dialog', { name: 'Import device' });
-    const button = within(dialog).getByRole('button', { name: 'Import device' });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Device ID'), { target: { value: '10' } });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Device UUID'), { target: { value: 'invalid' } });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Device UUID'), { target: { value: '{ABCDEF12-ABCD-4BCD-8BCD-ABCDEF123456}' } });
-    expect(button).toBeEnabled();
-    fireEvent.click(button);
-    await waitFor(() => expect(h.sync).toHaveBeenCalledWith(mappingId, { id: 10, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456' }));
+  });
+  it('uses the standard client form and maps the created client back to the company', async () => {
+    h.get.mockResolvedValue({ success: true, data: { ...data, mappings: [{
+      mapping_id: 'mapping', client_id: null, external_organization_name: 'New company', external_organization_id: '1',
+    }] } });
+    h.update.mockResolvedValue({ success: true, data: { saved: true } });
+    render(<XcitiumIntegrationSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add new client' }));
+    expect(screen.getByRole('dialog', { name: 'New client' })).toHaveTextContent('New company');
+    fireEvent.click(screen.getByRole('button', { name: 'Create client' }));
+    await waitFor(() => expect(h.update).toHaveBeenCalledWith({ mappingId: 'mapping', clientId: 'new-client', assignByOwner: false, expectedClientId: null }));
   });
   it('loads local settings without automatically testing, discovering, or syncing', async () => {
     render(<XcitiumIntegrationSettings />);
