@@ -7,9 +7,14 @@ const harness = vi.hoisted(() => {
   const builder = (table: string, list: any[]) => {
     const qb: any = {};
     const where: any[] = [];
-    for (const method of ['select', 'whereIn', 'orderBy']) {
+    const order: Array<[string, string]> = [];
+    for (const method of ['select', 'whereIn']) {
       qb[method] = () => qb;
     }
+    qb.orderBy = (column: string, direction: string) => {
+      order.push([column, direction]);
+      return qb;
+    };
     for (const method of ['where', 'whereNull', 'whereRaw']) {
       qb[method] = (...args: any[]) => {
         where.push([method, ...args]);
@@ -24,7 +29,21 @@ const harness = vi.hoisted(() => {
       updates.push({ table, where, patch });
       return 1;
     };
-    qb.first = async () => list[0] ?? null;
+    qb.first = async () => {
+      if (table !== 'service_prices') return list[0] ?? null;
+      const matches = list.filter(row => where.every(([method, column, operator, value]) => {
+        if (method !== 'where') throw new Error(`Unsupported price filter: ${method}`);
+        if (typeof column === 'object') {
+          return Object.entries(column).every(([key, expected]) => row[key] === expected);
+        }
+        if (operator === '<=') return row[column] <= value;
+        throw new Error(`Unsupported price operator: ${operator}`);
+      }));
+      for (const [column, direction] of order) {
+        matches.sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (direction === 'desc' ? -1 : 1));
+      }
+      return matches[0] ?? null;
+    };
     qb.then = (resolve: any, reject?: any) => Promise.resolve(list).then(resolve, reject);
     return qb;
   };
@@ -505,7 +524,7 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
       expect(field(rows, '!TRNS', rows.find((r) => r[0] === 'TRNS')!, 'AMOUNT')).toBe('287.95');
     });
 
-    it.each([4799, null])('keeps catalog price %s on the item list and preserves tax and totals', async (catalogRate) => {
+    it.each([4799, 0, null])('uses invoice-currency catalog price %s on the item list and preserves tax and totals', async (catalogRate) => {
       harness.rows.invoices = [invoice({ total_amount: 31675 })];
       harness.rows.invoice_charges = [{ ...plan(28795, JSON.stringify({
         components: [component('d-seat', 'unit'), component('d-bundle', 'bundle'), component('d-prorated', 'unit')]
@@ -516,13 +535,22 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
         { ...detail('d-prorated', 'svc-prorated', 4, 1400, 5599), tax_amount: 560 }
       ];
       harness.mappings.services['svc-prorated'].metadata.qbdCreateInBatch = 'batch-1';
-      harness.rows.service_catalog = [{ service_id: 'svc-prorated', default_rate: catalogRate, item_kind: 'service' }];
+      harness.rows.service_catalog = [{ service_id: 'svc-prorated', default_rate: 6000, item_kind: 'service' }];
+      harness.rows.service_prices = [
+        { service_id: 'svc-prorated', currency_code: 'JPY', rate: 6000, effective_date: '1970-01-01' },
+        { service_id: 'other-service', currency_code: 'USD', rate: 9900, effective_date: '1970-01-01' },
+        { service_id: 'svc-prorated', currency_code: 'USD', rate: 8900, effective_date: '9999-01-01' },
+        ...(catalogRate === null ? [] : [
+          { service_id: 'svc-prorated', currency_code: 'USD', rate: 4500, effective_date: '1970-01-01' },
+          { service_id: 'svc-prorated', currency_code: 'USD', rate: catalogRate, effective_date: '2026-01-01' }
+        ])
+      ];
       const { rows } = await transformContent(
         context([{ document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 31675 }])
       );
       const spl = splByItem(rows);
       expect(field(rows, '!INVITEM', rows.find(r => r[0] === 'INVITEM')!, 'PRICE'))
-        .toBe(catalogRate === null ? '' : '47.99');
+        .toBe(catalogRate === null ? '' : catalogRate === 0 ? '0.00' : '47.99');
       expect(['svc-seat', 'svc-bundle', 'svc-prorated'].map(id => [
         field(rows, '!SPL', spl.get(id)!, 'QNTY'),
         field(rows, '!SPL', spl.get(id)!, 'PRICE'),
@@ -534,6 +562,28 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
       expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('316.75');
       expect(rows.filter(r => r[0] === 'SPL').reduce((sum, r) =>
         sum + Math.round(Number(field(rows, '!SPL', r, 'AMOUNT')) * 100), 0)).toBe(-31675);
+    });
+
+    it('uses the USD catalog price for a full-period member with a primary JPY price', async () => {
+      harness.rows.invoices = [invoice({ total_amount: 19196 })];
+      harness.rows.invoice_charges = [plan(19196, { components: [component('d-seat', 'unit')] })];
+      harness.rows['invoice_charge_details as d'] = [detail('d-seat', 'svc-seat', 4, 4799, 19196)];
+      harness.mappings.services['svc-seat'].metadata.qbdCreateInBatch = 'batch-1';
+      harness.rows.service_catalog = [{ service_id: 'svc-seat', default_rate: 6000, item_kind: 'service' }];
+      harness.rows.service_prices = [
+        { service_id: 'svc-seat', currency_code: 'JPY', rate: 6000, effective_date: '1970-01-01' },
+        { service_id: 'svc-seat', currency_code: 'USD', rate: 4799, effective_date: '1970-01-01' }
+      ];
+
+      const { rows } = await transformContent(
+        context([{ document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 19196 }])
+      );
+      expect(field(rows, '!INVITEM', rows.find(r => r[0] === 'INVITEM')!, 'PRICE')).toBe('47.99');
+      const spl = splByItem(rows).get('svc-seat')!;
+      expect(field(rows, '!SPL', spl, 'QNTY')).toBe('-4');
+      expect(field(rows, '!SPL', spl, 'PRICE')).toBe('47.99');
+      expect(field(rows, '!SPL', spl, 'AMOUNT')).toBe('-191.96');
+      expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('191.96');
     });
 
     it.each([

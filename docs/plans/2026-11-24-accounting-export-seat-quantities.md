@@ -46,9 +46,12 @@ change is needed. Non-fixed-plan quantity reconciliation is unchanged.
 
 CSV and IIF formatting uses additional precision only for repriced lines. Xero
 invoice writes request `unitdp=4`, retaining integer minor-unit line and tax
-amounts. Desktop item-list PRICE uses the service catalog's default rate for
-allocation children (blank when absent), so an invoice's prorated price does not
-become an item's default price.
+amounts. Desktop item-list PRICE uses the latest effective `service_prices` rate
+in the invoice currency for allocation children (blank when absent), so an
+invoice's prorated price does not become an item's default price. Future catalog
+prices are excluded. The catalog's `default_rate` mirrors its primary currency
+and cannot safely supply this value: a primary JPY price of 6000 and a USD price
+of 4799 must produce a USD item default of 47.99, not 60.00.
 
 Each adapter has one `*_MAX_UNIT_PRICE_DECIMALS` constant. If manual verification
 fails, reduce that adapter's cap to the currency precision (2 for USD) before
@@ -67,7 +70,9 @@ is trusted**. These are operator checks, not pipeline or agent actions.
 
 - Desktop IIF: import the four-seat 55.99 line, check imported quantity 4 (IIF
   QNTY -4), rate 13.9975 and amount 55.99 (IIF AMOUNT -55.99). Check that the new
-  item's default price is the catalog rate, not 13.9975. Open and edit/save the
+  item's default price is the current catalog rate in the invoice currency, not
+  13.9975 or a price from another currency (blank when no matching rate exists).
+  Open and edit/save the
   invoice in QuickBooks and confirm its total does not change. Verify unchanged
   tax amounts and codes as well.
 - QuickBooks CSV: check imported quantity, rate and amount per line for a
@@ -93,7 +98,7 @@ quantity 1 at 5599. Check totals and tax for these samples too.
 
 ## Validation
 
-This documentation-only follow-up reran 13 affected Vitest suites: all 134 tests
+This currency-default follow-up reran 13 affected Vitest suites: all 136 tests
 passed. In-memory tests cover reconciliation (divisible/non-divisible, one seat,
 large quantities, insufficient precision, JPY at target amount precision, unchanged unflagged behavior),
 snapshot and legacy expansion, all five adapters' member quantities/prices,
@@ -103,6 +108,9 @@ four-decimal UnitAmount. The existing Xero REST contract test now expects
 tests cover positive and negative half-cent boundaries at all three adapter price
 caps, serialized CSV rates and API payloads, and acceptance by the in-memory Xero
 provider core (which also rejects the original 105 × 0.087 / 9.13 pair).
+Desktop item-default regressions cover full-period and prorated USD members
+with a primary JPY catalog price, missing USD prices, zero rates, other services'
+prices, and selection of the latest current rate while excluding future rates.
 The existing currency scaling and delegated-tax expansion suites passed
 unmodified in this run. Formatter, CSV date and service-period regression tests
 also passed. This follow-up checked the committed implementation

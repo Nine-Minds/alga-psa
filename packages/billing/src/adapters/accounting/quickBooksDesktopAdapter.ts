@@ -804,6 +804,18 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       averageCost = inventory?.average_cost ?? null;
     }
 
+    // default_rate mirrors the primary catalog currency, which may differ from
+    // this invoice. Allocation rates are prorated, so use the current catalog
+    // price in the invoice currency, or leave the item default blank.
+    const allocationPrice = isAllocation
+      ? await tenantDb(knex, tenantId).table<{ rate: number }>('service_prices')
+        .select('rate')
+        .where({ service_id: serviceId, currency_code: currency })
+        .where('effective_date', '<=', new Date().toISOString().slice(0, 10))
+        .orderBy('effective_date', 'desc')
+        .first()
+      : null;
+
     // Catalog rates and costs are stored in minor units; IIF list prices are plain decimals.
     const toDecimal = (cents: number | null | undefined) =>
       cents === null || cents === undefined ? '' : minorUnitsToPlainDecimalText(toCents(cents), 'en-US', currency);
@@ -815,7 +827,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       ACCNT: incomeAccount,
       ASSETACCNT: asInventory ? settings.inventoryAssetAccount : '',
       COGSACCNT: asInventory ? settings.cogsAccount : '',
-      PRICE: toDecimal(isAllocation ? service?.default_rate : charge.unit_price ?? service?.default_rate),
+      PRICE: toDecimal(isAllocation ? allocationPrice?.rate : charge.unit_price ?? service?.default_rate),
       COST: asInventory ? toDecimal(averageCost) : '',
       TAXABLE: charge.is_taxable ? 'Y' : 'N'
     });
