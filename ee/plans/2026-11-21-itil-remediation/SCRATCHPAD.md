@@ -3475,3 +3475,130 @@ import branches and Spanish deletion errors with focused regressions.
 
 Alice keeps the category keys when the door stays closed. 🗝️ 🚪
 ```
+
+
+## Scoped review repair: retained categories and inactive boards (mc15, 2026-11-25)
+
+Read the four plan files and confirmed the current review's references before edits:
+`ticketCategoryActions.ts:667`, `CategoryService.ts:476`, and `CategoriesSettings.ts:141/378`
+contain the three reported boundary mistakes. All sixteen groups were already implemented;
+this repair follows the latest scoped instruction and preserves accepted earlier work.
+No decision or new migration is required. R2 permits edits of custom rows retained on ITIL;
+the original guard treated any supplied board as a new destination even when unchanged.
+
+Changes:
+
+- Web `updateCategory` and REST `updateTicketCategory` compare the submitted board with the
+  tenant-scoped stored board before refusing additions to ITIL. Standard-row locks, parent/child
+  ownership checks and restrictions on real moves remain intact. Settings keeps the current
+  board selectable even when ITIL or inactive, so its visible selection matches the saved row.
+- The action error converter attaches the existing `features/tickets:errors.settings.updateDenied`
+  key to category update-permission refusals. All four create/update entry points share it.
+  Other authorization errors keep their existing behavior; existing deletion/import feedback
+  is preserved. The reused key is translated in every locale, including usted-only Spanish.
+- Settings retains all board metadata for labels and locking, using a separate active list for
+  destinations. Badge identity is only `standard_category_id`; mutability additionally checks
+  whether the board currently uses ITIL categories. Inactive ITIL standards remain locked in
+  All, while custom rows and standard identities on boards switched to custom remain editable.
+
+Behavioral verification:
+
+- `itilCategoryOwnership.test.ts`: execute the real web/REST updates with in-memory SQL for
+  retained parents and children, unchanged board ids and tenant isolation. Renaming succeeds;
+  web ordering saves; real moves into ITIL, new categories and standard edits still refuse.
+- `itilCategorySettingsMutations.test.tsx`: actual category actions, `withAuth`, localization
+  and SQL run behind rendered Settings/Quick Add. Only auth identity/permission and locale
+  resolution are stubbed at those boundaries; table/dropdown/select shells are simplified.
+  Active/inactive retained rows save name/order without moving. Revoked permission displays
+  Spanish, keeps dialogs and data, and emits no success. The legacy create/update actions
+  return the same keyed Spanish result. Parent/child badges and locks cover active/inactive
+  ITIL/custom boards, including linked rows without legacy flags and custom rows with them.
+  Copy/import/add destinations remain active/custom. No external database is opened.
+- T095/T096 source pins were replaced by these render cases instead of changing their strings
+  to accommodate the refactor. The other Settings contract checks remain structural.
+- Existing Settings import/deletion refusal, Quick Add, REST ordering/tenant-scope and locale
+  cases also pass. F046/F049/F051 and new T301–T303 record the repaired behavior. The PRD's
+  converted/stayed list and local PR_BODY Testing section were updated.
+
+Commands from `server/`:
+
+```sh
+../node_modules/.bin/vitest run \
+  src/test/unit/itilCategoryOwnership.test.ts \
+  src/test/unit/itilCategorySettingsMutations.test.tsx \
+  src/test/unit/itilCategorySettingsErrors.test.tsx \
+  src/test/unit/itilCategoryStrings.contract.test.ts \
+  ../packages/tickets/src/components/settings/__tests__/CategoriesSettings.contract.test.ts \
+  src/test/unit/api/categoryServiceDisplayOrder.test.ts \
+  src/test/unit/api/categoryServiceTenantScoped.contract.test.ts \
+  ../packages/tickets/src/components/__tests__/QuickAddCategory.test.tsx \
+  --coverage.enabled=false
+```
+
+The combined run passed **8 files, 60 cases**. The rendered mutation suite was then expanded
+with the inactive-board edit and a linked category without its legacy flag; its final run passed
+**7/7**, giving **61 current passing cases** across the eight files. Initial new-test failures
+were fixture-only: SQLite does not accept PostgreSQL per-cell DEFAULT inserts, and the import
+button opens a destination dialog rather than being disabled by the list filter. Fixtures now
+supply their nullable values explicitly and the test checks the actual destination options.
+No failing product behavior was skipped or called pre-existing.
+
+From the repository root, `node scripts/guard-ticket-board-field-rules.mjs` passed and
+`node scripts/validate-translations.cjs` checked ten locales with zero errors/warnings.
+JSON accounting confirms 146 features and 303 tests, all implemented with commitGroup, and
+unique item ids. `git diff --check` passed.
+
+Final review followed the actual Settings payload through the web and REST restrictions and
+checked the permission envelope at the real auth boundary. The change preserves prior import
+retry/deletion localization behavior. Read-only `git ls-remote origin refs/heads/main` reports
+`7ead18eb06fd7e4704e5caece1798688af21dcc7`; `git rev-list --count HEAD..origin/main` is 0.
+Main integration is already satisfied; there is no merge to perform.
+
+Plan accounting for this scoped round:
+
+| Step | State | Evidence / files |
+|---|---|---|
+| 1 core-rules | already done | Shared rules/matrix/seeding unchanged; accepted earlier evidence |
+| 2 email-hotfix | already done | Inbound/default localization and authz unchanged |
+| 3 test-harness | already done | Existing second-board harness unchanged |
+| 4 category-schema | already done | Existing migration/journal/down unchanged; groups 4–6 stay together |
+| 5 category-rules | repaired | Category actions, REST CategoryService, CategoriesSettings, T301–T303 |
+| 6 category-filters | already done | Standard matching and repaired REST filters unchanged |
+| 7 impact-urgency | already done | Clearing and derived response levels unchanged |
+| 8 writers-create | already done | Shared writer policy unchanged |
+| 9 writers-update | already done | Patch preparation and legacy-edit compatibility unchanged |
+| 10 priority-pickers | already done | Accepted behavioral conversions and T180 repair unchanged |
+| 11 board-lifecycle | already done | One create, importer, worker and atomicity unchanged |
+| 12 board-type-switch | already done | Editor synchronization/help id unchanged |
+| 13 sla | already done | Hooks, strict publication/recovery, Temporal timing and concurrency lock unchanged |
+| 14 cleanup | already done | Accepted removals unchanged |
+| 15 guard | verified | Board-field guard passes; no allow-list expansion |
+| 16 docs | updated | PRD, SCRATCHPAD, features/tests lists and local PR_BODY |
+| Latest findings 1–3 | repaired | Retained edits, translated permission errors, inactive-board badges/locks |
+| Prior operator review items | preserved | Accepted source conversions, migration rollback, main merges, lifecycle, SLA and UI fixes retained |
+| Main integration | verified | Remote/tracked main already included in HEAD |
+| Browser/build/DB/operator actions | not repeated | Scoped instruction; rendered tests exercise changed UI, historical evidence retained; no API/schema/shared change |
+
+No browser, full build, full 303-entry suite, database migration, live slot mutation or CI
+monitoring was performed. The unisolated missing-clock observation remains unisolated and has
+no speculative fix here. No external resource, stash, background agent, scheduled follow-up,
+production action, remote PR edit or push was created/performed. The pipeline retains full-card
+runtime acceptance; this report establishes only this repair's focused checks.
+
+Commit handoff: the one requested staging attempt failed before any index change:
+`Unable to create .../.git/worktrees/alga-psa-mc15/index.lock: Operation not permitted`.
+No metadata operation was retried and no permission setting was changed. Mission Control must
+stage and commit the twelve completed files from the host, including the new rendered suite.
+This metadata restriction does not leave any implementation or regression test unfinished.
+
+Suggested host commit:
+
+```
+Fix retained ITIL category editing
+
+Allow unchanged board ids on retained category edits, localize permission
+refusals, and preserve inactive-board standard badges and controls.
+Cover web, REST and rendered Settings behavior with focused regressions.
+
+Alice keeps each category's key on its own board. 🗝️ 🎩
+```

@@ -123,3 +123,31 @@ it('both web create actions require ticket_settings permission before inserting'
   ]) expect(result).toMatchObject({ permissionError: expect.stringContaining('Cannot update ticket settings') });
   expect(await fixture.db('categories').where({ tenant, category_name: 'Denied' })).toEqual([]);
 });
+
+it.each(['web', 'REST'])('T301: %s edits an existing custom category on ITIL with an unchanged board, but refuses adding one', async surface => {
+  await fixture.db('categories').insert([
+    { tenant, category_id: 'retained', category_name: 'Retained', board_id: 'itil', display_order: 1, parent_category: null },
+    { tenant, category_id: 'retained-child', category_name: 'Child', board_id: 'itil', parent_category: 'retained', display_order: 1 },
+    { tenant: otherTenant, category_id: 'retained', category_name: 'Foreign', board_id: 'custom', display_order: 1, parent_category: null },
+  ]);
+  const update = (id: string, data: any) => surface === 'web'
+    ? updateCategory(id, data) : service.updateTicketCategory(id, data, context);
+  expect(await update('retained', { category_name: 'Renamed', board_id: 'itil', ...(surface === 'web' ? { display_order: 3 } : {}) }))
+    .toMatchObject({ category_name: 'Renamed', board_id: 'itil' });
+  expect(await update('retained-child', { category_name: 'Renamed child', board_id: 'itil' }))
+    .toMatchObject({ category_name: 'Renamed child', board_id: 'itil', parent_category: 'retained' });
+  expect(await fixture.db('categories').where({ tenant: otherTenant, category_id: 'retained' }).first())
+    .toMatchObject({ category_name: 'Foreign', board_id: 'custom', display_order: 1 });
+  if (surface === 'web') {
+    expect(await fixture.db('categories').where({ tenant, category_id: 'retained' }).first()).toHaveProperty('display_order', 3);
+    expect(await update('own', { board_id: 'itil' })).toHaveProperty('messageKey', 'features/tickets:errors.category.itilBoardOwnsItsSet');
+    expect(await update('standard', { category_name: 'Changed', board_id: 'itil' })).toHaveProperty('messageKey', 'features/tickets:errors.category.standardLocked');
+    expect(await createCategory({ category_name: 'New', board_id: 'itil' })).toHaveProperty('messageKey', 'features/tickets:errors.category.itilBoardOwnsItsSet');
+  } else {
+    await expect(update('own', { board_id: 'itil' })).rejects.toThrow(/standard ITIL categories/);
+    await expect(update('standard', { category_name: 'Changed', board_id: 'itil' })).rejects.toThrow(/Standard ITIL category/);
+    await expect(service.createTicketCategory({ category_name: 'New', board_id: 'itil' }, context)).rejects.toThrow(/standard ITIL categories/);
+  }
+  expect(await fixture.db('categories').where({ tenant, category_id: 'own' }).first()).toHaveProperty('board_id', 'custom');
+  expect(await fixture.db('categories').where({ tenant, category_id: 'standard' }).first()).toHaveProperty('category_name', 'Hardware');
+});

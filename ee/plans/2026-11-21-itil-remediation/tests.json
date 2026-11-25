@@ -2719,5 +2719,34 @@
     ],
     "implemented": true,
     "description": "Execute web category preflight and deletion for standard parents and children and denied permission: return translation metadata without deleting, including forced attempts. Render Categories settings with its real deletion dialog in Spanish: preflight and delete-time standard refusals and permission revoked after preflight are translated and offer no delete action."
+  },
+  {
+    "id": "T301",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F046",
+      "F048"
+    ],
+    "implemented": true,
+    "description": "Execute web and REST updates of custom parents and children retained on ITIL with an unchanged board_id: rename succeeds, web display order saves, foreign-tenant rows stay untouched, and actual ITIL moves, new categories and standard edits still refuse. Render Settings with its real update action and persist the unchanged ITIL board, name and order."
+  },
+  {
+    "id": "T302",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F049",
+      "F054"
+    ],
+    "implemented": true,
+    "description": "Render QuickAddCategory and CategoriesSettings with real category actions, withAuth and action-error localization: revoke ticket_settings:update after opening, submit and assert Spanish permission errors, preserved dialogs, no success and no writes. Legacy create/update entry points return the same keyed localized refusal; the reused key is present and translated in every locale."
+  },
+  {
+    "id": "T303",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F051"
+    ],
+    "implemented": true,
+    "description": "Render Settings All with active/inactive ITIL and custom boards: parent and child standard identities retain badges, only ITIL standard rows have disabled edit/delete, custom rows with legacy flags stay editable, and inactive board labels remain visible. New-category add/import/copy destinations stay active and custom; an existing category retains its current board option."
   }
 ]

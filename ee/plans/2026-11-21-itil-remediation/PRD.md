@@ -70,7 +70,7 @@ Decided by Natallia (2026-11-22):
 
 - Each ITIL board owns a copy of the standard set. Each standard row carries `standard_category_id`.
 - While its board is ITIL, a standard row cannot be renamed, re-parented, moved or deleted, and no other category can be added to that board (settings, REST, CSV import, copy between boards).
-- Categories already attached to an ITIL board that are not standard rows stay attached and are listed.
+- Categories already attached to an ITIL board that are not standard rows stay attached, are listed and remain editable. Re-submitting their existing board id is an edit, not an addition to the board; moving another category into the board is still refused.
 - A write that supplies a standard category belonging to another board is translated to the ticket's board's copy of the same standard category before it is checked. Integrations, workflows and API callers that hold one board's id keep working on every ITIL board.
 - A category with no board is offered by no picker and is not accepted as a new selection. A ticket that already holds one keeps it and stays editable (R5).
 
@@ -130,7 +130,7 @@ All new strings go through `t()` in every locale; every new interactive element 
 - **Inbound ticket defaults** (`packages/integrations/src/components/email/forms/InboundTicketDefaultsForm.tsx`): priority select filtered by the selected board; changing the board clears a priority that no longer fits; inline warning on a stored value that does not fit or no longer exists; the same warning as a badge in the defaults list.
 - **Boards settings** (`packages/tickets/src/components/settings/BoardsSettings.tsx`): the single ITIL switch on create stays. The edit dialog gains "Change board type" (`board-change-type-button`) opening a confirmation. A legacy mixed board shows both kinds read-only.
 - **Change board type confirmation** lists: open tickets on the board whose priority will not fit; inbound defaults, templates and schedules for the board whose priority will not fit; and the board's SLA after the switch — "no SLA policy", or "policy X has no targets for the priorities this board will use, so new tickets get no due dates".
-- **Categories settings** (`CategoriesSettings.tsx`): an ITIL board shows its own set with a "Standard" badge; edit, delete and add are disabled there; the copy dialog offers only non-ITIL boards as targets.
+- **Categories settings** (`CategoriesSettings.tsx`): standard identities show a "Standard" badge; edit/delete are disabled for standard rows on ITIL boards, including inactive boards in All. Retained custom rows remain editable, and add is disabled on ITIL boards; the copy dialog offers only non-ITIL boards as targets.
 - **Ticket detail and quick add** (`TicketInfo.tsx`, `bento/BentoHero.tsx`, `QuickAddTicket.tsx`): on an ITIL board with empty Impact and Urgency, show the stored priority and "Not assessed".
 - **CSV import dialog** (`TicketImportDialog.tsx`): priority mapping uses each row's board; on an ITIL board unmatched categories are reported per row, with no "create new".
 - **Priority pickers elsewhere** show only priorities that fit the selected or the ticket's board: workflow designer (both copies), Huntress settings, co-managed ticket edit, service request editor, create ticket from asset, Activities inline picker, mobile ticket detail.
@@ -408,6 +408,14 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Retained category edits and inactive boards (F046/F049/F051, T301–T303).** Web and REST
+  updates compare the destination with the stored board before applying the no-new-category
+  rule. Settings retains all board metadata for labels and locks, keeps active destinations for
+  new categories, and includes the edited category's current board in its selector. Standard
+  identity controls the badge; current ITIL board kind controls mutability. Permission refusals
+  carry the existing settings update key through the real auth/localization boundary into Quick
+  Add and Settings. These correct the reviewed R2 disagreements without changing decisions.
+
 - **Categories settings refusal boundaries (F045/F054/F141, T299–T300).** Both ordinary
   and conflict-resolution imports check returned action/permission errors before success or
   state reset. A refusal keeps the dialog, selected rows, board and conflict choices for retry.
@@ -627,6 +635,12 @@ must not import the tickets package" and "startup registers the create" stay as 
 (above).
 
 Converted in this round, each driven with an ITIL board and with a custom board:
+
+- **T095–T096, Categories settings** — the remaining badge/disabled-control and destination
+  source pins are replaced by `itilCategorySettingsMutations.test.tsx`. It renders active/inactive
+  ITIL and custom parents/children, retained custom rows and add/import/copy destinations. The
+  same suite executes actual create/update actions and `withAuth` for Spanish refusals and a
+  retained category save (T301–T303).
 
 - **T173** — both copies of the workflow picker are rendered:
   `ee/server/src/components/workflow-designer/__tests__/WorkflowPriorityPicker.test.tsx` and

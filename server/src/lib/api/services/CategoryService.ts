@@ -473,14 +473,14 @@ export class CategoryService extends BaseService {
 
     return withTransaction(knex, async (trx) => {
       await this.assertCategoryMutable(trx, context, id);
-      if (data.board_id !== undefined) {
-        await this.assertBoardAcceptsNewCategory(trx, context, data.board_id);
-      }
 
       // Validate the effective hierarchy, including a board-only move with a retained parent.
       if (data.parent_category !== undefined || data.board_id !== undefined) {
         const current = await this.buildTenantScopedQuery(trx, context).where('category_id', id).first();
         if (!current) throw new NotFoundError('Ticket category not found');
+        if (data.board_id !== undefined && data.board_id !== current.board_id) {
+          await this.assertBoardAcceptsNewCategory(trx, context, data.board_id);
+        }
         const boardId = data.board_id !== undefined ? data.board_id : current.board_id;
         const parentId = data.parent_category !== undefined ? data.parent_category : current.parent_category;
         if (parentId) {

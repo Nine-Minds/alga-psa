@@ -411,7 +411,7 @@
       "R2"
     ],
     "implemented": true,
-    "description": "Adding a category to an ITIL board is refused in web settings, REST create and onboarding manual category creation. Onboarding also requires ticket_settings:update for manual categories and validates the destination within its transaction."
+    "description": "Adding a category to an ITIL board is refused in web settings, REST create and onboarding manual category creation. Onboarding also requires ticket_settings:update for manual categories and validates the destination within its transaction. An update that resubmits the existing board is not an addition: retained custom categories remain editable through web and REST; actual moves into ITIL still refuse."
   },
   {
     "id": "F047",
@@ -438,7 +438,7 @@
       "Problem 6"
     ],
     "implemented": true,
-    "description": "createCategory, createTicketCategory, deleteCategory, updateCategory, updateTicketCategory and deleteReferenceDataItem for categories require the ticket_settings permission"
+    "description": "createCategory, createTicketCategory, deleteCategory, updateCategory, updateTicketCategory and deleteReferenceDataItem for categories require the ticket_settings permission. Create/update refusals carry the existing settings.updateDenied translation key through withAuth to Quick Add and Settings."
   },
   {
     "id": "F050",
@@ -456,7 +456,7 @@
       "UX / UI Notes"
     ],
     "implemented": true,
-    "description": "Categories settings shows an ITIL board's own set with a Standard badge, disables edit, delete and add there, and offers only non-ITIL boards as copy targets"
+    "description": "Categories settings badges every standard_category_id identity and disables edit/delete while its board is ITIL, including inactive boards in All. Retained custom rows stay editable. Active boards remain the new-category destinations, with ITIL excluded from add/import/copy targets; the editor retains its current board option even when ITIL or inactive."
   },
   {
     "id": "F052",

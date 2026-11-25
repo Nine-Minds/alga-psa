@@ -48,7 +48,12 @@ const EXPECTED_CATEGORY_MESSAGES = [
 function categoryActionErrorFrom(error: unknown): CategoryActionError | null {
   if (error instanceof Error) {
     if (isAuthorizationThrow(error)) {
-      return permissionError(error.message);
+      return permissionError(
+        error.message,
+        error.message === 'Permission denied: Cannot update ticket settings'
+          ? 'features/tickets:errors.settings.updateDenied'
+          : undefined,
+      );
     }
     if (error.message === 'Ticket categories can only be copied between boards with the same category type') {
       return actionError(
@@ -664,9 +669,6 @@ export const updateCategory = withAuth(async (
         throw new Error('Permission denied: Cannot update ticket settings');
       }
       await assertCategoryMutable(trx, tenant, categoryId);
-      if (data.board_id !== undefined) {
-        await assertBoardAcceptsNewCategory(trx, tenant, data.board_id);
-      }
 
       // Check if this is a parent category and board is being changed
       const currentCategory = await tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)
@@ -680,6 +682,7 @@ export const updateCategory = withAuth(async (
       if (Object.keys(updateData).length === 0) return currentCategory;
 
       if (data.board_id !== undefined && data.board_id !== currentCategory.board_id) {
+        await assertBoardAcceptsNewCategory(trx, tenant, data.board_id);
         if (currentCategory.parent_category) {
           const problem = await findCategoryParentBoardProblem(trx, tenant, data.board_id, currentCategory.parent_category);
           if (problem) return actionError(problem.message, problem.messageKey, problem.messageParams);

@@ -138,7 +138,7 @@ const CategoriesSettings = (): React.JSX.Element => {
   const fetchBoards = async () => {
     try {
       const allBoards = await getAllBoards();
-      setBoards(allBoards.filter(ch => !ch.is_inactive));
+      setBoards(allBoards);
     } catch (error) {
       console.error('Error fetching boards:', error);
     }
@@ -370,13 +370,16 @@ const CategoriesSettings = (): React.JSX.Element => {
   
   const filteredCategories = getFilteredCategories();
 
-  // R2: a board with the standard ITIL categories owns exactly its copy of the standard set. Those
-  // rows are the product's, so edit, delete and add are closed on that board.
+  const activeBoards = boards.filter(board => !board.is_inactive);
+  // Standard identity survives a type switch. Only an ITIL board locks its standard rows,
+  // including inactive boards whose categories still appear in the All filter.
   const itilBoardIds = new Set(
     boards.filter(board => board.category_type === 'itil').map(board => board.board_id)
   );
   const isStandardRow = (category: ITicketCategory) =>
-    Boolean(category.standard_category_id) && itilBoardIds.has(category.board_id);
+    Boolean(category.standard_category_id);
+  const isLockedStandardRow = (category: ITicketCategory) =>
+    isStandardRow(category) && itilBoardIds.has(category.board_id);
   const selectedBoardIsItil = boardFilter !== 'all' && itilBoardIds.has(boardFilter);
 
   const columns: ColumnDefinition<ITicketCategory>[] = [
@@ -447,13 +450,13 @@ const CategoriesSettings = (): React.JSX.Element => {
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               id={`edit-category-${value}-button`}
-              disabled={isStandardRow(record)}
+              disabled={isLockedStandardRow(record)}
               onClick={() => startEditing(record)}>
               {t('actions.edit', 'Edit')}
             </DropdownMenuItem>
             <DropdownMenuItem
               id={`delete-category-${value}-button`}
-              disabled={isStandardRow(record)}
+              disabled={isLockedStandardRow(record)}
               onClick={() => openDeleteDialog(record)}
               className="text-red-600"
             >
@@ -475,7 +478,7 @@ const CategoriesSettings = (): React.JSX.Element => {
             onValueChange={setBoardFilter}
             options={[
               { value: 'all', label: t('settings.categories.allBoards', 'All Boards') },
-              ...boards.map(ch => ({
+              ...activeBoards.map(ch => ({
                 value: ch.board_id || '',
                 label: ch.board_name || ''
               }))
@@ -573,12 +576,12 @@ const CategoriesSettings = (): React.JSX.Element => {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="copy-source-board">{t('settings.categories.copySourceLabel', 'Source board')}</Label>
-              <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={boards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} className="w-full" />
+              <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} className="w-full" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="copy-target-board">{t('settings.categories.copyTargetLabel', 'Target board')}</Label>
               {/* R2: an ITIL board holds exactly its own copy of the standard set, so it is never a copy target. */}
-              <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={boards.filter(board => board.board_id !== copySourceBoard && board.category_type !== 'itil').map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} className="w-full" />
+              <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={activeBoards.filter(board => board.board_id !== copySourceBoard && board.category_type !== 'itil').map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} className="w-full" />
             </div>
             {copySourceBoard && (() => {
               const sourceCategories = categories.filter(category => category.board_id === copySourceBoard);
@@ -676,7 +679,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                       value={formData.board_id}
                       onValueChange={(value) => setFormData({ ...formData, board_id: value })}
                       options={boards
-                        .filter(ch => ch.category_type !== 'itil')
+                        .filter(ch => ch.board_id === editingCategory.board_id || (!ch.is_inactive && ch.category_type !== 'itil'))
                         .map(ch => ({
                           value: ch.board_id || '',
                           label: ch.board_name || ''
@@ -764,7 +767,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                   <CustomSelect
                     value={importTargetBoard}
                     onValueChange={setImportTargetBoard}
-                    options={boards
+                    options={activeBoards
                       .filter(ch => ch.category_type !== 'itil')
                       .map(ch => ({
                         value: ch.board_id || '',
