@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { currencyFractionDigits } from '@alga-psa/core';
 import type { AccountingExportAdapterContext, AccountingExportLine } from '@alga-psa/types';
+import { startSeatExportEmulator } from './fixedPlanSeatEmulators.testSupport';
 
 /**
  * alga-2026-0003122: a fixed-plan charge is one serviceless parent plus one
@@ -25,7 +26,8 @@ const harness = vi.hoisted(() => {
     ]) {
       qb[method] = () => qb;
     }
-    qb.where = (criteria: Record<string, unknown> | string, value?: unknown) => {
+    qb.where = (criteria: Record<string, unknown> | string | ((query: any) => void), value?: unknown) => {
+      if (typeof criteria === 'function') { criteria(qb); return qb; }
       selected = selected.filter((row) => typeof criteria === 'string'
         ? row[criteria.split('.').at(-1)!] === value
         : Object.entries(criteria).every(([key, expected]) => row[key.split('.').at(-1)!] === expected));
@@ -51,8 +53,16 @@ const harness = vi.hoisted(() => {
     // The fake resolves joined tables by name, so a tenant join is a no-op here.
     tenantJoin: () => undefined
   });
-  return { rows, knex, tenantDb };
+  return { rows, knex, tenantDb, secrets: new Map<string, string>(), emulatorCatalog: false };
 });
+
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: async () => ({
+    getAppSecret: async () => undefined,
+    getTenantSecret: async (_tenant: string, name: string) => harness.secrets.get(name),
+    setTenantSecret: async () => { throw new Error('Unexpected credential write'); }
+  })
+}));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -65,7 +75,7 @@ vi.mock('../../services/accountingMappingResolver', () => ({
   AccountingMappingResolver: class {
     resolveServiceMapping = vi.fn(async ({ serviceId }: { serviceId: string }) => ({
       external_entity_id: `item-${serviceId}`,
-      metadata: { name: 'Managed service', itemCode: `CODE-${serviceId}`, accountCode: '200', taxType: 'OUTPUT' }
+      metadata: { name: 'Managed service', itemCode: harness.emulatorCatalog ? 'MSP' : `CODE-${serviceId}`, accountCode: '200', taxType: 'OUTPUT' }
     }));
     resolveDiscountMapping = vi.fn(async () => null);
     resolveTaxCodeMapping = vi.fn(async () => null);
@@ -183,6 +193,8 @@ function context(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  harness.secrets.clear();
+  harness.emulatorCatalog = false;
   for (const key of Object.keys(harness.rows)) delete harness.rows[key];
 });
 
@@ -264,6 +276,29 @@ describe('QuickBooks Online export of a fixed-plan invoice with delegated tax', 
 });
 
 
+function seedSeatInvoice(
+  adapterType: string, currency: string, seats: number, allocation: number,
+  basis: 'unit' | 'bundle' | null = 'unit', tax = true
+) {
+  const net = 23196 + allocation;
+  const parentTax = tax ? 2880 : 0;
+  const total = net + parentTax;
+  const lines = seedFixedPlanInvoice(adapterType, 'external', parentTax, tax ? [1920, 560, 400] : [0, 0, 0]);
+  Object.assign(harness.rows.invoices[0], { total_amount: total, currency_code: currency });
+  Object.assign(harness.rows.invoice_charges[0], {
+    net_amount: net, total_price: total,
+    bundle_presentation: basis === null ? null : { components: [
+      { detailItemIds: ['detail-1'], pricingBasis: 'unit' },
+      { detailItemIds: ['detail-2'], pricingBasis: basis },
+      { detailItemIds: ['detail-3'], pricingBasis: 'bundle' },
+    ] }
+  });
+  [[4, 4799, 19196], [seats, Math.round(allocation / seats), allocation], [2, 2000, 4000]].forEach(([quantity, rate, allocated_amount], i) =>
+    Object.assign(harness.rows.invoice_charge_details[i], { quantity, rate, allocated_amount }));
+  Object.assign(lines[0], { amount_cents: total, currency_code: currency });
+  return { lines, net, total, parentTax };
+}
+
 describe('fixed-plan seat presentation across API adapters', () => {
   it.each([
     ['quickbooks_online', 'AUD', 4, 4, 1399.75],
@@ -277,24 +312,8 @@ describe('fixed-plan seat presentation across API adapters', () => {
     ['xero', 'BHD', 8, 8, 699.5],
   ] as const)('%s preserves amounts and tax in %s with %i seats', async (adapterType, currency, seats, exportedSeats, price) => {
     const allocation = currency === 'BHD' ? 5596 : 5599;
-    const net = 23196 + allocation;
-    const total = net + 2880;
-    const lines = seedFixedPlanInvoice(adapterType, 'external', 2880, [1920, 560, 400]);
-    harness.rows.invoices[0].total_amount = total;
-    harness.rows.invoices[0].currency_code = currency;
-    lines[0].currency_code = currency;
+    const { lines, net, total } = seedSeatInvoice(adapterType, currency, seats, allocation);
     const scale = 10 ** currencyFractionDigits(currency);
-    Object.assign(harness.rows.invoice_charges[0], {
-      net_amount: net, total_price: total,
-      bundle_presentation: { components: [
-        { detailItemIds: ['detail-1'], pricingBasis: 'unit' },
-        { detailItemIds: ['detail-2'], pricingBasis: 'unit' },
-        { detailItemIds: ['detail-3'], pricingBasis: 'bundle' },
-      ] }
-    });
-    [[4, 4799, 19196], [seats, Math.round(allocation / seats), allocation], [2, 2000, 4000]].forEach(([quantity, rate, allocated_amount], i) =>
-      Object.assign(harness.rows.invoice_charge_details[i], { quantity, rate, allocated_amount }));
-    lines[0].amount_cents = total;
     const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
     const { XeroAdapter } = await import('./xeroAdapter');
     const adapter = adapterType === 'xero' ? new XeroAdapter() : new QuickBooksOnlineAdapter();
@@ -317,6 +336,110 @@ describe('fixed-plan seat presentation across API adapters', () => {
       expect(invoice.TxnTaxDetail).toEqual({ TotalTax: 2880 / scale });
       expect(invoice.Line.every((line: any) => line.SalesItemLineDetail.TaxCodeRef === undefined)).toBe(true);
       expect(invoice.Line.reduce((sum: number, line: any) => sum + Math.round(line.Amount * scale), 2880)).toBe(total);
+    }
+  });
+});
+
+describe.each(['qbo', 'xero'] as const)('%s fixed-plan seats over emulator HTTP', provider => {
+  it.each([
+    { name: 'prorated seats', currency: 'USD', seats: 4, allocation: 5599, qbo: [4, 13.9975], xero: [4, 13.9975] },
+    { name: 'JPY target precision', currency: 'JPY', seats: 600, allocation: 5599, qbo: [600, 9.3316667], xero: [1, 5599] },
+    { name: 'large quantity fallback', currency: 'JPY', seats: 600000, allocation: 5599, qbo: [1, 5599], xero: [1, 5599] },
+    { name: '105-seat rounding boundary', currency: 'USD', seats: 105, allocation: 913, qbo: [105, 0.0869524], xero: [1, 9.13] },
+    { name: 'QBO rounding boundary', currency: 'USD', seats: 105000, allocation: 913, qbo: [1, 9.13], xero: [1, 9.13] },
+    { name: 'bundle proration', currency: 'USD', seats: 4, allocation: 5599, basis: 'bundle', qbo: [1, 55.99], xero: [1, 55.99] },
+    { name: 'legacy proration', currency: 'USD', seats: 4, allocation: 5599, basis: null, qbo: [1, 55.99], xero: [1, 55.99] },
+    { name: 'zero-tax invoice total', currency: 'USD', seats: 4, allocation: 5599, tax: false, qbo: [4, 13.9975], xero: [4, 13.9975] },
+  ] as const)('$name preserves adapter lines on create, read and update', async sample => {
+    const adapterType = provider === 'qbo' ? 'quickbooks_online' : 'xero';
+    const tax = !('tax' in sample) || sample.tax;
+    const { lines, net, total, parentTax } = seedSeatInvoice(
+      adapterType, sample.currency, sample.seats, sample.allocation,
+      'basis' in sample ? sample.basis : 'unit', tax
+    );
+    harness.emulatorCatalog = true;
+    const emulator = await startSeatExportEmulator(provider, harness.secrets);
+    try {
+      // Use a real seeded contact; all pricing data still comes through shared
+      // expansion and the actual adapter, never a handwritten invoice payload.
+      harness.rows.tenant_external_entity_mappings[0].external_entity_id = emulator.contactId;
+      const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+      const { XeroAdapter } = await import('./xeroAdapter');
+      const adapter = provider === 'qbo' ? new QuickBooksOnlineAdapter() : new XeroAdapter();
+      const result = await adapter.transform(context(adapterType, lines, false));
+      const invoice = (result.documents[0].payload as any).invoice;
+      const scale = 10 ** currencyFractionDigits(sample.currency);
+      const expected = [[4, 4799 / scale, 19196 / scale], [...sample[provider], sample.allocation / scale], [2, 2000 / scale, 4000 / scale]];
+      const check = (stored: any, response = true) => {
+        const amounts = provider === 'qbo'
+          ? stored.Line.map((line: any) => [line.SalesItemLineDetail.Qty, line.SalesItemLineDetail.UnitPrice, line.Amount])
+          : stored.LineItems.map((line: any) => [line.Quantity, line.UnitAmount, line.LineAmount]);
+        expect(amounts).toEqual(expected);
+        expect(amounts.reduce((sum: number, line: number[]) => sum + Math.round(line[2] * scale), 0)).toBe(net);
+        if (provider === 'qbo') {
+          expect(stored.CurrencyRef.value).toBe(sample.currency);
+          expect(stored.CustomerRef.value).toBe(emulator.contactId);
+          expect(stored.TxnTaxDetail).toEqual(invoice.TxnTaxDetail);
+          expect(stored.TxnTaxDetail?.TotalTax ?? 0).toBe(parentTax / scale);
+          expect(stored.Line.map((line: any) => line.SalesItemLineDetail.TaxCodeRef))
+            .toEqual(invoice.Line.map((line: any) => line.SalesItemLineDetail.TaxCodeRef));
+          // Non-AST QBO simulator totals omit supplied TxnTaxDetail on create
+          // and update. Assert its supported net total and the implied gross
+          // separately, rather than claiming it computes imported tax.
+          if (response) expect(stored.TotalAmt).toBe(net / scale);
+          expect(Math.round((net / scale + (stored.TxnTaxDetail?.TotalTax ?? 0)) * scale)).toBe(total);
+        } else {
+          expect(stored.CurrencyCode).toBe(sample.currency);
+          expect(stored.Contact.ContactID).toBe(emulator.contactId);
+          expect(stored.LineItems.map((line: any) => [line.TaxAmount, line.TaxType]))
+            .toEqual((tax ? [1920, 560, 400] : [0, 0, 0]).map(amount => [amount / scale, 'OUTPUT']));
+          expect(stored.LineItems.reduce((sum: number, line: any) => sum + Math.round((line.LineAmount + line.TaxAmount) * scale), 0)).toBe(total);
+          // Xero core validates lines, but does not calculate summary fields.
+          expect(stored.Total).toBeUndefined();
+          expect(stored.TotalTax).toBeUndefined();
+        }
+      };
+      const created = await emulator.write(invoice);
+      const id = provider === 'qbo' ? created.Id : created.InvoiceID;
+      check(created);
+      check(await emulator.read(id));
+      const updated = await emulator.write(invoice, created);
+      expect(provider === 'qbo' ? updated.Id : updated.InvoiceID).toBe(id);
+      if (provider === 'qbo') expect(updated.SyncToken).toBe('1');
+      check(updated);
+      check(await emulator.read(id));
+      expect(emulator.writes).toHaveLength(2);
+      for (const request of emulator.writes) {
+        expect(request.status).toBe(200);
+        if (provider === 'xero') expect(request.url).toBe('/api.xro/2.0/Invoices?unitdp=4');
+        check(provider === 'qbo' ? request.body : request.body.Invoices[0], false);
+      }
+
+      // Reject a corrupted copy of the real adapter/client wire output. QBO
+      // validates creates only, so this control deliberately has no remote ID.
+      const invalid = structuredClone(provider === 'qbo' ? emulator.writes[0].body : emulator.writes[0].body.Invoices[0]);
+      if (provider === 'qbo') invalid.Line[1].SalesItemLineDetail.UnitPrice += 1;
+      else invalid.LineItems[1].UnitAmount += 1;
+      await emulator.reject(invalid);
+      // Xero also rejects the known serialized half-cent and JPY failures on
+      // update; its persisted invoice must remain intact after rejection.
+      if (provider === 'xero' && ['105-seat rounding boundary', 'JPY target precision'].includes(sample.name)) {
+        const boundary = structuredClone(emulator.writes[1].body.Invoices[0]);
+        Object.assign(boundary.LineItems[1], { Quantity: sample.seats,
+          UnitAmount: sample.currency === 'JPY' ? 9.3317 : 0.087 });
+        await emulator.reject(boundary);
+      }
+      check(await emulator.read(id));
+      expect(await emulator.journal()).toEqual([
+        { method: 'POST', status: 200 }, { method: 'GET', status: 200 },
+        { method: 'POST', status: 200 }, { method: 'GET', status: 200 },
+        { method: 'POST', status: 400 },
+        ...(provider === 'xero' && ['105-seat rounding boundary', 'JPY target precision'].includes(sample.name)
+          ? [{ method: 'POST', status: 400 }] : []),
+        { method: 'GET', status: 200 }
+      ]);
+    } finally {
+      await emulator.stop();
     }
   });
 });

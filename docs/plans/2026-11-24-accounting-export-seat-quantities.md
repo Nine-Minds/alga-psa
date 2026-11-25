@@ -110,6 +110,71 @@ opening/editing/saving, using the same checklists above.
 
 ## Validation
 
+### Accounting emulator HTTP follow-up (2026-11-25)
+
+Added 16 repeatable HTTP cases to `delegatedFixedPlanTaxExport.test.ts`, using
+the existing fixed-plan fixtures and `fixedPlanSeatEmulators.testSupport.ts`.
+Both real adapters run shared charge expansion and quantity reconciliation.
+QBO's transformed invoice JSON is sent unchanged to its accounting emulator;
+Xero's transformed payload goes through the real `XeroClientService` and Axios.
+The receiving HTTP server records the actual invoice requests, including
+`/Invoices?unitdp=4` for both Xero create and update. Request history confirms
+successful writes and reads, and HTTP 400 responses to mismatched-line controls.
+
+Each provider covers four seats allocated 55.99 at 13.9975, JPY 600 seats
+allocated 5599 (QBO retains 600 at 9.3316667; Xero falls back to one), JPY
+600000-seat fallback, 105 seats allocated 9.13 (QBO retains 105 at 0.0869524;
+Xero falls back), and the analogous QBO 105000-seat rounding boundary. Every
+invoice also includes a divisible full-period member and an exact bundle
+member. Separate cases reuse these fixtures for non-divisible bundle pricing,
+legacy invoices without snapshots, and zero tax.
+
+Assertions inspect transmitted JSON, accepted lines, GET readback and updates
+for quantity, price, amount, currency, contact, tax fields and line sums. QBO
+updates retain the invoice ID and increment SyncToken. Both providers reject a
+corrupted copy of the actual adapter/client payload. Xero additionally rejects
+updates using the original failing pairs (600 × 9.3317 / 5599 and
+105 × 0.087 / 9.13), leaving the accepted invoice unchanged.
+
+The emulator models were inspected before adding these assertions and were
+**not modified**:
+
+- QBO wraps `billing/testing/qboSimulator`. Its create validation rounds products
+  to the currency's minor units, rather than enforcing two major-unit decimals
+  for every currency. It does not enforce a seven-decimal price cap. Updates
+  recalculate net totals but do not validate line arithmetic or recalculate tax.
+  With AST disabled, supplied `TxnTaxDetail` is preserved but omitted from
+  `TotalAmt`. Tests therefore check that modeled net total separately from
+  net plus preserved tax; the zero-tax case also checks a complete invoice
+  total. They do not claim provider-calculated nonzero gross totals.
+- Xero validates quantity × unit amount rounded to two decimals on both writes.
+  It stores explicit tax fields but does not calculate `Total`, `TotalTax` or
+  `SubTotal`. Tests verify the total derived from returned line amounts and tax,
+  and explicitly assert that unsupported summary fields are absent. It also
+  does not enforce the `unitdp` precision cap; receiving-server URL and numeric
+  payload assertions verify that Alga sends the required flag and prices.
+
+The HTTP tests exposed no product defect. Test-only fixes make the existing
+query fixture execute `where(callback)` (so a contact mapping cannot masquerade
+as an invoice mapping), and send QBO updates using its emulator's
+`operation=update` endpoint. Prior product implementation remains unchanged.
+Hosts use ephemeral ports and synthetic in-memory credentials, stop in cleanup
+even on failure, and restore the Xero endpoint override. No shared credential,
+database, container, browser, live vendor account or app server is used.
+
+Validation for this follow-up: **169 tests passed across the same 13 focused
+suites listed below**, including all 16 new HTTP cases. The focused HTTP suite
+also passed independently (30 tests including its existing cases).
+`git diff --check` passed. Code review confirmed that the existing precision
+fallbacks, shared snapshot rules, Desktop catalog defaults and tax/allocation
+guards remain unchanged. PR #4341's merge is an ancestor of HEAD.
+
+These API emulator checks **do not prove native CSV/IIF import acceptance or
+Desktop invoice edit/save behavior**. The three manual importer checklists
+above remain owed; they are verification limits, not credential blockers.
+
+### Earlier implementation coverage
+
 This rounding follow-up ran 13 affected Vitest suites across two focused
 invocations: all 153 tests passed. New BHD regressions cover positive and negative
 allocations at each adapter price cap, loss of minor-unit precision even when
