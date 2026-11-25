@@ -317,6 +317,11 @@ describe.sequential('addTicket create extras (integration)', () => {
     const teamId = uuidv4();
     await tt('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'No lead', manager_id: null });
     const before = await countTickets();
+    // Give the action its own savepoint so a refused team rolls back the insert,
+    // instead of leaving it visible in TestContext's reused outer transaction.
+    vi.spyOn(dbModule, 'createTenantKnex').mockImplementationOnce(async () => ({
+      knex: poolLikeForActionTransactions(), tenant: tenantId,
+    }) as any);
     const result: any = await ticketActions.addTicket(createForm({ assigned_team_id: teamId }));
     expect(result.ticket_id).toBeUndefined();
     expect(JSON.stringify(result)).toContain('team lead');
