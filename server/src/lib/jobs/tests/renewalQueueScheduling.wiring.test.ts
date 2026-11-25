@@ -213,7 +213,7 @@ describe('renewal queue scheduling wiring', () => {
   });
 
   it('generates renewal queue entries for evergreen contracts via annual-cycle normalization', () => {
-    expect(renewalHandlerSource).toContain('const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;');
+    // Tenant-business-date normalization is exercised by processRenewalQueueHandler.test.ts.
     // An evergreen row has no end date, so the cycle start comes from the normalized
     // annual window rather than from the current fixed term's first day.
     expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.end_date)');

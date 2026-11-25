@@ -90,7 +90,8 @@ describe('renewal activation completion call sites', () => {
     expect(service).toContain('await reownBlocksForRenewalActivation(trx, tenant, {');
     expect(service).toContain('await syncRecurringServicePeriodsForContract(trx, {');
     expect(service).toContain('const invoicedPastBoundary = await findInvoicedPeriodPastBoundary(trx, tenant, {');
-    expect(service).toContain(".whereNotNull('invoice_id')");
+    // Invoice-history boundaries (ledger and unlinked details) are exercised through
+    // real activation in renewalActivationCompletion.db.test.ts.
     expect(service).toContain("status: 'completed',");
   });
 });

@@ -125,7 +125,9 @@ it opens the draft it creates. The draft is a successor: it starts the day after
 ends, runs `renewal_term_months` (or the expiring term's length), and carries every line of the
 source with its services, configuration, rates and provenance, pools, prepaid-block overlay and
 unit-pricing state. PO fields stay reset; the billing profile carries over, at contract and at line
-level.
+level. The assignment's credit draw-down opt-out also carries over verbatim, including explicit
+false and null inheritance, so creating or replacing a successor cannot opt an excluded contract
+into automatic credit application.
 
 Hourly user-type rate overrides (`user_type_rates`) also carry over, with new row IDs and
 the successor's configuration IDs. These overrides take precedence over the ordinary hourly
@@ -251,6 +253,13 @@ where the operator acted: a translated action error on "Set to Active", the head
 wizard finalize, and HTTP 422 (not 500) on both REST paths. The renewal queue's own refusals —
 create/replace draft, and completing a renewal whose successor assignment is still inactive — are
 translated action errors too, in all 11 locales.
+
+The truncation guard checks both recurring-period invoice links and canonical invoice details
+through their service configuration and invoice charge. Historical invoices were not backfilled
+when the nullable ledger links were introduced, so the absence of a link does not permit truncation.
+Invoice detail end dates are inclusive: coverage ending on the successor's first day blocks
+activation; coverage ending the day before does not. The check is scoped to the source contract's
+lines and the renewing client, and refusal rolls back the activation and prepaid ownership changes.
 
 Because that work reads client-owned tables, every entry point that can start it checks the caller's
 client scope (`createClientScopeContext().permits('client', …)`) first: the two contract-update

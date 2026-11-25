@@ -403,6 +403,21 @@ describe.runIf(enabled)('renewal draft dates', () => {
 });
 
 describe.runIf(enabled)('renewal draft content', () => {
+  it.each([true, false, null])('preserves credit draw-down opt-out %s on creation and replacement', async (optOut) => {
+    const w = await setup();
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId })
+      .update({ credit_drawdown_opt_out: optOut });
+    const created = await createDraft(w.clientContractId);
+    const replaced = await replaceDraft(w.clientContractId);
+    for (const result of [created, replaced]) {
+      const draft = await db('client_contracts')
+        .where({ tenant, contract_id: result.created_draft_contract_id }).first();
+      expect(draft.credit_drawdown_opt_out).toBe(optOut);
+    }
+    expect((await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first())
+      .credit_drawdown_opt_out).toBe(optOut);
+  });
+
   it('copies every line and every table hanging off it', async () => {
     const w = await setup();
     const result = await createDraft(w.clientContractId);

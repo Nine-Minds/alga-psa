@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   publishWorkflowEvent: vi.fn(async () => undefined),
   publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
   checkAndReactivateExpiredContract: vi.fn(async () => undefined),
+  resolveEffectiveTimeZone: vi.fn(async () => 'UTC'),
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -27,7 +28,7 @@ vi.mock('@shared/billingClients/contracts', () => ({
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
   withTransaction: mocks.withTransaction,
-  resolveEffectiveTimeZone: vi.fn(async () => 'UTC'),
+  resolveEffectiveTimeZone: mocks.resolveEffectiveTimeZone,
   // The facade scopes each table by tenant; the fake builder's where() merges
   // object criteria, so the recorded update where still carries { tenant, ... }.
   tenantDb: (conn: any, tenant: string) => ({
@@ -195,6 +196,7 @@ function buildCandidateRow(overrides: Record<string, unknown> = {}) {
 describe('processRenewalQueueHandler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.resolveEffectiveTimeZone.mockResolvedValue('UTC');
     // By default normalization is a passthrough of the raw row.
     mocks.normalizeClientContract.mockImplementation((row: Record<string, unknown>) => ({ ...row }));
     // withTransaction owns the frame (so after-commit events flush); here it just runs the callback.
@@ -240,6 +242,24 @@ describe('processRenewalQueueHandler', () => {
         createdTicketCount: 0,
       }),
     );
+  });
+
+  it('normalizes evergreen cycles using the tenant business date across UTC midnight', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T02:00:00Z'));
+    try {
+      mocks.resolveEffectiveTimeZone.mockResolvedValue('America/New_York');
+      const row = buildCandidateRow({ end_date: null, decision_due_date: '2026-11-30' });
+      const { knex } = buildFakeKnex({ candidateRows: [row] });
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+
+      await processRenewalQueueHandler({ tenantId: TENANT });
+
+      expect(mocks.normalizeClientContract).toHaveBeenCalledWith(row, { today: '2026-11-30' });
+      expect(mocks.normalizeClientContract.mock.calls.every(([, options]) => options.today === '2026-11-30')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('should normalize an unknown status to pending under queue_only policy without creating tickets', async () => {

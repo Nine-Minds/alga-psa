@@ -887,6 +887,7 @@ async function createRenewalDraftInTransaction(
       'cc.renewal_term_months',
       'cc.use_tenant_renewal_defaults',
       'cc.billing_profile_id',
+      'cc.credit_drawdown_opt_out',
       'cc.renewal_due_date_action_policy',
       'cc.renewal_ticket_board_id',
       'cc.renewal_ticket_status_id',
@@ -1035,6 +1036,8 @@ async function createRenewalDraftInTransaction(
     po_amount: null,
     // A renewal keeps billing where the expiring term billed it.
     billing_profile_id: (source as any).billing_profile_id ?? null,
+    // Preserve the customer's credit policy, including explicit false and inheritance.
+    credit_drawdown_opt_out: (source as any).credit_drawdown_opt_out ?? null,
   };
 
   // `template_contract_id` is NOT carried: the successor is a clone of the LIVE contract,

@@ -177,6 +177,7 @@ export async function completeRenewalActivation(
     const newEnd = previousDay(successorStart);
     const invoicedPastBoundary = await findInvoicedPeriodPastBoundary(trx, tenant, {
       contractId: sourceContractId,
+      clientId: successorAssignment.client_id,
       boundary: successorStart,
     });
     if (invoicedPastBoundary) {
@@ -279,13 +280,14 @@ export async function completeRenewalActivation(
 
 /**
  * Any invoice — draft invoices included, since a draft still finalizes later — that claims
- * a service period of the source contract covering time on or after `boundary`. Service
- * period ends are exclusive, so a period ending exactly at the boundary is untouched.
+ * source coverage on or after `boundary`. Ledger ends are exclusive; canonical invoice
+ * detail ends are inclusive. Historical invoices need not have a ledger link: the linkage
+ * migration added nullable columns without backfilling existing invoices.
  */
 async function findInvoicedPeriodPastBoundary(
   trx: Knex.Transaction,
   tenant: string,
-  params: { contractId: string; boundary: string },
+  params: { contractId: string; clientId: string; boundary: string },
 ): Promise<{ invoice_id: string; invoice_number?: string | null } | null> {
   const db = tenantDb(trx, tenant);
   const lineIds: string[] = await db.table('contract_lines')
@@ -293,16 +295,24 @@ async function findInvoicedPeriodPastBoundary(
     .pluck('contract_line_id');
   if (lineIds.length === 0) return null;
 
-  const period = await db.table('recurring_service_periods')
-    .whereIn('obligation_id', lineIds)
-    .whereNotNull('invoice_id')
-    .andWhereRaw('COALESCE(activity_window_end, service_period_end) > ?', [params.boundary])
-    .first('invoice_id');
-  if (!period?.invoice_id) return null;
+  const periodQuery = db.table('recurring_service_periods as rsp');
+  db.tenantJoin(periodQuery, 'invoices as i', 'rsp.invoice_id', 'i.invoice_id');
+  const periodInvoice = await periodQuery
+    .whereIn('rsp.obligation_id', lineIds)
+    .where('i.client_id', params.clientId)
+    .andWhereRaw('COALESCE(rsp.activity_window_end, rsp.service_period_end) > ?', [params.boundary])
+    .first('i.invoice_id', 'i.invoice_number');
+  if (periodInvoice) return periodInvoice;
 
-  const invoice = await db.table('invoices')
-    .where({ invoice_id: period.invoice_id })
-    .first('invoice_id', 'invoice_number');
-  // A dangling link (the invoice is gone) is not a reason to refuse.
-  return invoice ? { invoice_id: invoice.invoice_id, invoice_number: invoice.invoice_number ?? null } : null;
+  // Follow the same canonical configuration -> charge relationship as line-edit history
+  // protection. Do not filter invoice status: a draft can still be finalized later.
+  const detailQuery = db.table('invoice_charge_details as iid');
+  db.tenantJoin(detailQuery, 'contract_line_service_configuration as clsc', 'iid.config_id', 'clsc.config_id');
+  db.tenantJoin(detailQuery, 'invoice_charges as ic', 'iid.item_id', 'ic.item_id');
+  db.tenantJoin(detailQuery, 'invoices as i', 'ic.invoice_id', 'i.invoice_id');
+  return await detailQuery
+    .whereIn('clsc.contract_line_id', lineIds)
+    .where('i.client_id', params.clientId)
+    .andWhere('iid.service_period_end', '>=', params.boundary)
+    .first('i.invoice_id', 'i.invoice_number') ?? null;
 }

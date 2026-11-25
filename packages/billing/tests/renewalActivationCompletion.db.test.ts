@@ -164,7 +164,8 @@ afterEach(async () => {
     'invoice_time_entries', 'invoice_charge_details',
     'hour_block_time_allocations', 'time_entries', 'tickets',
     'recurring_service_periods', 'invoice_charges', 'invoices', 'hour_block_audit', 'hour_blocks',
-    'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_services', 'contract_lines',
+    'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_service_configuration',
+    'contract_line_services', 'contract_lines',
   ]) {
     await db(table).where({ tenant }).delete();
   }
@@ -206,6 +207,34 @@ async function invoiceSourcePeriod(w: World, periodStart: string, periodEnd: str
     invoice_linked_at: '2027-01-02T00:00:00Z',
   });
   return invoiceId;
+}
+
+/** Canonical historical invoice coverage, with no recurring-period linkage at all. */
+async function invoiceSourceDetail(w: World, status: string, periodEnd: string) {
+  const invoiceId = uuidv4();
+  const invoiceNumber = `RA-${invoiceId.slice(0, 8)}`;
+  const itemId = uuidv4();
+  const configId = uuidv4();
+  await db('invoices').insert({
+    tenant, invoice_id: invoiceId, client_id: w.clientId, invoice_number: invoiceNumber,
+    invoice_date: '2026-12-01', due_date: '2026-12-31', total_amount: 100000,
+    subtotal: 100000, tax: 0, status, currency_code: 'EUR', finalized_at: status === 'draft' ? null : '2026-12-01T00:00:00Z',
+  });
+  await db('contract_line_service_configuration').insert({
+    tenant, config_id: configId, contract_line_id: w.sourceLineId,
+    service_id: w.serviceId, configuration_type: 'Hourly',
+  });
+  await db('invoice_charges').insert({
+    tenant, item_id: itemId, invoice_id: invoiceId, service_id: w.serviceId,
+    description: 'Historical source coverage', quantity: 1, unit_price: 100000,
+    net_amount: 100000, tax_amount: 0, total_price: 100000,
+  });
+  await db('invoice_charge_details').insert({
+    tenant, item_detail_id: uuidv4(), item_id: itemId, config_id: configId,
+    service_id: w.serviceId, quantity: 1, rate: 100000,
+    service_period_start: '2026-12-01', service_period_end: periodEnd,
+  });
+  return { invoiceId, invoiceNumber };
 }
 
 const activateViaUiAction = async (clientContractId: string) => {
@@ -481,6 +510,59 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     const source = await sourceRow(w);
     expect(dateOnly(source.end_date)).toBe('2027-12-31');
     expect(source.status).toBe('renewing');
+  });
+
+  it.each([
+    ['draft', '2026-12-31'], ['sent', '2026-12-31'],
+    ['draft', '2026-12-15'], ['sent', '2026-12-15'],
+  ])('refuses %s invoice details ending %s without ledger linkage and rolls back activation', async (status, end) => {
+    const w = await setup({ successorStart: '2026-12-15' });
+    await insertBlock(w);
+    const { invoiceNumber } = await invoiceSourceDetail(w, status, end);
+    expect(await db('recurring_service_periods').where({ tenant })).toHaveLength(0);
+    const snapshot = () => Promise.all([
+      db('contracts').where({ tenant }).orderBy('contract_id'),
+      db('client_contracts').where({ tenant }).orderBy('client_contract_id'),
+      db('hour_blocks').where({ tenant }).orderBy('block_id'),
+      db('hour_block_audit').where({ tenant }).orderBy('audit_id'),
+      db('recurring_service_periods').where({ tenant }).orderBy('record_id'),
+      db('invoices').where({ tenant }).orderBy('invoice_id'),
+      db('invoice_charge_details').where({ tenant }).orderBy('item_detail_id'),
+    ]);
+    const before = await snapshot();
+    await expect(activateViaUiAction(w.successorClientContractId)).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.renewals.activation.sourceInvoicedPastBoundary',
+      messageParams: { successorStart: '2026-12-15', invoice: invoiceNumber },
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it.each(['draft', 'sent'])('allows %s invoice history ending the day before the successor starts', async (status) => {
+    const w = await setup({ successorStart: '2026-12-15' });
+    await invoiceSourceDetail(w, status, '2026-12-14');
+    await activateViaUiAction(w.successorClientContractId);
+    const source = await sourceRow(w);
+    expect(source.status).toBe('completed');
+    expect(dateOnly(source.end_date)).toBe('2026-12-14');
+  });
+
+  it.each(['another_client', 'another_contract'])('does not treat %s invoice details as source coverage', async (scope) => {
+    const w = await setup({ successorStart: '2026-12-15' });
+    const { invoiceId } = await invoiceSourceDetail(
+      scope === 'another_contract' ? { ...w, sourceLineId: w.successorLineId } : w,
+      'draft', '2026-12-31',
+    );
+    if (scope === 'another_client') {
+      const otherClientId = uuidv4();
+      await db('clients').insert({ tenant, client_id: otherClientId, client_name: 'Other invoice client' });
+      await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ client_id: otherClientId });
+    }
+    const invoiceBefore = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    await activateViaUiAction(w.successorClientContractId);
+    const source = await sourceRow(w);
+    expect(source.status).toBe('completed');
+    expect(dateOnly(source.end_date)).toBe('2026-12-14');
+    expect(await db('invoices').where({ tenant, invoice_id: invoiceId }).first()).toEqual(invoiceBefore);
   });
 
   it('refuses when the successor would start on or before the term it renews', async () => {
