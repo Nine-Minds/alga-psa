@@ -50,6 +50,23 @@ policy to an existing board.
 
 Current handoff on mc15:
 
+- Category entry-point repair: reference-data category import now requires
+  `ticket_settings:update`; onboarding manual categories check that permission, the tenant's
+  destination board kind and parent ownership in the transaction. Standard-category deletion
+  carries a translation key rendered in Spanish by the wizard's real deletion dialog.
+  **107 tests passed across 11 focused files**: category import (19), board import authorization
+  (4), onboarding category rules (12), onboarding priority order (1), setup access (37),
+  onboarding tenant-query contract (1), category ownership (11), wizard/dialog rendering (10),
+  category locale keys (3), read coverage (5), and permission coverage (4). The board-field guard
+  and whitespace check passed. Existing keys are reused in all ten locales. No schema or
+  artifact changed. Browser and production-build evidence below is retained, not rerun.
+- Main remains at `7ead18eb06`, with **20 commits absent from HEAD**. The recorded
+  `ORIG_HEAD.lock: Operation not permitted` blocker is host-owned. Mission Control must commit
+  this category repair and merge main, preserving existing work. No Git metadata operation was
+  retried and nothing was pushed. Merged-slot acceptance remains blocked.
+
+Prior verification retained below (not rerun in this category repair):
+
 - D8 response repair: REST list/detail and the ticket-detail server action now derive
   `itil_priority_level` from the tenant-scoped priority. **65 tests passed in nine files**:
   `ticketItilLevel.responses` (21), REST standard-category filters (11), avatar enrichment (3),
@@ -61,8 +78,7 @@ Current handoff on mc15:
   were restored. The board-field guard and `git diff --check` pass.
 - Read-only main verification still reports `7ead18eb06`, **20 commits absent from HEAD**.
   The previously recorded `ORIG_HEAD.lock: Operation not permitted` remains host-owned.
-  No Git metadata write or permission operation was retried. Mission Control must commit this
-  finished reader repair and merge main while preserving existing work. No push was attempted.
+  No Git metadata write or permission operation was retried. The reader repair was subsequently committed; main integration still requires the host. No push was attempted.
 - No UI changed; no browser repetition, production build, database migration or slot restart
   was performed for this scoped response fix. Earlier accepted evidence is historical; full-card
   acceptance remains pending main integration. The missing-clock observation remains unisolated.

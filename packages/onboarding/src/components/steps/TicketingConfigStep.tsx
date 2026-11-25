@@ -101,6 +101,7 @@ interface PriorityFormData {
 export function TicketingConfigStep({ data, updateData }: StepProps) {
   const { data: session } = useSession();
   const { t } = useTranslation('msp/onboarding');
+  const { t: tTickets } = useTranslation('features/tickets');
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [expandedSections, setExpandedSections] = useState<SectionState>({
     numbering: false,
@@ -1090,7 +1091,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       setIsCategoryDeleteProcessing(true);
       const result = await deleteReferenceDataItem('categories', categoryToDelete.id);
       if (!result.success) {
-        setCategoryDeleteValidation(result);
+        setCategoryDeleteValidation({
+          ...result,
+          message: result.messageKey
+            ? tTickets(result.messageKey, { defaultValue: result.message, ...result.messageParams })
+            : result.message,
+        });
         return;
       }
 

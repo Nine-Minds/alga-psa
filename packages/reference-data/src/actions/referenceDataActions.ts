@@ -9,7 +9,7 @@ import { IInteractionType } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { requireBoardCreator } from '../lib/boardCreator';
 import { BOARD_PERMISSION_DENIED, evaluateBoardMutationPolicy } from '@alga-psa/auth/boardPolicy';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { permissionError, type ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 
@@ -374,6 +374,12 @@ export const importReferenceData = withAuth(async (
   filters?: any,
   conflictResolutions?: Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>
 ) => {
+  if (dataType === 'categories' && !await hasPermission(user, 'ticket_settings', 'update')) {
+    return permissionError(
+      'Permission denied: Cannot update ticket settings',
+      'features/tickets:errors.settings.updateDenied',
+    );
+  }
   // Importing boards creates boards: apply the same policy as createBoard
   // (internal principal + ticket_settings:create) before any read or write.
   if (dataType === 'boards') {
@@ -669,7 +675,7 @@ export const deleteReferenceDataItem = withAuth(async (
   { tenant },
   dataType: ReferenceDataType,
   itemId: string
-): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean; error?: string }> => {
+): Promise<DeletionValidationResult & ActionResultMessageKey & { success: boolean; deleted?: boolean; error?: string }> => {
   // Boards are governed by the board mutation policy (internal principal +
   // ticket_settings:delete) and own statuses and other rows that must be cleaned
   // up with them. That lives in deleteBoard (@alga-psa/tickets), which this
@@ -712,6 +718,9 @@ export const deleteReferenceDataItem = withAuth(async (
         canDelete: false,
         code: guard.startsWith('Permission denied') ? 'PERMISSION_DENIED' : 'VALIDATION_FAILED',
         message: guard,
+        ...(!guard.startsWith('Permission denied') && {
+          messageKey: 'features/tickets:errors.category.standardLocked',
+        }),
         dependencies: [],
         alternatives: [],
       };

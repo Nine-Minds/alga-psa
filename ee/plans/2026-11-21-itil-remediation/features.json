@@ -402,7 +402,7 @@
       "R2"
     ],
     "implemented": true,
-    "description": "A standard row on an ITIL board cannot be changed or deleted through REST CategoryService or the reference-data delete"
+    "description": "A standard row on an ITIL board cannot be changed or deleted through REST CategoryService or the reference-data delete; the reference-data refusal carries localization metadata and onboarding translates it before rendering the deletion dialog."
   },
   {
     "id": "F046",
@@ -411,7 +411,7 @@
       "R2"
     ],
     "implemented": true,
-    "description": "Adding a category to an ITIL board is refused in web settings and REST create"
+    "description": "Adding a category to an ITIL board is refused in web settings, REST create and onboarding manual category creation. Onboarding also requires ticket_settings:update for manual categories and validates the destination within its transaction."
   },
   {
     "id": "F047",
@@ -429,7 +429,7 @@
       "Problem 6"
     ],
     "implemented": true,
-    "description": "updateTicketCategory accepts only name, display order and parent; updateCategory accepts only name, display order and board. Neither public entry point accepts standard identity, flags or tenant fields. Category create, reparent and board-move mutations preserve parent/child board ownership through the shared rules."
+    "description": "updateTicketCategory accepts only name, display order and parent; updateCategory accepts only name, display order and board. Neither public entry point accepts standard identity, flags or tenant fields. Category create, reparent and board-move mutations, including onboarding manual categories, preserve parent/child board ownership through the shared rules."
   },
   {
     "id": "F049",
@@ -1263,7 +1263,7 @@
     "id": "F141",
     "commitGroup": "category-rules",
     "implemented": true,
-    "description": "Reference-data category import refuses ITIL and missing target boards inside its transaction; onboarding offers only custom boards as category import targets"
+    "description": "Reference-data category import requires ticket_settings:update before persistence and refuses ITIL and missing target boards inside its transaction; onboarding offers only custom boards as category import targets"
   },
   {
     "id": "F142",

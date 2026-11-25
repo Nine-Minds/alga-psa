@@ -396,6 +396,18 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Category mutation entry points (F045/F046/F048/F141, T291–T293).** Reference-data
+  category import checks `ticket_settings:update` before opening persistence, matching ordinary
+  category creation. Onboarding retains its workspace-setup gate and adds this category permission
+  for manual rows. Inside the transaction it locks and checks the tenant's destination board,
+  refuses ITIL destinations, and validates parent ownership through the shared rules. Rejections
+  roll back earlier writes; already imported categories remain unchanged. The reference-data
+  standard-category deletion refusal carries the existing `standardLocked` translation key;
+  onboarding loads the ticket namespace and translates the message before giving it to the deletion
+  dialog. Action/SQL tests cover authorization, board/parent ownership and rollback; a rendered
+  wizard and real dialog cover the Spanish refusal. These close missed entry points under R2;
+  they do not alter decisions or require another migration.
+
 - **Ticket response levels (D8/F066, T290).** REST `TicketService.list` and `getById`, and the
   `getTicketById` server action, replace the legacy ticket level with the tenant-scoped joined
   priority's level. A stale or null stored ticket level never overrides the priority; a custom,

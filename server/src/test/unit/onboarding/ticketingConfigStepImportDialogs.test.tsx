@@ -10,17 +10,22 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createInstance } from 'i18next';
+import esTickets from '../../../../public/locales/es/features/tickets.json';
 
 import { TicketingConfigStep } from '../../../../../packages/onboarding/src/components/steps/TicketingConfigStep';
 import type { WizardData } from '@alga-psa/types';
 
 const interpolate = (template: string, values: Record<string, unknown> = {}) =>
   template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, key) => String(values[key] ?? ''));
+const spanish = createInstance();
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
+  useTranslation: (namespace: string) => ({
     t: (key: string, options?: Record<string, unknown>) =>
-      interpolate(String(options?.defaultValue ?? key), options),
+      mocks.spanish && namespace === 'features/tickets'
+        ? spanish.t(key, options)
+        : interpolate(String(options?.defaultValue ?? key), options),
   }),
   useI18n: () => ({
     locale: 'en',
@@ -46,6 +51,9 @@ const mocks = vi.hoisted(() => ({
   getTenantTicketingData: vi.fn(),
   getAvailableReferenceData: vi.fn(),
   importReferenceData: vi.fn(),
+  deleteReferenceDataItem: vi.fn(),
+  preCheckDeletion: vi.fn(),
+  spanish: false,
 }));
 
 vi.mock('@alga-psa/onboarding/actions', () => ({
@@ -55,7 +63,7 @@ vi.mock('@alga-psa/onboarding/actions', () => ({
 vi.mock('@alga-psa/reference-data/actions', () => ({
   getAvailableReferenceData: mocks.getAvailableReferenceData,
   importReferenceData: mocks.importReferenceData,
-  deleteReferenceDataItem: vi.fn(),
+  deleteReferenceDataItem: mocks.deleteReferenceDataItem,
   deletePriority: vi.fn(),
   validatePriorityDeletion: vi.fn(),
   createPriority: vi.fn(),
@@ -77,11 +85,11 @@ vi.mock('@alga-psa/tickets/actions/ticketCategoryActions', () => ({
 }));
 
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({
-  preCheckDeletion: vi.fn(),
+  preCheckDeletion: mocks.preCheckDeletion,
 }));
 
-vi.mock('@alga-psa/ui', () => ({
-  DeleteEntityDialog: () => null,
+vi.mock('@alga-psa/ui', async () => ({
+  DeleteEntityDialog: (await import('@alga-psa/ui/components/DeleteEntityDialog')).DeleteEntityDialog,
 }));
 
 const BOARD = {
@@ -148,7 +156,11 @@ const openImportDialog = async (id: 'import-statuses-button' | 'import-prioritie
   await userEvent.click(document.getElementById(id) as HTMLElement);
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  mocks.spanish = false;
+  await spanish.init({ lng: 'es', resources: { es: { 'features/tickets': esTickets } }, defaultNS: 'features/tickets' });
+  mocks.deleteReferenceDataItem.mockReset();
+  mocks.preCheckDeletion.mockReset().mockResolvedValue({ canDelete: true, dependencies: [], alternatives: [] });
   mocks.getTenantTicketingData.mockReset().mockResolvedValue({
     success: true,
     data: {
@@ -176,6 +188,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
+  it('T293: renders a standard subcategory deletion refusal in Spanish in the real dialog', async () => {
+    mocks.spanish = true;
+    const english = 'Standard ITIL category cannot be deleted while its board uses the standard ITIL categories.';
+    mocks.deleteReferenceDataItem.mockResolvedValue({
+      success: false, canDelete: false, code: 'VALIDATION_FAILED', message: english,
+      messageKey: 'features/tickets:errors.category.standardLocked', dependencies: [], alternatives: [],
+    });
+    await renderStep(makeWizardData({ categories: [
+      { category_id: 'parent', category_name: 'Hardware', standard_category_id: 'hardware', board_id: 'board-1', parent_category: null },
+      { category_id: 'child', category_name: 'Printer', standard_category_id: 'printer', board_id: 'board-1', parent_category: 'parent' },
+    ] }));
+    await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
+    await userEvent.click(document.getElementById('remove-category-child-button')!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete', exact: true }));
+    expect(mocks.deleteReferenceDataItem).toHaveBeenCalledWith('categories', 'child');
+    expect(await screen.findByText(esTickets.errors.category.standardLocked)).toBeInTheDocument();
+    expect(screen.queryByText(english)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Delete', exact: true })).not.toBeInTheDocument();
+  });
+
   it('T252: shows standard parents and children once across boards, with the displayed count', async () => {
     const categories = ['board-b', 'board-a'].flatMap(board_id => [
       { category_id: `${board_id}-hardware`, category_name: 'Hardware', board_id,

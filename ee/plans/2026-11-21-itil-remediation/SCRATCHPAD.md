@@ -2990,3 +2990,111 @@ tenant isolation and response redaction with behavioral SQL tests.
 
 Alice finds P5 behind the right priority door. 🐇 🚪
 ```
+
+
+## Scoped review repair: category entry points (mc15, 2026-11-25)
+
+Started at `eb6a5741ba` with a clean tree. The latest four findings, rather than the accepted
+16-group implementation, define this round. Confirmed the reported category import permission
+gap, onboarding manual insert without board/parent checks, and untranslated reference-data
+deletion message. The PRD's R2/category authorization rules already require the fixes; no
+settled decision or migration changed. Work order: confirm findings, repair category entry
+points, exercise actions/SQL/rendering, review the diff, update accounting and hand off Git.
+
+Changes:
+
+- `packages/reference-data/src/actions/referenceDataActions.ts`: category imports require
+  `ticket_settings:update` before opening persistence, matching ordinary category creates.
+  The standard-category deletion refusal carries the existing namespaced `standardLocked`
+  key in the deletion envelope. Other data types retain their current permission behavior.
+- `packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts`: manual categories
+  require the same category permission in addition to workspace setup. The transaction locks
+  the tenant's destination board and refuses ITIL, missing or foreign-only destinations.
+  `findCategoryParentBoardProblem` checks parent existence and tenant/board ownership before
+  insertion. A rule failure throws inside the transaction and returns keyed error metadata
+  outside it, preserving rollback of preceding default/category changes. Already imported
+  categories are skipped exactly as before.
+- `packages/onboarding/src/components/steps/TicketingConfigStep.tsx`: loads the ticket translation
+  namespace and translates keyed category deletion messages before passing them to
+  `DeleteEntityDialog`. Its existing keyless deletion results retain their current behavior.
+  The new paths reuse keys present in every locale; no new text or controls were added.
+- `referenceDataImport.test.ts` exercises denied imports before any persistence and authorized
+  custom imports. `onboardingCategoryRules.test.ts` invokes the real onboarding action and
+  reference-data deletion over tenant-scoped SQL, covering board kind, missing/foreign boards,
+  parent ownership, rollback, valid roots/children, imported ITIL rows and standard parent/child
+  deletion metadata. Persistence uses in-memory SQLite with PostgreSQL `FOR UPDATE` syntax
+  stripped, so it proves query/transaction behavior, not PostgreSQL row-lock concurrency.
+- `ticketingConfigStepImportDialogs.test.tsx` now renders the real deletion dialog and verifies
+  the Spanish refusal after attempting to remove a standard child. i18next loads the actual
+  Spanish ticket resource. The server action envelope and client rendering are each exercised;
+  this does not claim a live-browser or Next server-action transport run.
+- The permission coverage contract required removing the now-stale pins for
+  `importReferenceData` and its `importServiceTypes` caller. Its documented heuristic follows
+  calls without distinguishing argument-dependent branches: this removal does not claim that
+  service-type imports gained a permission gate. That unrelated path was not changed.
+- PRD, F045/F046/F048/F141, T291–T293 and PR_BODY reflect the repair. All 146 features and 293
+  tests carry `commitGroup` and are marked implemented. The new cases belong to category-rules;
+  groups 4–6 remain together on this branch. No stubs or tests marked done without behavior.
+
+Fresh verification, from `server` using `../node_modules/.bin/vitest run` with
+`--maxWorkers=1 --coverage.enabled=false`: **107 tests passed across 11 focused files**.
+
+1. `src/test/unit/onboarding/onboardingCategoryRules.test.ts` (12),
+   `src/test/unit/onboarding/onboardingTicketPriorityOrder.test.ts` (1),
+   `src/test/unit/onboarding/onboardingSetupAccess.test.ts` (37),
+   `../packages/onboarding/src/actions/onboarding-actions/onboardingActionsTicketingTenantScoped.contract.test.ts` (1),
+   `src/test/unit/itilCategoryOwnership.test.ts` (11),
+   `../packages/reference-data/src/actions/referenceDataImport.test.ts` (19), and
+   `../packages/reference-data/src/actions/__tests__/referenceDataActions.boardImportAuthz.test.ts` (4):
+   **85 passed**, no exclusions.
+2. `src/test/unit/onboarding/ticketingConfigStepImportDialogs.test.tsx`: **10 passed**,
+   including Spanish rendering of the standard-subcategory refusal in the real dialog.
+3. `src/test/unit/product/readAuthorizationCoverage.contract.test.ts`: **5 passed**;
+   `src/test/unit/itilCategoryStrings.contract.test.ts`: **3 passed** (every locale).
+4. `src/test/unit/product/permissionCoverage.contract.test.ts`: **4 passed** after removing the
+   two stale pins named above. The initial failure reported precisely those two entries.
+5. `node scripts/guard-ticket-board-field-rules.mjs` and `git diff --check` passed.
+   JSON accounting: no missing commit groups, false implementation flags or duplicate ids.
+
+Initial new-fixture failures were corrected before the passing run: mixed omitted/null fixture
+columns emitted unsupported SQLite multi-row DEFAULT syntax, and the fixture omitted the
+`is_from_itil_standard` column selected by the shared parent loader. These were test setup
+errors in this round, not pre-existing failures. One command also used a repository-relative
+fixture path while its working directory was `server`; the edit was then applied to the correct
+file. None of these failures is hidden or claimed as product behavior.
+
+Code review: all added persistence reads use the tenant facade; parent checks use the existing
+shared rule, and the board kind check uses category_type so legacy mixed boards keep their
+existing category semantics. Permission rejection occurs before persistence. Rule rejection
+throws inside the owned transaction, preventing partial setup. The only category reference-data
+delete caller is the wizard; it explicitly loads the namespace and preserves the deletion
+response shape. Shared source, migrations, generated artifacts, priorities, ticket assessments
+and SLA code are untouched. Prior REST result/count, SLA recovery/timing/provenance, derived
+response-level, board-help, production-build and theme/switch evidence is retained. No browser
+check, full suite, build, installation, migration, dev restart or CI monitoring was repeated under
+the scoped-repair instruction. The unisolated missing-SLA-clock observation gets no new fix.
+
+Main/commit handoff remains unresolved: read-only `git ls-remote origin refs/heads/main` returned
+`7ead18eb06fd7e4704e5caece1798688af21dcc7`, matching local origin/main;
+`git rev-list --left-right --count origin/main...HEAD` returned `20 77`.
+The earlier merge could not create the parent checkout's `ORIG_HEAD.lock` (`Operation not
+permitted`). The operator explicitly assigns Git metadata failures to the host and forbids
+retrying them. No merge, staging, commit or permission write was retried this round. Mission
+Control must commit these completed category changes, merge main while preserving the accepted
+work, and perform the merged-slot checks. Main integration is **blocked, not passed**. The
+working tree therefore contains the finished repair for the host to commit; nothing was pushed.
+
+Suggested host commit:
+
+```
+Close category mutation gaps in onboarding
+
+Require category import permission, validate onboarding board and parent
+ownership, and translate standard-category deletion refusals. Exercise
+these paths with action, SQL and rendered-dialog regressions.
+
+Alice checks the category key before opening the board door. 🗝️ 🚪
+```
+
+No agents, scheduled follow-ups, stashes, external resources or production actions were used.
+In-memory SQL fixtures closed during test cleanup; there is nothing outside the worktree to remove.

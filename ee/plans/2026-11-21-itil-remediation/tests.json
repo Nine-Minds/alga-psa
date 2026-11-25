@@ -2622,5 +2622,34 @@
     "featureIds": ["F066"],
     "implemented": true,
     "description": "Execute REST TicketService list/getById and the getTicketById server action with real tenant-scoped SQL: serialized responses derive the priority level despite stale non-null or null ticket values; custom, missing, absent and foreign-only priorities return null, duplicate foreign priority ids cannot affect results, field redaction still applies and reads do not rewrite the ticket assessment."
+  },
+  {
+    "id": "T291",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F141",
+      "F046"
+    ],
+    "implemented": true,
+    "description": "Execute category reference-data import with ticket_settings:update denied: no persistence is opened and a keyed permission refusal is returned. Authorized custom imports still succeed. Onboarding manual category writes also require ticket_settings:update in addition to workspace setup permission."
+  },
+  {
+    "id": "T292",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F046",
+      "F048"
+    ],
+    "implemented": true,
+    "description": "Execute configureTicketing with manual categories: refuse ITIL, missing and foreign-tenant destinations and cross-board, boardless, missing and foreign-tenant parents; roll back preceding default and category writes. Accept custom roots and same-board children with tenant isolation, and leave already imported ITIL rows unchanged."
+  },
+  {
+    "id": "T293",
+    "commitGroup": "category-rules",
+    "featureIds": [
+      "F045"
+    ],
+    "implemented": true,
+    "description": "Execute reference-data deletion of unused standard parents and children: return translation metadata without deleting. Render TicketingConfigStep and its real DeleteEntityDialog with the keyed refusal in Spanish: the standard subcategory message is translated and deletion is unavailable. Reuse existing keys validated in every locale."
   }
 ]

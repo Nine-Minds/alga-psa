@@ -268,6 +268,23 @@ describe('tenant scoping', () => {
 
 
 describe('category import board rules (R2)', () => {
+  it('refuses without ticket_settings:update before reading or writing persistence', async () => {
+    authState.hasPermission.mockResolvedValue(false);
+    tables.set('boards', [{ board_id: 'board-1', category_type: 'custom' }]);
+    tables.set('standard_categories', [{ id: 'c1', category_name: 'Hardware' }]);
+
+    const result = await importReferenceData('categories', ['c1'], { board_id: 'board-1' });
+
+    expect(result).toMatchObject({
+      permissionError: 'Permission denied: Cannot update ticket settings',
+      messageKey: 'features/tickets:errors.settings.updateDenied',
+    });
+    expect(authState.hasPermission).toHaveBeenCalledWith(authState.user, 'ticket_settings', 'update');
+    expect(createTenantKnexMock).not.toHaveBeenCalled();
+    expect(withTransactionMock).not.toHaveBeenCalled();
+    expect(publishEventMock).not.toHaveBeenCalled();
+  });
+
   it('refuses an ITIL destination before inserting any category', async () => {
     tables.set('boards', [{ board_id: 'board-1', category_type: 'itil' }]);
     tables.set('standard_categories', [{ id: 'c1', category_name: 'Hardware' }]);
@@ -283,6 +300,7 @@ describe('category import board rules (R2)', () => {
     expect(result.imported).toHaveLength(1);
     expect(result.imported[0]).toMatchObject({ board_id: 'board-1', category_name: 'Hardware' });
     expect(result.imported[0].standard_category_id).toBeUndefined();
+    expect(authState.hasPermission).toHaveBeenCalledWith(authState.user, 'ticket_settings', 'update');
   });
 
   it('refuses a deleted or foreign destination', async () => {

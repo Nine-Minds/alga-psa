@@ -3,6 +3,8 @@
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { createBoardCore } from '@alga-psa/tickets/services/boardLifecycle';
+import { BoardFieldRuleError, findCategoryParentBoardProblem, isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { revalidatePath } from 'next/cache';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -20,7 +22,7 @@ import { getLicenseUsage } from '@alga-psa/licensing/server';
 import { countPendingInvitationSeats } from '../../../../users/src/lib/internalUserLicenseGuard';
 import { teamMemberEmailKey, uniqueTeamMemberEmails } from '../../lib/teamMemberEmails';
 
-export interface OnboardingActionResult {
+export interface OnboardingActionResult extends ActionResultMessageKey {
   success: boolean;
   error?: string;
   data?: any;
@@ -853,6 +855,15 @@ export const configureTicketing = withAuth(async (
 ): Promise<OnboardingActionResult> => {
   if (!await canRunWorkspaceSetup(currentUser)) return SETUP_DENIED;
   try {
+    const manualCategories = (data.categories ?? []).filter(category =>
+      typeof category === 'string' || !category.category_id || category.category_id.startsWith('manual-'));
+    if (manualCategories.length && !await hasPermission(currentUser, 'ticket_settings', 'update')) {
+      return {
+        success: false,
+        error: 'Permission denied: Cannot update ticket settings',
+        messageKey: 'features/tickets:errors.settings.updateDenied',
+      };
+    }
     const { knex } = await createTenantKnex();
 
     const createdIds: Record<string, string[]> = {
@@ -998,11 +1009,23 @@ export const configureTicketing = withAuth(async (
       }
 
       // Create categories only if we have a board
-      if (boardId && data.categories) {
-        for (const category of data.categories) {
-          // Skip if already has a real ID (imported category)
-          if (typeof category === 'object' && category.category_id && !category.category_id.startsWith('manual-')) {
-            continue;
+      if (boardId && manualCategories.length) {
+        // Serialize against a board type switch, and never trust an imported board id.
+        const board = await tenantScopedTable('boards').where({ board_id: boardId }).forUpdate().first();
+        if (!board) {
+          throw new BoardFieldRuleError({ field: 'category_id',
+            message: 'The selected board or parent category is no longer valid. Please refresh and try again.',
+            messageKey: 'features/tickets:errors.category.referenceInvalid' });
+        }
+        if (board.category_type === 'itil') {
+          throw new BoardFieldRuleError({ field: 'category_id',
+            message: 'Cannot add categories to a board using ITIL standard categories',
+            messageKey: 'features/tickets:errors.category.itilBoardOwnsItsSet' });
+        }
+        for (const category of manualCategories) {
+          if (typeof category === 'object' && category.parent_category) {
+            const problem = await findCategoryParentBoardProblem(trx, tenant, boardId, category.parent_category);
+            if (problem) throw new BoardFieldRuleError({ field: 'category_id', ...problem });
           }
           
           const categoryName = typeof category === 'string' ? category : category.category_name;
@@ -1164,6 +1187,9 @@ export const configureTicketing = withAuth(async (
     return { success: true, data: createdIds };
   } catch (error) {
     console.error('Error configuring ticketing:', error);
+    if (isBoardFieldRuleError(error)) {
+      return { success: false, error: error.message, messageKey: error.messageKey, messageParams: error.messageParams };
+    }
     return { success: false, error: onboardingActionErrorMessage(error, 'Failed to configure ticketing') };
   }
 });
