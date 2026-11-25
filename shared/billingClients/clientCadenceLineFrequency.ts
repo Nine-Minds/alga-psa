@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
 import { canonicalCadenceName } from './clientCadenceFrequencyRule';
+import { getContractMonthlyFixedValuesByContract } from './contractMonthlyValue';
 
 /** `clients.billing_cycle`, or null when the client is unknown. */
 export async function getClientBillingCycle(
@@ -81,6 +82,8 @@ export type ClientCadenceLineRow = {
   contract_line_type: string | null;
   billing_frequency: string | null;
   custom_rate: number | string | null;
+  prepaid_issue_mode?: string | null;
+  prepaid_block_price?: number | string | null;
 };
 
 /**
@@ -95,6 +98,7 @@ export async function listClientCadenceLinesForClient(
   const db = tenantDb(conn, params.tenant);
   const query = db.table('contract_lines as cl');
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
+  db.tenantJoin(query, 'contract_line_prepaid_blocks as pb', 'pb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
   return (await query
     .where('cl.cadence_owner', 'client')
     .where('ct.owner_client_id', params.clientId)
@@ -105,7 +109,28 @@ export async function listClientCadenceLinesForClient(
       contract_line_type: 'cl.contract_line_type',
       billing_frequency: 'cl.billing_frequency',
       custom_rate: 'cl.custom_rate',
+      prepaid_issue_mode: 'pb.issue_mode',
+      prepaid_block_price: 'pb.block_price',
     })) as ClientCadenceLineRow[];
+}
+
+/** Fixed fees and cadence-issued block fees change monthly value with the cycle. */
+export async function getClientCadenceRateImpact(
+  conn: Knex | Knex.Transaction,
+  params: { tenant: string; clientId: string },
+): Promise<{ clientCadenceLineCount: number; exampleLinePeriodCents: number | null }> {
+  const lines = await listClientCadenceLinesForClient(conn, params);
+  const perPeriodLines = lines.filter((line) => line.contract_line_type === 'Fixed'
+    || line.prepaid_issue_mode === 'cadence');
+  const fixedValues = await getContractMonthlyFixedValuesByContract(
+    conn, params.tenant,
+    [...new Set(perPeriodLines.filter((line) => line.contract_line_type === 'Fixed').map((line) => line.contract_id))],
+  );
+  const exampleLinePeriodCents = perPeriodLines.map((line) => line.contract_line_type === 'Fixed'
+    ? fixedValues.get(line.contract_id)?.linePeriodCentsByLine.get(line.contract_line_id)
+    : line.prepaid_block_price == null ? null : Number(line.prepaid_block_price))
+    .find((rate): rate is number => rate != null && Number.isFinite(rate) && rate > 0) ?? null;
+  return { clientCadenceLineCount: perPeriodLines.length, exampleLinePeriodCents };
 }
 
 /**
@@ -148,6 +173,9 @@ export async function refreshClientCadenceLineFrequencies(
 }
 
 export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
+  line_is_active: boolean;
+  contract_is_active: boolean;
+  contract_status: string;
   contract_name: string | null;
   client_id: string;
   client_name: string | null;
@@ -236,6 +264,9 @@ export async function listClientCadenceFrequencyMismatches(
     client_name: 'cli.client_name',
     client_billing_cycle: 'cli.billing_cycle',
     currency_code: 'ct.currency_code',
+    line_is_active: 'cl.is_active',
+    contract_is_active: 'ct.is_active',
+    contract_status: 'ct.status',
   })) as ClientCadenceFrequencyMismatchRow[];
 
   // Compared in JS so the canonical spelling rule ('semi_annually' folds into

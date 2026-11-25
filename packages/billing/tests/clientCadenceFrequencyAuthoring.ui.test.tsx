@@ -288,8 +288,9 @@ describe('resumed draft whose line frequencies are not the client cycle', () => 
 it('confirms the effective overridden preset rate, including an explicit zero', () => {
   const selection = {
     presetFixedConfigs: { preset: { base_rate: 90000 } },
+    presetDetailsLoaded: { preset: true },
     divergentPresetIntents: () => [{
-      preset: { preset_id: 'preset', preset_name: 'Quarterly support' },
+      preset: { preset_id: 'preset', preset_name: 'Quarterly support', contract_line_type: 'Fixed' },
       intent: { status: 'choice-required', authoredFrequency: 'quarterly', clientCycle: 'monthly', contractCadenceSupported: true },
     }],
     divergentResolutions: {}, setDivergentResolution: vi.fn(),

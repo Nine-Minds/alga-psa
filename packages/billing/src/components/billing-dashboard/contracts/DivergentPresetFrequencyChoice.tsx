@@ -29,6 +29,17 @@ interface DivergentPresetFrequencyChoiceProps {
   currencyCode?: string;
 }
 
+function presetRate(selection: ContractLinePresetSelection, presetId: string): number | null {
+  const rate = selection.buildPresetOverrides(presetId)?.base_rate
+    ?? selection.presetFixedConfigs[presetId]?.base_rate;
+  return rate != null && Number.isFinite(Number(rate)) ? Number(rate) : null;
+}
+
+function ratesReady(selection: ContractLinePresetSelection, presetId: string, type: string): boolean {
+  return selection.presetDetailsLoaded[presetId] === true
+    && (type !== 'Fixed' || presetRate(selection, presetId) !== null);
+}
+
 /**
  * Asked BEFORE the first write.
  *
@@ -57,9 +68,9 @@ export function DivergentPresetFrequencyChoice({
     <div className="space-y-3" data-automation-id="divergent-preset-frequency-choice">
       {entries.map(({ preset, intent }) => {
         const presetId = preset.preset_id;
-        const baseRate = presetSelection.buildPresetOverrides(presetId)?.base_rate
-          ?? presetSelection.presetFixedConfigs[presetId]?.base_rate;
-        const rate = baseRate == null ? null : money(Number(baseRate), currencyCode);
+        const baseRate = presetRate(presetSelection, presetId);
+        const rate = baseRate == null ? null : money(baseRate, currencyCode);
+        const ready = ratesReady(presetSelection, presetId, preset.contract_line_type);
         if (intent.status === 'unsupported') {
           return (
             <Alert key={presetId} variant="destructive" data-automation-id={`divergent-preset-unsupported-${presetId}`}>
@@ -77,12 +88,29 @@ export function DivergentPresetFrequencyChoice({
           >
             <p className="text-sm font-medium">{preset.preset_name}</p>
             <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(intent)}</p>
+            {!ready ? <p role="status">{t('addLines.loading', {
+              defaultValue: 'Loading contract line presets...',
+            })}</p> : null}
+            {ready && preset.contract_line_type !== 'Fixed' ? (
+              <ul className="text-sm">
+                {(presetSelection.presetServices[presetId] ?? []).map((service) => (
+                  <li key={service.service_id}>
+                    {service.service_name}: {money(Number(presetSelection.buildPresetOverrides(presetId)?.services?.[service.service_id]?.custom_rate
+                      ?? service.custom_rate ?? service.default_rate ?? 0), currencyCode)}
+                    {' — '}{preset.contract_line_type === 'Hourly'
+                      ? t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly Rate' })
+                      : t('addLines.usageConfig.ratePerUnit', { defaultValue: 'Rate (per unit)' })}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <RadioGroup
               id={`divergent-preset-resolution-${presetId}`}
               name={`divergent-preset-resolution-${presetId}`}
               value={presetSelection.divergentResolutions[presetId] ?? ''}
+              disabled={!ready}
               onChange={(value) =>
-                presetSelection.setDivergentResolution(presetId, value as DivergentFrequencyResolution)
+                ready && presetSelection.setDivergentResolution(presetId, value as DivergentFrequencyResolution)
               }
               options={[
                 {
@@ -133,7 +161,9 @@ export function divergentPresetFrequencyBlocker(
   clientBillingCycle: string | null | undefined,
 ): { presetName: string; intent: UnresolvedPresetFrequencyIntent } | null {
   for (const { preset, intent } of presetSelection.divergentPresetIntents(clientBillingCycle)) {
-    if (intent.status === 'unsupported' || !presetSelection.divergentResolutions[preset.preset_id]) {
+    if (intent.status === 'unsupported'
+      || !ratesReady(presetSelection, preset.preset_id, preset.contract_line_type)
+      || !presetSelection.divergentResolutions[preset.preset_id]) {
       return { presetName: preset.preset_name, intent };
     }
   }

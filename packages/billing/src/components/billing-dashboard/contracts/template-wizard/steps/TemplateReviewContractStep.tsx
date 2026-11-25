@@ -102,9 +102,11 @@ export function TemplateReviewContractStep({
   const prepaidBlockLines = (data.prepaid_block_drafts ?? []).filter((line) =>
     line.services.some((service) => service.service_id),
   );
-  const formattedBillingFrequency = data.billing_frequency
-    ? formatBillingFrequency(data.billing_frequency)
-    : t('templateReview.fallback.none', { defaultValue: '—' });
+  const formattedBillingFrequency = (data.cadence_owner ?? 'client') === 'client'
+    ? t('recurringPreview.cadenceOwner.client.label', { defaultValue: 'Client billing schedule' })
+    : data.billing_frequency
+      ? formatBillingFrequency(data.billing_frequency)
+      : t('templateReview.fallback.none', { defaultValue: '—' });
 
   return (
     <div className="space-y-4">
@@ -140,6 +142,15 @@ export function TemplateReviewContractStep({
               </span>
               <span className="font-medium text-[rgb(var(--color-text-900))]">{formattedBillingFrequency}</span>
             </div>
+        <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
+          {t('templateBasics.help.billingFrequencyContractCadence', {
+            defaultValue: "Applies when lines bill on the contract's own cadence.",
+          })}
+          {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+          }) : null}
+        </p>
+
             <div className="flex items-center justify-between">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('templateReview.fields.baseCurrency', { defaultValue: 'Base Currency' })}

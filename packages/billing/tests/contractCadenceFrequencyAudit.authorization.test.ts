@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   knex: vi.fn(),
   list: vi.fn(),
   count: vi.fn(),
+  values: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(mocks.user, { tenant: 'tenant-1' }, ...args),
@@ -15,6 +16,9 @@ vi.mock('@alga-psa/db', () => ({ createTenantKnex: mocks.knex }));
 vi.mock('@alga-psa/shared/billingClients/clientCadenceLineFrequency', () => ({
   listClientCadenceFrequencyMismatches: mocks.list,
   countClientCadenceFrequencyMismatches: mocks.count,
+}));
+vi.mock('@alga-psa/shared/billingClients/contractMonthlyValue', () => ({
+  getContractMonthlyFixedValuesByContract: mocks.values,
 }));
 import { listContractCadenceFrequencyMismatches } from '../src/actions/contractCadenceFrequencyAudit';
 
@@ -28,6 +32,7 @@ describe('contract frequency audit authorization', () => {
     mocks.knex.mockResolvedValue({ knex: {} });
     mocks.list.mockResolvedValue([]);
     mocks.count.mockResolvedValue(0);
+    mocks.values.mockResolvedValue(new Map());
   });
 
   it.each([undefined, { clientId: 'other-client' }, { contractId: 'other-contract' }])(
@@ -62,5 +67,51 @@ describe('contract frequency audit authorization', () => {
     expect(mocks.count).toHaveBeenCalledWith({}, {
       tenant: 'tenant-1', clientId: 'client-1', contractId: 'contract-1',
     });
+  });
+});
+
+describe('contract frequency audit amounts', () => {
+  const row = {
+    contract_line_id: 'line-1', contract_id: 'contract-1', contract_line_type: 'Fixed',
+    billing_frequency: 'quarterly', client_billing_cycle: 'monthly', custom_rate: 60000,
+    line_is_active: true, contract_is_active: true, contract_status: 'active', currency_code: 'USD',
+  };
+
+  beforeEach(() => {
+    mocks.user.user_type = 'internal';
+    mocks.user.tenant = 'tenant-1';
+    mocks.permission.mockResolvedValue(true);
+    mocks.knex.mockResolvedValue({ knex: {} });
+    mocks.count.mockResolvedValue(1);
+    mocks.values.mockResolvedValue(new Map([['contract-1', {
+      linePeriodCentsByLine: new Map([['line-1', 70000]]),
+    }]]));
+  });
+
+  it('uses the resolved bundle plus unit total, never the bundle rate alone', async () => {
+    mocks.list.mockResolvedValue([row]);
+    const result: any = await listContractCadenceFrequencyMismatches();
+    expect(mocks.values).toHaveBeenLastCalledWith({}, 'tenant-1', ['contract-1']);
+    expect(result.mismatches[0]).toMatchObject({
+      periodCents: 70000, billedMonthlyCents: 70000, authoredMonthlyCents: 23333,
+    });
+  });
+
+  it.each([
+    { line_is_active: false }, { contract_is_active: false }, { contract_status: 'draft' },
+    { contract_line_type: 'Hourly' }, { contract_line_type: 'Usage' },
+  ])('does not assert current charges for an inactive or variable line: %j', async (change) => {
+    mocks.list.mockResolvedValue([{ ...row, ...change }]);
+    const result: any = await listContractCadenceFrequencyMismatches();
+    expect(result.mismatches[0]).toMatchObject({
+      periodCents: null, billedMonthlyCents: null, authoredMonthlyCents: null,
+    });
+  });
+
+  it('leaves an unresolved amount unavailable', async () => {
+    mocks.list.mockResolvedValue([row]);
+    mocks.values.mockResolvedValue(new Map());
+    const result: any = await listContractCadenceFrequencyMismatches();
+    expect(result.mismatches[0].periodCents).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ import {
   listClientCadenceFrequencyMismatches,
 } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
+import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 
 export type ContractCadenceFrequencyMismatch = {
   contractLineId: string;
@@ -27,7 +28,7 @@ export type ContractCadenceFrequencyMismatch = {
   /** What the engine actually bills it on. */
   clientBillingCycle: string;
   currencyCode: string;
-  /** Line rate in minor units, charged once per CLIENT billing period. */
+  /** Resolved fixed charge in minor units; null when no current charge is established. */
   periodCents: number | null;
   /** That rate normalized to a month — what the line really costs today. */
   billedMonthlyCents: number | null;
@@ -94,10 +95,22 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
     countClientCadenceFrequencyMismatches(knex, scope),
   ]);
 
+  const valuedRows = rows.filter((row) => row.contract_line_type === 'Fixed'
+    && row.line_is_active && row.contract_is_active && row.contract_status === 'active');
+  const values = await getContractMonthlyFixedValuesByContract(
+    knex, tenant, [...new Set(valuedRows.map((row) => row.contract_id))],
+  );
+  const valuedLineIds = new Set(valuedRows.map((row) => row.contract_line_id));
+
   const mismatches = rows.map((row) => {
     const authoredFrequency = canonicalCadenceName(row.billing_frequency)!;
     const clientBillingCycle = canonicalCadenceName(row.client_billing_cycle)!;
-    const periodCents = row.custom_rate == null ? null : Number(row.custom_rate);
+    // custom_rate is only the bundle portion: unit-priced members can add to
+    // it. Reuse report valuation, without changing its rate-resolution rules.
+    // Variable and inactive lines stay visible, with no asserted billed amount.
+    const periodCents = valuedLineIds.has(row.contract_line_id)
+      ? values.get(row.contract_id)?.linePeriodCentsByLine.get(row.contract_line_id) ?? null
+      : null;
     const hasRate = periodCents !== null && Number.isFinite(periodCents);
     return {
       contractLineId: row.contract_line_id,

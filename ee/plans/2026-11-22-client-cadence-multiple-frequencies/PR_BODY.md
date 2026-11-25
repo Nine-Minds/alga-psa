@@ -408,3 +408,36 @@ Git could fetch main but could not write `ORIG_HEAD.lock` in the parent checkout
 tree and conflict resolutions are present in this worktree; Mission Control must record the merge
 ancestry and commit from the host. See `INTEGRATION.md` beside this file for the exact parents and
 review scope. Nothing was pushed, and no production or shared infrastructure was queried.
+
+
+## November 25 review corrections
+
+The mismatch audit now reads the existing resolved per-period fixed valuation, including
+unit-priced members alongside the bundle. It no longer treats the bundle `custom_rate` as the
+whole charge. Inactive lines/contracts, draft contracts, variable charges and unresolved amounts
+remain visible as mismatches with the amount unavailable. The monthly-value rate-resolution
+internals are unchanged.
+
+Cycle-change confirmation now counts cadence-issued prepaid blocks on Hourly lines and uses
+their block fee as the example, so a client with only prepaid blocks still sees the non-scaling
+rate warning. Ordinary hourly/usage rates and consumption-issued blocks are excluded. Fixed
+examples use the same resolved per-period valuation as the audit.
+
+Selecting a preset now loads its rates without requiring expansion. Both Quick Add and Add from
+Presets require the rate details before the user can approve a divergent frequency or submit;
+load failure remains blocked. Template review and all three service steps now qualify when an
+authored frequency applies, with existing localized copy.
+
+Fresh checks: **200 tests passed across 17 focused suites**, billing TypeScript passed, and
+translation validation passed for 10 locales with no errors or warnings. Whitespace checks
+passed. No schema changed in this round, so the already-generated OpenAPI and MCP artifacts were
+preserved. The previous six-window DB reproduction and browser evidence were reused; neither was
+rerun and no additional engine behavior is claimed.
+
+**Host ancestry repair is still required before approval.** The sandbox again denied
+`ORIG_HEAD.lock`. The reconciled tree and review fixes are preserved. Mission Control must create
+a merge with current branch parent `46e339a26fb7632ae7c22ac7f1aaf535fa1e6491` and already-integrated
+main parent `e8e710cfad73edb145c50cc1b5a2aeec6d95f19f`, including `INTEGRATION.md`, rather than
+another ordinary single-parent commit. The handoff has exact scope and instructions. Nothing was
+pushed. The REST client-cycle writer, service-request mapping and client merge remain the
+operator-approved known gaps; no production audit or customer remediation was executed.

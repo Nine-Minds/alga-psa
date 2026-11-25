@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   IContractLinePreset,
   IContractLinePresetFixedConfig,
@@ -97,6 +97,8 @@ export function useContractLinePresetSelection({
   const [expandedPresets, setExpandedPresets] = useState<Record<string, boolean>>({});
   const [presetServices, setPresetServices] = useState<Record<string, ContractLinePresetServiceWithName[]>>({});
   const [presetFixedConfigs, setPresetFixedConfigs] = useState<Record<string, IContractLinePresetFixedConfig | null>>({});
+  const [presetDetailsLoaded, setPresetDetailsLoaded] = useState<Record<string, boolean>>({});
+  const detailsInFlight = useRef(new Set<string>());
   const [presetServiceCounts, setPresetServiceCounts] = useState<Record<string, number>>({});
 
   // Rate overrides for presets (stores in cents)
@@ -172,26 +174,9 @@ export function useContractLinePresetSelection({
     }));
   }, []);
 
-  const toggleSelect = useCallback((presetId: string) => {
-    const next = new Set(selectedPresetIds);
-    if (next.has(presetId)) {
-      next.delete(presetId);
-    } else {
-      next.add(presetId);
-    }
-    setSelectedPresetIds(next);
-  }, [selectedPresetIds]);
-
-  const toggleExpand = useCallback(async (presetId: string) => {
-    const isExpanded = expandedPresets[presetId];
-
-    setExpandedPresets(prev => ({
-      ...prev,
-      [presetId]: !isExpanded,
-    }));
-
-    // Load services and type config if expanding and not already loaded
-    if (isExpanded || presetServices[presetId]) return;
+  const loadPresetDetails = useCallback(async (presetId: string) => {
+    if (presetDetailsLoaded[presetId] || detailsInFlight.current.has(presetId)) return;
+    detailsInFlight.current.add(presetId);
 
     try {
       const services = await getContractLinePresetServices(presetId);
@@ -258,13 +243,38 @@ export function useContractLinePresetSelection({
       } else if (preset?.contract_line_type === 'Hourly') {
         initializeHourlyPreset(presetId, preset);
       }
+      setPresetDetailsLoaded(prev => ({ ...prev, [presetId]: true }));
     } catch (error) {
       console.error(`Error loading services for preset ${presetId}:`, error);
       onDetailsError?.(t('addLines.errors.failedToLoadPresetDetails', {
         defaultValue: 'Failed to load preset details.',
       }));
+    } finally {
+      detailsInFlight.current.delete(presetId);
     }
-  }, [availablePresets, expandedPresets, initializeHourlyPreset, onActionError, onDetailsError, presetServices, t]);
+  }, [availablePresets, initializeHourlyPreset, onActionError, onDetailsError, presetDetailsLoaded, t]);
+
+  const toggleSelect = useCallback((presetId: string) => {
+    const next = new Set(selectedPresetIds);
+    if (next.has(presetId)) {
+      next.delete(presetId);
+      setDivergentResolutions(prev => {
+        const resolutions = { ...prev };
+        delete resolutions[presetId];
+        return resolutions;
+      });
+    } else {
+      next.add(presetId);
+      void loadPresetDetails(presetId);
+    }
+    setSelectedPresetIds(next);
+  }, [selectedPresetIds, loadPresetDetails]);
+
+  const toggleExpand = useCallback(async (presetId: string) => {
+    const isExpanded = expandedPresets[presetId];
+    setExpandedPresets(prev => ({ ...prev, [presetId]: !isExpanded }));
+    if (!isExpanded) await loadPresetDetails(presetId);
+  }, [expandedPresets, loadPresetDetails]);
 
   const getRateInput = useCallback(
     (presetId: string) => presetRateInputs[presetId] || '',
@@ -430,6 +440,7 @@ export function useContractLinePresetSelection({
     setExpandedPresets({});
     setPresetServices({});
     setPresetFixedConfigs({});
+    setPresetDetailsLoaded({});
     setPresetServiceCounts({});
     setPresetRateOverrides({});
     setPresetRateInputs({});
@@ -493,6 +504,7 @@ export function useContractLinePresetSelection({
     toggleExpand,
     presetServices,
     presetFixedConfigs,
+    presetDetailsLoaded,
     presetServiceCounts,
     getRateInput,
     handleRateInputChange,
