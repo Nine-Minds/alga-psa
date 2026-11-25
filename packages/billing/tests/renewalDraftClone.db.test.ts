@@ -260,6 +260,7 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   for (const table of [
     'contract_line_discounts', 'contract_discount_assignments', 'discounts',
@@ -840,3 +841,30 @@ describe.runIf(enabled)('lapsed auto-renew listing pages', () => {
      }
    });
  });
+
+
+describe.runIf(enabled)('upcoming renewal predictions', () => {
+  it.each(['pending', 'renewing', 'snoozed', 'non_renewing', 'completed'])(
+    'predicts the day-length fallback only when the %s decision permits extension', async (status) => {
+      const w = await setup();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-30T12:00:00Z'));
+      await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+        start_date: '2026-12-12', end_date: '2026-12-31', renewal_mode: 'auto', renewal_term_months: null, status,
+      });
+      const { listRenewalQueueRows } = await import('../src/actions/renewalsQueueActions');
+      const view: any = await listRenewalQueueRows();
+      const row = view.rows.find((r: any) => r.client_contract_id === w.clientContractId);
+      expect(row).toBeDefined();
+      expect(row.days_until_due).toBeLessThan(0);
+      expect(row.renewal_term_months).toBeNull();
+      if (status === 'non_renewing' || status === 'completed') {
+        expect(row.auto_renews_on).toBeUndefined();
+        expect(row.auto_renews_until).toBeUndefined();
+      } else {
+        expect(row.auto_renews_on).toBe('2027-01-01');
+        expect(row.auto_renews_until).toBe('2027-01-20');
+      }
+    }
+  );
+});

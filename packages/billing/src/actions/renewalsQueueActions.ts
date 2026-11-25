@@ -495,6 +495,7 @@ export const listRenewalQueueRows = withAuth(async (
       // `renewal_cycle_start`), so the label reads the same length the pass will apply.
       const renewalTerm =
         row.end_date && row.start_date && row.effective_renewal_mode === 'auto'
+          && status !== 'non_renewing' && status !== 'completed'
           ? computeRenewalTermEndDate({
               currentStartDate: (row.current_term_start_date as string) ?? (row.start_date as string),
               currentEndDate: row.end_date as string,

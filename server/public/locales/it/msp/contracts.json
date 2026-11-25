@@ -1311,7 +1311,8 @@
         "auto": "Si rinnova automaticamente il {{date}}",
         "manual": "Manuale",
         "none": "Nessuno",
-        "termMonths": "{{count}} mesi"
+        "termMonths": "{{count}} mesi",
+        "until": "fino al {{date}}"
       },
       "status": {
         "completed": "Completato",

@@ -546,11 +546,12 @@ export async function isEntryEligibleForBlockBurn(
   return (await resolveBlockBurnTarget(trx, tenant, entry, clientId)) !== null;
 }
 
-/** Resolve a renewed block's owner at the work date, including multiple successors.
+/** Resolve a renewed block's owner at a work/business date, including multiple successors.
+ * Queries using this expression must alias hour_blocks as hb.
  * The first later handoff identifies the owner before that handoff. Legacy reassignments
  * without a dated boundary retain their original immediate-transfer behavior.
  */
-function blockOwnerAtDate(
+export function blockOwnerAtDate(
   trx: Knex | Knex.Transaction, tenant: string, workDate: string,
   column: 'contract_line_id' | 'client_contract_id',
 ): Knex.Raw {

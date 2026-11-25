@@ -150,8 +150,10 @@ async function setup(opts: {
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   for (const table of [
+    'prepaid_balance_alerts', 'client_billing_settings', 'tenant_settings',
     'hour_block_time_allocations', 'time_entries', 'tickets',
     'recurring_service_periods', 'invoice_charges', 'invoices', 'hour_block_audit', 'hour_blocks',
     'contract_line_block_issuances', 'contract_line_prepaid_blocks', 'contract_line_services', 'contract_lines',
@@ -262,6 +264,55 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     expect((await draw('2027-01-01', w.sourceLineId)).allocations).toHaveLength(0);
     expect((await draw('2027-01-01', w.successorLineId)).allocations).toHaveLength(1);
     expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).remaining_minutes).toBe(30);
+  });
+
+  it.each([120, 0])('keeps the panel and alerts on the effective owner with %i minutes remaining', async (remaining) => {
+    const w = await setup();
+    const blockId = await insertBlock(w);
+    await db('hour_blocks').where({ tenant, block_id: blockId }).update({ remaining_minutes: remaining });
+    await db('tenant_settings').insert({ tenant, settings: { timezone: 'America/New_York' } });
+    await db('client_billing_settings').insert({ tenant, client_id: w.clientId,
+      zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false });
+    // Different policies prove the source config, not the future successor config, is read.
+    await db('contract_line_prepaid_blocks').where({ tenant, contract_line_id: w.sourceLineId })
+      .update({ trigger_on_exhaustion: true, trigger_threshold_percent: 75 });
+    await db('contract_line_prepaid_blocks').where({ tenant, contract_line_id: w.successorLineId })
+      .update({ trigger_on_exhaustion: false, trigger_threshold_percent: null });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
+    await activateViaUiAction(w.successorClientContractId);
+    const { getContractLinePrepaidBlockSummary } = await import('../src/actions/prepaidBlockActions');
+    const { evaluatePrepaidBalanceAlertsForTenant } = await import('../../../server/src/lib/eventBus/subscribers/prepaidBalanceAlertEvaluator');
+    // UTC has rolled over, but the source still owns the balance on the tenant's last day.
+    vi.setSystemTime(new Date('2027-01-01T02:00:00Z'));
+    const source: any = await getContractLinePrepaidBlockSummary(w.sourceLineId);
+    const successor: any = await getContractLinePrepaidBlockSummary(w.successorLineId);
+    expect(source.balance).toEqual({ total_minutes: 600, remaining_minutes: remaining, active_block_count: 1 });
+    expect(source.assignment_ended).toBe(false);
+    expect(successor.balance.active_block_count).toBe(0);
+    const before = await evaluatePrepaidBalanceAlertsForTenant(db, tenant, w.clientId);
+    expect(before.warnings).toEqual([]);
+    expect(before.prepaidBlockSubjects).toBe(1);
+    expect(before.prepaidBlockAlertsOpened).toBe(1);
+    expect(await db('prepaid_balance_alerts').where({ tenant, hour_block_id: blockId }).first())
+      .toMatchObject({ contract_line_id: w.sourceLineId, bucket_percent: remaining === 0 ? null : 75 });
+    expect((await evaluatePrepaidBalanceAlertsForTenant(db, tenant, w.clientId)).prepaidBlockAlertsOpened).toBe(0);
+
+    vi.setSystemTime(new Date('2027-01-01T05:00:00Z'));
+    const sourceAfter: any = await getContractLinePrepaidBlockSummary(w.sourceLineId);
+    const successorAfter: any = await getContractLinePrepaidBlockSummary(w.successorLineId);
+    expect(sourceAfter.balance.active_block_count).toBe(0);
+    expect(successorAfter.balance).toEqual(source.balance);
+    expect(successorAfter.assignment_ended).toBe(false);
+    // At the boundary the successor's disabled policy takes effect.
+    const after = await evaluatePrepaidBalanceAlertsForTenant(db, tenant, w.clientId);
+    expect(after.warnings).toEqual([]);
+    expect(after.prepaidBlockSubjects).toBe(1);
+    expect(after.prepaidBlockAlertsOpened).toBe(0);
+    await db('contract_line_prepaid_blocks').where({ tenant, contract_line_id: w.successorLineId })
+      .update({ trigger_on_exhaustion: true, trigger_threshold_percent: 75 });
+    expect((await evaluatePrepaidBalanceAlertsForTenant(db, tenant, w.clientId)).prepaidBlockAlertsOpened).toBe(1);
+    expect(await db('prepaid_balance_alerts').where({ tenant, hour_block_id: blockId, contract_line_id: w.successorLineId }).first()).toBeDefined();
   });
 
   it('re-owns blocks, truncates the extended source term and completes the work item', async () => {

@@ -71,6 +71,11 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain("row.effective_renewal_mode === 'auto' && row.contract_type === 'fixed-term' && row.auto_renews_on");
     expect(source).toContain("defaultValue: 'Auto-renews {{date}}',");
     expect(source).toContain("defaultValue: '{{count}} mo',");
+    expect(source).toContain('row.auto_renews_until');
+    expect(source).toContain('date: formatDateValue(row.auto_renews_until)');
+    expect(source).toContain("defaultValue: 'until {{date}}',");
+    expect(source).toContain("if (row.status === 'non_renewing')");
+    expect(source).toContain("if (row.status === 'completed')");
     expect(source).toContain("defaultValue: 'Manual'");
     expect(source).toContain("defaultValue: 'None'");
   });

@@ -459,3 +459,55 @@ Keep the review diff scoped to renewal behavior and its regression tests.
 
 The White Rabbit keeps one successor on the calendar. 🐇 📅
 ```
+
+## Review follow-up: effective owners and renewal labels
+
+The MSP prepaid-block panel and prepaid balance alert evaluator now reuse allocation's
+`blockOwnerAtDate` expression. Both resolve the current owner on the tenant's business
+date, so activating a future successor preserves the source's visible balance and its
+low-balance/exhaustion alerts until the successor starts. Alert selection joins the
+configuration and active assignment of that effective owner, not the future owner
+stored on the block. At the boundary the successor's balance and alert policy take
+over. Existing bucket-alert date behavior is unchanged.
+
+Upcoming renewal predictions now omit `auto_renews_on` and `auto_renews_until` for
+non-renewing and completed items. Their Renewal cell displays the recorded decision.
+A day-length fallback term displays its computed end date alongside the renewal date;
+month terms retain their month count. The end-date label is present in all 11 locales.
+The client license portal now joins tenant billing defaults and uses
+`normalizeClientContract`, matching the extension job for inherited and explicit modes.
+
+Validation for this follow-up: 114 distinct tests passed across eight focused files,
+including 52 PostgreSQL draft/activation tests. New database cases exercise both
+low-balance and exhausted blocks before and after midnight in New York (including
+UTC having already crossed the boundary), source versus successor alert policies,
+repeat-scan deduplication, and day-length predictions for all five queue statuses.
+Seven portal tests cover effective-mode/default combinations. Billing source type
+checking, translation/placeholder parity and `git diff --check` passed. The final
+prepaid-reader adjustment was rechecked with the 21 activation database cases and
+five alert contract tests. An initial missing required test-fixture field was corrected
+before the passing database runs.
+
+Only the disposable `repro-pg-mc9` container and its `renewal_review_mc9` database were
+used; both were removed, with no persistent Docker volume. Temporary test configuration
+and secret-provider directory were removed. No browser walkthrough, full-suite/CI
+polling, shared infrastructure write, production action, revival or back-billing occurred.
+
+The ancestry finding is still **blocked**, not fixed by these reader changes. The
+attempted `git merge --no-commit --no-ff origin/main` was denied at `ORIG_HEAD.lock`
+in the parent checkout's metadata. No metadata retry, commit or push was attempted.
+Current HEAD remains `635b38eb8d` and `origin/main` is `7ead18eb06`; their three-dot
+diff still contains 943 files. Mission Control must record the two-parent integration
+described above and commit this follow-up from the host. Preserve main-owned files
+and pre-existing untracked evidence; do not substitute another single-parent snapshot.
+
+Suggested follow-up commit message:
+
+```text
+Fix renewal visibility across billing readers
+
+Resolve prepaid balances and alerts at their dated ownership boundary.
+Respect renewal decisions and show full terms and effective portal modes.
+
+The White Rabbit keeps each balance on its proper date. 🐇 📅
+```

@@ -1311,7 +1311,8 @@
         "auto": "⟦Ȧŭŧȯ-řḗƞḗẇş {{date}}⟧",
         "manual": "⟦Ḿȧƞŭȧŀ⟧",
         "none": "⟦Ƞȯƞḗ⟧",
-        "termMonths": "⟦{{count}} ḿȯ⟧"
+        "termMonths": "⟦{{count}} ḿȯ⟧",
+        "until": "⟦ŭƞŧīŀ {{date}}⟧"
       },
       "status": {
         "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",

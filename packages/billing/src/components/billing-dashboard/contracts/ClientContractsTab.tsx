@@ -760,6 +760,12 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   };
 
   const renderRenewalModeCell = (row: RenewalQueueRow) => {
+    if (row.status === 'non_renewing') {
+      return <span>{t('clientContracts.upcoming.status.nonRenewing', { defaultValue: 'Non-renewing' })}</span>;
+    }
+    if (row.status === 'completed') {
+      return <span>{t('clientContracts.upcoming.status.completed', { defaultValue: 'Completed' })}</span>;
+    }
     if (row.effective_renewal_mode === 'auto' && row.contract_type === 'fixed-term' && row.auto_renews_on) {
       return (
         <span data-testid="upcoming-renewals-auto-renew-cell">
@@ -772,7 +778,12 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
               defaultValue: '{{count}} mo',
               count: row.renewal_term_months,
             })}`
-            : ''}
+            : row.auto_renews_until
+              ? ` · ${t('clientContracts.upcoming.renewal.until', {
+                defaultValue: 'until {{date}}',
+                date: formatDateValue(row.auto_renews_until),
+              })}`
+              : ''}
         </span>
       );
     }

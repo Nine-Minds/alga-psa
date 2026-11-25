@@ -1311,7 +1311,8 @@
         "auto": "Verlengt automatisch op {{date}}",
         "manual": "Handmatig",
         "none": "Geen",
-        "termMonths": "{{count}} mnd"
+        "termMonths": "{{count}} mnd",
+        "until": "tot {{date}}"
       },
       "status": {
         "completed": "Voltooid",

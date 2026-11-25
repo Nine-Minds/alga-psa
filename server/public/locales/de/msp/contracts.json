@@ -1311,7 +1311,8 @@
         "auto": "Verlängert sich automatisch am {{date}}",
         "manual": "Manuell",
         "none": "Keine",
-        "termMonths": "{{count}} Mon."
+        "termMonths": "{{count}} Mon.",
+        "until": "bis {{date}}"
       },
       "status": {
         "completed": "Abgeschlossen",

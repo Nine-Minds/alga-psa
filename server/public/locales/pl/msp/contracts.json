@@ -1311,7 +1311,8 @@
         "auto": "Odnawia się automatycznie {{date}}",
         "manual": "Ręczne",
         "none": "Brak",
-        "termMonths": "{{count}} mies."
+        "termMonths": "{{count}} mies.",
+        "until": "do {{date}}"
       },
       "status": {
         "completed": "Zakończone",

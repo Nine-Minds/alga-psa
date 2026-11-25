@@ -1311,7 +1311,8 @@
         "auto": "Förnyas automatiskt {{date}}",
         "manual": "Manuell",
         "none": "Ingen",
-        "termMonths": "{{count}} mån"
+        "termMonths": "{{count}} mån",
+        "until": "till {{date}}"
       },
       "status": {
         "completed": "Slutförd",
