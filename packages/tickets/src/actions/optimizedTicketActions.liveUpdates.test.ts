@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createInstance } from 'i18next';
 import { AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 
 let currentUser: any;
+let currentLocale = 'en';
+const localesRoot = path.resolve(__dirname, '../../../../server/public/locales');
+const locales = readdirSync(localesRoot).filter(locale =>
+  readdirSync(path.join(localesRoot, locale)).includes('features'));
+const ticketMessages = (locale: string) => JSON.parse(readFileSync(path.join(localesRoot, locale, 'features/tickets.json'), 'utf8'));
 
 const hasPermissionMock = vi.fn();
 const resolveBundleRulesMock = vi.hoisted(() => vi.fn<(
@@ -40,9 +48,22 @@ vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
   captureTicketTransitionSnapshot: vi.fn(async () => null),
 }));
 
-vi.mock('@alga-psa/auth', () => ({
-  withAuth: (action: any) => async (...args: any[]) =>
-    action(currentUser, { tenant: currentUser.tenant }, ...args),
+vi.mock('@alga-psa/auth', async () => {
+  const { localizeActionError } = await import('../../../auth/src/lib/localizeActionError');
+  return {
+    withAuth: (action: any) => async (...args: any[]) =>
+      localizeActionError(await action(currentUser, { tenant: currentUser.tenant }, ...args)),
+  };
+});
+
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: currentLocale, fallbackLng: false, resources: {
+      [currentLocale]: { 'features/tickets': ticketMessages(currentLocale) },
+    } });
+    return { t: i18n.getFixedT(currentLocale, namespace) };
+  },
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -531,6 +552,7 @@ function buildTrx(params: {
 
 describe('updateTicketWithCache live updates', () => {
   beforeEach(async () => {
+    currentLocale = 'en';
     await resetTicketUpdatePublisherClientForTests();
     vi.clearAllMocks();
     auditLogInserts.length = 0;
@@ -652,14 +674,38 @@ describe('updateTicketWithCache live updates', () => {
     expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 
-  it('refuses a team-only assignment on an unassigned sync child before writes or events', async () => {
+  it.each(locales)('localizes a team-only sync child refusal in %s before writes or events', async locale => {
+    currentLocale = locale;
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
       currentTicket: makeTicket({ master_ticket_id: 'master-1', assigned_to: null }),
       bundleSettings: { mode: 'sync_updates' },
     })));
     const { updateTicketWithCache } = await import('./optimizedTicketActions');
-    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-1' })).toMatchObject({
-      actionError: 'This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.',
+    const expected = ticketMessages(locale).errors.action.bundledAssignmentLocked;
+    expect(expected).toBeTruthy();
+    if (locale !== 'en') expect(expected).not.toBe(ticketMessages('en').errors.action.bundledAssignmentLocked);
+    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-1' })).toEqual({
+      messageKey: 'features/tickets:errors.action.bundledAssignmentLocked',
+      actionError: expected,
+    });
+    expect(ticketUpdates).toEqual([]);
+    expect(auditLogInserts).toEqual([]);
+    expect(afterCommitHooksQueue).toEqual([]);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(publishRedisMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { patch: { assigned_to: 'user-2' }, fields: 'assigned_to' },
+    { patch: { status_id: 'status-2', assigned_team_id: 'team-1' }, fields: 'status_id, assigned_to' },
+  ])('preserves the explicit bundle-lock refusal for $fields', async ({ patch, fields }) => {
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
+      currentTicket: makeTicket({ master_ticket_id: 'master-1', assigned_to: null }),
+      bundleSettings: { mode: 'sync_updates' },
+    })));
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', patch)).toEqual({
+      actionError: `This ticket is bundled; workflow fields are locked (${fields}). Update the master ticket instead.`,
     });
     expect(ticketUpdates).toEqual([]);
     expect(publishWorkflowEventMock).not.toHaveBeenCalled();

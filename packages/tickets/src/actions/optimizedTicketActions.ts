@@ -2,6 +2,7 @@
 
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -3024,6 +3025,9 @@ export async function updateTicketInTransaction(
         const attempted = Object.keys(validatedData).filter((k) => lockedFields.has(k));
         // Setting a team on an unassigned child also changes its locked principal.
         if (validatedData.assigned_team_id && !currentTicket.assigned_to && !attempted.includes('assigned_to')) {
+          if (attempted.length === 0) {
+            throw new TicketBundleAssignmentLockedError();
+          }
           attempted.push('assigned_to');
         }
         if (attempted.length > 0) {
