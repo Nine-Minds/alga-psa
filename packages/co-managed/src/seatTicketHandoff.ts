@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 import {
   advanceSeatTicketWork, liveSeatArrangement, recordTicketAssigneeChange, seatTicketWork, tenantDb, withTransaction,
@@ -299,9 +300,13 @@ async function recordHandoff(
     const assignedTo = await direction.assignee(context);
 
     if (assignedTo !== ticket.assigned_to) {
+      const finalizeResources = await prepareTicketResourceReassignment(
+        trx, request.sponsorTenant, request.ticketId, ticket.assigned_to, assignedTo,
+      );
       // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, workflow triggers) are not reachable from a seat command. Notifications are: the handoff is announced after commit and seatNotifications resolves who is told by the assignment and board rules.
       await sponsor.table('tickets').where('ticket_id', request.ticketId)
         .update({ assigned_to: assignedTo, updated_by: request.actorUserId, updated_at: new Date() });
+      await finalizeResources();
     }
     const key = { tenant: request.sponsorTenant, ticket_id: request.ticketId };
     const revision = await advanceSeatTicketWork(sponsor, key, arrangement.arrangement_id, to, previous, true);

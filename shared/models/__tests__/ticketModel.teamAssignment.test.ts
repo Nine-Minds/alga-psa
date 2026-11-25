@@ -3,8 +3,19 @@ import { TicketModel } from '../ticketModel';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { handCoManagedSeatTicketToClientIt, handCoManagedSeatTicketToMsp } from '../../../packages/co-managed/src/seatTicketHandoff';
+import { announceCoManagedSeatHandoff } from '../../../packages/co-managed/src/seatNotifications';
+import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 
-vi.mock('@alga-psa/db', () => ({
+vi.mock('../../../packages/co-managed/src/seatNotifications', () => ({ announceCoManagedSeatHandoff: vi.fn() }));
+vi.mock('@alga-psa/tickets/lib/ticketLifecycleHooks', () => ({ dispatchTicketLifecycle: vi.fn() }));
+vi.mock('../../../packages/co-managed/src/seatArrangement', () => ({
+  readCoManagedSeatBoardScope: async () => ({}), coManagedSeatBoardAccess: () => 'create',
+}));
+
+vi.mock('@alga-psa/db', async () => ({
+  ...await import('../../../packages/db/src/lib/seatTicketWork'),
+  withTransaction: (db: any, work: any) => db.transaction(work),
   tenantDb: (conn: any) => ({ table: conn, tenantJoin: (query: any) => query }),
   recordTicketAssigneeChange: vi.fn(),
   recordSeatTicketCreated: vi.fn(),
@@ -26,7 +37,8 @@ vi.mock('../../lib/ticketRequesterDisplay', () => ({
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ticketId = id(1), teamId = id(2), lead = id(3), member = id(4), explicit = id(5), inactive = id(6);
 
-// Runs the real model and core. Rollback and foreign keys are integration coverage.
+// Runs the real model/core and handoff with an in-memory immediate resource FK/check and rollback.
+// PostgreSQL locking and constraint behavior remain integration coverage.
 function fixture() {
   const rows: Record<string, any[]> = {
     tickets: [{ ticket_id: ticketId, assigned_to: null, assigned_team_id: null, title: 'Before' }],
@@ -45,9 +57,26 @@ function fixture() {
       },
       andWhere: (key: string, value: any) => builder.where(key, value),
       whereIn(key: string, values: any[]) { selected = selected.filter(row => values.includes(row[key])); return builder; },
+      forUpdate: () => builder,
+      forShare: () => builder,
+      whereNot(key: string, value: any) { selected = selected.filter(row => row[key] !== value); return builder; },
       first: async () => selected[0] ? { ...selected[0] } : undefined,
       select: async () => selected.map(row => ({ ...row })),
-      insert(data: any) { rows[table].push(...(Array.isArray(data) ? data : [data])); return Promise.resolve(); },
+      insert(data: any) {
+        const incoming = (Array.isArray(data) ? data : [data]).map(row => ({
+          ...(table === 'co_managed_seat_ticket_handoffs' ? { occurred_at: new Date() } : {}), ...row,
+        }));
+        if (table === 'ticket_resources') {
+          for (const resource of incoming) {
+            if (resource.assigned_to === resource.additional_user_id || !rows.tickets.some(ticket =>
+              ticket.ticket_id === resource.ticket_id && ticket.assigned_to === resource.assigned_to)) {
+              throw new Error('ticket_resources assignment constraint violation');
+            }
+          }
+        }
+        (rows[table] ??= []).push(...incoming);
+        return Object.assign(Promise.resolve(), { returning: async () => incoming.map(row => ({ ...row })) });
+      },
       delete() { rows[table] = rows[table].filter(row => !selected.includes(row)); return Promise.resolve(); },
       update(data: any) {
         if (table === 'tickets' && 'assigned_to' in data) {
@@ -66,6 +95,14 @@ function fixture() {
     return builder;
   };
   trx.fn = { now: () => new Date() };
+  trx.transaction = async (work: any) => {
+    const before = structuredClone(rows);
+    try { return await work(trx); } catch (error) {
+      for (const key of Object.keys(rows)) delete rows[key];
+      Object.assign(rows, before);
+      throw error;
+    }
+  };
   return { trx, rows, writes };
 }
 
@@ -217,4 +254,69 @@ describe('model team column enforcement', () => {
     } finally { business.mockRestore(); billing.mockRestore(); }
   });
 
+});
+
+describe('team creation followed by co-managed seat handoff', () => {
+  async function createTeamTicket() {
+    const { trx, rows } = fixture();
+    const business = vi.spyOn(TicketModel, 'validateBusinessRules').mockResolvedValue({ valid: true });
+    const billing = vi.spyOn(TicketModel, 'resolveTicketBillingProfileId').mockResolvedValue(null);
+    try {
+      const created = await TicketModel.createTicket({ title: 'Team handoff', client_id: id(11), board_id: id(12),
+        status_id: id(13), priority_id: id(14), assigned_team_id: teamId }, id(20), trx, {}, { publishTicketCreated: vi.fn() } as any);
+      rows.users = [lead, member, explicit].map(user_id => ({ user_id, user_type: 'internal', is_inactive: false }));
+      rows.co_managed_seat_arrangements = [{ arrangement_id: id(30), client_id: id(11), state: 'active', handoff_defaults: {} }];
+      rows.co_managed_seat_assignments = [member, explicit].map(user_id => ({ user_id, arrangement_id: id(30), state: 'active' }));
+      rows.co_managed_seat_ticket_work = [];
+      rows.co_managed_seat_ticket_handoffs = [];
+      rows.ticket_resources.push({ tenant: id(20), ticket_id: created.ticket_id, assigned_to: lead, additional_user_id: id(40), role: 'support' });
+      vi.mocked(recordTicketAssigneeChange).mockClear();
+      const request = { sponsorTenant: id(20), ticketId: created.ticket_id, actorUserId: lead,
+        operationId: id(31), expectedRevision: 0, note: 'Client IT takes over' };
+      return { trx, rows, request };
+    } finally { business.mockRestore(); billing.mockRestore(); }
+  }
+
+  it.each([explicit, member])('re-keys created team resources to technician %s, with one receipt/notification on replay', async technicianUserId => {
+    const { trx, rows, request } = await createTeamTicket();
+    expect(rows.ticket_resources).toEqual([
+      expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' }),
+      expect.objectContaining({ assigned_to: lead, additional_user_id: id(40), role: 'support' }),
+    ]);
+    const input = { ...request, technicianUserId };
+    const receipt = await handCoManagedSeatTicketToClientIt(trx, input);
+    expect(receipt).toMatchObject({ assignedTo: technicianUserId, revision: 1 });
+    expect(rows.ticket_resources).toEqual([
+      ...(technicianUserId === member ? [] : [expect.objectContaining({ assigned_to: technicianUserId, additional_user_id: member, role: 'team_member' })]),
+      expect.objectContaining({ assigned_to: technicianUserId, additional_user_id: id(40), role: 'support' }),
+    ]);
+    expect(await handCoManagedSeatTicketToClientIt(trx, input)).toEqual(receipt);
+    expect(rows.co_managed_seat_ticket_handoffs).toHaveLength(1);
+    expect(announceCoManagedSeatHandoff).toHaveBeenCalledTimes(1);
+    expect(dispatchTicketLifecycle).toHaveBeenCalledTimes(1);
+    expect(recordTicketAssigneeChange).not.toHaveBeenCalled(); // Handoff advances the revision itself.
+  });
+
+  it.each([null, lead])('keeps hand-back behavior with MSP default %s and resource-bearing tickets', async defaultAssignee => {
+    const { trx, rows, request } = await createTeamTicket();
+    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
+    rows.co_managed_seat_arrangements[0].handoff_defaults = defaultAssignee ? { assigned_to: defaultAssignee } : {};
+    const receipt = await handCoManagedSeatTicketToMsp(trx, {
+      ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1,
+    });
+    expect(receipt).toMatchObject({ assignedTo: defaultAssignee, revision: 2 });
+    expect(rows.ticket_resources).toEqual(defaultAssignee ? [
+      expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' }),
+      expect.objectContaining({ assigned_to: lead, additional_user_id: id(40), role: 'support' }),
+    ] : []);
+  });
+
+  it('rolls back resources, principal and receipt if the transactional lifecycle hook fails', async () => {
+    const { trx, rows, request } = await createTeamTicket();
+    const before = structuredClone(rows);
+    vi.mocked(dispatchTicketLifecycle).mockRejectedValueOnce(new Error('Lifecycle refused'));
+    await expect(handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit })).rejects.toThrow('Lifecycle refused');
+    expect(rows).toEqual(before);
+    expect(announceCoManagedSeatHandoff).not.toHaveBeenCalled();
+  });
 });

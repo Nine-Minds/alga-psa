@@ -295,6 +295,7 @@ import { updateAsset, deleteAsset, createAssetRelationship, setOccurrenceTicketA
 import { associateDocumentWithAsset, removeDocumentFromAsset } from './assetDocumentActions';
 import { ticketInboundActions } from '../../../tickets/src/actions/inboundActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
 import { removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 
@@ -369,11 +370,14 @@ describe('maintenance reassignment after inbound team assignment', () => {
     expect(h.dbState.ticket_resources).toEqual([expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' })]);
   });
 
-  it('leaves assignment/resources intact when the human-work guard refuses the new principal', async () => {
+  it.each(['invalid', 'seat_out_of_scope'] as const)('returns a localized %s refusal and leaves assignment/resources intact', async reason => {
     await assignLinkedTicketTeam();
     const before = structuredClone(h.dbState);
-    vi.mocked(assertHumanWorkAssignee).mockRejectedValueOnce(new Error('Seat technician cannot work this ticket'));
-    await expect(setOccurrenceTicketAssignee(occurrenceId, next)).rejects.toThrow('Seat technician cannot work this ticket');
+    vi.mocked(assertHumanWorkAssignee).mockRejectedValueOnce(new HumanWorkAssigneeInvalidError([next], reason));
+    expect(await setOccurrenceTicketAssignee(occurrenceId, next)).toMatchObject({
+      messageKey: `msp/assets:errors.asset.${reason === 'seat_out_of_scope' ? 'assigneeOutOfScope' : 'assigneeInvalid'}`,
+      actionError: expect.any(String),
+    });
     expect(h.dbState).toEqual(before);
     expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
   });
@@ -391,7 +395,10 @@ describe('maintenance reassignment after inbound team assignment', () => {
     await assignLinkedTicketTeam();
     h.dbState.teams[0].manager_id = null;
     const before = structuredClone(h.dbState);
-    await expect(setOccurrenceTicketAssignee(occurrenceId, null)).rejects.toThrow('Team lead not found');
+    expect(await setOccurrenceTicketAssignee(occurrenceId, null)).toMatchObject({
+      messageKey: 'msp/assets:errors.asset.teamLeadNotFound',
+      actionError: 'The selected team does not have a team lead. Choose another team or assign a lead first.',
+    });
     expect(h.dbState).toEqual(before);
   });
 });
