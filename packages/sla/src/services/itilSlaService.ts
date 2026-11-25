@@ -25,7 +25,7 @@ export interface CreateItilSlaPolicyResult {
 
 /**
  * Creates or retrieves the "ITIL Standard" SLA policy for a tenant.
- * If the policy already exists, returns it without modification.
+ * If the policy already exists, preserves it and adds any missing priority targets.
  * If creating new, sets up targets for all ITIL priority levels.
  *
  * @param trx - Knex transaction
@@ -36,6 +36,12 @@ export async function createItilStandardSlaPolicy(
   trx: Knex.Transaction,
   tenant: string
 ): Promise<CreateItilSlaPolicyResult> {
+  // Two new boards can reach setup before either transaction commits. Lock the tenant's
+  // initialization before checking for a policy, including the absent-row case. Keep the lock
+  // through commit so policy creation and target top-up both see the preceding writer's rows.
+  // Transaction-scoped locks also release on rollback and work with transaction pooling.
+  await trx.raw('select pg_advisory_xact_lock(hashtext(?))', [`itil-sla-policy:${tenant}`]);
+
   const scopedDb = tenantDb(trx, tenant);
 
   // F125: the policy this product created for ITIL priorities is the flagged one. Its *name* is

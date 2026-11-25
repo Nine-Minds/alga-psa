@@ -1122,7 +1122,7 @@
       "R8"
     ],
     "implemented": true,
-    "description": "itilSlaService, the cleanup in ItilStandardsService and ensureSlaParity find the ITIL policy by the flag, not the name"
+    "description": "itilSlaService, the cleanup in ItilStandardsService and ensureSlaParity find the ITIL policy by the flag, not the name; board creation serializes policy initialization per tenant through transaction completion"
   },
   {
     "id": "F126",
@@ -1131,7 +1131,7 @@
       "R8"
     ],
     "implemented": true,
-    "description": "Creating an ITIL board when the ITIL policy already exists adds targets for ITIL priorities that have none and leaves existing targets unchanged"
+    "description": "Creating an ITIL board when the ITIL policy already exists adds targets for ITIL priorities that have none and leaves existing targets unchanged, including concurrent board creates"
   },
   {
     "id": "F127",

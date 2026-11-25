@@ -46,12 +46,27 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => permissionRef.allow),
 }));
 
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/event-bus/publishers')>()),
+  publishEvent: vi.fn(async () => undefined),
+}));
+
 import {
   findBoardFieldProblems,
   listCategoriesForBoard,
   translateStandardCategoryForBoard,
 } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { ItilStandardsService } from '../../../../packages/tickets/src/services/itilStandardsService';
+import { createBoardCore } from '../../../../packages/tickets/src/services/boardLifecycle';
+import {
+  clearSlaIntegrationHooksForTest,
+  registerItilSlaConfigurationHook,
+} from '../../../../packages/tickets/src/lib/slaIntegrationHooks';
+import {
+  configureItilSlaForBoard,
+  createItilStandardSlaPolicy,
+} from '../../../../packages/sla/src/services/itilSlaService';
+import { ITIL_SLA_NOTIFICATION_THRESHOLDS } from '@alga-psa/shared/lib/sla/itilSlaDefaults';
 import {
   copyTicketCategoriesToBoard,
   createCategory,
@@ -84,7 +99,10 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tt(tenantId, 'clients').del();
   await tt(tenantId, 'categories').whereNotNull('parent_category').del();
   await tt(tenantId, 'categories').del();
-  await tt(tenantId, 'boards').update({ default_priority_id: null });
+  await tt(tenantId, 'boards').update({ default_priority_id: null, sla_policy_id: null });
+  await tt(tenantId, 'sla_policy_targets').del();
+  await tt(tenantId, 'sla_notification_thresholds').del();
+  await tt(tenantId, 'sla_policies').del();
   await tt(tenantId, 'priorities').del();
   await tt(tenantId, 'statuses').del();
   await tt(tenantId, 'boards').del();
@@ -276,6 +294,7 @@ describe('ITIL categories belong to a board (integration)', () => {
   }, HOOK_TIMEOUT);
 
   afterEach(async () => {
+    clearSlaIntegrationHooksForTest();
     for (const tenantId of tenantsToCleanup) {
       await cleanupTenant(tenantId);
       tenantsToCleanup.delete(tenantId);
@@ -532,19 +551,85 @@ describe('ITIL categories belong to a board (integration)', () => {
       expect(child.board_id).toBe(fixture.boards['Own Work']);
     });
 
-    it('T085: two ITIL boards seeded at the same time end with one set each', async () => {
-      const fixture = await createFixture([
-        { name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' },
-        { name: 'ITIL Two', categoryType: 'itil', priorityType: 'itil' },
-      ]);
+    it.each([false, true])('T085: concurrent board creates share SLA initialization (existing policy: %s)', async (existingPolicy) => {
+      const fixture = await createFixture([{ name: 'Own Work' }]);
+      const priorityIds: string[] = [];
+      for (let level = 1; level <= 5; level++) {
+        priorityIds.push(await insertItilPriority(fixture, level));
+      }
+      registerItilSlaConfigurationHook(configureItilSlaForBoard);
 
-      await Promise.all([
-        seedItilCategories(fixture, fixture.boards['ITIL One']),
-        seedItilCategories(fixture, fixture.boards['ITIL Two']),
-      ]);
+      let editedTarget: Record<string, any> | undefined;
+      if (existingPolicy) {
+        await db.transaction((trx) => createItilStandardSlaPolicy(trx, fixture.tenantId));
+        [editedTarget] = await tt(fixture.tenantId, 'sla_policy_targets')
+          .where({ priority_id: priorityIds[0] })
+          .update({ response_time_minutes: 17, resolution_time_minutes: 43 })
+          .returning('*');
+        await tt(fixture.tenantId, 'sla_policy_targets').where({ priority_id: priorityIds[1] }).del();
+      } else {
+        expect(await tt(fixture.tenantId, 'sla_policies').where({ is_itil_standard: true })).toEqual([]);
+      }
+
+      // Hold the first real create open while the second enters setup on a separate connection.
+      // Observing PostgreSQL's blocker, rather than sleeping, makes the absent-policy race
+      // deterministic: without serialization the second insert waits, then violates uniqueness.
+      const first = await db.transaction();
+      const second = await db.transaction();
+      type CreatedBoard = Awaited<ReturnType<typeof createBoardCore>>;
+      let secondCreation: Promise<{ board?: CreatedBoard; error?: unknown }> | undefined;
+      const boards: CreatedBoard[] = [];
+      try {
+        const firstPid = (await first.raw('select pg_backend_pid() as pid')).rows[0].pid;
+        const secondPid = (await second.raw('select pg_backend_pid() as pid')).rows[0].pid;
+        expect(secondPid).not.toBe(firstPid);
+        boards.push(await createBoardCore(first, fixture.tenantId, { userId: fixture.userId }, {
+          board_name: 'ITIL One', category_type: 'itil', priority_type: 'itil',
+        } as never));
+        secondCreation = createBoardCore(second, fixture.tenantId, { userId: fixture.userId }, {
+          board_name: 'ITIL Two', category_type: 'itil', priority_type: 'itil',
+        } as never).then(board => ({ board }), error => ({ error }));
+
+        await expect.poll(async () => {
+          const result = await db.raw('select ? = ANY(pg_blocking_pids(?)) as blocked', [firstPid, secondPid]);
+          return result.rows[0].blocked;
+        }, { timeout: 10_000 }).toBe(true);
+        await first.commit();
+        const result = await secondCreation;
+        expect(result.error).toBeUndefined();
+        expect(result.board).toBeDefined();
+        boards.push(result.board!);
+        await second.commit();
+      } finally {
+        if (!first.isCompleted()) await first.rollback();
+        await secondCreation;
+        if (!second.isCompleted()) await second.rollback();
+      }
+
+      const policies = await tt(fixture.tenantId, 'sla_policies').where({ is_itil_standard: true });
+      expect(policies).toHaveLength(1);
+      const policyId = policies[0].sla_policy_id;
+      const targets = await tt(fixture.tenantId, 'sla_policy_targets').where({ sla_policy_id: policyId });
+      expect(targets.map(target => target.priority_id).sort()).toEqual([...priorityIds].sort());
+      if (editedTarget) expect(targets.find(target => target.target_id === editedTarget.target_id)).toEqual(editedTarget);
+      const thresholds = await tt(fixture.tenantId, 'sla_notification_thresholds').where({ sla_policy_id: policyId });
+      expect(thresholds.map(row => Number(row.threshold_percent)).sort()).toEqual(
+        ITIL_SLA_NOTIFICATION_THRESHOLDS.map(row => row.threshold_percent).sort()
+      );
 
       const expected = await standardCategoryCount();
-      for (const boardId of [fixture.boards['ITIL One'], fixture.boards['ITIL Two']]) {
+      expect(expected).toBeGreaterThan(0);
+      const expectedStatuses = await tt(fixture.tenantId, 'standard_statuses')
+        .where({ item_type: 'ticket' }).pluck('name');
+      expect(expectedStatuses.length).toBeGreaterThan(0);
+      for (const board of boards) {
+        const boardId = board.board_id;
+        expect(await tt(fixture.tenantId, 'boards').where({ board_id: boardId }).first()).toMatchObject({
+          sla_policy_id: policyId, default_priority_id: priorityIds[2],
+        });
+        const statuses = await tt(fixture.tenantId, 'statuses').where({ board_id: boardId, status_type: 'ticket' });
+        expect(statuses.map(status => status.name).sort()).toEqual([...expectedStatuses].sort());
+        expect(statuses.filter(status => status.is_default)).toHaveLength(1);
         const links = await tt(fixture.tenantId, 'categories')
           .where({ board_id: boardId })
           .whereNotNull('standard_category_id')
@@ -553,10 +638,12 @@ describe('ITIL categories belong to a board (integration)', () => {
         expect(new Set(links).size).toBe(expected);
       }
 
+      expect((await tt(fixture.tenantId, 'boards').where({ board_id: fixture.boards['Own Work'] }).first()).sla_policy_id).toBeNull();
+
       // Re-seeding is a no-op, which is what makes board setup safe to retry.
-      await seedItilCategories(fixture, fixture.boards['ITIL Two']);
+      await seedItilCategories(fixture, boards[1].board_id);
       expect(
-        await tt(fixture.tenantId, 'categories').where({ board_id: fixture.boards['ITIL Two'] }).count('* as n').first()
+        await tt(fixture.tenantId, 'categories').where({ board_id: boards[1].board_id }).count('* as n').first()
       ).toEqual({ n: String(expected) });
     });
   });

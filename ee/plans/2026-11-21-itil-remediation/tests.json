@@ -764,10 +764,12 @@
     "id": "T085",
     "commitGroup": "category-rules",
     "featureIds": [
-      "F042"
+      "F042",
+      "F125",
+      "F126"
     ],
     "implemented": true,
-    "description": "Two ITIL boards created concurrently end with one set each"
+    "description": "Create two ITIL boards through createBoardCore on concurrent PostgreSQL transactions with existing priorities: both commit with their own complete category/status sets, level-3 default and the same single flagged SLA policy and target/threshold set. Cover no flagged policy and an existing policy with a missing target; preserve edited targets and existing boards without SLA"
   },
   {
     "id": "T086",

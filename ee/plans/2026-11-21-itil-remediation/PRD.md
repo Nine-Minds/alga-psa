@@ -109,6 +109,8 @@ Fall back means: the configured priority if it fits the board; otherwise the boa
 
 **R8. SLA.** Creating a board with ITIL priorities on a PSA tenant creates the "ITIL Standard" policy if the tenant has none, adds any missing targets for the ITIL priorities, and assigns it to the new board unless the board already has a policy. Nothing else assigns a policy, including a change of board kind (D6). AlgaDesk tenants are skipped as today.
 
+Concurrent board creation serializes ITIL SLA initialization per tenant until transaction completion, including the initial absence of a policy and missing-target top-up. T085 exercises the shared create path on two PostgreSQL connections with existing priorities, rather than category seeding on pre-created boards. Both boards must commit with one policy, one target per priority and their own categories and statuses; existing targets and existing boards remain unchanged.
+
 **R9. Matching tickets by category across boards.** The ticket list filter lists every category of the tenant on every tab, and so does the client portal filter. There, a standard category appears once, and choosing it matches that standard category on every board in scope. The match lives in the predicate engine, so it applies equally to ticket list filters, saved view filters and checklist apply rules, and a stored value that holds one board's copy is treated the same way: existing links, views and rules keep matching the same tickets. Non-standard categories are listed and matched as today. REST ticket stats already group by category name.
 
 ## Users and Primary Flows

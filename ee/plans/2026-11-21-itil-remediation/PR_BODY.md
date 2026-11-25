@@ -48,31 +48,32 @@ policy to an existing board.
 
 ## Testing
 
-Current scoped repair on mc15 (KB categories and deletion localization):
+Current scoped repair on mc15 (concurrent ITIL board creation):
 
-- **53 tests passed across seven focused files**: KB web category actions (3), KB editor with
-  the real select (10), REST KB standard-category SQL (7), REST KB tenant contracts (2),
-  onboarding category actions (13), onboarding import/deletion rendering (15), and category
-  locale keys (3). Rows and counts match across boards without widening tenant or authorization
-  scope; saved parent/child selections survive regrouping without metadata rewrites; revoked
-  deletion permission renders in Spanish after successful preflight.
-- The first editor run needed jsdom pointer API shims for Radix Select. After adding them,
-  all 10 editor cases passed; no case was skipped or removed. The other six files passed in
-  the initial run. Connectionless SQL coverage does not establish PostgreSQL/Citus behavior.
-- Translation validation: **0 errors, 0 warnings**. Glossary/template checks: **38 passed**.
-  The board-field guard, plan accounting and `git diff --check` passed. All 146 features and
-  298 tests retain their commit groups and implemented flags.
-- Code review traced loader → page → editor → real select, both REST queries and their read
-  scope, and action → wizard → deletion dialog. No browser was driven while merged-slot
-  acceptance is blocked; earlier browser/production evidence below is historical. No migration,
-  schema, shared module or generated API artifact changed. The missing-clock observation
-  remains unisolated, with no new SLA fix.
-- Required main integration is **blocked, not passed**. Read-only checks still show
-  `origin/main` at `7ead18eb06`, with **20 commits absent**. The recorded
-  `ORIG_HEAD.lock: Operation not permitted` requires host intervention. Per operator direction,
-  no Git metadata write or permission operation was retried. Mission Control must commit this
-  repair and merge main preserving accepted work, then perform the dependent artifact and
-  slot install/build/migrate/restart verification. Nothing was pushed or published.
+- **57 tests passed across four focused suites**: `itilCategoryBoardRules.integration.test.ts`
+  (29), `itilSlaPolicy.integration.test.ts` (9), `itilSlaContract.test.ts` (9), and
+  `slaSubscriber.pauseRecovery.test.ts` (10). No skipped cases. Integration tests ran against
+  an isolated PostgreSQL 16 container with the merged branch's migrations.
+- T085 now calls the real shared board-create path on two concurrent transactions with existing
+  priorities. Both the absent-policy and missing-target cases commit two complete boards sharing
+  one flagged policy and one target/threshold set; edited targets and existing boards stay intact.
+  Temporarily removing the lock makes the absent-policy case fail with PostgreSQL **23505** on
+  `sla_policies_tenant_itil_standard_unique`. The lock was restored before the passing run.
+- The Temporal recovery timing suite passes unchanged. Review confirms the prior REST standard
+  category filters and board-type help ID remain. The unisolated missing-clock observation has
+  no speculative product change.
+- The board-field guard, plan accounting (146 features, 298 tests) and whitespace checks passed.
+  No migration, schema, shared module, locale or UI change required regenerated artifacts or
+  new browser/build checks. This run does not establish Citus routing behavior.
+- **Main integration is resolved**: host merge `7b9f64c80a` includes `7ead18eb06`, and
+  `git rev-list --count HEAD..origin/main` is **0**. Historical main-blocker statements below
+  predate that merge and are superseded. No broad suites or CI monitoring were repeated.
+- The disposable `repro-pg-mc15` container and database were removed. Git staging was denied
+  on the parent checkout’s `index.lock`; Mission Control will commit the completed repair from
+  the host. No retry, permission change, push or remote PR edit was attempted.
+- Earlier accepted production-build server-action/REST creation, board-switch and light/dark
+  editor checks are retained below as historical evidence, not claimed as new runs. No browser
+  was driven for this server-only concurrency repair.
 
 Prior category entry-point verification (not rerun in this scoped repair):
 

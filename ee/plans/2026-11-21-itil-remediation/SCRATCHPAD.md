@@ -3297,3 +3297,100 @@ Alice follows Hardware's aliases through the category door. 🗝️ 🚪
 
 All work ran in this session without agents, schedules, stashes, external resources or production
 actions. The completed repair remains in the worktree for the host commit.
+
+
+## Scoped review repair: concurrent ITIL board creation (mc15, 2026-11-25)
+
+Started clean at host merge `7b9f64c80a`, whose second parent is current tracked main
+`7ead18eb06`. `git rev-list --count HEAD..origin/main` returned **0**. This supersedes the
+historical main-integration blocker above; the operator explicitly accepted the host merge.
+The four plan files retain all sixteen accepted groups. The latest review references held:
+`itilSlaService.ts:44/66` checked then inserted without serialization, and the old T085 at
+`itilCategoryBoardRules.integration.test.ts:535` seeded categories on already-created boards.
+That test contradicted its promised concurrent-create behavior. Work stayed on this finding.
+
+Changes and review:
+
+- `packages/sla/src/services/itilSlaService.ts` now acquires a transaction-scoped PostgreSQL
+  advisory lock keyed by the tenant and the ITIL-policy operation before reading the flagged
+  policy. It follows the existing SLA lock convention. The lock covers the absent-policy case,
+  thresholds and target top-up, and remains held through commit or rollback. The next creator
+  reads the committed policy and targets instead of racing the unique index. Policy matching,
+  target preservation, explicit board policies and D1/D6 assignment rules are unchanged.
+- T085 calls the actual `createBoardCore` → shared `createBoardRecord` → ITIL configuration →
+  registered real SLA service on two PostgreSQL connections. Five ITIL priorities already exist.
+  One transaction remains open while the other enters setup; `pg_blocking_pids` proves overlap
+  before the first commits. The cases start with no flagged policy, or with an existing policy
+  missing a target and holding an edited target. Both boards commit with separate full category
+  and status sets, one default status each, the level-3 default priority and the same single
+  flagged policy. Targets and thresholds have no duplicates, edited targets stay byte-for-byte,
+  a pre-existing board keeps no SLA, and category reseeding stays idempotent.
+- The suite mocks event publication only at the external boundary and cleans up its SLA rows and
+  global hook. Database transactions, locks, the migrated unique index and all setup functions
+  are real. No in-memory database stands in for concurrency.
+- F125/F126 and T085 now describe the concurrency guarantee; T085 retains its category-rules
+  commit group and adds the two SLA feature references. The PRD records the same requirement.
+  All **146 features and 298 tests** remain implemented with commit groups. No accepted feature,
+  test or migration was removed, and no new deviation was introduced.
+- Review confirmed the REST TicketService result/count predicate still uses tenant-scoped
+  `sameCategoryOrStandardCopy`, the help button still has `board-type-help-button`, and the
+  committed timing fields still reach the Temporal adapter and workflow. Neither this repair
+  nor the host merge changes the prior timing implementation. There is no speculative fix for
+  the separate missing-clock observation.
+
+Verification used only the isolated `repro-pg-mc15` container (`postgres:16-alpine`), with database
+`itil_concurrency_test_mc15`, template cloning disabled and environment-only fixture secrets.
+No shared database, running app, production system or browser was accessed. The initial fixture
+connection failed with `password authentication failed for user "postgres"` because the secret
+provider preferred a local file over DB_PASSWORD_ADMIN; selecting environment-only test secrets
+fixed the harness configuration without changing product code.
+
+From `server/`, with DB_HOST/DB_PORT and both database users/passwords set for that container,
+TEST_DB_NAME=itil_concurrency_test_mc15 and TEST_DB_TEMPLATE_CLONE=0:
+
+```sh
+../node_modules/.bin/vitest run --config vitest.config.ts \
+  src/test/integration/itilCategoryBoardRules.integration.test.ts \
+  src/test/integration/itilSlaPolicy.integration.test.ts \
+  src/test/unit/itilSlaContract.test.ts \
+  src/test/unit/sla/slaSubscriber.pauseRecovery.test.ts \
+  --coverage.enabled=false
+```
+
+Result: **4 files, 57 tests passed**, no skipped cases (29 category rules, 9 SLA policy,
+9 SLA contracts, 10 pause/recovery timing). Duration: 77.30 seconds. Both integration suites
+bootstrapped the merged repository's migrations on disposable PostgreSQL. No Citus routing or
+new production-build/browser acceptance is claimed.
+
+Negative control: temporarily removed only the new lock and ran `-t 'T085.*false'` against the
+same isolated PostgreSQL setup. The second real board create failed with **23505**,
+`duplicate key value violates unique constraint "sla_policies_tenant_itil_standard_unique"`.
+The lock was restored before the successful four-suite run. This proves the regression detects
+the exact review finding. The earlier focused run also passed both T085 cases.
+
+`node scripts/guard-ticket-board-field-rules.mjs`, JSON accounting and `git diff --check` passed.
+No shared source, API schema, registry, migration, locale or UI changed, so package rebuild,
+artifact regeneration, i18n, production build and browser tours were not repeated under the
+latest scoped-repair instruction. Earlier accepted production-build, switch and theme evidence
+is reused as historical evidence. CI was neither started nor watched. All work was done in this
+session without agents, scheduled follow-ups or stashes; nothing was pushed or published.
+
+Cleanup and commit handoff: `docker rm -f -v repro-pg-mc15` removed the disposable container,
+its database and volume; the subsequent container-name check returned no rows. Temporary test
+logs in this worktree were deleted. The requested `git add` attempt failed with
+`Unable to create .../.git/worktrees/alga-psa-mc15/index.lock: Operation not permitted`.
+No Git metadata write was retried and no permission setting was changed. The seven completed
+repair files remain unstaged for Mission Control to commit from the host; the permission failure
+does not invalidate the completed implementation and checks. Nothing was pushed.
+
+Suggested host commit:
+
+```
+Serialize concurrent ITIL SLA setup
+
+Lock tenant-wide SLA initialization through transaction completion so
+concurrent board creates share one policy and preserve edited targets.
+Exercise real overlapping board creates and record focused verification.
+
+Alice lets both boards through one SLA door. 🚪 🗝️
+```
