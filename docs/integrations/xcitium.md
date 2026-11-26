@@ -187,20 +187,6 @@ verifies ID, UUID and company against fresh inventory. Older imported assets mus
 be imported once more to record their UUID. Device enrollment tokens and launch
 links are never written to asset metadata.
 
-## HTTPS dashboard pages
-
-The Enterprise dashboard now has personal HTTPS page panels, independent of
-Xcitium. Users can add, edit, and remove up to five panels with a title, URL and
-height. Existing user preferences store them per tenant and signed-in user; no
-migration is required. URLs are validated, never fetched by the Alga server, and
-receive no integration credentials. Frames are sandboxed and cannot navigate the
-top-level application. Alga's own origin is not embedded.
-
-A Veeam page still needs its own authenticated browser session and must permit
-embedding. Browser cookie restrictions or the provider's CSP/X-Frame-Options can
-prevent rendering. Every panel provides an Open in new tab link; no framing
-restriction is bypassed. No customer Veeam URL or live Veeam session has been tested.
-
 ## Remaining work before production
 
 1. Connect a verified alert transport for RMM, AV, EDR and ITDR. The vendor v2
@@ -229,7 +215,6 @@ restriction is bypassed. No customer Veeam URL or live Veeam session has been te
   machine with the Xcitium desktop client installed.
 - To exercise recurring refresh, opt the mapped company into Scheduled refresh
   and enable the shared schedule. The Alga job worker/reconciler must also run.
-- Use Dashboard → My dashboard pages → Add page for an HTTPS backup-console URL.
 - Alert ticket creation and auto-close remain unavailable until the transport is
   verified. Deploying AV/EDR supplies test events but does not itself connect them.
 

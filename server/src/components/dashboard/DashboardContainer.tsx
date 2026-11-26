@@ -28,7 +28,6 @@ import {
 
 interface DashboardContainerProps {
   onboardingSection?: React.ReactNode;
-  externalPagesSection?: React.ReactNode;
   initialMobileAppCardDismissed?: boolean;
   selfHost?: boolean;
   /**
@@ -153,7 +152,6 @@ const FeatureCard = ({ icon: Icon, title, description, analyticsName }: FeatureC
 
 const WelcomeDashboard = ({
   onboardingSection,
-  externalPagesSection,
   initialMobileAppCardDismissed = false,
   selfHost = false,
   welcomeCompanyName = null,
@@ -259,8 +257,6 @@ const WelcomeDashboard = ({
                   {onboardingSection}
                 </HiddenCardsExtrasProvider>
               ) : null}
-
-              {externalPagesSection}
 
               <div>
                 <h2 className="text-xl font-semibold mb-4" style={{ color: 'rgb(var(--color-text-900))' }}>

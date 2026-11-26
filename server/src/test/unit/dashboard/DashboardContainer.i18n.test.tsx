@@ -7,8 +7,6 @@ import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@alga-psa/onboarding/components', () => ({ HiddenCardsExtrasProvider: ({ children }: any) => <>{children}</> }));
-vi.mock('@/lib/actions/dashboardMobileAppActions', () => ({ dismissDashboardMobileAppCardAction: vi.fn(), restoreDashboardMobileAppCardAction: vi.fn() }));
 
 import DashboardContainer from '../../../components/dashboard/DashboardContainer';
 

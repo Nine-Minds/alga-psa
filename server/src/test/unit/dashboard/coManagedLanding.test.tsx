@@ -3,8 +3,6 @@ import { expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ product: vi.fn(), redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }), mobile: vi.fn() }));
 vi.mock('@/lib/productAccess', () => ({ getCurrentTenantProduct: mocks.product }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
-vi.mock('@/components/dashboard/ExternalPages', () => ({ default: () => null }));
-vi.mock('@/lib/actions/dashboardExternalPagesActions', () => ({ getDashboardExternalPages: vi.fn() }));
 vi.mock('@/components/dashboard/DashboardContainer', () => ({ default: () => null }));
 vi.mock('@/components/dashboard/AlgaDeskDashboard', () => ({ default: () => null }));
 vi.mock('@/lib/actions/dashboardMobileAppActions', () => ({ getDashboardMobileAppCardDismissedAction: mocks.mobile }));
