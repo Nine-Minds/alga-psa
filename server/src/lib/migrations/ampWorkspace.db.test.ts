@@ -29,11 +29,18 @@ const ids = Object.fromEntries(['person', 'client', 'status', 'project', 'phase'
 const bytes = Buffer.from('workspace document bytes\u0000');
 
 beforeAll(async () => {
-  const database = process.env.AMP_WORKSPACE_TEST_DATABASE;
-  if (!database || !/^amp_.*_test$/.test(database)) throw new Error('Set AMP_WORKSPACE_TEST_DATABASE to an isolated amp_*_test database');
+  // The suite writes tenants and may apply the migration, so it only runs against an isolated database:
+  // an explicit amp_*_test database, or the migrated database the workspace DB runner
+  // (scripts/run-workspace-db-tests.mjs) provisions and announces with REQUIRE_DB=1 + TEST_DB_NAME.
+  const explicit = process.env.AMP_WORKSPACE_TEST_DATABASE;
+  const database = explicit ?? (process.env.REQUIRE_DB === '1' ? process.env.TEST_DB_NAME : undefined);
+  const isolated = explicit ? /^amp_.*_test$/.test(explicit) : !!database;
+  if (!database || !isolated) throw new Error('Set AMP_WORKSPACE_TEST_DATABASE to an isolated amp_*_test database');
   db = knex({ client: 'pg', connection: { host: process.env.DB_HOST ?? '127.0.0.1', port: Number(process.env.DB_PORT ?? 5472), database,
     user: process.env.DB_USER_ADMIN ?? 'postgres', password: process.env.DB_PASSWORD_ADMIN ?? readFileSync('../secrets/postgres_password', 'utf8').trim() }, pool: { min: 0, max: 12 } });
-  await createRequire(import.meta.url)('../../../migrations/20261128120000_amp_workspace_import.cjs').up(db);
+  // A fully migrated database already carries the change; re-running it would re-add its constraints NOT VALID.
+  const migrated = await db('knex_migrations').where({ name: '20261128120000_amp_workspace_import.cjs' }).first().catch(() => undefined);
+  if (!migrated) await createRequire(import.meta.url)('../../../migrations/20261128120000_amp_workspace_import.cjs').up(db);
   directory = await mkdtemp(join(tmpdir(), 'amp-roundtrip-test-')); packagePath = join(directory, 'workspace.amp');
   await db('tenants').insert([{ tenant: source, client_name: 'Source workspace', email: 'source@example.invalid', product_code: 'psa' }, { tenant: other, client_name: 'Other workspace', email: 'other@example.invalid', product_code: 'psa' }]);
   await db('users').insert({ tenant: source, user_id: ids.person, username: `source-${ids.person}`, email: `${ids.person}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal', is_inactive: false });

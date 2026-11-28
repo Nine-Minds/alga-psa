@@ -233,6 +233,10 @@
     "./exportAuthorization": {
       "types": "./src/exportAuthorization.ts",
       "import": "./src/exportAuthorization.ts"
+    },
+    "./attachmentExport": {
+      "types": "./src/attachmentExport.ts",
+      "import": "./src/attachmentExport.ts"
     }
   },
   "scripts": {

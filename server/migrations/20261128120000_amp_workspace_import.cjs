@@ -39,6 +39,7 @@ exports.up = async function up(knex) {
   // The temporary archive has no compatibility or migration path. Its operational receipts are retired.
   // Activations reference restores through a foreign key, so they go first.
   for (const name of ['portable_workspace_activations', 'portable_workspace_restore_uploads', 'portable_workspace_restores', 'portable_restore_suspensions']) {
+    // migration-lint: allow 3 - the card orders the portable archive format deleted with no compatibility path; these tables only hold receipts of that retired restore engine, nothing reads them after this change
     await knex.schema.dropTableIfExists(name);
   }
 };
