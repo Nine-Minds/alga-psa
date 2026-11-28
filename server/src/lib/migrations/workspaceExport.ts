@@ -84,6 +84,17 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
       if (entity === 'project_states' && !row.name && source.standard_status_id) row.name = standardNames.get(source.standard_status_id) ?? null;
       return row;
     });
+    if (entity === 'interaction_kinds') {
+      // interactions.type_id names either a tenant type or a global system type (Call, Email, ...).
+      // Carry the referenced system types as kinds too, or every interaction using one would be dropped.
+      const tenantKinds = new Set(native.map(row => String(row[mapping.key])));
+      const referenced = (await own.table('interactions').distinct('type_id')).map(row => row.type_id).filter(id => id && !tenantKinds.has(String(id)));
+      if (referenced.length) {
+        const system = await own.unscoped('system_interaction_types', 'AMP resolves only global interaction type names referenced by this tenant').whereIn('type_id', referenced).orderBy('type_id').select('type_id', 'type_name', 'icon');
+        for (const kind of system) output[entity].push({ package_record_id: workspaceId(entity, kind.type_id), source_record_id: String(kind.type_id),
+          external_identifier_namespace: `alga:${tenant}`, created_at: null, updated_at: null, name: kind.type_name, icon: kind.icon ?? null });
+      }
+    }
   }
   // Asset attributes are user-defined business fields, not an opaque dump of native storage.
   // Only keys declared by the exported inventory type schema travel in AMP's custom-field form.

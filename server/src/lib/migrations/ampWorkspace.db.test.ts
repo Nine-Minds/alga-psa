@@ -25,7 +25,7 @@ import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 const saveExport = async (to: string, result: { path: string; dispose: () => Promise<void> }) => { try { await copyFile(result.path, to); } finally { await result.dispose(); } };
 let db: Knex, directory: string, packagePath: string;
 const source = randomUUID(), target = randomUUID(), other = randomUUID();
-const ids = Object.fromEntries(['person', 'client', 'status', 'project', 'phase', 'task', 'period', 'sheet', 'time', 'calendar', 'interactionKind', 'interaction', 'meeting', 'file', 'document', 'article', 'workflow', 'otherClient', 'session', 'role', 'permission', 'team', 'asset', 'assetKind', 'board', 'ticket', 'ticketStatus', 'thread', 'rootComment', 'replyComment', 'scheduledComment', 'relationship', 'conversationFile', 'privateFile', 'contact', 'phone', 'extraEmail'].map(key => [key, randomUUID()]));
+const ids = Object.fromEntries(['person', 'client', 'status', 'project', 'phase', 'task', 'period', 'sheet', 'time', 'calendar', 'interactionKind', 'interaction', 'meeting', 'file', 'document', 'article', 'workflow', 'otherClient', 'session', 'role', 'permission', 'team', 'asset', 'assetKind', 'board', 'ticket', 'ticketStatus', 'thread', 'rootComment', 'replyComment', 'scheduledComment', 'relationship', 'conversationFile', 'privateFile', 'contact', 'phone', 'extraEmail', 'systemKind', 'systemInteraction'].map(key => [key, randomUUID()]));
 const bytes = Buffer.from('workspace document bytes\u0000');
 
 beforeAll(async () => {
@@ -63,6 +63,9 @@ beforeAll(async () => {
   await db('schedule_entries').insert({ tenant: source, entry_id: ids.calendar, title: 'Install window', scheduled_start: '2026-11-03T10:00:00Z', scheduled_end: '2026-11-03T11:00:00Z', status: 'scheduled', work_item_type: 'project_task', work_item_id: ids.task });
   await db('interaction_types').insert({ tenant: source, type_id: ids.interactionKind, type_name: 'Call' });
   await db('interactions').insert({ tenant: source, interaction_id: ids.interaction, type_id: ids.interactionKind, user_id: ids.person, title: 'Customer review', client_id: ids.client });
+  // Most interactions reference a global system type (Call, Email, Note...) rather than a tenant type.
+  await db('system_interaction_types').insert({ type_id: ids.systemKind, type_name: `AMP system note ${ids.systemKind}` });
+  await db('interactions').insert({ tenant: source, interaction_id: ids.systemInteraction, type_id: ids.systemKind, user_id: ids.person, title: 'System-typed note', client_id: ids.client });
   await db('online_meetings').insert({ tenant: source, meeting_id: ids.meeting, subject: 'Review meeting', start_time: '2026-11-03T10:00:00Z', end_time: '2026-11-03T11:00:00Z', interaction_id: ids.interaction, provider: 'teams', provider_meeting_id: 'SECRET-PROVIDER-BINDING' });
   const storagePath = `${source}/uploads/${ids.file}`; objects.set(storagePath, bytes);
   await db('external_files').insert({ tenant: source, file_id: ids.file, file_name: ids.file, original_name: 'guide.txt', mime_type: 'text/plain', file_size: bytes.length, storage_path: storagePath, uploaded_by_id: ids.person });
@@ -90,7 +93,7 @@ beforeAll(async () => {
   await saveExport(packagePath, await new AmpExportService(db, source).exportWorkspace());
   if (process.env.AMP_WORKSPACE_REVIEW_PACKAGE) await copyFile(packagePath, process.env.AMP_WORKSPACE_REVIEW_PACKAGE);
 });
-afterAll(async () => { if (directory) await rm(directory, { recursive: true, force: true }); await db?.destroy(); });
+afterAll(async () => { if (directory) await rm(directory, { recursive: true, force: true }); await db?.('system_interaction_types').where({ type_id: ids.systemKind }).delete().catch(() => {}); await db?.destroy(); });
 
 describe('AMP workspace replacement', () => {
   it('keeps the existing general export within its core-record scope without reading files', async () => {
@@ -154,6 +157,8 @@ describe('AMP workspace replacement', () => {
     expect(await db('workflow_definitions').where({ tenant: target }).first()).toMatchObject({ is_paused: true, trigger: { type: 'event', eventName: 'TICKET_CREATED' } });
     expect(await db('schedule_entries').where({ tenant: target }).first()).toMatchObject({ status: 'cancelled', is_recurring: false });
     expect(await db('online_meetings').where({ tenant: target }).first()).toMatchObject({ provider_meeting_id: null });
+    const restoredNote = await db('interactions').where({ tenant: target, title: 'System-typed note' }).first();
+    expect(await db('interaction_types').where({ tenant: target, type_id: restoredNote.type_id }).first()).toMatchObject({ type_name: `AMP system note ${ids.systemKind}` });
     const contact = await db('contacts').where({ tenant: target }).first();
     expect(await db('contact_additional_email_addresses').where({ tenant: target, contact_name_id: contact.contact_name_id }).first()).toMatchObject({ email_address: 'secondary@example.invalid' });
     expect(await db('assets').where({ tenant: target }).first()).toMatchObject({ name: 'Customer laptop', contact_name_id: contact.contact_name_id, attributes: { rack: 'R-23' } });
