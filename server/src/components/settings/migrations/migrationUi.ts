@@ -155,7 +155,7 @@ export function migrationClaimLabel(
   });
 }
 
-export const MIGRATION_ENTITY_LABELS: Record<AmpEntityType, string> = {
+export const MIGRATION_ENTITY_LABELS: Partial<Record<AmpEntityType, string>> = {
   organizations: 'Organizations',
   locations: 'Locations',
   contacts: 'Contacts',
@@ -167,7 +167,7 @@ export const MIGRATION_ENTITY_LABELS: Record<AmpEntityType, string> = {
 };
 
 export function migrationEntityLabel(entityType: string): string {
-  return MIGRATION_ENTITY_LABELS[entityType as AmpEntityType] ?? entityType;
+  return MIGRATION_ENTITY_LABELS[entityType as AmpEntityType] ?? entityType.replace(/_/g, ' ').replace(/^./, letter => letter.toUpperCase());
 }
 
 /** Job-lifecycle steps shown in the detail stepper. */
@@ -290,7 +290,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_NOT_SQLITE: {
     key: 'importExport.migration.errors.notAmpPackage',
-    defaultValue: 'That file is not an AMP package. Upload a .amp or .sqlite file.',
+    defaultValue: 'That file is not an AMP package. Upload a .amp file.',
   },
   AMP_LIMIT_EXCEEDED: {
     key: 'importExport.migration.errors.tooLarge',

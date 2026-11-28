@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCoManagedWorkspaceState, type CoManagedWorkspaceState } from '@/lib/actions/coManagedWorkspaceActions';
 import CoManagedRelationshipHistory from './CoManagedRelationshipHistory';
+import { CoManagedAmpExportEntry } from './CoManagedAmpExport';
 
 /** `/msp/co-managed` for a customer workspace: its own relationship — who
  * sponsors it, its seats — and the relationship's event history. */
@@ -26,6 +27,8 @@ export default function CoManagedCustomerHome() {
 
   return (
     <div id="co-managed-customer-home" className="mx-auto max-w-4xl space-y-4 p-6">
+      {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}
+      <CoManagedAmpExportEntry />
       {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}
       {state.kind === 'none' && (
         <p className="text-sm text-[rgb(var(--color-text-600))]">
