@@ -1,9 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
+import AdmZip from 'adm-zip';
 import { AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { canonicalAttachmentsSha256 } from '../src/builder';
 import {
   AmpPackageBuilder,
   AmpSqliteReader,
@@ -37,7 +40,7 @@ describe('AMP package round trip', () => {
     expect(result.valid).toBe(true);
     expect(result.manifest?.package_id).toBe('amp-sample-package');
     for (const table of AMP_ENTITY_TABLES) {
-      expect(result.rowCounts[table]).toBe(1);
+      expect(result.rowCounts[table]).toBe(sampleEntityRows()[table]?.length ?? 0);
     }
   });
 
@@ -63,6 +66,26 @@ describe('AMP package round trip', () => {
     });
     expect(report.countMismatches).toEqual([]);
     expect(report.conformant).toBe(true);
+  });
+
+  it('packages attachment bytes by digest and validates their owner and canonical index', () => {
+    const path = nextPath();
+    const blob = Buffer.from('customer document bytes');
+    const blobPath = join(workDir, 'attachment.bin');
+    writeFileSync(blobPath, blob);
+    const sha256 = createHash('sha256').update(blob).digest('hex');
+    const rows = sampleEntityRows();
+    rows.attachments = [{
+      package_record_id: 'attachment-1', entity_type: 'assets',
+      entity_package_record_id: String(rows.assets![0].package_record_id),
+      sha256, size: blob.length, media_type: 'application/octet-stream', file_name: '../../source-name.bin',
+    }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows, [{ sha256, size: blob.length, filePath: blobPath }]);
+    expect(validateAmpPackage(path).valid).toBe(true);
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(readFileSync(reader.attachmentPath(sha256)!)).toEqual(blob);
+    } finally { reader.close(); }
   });
 });
 
@@ -112,7 +135,20 @@ describe('AMP validator attacks', () => {
 
   function rawDb(path: string) {
     const { DatabaseSync } = testRequire('node:sqlite') as RawSqlite;
-    return new DatabaseSync(path);
+    const zip = new AdmZip(path);
+    const databasePath = join(workDir, `mutation-${++fileCounter}.sqlite`);
+    writeFileSync(databasePath, zip.readFile('data.sqlite')!);
+    const db = new DatabaseSync(databasePath);
+    return {
+      exec: (sql: string) => db.exec(sql),
+      prepare: (sql: string) => db.prepare(sql),
+      close: () => {
+        db.close();
+        zip.updateFile('data.sqlite', readFileSync(databasePath));
+        zip.writeZip(path);
+        unlinkSync(databasePath);
+      },
+    };
   }
 
   it('rejects a file that is not SQLite', () => {
@@ -158,6 +194,94 @@ describe('AMP validator attacks', () => {
     });
     expect(result.valid).toBe(false);
     expect(result.diagnostics.map((d) => d.code)).toContain('AMP_FORBIDDEN_SQLITE_OBJECT');
+  });
+
+  it('rejects unsafe ZIP entries before using their paths', () => {
+    const path = nextPath();
+    buildSamplePackage(path);
+    const zip = new AdmZip(path);
+    zip.addFile('../outside', Buffer.from('must not be extracted'));
+    zip.writeZip(path);
+    expect(validateAmpPackage(path).valid).toBe(false);
+  });
+
+  it('rejects declared attachment sizes above the cap before inflating them', () => {
+    const path = nextPath(); buildSamplePackage(path);
+    const zip = new AdmZip(path), name = `attachments/aa/${'a'.repeat(64)}`;
+    zip.addFile(name, Buffer.from('small compressed body'));
+    const bytes = zip.toBuffer();
+    for (let offset = 0; offset < bytes.length - 46; offset++) {
+      if (bytes.readUInt32LE(offset) !== 0x02014b50) continue;
+      const length = bytes.readUInt16LE(offset + 28);
+      if (bytes.subarray(offset + 46, offset + 46 + length).toString() === name) bytes.writeUInt32LE(AMP_LIMITS.attachmentBytes + 1, offset + 24);
+    }
+    writeFileSync(path, bytes);
+    expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_LIMIT_EXCEEDED' }));
+  });
+
+  it('rejects symlink entries and unindexed directory entries', () => {
+    for (const directory of [false, true]) {
+      const path = nextPath(); buildSamplePackage(path);
+      const zip = new AdmZip(path), name = directory ? 'attachments/' : `attachments/aa/${'a'.repeat(64)}`;
+      zip.addFile(name, Buffer.from('target'));
+      if (!directory) zip.getEntry(name)!.header.attr = 0xa1ff0000;
+      zip.writeZip(path);
+      expect(validateAmpPackage(path).valid).toBe(false);
+    }
+  });
+
+  it('protects custom-field business values with the package content digest', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.exec("UPDATE custom_field_values SET value_json = '123'"); db.close();
+    });
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_HASH_MISMATCH' }));
+  });
+
+  it('rejects attachment bytes whose content no longer matches the indexed digest', () => {
+    const path = nextPath(), blobPath = join(workDir, 'tamper-source.bin');
+    const bytes = Buffer.from('verified attachment'), sha256 = createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(blobPath, bytes);
+    const rows = sampleEntityRows();
+    rows.attachments = [{ package_record_id: 'attachment-tamper', entity_type: 'assets', entity_package_record_id: 'asset-fw-1', sha256, size: bytes.length }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows, [{ sha256, size: bytes.length, filePath: blobPath }]);
+    const zip = new AdmZip(path);
+    zip.updateFile(`attachments/${sha256.slice(0, 2)}/${sha256}`, Buffer.from('tampered'));
+    zip.writeZip(path);
+    expect(validateAmpPackage(path).valid).toBe(false);
+  });
+
+  it('rejects an indexed attachment size mismatch even when the canonical index hash is recomputed', () => {
+    const path = nextPath(), blobPath = join(workDir, 'size-source.bin');
+    const bytes = Buffer.from('size must match actual bytes'), sha256 = createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(blobPath, bytes);
+    const rows = sampleEntityRows();
+    rows.attachments = [{ package_record_id: 'attachment-size', entity_type: 'assets', entity_package_record_id: 'asset-fw-1', sha256, size: bytes.length }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows, [{ sha256, size: bytes.length, filePath: blobPath }]);
+    const db = rawDb(path);
+    db.prepare('UPDATE attachments SET size = ? WHERE package_record_id = ?').run(bytes.length + 1, 'attachment-size');
+    db.prepare('UPDATE amp_manifest SET attachments_sha256 = ?').run(canonicalAttachmentsSha256([{ sha256, size: bytes.length + 1 }]));
+    db.close();
+    const result = validateAmpPackage(path);
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('size does not match'))).toBe(true);
+  });
+
+  it('rejects a builder attachment index whose size differs from supplied bytes', () => {
+    const path = nextPath(), blobPath = join(workDir, 'builder-size-source.bin');
+    const bytes = Buffer.from('builder checks indexed sizes'), sha256 = createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(blobPath, bytes);
+    const rows = sampleEntityRows();
+    rows.attachments = [{ package_record_id: 'attachment-size-builder', entity_type: 'assets', entity_package_record_id: 'asset-fw-1', sha256, size: bytes.length + 1 }];
+    expect(() => new AmpPackageBuilder(path).write(sampleManifest(), rows, [{ sha256, size: bytes.length, filePath: blobPath }])).toThrow(/index and ZIP content/);
+  });
+
+  it('permits anonymous exclusion records for omitted private entities', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.exclusions = [{ package_record_id: 'private-comment-1', entity_type: null, entity_package_record_id: null, reason: 'msp_private', detail: 'One private comment omitted without identifying it.' }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).valid).toBe(true);
   });
 
   it('rejects a table whose columns deviate from the spec', () => {
@@ -281,11 +405,11 @@ describe('AMP validator attacks', () => {
 
   it('rejects an unsupported format version with a reason', () => {
     const path = nextPath();
-    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.0.0' }), sampleEntityRows());
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '3.0.0' }), sampleEntityRows());
     const result = validateAmpPackage(path);
     expect(result.valid).toBe(false);
     const diagnostic = result.diagnostics.find((d) => d.code === 'AMP_UNSUPPORTED_VERSION');
-    expect(diagnostic?.message).toContain('major version 2');
+    expect(diagnostic?.message).toContain('major version 3');
   });
 
   it('rejects an invalid timestamp value', () => {
@@ -356,12 +480,18 @@ describe('AMP products and vendor_products entities', () => {
   it('rejects a products table with a missing column', () => {
     const path = nextPath();
     buildSamplePackage(path);
+    const zip = new AdmZip(path);
+    const databasePath = join(workDir, `mutation-${++fileCounter}.sqlite`);
+    writeFileSync(databasePath, zip.readFile('data.sqlite')!);
     const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as {
       DatabaseSync: new (p: string) => { exec(sql: string): void; close(): void };
     };
-    const db = new DatabaseSync(path);
+    const db = new DatabaseSync(databasePath);
     db.exec('ALTER TABLE vendor_products DROP COLUMN lead_time_days');
     db.close();
+    zip.updateFile('data.sqlite', readFileSync(databasePath));
+    zip.writeZip(path);
+    unlinkSync(databasePath);
     const result = validateAmpPackage(path);
     expect(result.valid).toBe(false);
     expect(result.diagnostics.some((d) => d.code === 'AMP_SCHEMA_MISMATCH' && d.table === 'vendor_products')).toBe(true);
