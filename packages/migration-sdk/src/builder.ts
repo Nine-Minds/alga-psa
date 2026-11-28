@@ -9,13 +9,13 @@ import {
   type AmpPackageRows,
   type AmpTable,
 } from '@alga-psa/migration-spec';
-import AdmZip from 'adm-zip';
 import { createHash } from 'node:crypto';
-import { readFileSync, rmSync, statSync } from 'node:fs';
+import { rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openWritableDatabase } from './sqlite';
 import { canonicalContentSha256 } from './hash';
 import { createAmpTemporaryDirectory } from './temporary';
+import { ZipFileWriter } from './zip';
 
 export type AmpManifestInput = Omit<AmpManifest, 'content_sha256'>;
 
@@ -69,38 +69,46 @@ export class AmpPackageBuilder {
         }
       }
       db.close();
-      const zip = new AdmZip();
-      zip.addLocalFile(databasePath, '');
-      const byDigest = new Map<string, AmpAttachmentInput>();
-      let expanded = statSync(databasePath).size;
-      if (expanded > AMP_LIMITS.packageBytes) throw new Error('AMP package limits exceeded');
-      for (const attachment of attachments) {
-        if (!/^[a-f0-9]{64}$/.test(attachment.sha256) || !Number.isSafeInteger(attachment.size) || attachment.size < 0 || attachment.size > AMP_LIMITS.attachmentBytes) {
-          throw new Error('Invalid AMP attachment digest or size');
+      rmSync(this.path, { force: true });
+      const writer = new ZipFileWriter(this.path);
+      let finished = false;
+      try {
+        const byDigest = new Map<string, AmpAttachmentInput>();
+        // The database is copied in fixed chunks; each attachment is read, verified and compressed alone.
+        let expanded = writer.addFile('data.sqlite', databasePath, 'store').size;
+        if (expanded > AMP_LIMITS.packageBytes) throw new Error('AMP package limits exceeded');
+        for (const attachment of attachments) {
+          if (!/^[a-f0-9]{64}$/.test(attachment.sha256) || !Number.isSafeInteger(attachment.size) || attachment.size < 0 || attachment.size > AMP_LIMITS.attachmentBytes) {
+            throw new Error('Invalid AMP attachment digest or size');
+          }
+          if (statSync(attachment.filePath).size !== attachment.size) throw new Error('AMP attachment bytes do not match their declared digest and size');
+          const prior = byDigest.get(attachment.sha256);
+          if (prior && prior.size !== attachment.size) throw new Error('Duplicate attachment digest has conflicting sizes');
+          if (prior) continue;
+          if (writer.entryCount >= AMP_LIMITS.zipEntries) throw new Error('AMP package limits exceeded');
+          const written = writer.addFile(`attachments/${attachment.sha256.slice(0, 2)}/${attachment.sha256}`, attachment.filePath, 'deflate');
+          if (written.size !== attachment.size || written.sha256 !== attachment.sha256) throw new Error('AMP attachment bytes do not match their declared digest and size');
+          byDigest.set(attachment.sha256, attachment);
+          expanded += written.size;
+          if (expanded > AMP_LIMITS.packageBytes) throw new Error('AMP package limits exceeded');
         }
-        if (statSync(attachment.filePath).size !== attachment.size) throw new Error('AMP attachment bytes do not match their declared digest and size');
-        const bytes = readFileSync(attachment.filePath);
-        const digest = createHash('sha256').update(bytes).digest('hex');
-        if (bytes.length !== attachment.size || digest !== attachment.sha256) throw new Error('AMP attachment bytes do not match their declared digest and size');
-        const prior = byDigest.get(digest);
-        if (prior && prior.size !== bytes.length) throw new Error('Duplicate attachment digest has conflicting sizes');
-        if (prior) continue;
-        byDigest.set(digest, attachment);
-        expanded += bytes.length;
-        if (expanded > AMP_LIMITS.packageBytes || zip.getEntries().length >= AMP_LIMITS.zipEntries) throw new Error('AMP package limits exceeded');
-        zip.addFile(`attachments/${digest.slice(0, 2)}/${digest}`, bytes);
+        const indexed = new Map<string, number>();
+        for (const row of rows.attachments ?? []) {
+          const previous = indexed.get(row.sha256);
+          if (previous !== undefined && previous !== row.size) throw new Error('AMP attachment index declares conflicting sizes');
+          indexed.set(row.sha256, row.size);
+        }
+        if (indexed.size !== byDigest.size || [...indexed].some(([sha, size]) => byDigest.get(sha)?.size !== size)) {
+          throw new Error('AMP attachment index and ZIP content do not match');
+        }
+        writer.finish();
+        finished = true;
+        if (statSync(this.path).size > AMP_LIMITS.packageBytes) throw new Error('AMP compressed package limit exceeded');
+      } catch (error) {
+        if (!finished) writer.abort();
+        rmSync(this.path, { force: true });
+        throw error;
       }
-      const indexed = new Map<string, number>();
-      for (const row of rows.attachments ?? []) {
-        const previous = indexed.get(row.sha256);
-        if (previous !== undefined && previous !== row.size) throw new Error('AMP attachment index declares conflicting sizes');
-        indexed.set(row.sha256, row.size);
-      }
-      if (indexed.size !== byDigest.size || [...indexed].some(([sha, size]) => byDigest.get(sha)?.size !== size)) {
-        throw new Error('AMP attachment index and ZIP content do not match');
-      }
-      zip.writeZip(this.path);
-      if (statSync(this.path).size > AMP_LIMITS.packageBytes) { rmSync(this.path, { force: true }); throw new Error('AMP compressed package limit exceeded'); }
       return completedManifest;
     } finally {
       try { db.close(); } catch { /* already closed after serialization */ }

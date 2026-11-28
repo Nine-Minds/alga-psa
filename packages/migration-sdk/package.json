@@ -15,11 +15,11 @@
   },
   "dependencies": {
     "@alga-psa/migration-spec": "*",
-    "adm-zip": "^0.6.1",
     "micromark": "^4.0.2",
     "parse5": "^7.3.0"
   },
   "devDependencies": {
+    "adm-zip": "^0.6.1",
     "typescript": "^5.7.3",
     "vitest": "^4.1.11"
   }
