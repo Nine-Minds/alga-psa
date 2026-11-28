@@ -399,7 +399,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
           />
         </div>
         {!readOnly && (permissions.canAddExisting || permissions.canCreateNew) && showEmptyChoices && (
-          <span id={`${id}-no-choices`} className="text-sm text-gray-500">{emptyChoicesMessage}</span>
+          <span id={`${id}-no-choices`} className="text-sm text-[rgb(var(--color-text-500))]">{emptyChoicesMessage}</span>
         )}
         {showPicker && (
           <div className="flex-shrink-0 overflow-visible">
