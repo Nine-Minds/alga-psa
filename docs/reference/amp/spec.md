@@ -70,6 +70,14 @@ or informational output and is not a declared exclusion.
 serialize each row as JSON with sorted keys and nulls omitted, prefix with
 `<table>:`, join rows with LF, then hash the UTF-8 bytes.
 
+## Export delivery
+
+A producer that serves a package over HTTP writes it to private temporary storage, streams it from disk with a
+`Content-Length`, and deletes it when the download ends, is cancelled or is aborted; a package that is never
+pulled is removed by the 24-hour temporary-directory sweep. The workspace export is not persisted in object
+storage. The Alga web app's framework may deliver the stream with chunked transfer instead of the length
+(see `security.md`).
+
 ## Compatibility and validation
 
 This implementation accepts AMP `2.0.x`. AMP 1 SQLite-only files are not AMP

@@ -58,11 +58,20 @@ configure them:
   records are read. The exporter creates its package in private OS temporary
   storage and removes it on success or failure. Abandoned SDK staging folders
   are removed after 24 hours by an hourly sweep.
-- The customer export response is not persisted in object storage: it is
-  generated for that download, then its temporary package is deleted before
-  response streaming begins. An interrupted download leaves no server-side
-  package to resume; the customer starts a new export. Response buffers are
-  released when the request is disposed.
+- The customer export response is not persisted in object storage. The package is built in private
+  temporary storage, then streamed from disk to the browser in 64 KiB chunks (never buffered whole) with a
+  `Content-Length` set by the handler. The temporary package is deleted when the download ends, when the client
+  cancels it, or when the request aborts. A package that is never pulled is removed by the SDK's 24-hour
+  temporary-directory sweep. An interrupted download leaves no server-side package to resume; the customer
+  starts a new export.
+- `Content-Length` and Next.js: the handler sets the header, but Next.js 16 strips `content-length`,
+  `content-encoding` and `transfer-encoding` from every streamed App Route `Response` before writing it
+  (`sendResponse` in `next/dist/server/send-response.js`, called from the App Route template). The browser
+  therefore receives the package with `Transfer-Encoding: chunked`. Compression is not the cause: Next's
+  compression skips this content type and leaves the length alone. The header is kept on the `Response` the
+  route returns, which is what the tests pin; it cannot be forced through a streamed App Route without
+  buffering the whole package, which this design avoids. The download is still complete and bounded; only the
+  browser's progress percentage is unavailable.
 
 ## What safety does not mean
 

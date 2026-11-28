@@ -184,7 +184,7 @@ This table is distinct from `package_diagnostics`.
 | --- | --- | --- |
 | `package_record_id` | yes | Exclusion row key |
 | `entity_type` / `entity_package_record_id` | no | Related entity when known |
-| `reason` | yes | `msp_private`, `commercial`, `secret`, `deferred`, or `unreadable` |
+| `reason` | yes | `msp_private`, `commercial`, `secret`, `deferred`, or `attachment_unreadable` |
 | `detail` | yes | Human-readable explanation |
 
 ## Workspace entities (AMP 2)

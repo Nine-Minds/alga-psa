@@ -169,12 +169,16 @@ export interface AmpAttachmentRecord {
   file_name?: string | null;
 }
 
+/** The canonical exclusion reason codes; the JSON schema enum and the reference docs must list exactly these. */
+export const AMP_EXCLUSION_REASONS = ['msp_private', 'commercial', 'secret', 'deferred', 'attachment_unreadable'] as const;
+export type AmpExclusionReason = (typeof AMP_EXCLUSION_REASONS)[number];
+
 /** Exclusions explain material deliberately or necessarily omitted from an export. */
 export interface AmpExclusionRecord {
   package_record_id: string;
   entity_type?: string | null;
   entity_package_record_id?: string | null;
-  reason: 'msp_private' | 'commercial' | 'secret' | 'deferred' | 'attachment_unreadable';
+  reason: AmpExclusionReason;
   detail: string;
 }
 

@@ -98,6 +98,10 @@ six-entity roster above.
    of discarding records.
 
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
-tenant comes from the verified session. The package is written to private temporary disk, streamed with its
-length and deleted when the download ends; an abandoned package is removed after 24 hours. The migration that
-introduces the import columns also drops the three retired restore tables irreversibly (`down` throws).
+tenant comes from the verified session. The package is written to private temporary disk and streamed from disk
+in chunks with a `Content-Length` set on the response (Next.js strips it from streamed App Route responses, so
+the browser sees chunked transfer; see `security.md`). It is deleted when the download ends, is cancelled or is
+aborted; a package that is never pulled is removed by the 24-hour temporary-directory sweep. The migration that
+introduces the import columns also drops the four retired restore tables irreversibly (`down` throws):
+`portable_workspace_activations`, `portable_workspace_restore_uploads`, `portable_workspace_restores` and
+`portable_restore_suspensions`.

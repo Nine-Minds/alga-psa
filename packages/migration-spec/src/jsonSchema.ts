@@ -8,6 +8,7 @@ import {
   type AmpEntityType,
 } from './tables';
 import { AMP_LIMITS } from './limits';
+import { AMP_EXCLUSION_REASONS } from './types';
 
 /**
  * JSON Schema (draft 2020-12) for value/semantic validation of package rows.
@@ -302,7 +303,7 @@ export const AMP_AUXILIARY_ROW_SCHEMAS: Record<string, Record<string, unknown>> 
       package_record_id: OPAQUE_ID,
       entity_type: { type: ['string', 'null'], enum: [...AMP_ENTITY_TABLES, null] },
       entity_package_record_id: NULLABLE_OPAQUE_ID,
-      reason: { type: 'string', enum: ['msp_private', 'commercial', 'secret', 'deferred', 'attachment_unreadable'] },
+      reason: { type: 'string', enum: [...AMP_EXCLUSION_REASONS] },
       detail: REQUIRED_TEXT,
     },
     required: ['package_record_id', 'reason', 'detail'],

@@ -36,6 +36,8 @@ export {
   AMP_MANIFEST_SCHEMA,
   AMP_AUXILIARY_ROW_SCHEMAS,
 } from './jsonSchema';
+export { AMP_EXCLUSION_REASONS } from './types';
+export type { AmpExclusionReason } from './types';
 
 export type {
   AmpManifest,

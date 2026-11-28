@@ -48,6 +48,22 @@ The existing general AMP export keeps its core-record coverage. Full workspace d
 are exposed through the capability-gated customer-admin workspace export. Both produce AMP 2 packages
 through the same writer and are consumed by the same import pipeline.
 
+## Settings > Migrations (all tenants)
+
+The Settings > Migrations routes (`/api/migrations/upload`, `/api/migrations/export`) apply to **all tenants
+regardless of co-managed capability**. They require only a signed-in user with `import_export:manage` and never
+consult the co-managed capability, so `FORCE_CAPABILITIES=co-managed:off` does not change them. Their behaviour:
+
+| Action | Result |
+| --- | --- |
+| Upload a file not ending in `.amp` (for example a `.sqlite` file) | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". Nothing is stored and no job is created. |
+| Upload an AMP 1 bare SQLite file renamed `.amp` | `400 {"error":"AMP_UPLOAD_FAILED"}`. The file is not a ZIP, so the reader refuses it ("AMP 2 packages must be ZIP archives containing data.sqlite") before storage or a job exists. No AMP 1 conversion exists. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | `201` with state `rejected` and an `AMP_UNSUPPORTED_VERSION` diagnostic; only AMP `2.0.x` is accepted. |
+| Upload without `import_export:manage` | `403 {"error":"IMPORT_EXPORT_PERMISSION_DENIED"}` |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+
+The behaviours are pinned by `server/src/test/unit/migrations/migrationsRoutesBehavior.test.ts`.
+
 ## Developer validation
 
 The workspace suite requires a migrated, disposable database named `amp_*_test`. The setup below
