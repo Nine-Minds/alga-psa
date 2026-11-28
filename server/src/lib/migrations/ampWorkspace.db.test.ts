@@ -25,7 +25,7 @@ import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 const saveExport = async (to: string, result: { path: string; dispose: () => Promise<void> }) => { try { await copyFile(result.path, to); } finally { await result.dispose(); } };
 let db: Knex, directory: string, packagePath: string;
 const source = randomUUID(), target = randomUUID(), other = randomUUID();
-const ids = Object.fromEntries(['person', 'client', 'status', 'project', 'phase', 'task', 'period', 'sheet', 'time', 'calendar', 'interactionKind', 'interaction', 'meeting', 'file', 'document', 'article', 'workflow', 'otherClient', 'session', 'role', 'permission', 'team', 'asset', 'assetKind', 'board', 'ticket', 'ticketStatus', 'thread', 'rootComment', 'replyComment', 'scheduledComment', 'relationship', 'conversationFile', 'privateFile', 'contact', 'phone', 'extraEmail', 'systemKind', 'systemInteraction'].map(key => [key, randomUUID()]));
+const ids = Object.fromEntries(['person', 'client', 'status', 'project', 'phase', 'task', 'period', 'sheet', 'time', 'calendar', 'interactionKind', 'interaction', 'meeting', 'file', 'document', 'article', 'workflow', 'otherClient', 'session', 'role', 'permission', 'team', 'asset', 'assetKind', 'board', 'ticket', 'ticketStatus', 'thread', 'rootComment', 'replyComment', 'scheduledComment', 'relationship', 'conversationFile', 'privateFile', 'contact', 'phone', 'extraEmail', 'systemKind', 'systemInteraction', 'secondStatus', 'secondTicket', 'priority', 'category', 'severity'].map(key => [key, randomUUID()]));
 const bytes = Buffer.from('workspace document bytes\u0000');
 
 beforeAll(async () => {
@@ -45,6 +45,13 @@ beforeAll(async () => {
   await db('boards').insert({ tenant: source, board_id: ids.board, board_name: 'Service Desk' });
   await db('statuses').insert({ tenant: source, status_id: ids.ticketStatus, name: 'Open', status_type: 'ticket', item_type: 'ticket', order_number: 0, board_id: ids.board });
   await db('tickets').insert({ tenant: source, ticket_id: ids.ticket, ticket_number: 'T-1', title: 'Help desk request', client_id: ids.client, board_id: ids.board, status_id: ids.ticketStatus, entered_by: ids.person, attributes: { description: 'Original ticket description' } });
+  // A second ticket in another status: the import creates one placeholder status per name, each needing its own position.
+  await db('statuses').insert({ tenant: source, status_id: ids.secondStatus, name: 'In Progress', status_type: 'ticket', item_type: 'ticket', order_number: 1, board_id: ids.board });
+  // Real workspaces carry ticket catalogs; categories/severities require an author on the target.
+  await db('priorities').insert({ tenant: source, priority_id: ids.priority, priority_name: 'High', item_type: 'ticket', order_number: 1 });
+  await db('categories').insert({ tenant: source, category_id: ids.category, category_name: 'Network', board_id: ids.board, created_by: ids.person });
+  await db('severities').insert({ tenant: source, severity_id: ids.severity, severity_name: 'Major', created_by: ids.person });
+  await db('tickets').insert({ tenant: source, ticket_id: ids.secondTicket, ticket_number: 'T-2', title: 'Second request', client_id: ids.client, board_id: ids.board, status_id: ids.secondStatus, priority_id: ids.priority, category_id: ids.category, entered_by: ids.person });
   await db('comment_threads').insert({ tenant: source, thread_id: ids.thread, root_comment_id: ids.rootComment, ticket_id: ids.ticket, is_internal: false, collaboration_audience: 'requester', created_by: ids.person });
   await db('comments').insert({ tenant: source, comment_id: ids.rootComment, ticket_id: ids.ticket, thread_id: ids.thread, user_id: ids.person, note: 'Customer message', is_internal: false, is_resolution: false });
   await db('comments').insert({ tenant: source, comment_id: ids.replyComment, ticket_id: ids.ticket, thread_id: ids.thread, parent_comment_id: ids.rootComment, user_id: ids.person, note: 'Reply message', is_internal: false, is_resolution: false });
@@ -157,6 +164,13 @@ describe('AMP workspace replacement', () => {
     expect(await db('workflow_definitions').where({ tenant: target }).first()).toMatchObject({ is_paused: true, trigger: { type: 'event', eventName: 'TICKET_CREATED' } });
     expect(await db('schedule_entries').where({ tenant: target }).first()).toMatchObject({ status: 'cancelled', is_recurring: false });
     expect(await db('online_meetings').where({ tenant: target }).first()).toMatchObject({ provider_meeting_id: null });
+    const restoredTickets = await db('tickets').where({ tenant: target }).select('title', 'status_id');
+    expect(restoredTickets.map(row => row.title).sort()).toEqual(['Help desk request', 'Second request']);
+    expect(new Set(restoredTickets.map(row => row.status_id)).size).toBe(2);
+    const second = await db('tickets').where({ tenant: target, title: 'Second request' }).first();
+    expect(await db('priorities').where({ tenant: target, priority_id: second.priority_id }).first()).toMatchObject({ priority_name: 'High' });
+    expect(await db('categories').where({ tenant: target, category_id: second.category_id }).first()).toMatchObject({ category_name: 'Network' });
+    expect(await db('severities').where({ tenant: target, severity_name: 'Major' })).toHaveLength(1);
     const restoredNote = await db('interactions').where({ tenant: target, title: 'System-typed note' }).first();
     expect(await db('interaction_types').where({ tenant: target, type_id: restoredNote.type_id }).first()).toMatchObject({ type_name: `AMP system note ${ids.systemKind}` });
     const contact = await db('contacts').where({ tenant: target }).first();

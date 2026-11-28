@@ -106,15 +106,22 @@ export class AmpWorkspaceImportService {
       const job = await own.table('migration_jobs').where({ migration_job_id: jobId }).forUpdate().first();
       const configuration = typeof job.configuration === 'string' ? JSON.parse(job.configuration) : job.configuration;
       const tickets = await own.table('migration_staged_records').where({ migration_job_id: jobId, entity_type: 'tickets' }).select('payload');
-      for (const [field, table, key, nameColumn, mapping] of [
-        ['status_name', 'statuses', 'status_id', 'name', 'statusMapping'],
-        ['priority_name', 'priorities', 'priority_id', 'priority_name', 'priorityMapping'],
+      const payloads = tickets.map(row => (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>);
+      for (const [field, table, key, nameColumn, mapping, reference] of [
+        ['status_name', 'statuses', 'status_id', 'name', 'statusMapping', 'status_package_record_id'],
+        ['priority_name', 'priorities', 'priority_id', 'priority_name', 'priorityMapping', 'priority_package_record_id'],
       ]) {
-        const names = new Set(tickets.map(row => String((typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload)[field] ?? '')).filter(Boolean));
+        // Name-mapped placeholders are only a fallback for tickets without a packaged catalog reference;
+        // a workspace package carries its own statuses/priorities, which the workspace appliers create.
+        const names = new Set(payloads.filter(payload => payload[reference] == null).map(payload => String(payload[field] ?? '')).filter(Boolean));
+        // Ticket statuses are unique per (board, order_number): each placeholder takes the next position.
+        let position = table === 'statuses'
+          ? Number((await own.table('statuses').where({ board_id: configuration.tickets.boardId, status_type: 'ticket' }).max('order_number as max').first())?.max ?? 0)
+          : 0;
         for (const name of names) {
           if (configuration.tickets[mapping][name]) continue;
           const id = randomUUID();
-          await own.table(table).insert({ tenant, [key]: id, [nameColumn]: name, ...(table === 'statuses' ? { status_type: 'ticket', item_type: 'ticket', order_number: 0, board_id: configuration.tickets.boardId } : {}) });
+          await own.table(table).insert({ tenant, [key]: id, [nameColumn]: name, ...(table === 'statuses' ? { status_type: 'ticket', item_type: 'ticket', order_number: ++position, board_id: configuration.tickets.boardId } : {}) });
           configuration.tickets[mapping][name] = id;
         }
       }

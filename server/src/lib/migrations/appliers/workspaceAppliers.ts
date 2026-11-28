@@ -130,6 +130,8 @@ class WorkspaceApplier implements EntityApplier {
     const info = await trx(mapping.table).columnInfo();
     if (!info.created_at) delete native.created_at;
     if (!info.updated_at) delete native.updated_at;
+    // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
+    if (info.created_by && native.created_by == null) native.created_by = context.actorUserId;
     await own.table(mapping.table).insert(native);
     return { targetEntityType: this.targetEntityType, targetEntityId: String(native[mapping.key] ?? id) };
   }
