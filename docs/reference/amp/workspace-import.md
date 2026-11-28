@@ -57,7 +57,7 @@ consult the co-managed capability, so `FORCE_CAPABILITIES=co-managed:off` does n
 | Action | Result |
 | --- | --- |
 | Upload a file not ending in `.amp` (for example a `.sqlite` file) | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". Nothing is stored and no job is created. |
-| Upload an AMP 1 bare SQLite file renamed `.amp` | `400 {"error":"AMP_UPLOAD_FAILED"}`. The file is not a ZIP, so the reader refuses it ("AMP 2 packages must be ZIP archives containing data.sqlite") before storage or a job exists. No AMP 1 conversion exists. |
+| Upload an AMP 1 bare SQLite file renamed `.amp` | `400 {"error":"AMP_UNSUPPORTED_FORMAT"}`. The route recognises the SQLite header and refuses it before storage or a job exists; the dialog says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
 | Upload a ZIP whose manifest declares an AMP 1.x version | `201` with state `rejected` and an `AMP_UNSUPPORTED_VERSION` diagnostic; only AMP `2.0.x` is accepted. |
 | Upload without `import_export:manage` | `403 {"error":"IMPORT_EXPORT_PERMISSION_DENIED"}` |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |

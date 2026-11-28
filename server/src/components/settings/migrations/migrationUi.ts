@@ -292,6 +292,10 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.notAmpPackage',
     defaultValue: 'That file is not an AMP package. Upload a .amp file.',
   },
+  AMP_UNSUPPORTED_FORMAT: {
+    key: 'importExport.migration.errors.unsupportedAmpFormat',
+    defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
+  },
   AMP_LIMIT_EXCEEDED: {
     key: 'importExport.migration.errors.tooLarge',
     defaultValue: 'This upload is larger than the maximum allowed size.',

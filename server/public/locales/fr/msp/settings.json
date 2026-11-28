@@ -2562,6 +2562,7 @@
         "permissionDenied": "Vous n'avez pas la permission d'importer ou d'exporter des données.",
         "invalidSpreadsheet": "Cette feuille de calcul n'a pas pu être lue. Vérifiez qu'il s'agit d'un fichier CSV ou XLSX valide et réessayez.",
         "notAmpPackage": "Ce fichier n'est pas un paquet AMP. Téléversez un fichier .amp.",
+        "unsupportedAmpFormat": "Ce paquet utilise un ancien format AMP (un simple fichier SQLite, AMP 1.x) qui n'est plus pris en charge. Exportez-le à nouveau au format AMP 2.",
         "tooLarge": "Ce téléversement dépasse la taille maximale autorisée.",
         "sizeMismatch": "Le téléversement ne s'est pas terminé. Veuillez réessayer.",
         "noRecognizedHeaders": "Aucune des colonnes de cette feuille de calcul n'a été reconnue. Vérifiez la ligne d'en-tête et réessayez.",

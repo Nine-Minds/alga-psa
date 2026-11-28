@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,6 +53,9 @@ export async function POST(request: Request) {
     return await runWithTenant(user.tenant, async () => {
       await pipeline(Readable.fromWeb(request.body as never), meter, tempOutput);
       if (bytes !== declaredSize) throw new Error('AMP_UPLOAD_SIZE_MISMATCH');
+      // AMP 1.x packages were bare SQLite files. AMP 2 is a ZIP container with no conversion path,
+      // so say so plainly instead of reporting a generic upload failure the user would retry.
+      if (await startsWithSqliteHeader(packagePath)) throw new Error('AMP_UNSUPPORTED_FORMAT');
       if (!MigrationStager.hasImportableRecords(packagePath)) {
         throw new Error('AMP_PACKAGE_NO_IMPORTABLE_RECORDS');
       }
@@ -75,7 +79,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ migrationJobId, state: staged.rejected ? 'rejected' : 'needs_configuration', diagnostics: staged.validation.diagnostics, rowCounts: staged.validation.rowCounts }, { status: 201 });
     });
   } catch (error) {
-    storageInput.destroy(error as Error);
+    // Nothing may be listening yet (rejected before storage started): tear down without emitting 'error'.
+    storageInput.destroy();
     const code = migrationUploadErrorCode(error, 'AMP_UPLOAD_FAILED');
     if (code === 'AMP_UPLOAD_FAILED' || code === 'AMP_STORAGE_REJECTED') {
       logMigrationUploadFailure('/api/migrations/upload', user.tenant, error);
@@ -84,4 +89,13 @@ export async function POST(request: Request) {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+async function startsWithSqliteHeader(path: string): Promise<boolean> {
+  const file = await open(path, 'r');
+  try {
+    const header = Buffer.alloc(16);
+    const { bytesRead } = await file.read(header, 0, 16, 0);
+    return bytesRead === 16 && header.toString('latin1') === 'SQLite format 3\u0000';
+  } finally { await file.close(); }
 }

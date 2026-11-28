@@ -41,19 +41,22 @@ describe('POST /api/migrations/upload', () => {
     expect(mocks.upload).not.toHaveBeenCalled();
   });
 
-  it('rejects an AMP 1 bare SQLite file named .amp (not a ZIP) with 400 AMP_UPLOAD_FAILED, before storage', async () => {
+  it('rejects an AMP 1 bare SQLite file named .amp with 400 AMP_UNSUPPORTED_FORMAT, before storage and without an unhandled stream error', async () => {
     const { POST } = await import('../../../app/api/migrations/upload/route');
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    // The route calls storageInput.destroy(error) on a PassThrough that has no 'error' listener yet, which
-    // Node reports as an uncaught exception (observed while writing this test; reported, behaviour unchanged).
-    // Destroy without the error here so the test can pin the HTTP result.
-    const destroy = PassThrough.prototype.destroy;
-    const destroySpy = vi.spyOn(PassThrough.prototype, 'destroy').mockImplementation(function (this: PassThrough) { return destroy.call(this); });
-    const response = await POST(upload('legacy.amp', Buffer.concat([Buffer.from('SQLite format 3\0'), Buffer.alloc(200)])));
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: 'AMP_UPLOAD_FAILED' });
-    expect(mocks.upload).not.toHaveBeenCalled();
-    spy.mockRestore(); destroySpy.mockRestore();
+    const unhandled: unknown[] = [];
+    const listener = (error: unknown) => { unhandled.push(error); };
+    process.on('uncaughtException', listener);
+    const destroySpy = vi.spyOn(PassThrough.prototype, 'destroy');
+    try {
+      const response = await POST(upload('legacy.amp', Buffer.concat([Buffer.from('SQLite format 3\0'), Buffer.alloc(200)])));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'AMP_UNSUPPORTED_FORMAT' });
+      expect(mocks.upload).not.toHaveBeenCalled();
+      // The unused storage stream is torn down without an error nobody listens for.
+      expect(destroySpy.mock.calls.every(call => call.length === 0 || call[0] === undefined)).toBe(true);
+      await new Promise(resolve => setImmediate(resolve));
+      expect(unhandled).toEqual([]);
+    } finally { process.off('uncaughtException', listener); destroySpy.mockRestore(); }
   });
 
   it('answers 403 without import_export:manage', async () => {

@@ -2562,6 +2562,7 @@
         "permissionDenied": "Non hai l'autorizzazione per importare o esportare dati.",
         "invalidSpreadsheet": "Impossibile leggere questo foglio di calcolo. Verifica che sia un file CSV o XLSX valido e riprova.",
         "notAmpPackage": "Questo file non è un pacchetto AMP. Carica un file .amp.",
+        "unsupportedAmpFormat": "Questo pacchetto usa un formato AMP precedente (un semplice file SQLite, AMP 1.x) che non è più supportato. Esportalo di nuovo come pacchetto AMP 2.",
         "tooLarge": "Questo caricamento supera la dimensione massima consentita.",
         "sizeMismatch": "Il caricamento non è stato completato. Riprova.",
         "noRecognizedHeaders": "Nessuna delle colonne di questo foglio di calcolo è stata riconosciuta. Controlla la riga di intestazione e riprova.",
