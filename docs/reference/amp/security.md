@@ -56,8 +56,9 @@ configure them:
 - Customer workspace exports are authorized against the active session tenant,
   co-managed capability, relationship and customer-admin permission before
   records are read. The exporter creates its package in private OS temporary
-  storage and removes it on success or failure. Abandoned SDK staging folders
-  are removed after 24 hours by an hourly sweep.
+  storage and always removes it: a failed build is discarded, and a built package
+  is deleted when the download ends. Abandoned staging is removed after 24 hours
+  by an hourly sweep.
 - The customer export response is not persisted in object storage. The package is built in private
   temporary storage, then streamed from disk to the browser in 64 KiB chunks (never buffered whole) with a
   `Content-Length` set by the handler. The temporary package is deleted when the download ends, when the client
@@ -66,7 +67,8 @@ configure them:
   starts a new export.
 - `Content-Length` and Next.js: the handler sets the header, but Next.js 16 strips `content-length`,
   `content-encoding` and `transfer-encoding` from every streamed App Route `Response` before writing it
-  (`sendResponse` in `next/dist/server/send-response.js`, called from the App Route template). The browser
+  (`sendResponse` in `next/dist/server/send-response.js`: `content-length` is in its `FORBIDDEN_HEADERS`
+  list, dropped before `pipeToNodeResponse` streams the body). The browser
   therefore receives the package with `Transfer-Encoding: chunked`. Compression is not the cause: Next's
   compression skips this content type and leaves the length alone. The header is kept on the `Response` the
   route returns, which is what the tests pin; it cannot be forced through a streamed App Route without
@@ -87,10 +89,11 @@ use encrypted storage and encrypted transport when moving it between operators o
 The credential vault is excluded, not serialized in cleartext or as a legacy vault envelope.
 
 The exporter stages bytes in process-owned mode-0700 directories and mode-0600 files. It deletes its
-package and captured files after the response buffer is prepared, including on failure; an interrupted
-download leaves no reusable server-side package. An hourly sweep removes abandoned directories older
-than 24 hours (at most one sweep interval after expiration). Filesystem cleanup failures are contained;
-subsequent sweeps retry. The caller must close SDK readers to release their temporary files promptly.
+captured staging files once the package is sealed, and deletes the package itself when the download
+ends, is cancelled or aborts, including on failure; an interrupted download leaves no reusable
+server-side package. An hourly sweep removes abandoned directories older than 24 hours (at most one
+sweep interval after expiration). Filesystem cleanup failures are contained; subsequent sweeps retry.
+The caller must close SDK readers to release their temporary files promptly.
 
 Import verifies every attachment's size, digest and ownership before staging any records. Verified bytes
 are staged transactionally in `migration_staged_attachments`, under the migration job and target tenant.
