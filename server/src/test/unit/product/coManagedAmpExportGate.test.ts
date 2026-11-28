@@ -49,6 +49,32 @@ describe('AMP export entry points with the capability forced off', () => {
   });
 });
 
+it('FORCE_CAPABILITIES=co-managed:off closes route and page even for a fully entitled, participating admin', async () => {
+  const { registerCapabilityEligibility, registerCapabilityParticipation } = await import('@alga-psa/core/capability');
+  const { registerFeatureFlagChecker } = await import('@alga-psa/core/features');
+  registerFeatureFlagChecker(async () => true);
+  registerCapabilityEligibility('co-managed', async () => true);
+  registerCapabilityParticipation('co-managed', async () => new Set([mocks.session.user.tenant]));
+  process.env.FORCE_CAPABILITIES = 'co-managed:off';
+  const { POST } = await import('../../../app/api/co-management/export/route');
+  const response = await POST(new Request('http://localhost/api/co-management/export', { method: 'POST' }));
+  expect(response.status).toBe(404);
+  expect(mocks.handler).not.toHaveBeenCalled();
+  const page = (await import('../../../app/msp/co-management/export/page')).default;
+  await expect(page()).rejects.toThrow('NEXT_NOT_FOUND');
+});
+
+it('the route returns the handler Response with its Content-Length untouched', async () => {
+  const body = 'PACKAGE-BYTES';
+  mocks.handler.mockResolvedValueOnce(new Response(body, { headers: { 'Content-Length': String(body.length), 'Content-Type': 'application/vnd.alga.amp+zip' } }));
+  process.env.FORCE_CAPABILITIES = 'co-managed:on';
+  const { POST } = await import('../../../app/api/co-management/export/route');
+  const response = await POST(new Request('http://localhost/api/co-management/export', { method: 'POST' }));
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-length')).toBe(String(body.length));
+  expect(await response.text()).toBe(body);
+});
+
 it('release flag on without entitlement or participation keeps export entry points closed', async () => {
   delete process.env.FORCE_CAPABILITIES;
   const { registerCapabilityEligibility, registerCapabilityParticipation } = await import('@alga-psa/core/capability');

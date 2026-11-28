@@ -40,3 +40,31 @@ describe('package download lifecycle', () => {
     expect(existsSync(aborted.directory)).toBe(false);
   });
 });
+
+describe('export handler response framing', () => {
+  it('sets Content-Length to the package size on the Response the handler returns, and streams the bytes', async () => {
+    const { vi } = await import('vitest');
+    const bytes = Buffer.alloc(150_000, 3), artifact = sealed(bytes);
+    vi.resetModules();
+    vi.doMock('server/src/lib/co-managed/ampExportAuthorization', () => ({ authorizeAmpWorkspaceExport: vi.fn() }));
+    vi.doMock('@alga-psa/co-managed/sharedWorkIdentity', () => ({ isCoManagedSharedWorkError: () => false, assertCoManagedSessionUnexpired: async () => {} }));
+    vi.doMock('@alga-psa/auth', () => ({ getSession: async () => ({ session_id: 's' }) }));
+    vi.doMock('@alga-psa/db', () => ({ createTenantKnex: async () => ({ knex: {} }) }));
+    vi.doMock('@alga-psa/co-managed/exportAuthorization', () => ({
+      withCoManagedExportAdmin: async (_k: unknown, _a: unknown, fn: (...a: unknown[]) => unknown) => fn({}, { tenant: 't' }, {}),
+    }));
+    vi.doMock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => ({ tenant: 't', user_type: 'internal' }) }));
+    vi.doMock('server/src/lib/co-managed/browserActor', () => ({ coManagedBrowserActor: async () => ({}) }));
+    vi.doMock('server/src/lib/migrations/AmpExportService', () => ({
+      AmpExportService: class { async exportWorkspace() { return { path: artifact.path, size: bytes.length, dispose: artifact.dispose, manifest: { package_id: 'pkg-1' } }; } },
+    }));
+    const { handleCoManagedAmpExport } = await import('../../../../../ee/server/src/lib/co-managed/ampExportHandler');
+    const response = await handleCoManagedAmpExport(new Request('http://localhost/api/co-management/export', { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' } }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-length')).toBe(String(bytes.length));
+    expect((await response.arrayBuffer()).byteLength).toBe(bytes.length);
+    await settled(() => !existsSync(artifact.directory));
+    expect(existsSync(artifact.directory)).toBe(false);
+    vi.resetModules();
+  });
+});
