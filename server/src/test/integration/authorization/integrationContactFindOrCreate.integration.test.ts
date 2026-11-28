@@ -139,6 +139,7 @@ describe('T003: integration find-or-create contact requires contact:create and c
     const second = await call(e, ids.clientA) as any;
     expect(second.isNew).toBe(false);
     expect(second.contact.contact_name_id).toBe(first.contact.contact_name_id);
+    expect(second.contact.client_name).toBe(`Client A ${mark}`);
     expect(await rows(e)).toBe(1);
   });
 
