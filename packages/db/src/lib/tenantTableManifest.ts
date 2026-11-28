@@ -663,6 +663,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'migration_identity_mappings', deletion: 'ordered' },
   { table: 'migration_reports', deletion: 'ordered' },
   { table: 'migration_mapping_profiles', deletion: 'ordered' },
+  { table: 'migration_staged_attachments', deletion: 'ordered' },
   { table: 'migration_jobs', deletion: 'ordered' },
   { table: 'job_details', deletion: 'ordered' },
   { table: 'jobs', deletion: 'ordered' },

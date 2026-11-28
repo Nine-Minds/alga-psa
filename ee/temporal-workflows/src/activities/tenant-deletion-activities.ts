@@ -280,6 +280,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_identity_mappings',
   'migration_reports',
   'migration_mapping_profiles',
+  'migration_staged_attachments',
   'migration_jobs',
   'job_details',
   'jobs',

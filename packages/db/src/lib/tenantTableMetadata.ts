@@ -405,6 +405,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   microsoft_profile_consumer_bindings: { scope: 'tenant' },
   microsoft_profiles: { scope: 'tenant' },
   // AMP tables are tenant-distributed in server/migrations/20260825130000_create_amp_migration_tables.cjs.
+  migration_staged_attachments: { scope: 'tenant' },
   migration_jobs: { scope: 'tenant' },
   migration_job_entities: { scope: 'tenant' },
   migration_staged_records: { scope: 'tenant' },
