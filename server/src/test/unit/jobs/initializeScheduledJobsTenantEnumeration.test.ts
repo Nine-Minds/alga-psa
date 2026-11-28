@@ -25,7 +25,6 @@ vi.mock('../../../lib/jobs/index', () => ({
 vi.mock('../../../lib/jobs/marketingScheduleCutover', () => ({ scheduleMarketingJobsForTenant: vi.fn(async () => undefined) }));
 vi.mock('../../../lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn(async () => ({})) }));
 vi.mock('../../../lib/jobs/convergeCeMaintenanceSchedules', () => ({ convergeCeMaintenanceSchedules: vi.fn(async () => undefined) }));
-vi.mock('../../../lib/jobs/portableRestoreJobs', () => ({ registerPortableRestoreJobs: vi.fn(async () => undefined) }));
 vi.mock('server/src/lib/db/db', () => ({ getConnection: state.getConnection }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: vi.fn(() => ({

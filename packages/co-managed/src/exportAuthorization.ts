@@ -1,17 +1,24 @@
 import type { Knex } from 'knex';
 import type { AuthorizationSubject } from '@alga-psa/authorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { snapshotCoManagedSessionActor, lockCoManagedSessionIdentity, assertCoManagedSessionUnexpired,
-  CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
+import {
+  snapshotCoManagedSessionActor,
+  lockCoManagedSessionIdentity,
+  assertCoManagedSessionUnexpired,
+  CoManagedSharedWorkError,
+  type CoManagedSessionActor,
+} from './sharedWorkIdentity';
 import { hasCoManagedLocalPermission } from './localPermission';
 
-/** Internal customer export boundary. Export remains available after departure
- * or a license lapse. Every delivery re-enters this boundary; provider work
- * belongs outside the transaction and never receives browser/session tokens. */
-export function withCoManagedExportAdmin<T>(db: Knex, input: CoManagedSessionActor,
-  work: (trx: Knex.Transaction, actor: CoManagedSessionActor, subject: AuthorizationSubject) => Promise<T>): Promise<T> {
+/** Authorize one customer-admin workspace export and retain that identity
+ * through its callback. This boundary applies equally to every export format. */
+export function withCoManagedExportAdmin<T>(
+  db: Knex,
+  input: CoManagedSessionActor,
+  work: (trx: Knex.Transaction, actor: CoManagedSessionActor, subject: AuthorizationSubject) => Promise<T>
+): Promise<T> {
   const actor = snapshotCoManagedSessionActor(input);
-  return withTransaction(db, async trx => {
+  return withTransaction(db, async (trx) => {
     const own = tenantDb(trx, actor.tenant);
     const owner = await own.table('tenants').forShare().first('product_code');
     if (!owner || !['co_managed', 'psa'].includes(owner.product_code) ||
