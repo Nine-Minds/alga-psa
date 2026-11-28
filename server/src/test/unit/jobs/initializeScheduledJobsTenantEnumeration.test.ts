@@ -32,7 +32,6 @@ vi.mock('@alga-psa/db', () => ({
   })),
 }));
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: state.error } }));
-vi.mock('@alga-psa/core/capability', () => ({ forcedValue: vi.fn(() => 'off') }));
 
 describe('scheduled-job boot enumerates tenants once and shares the list', () => {
   const originalEdition = process.env.EDITION;
