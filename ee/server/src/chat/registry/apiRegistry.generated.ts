@@ -53718,23 +53718,40 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "client",
+                "ticket",
+                "project",
+                "project_task",
+                "workflow_form",
+                "opportunity"
+              ]
+            },
+            "tags": {
               "type": "array",
               "items": {
-                "type": "object",
-                "additionalProperties": {}
+                "$ref": "#/components/schemas/WorkV1TagAssignment"
               }
+            },
+            "total_tags": {
+              "type": "integer"
             }
+          },
+          "required": [
+            "entity_id",
+            "entity_type",
+            "tags",
+            "total_tags"
           ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
         }
       },
       "required": [
@@ -53812,6 +53829,100 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "meta": {
           "type": "object",
           "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_tags_entity_entitytype_entityid",
+    "method": "put",
+    "path": "/api/v1/tags/entity/{entityType}/{entityId}",
+    "displayName": "Replace entity tags",
+    "summary": "Replace entity tags",
+    "description": "Replaces the tag set attached to an entity.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "entityType",
+        "in": "path",
+        "required": true,
+        "description": "Tagged entity type from route segment.",
+        "schema": {
+          "type": "string",
+          "description": "Tagged entity type from route segment."
+        }
+      },
+      {
+        "name": "entityId",
+        "in": "path",
+        "required": true,
+        "description": "Tagged entity id from route segment.",
+        "schema": {
+          "type": "string",
+          "description": "Tagged entity id from route segment."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "additionalProperties": {},
+      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "client",
+                "ticket",
+                "project",
+                "project_task",
+                "workflow_form",
+                "opportunity"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkV1TagAssignment"
+              }
+            },
+            "replaced_count": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "entity_id",
+            "entity_type",
+            "tags",
+            "replaced_count"
+          ]
         }
       },
       "required": [
@@ -54071,23 +54182,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WorkV1TagAssignment"
         }
       },
       "required": [
