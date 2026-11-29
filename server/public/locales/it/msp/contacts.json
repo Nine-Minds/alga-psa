@@ -1022,7 +1022,7 @@
       "locationClientMismatch": "Questa sede appartiene a un altro cliente.",
       "importLocationUnknown": "Impossibile importare {{name}}: la sede «{{location}}» non esiste per quel cliente",
       "importLocationNoClient": "Impossibile importare {{name}}: le sedi richiedono un cliente sulla stessa riga",
-      "emailInUse": "Questo indirizzo email è già in uso. Chiedi aiuto al tuo MSP."
+      "emailInUse": "Questo indirizzo email è già in uso."
     }
   },
   "portal": {

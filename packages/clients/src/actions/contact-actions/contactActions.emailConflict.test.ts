@@ -144,7 +144,7 @@ describe('contact action email conflict handling', () => {
       email: 'alice@example.com',
     })).resolves.toEqual({
       success: false,
-      error: 'EMAIL_EXISTS: This email address is already in use. Ask your MSP to help.',
+      error: 'EMAIL_EXISTS: This email address is already in use.',
       errorKey: 'msp/contacts:errors.contact.emailInUse',
     });
   });

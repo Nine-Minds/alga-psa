@@ -1032,7 +1032,7 @@
       "locationClientMismatch": "Ta lokalizacja należy do innego klienta.",
       "importLocationUnknown": "Nie można zaimportować {{name}}: lokalizacja „{{location}}” nie istnieje dla tego klienta",
       "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu",
-      "emailInUse": "Ten adres e-mail jest już używany. Poproś o pomoc swojego MSP."
+      "emailInUse": "Ten adres e-mail jest już używany."
     }
   },
   "portal": {

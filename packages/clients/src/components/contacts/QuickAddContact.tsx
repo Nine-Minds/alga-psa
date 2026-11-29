@@ -399,7 +399,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           defaultValue: 'An unexpected error occurred. Please try again.'
         });
         const genericEmailInUse = t('errors.contact.emailInUse', {
-          defaultValue: 'This email address is already in use. Ask your MSP to help.'
+          defaultValue: 'This email address is already in use.'
         });
 
         const { code, detail } = parseContactActionError(submitError.message);

@@ -154,7 +154,7 @@ describe('QuickAddContact client scope', () => {
     fillAndSubmit();
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('This email address is already in use. Ask your MSP to help.');
+    expect(alert).toHaveTextContent('This email address is already in use.');
     expect(hoisted.findContactByEmailAddress).not.toHaveBeenCalled();
     expect(document.getElementById('quick-add-contact-use-existing')).toBeNull();
   });
@@ -198,7 +198,7 @@ describe('QuickAddContact client scope', () => {
 
     fillAndSubmit();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('This email address is already in use. Ask your MSP to help.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('This email address is already in use.');
     expect(document.getElementById('quick-add-contact-use-existing')).toBeNull();
   });
 });
