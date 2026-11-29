@@ -48,7 +48,24 @@ policy to an existing board.
 
 ## Testing
 
-Current round on mc15 (after-merge checks, workflow create echo, single-category delete identity):
+Current round on mc15 (two stale test expectations this card left behind; no product code changed):
+
+- **`boardService.writable`'s delete expectation named two of the three delete options.**
+  `confirmLastItilBoard: true` reached `BoardService.delete` after the assertion was written. REST
+  confirming the last-ITIL-board prompt itself, without touching the tenant's ITIL priorities, is
+  the intended behaviour; the expectation now names all three. `boardService.writable` 6/6 and
+  `boardService.itilDelete` 10/10.
+- **`recurringTicketTemplates.integration` case #9 asserted the pre-R4 generator.** The case
+  belongs to the recurring-templates card and assumed a template's Impact and Urgency always reach
+  the generated ticket; its template sits on a board with the tenant's own priorities, where R4
+  stores neither. It now generates on an ITIL board, where the pair decides the priority and is
+  stored, and from the same assessment on the non-ITIL board, where the pair is empty and the
+  template's priority stands. 16/16 in that file, #9 and T081 among them. R4 in the PRD and the
+  SCRATCHPAD record the reconciliation.
+- Feature and test accounting is unchanged: 148 features and 308 tests implemented, each with its
+  `commitGroup`. No broad suite, browser tour or CI job was repeated for this scoped repair.
+
+Previous round on mc15 (after-merge checks, workflow create echo, single-category delete identity):
 
 - **Branch is level with `origin/main`** (0 commits behind; the merge of current main was made
   from outside this round). The three card migrations still sort after everything main added, and

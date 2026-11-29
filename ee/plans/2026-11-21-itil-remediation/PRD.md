@@ -85,7 +85,12 @@ Decided by Natallia (2026-11-22):
 | A priority only, ticket has no Impact/Urgency | Accepted if it is an ITIL priority. Impact and Urgency stay empty ("Not assessed"). |
 | A priority only, ticket already has Impact/Urgency | Accepted if it is an ITIL priority. Impact and Urgency are cleared to "Not assessed" (D5). |
 
-On a board with the tenant's own priorities, Impact and Urgency are not stored.
+On a board with the tenant's own priorities, Impact and Urgency are not stored. That includes a
+ticket template's stored pair: `recurringTicketTemplates.integration.test.ts` case #9 predates this
+card and asserted that a template's Impact and Urgency always reach the generated ticket, which was
+true only because the generator stored them unconditionally. The case now generates on an ITIL
+board, where the pair decides the priority and is stored, and on a board with the tenant's own
+priorities, where the pair is dropped and the template's priority stands on its own.
 
 **R5. Only what a change touches.** An update checks the priority when it changes the priority or the board, and the category when it changes the category, subcategory or board. A ticket that already breaks R2 or R3 can still be edited in every other field.
 

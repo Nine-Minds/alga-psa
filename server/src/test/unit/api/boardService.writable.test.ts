@@ -72,7 +72,9 @@ describe('BoardService writable projection', () => {
       't1',
       { userId: 'u1' },
       'b1',
-      { force: true, cleanupItil: false }
+      // An API caller cannot answer the last-ITIL-board prompt, so REST confirms it itself and
+      // leaves the tenant's ITIL priorities alone (F112).
+      { force: true, cleanupItil: false, confirmLastItilBoard: true }
     );
   });
 

@@ -3996,3 +3996,47 @@ Results: migration lint clean; artifacts clean; guard OK; i18n 81/81; pinned lis
 integration 15 files / 216 tests. The suite database and the schema template this run created on
 the shared Postgres were dropped again, together with the slot API key and the board and ticket
 the SLA observation made.
+
+## Two stale test expectations this card left behind (mc15)
+
+Started clean at `5d5af9eee9`. Both reported failures are expectations the card never updated when
+the code under them moved; neither is a product defect, so nothing in `shared/`, `packages/` or
+`server/src/lib` changed this round.
+
+- **`server/src/test/unit/api/boardService.writable.test.ts`, "hands an update and a delete to the
+  board lifecycle".** The assertion was written in `f535e3c108` against the delete options of the
+  time; `confirmLastItilBoard: true` reached `BoardService.delete` later, in `fe1cc44adb`. The
+  intended behaviour is the one already recorded above under F112: a REST caller cannot answer the
+  last-ITIL-board prompt, so REST confirms it itself and still leaves the tenant's ITIL priorities
+  alone (`cleanupItil: false`). The expectation now names all three options. The blocking checks
+  are unchanged and `boardService.itilDelete.test.ts` still covers them.
+
+- **`server/src/test/integration/recurringTicketTemplates.integration.test.ts` case #9.** This case
+  belongs to the recurring-templates card, not to this one, and asserted that a template's Impact
+  and Urgency always reach the generated ticket. That held only because the generator stored
+  `template.itil_impact`/`itil_urgency` unconditionally. `instantiateTicketTemplate` now resolves
+  them through `resolveTicketPriorityFieldsOrThrow`, so R4 applies: #9's template sat on a board
+  with the tenant's own priorities, where the pair is dropped. The case was reconciled with R4
+  rather than the rule bent back: it now makes its board ITIL (both kinds, standard categories
+  seeded the way T081 does it) with the fixture's priority carrying `itil_priority_level` 3, which
+  is what Impact 2 × Urgency 3 computes, and asserts the stored pair and that matrix priority; it
+  then generates a second occurrence from the same assessment on the non-ITIL board with a plain
+  priority and asserts the pair is empty and the template's priority stands. Custom fields and the
+  `TICKET_CREATED_FROM_TEMPLATE` activity are asserted as before. R4 in the PRD records this.
+
+No feature or test in `features.json`/`tests.json` changed state: 148 features and 308 tests remain
+implemented, each with its `commitGroup`.
+
+### Verification for this round
+
+```sh
+cd server && npx vitest run src/test/unit/api/boardService.writable.test.ts \
+  src/test/unit/api/boardService.itilDelete.test.ts
+cd server && TEST_DB_NAME=test_db_mc15 TEST_DB_PORT=5432 DB_PORT=5432 DB_HOST=127.0.0.1 \
+  npx vitest run src/test/integration/recurringTicketTemplates.integration.test.ts
+```
+
+Results: `boardService.writable` 6/6 and `boardService.itilDelete` 10/10;
+`recurringTicketTemplates.integration` 16/16, both #9 and T081 among them. `TEST_DB_PORT` alone is
+not enough on this slot — the integration setup reads `DB_PORT`, so both are set. The database this
+run created on the shared Postgres (`test_db_mc15`) was dropped again.

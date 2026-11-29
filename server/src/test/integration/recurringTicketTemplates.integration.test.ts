@@ -709,16 +709,40 @@ describe('recurring tickets on ticket templates (integration)', () => {
   });
 
   it('#9 custom fields and ITIL values on the template reach the generated ticket', async () => {
-    const templateId = await insertTemplate(f, {
+    // R4: the template's Impact × Urgency decides the priority on a board that uses ITIL
+    // priorities and is stored on the ticket; on a board with the tenant's own priorities neither
+    // value is stored and the template's priority stands on its own. Custom fields reach both.
+    const scoped = tenantDb(db, f.tenant);
+    const { ItilStandardsService } = await import('@alga-psa/tickets/services/itilStandardsService');
+    await scoped.table('boards').where({ board_id: f.boardId }).update({ category_type: 'itil', priority_type: 'itil' });
+    // Impact 2 × Urgency 3 computes ITIL priority level 3, which this row now carries.
+    await scoped.table('priorities').where({ priority_id: f.priorityId })
+      .update({ is_from_itil_standard: true, itil_priority_level: 3 });
+    await db.transaction(trx => ItilStandardsService.copyItilCategoriesToTenant(trx, f.tenant, f.userId, f.boardId));
+
+    const custom_fields = JSON.stringify({ department: 'Sales', shirt_size: 'M' });
+    const templateId = await insertTemplate(f, { itil_impact: 2, itil_urgency: 3, custom_fields });
+    const { definitionClientId } = await insertDefinition(f, templateId);
+    // The same assessment on a board with the tenant's own priorities, carried by a plain priority.
+    const plainTemplateId = await insertTemplate(f, {
+      board_id: f.otherBoardId,
+      priority_id: f.priorityHighId,
       itil_impact: 2,
       itil_urgency: 3,
-      custom_fields: JSON.stringify({ department: 'Sales', shirt_size: 'M' }),
+      custom_fields,
     });
-    const { definitionClientId } = await insertDefinition(f, templateId);
+    const { definitionClientId: plainClientId } = await insertDefinition(f, plainTemplateId);
+
     await sweep(f, '2026-03-01T14:00:00Z');
+
     const [occurrence] = await occurrenceOf(f, definitionClientId);
     const ticket = await ticketOf(f, occurrence.ticket_id);
-    expect(ticket).toMatchObject({ itil_impact: 2, itil_urgency: 3, created_from_template_id: templateId });
+    expect(ticket).toMatchObject({
+      itil_impact: 2,
+      itil_urgency: 3,
+      priority_id: f.priorityId,
+      created_from_template_id: templateId,
+    });
     const attributes = typeof ticket.attributes === 'string' ? JSON.parse(ticket.attributes) : ticket.attributes;
     expect(attributes.custom_fields).toEqual({ department: 'Sales', shirt_size: 'M' });
     const activity = await tenantDb(db, f.tenant)
@@ -726,5 +750,16 @@ describe('recurring tickets on ticket templates (integration)', () => {
       .where({ ticket_id: occurrence.ticket_id, event_type: 'TICKET_CREATED_FROM_TEMPLATE' })
       .first();
     expect(activity).toBeTruthy();
+
+    const [plainOccurrence] = await occurrenceOf(f, plainClientId);
+    const plainTicket = await ticketOf(f, plainOccurrence.ticket_id);
+    expect(plainTicket).toMatchObject({
+      itil_impact: null,
+      itil_urgency: null,
+      priority_id: f.priorityHighId,
+      created_from_template_id: plainTemplateId,
+    });
+    const plainAttributes = typeof plainTicket.attributes === 'string' ? JSON.parse(plainTicket.attributes) : plainTicket.attributes;
+    expect(plainAttributes.custom_fields).toEqual({ department: 'Sales', shirt_size: 'M' });
   });
 });
