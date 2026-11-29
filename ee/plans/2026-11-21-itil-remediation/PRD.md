@@ -372,13 +372,13 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   isolation and a fresh browser acceptance run remain outstanding. No policy resolution order,
   board assignment, backfill or migration is changed.
 
-- **Final category consumer audit (F141–F143, T246–T251).** Reference-data category import now
+- **Final category consumer audit (F141–F142, T246–T249, T251).** Reference-data category import now
   checks the target board in its transaction; onboarding excludes ITIL targets. Project ticket
   linking/prefill filters and checklist options de-duplicate standard categories and translate
   other boards' ids. Global search indexes a standard category once, uses a deterministic link,
   removes old per-board index keys during its existing reconciliation, and refreshes the link when
-  the representative is deleted. Portable exports retain the standard category link. These extend
-  R2/D9/R9 to consumers outside the original named surfaces; they change no settled decision.
+  the representative is deleted. These extend R2/D9/R9 to consumers outside the original named
+  surfaces; they change no settled decision.
   Co-managed and webhook priority lookups also share the server family predicate, including legacy
   null flags in the custom family. Their existing database tests now cover that case.
 
@@ -661,6 +661,23 @@ updated rather than worked around, and both now pin the new rule:
   a `boards` query root in `emailActions.ts`. That root was `createBoardFromEmail`, which this card
   deleted as callerless; the file is now pinned to having no `table('boards')` at all, which is the
   stronger statement of "there is one board create".
+
+- **`packages/co-managed/src/portableWorkCatalog.ts` and
+  `server/src/test/unit/product/coManagedPortableSchemaContract.test.ts` are gone from main.** Main
+  deleted the co-managed portable export/restore surface and replaced it with AMP, so F143 and
+  T250 ("portable category exports keep `standard_category_id`") describe a surface that no longer
+  exists; both entries are removed from the feature and test lists. The replacement surface was
+  audited against this card instead: the AMP package dictionary
+  (`packages/migration-spec/src/workspace.ts`, `server/src/lib/migrations/workspaceMapping.ts`)
+  carries no ITIL column at all — no `display_itil_*`, no `is_from_itil_standard`, no
+  `itil_priority_level`, no assessment pair — so a restored board is a custom board (the column
+  defaults) with custom categories and priorities, and the board field rules hold by construction.
+  AMP's own ticket apply already goes through `TicketModel.createTicket` with
+  `boardFieldPolicy: 'fallback'`. T232 now pins the AMP dictionary in the place of the deleted
+  catalogue. The card's new tenant table `itil_category_remap` is registered in main's new tenant
+  table manifest (`packages/db/src/lib/tenantTableManifest.ts`), in the deletion-order literal
+  (`ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`) and in
+  `tenantTableMetadata.ts`, deleted just before the categories it remembers.
 
 One i18n hole of the card's own was found with them: the board-type-switch dialog's loading line
 used `t('common.loading', …)` with an inline English default, a key that resolves in neither of

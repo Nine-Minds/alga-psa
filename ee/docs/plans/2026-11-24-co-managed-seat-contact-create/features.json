@@ -33,7 +33,7 @@
     "id": "F006",
     "description": "Route createOrFindIntegrationContactByEmail and createOrFindContact through the command so they require contact:create and client scope, and remove them from the pinned permission-coverage gaps.",
     "prdRefs": ["Problem 2"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",

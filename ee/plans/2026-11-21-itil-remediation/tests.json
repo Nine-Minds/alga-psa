@@ -2249,15 +2249,6 @@
     "description": "Category indexing uses a standard identity and deterministic representative, retains tenant scope and pagination, retires old per-board index keys and refreshes or removes a deleted representative"
   },
   {
-    "id": "T250",
-    "commitGroup": "category-rules",
-    "featureIds": [
-      "F143"
-    ],
-    "implemented": true,
-    "description": "The portable category column catalog carries standard_category_id and all its columns exist in migrations"
-  },
-  {
     "id": "T251",
     "commitGroup": "priority-pickers",
     "featureIds": [

@@ -1272,12 +1272,6 @@
     "description": "Project ticket selectors, checklist rule options, global search and the onboarding Current Categories table show each standard category once; project filtering and stored checklist predicates resolve other boards copies; search reconciles old index keys and representative deletion; onboarding preserves custom rows and board-owned source data; project selectors also match retained original parent and child selections after the migration clears their standard links"
   },
   {
-    "id": "F143",
-    "commitGroup": "category-rules",
-    "implemented": true,
-    "description": "Co-managed portable category exports preserve standard_category_id so restored categories keep their standard identity"
-  },
-  {
     "id": "F144",
     "commitGroup": "sla",
     "implemented": true,

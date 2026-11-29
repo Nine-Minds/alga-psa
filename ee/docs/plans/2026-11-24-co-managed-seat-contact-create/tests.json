@@ -15,7 +15,7 @@
     "id": "T003",
     "featureIds": ["F006"],
     "description": "DB-backed: createOrFindIntegrationContactByEmail refuses a caller without contact:create and writes nothing, refuses an out-of-scope client for a restricted caller, and succeeds for a permitted caller. The two exports are absent from the pinned permission-coverage gaps.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T004",

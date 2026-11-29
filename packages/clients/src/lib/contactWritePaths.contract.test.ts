@@ -16,7 +16,6 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'shared/models/contactCreateCommand.ts': 'queueContactCreated',
   'packages/clients/src/actions/inboundActions.ts': 'queueContactUpdated',
   'packages/clients/src/actions/clientActions.ts': 'trackContactUpdates',
-  'packages/integrations/src/actions/clientLookupActions.ts': 'queueContactCreated',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'trackContactUpdates',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': 'queueContactCreated',
   'packages/tickets/src/actions/ticketImportActions.ts': 'queueContactCreated',
