@@ -4778,7 +4778,7 @@
       "contentRequired": "CSV-inhoud is verplicht"
     },
     "clientLookup": {
-      "permissionDenied": "Je hebt geen toestemming om contacten voor deze klant aan te maken",
+      "permissionDenied": "U hebt geen toestemming om contacten voor deze klant aan te maken",
       "contactWithoutClient": "Er bestaat al een contact met dit e-mailadres in het systeem zonder klanttoewijzing",
       "emailOnAnotherClient": "Dit e-mailadres is al gekoppeld aan een andere klant",
       "emailOnAnotherClientNamed": "Dit e-mailadres is al gekoppeld aan {{clientName}}"
