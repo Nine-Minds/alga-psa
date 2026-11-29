@@ -50,7 +50,7 @@ export interface ScheduleWorkItemRef {
 
 interface DescribedBase {
   workItemType: string;
-  /** The key of the ref this was resolved from; see scheduleWorkItemKey. */
+  /** The key of the exact ref this was resolved from (type, id, entry, occurrence); see scheduleWorkItemKey. */
   key: string;
 }
 
@@ -77,14 +77,23 @@ export interface MissingScheduleWorkItem extends DescribedBase {
 
 export type ScheduleWorkItemDescriptor = FoundScheduleWorkItem | MissingScheduleWorkItem;
 
-/** Lookup key for a ref: `${type}:${work_item_id}`; ad_hoc without a work item id uses its entry id. */
-export function scheduleWorkItemKey(
-  workItemType: string,
-  workItemId: string | null | undefined,
-  entryId?: string | null,
-): string {
-  return `${workItemType}:${workItemId ?? entryId ?? ''}`;
+/**
+ * Lookup key for one ref: `${type}:${work_item_id}:${entry_id}:${occurrence ISO}`, with absent parts
+ * empty. The occurrence is normalized to an ISO string, so a Date and an equivalent string give the
+ * same key. Refs identical in all four fields share a key; any difference gives a distinct key, so
+ * two occurrences of one recurring entry never collide.
+ */
+export function scheduleWorkItemKey(ref: ScheduleWorkItemRef): string {
+  let occurrence = '';
+  if (ref.occurrence) {
+    const d = new Date(ref.occurrence);
+    occurrence = Number.isNaN(d.getTime()) ? String(ref.occurrence) : d.toISOString();
+  }
+  return `${ref.work_item_type}:${ref.work_item_id ?? ''}:${ref.entry_id ?? ''}:${occurrence}`;
 }
+
+/** What a batch query learns about one work item row; the per-ref loop adds `key` (and `link` where it depends on the entry). */
+type ResolvedFacts = Omit<FoundScheduleWorkItem, 'key' | 'link'> & { link?: string };
 
 const LABELS: Record<string, { label: string; labelKey: string }> = {
   ticket: { label: 'Ticket', labelKey: 'calendar.legend.types.ticket' },
@@ -103,8 +112,8 @@ const uniq = (values: Array<string | null | undefined>): string[] =>
 type Row = Record<string, any>;
 
 // LEVERAGE: pattern work-item-resolution — workItemActions.getWorkItemById re-derives per-type title/status/url one id at a time; this batched resolver is the shape it would sit on.
-async function describeTickets(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, FoundScheduleWorkItem>> {
-  const out = new Map<string, FoundScheduleWorkItem>();
+async function describeTickets(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, ResolvedFacts>> {
+  const out = new Map<string, ResolvedFacts>();
   if (ids.length === 0) return out;
   const query = db.table('tickets as t');
   db.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
@@ -115,7 +124,6 @@ async function describeTickets(db: ReturnType<typeof tenantDb>, ids: string[]): 
     out.set(r.ticket_id, {
       missing: false,
       workItemType: 'ticket',
-      key: scheduleWorkItemKey('ticket', r.ticket_id),
       ...LABELS.ticket,
       title: [r.ticket_number, r.title].filter(Boolean).join(' – '),
       link: recordPath('ticket', r.ticket_id),
@@ -126,12 +134,8 @@ async function describeTickets(db: ReturnType<typeof tenantDb>, ids: string[]): 
   return out;
 }
 
-async function describeInteractions(
-  db: ReturnType<typeof tenantDb>,
-  refs: ScheduleWorkItemRef[],
-): Promise<Map<string, FoundScheduleWorkItem>> {
-  const out = new Map<string, FoundScheduleWorkItem>();
-  const ids = uniq(refs.map((r) => r.work_item_id));
+async function describeInteractions(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, ResolvedFacts>> {
+  const out = new Map<string, ResolvedFacts>();
   if (ids.length === 0) return out;
 
   const query = db.table('interactions as i');
@@ -149,24 +153,15 @@ async function describeInteractions(
     for (const s of systemRows) systemNames.set(s.type_id, s.type_name);
   }
 
-  const refById = new Map(refs.filter((r) => r.work_item_id).map((r) => [r.work_item_id as string, r]));
   for (const r of rows) {
-    const ref = refById.get(r.interaction_id);
     const typeName: string | undefined = r.type_name ?? systemNames.get(r.type_id);
-    // Fixed per interaction; the entry deep link is only meaningful when the caller gave the entry.
-    const link = r.ticket_id
-      ? recordPath('ticket', r.ticket_id)
-      : ref?.entry_id
-        ? buildScheduleEntryLink(ref.entry_id, ref.occurrence)
-        : '/msp/schedule';
     out.set(r.interaction_id, {
       missing: false,
       workItemType: 'interaction',
-      key: scheduleWorkItemKey('interaction', r.interaction_id),
       label: typeName ?? LABELS.interaction.label,
       ...(typeName ? {} : { labelKey: LABELS.interaction.labelKey }),
       title: r.title ?? '',
-      link,
+      // No link here: without a ticket it targets the schedule entry, which is per ref.
       ...(r.ticket_id ? { ticketId: r.ticket_id } : {}),
       done: Boolean(r.status_is_closed),
     });
@@ -174,8 +169,8 @@ async function describeInteractions(
   return out;
 }
 
-async function describeProjectTasks(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, FoundScheduleWorkItem>> {
-  const out = new Map<string, FoundScheduleWorkItem>();
+async function describeProjectTasks(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, ResolvedFacts>> {
+  const out = new Map<string, ResolvedFacts>();
   if (ids.length === 0) return out;
   const query = db.table('project_tasks as pt');
   db.tenantJoin(query, 'project_phases as ph', 'pt.phase_id', 'ph.phase_id', { type: 'left' });
@@ -189,7 +184,6 @@ async function describeProjectTasks(db: ReturnType<typeof tenantDb>, ids: string
     out.set(r.task_id, {
       missing: false,
       workItemType: 'project_task',
-      key: scheduleWorkItemKey('project_task', r.task_id),
       ...LABELS.project_task,
       title: r.task_name ?? '',
       link: r.project_id
@@ -201,8 +195,8 @@ async function describeProjectTasks(db: ReturnType<typeof tenantDb>, ids: string
   return out;
 }
 
-async function describeOpportunitySteps(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, FoundScheduleWorkItem>> {
-  const out = new Map<string, FoundScheduleWorkItem>();
+async function describeOpportunitySteps(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, ResolvedFacts>> {
+  const out = new Map<string, ResolvedFacts>();
   if (ids.length === 0) return out;
   const query = db.table('opportunity_steps as os');
   const rows: Row[] = await query
@@ -212,7 +206,6 @@ async function describeOpportunitySteps(db: ReturnType<typeof tenantDb>, ids: st
     out.set(r.step_id, {
       missing: false,
       workItemType: 'opportunity_step',
-      key: scheduleWorkItemKey('opportunity_step', r.step_id),
       ...LABELS.opportunity_step,
       title: r.title ?? '',
       // LEVERAGE: pattern record-link-opportunity — `/msp/opportunities/{id}` is hand-built here and in workItemActions.ts; recordLinks has no opportunity entity type.
@@ -223,8 +216,8 @@ async function describeOpportunitySteps(db: ReturnType<typeof tenantDb>, ids: st
   return out;
 }
 
-async function describeAppointmentRequests(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, FoundScheduleWorkItem>> {
-  const out = new Map<string, FoundScheduleWorkItem>();
+async function describeAppointmentRequests(db: ReturnType<typeof tenantDb>, ids: string[]): Promise<Map<string, ResolvedFacts>> {
+  const out = new Map<string, ResolvedFacts>();
   if (ids.length === 0) return out;
   const query = db.table('appointment_requests as ar');
   db.tenantJoin(query, 'service_catalog as sc', 'ar.service_id', 'sc.service_id', { type: 'left' });
@@ -235,7 +228,6 @@ async function describeAppointmentRequests(db: ReturnType<typeof tenantDb>, ids:
     out.set(r.appointment_request_id, {
       missing: false,
       workItemType: 'appointment_request',
-      key: scheduleWorkItemKey('appointment_request', r.appointment_request_id),
       ...LABELS.appointment_request,
       title: r.service_name ?? LABELS.appointment_request.label,
       link: buildAppointmentRequestReviewPath(r.appointment_request_id),
@@ -246,21 +238,10 @@ async function describeAppointmentRequests(db: ReturnType<typeof tenantDb>, ids:
   return out;
 }
 
-function describeAdHoc(ref: ScheduleWorkItemRef): FoundScheduleWorkItem {
-  return {
-    missing: false,
-    workItemType: 'ad_hoc',
-    key: scheduleWorkItemKey('ad_hoc', ref.work_item_id, ref.entry_id),
-    ...LABELS.ad_hoc,
-    title: ref.entry_title ?? '',
-    link: ref.entry_id ? buildScheduleEntryLink(ref.entry_id, ref.occurrence) : '/msp/schedule',
-    done: false,
-  };
-}
-
 /**
- * Resolve a batch of work items. The result is keyed by `scheduleWorkItemKey(type, id)`; every
- * input ref has an entry, either found or `{ missing: true }` (the row no longer exists in this
+ * Resolve a batch of work items. The result is keyed by `scheduleWorkItemKey(ref)`, one entry per
+ * distinct ref (type, work item id, entry, occurrence), so two occurrences of one recurring entry
+ * each keep their own link. Every input ref has an entry, either found or `{ missing: true }` (the row no longer exists in this
  * tenant, or the type is unknown).
  */
 export async function describeScheduleWorkItems(
@@ -275,12 +256,12 @@ export async function describeScheduleWorkItems(
 
   const [tickets, interactions, tasks, steps, requests] = await Promise.all([
     describeTickets(db, idsOf('ticket')),
-    describeInteractions(db, byType('interaction')),
+    describeInteractions(db, idsOf('interaction')),
     describeProjectTasks(db, idsOf('project_task')),
     describeOpportunitySteps(db, idsOf('opportunity_step')),
     describeAppointmentRequests(db, idsOf('appointment_request')),
   ]);
-  const found: Record<string, Map<string, FoundScheduleWorkItem>> = {
+  const found: Record<string, Map<string, ResolvedFacts>> = {
     ticket: tickets,
     interaction: interactions,
     project_task: tasks,
@@ -290,13 +271,30 @@ export async function describeScheduleWorkItems(
 
   const result = new Map<string, ScheduleWorkItemDescriptor>();
   for (const item of items) {
-    const key = scheduleWorkItemKey(item.work_item_type, item.work_item_id, item.entry_id);
+    const key = scheduleWorkItemKey(item);
+    // The schedule entry deep link of THIS ref (its own entry and occurrence).
+    const entryLink = item.entry_id ? buildScheduleEntryLink(item.entry_id, item.occurrence) : '/msp/schedule';
     if (item.work_item_type === 'ad_hoc') {
-      result.set(key, describeAdHoc(item));
+      result.set(key, {
+        missing: false,
+        workItemType: 'ad_hoc',
+        key,
+        ...LABELS.ad_hoc,
+        title: item.entry_title ?? '',
+        link: entryLink,
+        done: false,
+      });
       continue;
     }
     const hit = item.work_item_id ? found[item.work_item_type]?.get(item.work_item_id) : undefined;
-    result.set(key, hit ? { ...hit, key } : { missing: true, workItemType: item.work_item_type, key });
+    if (!hit) {
+      result.set(key, { missing: true, workItemType: item.work_item_type, key });
+      continue;
+    }
+    // Only an interaction without a ticket links to the entry; every other link is fixed per row.
+    const link =
+      hit.link ?? (hit.ticketId ? recordPath('ticket', hit.ticketId) : entryLink);
+    result.set(key, { ...hit, link, key });
   }
   return result;
 }

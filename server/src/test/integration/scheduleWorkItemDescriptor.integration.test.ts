@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { buildScheduleEntryLink } from '@alga-psa/core';
 import { TestContext } from '../../../test-utils/testContext';
 import {
   describeScheduleWorkItems,
@@ -158,8 +159,8 @@ describe('describeScheduleWorkItems (T001)', () => {
   const ref = (type: string, name: string, extra: Partial<ScheduleWorkItemRef> = {}): ScheduleWorkItemRef => ({
     work_item_type: type, work_item_id: ids[name], ...extra,
   });
-  const found = (map: Map<string, any>, type: string, name: string): FoundScheduleWorkItem => {
-    const d = map.get(scheduleWorkItemKey(type, ids[name]));
+  const found = (map: Map<string, any>, type: string, name: string, extra: Partial<ScheduleWorkItemRef> = {}): FoundScheduleWorkItem => {
+    const d = map.get(scheduleWorkItemKey(ref(type, name, extra)));
     expect(d, `${type}:${name}`).toBeDefined();
     expect(d.missing).toBe(false);
     return d;
@@ -202,7 +203,7 @@ describe('describeScheduleWorkItems (T001)', () => {
     expect(found(result, 'ticket', 'ticketClosedByFlagOnly').done).toBe(true);
 
     // Interaction on a ticket: the ticket page, ticketId set, label is the interaction type name.
-    const withTicket = found(result, 'interaction', 'interactionWithTicket');
+    const withTicket = found(result, 'interaction', 'interactionWithTicket', entryRef);
     expect(withTicket.link).toBe(`/msp/tickets/${ids.ticketOpen}`);
     expect(withTicket.ticketId).toBe(ids.ticketOpen);
     expect(withTicket.label).toBe('Call');
@@ -210,11 +211,11 @@ describe('describeScheduleWorkItems (T001)', () => {
     expect(withTicket.done).toBe(false);
 
     // Interaction without a ticket: the schedule deep link for its entry (tenant-defined type name).
-    const noTicket = found(result, 'interaction', 'interactionNoTicket');
+    const noTicket = found(result, 'interaction', 'interactionNoTicket', entryRef);
     expect(noTicket.link).toBe(`/msp/schedule?entryId=${entryId}&occurrence=2031-03-10T09%3A00%3A00.000Z`);
     expect(noTicket.ticketId).toBeUndefined();
     expect(noTicket.label).toBe('Site visit');
-    expect(found(result, 'interaction', 'interactionClosed').done).toBe(true);
+    expect(found(result, 'interaction', 'interactionClosed', entryRef).done).toBe(true);
 
     const taskOpen = found(result, 'project_task', 'taskOpen');
     expect(taskOpen.link).toBe(`/msp/projects/${projectId}?taskId=${ids.taskOpen}&phaseId=${phaseId}`);
@@ -239,11 +240,55 @@ describe('describeScheduleWorkItems (T001)', () => {
     expect(found(result, 'appointment_request', 'requestDeclined').done).toBe(true);
     expect(found(result, 'appointment_request', 'requestCancelled').done).toBe(true);
 
-    const adHoc = result.get(scheduleWorkItemKey('ad_hoc', null, entryId)) as FoundScheduleWorkItem;
+    const adHoc = result.get(scheduleWorkItemKey({ work_item_type: 'ad_hoc', work_item_id: null, entry_id: entryId, occurrence })) as FoundScheduleWorkItem;
     expect(adHoc.missing).toBe(false);
     expect(adHoc.link).toBe(`/msp/schedule?entryId=${entryId}&occurrence=2031-03-10T09%3A00%3A00.000Z`);
     expect(adHoc.title).toBe('Lunch');
     expect(adHoc.done).toBe(false);
+  });
+
+  it('describes every ref separately, each with its own entry and occurrence link', async () => {
+    const adHocEntry = randomUUID();
+    const entryA = randomUUID();
+    const entryB = randomUUID();
+    const occ1 = new Date('2031-03-10T09:00:00.000Z');
+    const occ2 = new Date('2031-03-17T09:00:00.000Z');
+    const adHoc = (occurrence: Date): ScheduleWorkItemRef => ({
+      work_item_type: 'ad_hoc', work_item_id: null, entry_id: adHocEntry, entry_title: 'Standup', occurrence,
+    });
+    const refs: ScheduleWorkItemRef[] = [
+      adHoc(occ1),
+      adHoc(occ2),
+      ref('interaction', 'interactionNoTicket', { entry_id: entryA, occurrence: occ1 }),
+      ref('interaction', 'interactionNoTicket', { entry_id: entryB, occurrence: occ2 }),
+      ref('ticket', 'ticketOpen', { entry_id: entryA, occurrence: occ1 }),
+      ref('ticket', 'ticketOpen', { entry_id: entryB, occurrence: occ2 }),
+    ];
+    const result = await describeScheduleWorkItems(ctx.db, tenant, refs);
+
+    expect(result.size).toBe(6);
+    expect(new Set(refs.map((r) => scheduleWorkItemKey(r))).size).toBe(6);
+    // A Date and the equivalent string are the same ref.
+    expect(scheduleWorkItemKey(adHoc(occ1))).toBe(scheduleWorkItemKey({ ...adHoc(occ1), occurrence: occ1.toISOString() }));
+
+    for (const r of refs.slice(0, 4)) {
+      const d = result.get(scheduleWorkItemKey(r)) as FoundScheduleWorkItem;
+      expect(d, scheduleWorkItemKey(r)).toBeDefined();
+      expect(d.missing).toBe(false);
+      expect(d.key).toBe(scheduleWorkItemKey(r));
+      expect(d.link).toBe(buildScheduleEntryLink(r.entry_id as string, r.occurrence));
+      expect(d.link).toContain(`occurrence=${encodeURIComponent((r.occurrence as Date).toISOString())}`);
+    }
+    for (const [a, b] of [[0, 1], [2, 3]]) {
+      expect((result.get(scheduleWorkItemKey(refs[a])) as FoundScheduleWorkItem).link)
+        .not.toBe((result.get(scheduleWorkItemKey(refs[b])) as FoundScheduleWorkItem).link);
+    }
+    // Ticket links do not depend on the entry: both refs present, both the ticket link.
+    for (const r of refs.slice(4)) {
+      const d = result.get(scheduleWorkItemKey(r)) as FoundScheduleWorkItem;
+      expect(d.missing).toBe(false);
+      expect(d.link).toBe(`/msp/tickets/${ids.ticketOpen}`);
+    }
   });
 
   it('reports deleted work items as missing', async () => {
@@ -265,7 +310,7 @@ describe('describeScheduleWorkItems (T001)', () => {
       ['opportunity_step', 'stepCurrent'], ['appointment_request', 'requestPending'], ['project_task', 'taskOpen'],
       ['interaction', 'interactionNoTicket'], ['ticket', 'ticketClosed'],
     ]) {
-      expect(result.get(scheduleWorkItemKey(type, ids[name]))).toMatchObject({ missing: true, workItemType: type });
+      expect(result.get(scheduleWorkItemKey(ref(type, name)))).toMatchObject({ missing: true, workItemType: type });
     }
     // The survivors in the same batch still resolve.
     expect(found(result, 'ticket', 'ticketOpen').done).toBe(false);
@@ -275,7 +320,7 @@ describe('describeScheduleWorkItems (T001)', () => {
     const other = await ctx.db('tenants').whereNot({ tenant }).first('tenant');
     if (!other) return; // single-tenant database: nothing foreign to probe
     const result = await describeScheduleWorkItems(ctx.db, other.tenant, [ref('ticket', 'ticketOpen')]);
-    expect(result.get(scheduleWorkItemKey('ticket', ids.ticketOpen))).toMatchObject({ missing: true });
+    expect(result.get(scheduleWorkItemKey(ref('ticket', 'ticketOpen')))).toMatchObject({ missing: true });
   });
 
   it('issues a fixed number of queries regardless of batch size', async () => {
