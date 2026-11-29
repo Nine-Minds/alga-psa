@@ -17,10 +17,16 @@ import {
 } from '@alga-psa/tickets/services/boardLifecycle';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 
-/** A refused board shape is the caller's to fix: 400, not 500 (R1/R3). */
+/**
+ * A refused board shape is the caller's to fix: 400, not 500 (R1/R3); a board this tenant does not
+ * have is the 404 the published contract promises. Both come out of the one lifecycle as a coded
+ * refusal, so the REST answer matches the readable `actionError` the settings screen gets.
+ */
 function rethrowBoardLifecycleRefusal(error: unknown): never {
   if (isBoardLifecycleError(error)) {
-    throw new ValidationError(error.message);
+    throw error.refusal === 'not_found'
+      ? new NotFoundError(error.message)
+      : new ValidationError(error.message);
   }
   throw error;
 }
@@ -51,7 +57,8 @@ export class BoardService extends BaseService<IBoard> {
       const detail = parsed.error.issues
         .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
         .join('; ');
-      throw new Error(`Invalid board input: ${detail}`);
+      // A payload the caller can fix, like every other refusal here: 400, not a server fault.
+      throw new ValidationError(`Invalid board input: ${detail}`);
     }
     return Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
   }

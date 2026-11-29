@@ -2783,5 +2783,12 @@
     "featureIds": ["F148"],
     "implemented": true,
     "description": "Two ITIL boards each hold a copy of one standard category; the first board is switched to its own categories and its unused copy deleted through the settings action, through REST and through the generic reference-data delete behind the onboarding wizard's category table. Each journals one identity row for the deleted copy, the cascade also journals the children it takes, and a saved selection naming the deleted copy still matches the surviving board's copy through the real option/alias/predicate layer. The REST and reference-data deletes still refuse a copy whose board uses the standard set and journal nothing; the shared rule skips a category with no standard link, is idempotent and never journals another tenant's row."
+  },
+  {
+    "id": "T309",
+    "commitGroup": "board-lifecycle",
+    "featureIds": ["F104", "F149"],
+    "implemented": true,
+    "description": "The real `updateBoardCore` and `summariseBoardTypeSwitch` refuse an unknown board id and another tenant's board as a not-found refusal, and refuse deactivating a board a live co-managed relationship depends on as a plain refusal; the REST board service answers the first with 404 and the second \u2014 like a payload its writable projection rejects \u2014 with 400, each carrying the lifecycle's own message, while a fault still propagates untouched."
   }
 ]

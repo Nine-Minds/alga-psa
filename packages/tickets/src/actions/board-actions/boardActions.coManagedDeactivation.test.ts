@@ -161,6 +161,24 @@ describe('updateBoard co-managed deactivation guard', () => {
     expect(boardUpdates).toHaveLength(2);
   });
 
+  // The refusal the REST board service maps: a coded lifecycle refusal becomes a 400 with this
+  // reason, where a plain Error became a 500 that hid it (`BoardService.rethrowBoardLifecycleRefusal`).
+  it.each([
+    ['an escalation queue', () => escalationCount.mockResolvedValue(1), 'receives escalated tickets from a co-managed IT workspace'],
+    ['a shared board', () => sharedScopeCount.mockResolvedValue(1), 'shared with your MSP'],
+  ])('refuses deactivating %s as a coded refusal, not a fault', async (_label, arrange, reason) => {
+    arrange();
+    const { updateBoardCore } = await import('../../services/boardLifecycle');
+    await expect(
+      updateBoardCore(createTrx(), 'tenant-1', { userId: 'user-1' }, 'board-a', { is_inactive: true } as any)
+    ).rejects.toMatchObject({
+      code: 'BOARD_LIFECYCLE_REFUSED',
+      refusal: 'invalid',
+      message: expect.stringContaining(reason),
+    });
+    expect(boardUpdates).toHaveLength(0);
+  });
+
   it('refuses to delete a board co-management depends on, even when forced', async () => {
     const { deleteBoard } = await import('./boardActions');
     escalationCount.mockResolvedValue(1);

@@ -14,11 +14,17 @@ const lifecycle = vi.hoisted(() => ({
 }));
 
 vi.mock('server/src/lib/eventBus/publishers', () => ({ publishEvent: vi.fn(async () => {}) }));
-vi.mock('@alga-psa/tickets/services/boardLifecycle', () => ({
-  ...lifecycle,
-  isBoardLifecycleError: (error: unknown) =>
-    error instanceof Error && (error as { code?: unknown }).code === 'BOARD_LIFECYCLE_REFUSED',
-}));
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(async () => {}) }));
+// The refusal test and the service both use the real predicate and the real error class, so the
+// status a refusal gets cannot drift from the shape the lifecycle throws.
+vi.mock('@alga-psa/tickets/services/boardLifecycle', async () => {
+  const { isBoardLifecycleError } = await import('@alga-psa/shared/lib/tickets/boardCreateCore');
+  return { ...lifecycle, isBoardLifecycleError };
+});
+
+const { BoardLifecycleError, boardNotFoundError } = await import(
+  '@alga-psa/shared/lib/tickets/boardCreateCore'
+);
 
 const { BoardService } = await import('@/lib/api/services/BoardService');
 
@@ -83,5 +89,44 @@ describe('BoardService writable projection', () => {
     const refusal = Object.assign(new Error('mixed kinds'), { code: 'BOARD_LIFECYCLE_REFUSED' });
     lifecycle.createBoardCore.mockRejectedValueOnce(refusal);
     await expect(svc.create({ board_name: 'X' }, ctx)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  // A refusal the caller can act on keeps its own status: the board the caller named is not this
+  // tenant's (the 404 the published contract promises), or the shape is wrong (400). Neither is a
+  // 500 hiding the reason behind "An unexpected error occurred".
+  it.each([
+    ['a board this tenant does not have', () => boardNotFoundError(), 404, 'NOT_FOUND'],
+    [
+      'a shape the board rules refuse',
+      () => new BoardLifecycleError('A board uses one kind of categories and priorities.'),
+      400,
+      'VALIDATION_ERROR',
+    ],
+  ])('answers %s with its own status on create and on update', async (_label, make, statusCode, code) => {
+    const { svc } = harness();
+    const refusal = make();
+    lifecycle.createBoardCore.mockRejectedValueOnce(refusal);
+    await expect(svc.create({ board_name: 'X' }, ctx)).rejects.toMatchObject({
+      statusCode,
+      code,
+      message: refusal.message,
+    });
+    lifecycle.updateBoardCore.mockRejectedValueOnce(refusal);
+    await expect(svc.update('b1', { board_name: 'X' }, ctx)).rejects.toMatchObject({
+      statusCode,
+      code,
+      message: refusal.message,
+    });
+  });
+
+  it('leaves a fault alone, and answers a bad payload with a 400', async () => {
+    const { svc } = harness();
+    const fault = new Error('connection terminated unexpectedly');
+    lifecycle.updateBoardCore.mockRejectedValueOnce(fault);
+    await expect(svc.update('b1', { board_name: 'X' }, ctx)).rejects.toBe(fault);
+    await expect(svc.update('b1', { nope: 1 }, ctx)).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+    });
   });
 });

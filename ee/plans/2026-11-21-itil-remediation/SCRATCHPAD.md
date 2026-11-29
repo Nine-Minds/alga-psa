@@ -4297,3 +4297,85 @@ suites 3/3 each. No feature or test entry changed meaning; no production code wa
 
 The Cheshire Cat kept its grin and moved to a lower branch, so the tree stopped eating its own
 tail. 🐈🌳
+
+## Round of 2026-11-29: a REST board refusal came back as a 500
+
+The review's one finding, and the only product change in this round.
+
+`BoardService.update` delegates to `updateBoardCore` (F104), and that function reported three
+refusals as plain `Error`s:
+
+- `packages/tickets/src/services/boardLifecycle.ts:331` — `new Error('Board not found')`;
+- `:338` / `:341` — the two co-managed deactivation refusals
+  (`CO_MANAGED_ESCALATION_QUEUE_MESSAGE`, `CO_MANAGED_SHARED_BOARD_MESSAGE`).
+
+`rethrowBoardLifecycleRefusal` converted only `BoardLifecycleError`, so all three were rethrown
+bare. A plain `Error` has no `statusCode`, `getApplicationErrorStatus` returns undefined, and
+`handleApiError` falls through to its default branch: `PUT /api/v1/boards/{id}` for a board the
+tenant does not have answered **500 `{"code":"INTERNAL_ERROR","message":"An unexpected error
+occurred"}`**, where the route's own contract (`server/src/lib/api/openapi/routes/boards.ts:191`)
+promises 404, and the old `BoardService.update` produced one by throwing the
+`'Resource not found or permission denied'` sentinel `ApiBaseController.update()` maps. The
+co-managed refusals hid their reason the same way, while the settings screen showed it — web and
+REST disagreeing on one refusal, which is the drift F103/F104 exist to remove.
+
+The repair keeps one shape for a refusal rather than a second message-matching table in the REST
+layer:
+
+- `shared/lib/tickets/boardCreateCore.ts` — `BoardLifecycleError` gains `refusal: 'invalid' |
+  'not_found'` (default `'invalid'`), plus `BOARD_NOT_FOUND_MESSAGE` and `boardNotFoundError()`.
+- `packages/tickets/src/services/boardLifecycle.ts` — the update throws `boardNotFoundError()` and
+  `BoardLifecycleError` for the co-managed refusals; the two `BoardLifecycleError('Board not
+  found')` throws in the switch summary and the switch core use the same factory, and
+  `deleteBoardCore`'s `NOT_FOUND` result reuses the constant. The invariant throw inside the
+  second-connection delete (`:801`) stays a fault: it means the row vanished mid-delete.
+- `server/src/lib/api/services/BoardService.ts` — `not_found` → `NotFoundError` (404), every other
+  refusal → `ValidationError` (400), including the writable projection's `Invalid board input`,
+  which was a 500 for the same reason. A non-refusal still propagates untouched, so a fault is
+  still a 500.
+
+No message text changed, so every web `actionError` reads exactly as before: on the web the
+`isBoardLifecycleError` branch of `boardActions` returns `actionError(error.message)` just as
+`boardActionErrorFrom` did for the same strings. No new locale key was needed, and no status
+outside the documented 400/404 pair was introduced.
+
+Checks:
+
+```
+cd server && npx vitest run --config vitest.config.ts \
+  src/test/unit/api/boardService.writable.test.ts src/test/unit/api/boardService.itilDelete.test.ts \
+  src/test/unit/itilReviewBoardLifecycle.test.ts src/test/unit/itilBoardLifecycleContract.test.ts \
+  src/test/unit/itilBoardTypeSwitchContract.test.ts src/test/unit/itilBoardFieldRulesGuard.test.ts \
+  src/test/unit/itilCleanupContract.test.ts
+cd packages/tickets && npx vitest run src/actions/board-actions/
+npm run guard:ticket-board-field-rules
+cd shared && npx tsc --noEmit ; cd packages/tickets && npx tsc --noEmit ; cd server && npx tsc --noEmit
+```
+
+Results: the board suites green — `boardService.writable` 9/9 (three new cases: the two refusal
+kinds through create and update, and a fault that stays a fault), `itilReviewBoardLifecycle` 6/6
+(the new case drives the real `updateBoardCore` and `summariseBoardTypeSwitch` against an unknown
+id and another tenant's board), the five board-action suites 49/49 (the new case drives the real
+update core with a live co-managed count), the other ITIL contract suites unchanged. The guard OK;
+`shared`, `packages/tickets` and `server` typechecks clean. One existing pin had to move with the
+code: `itilBoardLifecycleContract` held the re-export line verbatim, and now matches the three
+names inside the braces, so the pin survives a fourth name there. `boardNotFoundError` is not
+re-exported by the tickets package: the one place that needs the kind is the REST service, which
+reads it off the error, and an export with no consumer is what this plan keeps removing.
+
+Proved on the running slot as well, against the two statuses the finding named (a short-lived API
+key, removed afterwards; no row of the slot's data was changed by either call):
+
+```
+PUT /api/v1/boards/<unknown uuid>            -> 404 {"code":"NOT_FOUND","message":"Board not found"}
+PUT /api/v1/boards/<a custom board>          -> 400 {"code":"VALIDATION_ERROR","message":"A board uses
+  {"category_type":"itil"}                           the standard ITIL categories and priorities
+                                                     together, ..."}
+```
+
+The custom board still read `category_type: custom, priority_type: custom` afterwards, so the
+refusal still happens before the write.
+
+The White Rabbit stopped shouting "off with its head" at every caller who asked for a board that
+was never there — a plain "no such board" does nicely. 🐇🚪
+

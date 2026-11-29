@@ -641,6 +641,16 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 - **Review corrections: localized refusals (F016/F019/R2).** Inbound-default create/update preserve
   message parameters; category-rule refusals carry locale keys and names. Behavioral tests pass
   real action-error envelopes through the localization boundary with the Spanish locale pack.
+- **Review corrections: a REST board refusal keeps its own status (F104/F149, T309).** Moving the
+  board update into the one lifecycle left three refusals as plain `Error`s — a board this tenant
+  does not have, and the two co-managed deactivation refusals. The REST board service recognised
+  only `BoardLifecycleError`, so an API caller got a 500 "An unexpected error occurred" where the
+  published contract promises 404 or 400 and the settings screen shows the reason: web and REST
+  disagreed on the same refusal, the drift F103/F104 exist to remove. The lifecycle now reports
+  every one of them as a coded refusal — `boardNotFoundError()` carries `refusal: 'not_found'`, the
+  co-managed ones a `BoardLifecycleError` — and `BoardService` maps `not_found` to 404 and every
+  other refusal, including a payload its writable projection rejects, to 400. No message changed,
+  so each `actionError` on the web reads exactly as before.
 
 The focused connectionless SQL fixtures execute the real data/query functions using Node's
 in-memory SQLite and Knex's PostgreSQL DML compiler. They cover selection, normalization,

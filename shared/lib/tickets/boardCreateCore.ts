@@ -30,16 +30,24 @@ export interface BoardCreateActor {
 }
 
 /**
+ * What a refusal is about, so every transport can answer it the same way: `invalid` is a payload
+ * the caller can fix (400), `not_found` is a board this tenant does not have (404).
+ */
+export type BoardRefusalKind = 'invalid' | 'not_found';
+
+/**
  * A refusal a caller is expected to show its user (a mixed board, a default priority of the wrong
- * family). The code is what callers match on: `boardActionErrorFrom` turns it into a returned
- * `actionError`, and the REST layer into a 400. Anything else thrown here is a fault.
+ * family, a board that is not there). The code is what callers match on: `boardActionErrorFrom`
+ * turns it into a returned `actionError`, and the REST layer into the 4xx that `refusal` names.
+ * Anything else thrown here is a fault.
  */
 export class BoardLifecycleError extends Error {
   readonly code = 'BOARD_LIFECYCLE_REFUSED';
   constructor(
     message: string,
     readonly messageKey?: string,
-    readonly messageParams?: Record<string, string | number>
+    readonly messageParams?: Record<string, string | number>,
+    readonly refusal: BoardRefusalKind = 'invalid'
   ) {
     super(message);
     this.name = 'BoardLifecycleError';
@@ -48,6 +56,16 @@ export class BoardLifecycleError extends Error {
 
 export function isBoardLifecycleError(error: unknown): error is BoardLifecycleError {
   return error instanceof Error && (error as { code?: unknown }).code === 'BOARD_LIFECYCLE_REFUSED';
+}
+
+export const BOARD_NOT_FOUND_MESSAGE = 'Board not found';
+
+/**
+ * The board the caller named is not this tenant's. Every lifecycle function reports it this way, so
+ * the web actions keep showing the same message and REST keeps answering 404 (not a 500).
+ */
+export function boardNotFoundError(): BoardLifecycleError {
+  return new BoardLifecycleError(BOARD_NOT_FOUND_MESSAGE, undefined, undefined, 'not_found');
 }
 
 export const MIXED_BOARD_KINDS_MESSAGE =

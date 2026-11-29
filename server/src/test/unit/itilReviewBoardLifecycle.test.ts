@@ -69,6 +69,24 @@ it('recognizes a NULL-flag custom SLA target and excludes other tenants targets'
   expect((await summariseBoardTypeSwitch(fixture.db, tenant, 'board', 'custom')).sla.state).toBe('no-targets');
 });
 
+// A board the tenant does not have is a refusal the caller can act on, and it carries the kind the
+// REST board service turns into a 404 (`BoardService.rethrowBoardLifecycleRefusal`); a plain Error
+// here came back to an API caller as a 500 with the reason hidden.
+it.each([
+  ['an update', (boardId: string) => updateBoardCore(fixture.db as any, tenant, { userId }, boardId, { board_name: 'X' } as any)],
+  ['a type-switch summary', (boardId: string) => summariseBoardTypeSwitch(fixture.db, tenant, boardId, 'itil')],
+])('reports a board this tenant does not have as a not-found refusal from %s', async (_label, call) => {
+  await fixture.db('boards').insert({ tenant: otherTenant, board_id: 'foreign', board_name: 'Foreign', category_type: 'custom', priority_type: 'custom' });
+  for (const boardId of [randomUUID(), 'foreign']) {
+    await expect(call(boardId), boardId).rejects.toMatchObject({
+      name: 'BoardLifecycleError',
+      code: 'BOARD_LIFECYCLE_REFUSED',
+      refusal: 'not_found',
+      message: 'Board not found',
+    });
+  }
+});
+
 it.each(['commit', 'rollback'])('publishes the final created/updated row only after %s', async outcome => {
   const mutate = () => withTransaction(fixture.db, async trx => {
     await createBoardRecord(trx, tenant, { userId }, { board_id: 'new', board_name: 'New' }, { seedStatuses: async () => {} });

@@ -29,6 +29,8 @@ import {
 import {
   assertDefaultPriorityFitsKind,
   BoardLifecycleError,
+  boardNotFoundError,
+  BOARD_NOT_FOUND_MESSAGE,
   createBoardRecord,
   isBoardLifecycleError,
   MIXED_BOARD_KINDS_MESSAGE,
@@ -328,17 +330,17 @@ export async function updateBoardCore(
     .first();
 
   if (!currentBoard) {
-    throw new Error('Board not found');
+    throw boardNotFoundError();
   }
 
   // Deactivation hides the board from every co-management read just as
   // deletion would; refuse it while a live relationship depends on it.
   if (boardData.is_inactive === true && !currentBoard.is_inactive) {
     if (await countLiveCoManagedEscalationsForBoard(trx, { tenant, entityId: boardId }) > 0) {
-      throw new Error(CO_MANAGED_ESCALATION_QUEUE_MESSAGE);
+      throw new BoardLifecycleError(CO_MANAGED_ESCALATION_QUEUE_MESSAGE);
     }
     if (await countCoManagedBoardScopes(trx, { tenant, entityId: boardId }) > 0) {
-      throw new Error(CO_MANAGED_SHARED_BOARD_MESSAGE);
+      throw new BoardLifecycleError(CO_MANAGED_SHARED_BOARD_MESSAGE);
     }
   }
 
@@ -515,7 +517,7 @@ export async function deleteBoardCore(
     .first();
 
   if (!board) {
-    return { success: false, code: 'NOT_FOUND', message: 'Board not found' };
+    return { success: false, code: 'NOT_FOUND', message: BOARD_NOT_FOUND_MESSAGE };
   }
 
   // 2. Check if default board (protected)
@@ -1011,7 +1013,7 @@ export async function summariseBoardTypeSwitch(
     .where({ board_id: boardId })
     .first('board_id', 'board_name', 'category_type', 'priority_type', 'sla_policy_id');
   if (!board) {
-    throw new BoardLifecycleError('Board not found');
+    throw boardNotFoundError();
   }
 
   const [openTickets, inboundDefaults, templates, schedules] = await Promise.all([
@@ -1084,7 +1086,7 @@ export async function switchBoardTypeCore(
     .where({ board_id: boardId })
     .first();
   if (!board) {
-    throw new BoardLifecycleError('Board not found');
+    throw boardNotFoundError();
   }
 
   if (kind === 'custom') {

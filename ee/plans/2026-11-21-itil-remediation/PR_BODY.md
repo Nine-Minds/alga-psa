@@ -48,7 +48,29 @@ policy to an existing board.
 
 ## Testing
 
-Current round: the card's new test fixtures put where the workspace's layering allows.
+Current round: a REST board refusal keeps its own status.
+
+- **A board refusal is no longer a 500.** `updateBoardCore` reported a board the tenant does not
+  have, and the two co-managed deactivation refusals, as plain `Error`s, and the REST board service
+  recognised only its own refusal type — so `PUT /api/v1/boards/{id}` answered 500 "An unexpected
+  error occurred" where the route's contract promises 404, and hid the co-managed reason the
+  settings screen shows. The lifecycle now reports every one of them as a coded refusal and the
+  REST service maps a not-found to 404 and the rest, including a payload its writable projection
+  rejects, to 400. No message text changed.
+- Suites: `boardService.writable` **9/9** (the two refusal kinds through create and update, and a
+  fault that stays a fault), `itilReviewBoardLifecycle` **6/6** (the real `updateBoardCore` and
+  `summariseBoardTypeSwitch` against an unknown id and another tenant's board), the five
+  `board-actions` suites **49/49** (the real update core with a live co-managed count),
+  `boardService.itilDelete`, `itilBoardLifecycleContract`, `itilBoardTypeSwitchContract`,
+  `itilBoardFieldRulesGuard` and `itilCleanupContract` — 75 server tests and 49 package tests, all
+  green. `guard:ticket-board-field-rules` OK. Typechecks clean: `shared`, `packages/tickets`,
+  `server`.
+- On the running slot, with a short-lived API key that was removed afterwards:
+  `PUT /api/v1/boards/<unknown id>` → **404** `{"code":"NOT_FOUND","message":"Board not found"}`,
+  and a mixed-kind update of a custom board → **400** `VALIDATION_ERROR` with the rule's own
+  message. The board was unchanged afterwards, so the refusal still precedes the write.
+
+Earlier round: the card's new test fixtures put where the workspace's layering allows.
 
 - **Two graph gates from main were red and are green again.** `circular-deps` reported 6 new
   cycles against its 3-cycle baseline, and `tools/nx-tests/nxWorkspace.test.ts` (run on pull
@@ -71,7 +93,7 @@ Current round: the card's new test fixtures put where the workspace's layering a
 - Typechecks clean: `shared`, `packages/tickets`, `packages/co-managed`, `packages/documents`,
   `packages/inventory`, `packages/event-bus`, `ee/server` and `server`.
 
-Earlier round (second merge of current main, and the SLA clocks proven on a bus of this
+Round before that (second merge of current main, and the SLA clocks proven on a bus of this
 slot's own):
 
 - **Current `origin/main` merged** (merge, not rebase; 26 commits). Both conflicts were

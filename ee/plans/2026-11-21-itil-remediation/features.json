@@ -1300,5 +1300,12 @@
     "commitGroup": "category-rules",
     "implemented": true,
     "description": "Deleting a single standard category keeps the standard identity that cross-board filters match on, the way deleting its board does: one shared rule (`retainStandardCategoryIdentities`) journals the identity, and every delete calls it instead of keeping its own copy of the loop — the board delete, the settings delete (including its cascaded children), the REST delete and the generic reference-data delete behind the onboarding wizard's category table."
+  },
+  {
+    "id": "F149",
+    "commitGroup": "board-lifecycle",
+    "prdRefs": ["Problem 4"],
+    "implemented": true,
+    "description": "A board refusal keeps its own status on every transport: the one lifecycle reports a board this tenant does not have, and a refused board shape, as coded refusals (`boardNotFoundError`, `BoardLifecycleError`), and the REST board service answers 404 for the first and 400 for the rest \u2014 never a 500 that hides the reason the settings screen shows."
   }
 ]

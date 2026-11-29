@@ -81,7 +81,9 @@ describe('ITIL board lifecycle wiring', () => {
     expect(create).toContain('assertDefaultPriorityFitsKind(trx, tenant, board.default_priority_id, priorityKind)');
     // The tickets package re-exports them rather than keeping a second copy.
     const core = source(CORE);
-    expect(core).toContain('export { BoardLifecycleError, isBoardLifecycleError, MIXED_BOARD_KINDS_MESSAGE }');
+    expect(core).toMatch(
+      /export \{[^}]*\bBoardLifecycleError\b[^}]*\bisBoardLifecycleError\b[^}]*\bMIXED_BOARD_KINDS_MESSAGE\b[^}]*\}/
+    );
     expect(core).not.toContain('export class BoardLifecycleError');
     const update = core.slice(core.indexOf('export async function updateBoardCore('));
     expect(update).toContain('if (touchesKind && nextCategoryKind !== nextPriorityKind) {');
