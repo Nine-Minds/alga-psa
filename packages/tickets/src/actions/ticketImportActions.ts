@@ -87,18 +87,27 @@ function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | 
   return null;
 }
 
+/**
+ * Localizes an `actionError(...)` payload down to a bare string. `ActionMessageError` is
+ * declared `never` (packages/ui/src/lib/errorHandling.ts), so the localized payload can only
+ * be read back through a cast; `fallback` covers the shapes that carry no `actionError`.
+ */
+async function localizedActionErrorText(payload: unknown, fallback: string): Promise<string> {
+  const candidate = (await localizeActionError(payload)) as unknown as {
+    actionError?: unknown;
+    permissionError?: unknown;
+  };
+  return typeof candidate.actionError === 'string'
+    ? candidate.actionError
+    : String(candidate.permissionError ?? fallback);
+}
+
 // Reported as a bare string rather than returned as a payload, so withAuth's
 // boundary never sees the messageKey. Localize before flattening.
 async function ticketImportRowErrorMessage(error: unknown): Promise<string> {
   const expected = ticketImportActionErrorFrom(error);
   if (expected) {
-    const candidate = (await localizeActionError(expected)) as unknown as {
-      actionError?: unknown;
-      permissionError?: unknown;
-    };
-    return typeof candidate.actionError === 'string'
-      ? candidate.actionError
-      : String(candidate.permissionError ?? 'Ticket import failed');
+    return localizedActionErrorText(expected, 'Ticket import failed');
   }
 
   const dbError = error as { code?: string; column?: string; constraint?: string };
@@ -758,26 +767,32 @@ export const importTickets = withAuth(async (
       const rowPriorityId = resolvedPriorityId || (await boardDefaultPriorityId(destinationBoardId));
       const prepared = await prepareRowFields(destinationBoardId, rowPriorityId, resolvedCategoryId || null);
       if (prepared.problems.length > 0) {
-        const reasons = await Promise.all(prepared.problems.map(async (problem) => {
-          const localized = await localizeActionError(actionError(problem.message, problem.messageKey, problem.messageParams));
-          return localized.actionError;
-        }));
-        const localized = await localizeActionError(actionError(
-          `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — ${reasons.join('; ')}`,
-          'features/tickets:errors.import.boardFieldRow',
-          { row: ticket.rowNumber, title: ticket.title, reason: reasons.join('; ') },
+        const reasons = await Promise.all(prepared.problems.map((problem) => localizedActionErrorText(
+          actionError(problem.message, problem.messageKey, problem.messageParams),
+          problem.message,
+        )));
+        const reason = reasons.join('; ');
+        const fallback = `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — ${reason}`;
+        errors.push(await localizedActionErrorText(
+          actionError(fallback, 'features/tickets:errors.import.boardFieldRow', {
+            row: ticket.rowNumber,
+            title: ticket.title,
+            reason,
+          }),
+          fallback,
         ));
-        errors.push(localized.actionError);
         ticketsSkipped++;
         continue;
       }
       if (!prepared.priority_id) {
-        const localized = await localizeActionError(actionError(
-          `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — no priority fits the destination board`,
-          'features/tickets:errors.import.noBoardPriorityRow',
-          { row: ticket.rowNumber, title: ticket.title },
+        const fallback = `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — no priority fits the destination board`;
+        errors.push(await localizedActionErrorText(
+          actionError(fallback, 'features/tickets:errors.import.noBoardPriorityRow', {
+            row: ticket.rowNumber,
+            title: ticket.title,
+          }),
+          fallback,
         ));
-        errors.push(localized.actionError);
         ticketsSkipped++;
         continue;
       }

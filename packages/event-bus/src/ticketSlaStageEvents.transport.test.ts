@@ -51,7 +51,9 @@ describe('SLA stage delivery through the real publisher and event bus', () => {
       expect(client.xAdd.mock.calls[0][0]).toBe('workflow:events:global');
 
       await expect(publishWorkflowTicketSlaStageEvent(event, ctx)).resolves.toBeUndefined();
-      const attempts = client.xAdd.mock.calls.filter(([stream]) => stream === 'workflow:events:global');
+      // xAdd(stream, id, message); the client is an untyped double, so name the tuple here.
+      const xAddCalls = client.xAdd.mock.calls as [string, string, Record<string, string>][];
+      const attempts = xAddCalls.filter(([stream]) => stream === 'workflow:events:global');
       expect(attempts).toHaveLength(2);
       for (const [, , message] of attempts) {
         expect(message.event_type).toBe(event.eventType);

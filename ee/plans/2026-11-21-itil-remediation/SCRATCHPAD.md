@@ -4052,3 +4052,53 @@ Results: `boardService.writable` 6/6 and `boardService.itilDelete` 10/10;
 `recurringTicketTemplates.integration` 16/16, both #9 and T081 among them. `TEST_DB_PORT` alone is
 not enough on this slot — the integration setup reads `DB_PORT`, so both are set. The database this
 run created on the shared Postgres (`test_db_mc15`) was dropped again.
+
+## Three CI-lane repairs this card's own commits caused (mc15)
+
+Started clean at `3a343daca4`. All three were reported by the tester as reproducible and caused by
+this diff; none is a behaviour change, so no feature or test changed state.
+
+- **`packages/tickets/src/actions/ticketImportActions.ts` typechecked `never`** (TS2339 ×3, in the
+  `server` lane too). `actionError()` returns `ActionMessageError`, which is deliberately `never`
+  (`packages/ui/src/lib/errorHandling.ts`), so `(await localizeActionError(actionError(…)))
+  .actionError` cannot be read as a property. The file already knew this: its older
+  `ticketImportRowErrorMessage` casts through `as unknown as { actionError?: unknown }`. That cast
+  is now the one helper `localizedActionErrorText(payload, fallback)`, which the older helper and
+  the three per-row board-field sites all call — the two F071 per-row refusals and the nested per-problem reasons among them. The
+  English string each site already built is passed as the fallback, so the message is
+  identical whether or not the locale has the key; `ticketImport.boardFields.test.ts` still sees
+  the Spanish row message with the reasons nested inside it.
+
+- **`packages/event-bus/src/ticketSlaStageEvents.transport.test.ts` typechecked `any`** (TS7031).
+  The Redis double is `EventEmitter & Record<string, any>`, so `client.xAdd.mock.calls` is `any`
+  and the destructured `([stream])` in the `filter` had no contextual type. The call list is now
+  named once as `[string, string, Record<string, string>][]` (xAdd's stream/id/message), which also
+  types the `message` the loop below reads.
+
+- **`packages/tickets` could not collect `boardActions.mutationGuard.test.ts`.** T205 imports
+  `@alga-psa/auth/localizeActionError`; that package's config only had the catch-all
+  `@alga-psa/auth/(.*)` → `../auth/src/$1`, and this module is published from `src/lib/`. Added the
+  exact alias ahead of the catch-all, the way `packages/documents/vitest.config.ts` already does
+  it. The 28 cases ran under the server runner all along, which is why the implementation round did
+  not see it. Deliberately *not* fixed by generating aliases from auth's whole `exports` map: that
+  would also move `@alga-psa/auth/rbac` and `/boardPolicy` off their `src/<name>.ts` re-export
+  shims onto `src/lib/*` for all 353 files of the suite, which is resolution churn this card has no
+  reason to cause.
+
+### Verification for this round
+
+```sh
+cd packages/tickets && npx tsc --noEmit -p tsconfig.json
+cd packages/event-bus && npx tsc --noEmit -p tsconfig.json
+cd server && NODE_OPTIONS=--max-old-space-size=14336 npx tsc --noEmit -p tsconfig.json
+cd packages/tickets && npx vitest run src/actions/board-actions/boardActions.mutationGuard.test.ts \
+  src/actions/ticketImport.boardFields.test.ts
+cd packages/event-bus && npx vitest run src/ticketSlaStageEvents.transport.test.ts
+npm run guard:ticket-board-field-rules
+```
+
+Results: all three typechecks clean (the `server` one needs CI's 14 GB budget; 8 GB OOMs);
+`mutationGuard` 28/28 and `ticketImport.boardFields` 12/12 under the *tickets* runner;
+`ticketSlaStageEvents.transport` 3/3; guard OK. The 31 tickets test files that import an
+`@alga-psa/auth/*` subpath were run together as the alias check: 343/343. No database was created
+this round.
