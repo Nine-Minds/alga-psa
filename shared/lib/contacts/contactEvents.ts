@@ -14,7 +14,9 @@ import type { Knex } from 'knex';
  * Each function defers publishing until the transaction commits (`registerAfterCommit`), so a
  * rolled-back write never emits. They are used by the write paths that call ContactModel directly
  * (client+contact dialog, portal invitations, ticket import, marketing capture, CSV import, bulk moves, inbound webhooks, Entra sync, migration applier,
- * client merge). The single-record UI action and the REST service publish inline instead.
+ * client merge). Actor-initiated creates (the single-record UI action, the REST service and the other
+ * create paths) go through createContactAs, which queues contact.created here; no path publishes
+ * CONTACT_CREATED inline.
  */
 
 export interface ContactEventOptions {
