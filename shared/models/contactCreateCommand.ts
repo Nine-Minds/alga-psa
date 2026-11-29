@@ -204,14 +204,18 @@ export async function findOrCreateContactAs(
 
       const existing = await ContactModel.getContactByEmail(email, tenant, trx);
       if (existing) {
-        return { contact: { ...existing, client_name: (existing as any).client_name || '' }, isNew: false };
+        // The contact row carries no client name; read it like the create branch does (holder is readable here).
+        return { contact: { ...existing, client_name: await clientNameOf(trx, tenant, existing.client_id) }, isNew: false };
       }
     }
   }
 
   const created = await insertContact(trx, tenant, actor, input);
-  const client = input.client_id
-    ? await tenantDb(trx, tenant).table('clients').where({ client_id: input.client_id }).first<{ client_name: string }>('client_name')
-    : undefined;
-  return { contact: { ...created, client_name: client?.client_name || '' }, isNew: true };
+  return { contact: { ...created, client_name: await clientNameOf(trx, tenant, input.client_id) }, isNew: true };
+}
+
+async function clientNameOf(trx: Knex.Transaction, tenant: string, clientId: string | null | undefined): Promise<string> {
+  if (!clientId) return '';
+  const client = await tenantDb(trx, tenant).table('clients').where({ client_id: clientId }).first<{ client_name: string }>('client_name');
+  return client?.client_name || '';
 }
