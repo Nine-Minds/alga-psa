@@ -1305,6 +1305,6 @@
     "id": "F148",
     "commitGroup": "category-rules",
     "implemented": true,
-    "description": "Deleting a single standard category keeps the standard identity that cross-board filters match on, the way deleting its board does: one shared rule (`retainStandardCategoryIdentities`) journals the identity, and the board delete, the settings delete (including its cascaded children) and the REST delete all call it instead of keeping their own copy of the loop."
+    "description": "Deleting a single standard category keeps the standard identity that cross-board filters match on, the way deleting its board does: one shared rule (`retainStandardCategoryIdentities`) journals the identity, and every delete calls it instead of keeping its own copy of the loop — the board delete, the settings delete (including its cascaded children), the REST delete and the generic reference-data delete behind the onboarding wizard's category table."
   }
 ]

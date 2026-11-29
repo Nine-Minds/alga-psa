@@ -7,6 +7,7 @@ import { IStandardStatus, IStatus } from '@alga-psa/types';
 import { IStandardServiceType } from '@alga-psa/types';
 import { IInteractionType } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { retainStandardCategoryIdentities } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { requireBoardCreator } from '../lib/boardCreator';
 import { BOARD_PERMISSION_DENIED, evaluateBoardMutationPolicy } from '@alga-psa/auth/boardPolicy';
 import { permissionError, type ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
@@ -760,6 +761,13 @@ export const deleteReferenceDataItem = withAuth(async (
             : 'interaction_type';
       const { knex } = await createTenantKnex();
       const result = await deleteEntityWithValidation(deletionEntityType, itemId, knex, tenant, async (trx, tenantId) => {
+        if (dataType === 'categories') {
+          // A standard copy left behind by a board that no longer uses the standard set keeps its
+          // identity, so cross-board filters still match the other boards' copies. The same rule
+          // as the board delete, the settings delete and the REST delete.
+          await retainStandardCategoryIdentities(trx, tenantId, [itemId]);
+        }
+
         const deletedCount = await tenantDb(trx, tenantId).table(config.targetTable)
           .where({
             [idField]: itemId

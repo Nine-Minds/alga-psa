@@ -425,11 +425,13 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   priority, as it already did for the status, and the inbound-email create's activity entry records
   the resolved priority rather than the defaults row's. No other echoed field of those handlers is
   subject to the fall-back, and the other fall-back writers return no priority at all. Deleting a
-  single standard category — in settings, including its cascaded children, or over REST — now
-  keeps the standard identity that cross-board filters match on, through one shared rule
+  single standard category — in settings, including its cascaded children, over REST, or through
+  the generic reference-data delete behind the onboarding wizard's category table — now keeps the
+  standard identity that cross-board filters match on, through one shared rule
   (`retainStandardCategoryIdentities`) that the board delete also calls instead of its own copy of
   the loop. Nothing is re-pointed, no unused row is retained, and a copy whose board still uses the
-  standard set is refused as before.
+  standard set is refused as before. (The reference-data path was added by the 2026-11-28 review;
+  it was the fourth delete and the only one still dropping the identity.)
 
 - **Deletion identity and completion recovery (2026-11-25 review, T304–T305).** Runtime board
   deletion preserves each removed standard copy's identity in `itil_category_remap`, including

@@ -3914,19 +3914,31 @@ The retention is now one shared rule, `retainStandardCategoryIdentities` in
 `shared/lib/tickets/boardFieldRules.ts`, next to the read half that consumes the journal. It takes
 the ids about to go, skips rows with no standard link, skips an identity already journalled, reads
 each row's own `board_id`, and stays inside the tenant on both the category read and the journal
-read. Three callers, no second copy of the loop:
+read. Four callers, no second copy of the loop:
 
 - `boardLifecycle` board delete (its inline loop removed; the rows it passes all sit on the board
   being deleted, so reading `board_id` from the row gives the same value it wrote before);
 - `packages/tickets/src/actions/ticketCategoryActions.ts`, both delete branches — the forced
   cascade retains the parent and every collected descendant before deleting them, the ordinary
   branch retains the leaf inside the `deleteEntityWithValidation` callback;
-- `server/src/lib/api/services/CategoryService.ts` before its `del()`.
+- `server/src/lib/api/services/CategoryService.ts` before its `del()`;
+- `packages/reference-data/src/actions/referenceDataActions.ts`, the `categories` branch of
+  `deleteReferenceDataItem` (2026-11-28 review). This is the delete behind the onboarding wizard's
+  "Current Categories" table (`packages/onboarding/src/components/steps/TicketingConfigStep.tsx`
+  renders a Remove button per row), and it was the one path that still deleted a standard copy
+  without journalling. Its ITIL guard only refuses while the row's board still uses the standard
+  set, so the copies a board type switch leaves behind are deletable here exactly as in settings.
+  The retention goes inside the same `deleteEntityWithValidation` callback as the delete, so it
+  shares the transaction; the `category` deletion config blocks a row that still has children
+  (`packages/core/src/config/deletion/index.ts`, the `subcategory` dependency), so this path never
+  cascades and passes the single id. `reference-data` may not import `tickets`, but the rule lives
+  in `shared/`, which it already imports for `listPrioritiesForBoard`.
 
 A copy whose board still uses the standard set is refused by the existing checks
-(`validateCategoryDeletionInternal`, `assertCategoryMutable`) before any of this runs, so the only
-rows that reach the rule are copies a board type switch left behind — which is the path the review
-described.
+(`validateCategoryDeletionInternal`, `assertCategoryMutable`, the reference-data guard) before any
+of this runs, so the only rows that reach the rule are copies a board type switch left behind —
+which is the path the review described. `packages/core`'s `validateBulkDeletion` only validates and
+deletes nothing, so it needs no retention; no other product code deletes from `categories`.
 
 ### SLA clocks on a new ITIL board: slot state, not a branch defect
 

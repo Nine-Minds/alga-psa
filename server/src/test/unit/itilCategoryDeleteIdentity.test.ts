@@ -8,9 +8,10 @@
  * matching: two ITIL boards created after deployment, a saved cross-board selection holding the
  * first board's copy, that board switched to custom, its now-unused copy deleted.
  *
- * Both deletes — the one in settings and the REST one — go through the shared
- * `retainStandardCategoryIdentities`, so this exercises the real path on both sides and then the
- * real matching layer, not a third copy of the loop.
+ * Every delete — the one in settings (with its cascade), the REST one and the generic
+ * reference-data one behind the onboarding wizard's category table — goes through the shared
+ * `retainStandardCategoryIdentities`, so this exercises the real path on each side and then the
+ * real matching layer, not another copy of the loop.
  */
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -134,6 +135,27 @@ describe('single standard category delete keeps the identity cross-board filters
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: fixture.db });
 
     await expect(service.deleteTicketCategory(copies.itil, { tenant, userId } as any)).rejects.toThrow(/standard ITIL categor/i);
+    expect(await fixture.db('itil_category_remap').where({ tenant })).toHaveLength(0);
+    expect(await fixture.db('categories').where({ tenant, category_id: copies.itil }).first()).toBeDefined();
+  });
+
+  it('the reference-data delete behind the onboarding wizard journals the identity too', async () => {
+    const { deleteReferenceDataItem } = await import('@alga-psa/reference-data/actions/referenceDataActions');
+
+    expect(await (deleteReferenceDataItem as any)('categories', copies.switched)).toMatchObject({ success: true, deleted: true });
+    expect(await fixture.db('categories').where({ tenant, category_id: copies.switched }).first()).toBeUndefined();
+
+    expect(await fixture.db('itil_category_remap').where({ tenant }).select('kind', 'board_id', 'old_category_id', 'standard_category_id')).toEqual([
+      { kind: 'identity', board_id: boards.switched, old_category_id: copies.switched, standard_category_id: standard },
+    ]);
+    expect(await savedSelectionStillMatches(copies.switched, copies.itil)).toBe(true);
+  });
+
+  it('the reference-data delete still refuses a copy whose board uses the standard set, and journals nothing', async () => {
+    const { deleteReferenceDataItem } = await import('@alga-psa/reference-data/actions/referenceDataActions');
+
+    expect(await (deleteReferenceDataItem as any)('categories', copies.itil))
+      .toMatchObject({ success: false, canDelete: false, code: 'VALIDATION_FAILED' });
     expect(await fixture.db('itil_category_remap').where({ tenant })).toHaveLength(0);
     expect(await fixture.db('categories').where({ tenant, category_id: copies.itil }).first()).toBeDefined();
   });

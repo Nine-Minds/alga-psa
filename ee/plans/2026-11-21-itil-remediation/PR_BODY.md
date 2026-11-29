@@ -48,7 +48,22 @@ policy to an existing board.
 
 ## Testing
 
-Current round on mc15 (two stale test expectations this card left behind; no product code changed):
+Current round on mc15 (the fourth category delete now keeps the standard identity):
+
+- **The generic reference-data delete was the one category delete without retention.** The
+  `categories` branch of `deleteReferenceDataItem` — the delete behind the onboarding wizard's
+  category table — dropped a standard copy without journalling its identity, so a saved cross-board
+  selection or a boardless checklist apply rule holding that copy's id silently stopped matching
+  the surviving boards' copies. It now calls the same shared rule inside the same transaction as
+  the delete. `itilCategoryDeleteIdentity` 7/7 (the two new cases cover this path and its ITIL
+  refusal), `onboardingCategoryRules` 13/13, `boardService.itilDelete` 10/10,
+  `itilBoardLifecycleContract` 6/6, `searchEventPublishing.contract` 14/14, the board-field guard
+  OK and `tsc --noEmit` clean on `packages/reference-data`. Feature and test accounting is
+  unchanged at 148 features and 308 tests implemented, each with its `commitGroup`; F148, T308, the
+  PRD and the SCRATCHPAD now name all four deletes. No broad suite, browser tour or CI job was
+  repeated for this scoped repair.
+
+Previous round on mc15 (two stale test expectations this card left behind; no product code changed):
 
 - **`boardService.writable`'s delete expectation named two of the three delete options.**
   `confirmLastItilBoard: true` reached `BoardService.delete` after the assertion was written. REST
@@ -63,9 +78,10 @@ Current round on mc15 (two stale test expectations this card left behind; no pro
   template's priority stands. 16/16 in that file, #9 and T081 among them. R4 in the PRD and the
   SCRATCHPAD record the reconciliation.
 - Feature and test accounting is unchanged: 148 features and 308 tests implemented, each with its
-  `commitGroup`. No broad suite, browser tour or CI job was repeated for this scoped repair.
+  `commitGroup`. No broad suite, browser tour or CI job was repeated for that scoped repair.
 
-Previous round on mc15 (after-merge checks, workflow create echo, single-category delete identity):
+Round before that on mc15 (after-merge checks, workflow create echo, single-category delete
+identity):
 
 - **Branch is level with `origin/main`** (0 commits behind; the merge of current main was made
   from outside this round). The three card migrations still sort after everything main added, and
@@ -81,11 +97,12 @@ Previous round on mc15 (after-merge checks, workflow create echo, single-categor
 - **Two new behavioural suites for this round's fixes**: the workflow runtime harness now calls the
   registered `tickets.create` handler with a priority of the family the board does not use and
   asserts the action reports the stored priority (6/6 in that file); a new
-  `itilCategoryDeleteIdentity` suite (5/5) deletes a standard copy through the settings action,
-  through its forced cascade and through REST, then checks a saved cross-board selection still
-  matches the surviving board's copy through the real option, alias and predicate layer, that a
-  copy on a board still using the standard set is refused, and that the shared rule is idempotent
-  and tenant-scoped.
+  `itilCategoryDeleteIdentity` suite (7/7) deletes a standard copy through the settings action,
+  through its forced cascade, through REST and through the generic reference-data delete behind the
+  onboarding wizard's category table, then checks a saved cross-board selection still matches the
+  surviving board's copy through the real option, alias and predicate layer, that a copy on a board
+  still using the standard set is refused, and that the shared rule is idempotent and
+  tenant-scoped.
 - **Slot brought in line before anything was judged on it**: install, package rebuild, CE+EE
   migrations (batch of 5) and a dev-server restart. One piece of slot bookkeeping was needed: the
   slot's migration log still named the card's three migrations by their pre-restamp timestamps, so
