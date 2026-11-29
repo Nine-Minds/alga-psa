@@ -15,6 +15,8 @@ const getUserContactIdMock = vi.fn();
 
 vi.mock('../TicketStopwatchControls', () => ({ TicketStopwatchControls: () => null }));
 
+vi.mock('../../../hooks/useContactCreatePermission', () => ({ useContactCreatePermission: () => true }));
+
 vi.mock('next/server', () => ({
   NextRequest: class NextRequest {},
   NextResponse: {

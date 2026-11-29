@@ -44,6 +44,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useContactCreatePermission } from '../../hooks/useContactCreatePermission';
 import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import type { TicketLiveConflictState } from './ticketLiveFields';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -206,6 +207,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const { openDrawer } = useDrawer();
   const { renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
+  const canCreateContact = useContactCreatePermission();
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
   const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
@@ -689,7 +691,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       onValueChange={setSelectedContactId}
                       clientId={client?.client_id}
                       placeholder={t('properties.selectOrChangeContact', 'Select or change contact')}
-                      onAddNew={() => setIsQuickAddContactOpen(true)}
+                      onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   </div>
                   <div className="flex justify-end space-x-2">

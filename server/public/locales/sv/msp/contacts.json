@@ -500,7 +500,8 @@
       "role": "Roll",
       "rolePlaceholder": "T.ex. chef, utvecklare osv.",
       "notes": "Anteckningar",
-      "notesPlaceholder": "Lägg till ytterligare anteckningar om kontakten…"
+      "notesPlaceholder": "Lägg till ytterligare anteckningar om kontakten…",
+      "client": "Kund *"
     },
     "status": {
       "label": "Status",
@@ -538,7 +539,13 @@
       "validationPrefix": "Åtgärda följande:",
       "emailExistsPrefix": "E-postadressen finns redan:",
       "invalidReferencePrefix": "Ogiltig referens:",
-      "systemPrefix": "Systemfel:"
+      "systemPrefix": "Systemfel:",
+      "clientRequired": "Kund krävs"
+    },
+    "duplicate": {
+      "message": "En kontakt med den här e-postadressen finns redan.",
+      "existing": "Befintlig kontakt: {{name}}",
+      "useExisting": "Använd befintlig kontakt"
     }
   },
   "contactDetailsEdit": {
@@ -1014,7 +1021,8 @@
       "field": "fält",
       "locationClientMismatch": "Den platsen hör till en annan klient.",
       "importLocationUnknown": "Kan inte importera {{name}}: platsen ”{{location}}” finns inte för den klienten",
-      "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad"
+      "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad",
+      "emailInUse": "Den här e-postadressen används redan. Be din MSP om hjälp."
     }
   },
   "portal": {
