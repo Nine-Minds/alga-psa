@@ -390,6 +390,7 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
 
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { registerContactActions } from '../businessOperations/contacts';
+import { registerEmailWorkflowActionsV2 } from '../registerEmailWorkflowActions';
 
 function getAction(actionId: string) {
   const action = getActionRegistryV2().get(actionId, 1);
@@ -422,6 +423,9 @@ describe('contact workflow runtime DB-backed action handlers', () => {
   beforeAll(async () => {
     if (!getActionRegistryV2().get('contacts.move_to_client', 1)) {
       registerContactActions();
+    }
+    if (!getActionRegistryV2().get('create_or_find_contact', 1)) {
+      registerEmailWorkflowActionsV2();
     }
 
     db = await createTestDbConnection();
@@ -491,6 +495,55 @@ describe('contact workflow runtime DB-backed action handlers', () => {
         email: 'created.contact@example.com',
       })
     ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('S4: create_or_find_contact runs the find-or-create command as the run actor: creates and finds in scope, refused out of scope', async () => {
+    const adminId = runtimeState.actorUserId;
+    const clientA = await createClient(db, runtimeState.tenantId, 'Email Scoped Client A');
+    const clientB = await createClient(db, runtimeState.tenantId, 'Email Scoped Client B');
+    const restrictedId = await createUser(db, runtimeState.tenantId, { user_type: 'internal', first_name: 'Rita', last_name: 'Restricted' });
+
+    const bundle = await createAuthorizationBundle(db, { tenant: runtimeState.tenantId, name: 'email-client-a-only', actorUserId: adminId });
+    await upsertBundleRule(db, {
+      tenant: runtimeState.tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+      resourceType: 'contact', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] }, actorUserId: adminId,
+    });
+    await publishBundleRevision(db as any, { tenant: runtimeState.tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: adminId });
+    await createBundleAssignment(db, { tenant: runtimeState.tenantId, bundleId: bundle.bundleId, targetType: 'user', targetId: restrictedId, actorUserId: adminId });
+
+    const contactRows = async (email: string) =>
+      tenantTable(db, runtimeState.tenantId, 'contacts').where({ tenant: runtimeState.tenantId, email });
+
+    // Restricted actor, in scope: created once (is_new), one CONTACT_CREATED, then found (is_new false) with no second event.
+    runtimeState.actorUserId = restrictedId;
+    const created = await invokeAction('create_or_find_contact', { email: 'Sender@Example.com', name: 'Sender Person', client_id: clientA, phone: '555-0100', title: 'Buyer' });
+    expect(created).toMatchObject({ success: true, contact: { email: 'sender@example.com', name: 'Sender Person', client_id: clientA, phone: '555-0100', title: 'Buyer', is_new: true } });
+    expect(await contactRows('sender@example.com')).toHaveLength(1);
+    expect(runtimeState.publishedEvents.filter((e) => e.eventType === 'CONTACT_CREATED')).toHaveLength(1);
+
+    runtimeState.publishedEvents.length = 0;
+    const found = await invokeAction('create_or_find_contact', { email: 'sender@example.com', client_id: clientA });
+    expect(found).toMatchObject({ success: true, contact: { id: created.contact.id, is_new: false } });
+    expect(runtimeState.publishedEvents.filter((e) => e.eventType === 'CONTACT_CREATED')).toHaveLength(0);
+
+    // Restricted actor, out-of-scope client: refused, no contact, no event.
+    const refused = await invokeAction('create_or_find_contact', { email: 'outside@example.com', client_id: clientB });
+    expect(refused).toMatchObject({ success: false, message: expect.stringMatching(/^Permission denied/) });
+    expect(JSON.stringify(refused)).not.toContain('Email Scoped Client B');
+    expect(await contactRows('outside@example.com')).toHaveLength(0);
+    expect(runtimeState.publishedEvents.filter((e) => e.eventType === 'CONTACT_CREATED')).toHaveLength(0);
+
+    // An actor without contact:create is refused everywhere.
+    runtimeState.actorUserId = adminId;
+    runtimeState.deniedPermissions.add('contact:create');
+    const denied = await invokeAction('create_or_find_contact', { email: 'denied@example.com', client_id: clientA });
+    expect(denied).toMatchObject({ success: false, message: expect.stringMatching(/^Permission denied/) });
+    expect(await contactRows('denied@example.com')).toHaveLength(0);
+
+    // Unrestricted actor creates in client B as before.
+    runtimeState.deniedPermissions.clear();
+    const adminCreated = await invokeAction('create_or_find_contact', { email: 'inb@example.com', client_id: clientB });
+    expect(adminCreated).toMatchObject({ success: true, contact: { client_id: clientB, is_new: true } });
   });
 
   it('S4: contacts.create / contacts.duplicate run the create command: a bundle-restricted actor creates in scope and is refused out of scope', async () => {

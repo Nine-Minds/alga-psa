@@ -43,7 +43,6 @@ vi.mock('../../../actions/emailWorkflowActions', () => ({
   parseEmailReplyBody: vi.fn(),
   createClientFromEmail: vi.fn(),
   getClientByIdForEmail: vi.fn(),
-  createOrFindContact: vi.fn(),
   saveEmailClientAssociation: vi.fn(),
 }));
 

@@ -21,6 +21,7 @@ import {
   isoDateTimeSchema,
   actionProvidedKey,
   withTenantTransaction,
+  loadContactCreateActor,
   requirePermission,
   writeRunAudit,
   throwActionError,
@@ -249,21 +250,6 @@ async function ensureTicketExists(ctx: any, tx: TenantTxContext, ticketId: strin
     });
   }
   return ticket;
-}
-
-/**
- * The run's actor as the contact create command reads it. The run actor is always a user row (resolveRunContext);
- * the command resolves roles, bundles and scope from the ids itself.
- */
-async function loadContactCreateActor(ctx: any, tx: TenantTxContext): Promise<ContactCreateActor> {
-  const row = await tenantDb(tx.trx, tx.tenantId)
-    .table('users')
-    .where({ user_id: tx.actorUserId })
-    .first<{ user_id: string; user_type: ContactCreateActor['user_type'] }>('user_id', 'user_type');
-  if (!row) {
-    throwActionError(ctx, { category: 'ActionError', code: 'INTERNAL_ERROR', message: 'Workflow actor user not found' });
-  }
-  return { user_id: row.user_id, user_type: row.user_type, tenant: tx.tenantId } as ContactCreateActor;
 }
 
 function rethrowContactModelError(ctx: any, error: unknown): never {
