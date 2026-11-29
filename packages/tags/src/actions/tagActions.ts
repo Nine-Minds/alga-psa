@@ -12,7 +12,9 @@ import {
   assertTagDefinitionManagementAllowed,
   assertTagTargetWritable,
   isTagDefinitionManagementRestricted,
-  isTagDefinitionVisible,
+  isTagTextUsable,
+  isTagWriteGoverned,
+  applyUsableDefinitionScope,
 } from '../lib/tagWriteScope';
 import { isTagTextValidationFailure, validateTagText } from '../lib/tagTextValidation';
 import type { Knex } from 'knex';
@@ -377,8 +379,9 @@ export const createTag = withAuth(async (
 
       const existingTags = await TagDefinition.getAllByType(trx, tenant, tag.tagged_type);
       const existingTag = existingTags.find((t: ITagDefinition) => t.tag_text === tagText);
-      // ...and applies only a tag it can see (the list it is offered is narrowed by the same read scope).
-      if (existingTag && !await isTagDefinitionVisible(trx, tenant, currentUser, existingTag.tag_id)) {
+      // ...and applies only a tag it can see (the list it is offered is narrowed by the same read scope). Every
+      // definition sharing the text must be visible: one it cannot see could be the one reused, or collide with a create.
+      if (existingTag && !await isTagTextUsable(trx, tenant, currentUser, tagText, tag.tagged_type)) {
         await throwPermissionErrorAsync('use this tag');
       }
 
@@ -826,12 +829,21 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
 
       // A narrowed subject is offered only tags attached to records it may read (see resolveTagReadScope).
       const readScope = await resolveTagReadScope(trx, tenant, user);
+      // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
+      // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
+      const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
       const definitions = await scopedDb.table('tag_definitions as td')
         .distinctOn('td.tag_text')
         .select('td.*')
         .where('td.tagged_type', entityType)
-        .where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery))
-        .modify((query) => readScope?.applyToDefinitions(query, 'td'))
+        .modify((query) => {
+          if (seatChoices && readScope) {
+            applyUsableDefinitionScope(trx, tenant, readScope, query, 'td', true);
+            return;
+          }
+          query.where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery));
+          readScope?.applyToDefinitions(query, 'td');
+        })
         .orderBy('td.tag_text', 'asc')
         .orderBy('td.created_at', 'asc');
 
@@ -922,6 +934,12 @@ export const createTagsForEntityWithTransaction = withAuth(async (
   const userHasTagCreate = await hasPermissionAsync(currentUser, 'tag', 'create', trx)
     && !await isTagCreationRestricted(trx, { tenant, user: currentUser });
 
+  // A caller a resolver governs (a seat technician) writes only a record in its scope, and uses only a tag it can see:
+  // the same guard as createTag, for every import and quick-add that tags inside its own transaction.
+  if (pendingTags.some(tag => tag.tag_text?.trim())) {
+    await assertTagTargetWritable(trx, tenant, currentUser, entityType, entityId);
+  }
+
   const createdTags: ITag[] = [];
 
   for (const tag of pendingTags) {
@@ -945,6 +963,9 @@ export const createTagsForEntityWithTransaction = withAuth(async (
         );
         if (!existingDefinition) {
           throw new Error(`Permission denied: cannot create new tag "${tagText}"`);
+        }
+        if (!await isTagTextUsable(trx, tenant, currentUser, tagText, entityType)) {
+          throw new Error(`Permission denied: cannot use tag "${tagText}"`);
         }
       }
 
@@ -1126,7 +1147,7 @@ export const bulkApplyTagsToEntities = withAuth(async (
     if (!userHasTagCreate) {
       // Can only apply texts whose definition already exists.
       const existingDefinition = await TagDefinition.findByTextAndType(trx, tenant, text, taggedType);
-      if (existingDefinition && await isTagDefinitionVisible(trx, tenant, currentUser, existingDefinition.tag_id)) {
+      if (existingDefinition && await isTagTextUsable(trx, tenant, currentUser, text, taggedType)) {
         definitionByLowerText.set(lower, existingDefinition);
       }
       continue;
@@ -1475,6 +1496,8 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
   canDelete: boolean;
   canDeleteAll: boolean;
   canDeleteDefinition: boolean;
+  /** Whether a resolver governs the caller (a seat technician): it applies existing tags only. */
+  resolverGoverned: boolean;
 }> => {
   try {
     if (!currentUser) {
@@ -1485,7 +1508,8 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
         canEditText: false,
         canDelete: false,
         canDeleteAll: false,
-        canDeleteDefinition: false
+        canDeleteDefinition: false,
+        resolverGoverned: false
       };
     }
 
@@ -1523,7 +1547,10 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
         canDeleteAll: mayDeleteDefinitions,
         // Offering to drop a definition when its last use is removed: needs no more than the record, as before, unless a
         // resolver's baseline closes definition deletion to the caller.
-        canDeleteDefinition: entityUpdate && !await isTagDefinitionManagementRestricted(trx, scope, 'delete')
+        canDeleteDefinition: entityUpdate && !await isTagDefinitionManagementRestricted(trx, scope, 'delete'),
+        // The one signal the picker's existing-only behaviour keys on: not `canCreateNew`, which an ordinary MSP user
+        // lacks too when its role holds no tag:create.
+        resolverGoverned: await isTagWriteGoverned(trx, scope)
       };
     });
   } catch (error) {
@@ -1536,7 +1563,8 @@ export const checkTagPermissions = withOptionalAuth(async (currentUser: IUserWit
       canEditText: false,
       canDelete: false,
       canDeleteAll: false,
-      canDeleteDefinition: false
+      canDeleteDefinition: false,
+      resolverGoverned: false
     };
   }
 });

@@ -117,6 +117,8 @@ vi.mock('@alga-psa/tags/actions', () => ({
   createTag: vi.fn(),
   deleteTag: vi.fn(),
   getAllTags: vi.fn(async () => tagState.all),
+  // A resolver-governed seat's choices: the definitions it can see, uses or not.
+  findAllTagsByType: vi.fn(async () => tagState.all),
   getTagMappingUsageCount: vi.fn(async () => ({ tagId: 'd', tagText: 'x', usageCount: 2 })),
   isTagActionError: () => false,
 }));
@@ -209,7 +211,11 @@ const SEAT_SURFACE = {
 };
 const EMPTY_MESSAGE = 'No project-task tags available';
 const SEAT_PERMISSIONS = {
-  canAddExisting: true, canCreateNew: false, canEditColors: false, canEditText: false, canDelete: true, canDeleteAll: false, canDeleteDefinition: false,
+  canAddExisting: true, canCreateNew: false, canEditColors: false, canEditText: false, canDelete: true, canDeleteAll: false, canDeleteDefinition: false, resolverGoverned: true,
+};
+// An ordinary MSP user whose role holds no tag:create: nothing governs it, so it keeps today's tagging.
+const MSP_NO_CREATE_PERMISSIONS = {
+  canAddExisting: true, canCreateNew: false, canEditColors: true, canEditText: true, canDelete: true, canDeleteAll: false, canDeleteDefinition: true, resolverGoverned: false,
 };
 const definitionTag = (id: string, text: string, taggedId: string) =>
   ({ tag_id: id, tag_text: text, tagged_id: taggedId, tagged_type: 'project_task', tenant: 'tenant-1' });
@@ -292,5 +298,50 @@ describe('TaskForm tags on a seat technician\'s project surface', () => {
     expect(picker()).toBeNull();
     expect(screen.queryByText(EMPTY_MESSAGE)).not.toBeInTheDocument();
     expect(document.querySelector('fieldset[data-frozen-field="tags"]')?.querySelectorAll('button[id*="remove"], [aria-label*="emove"]').length ?? 0).toBe(0);
+  });
+
+  it('keeps the + control for an MSP user without tag:create when every tag is applied, and never shows the empty state', async () => {
+    tagState.perms = MSP_NO_CREATE_PERMISSIONS;
+    const applied = definitionTag('m1', 'blocked', 'task-1');
+    tagState.all = [applied];
+    tagState.applied = [applied];
+    renderForm();
+    expect(await screen.findByText('blocked')).toBeInTheDocument();
+    await waitFor(() => expect(picker()).not.toBeNull());
+    expect(screen.queryByText(EMPTY_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('keeps the + control for an MSP user without tag:create when there are no tags at all', async () => {
+    tagState.perms = MSP_NO_CREATE_PERMISSIONS;
+    renderForm();
+    await waitFor(() => expect(picker()).not.toBeNull());
+    expect(screen.queryByText(EMPTY_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('still offers a definition whose last use a seat removed', async () => {
+    // The definition has no mapping left; the seat's choices come from definitions, not mappings.
+    tagState.all = [{ ...definitionTag('d1', 'urgent', ''), tagged_id: '' }];
+    renderForm();
+    await waitFor(() => expect(picker()).not.toBeNull());
+    expect(screen.queryByText(EMPTY_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  // The screen that really produces a display-only tags field: the cross-tenant shared project screen
+  // (/msp/co-management/projects/[customerTenant]/[relationshipId]/[projectId], server/src/lib/co-managed/sharedProjectDataSource.ts)
+  // admits only task_name, status and due date, so `tags` is always frozen there, and a view-only grant also sets readOnly.
+  it('shows tags display-only on the shared-project screen, whose admitted fields leave tags frozen', async () => {
+    const applied = definitionTag('m1', 'blocked', 'task-1');
+    tagState.all = [applied, definitionTag('m2', 'urgent', 'task-9')];
+    tagState.applied = [applied];
+    const fields = ['task_name', 'description', 'assigned_to', 'checklist_items', 'tags', 'resources', 'dependencies', 'ticket_links'];
+    const shared = Object.freeze({
+      ...nativeProjectDataSource,
+      screen: Object.freeze({ ...NATIVE_PROJECT_SCREEN, admittedTaskEdit: true, hideCreate: true, frozenFields: Object.freeze(fields) }),
+    }) as typeof nativeProjectDataSource;
+    renderForm(shared);
+    expect(await screen.findByText('blocked')).toBeInTheDocument();
+    expect(picker()).toBeNull();
+    expect(screen.queryByText(EMPTY_MESSAGE)).not.toBeInTheDocument();
+    expect(document.querySelector('fieldset[data-frozen-field="tags"]')?.querySelectorAll('button').length ?? 0).toBe(0);
   });
 });

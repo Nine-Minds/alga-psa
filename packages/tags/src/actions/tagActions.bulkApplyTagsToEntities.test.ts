@@ -20,6 +20,9 @@ vi.mock('../lib/tagWriteScope', () => ({
   assertTagDefinitionManagementAllowed: vi.fn(async () => undefined),
   isTagDefinitionManagementRestricted: vi.fn(async () => false),
   isTagDefinitionVisible: vi.fn(async () => true),
+  isTagTextUsable: vi.fn(async () => true),
+  isTagWriteGoverned: vi.fn(async () => false),
+  applyUsableDefinitionScope: vi.fn(),
 }));
 vi.mock('../lib/tagCreationRestriction', () => ({
   isTagCreationRestricted: vi.fn(async () => false),

@@ -37,8 +37,9 @@ import { createCoManagedSeatArrangement, setCoManagedSeatBoardScope, setCoManage
 import { CO_MANAGED_SEAT_RESOLVER_ID, coManagedSeatResolver } from '@alga-psa/co-managed/seatAuthority';
 import { registerBuiltinRuleResolver } from '@alga-psa/authorization/kernel';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
+import { mayHoldApiCredentials } from '@alga-psa/authorization/subject/principalKind';
 import {
-  checkTagPermissions, createTag, deleteAllTagsByText, deleteTag, findAllTagsByType, findTagsByEntityId, isTagActionError,
+  checkTagPermissions, createTag, createTagsForEntityWithTransaction, deleteAllTagsByText, deleteTag, findAllTagsByType, findTagsByEntityId, isTagActionError,
   updateTagColor, updateTagText,
 } from '@alga-psa/tags/actions';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -203,7 +204,7 @@ describeDb('co-managed seat tags on real Postgres', { shuffle: false }, () => {
     expect(taskTags).toEqual(expect.arrayContaining(['blocked', 'review']));
     expect(taskTags).not.toContain('hidden-task');
     expect(await checkTagPermissions('project_task' as any)).toMatchObject({
-      canAddExisting: true, canCreateNew: false, canEditColors: false, canEditText: false, canDeleteAll: false, canDeleteDefinition: false,
+      canAddExisting: true, canCreateNew: false, canEditColors: false, canEditText: false, canDeleteAll: false, canDeleteDefinition: false, resolverGoverned: true,
     });
   });
 
@@ -279,5 +280,101 @@ describeDb('co-managed seat tags on real Postgres', { shuffle: false }, () => {
     expect(await definition('secret', 'ticket')).toBeUndefined();
     expect(await refusal(async () => updateTagColor(await mappingId(ticketA, 'urgent'), '#101010', '#fefefe'))).toBeNull();
     expect((await definition('urgent', 'ticket')).background_color).toBe('#101010');
+  });
+
+  // Review matter 1: the existing-only signal is the resolver, not a missing tag:create.
+  it('flags only the seat as resolver-governed: an MSP user without tag:create is not', async () => {
+    const noCreateId = await roleFor([['ticket', 'update'], ['project_task', 'update'], ['tag', 'read']]);
+    as(await db('users').where({ tenant, user_id: noCreateId }).first());
+    expect(await checkTagPermissions('project_task' as any)).toMatchObject({ canAddExisting: true, canCreateNew: false, resolverGoverned: false });
+    as(tech);
+    expect(await checkTagPermissions('project_task' as any)).toMatchObject({ canAddExisting: true, canCreateNew: false, resolverGoverned: true });
+  });
+
+  // Review matter 2: a seat that removes a tag's last use still gets the MSP's definition and can re-apply it.
+  it('still offers the seat a definition whose last use it removed, and re-applies it to the same tag_id', async () => {
+    as(msp);
+    expect(await refusal(() => tag('lastuse', sharedTask2, 'project_task'))).toBeNull();
+    const defined = await definition('lastuse', 'project_task');
+    as(tech);
+    const offered = async () => ((await findAllTagsByType('project_task' as any)) as any[]);
+    expect((await offered()).map((t) => t.tag_text)).toContain('lastuse');
+
+    expect(await refusal(() => remove(sharedTask2, 'lastuse'))).toBeNull();
+    expect(await db('tag_mappings').where({ tenant, tag_id: defined.tag_id }).count({ n: '*' }).first()).toMatchObject({ n: '0' });
+    const afterRemoval = (await offered()).find((t) => t.tag_text === 'lastuse');
+    expect(afterRemoval?.tag_id).toBe(defined.tag_id);
+    // A definition used only outside the seat's scope is still not offered.
+    expect((await offered()).map((t) => t.tag_text)).not.toContain('hidden-task');
+
+    expect(await refusal(() => tag('lastuse', sharedTask, 'project_task'))).toBeNull();
+    expect((await mappings(sharedTask)).find((row: any) => row.tag_text === 'lastuse')?.tag_id).toBe(defined.tag_id);
+    expect(await db('tag_definitions').where({ tenant, tag_text: 'lastuse', tagged_type: 'project_task' }).count({ n: '*' }).first()).toMatchObject({ n: '1' });
+  });
+
+  it('leaves the MSP\'s picker list as it was: definitions with no use are not listed', async () => {
+    as(msp);
+    expect(await refusal(() => tag('msp-last', sharedTask2, 'project_task'))).toBeNull();
+    expect(await refusal(() => remove(sharedTask2, 'msp-last'))).toBeNull();
+    expect(((await findAllTagsByType('project_task' as any)) as any[]).map((t) => t.tag_text)).not.toContain('msp-last');
+  });
+
+  // Review matter 3: every write path.
+  it('createTag refuses text when any same-text definition is one the seat cannot see', async () => {
+    const constraint = 'tag_definitions_tenant_tag_text_tagged_type_unique';
+    const visible = randomUUID(); const hidden = randomUUID();
+    // The table's unique key makes two definitions of one text and type unreachable today; the guard must not depend on it.
+    await db('tag_definitions').insert({ tenant, tag_id: visible, tag_text: 'twin', tagged_type: 'project_task' });
+    await expect(db('tag_definitions').insert({ tenant, tag_id: hidden, tag_text: 'twin', tagged_type: 'project_task' })).rejects.toThrow(/unique/i);
+    await db.raw(`alter table tag_definitions drop constraint ${constraint}`);
+    try {
+      await db('tag_definitions').insert({ tenant, tag_id: hidden, tag_text: 'twin', tagged_type: 'project_task' });
+      await db('tag_mappings').insert([
+        { tenant, mapping_id: randomUUID(), tag_id: visible, tagged_id: sharedTask2, tagged_type: 'project_task', created_by: msp.user_id },
+        { tenant, mapping_id: randomUUID(), tag_id: hidden, tagged_id: otherClientTask, tagged_type: 'project_task', created_by: msp.user_id },
+      ]);
+      as(tech);
+      const before = await texts(sharedTask);
+      expect(await refusal(() => tag('twin', sharedTask, 'project_task'))).toMatch(/permission denied/i);
+      expect(await texts(sharedTask)).toEqual(before);
+      // The MSP sees both and is not held to the seat's scope.
+      as(msp);
+      expect(await refusal(() => tag('twin', sharedTask, 'project_task'))).toBeNull();
+    } finally {
+      await db('tag_mappings').where({ tenant }).whereIn('tag_id', [visible, hidden]).delete();
+      await db('tag_definitions').where({ tenant }).whereIn('tag_id', [visible, hidden]).delete();
+      await db.raw(`alter table tag_definitions add constraint ${constraint} unique (tenant, tag_text, tagged_type)`);
+    }
+  });
+
+  it('createTagsForEntityWithTransaction (imports, quick-add) is held to the seat guard', async () => {
+    const inTransaction = (id: string, type: string, tags: Array<{ tag_text: string }>) =>
+      db.transaction((trx) => (createTagsForEntityWithTransaction as any)(trx, tenant, id, type, tags));
+    as(tech);
+    // A record out of scope, a tag it cannot see and a tag it would have to mint are each refused, with nothing written.
+    expect(await refusal(() => inTransaction(ticketOut, 'ticket', [{ tag_text: 'urgent' }]))).toMatch(/permission denied/i);
+    expect(await refusal(() => inTransaction(unsharedTask, 'project_task', [{ tag_text: 'blocked' }]))).toMatch(/permission denied/i);
+    expect(await refusal(() => inTransaction(ticketB, 'ticket', [{ tag_text: 'secret' }]))).toMatch(/permission denied/i);
+    expect(await refusal(() => inTransaction(ticketB, 'ticket', [{ tag_text: 'brand-new-by-import' }]))).toMatch(/permission denied/i);
+    expect(await refusal(() => inTransaction(otherClientTask, 'contact', [{ tag_text: 'x' }]))).toMatch(/permission denied/i);
+    expect(await texts(ticketOut)).toEqual([]);
+    expect(await texts(ticketB)).toEqual([]);
+    expect(await definition('brand-new-by-import', 'ticket')).toBeUndefined();
+    // A visible tag on a record in scope still applies.
+    expect(await refusal(() => inTransaction(ticketB, 'ticket', [{ tag_text: 'urgent' }]))).toBeNull();
+    expect(await texts(ticketB)).toEqual(['urgent']);
+  });
+
+  it('the importers, the contact import and the REST API are not open to a seat by role or by credential', async () => {
+    const grants = new Set<string>(CO_MANAGED_SEAT_ROLE_GRANTS);
+    // phaseTaskImportActions needs project:update; the contact import needs contact:create/update.
+    for (const closed of ['project:update', 'project:create', 'contact:create', 'contact:update', 'tag:delete']) {
+      expect(grants.has(closed), closed).toBe(false);
+    }
+    // ticketImportActions needs only ticket:create, which a seat holds: it reaches the guarded createTagsForEntityWithTransaction.
+    expect(grants.has('ticket:create')).toBe(true);
+    // The REST TagService is reached by an API key, and a seat technician may not hold one (the key gate refuses it).
+    expect(await mayHoldApiCredentials(db, { tenant, userId: tech.user_id })).toBe(false);
+    expect(await mayHoldApiCredentials(db, { tenant, userId: msp.user_id })).toBe(true);
   });
 });
