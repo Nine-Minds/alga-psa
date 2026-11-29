@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { Label } from '@alga-psa/ui/components/Label';
+import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { PortalBillingProfileAccess } from './PortalBillingProfileAccess';
@@ -22,6 +23,7 @@ import {
   getContactReportCount,
   getClientPortalVisibilityBoardsByClient,
   getClientPortalVisibilityGroupById,
+  getClientPortalVisibilityGroupAssignmentForContact,
   getClientPortalVisibilityGroupsForContact,
   assignClientPortalVisibilityGroupToContact,
   createClientPortalVisibilityGroupForContact,
@@ -51,7 +53,7 @@ import { useToast } from '@alga-psa/ui';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const PORTAL_INVITE_ERROR_KEYS: Partial<Record<PortalInvitationErrorCode, string>> = {
   PERMISSION_DENIED_INVITE: 'contactPortalTab.toast.errors.permissionDeniedInvite',
@@ -59,23 +61,19 @@ const PORTAL_INVITE_ERROR_KEYS: Partial<Record<PortalInvitationErrorCode, string
   CONTACT_NOT_FOUND: 'contactPortalTab.toast.errors.contactNotFound',
   CONTACT_MISSING_EMAIL: 'contactPortalTab.toast.errors.contactMissingEmail',
   CONTACT_INVALID_EMAIL: 'contactPortalTab.toast.errors.contactInvalidEmail',
+  CONTACT_INACTIVE: 'contactPortalTab.toast.errors.contactInactive',
   USER_EXISTS_FOR_CONTACT: 'contactPortalTab.toast.errors.userExistsForContact',
+  PORTAL_USER_ALREADY_EXISTS: 'contactPortalTab.toast.errors.portalUserAlreadyExists',
   NO_DEFAULT_CLIENT: 'contactPortalTab.toast.errors.noDefaultClient',
   NO_DEFAULT_LOCATION: 'contactPortalTab.toast.errors.noDefaultLocation',
   NO_LOCATION_EMAIL: 'contactPortalTab.toast.errors.noLocationEmail',
   BASE_URL_NOT_CONFIGURED: 'contactPortalTab.toast.errors.noBaseUrl',
   INVITATION_FAILED: 'contactPortalTab.toast.sendInviteFailed',
   INVITATION_NOT_FOUND: 'contactPortalTab.toast.errors.invitationNotFound',
-  REVOKE_FAILED: 'contactPortalTab.toast.revokeInviteFailed'
+  REVOKE_FAILED: 'contactPortalTab.toast.revokeInviteFailed',
+  RATE_LIMITED: 'contactPortalTab.toast.errors.rateLimited'
 };
 
-// Catch-all codes whose localized message is generic ("Failed to send
-// invitation"). When the server attached a specific reason, show that instead
-// of masking it with the generic translation.
-const GENERIC_PORTAL_INVITE_ERROR_CODES: ReadonlySet<PortalInvitationErrorCode> = new Set([
-  'INVITATION_FAILED',
-  'REVOKE_FAILED'
-]);
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
 
@@ -98,6 +96,13 @@ interface ContactPortalTabProps {
     canUpdateRoles: boolean;
     canRead: boolean;
   };
+  /**
+   * Called after an invitation is sent, resent or revoked here. Whoever opened
+   * this tab (the contact list behind a drawer, for one) shows the contact's
+   * invitation state elsewhere, and that state is stale the moment this tab
+   * changes it.
+   */
+  onInvitationChanged?: () => void;
 }
 
 interface ClientRole {
@@ -110,8 +115,13 @@ interface UserRole {
   role_name: string;
 }
 
-export function ContactPortalTab({ contact, currentUserPermissions }: ContactPortalTabProps) {
-  const { t } = useTranslation('msp/contacts');
+export function ContactPortalTab({
+  contact,
+  currentUserPermissions,
+  onInvitationChanged
+}: ContactPortalTabProps) {
+  const { t } = useTranslation(['msp/contacts', 'msp/settings']);
+  const { formatDate: formatLocalizedDate } = useFormatters();
 
   const translatePortalInvitationError = (
     result: { error?: string; errorCode?: PortalInvitationErrorCode },
@@ -119,15 +129,12 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
     defaultValue: string
   ): string => {
     if (result.errorCode) {
-      if (GENERIC_PORTAL_INVITE_ERROR_CODES.has(result.errorCode) && result.error) {
-        return result.error;
-      }
       const key = PORTAL_INVITE_ERROR_KEYS[result.errorCode];
       if (key) {
-        return t(key, { defaultValue: result.error ?? defaultValue });
+        return t(key, { defaultValue });
       }
     }
-    return result.error || t(defaultKey, { defaultValue });
+    return t(defaultKey, { defaultValue });
   };
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -201,9 +208,10 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
       const clientPortalRoles = roles.filter(role => role.client && !role.msp);
       setClientRoles(clientPortalRoles);
 
-      const [groupRows, boardRows] = await Promise.all([
+      const [groupRows, boardRows, assignment] = await Promise.all([
         getClientPortalVisibilityGroupsForContact(contact.contact_name_id),
         getClientPortalVisibilityBoardsByClient(contact.contact_name_id),
+        getClientPortalVisibilityGroupAssignmentForContact(contact.contact_name_id),
       ]);
 
       if (isReturnedActionError(groupRows)) {
@@ -219,7 +227,13 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
       } else {
         setVisibilityBoards(boardRows || []);
       }
-      setSelectedVisibilityGroupId(contact.portal_visibility_group_id || null);
+      // The `contact` prop never changes after the page renders, so re-reading the
+      // assignment is what keeps the dropdown from snapping back to a stale group.
+      if (isReturnedActionError(assignment)) {
+        showReturnedActionError(assignment);
+      } else {
+        setSelectedVisibilityGroupId(assignment?.group_id ?? null);
+      }
 
       // Load invitation history
       await loadInvitationHistory();
@@ -259,15 +273,15 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
         return;
       }
       toast({
-        title: 'Success',
-        description: 'Contact visibility assignment updated'
+        title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }),
+        description: t('portal.visibilityGroups.assignmentUpdated', { defaultValue: 'Contact visibility assignment updated' })
       });
     } catch (error) {
       setSelectedVisibilityGroupId(previousValue);
       console.error('Error assigning visibility group:', error);
       toast({
-        title: 'Error',
-        description: 'Failed to assign visibility group',
+        title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
+        description: t('portal.visibilityGroups.assignFailed', { defaultValue: 'Failed to assign visibility group' }),
         variant: 'destructive'
       });
     } finally {
@@ -287,8 +301,8 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
     const trimmedName = visibilityGroupName.trim();
     if (!trimmedName) {
       toast({
-        title: 'Validation Error',
-        description: 'Visibility group name is required',
+        title: t('contactPortalTab.toast.validationErrorTitle', { defaultValue: 'Validation Error' }),
+        description: t('portal.visibilityGroups.nameRequired', { defaultValue: 'Visibility group name is required' }),
         variant: 'destructive'
       });
       return;
@@ -309,7 +323,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
           showReturnedActionError(result);
           return;
         }
-        toast({ title: 'Success', description: 'Visibility group updated' });
+        toast({ title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }), description: t('portal.visibilityGroups.updated', { defaultValue: 'Visibility group updated' }) });
       } else {
         const result = await createClientPortalVisibilityGroupForContact(contact.contact_name_id, {
           name: trimmedName,
@@ -323,7 +337,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
           showReturnedActionError(result);
           return;
         }
-        toast({ title: 'Success', description: 'Visibility group created' });
+        toast({ title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }), description: t('portal.visibilityGroups.created', { defaultValue: 'Visibility group created' }) });
       }
 
       resetVisibilityGroupForm();
@@ -336,8 +350,8 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
     } catch (error) {
       console.error('Failed to save visibility group:', error);
       toast({
-        title: 'Error',
-        description: 'Failed to save visibility group',
+        title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
+        description: t('portal.visibilityGroups.saveFailed', { defaultValue: 'Failed to save visibility group' }),
         variant: 'destructive'
       });
     } finally {
@@ -362,15 +376,15 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
     } catch (error) {
       console.error('Failed to load visibility group:', error);
       toast({
-        title: 'Error',
-        description: 'Failed to load visibility group for editing',
+        title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
+        description: t('portal.visibilityGroups.loadFailed', { defaultValue: 'Failed to load visibility group for editing' }),
         variant: 'destructive'
       });
     }
   };
 
   const handleDeleteVisibilityGroup = async (groupId: string) => {
-    if (!confirm('Delete this visibility group?')) {
+    if (!confirm(t('portal.visibilityGroups.deleteConfirm', { defaultValue: 'Delete this visibility group?' }))) {
       return;
     }
 
@@ -390,12 +404,12 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
       } else {
         setVisibilityGroups(updatedGroups || []);
       }
-      toast({ title: 'Success', description: 'Visibility group deleted' });
+      toast({ title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }), description: t('portal.visibilityGroups.deleted', { defaultValue: 'Visibility group deleted' }) });
     } catch (error) {
       console.error('Failed to delete visibility group:', error);
       toast({
-        title: 'Error',
-        description: 'Failed to delete visibility group',
+        title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
+        description: t('portal.visibilityGroups.deleteFailed', { defaultValue: 'Failed to delete visibility group' }),
         variant: 'destructive'
       });
     } finally {
@@ -436,10 +450,11 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
       if (result.success) {
         toast({
           title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }),
-          description: result.message || t('contactPortalTab.toast.sendInviteSuccess', { defaultValue: 'Portal invitation sent successfully!' })
+          description: t('contactPortalTab.toast.sendInviteSuccess', { defaultValue: 'Portal invitation sent successfully!' })
         });
         // Reload invitation history to show the new invitation
         await loadData();
+        onInvitationChanged?.();
       } else {
         toast({
           title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
@@ -471,6 +486,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
         });
         // Reload invitation history
         await loadData();
+        onInvitationChanged?.();
       } else {
         toast({
           title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
@@ -507,9 +523,10 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
       if (result.success) {
         toast({
           title: t('contactPortalTab.toast.successTitle', { defaultValue: 'Success' }),
-          description: result.message || t('contactPortalTab.toast.resendInviteSuccess', { defaultValue: 'Portal invitation resent successfully!' })
+          description: t('contactPortalTab.toast.resendInviteSuccess', { defaultValue: 'Portal invitation resent successfully!' })
         });
         await loadData();
+        onInvitationChanged?.();
       } else {
         toast({
           title: t('contactPortalTab.toast.errorTitle', { defaultValue: 'Error' }),
@@ -530,8 +547,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
   };
 
   const formatDate = (dateValue: string | Date) => {
-    const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
-    return date.toLocaleDateString('en-US', {
+    return formatLocalizedDate(dateValue, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -582,10 +598,10 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
   }, [selectedGroupIsContactScoped, contact.client_id, contact.contact_name_id, contact.manager_contact_id]);
 
   const visibilityGroupSelectOptions = [
-    { value: FULL_ACCESS_VALUE, label: 'Full access' },
+    { value: FULL_ACCESS_VALUE, label: t('portal.visibilityGroups.fullAccess', { defaultValue: 'Full access' }) },
     ...visibilityGroups.map((group) => ({
       value: group.group_id,
-      label: `${group.name} (${group.board_count} boards)`
+      label: `${group.name} (${t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count })})`
     }))
   ];
 
@@ -838,21 +854,44 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                   {/* Display current roles */}
                   <div className="space-y-2">
                     {userRoles.length > 0 ? (
-                      userRoles.map((role) => (
-                        <div key={role.role_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                          <span className="text-sm">{role.role_name}</span>
+                      userRoles.map((role) => {
+                        // The server refuses to leave a user with no role; don't offer it.
+                        const isOnlyRole = userRoles.length === 1;
+                        const removeButton = (
                           <Button
                             id="remove-permission-button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleRemoveRole(role.role_id)}
+                            onClick={(e) => {
+                              if (isOnlyRole) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                return;
+                              }
+                              handleRemoveRole(role.role_id);
+                            }}
                             disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
-                            className="text-red-500 hover:text-red-600"
+                            aria-disabled={isOnlyRole || undefined}
+                            className={`text-red-500 hover:text-red-600${isOnlyRole ? ' cursor-not-allowed opacity-50' : ''}`}
                           >
                             {t('common.actions.remove', { defaultValue: 'Remove' })}
                           </Button>
-                        </div>
-                      ))
+                        );
+                        return (
+                          <div key={role.role_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                            <span className="text-sm">{role.role_name}</span>
+                            {isOnlyRole
+                              ? (
+                                <Tooltip content={t('msp/settings:errors.roles.lastRole', {
+                                  defaultValue: 'A user must keep at least one role. Assign another role first, then remove this one.'
+                                })}>
+                                  {removeButton}
+                                </Tooltip>
+                              )
+                              : removeButton}
+                          </div>
+                        );
+                      })
                     ) : (
                       <p className="text-sm text-muted-foreground">{t('contactPortalTab.roles.none', { defaultValue: 'No roles assigned' })}</p>
                     )}
@@ -987,7 +1026,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
           <div className="border-t pt-6">
             <div className="space-y-4">
               <div>
-                <Label className="text-sm font-medium">Ticket visibility group</Label>
+                <Label className="text-sm font-medium">{t('portal.visibilityGroups.assignmentLabel', { defaultValue: 'Ticket visibility group' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('portal.visibilityGroups.assignmentHelp')}
                 </p>
@@ -998,7 +1037,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                 onValueChange={handleVisibilityGroupSelect}
                 disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
                 options={visibilityGroupSelectOptions}
-                placeholder="Select visibility assignment"
+                placeholder={t('portal.visibilityGroups.assignmentPlaceholder', { defaultValue: 'Select visibility assignment' })}
               />
               {selectedGroupIsContactScoped && !isPortalAdmin && reportCount > 0 && (
                 <p className="text-sm text-muted-foreground" id="visibility-group-report-count">
@@ -1010,37 +1049,37 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
               )}
 
               <div>
-                <Label className="text-sm font-medium">Visibility groups for client</Label>
+                <Label className="text-sm font-medium">{t('portal.visibilityGroups.manageLabel', { defaultValue: 'Visibility groups for client' })}</Label>
                 <p className="text-sm text-muted-foreground">
-                  Create or edit groups of boards and use them for contact assignments.
+                  {t('portal.visibilityGroups.manageHelp', { defaultValue: 'Create or edit groups of boards and use them for contact assignments.' })}
                 </p>
               </div>
 
               <div className="space-y-3">
                 <div className="space-y-2">
-                  <Label htmlFor="visibility-group-name">Group name</Label>
+                  <Label htmlFor="visibility-group-name">{t('portal.visibilityGroups.nameLabel', { defaultValue: 'Group name' })}</Label>
                   <Input
                     id="visibility-group-name"
                     value={visibilityGroupName}
                     onChange={(event) => setVisibilityGroupName(event.target.value)}
-                    placeholder="Group name"
+                    placeholder={t('portal.visibilityGroups.nameLabel', { defaultValue: 'Group name' })}
                     disabled={isUpdating}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="visibility-group-description">Description</Label>
+                  <Label htmlFor="visibility-group-description">{t('portal.visibilityGroups.descriptionLabel', { defaultValue: 'Description' })}</Label>
                   <TextArea
                     id="visibility-group-description"
                     value={visibilityGroupDescription}
                     onChange={(event) => setVisibilityGroupDescription(event.target.value)}
-                    placeholder="Optional description"
+                    placeholder={t('portal.visibilityGroups.descriptionPlaceholder', { defaultValue: 'Optional description' })}
                     rows={3}
                     disabled={isUpdating}
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Boards</Label>
+                  <Label>{t('portal.visibilityGroups.boardsLabel', { defaultValue: 'Boards' })}</Label>
                   {visibilityBoards.length > 0 ? (
                     <div className="space-y-2 rounded-lg border p-3 max-h-56 overflow-y-auto">
                       {visibilityBoards.map((board) => {
@@ -1066,7 +1105,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                       })}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">No boards available</p>
+                    <p className="text-sm text-muted-foreground">{t('portal.visibilityGroups.noBoards', { defaultValue: 'No boards available' })}</p>
                   )}
                 </div>
 
@@ -1118,7 +1157,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                       onClick={resetVisibilityGroupForm}
                       disabled={isUpdating}
                     >
-                      Cancel
+                      {t('contactPortalTab.actions.cancel', { defaultValue: 'Cancel' })}
                     </Button>
                   )}
                   <Button
@@ -1127,7 +1166,9 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                     onClick={handleSaveVisibilityGroup}
                     disabled={isUpdating || !visibilityGroupName.trim()}
                   >
-                    {editingVisibilityGroupId ? 'Update group' : 'Create group'}
+                    {editingVisibilityGroupId
+                      ? t('portal.visibilityGroups.updateGroup', { defaultValue: 'Update group' })
+                      : t('portal.visibilityGroups.createGroup', { defaultValue: 'Create group' })}
                   </Button>
                 </div>
               </div>
@@ -1160,7 +1201,7 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                           onClick={() => handleEditVisibilityGroup(group.group_id)}
                           disabled={isUpdating}
                         >
-                          Edit
+                          {t('contactPortalTab.actions.edit', { defaultValue: 'Edit' })}
                         </Button>
                         <Button
                           id={`visibility-group-delete-${group.group_id}`}
@@ -1170,14 +1211,14 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                           disabled={isUpdating}
                           className="text-red-600"
                         >
-                          Delete
+                          {t('contactPortalTab.actions.delete', { defaultValue: 'Delete' })}
                         </Button>
                       </div>
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-muted-foreground">No visibility groups yet</p>
+                <p className="text-sm text-muted-foreground">{t('portal.visibilityGroups.empty', { defaultValue: 'No visibility groups yet' })}</p>
               )}
             </div>
           </div>
@@ -1222,6 +1263,21 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {t('contactPortalTab.history.sentPrefix', { defaultValue: 'Sent:' })} {formatDate(invitation.created_at)}
+                          {/* A resend renews this same invitation, so without
+                              this the history would still show only the day it
+                              was first created. */}
+                          {invitation.last_sent_at && (
+                            <span> • {t('contactPortalTab.history.lastSentPrefix', { defaultValue: 'Last sent:' })} {formatDate(invitation.last_sent_at)}</span>
+                          )}
+                          {/* How many times it was sent again, so "Last sent"
+                              is not the only trace of a chase-up. */}
+                          {invitation.resend_count ? (
+                            <span> • {t('contactPortalTab.history.resendCount', {
+                              count: invitation.resend_count,
+                              defaultValue_one: 'sent again once',
+                              defaultValue_other: 'sent again {{count}} times',
+                            })}</span>
+                          ) : null}
                           {invitation.status === 'pending' && (
                             <span> • {t('contactPortalTab.history.expiresPrefix', { defaultValue: 'Expires:' })} {formatDate(invitation.expires_at)}</span>
                           )}
@@ -1229,6 +1285,21 @@ export function ContactPortalTab({ contact, currentUserPermissions }: ContactPor
                             <span> • {t('contactPortalTab.history.usedPrefix', { defaultValue: 'Used:' })} {formatDate(invitation.used_at)}</span>
                           )}
                         </div>
+                        {/* The link is refused when it is opened even though
+                            its expiry has not passed, so the row says why
+                            instead of leaving the MSP to wonder why an
+                            invitation sent yesterday reads as expired. */}
+                        {invitation.unusable_reason && (
+                          <div className="text-xs text-[rgb(var(--color-status-warning))]">
+                            {invitation.unusable_reason === 'contact_inactive'
+                              ? t('contactPortalTab.history.unusable.contactInactive', {
+                                defaultValue: 'This contact is inactive, so the link cannot be used. Reactivate the contact, then send a new invitation.',
+                              })
+                              : t('contactPortalTab.history.unusable.emailChanged', {
+                                defaultValue: 'This invitation was sent to an address the contact no longer has, so the link no longer works. Resend it to mail a new link to the contact\'s current address.',
+                              })}
+                          </div>
+                        )}
                       </div>
 
                       {currentUserPermissions.canInvite && (

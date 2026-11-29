@@ -8,8 +8,22 @@ import { getTenantSlugForTenant } from '@alga-psa/db';
 import { getTenantPortalBaseUrl, resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import { getSystemEmailService, TenantEmailService, sendPortalInvitationEmail } from '@alga-psa/email';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
+import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { isValidEmail } from '@alga-psa/core';
 import { assertContactIsNotSharedMailbox, isSharedMailboxContact } from '@alga-psa/shared/models/contactModel';
+import {
+  classifyPortalEmailOwner,
+  portalEmailOwnerConflictMessage,
+  type PortalEmailOwnerRow,
+} from '../lib/portalEmailOwner';
+import { resolvePortalInvitationValidityDays } from '../lib/portalInvitationValidity';
+import {
+  classifyPortalInvitationState,
+  invitationRefusedAtUseTime,
+  invitationStateHaving,
+  LATEST_INVITATION_EXPIRES_AT_SQL,
+  LATEST_INVITATION_STATE_SQL,
+} from '../lib/portalInvitationStateQuery';
 import type { IUserWithRoles, IUser } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import type {
@@ -17,12 +31,23 @@ import type {
   VerifyTokenResult,
   CompleteSetupResult,
   InvitationHistoryItem,
+  InvitationUseTimeRefusal,
   CreateClientPortalUserParams,
   PortalInvitationErrorCode,
   SendPortalInvitationOptions,
   PortalInvitationEntraPrelink,
   ClientUserActionError,
+  BulkInvitationStatus,
+  BulkSendInvitationItemResult,
+  BulkSendInvitationResult,
+  SendBulkPortalInvitationsParams,
+  PortalInvitationContactState,
+  PortalInvitationState,
+  PortalInvitationStateTarget,
 } from '../types';
+
+/** One batch never fans out further than this, however many contacts were asked for. */
+const BULK_PORTAL_INVITATION_LIMIT = 500;
 
 class PortalInvitationError extends Error {
   constructor(message: string, public readonly errorCode: PortalInvitationErrorCode) {
@@ -100,7 +125,7 @@ function normalizeSendPortalInvitationError(
       return { message, errorCode: 'CONTACT_NOT_FOUND' };
     }
     if (message.startsWith('Too many attempts.')) {
-      return { message, errorCode: 'INVITATION_FAILED' };
+      return { message, errorCode: 'RATE_LIMITED' };
     }
     if (message === 'Failed to create invitation') {
       return { errorCode: 'INVITATION_FAILED' };
@@ -235,6 +260,49 @@ async function resolveClientUserTargetClientId(
   }
 
   return targetUser.client_id ?? null;
+}
+
+/**
+ * Who already owns `email` in this tenant, with the contact row it points at
+ * (left join: a missing contact is what makes an account an orphan).
+ */
+async function findPortalEmailOwner(
+  db: DbConnection,
+  tenant: string,
+  email: string | null | undefined
+): Promise<PortalEmailOwnerRow | null> {
+  const normalizedEmail = String(email ?? '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    return null;
+  }
+
+  const scopedDb = tenantDb(db, tenant);
+  const ownerQuery = scopedDb.table('users as u')
+    .whereRaw('lower(u.email) = ?', [normalizedEmail])
+    .select(
+      'u.user_id',
+      'u.user_type',
+      'u.contact_id',
+      'u.username',
+      'c.contact_name_id as linked_contact_id'
+    )
+    .first();
+  scopedDb.tenantJoin(ownerQuery, 'contacts as c', 'u.contact_id', 'c.contact_name_id', { type: 'left' });
+  const owner = await ownerQuery as PortalEmailOwnerRow | undefined;
+
+  return owner ?? null;
+}
+
+/** Points an orphaned portal account back at a live contact. */
+async function relinkOrphanedPortalUser(
+  db: DbConnection,
+  tenant: string,
+  userId: string,
+  contactId: string
+): Promise<void> {
+  await tenantDb(db, tenant).table('users')
+    .where({ user_id: userId })
+    .update({ contact_id: contactId, updated_at: db.raw('now()') });
 }
 
 export const createClientPortalUser = withAuth(async (
@@ -378,73 +446,114 @@ export const createClientPortalUser = withAuth(async (
         throw new Error('A user account already exists for this contact');
       }
 
-      // 3) Create user
+      // 3) Create user — unless the email still belongs to an account orphaned by
+      // a contact delete, which is relinked to this contact instead of refused.
       const nameParts = (contact.full_name || '').trim().split(' ');
       const firstName = nameParts[0] || contact.full_name || contact.email;
       const lastName = nameParts.slice(1).join(' ') || undefined;
 
-      // Enforce uniqueness across tenant (regardless of user_type)
-      const existingByEmailAnyType = await scopedDb.table('users')
-        .where('email', contact.email.toLowerCase())
-        .first();
-      if (existingByEmailAnyType) {
-        throw new Error('A user with this email already exists in this organization');
-      }
-      const existingByUsernameAnyType = await scopedDb.table('users')
-        .where('username', contact.email)
-        .first();
-      if (existingByUsernameAnyType) {
-        throw new Error('A user with this username already exists in this organization');
+      const emailOwner = await findPortalEmailOwner(trx, tenant, contact.email);
+      if (emailOwner) {
+        const ownerStatus = classifyPortalEmailOwner(emailOwner, contact.contact_name_id);
+        if (ownerStatus !== 'orphaned') {
+          throw new PortalInvitationError(
+            portalEmailOwnerConflictMessage(ownerStatus),
+            'PORTAL_USER_ALREADY_EXISTS'
+          );
+        }
       }
 
-      // 3a) Insert user within the same transaction to satisfy FK on (tenant, contact_id)
       const { hashPassword } = await import('@alga-psa/core/encryption');
       const hashedPassword = await hashPassword(params.password);
-      const [created] = await scopedDb.table('users')
-        .insert({
-          tenant,
-          user_id: trx.raw('gen_random_uuid()'),
-          username: contact.email.toLowerCase(),
-          email: contact.email.toLowerCase(),
-          first_name: firstName,
-          last_name: lastName,
-          phone: null,
-          timezone: null,
-          hashed_password: hashedPassword,
-          user_type: 'client',
-          contact_id: contact.contact_name_id,
-          is_inactive: false,
-          two_factor_enabled: false,
-          is_google_user: false,
-          created_at: trx.raw('now()'),
-          updated_at: trx.raw('now()')
-        })
-        .returning('*');
 
-      // 4) Assign role (prefer UI-selected roleId; fallback to contact's admin flag)
-      let targetRoleId: string | undefined = undefined;
-      if (params.roleId) {
-        const uiRole = await scopedDb.table('roles')
-          .where({ role_id: params.roleId, client: true })
+      let created: any;
+      const relinked = !!emailOwner;
+
+      if (emailOwner) {
+        await relinkOrphanedPortalUser(trx, tenant, emailOwner.user_id, contact.contact_name_id);
+        [created] = await scopedDb.table('users')
+          .where({ user_id: emailOwner.user_id })
+          .update({
+            hashed_password: hashedPassword,
+            is_inactive: false,
+            updated_at: trx.raw('now()')
+          })
+          .returning('*');
+      } else {
+        // Enforce uniqueness across tenant (regardless of user_type)
+        const existingByEmailAnyType = await scopedDb.table('users')
+          .where('email', contact.email.toLowerCase())
           .first();
-        if (uiRole) {
-          targetRoleId = uiRole.role_id;
+        if (existingByEmailAnyType) {
+          throw new Error('A user with this email already exists in this organization');
         }
-      }
-      if (!targetRoleId) {
-        // Use actual role names from seeds: "Admin" or "User"
-        const roleName = contact?.is_client_admin ? 'Admin' : 'User';
-        const fallbackRole = await scopedDb.table('roles')
-          .where({ role_name: roleName, client: true })
+        const existingByUsernameAnyType = await scopedDb.table('users')
+          .where('username', contact.email)
           .first();
-        if (fallbackRole) {
-          targetRoleId = fallbackRole.role_id;
-        } else {
-          console.warn(`Failed to find client role with name '${roleName}' for tenant ${tenant}`);
+        if (existingByUsernameAnyType) {
+          throw new Error('A user with this username already exists in this organization');
         }
+
+        // 3a) Insert user within the same transaction to satisfy FK on (tenant, contact_id)
+        [created] = await scopedDb.table('users')
+          .insert({
+            tenant,
+            user_id: trx.raw('gen_random_uuid()'),
+            username: contact.email.toLowerCase(),
+            email: contact.email.toLowerCase(),
+            first_name: firstName,
+            last_name: lastName,
+            phone: null,
+            timezone: null,
+            hashed_password: hashedPassword,
+            user_type: 'client',
+            contact_id: contact.contact_name_id,
+            is_inactive: false,
+            two_factor_enabled: false,
+            is_google_user: false,
+            created_at: trx.raw('now()'),
+            updated_at: trx.raw('now()')
+          })
+          .returning('*');
       }
-      if (targetRoleId) {
-        await scopedDb.table('user_roles').insert({ user_id: created.user_id, role_id: targetRoleId, tenant });
+
+      // 4) Assign role (prefer UI-selected roleId; fallback to contact's admin flag).
+      // A relinked account keeps whatever client role it already held.
+      let hasClientRole = false;
+      if (relinked) {
+        const existingClientRoleQuery = scopedDb.table('user_roles as ur')
+          .where({ 'ur.user_id': created.user_id })
+          .andWhere('r.client', true)
+          .first('ur.role_id');
+        scopedDb.tenantJoin(existingClientRoleQuery, 'roles as r', 'ur.role_id', 'r.role_id');
+        hasClientRole = !!(await existingClientRoleQuery);
+      }
+
+      if (!hasClientRole) {
+        let targetRoleId: string | undefined = undefined;
+        if (params.roleId) {
+          const uiRole = await scopedDb.table('roles')
+            .where({ role_id: params.roleId, client: true })
+            .first();
+          if (uiRole) {
+            targetRoleId = uiRole.role_id;
+          }
+        }
+        if (!targetRoleId) {
+          // Use actual role names from seeds: "Admin" or "User"
+          const roleName = contact?.is_client_admin ? 'Admin' : 'User';
+          const fallbackRole = await scopedDb.table('roles')
+            .where({ role_name: roleName, client: true })
+            .first();
+          if (fallbackRole) {
+            targetRoleId = fallbackRole.role_id;
+          } else {
+            console.warn(`Failed to find client role with name '${roleName}' for tenant ${tenant}`);
+          }
+        }
+        if (targetRoleId) {
+          await scopedDb.table('user_roles').insert({ user_id: created.user_id, role_id: targetRoleId, tenant });
+        }
       }
 
       // 5) Set password-related preferences
@@ -474,10 +583,16 @@ export const createClientPortalUser = withAuth(async (
         }
       } catch {}
 
-      return created as any;
+      return { user: created as any, relinked };
     });
 
-    return { success: true, userId: result.user_id, message: 'Client portal user created' };
+    return {
+      success: true,
+      userId: result.user.user_id,
+      message: result.relinked
+        ? 'Reconnected the existing portal account to this contact and set the new password'
+        : 'Client portal user created'
+    };
   } catch (error) {
     console.error('Error creating client portal user:', error);
     const normalized = normalizeCreateClientPortalUserError(error);
@@ -497,10 +612,6 @@ export const sendPortalInvitation = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    if (await isSharedMailboxContact(knex, tenant, contactId)) {
-      return { success: false, error: 'Shared mailbox contacts cannot be invited to the client portal.', errorCode: 'PERMISSION_DENIED_INVITE' };
-    }
-
     const canInvite = await canManageClientPortalTargetContact(user, tenant, knex, 'invite', contactId);
     if (!canInvite) {
       return {
@@ -514,215 +625,797 @@ export const sendPortalInvitation = withAuth(async (
       throw new Error('Tenant is required');
     }
 
-    // Ensure at least one email path is configured before proceeding
-    const tenantEmailService = TenantEmailService.getInstance(tenant);
-    let emailConfigured = await tenantEmailService.isConfigured();
-
-    if (!emailConfigured) {
-      const systemEmailService = await getSystemEmailService();
-      emailConfigured = await systemEmailService.isConfigured();
-      if (!emailConfigured) {
-        // If a provider was configured but failed to initialize (e.g. an SMTP
-        // auth/TLS error), report the real cause instead of "disabled".
-        const initError = await tenantEmailService.getInitializationError();
-        return {
-          success: false,
-          error: initError
-            ? `Email provider not ready: ${initError}`
-            : 'Email service is disabled or not configured',
-          errorCode: 'EMAIL_NOT_CONFIGURED'
-        };
-      }
-    }
-
-    // Get contact details
-    const contact = await tenantDb(knex, tenant).table('contacts')
-      .where({ contact_name_id: contactId })
-      .first();
-
-    if (!contact) {
-      return { success: false, error: 'Contact not found', errorCode: 'CONTACT_NOT_FOUND' };
-    }
-
-    // Validate contact has an email address
-    if (!contact.email || contact.email.trim() === '') {
-      return {
-        success: false,
-        error: 'Contact does not have an email address. Please add an email address to the contact before sending an invitation.',
-        errorCode: 'CONTACT_MISSING_EMAIL'
-      };
-    }
-
-    // Validate email format using shared validator
-    if (!isValidEmail(contact.email.trim())) {
-      return {
-        success: false,
-        error: 'Contact has an invalid email address. Please update the contact with a valid email address before sending an invitation.',
-        errorCode: 'CONTACT_INVALID_EMAIL'
-      };
-    }
-
-    // Do not send invitations for contacts that already have a portal user
-    const existingUserForContact = await tenantDb(knex, tenant).table('users')
-      .where({ contact_id: contactId })
-      .first();
-
-    if (existingUserForContact) {
-      return {
-        success: false,
-        error: 'A user account already exists for this contact. Use password reset instead of sending an invitation.',
-        errorCode: 'USER_EXISTS_FOR_CONTACT'
-      };
-    }
-
-    // Resolve the portal origin before opening the transaction: the lookups acquire
-    // their own connection. Prefer the tenant's active custom domain serving the
-    // client portal (so the invitation lands on the host the client portal is served
-    // from); otherwise the tenant portal base URL (configured public base URL).
-    let portalBaseUrl: string | null = null;
-    try {
-      const resolved = await resolveTenantAppBase(tenant, 'client_portal');
-      if (resolved.source === 'vanity') {
-        portalBaseUrl = resolved.baseUrl;
-      }
-    } catch (domainError) {
-      console.warn('Failed to resolve custom portal domain for invitation link:', domainError);
-    }
-    if (!portalBaseUrl) {
-      portalBaseUrl = await getTenantPortalBaseUrl(tenant);
-    }
-
-    // Use a transaction to ensure atomicity
-    const result = await knex.transaction(async (trx) => {
-      const scopedDb = tenantDb(trx, tenant);
-
-      // Create invitation within transaction
-      const invitationResult = await PortalInvitationService.createInvitationWithTransaction(contactId, trx);
-      if (!invitationResult.success) {
-        throw new PortalInvitationError(
-          invitationResult.error || 'Portal invitation could not be created. Please try again.',
-          'INVITATION_FAILED'
-        );
-      }
-
-      if (options?.entraPrelink?.providerAccountId && invitationResult.invitationId) {
-        await trx('portal_invitations')
-          .where({ tenant, invitation_id: invitationResult.invitationId })
-          .update({
-            metadata: trx.raw(
-              "COALESCE(metadata, '{}'::jsonb) || ?::jsonb",
-              [JSON.stringify({ entraPrelink: options.entraPrelink })]
-            )
-          });
-      }
-
-      // Get the tenant's default client (MSP client) for reply-to email
-      const tenantDefaultClientQuery = scopedDb.table('tenant_companies')
-        .where({ 
-          'tenant_companies.is_default': true 
-        })
-        .select('clients.*')
-        .first();
-      scopedDb.tenantJoin(tenantDefaultClientQuery, 'clients', 'clients.client_id', 'tenant_companies.client_id');
-      const tenantDefaultClient = await tenantDefaultClientQuery as any;
-      
-      if (!tenantDefaultClient) {
-        throw new PortalInvitationError(
-          'No default client configured for this tenant. Please set a default client in General Settings.',
-          'NO_DEFAULT_CLIENT'
-        );
-      }
-      
-      // Get MSP client's default location for reply-to email
-      const mspLocation = await scopedDb.table('client_locations')
-        .where({ 
-          client_id: tenantDefaultClient.client_id,
-          is_default: true,
-          is_active: true
-        })
-        .first();
-      
-      if (!mspLocation) {
-        throw new PortalInvitationError(
-          'Default client must have a default location configured to send portal invitations',
-          'NO_DEFAULT_LOCATION'
-        );
-      }
-
-      // Support contact shown in the invitation is the tenant's own support
-      // desk (Settings -> Client Portal -> Branding), falling back to the
-      // default client's location contact.
-      const tenantSettingsRow = await scopedDb.table('tenant_settings').first() as any;
-      const tenantSettings = tenantSettingsRow?.settings || {};
-      const supportEmail: string = tenantSettings.supportEmail || mspLocation.email;
-      const supportPhone: string = tenantSettings.supportPhone || mspLocation.phone || '';
-
-      if (!supportEmail) {
-        throw new PortalInvitationError(
-          'A support email must be configured in Client Portal settings, or on the default client\'s location',
-          'NO_LOCATION_EMAIL'
-        );
-      }
-
-      // Get the client's client info for the email template
-      const clientClient = contact.client_id ? await scopedDb.table('clients')
-        .where({ client_id: contact.client_id })
-        .first() as any : null;
-
-      const tenantSlug = await getTenantSlugForTenant(tenant);
-
-
-      if (!portalBaseUrl) {
-        throw new PortalInvitationError(
-          'Base URL is not configured for portal invitations',
-          'BASE_URL_NOT_CONFIGURED'
-        );
-      }
-
-      const setupUrl = new URL('/auth/portal/setup', portalBaseUrl);
-      setupUrl.searchParams.set('token', invitationResult.token || '');
-      setupUrl.searchParams.set('tenant', tenantSlug);
-      const portalSetupUrl = setupUrl.toString();
-
-      // Calculate expiration time for display
-      const expirationTime = '24 hours';
-
-      // Send portal invitation email - if this fails, transaction will rollback
-      await sendPortalInvitationEmail({
-        email: contact.email,
-        contactName: contact.full_name,
-        clientName: clientClient?.client_name || tenantDefaultClient.client_name,  // Recipient's own client name
-        tenantName: tenantDefaultClient.client_name,  // MSP name (sender of the invitation)
-        portalLink: portalSetupUrl,
-        expirationTime: expirationTime,
-        tenant: tenant,
-        supportEmail,  // MSP's support email for reply-to
-        supportPhone,  // MSP's support phone
-        fromName: `${tenantDefaultClient.client_name} Portal`,  // MSP's name for the portal
-        clientId: contact.client_id  // Pass client ID (stored in company_id field) for locale resolution
-      });
-
-      return {
-        success: true,
-        invitationId: invitationResult.invitationId,
-        message: `Portal invitation sent successfully to ${contact.email}`
-      };
-    }).catch((error) => {
-      console.error('Transaction failed:', error);
-      const normalized = normalizeSendPortalInvitationError(error);
-      return {
-        success: false,
-        error: normalized.message,
-        errorCode: normalized.errorCode
-      };
-    });
-
+    // A single send is a batch of one: the tenant-wide prerequisites resolve the
+    // same way, and the per-contact work below is the identical code path. A
+    // tenant that cannot send at all now answers with that (EMAIL_NOT_CONFIGURED,
+    // NO_DEFAULT_CLIENT) ahead of anything about this contact — the tenant-wide
+    // fault is the one worth fixing first, and in a healthy tenant nothing here
+    // can fail.
+    const batchContext = await resolvePortalInvitationBatchContext(tenant, knex);
+    const { result } = await sendPortalInvitationForContact(tenant, knex, contactId, batchContext, options);
     return result;
 
   } catch (error) {
     console.error('Error sending portal invitation:', error);
     const normalized = normalizeSendPortalInvitationError(error);
     return { success: false, error: normalized.message, errorCode: normalized.errorCode };
+  }
+});
+
+/**
+ * Everything an invitation needs that is the same for every contact in a batch:
+ * a usable email path, the tenant's own MSP client and support contact, the
+ * tenant slug and the portal origin. Resolved once per batch; throws a
+ * PortalInvitationError the callers normalize.
+ */
+interface PortalInvitationBatchContext {
+  tenantDefaultClient: { client_id: string; client_name: string };
+  supportEmail: string;
+  supportPhone: string;
+  tenantSlug: string;
+  portalBaseUrl: string;
+  /** The tenant's invitation validity, resolved once for the batch. */
+  invitationValidityDays: number;
+}
+
+async function resolvePortalInvitationBatchContext(
+  tenant: string,
+  knex: Knex
+): Promise<PortalInvitationBatchContext> {
+  // Ensure at least one email path is configured before proceeding
+  const tenantEmailService = TenantEmailService.getInstance(tenant);
+  let emailConfigured = await tenantEmailService.isConfigured();
+
+  if (!emailConfigured) {
+    const systemEmailService = await getSystemEmailService();
+    emailConfigured = await systemEmailService.isConfigured();
+    if (!emailConfigured) {
+      // If a provider was configured but failed to initialize (e.g. an SMTP
+      // auth/TLS error), report the real cause instead of "disabled".
+      const initError = await tenantEmailService.getInitializationError();
+      throw new PortalInvitationError(
+        initError
+          ? `Email provider not ready: ${initError}`
+          : 'Email service is disabled or not configured',
+        'EMAIL_NOT_CONFIGURED'
+      );
+    }
+  }
+
+  const scopedDb = tenantDb(knex, tenant);
+
+  // Get the tenant's default client (MSP client) for reply-to email
+  const tenantDefaultClientQuery = scopedDb.table('tenant_companies')
+    .where({
+      'tenant_companies.is_default': true
+    })
+    .select('clients.*')
+    .first();
+  scopedDb.tenantJoin(tenantDefaultClientQuery, 'clients', 'clients.client_id', 'tenant_companies.client_id');
+  const tenantDefaultClient = await tenantDefaultClientQuery as any;
+
+  if (!tenantDefaultClient) {
+    throw new PortalInvitationError(
+      'No default client configured for this tenant. Please set a default client in General Settings.',
+      'NO_DEFAULT_CLIENT'
+    );
+  }
+
+  // Get MSP client's default location for reply-to email
+  const mspLocation = await scopedDb.table('client_locations')
+    .where({
+      client_id: tenantDefaultClient.client_id,
+      is_default: true,
+      is_active: true
+    })
+    .first();
+
+  if (!mspLocation) {
+    throw new PortalInvitationError(
+      'Default client must have a default location configured to send portal invitations',
+      'NO_DEFAULT_LOCATION'
+    );
+  }
+
+  // Support contact shown in the invitation is the tenant's own support
+  // desk (Settings -> Client Portal -> Branding), falling back to the
+  // default client's location contact.
+  const tenantSettingsRow = await scopedDb.table('tenant_settings').first() as any;
+  const tenantSettings = tenantSettingsRow?.settings || {};
+  const supportEmail: string = tenantSettings.supportEmail || mspLocation.email;
+  const supportPhone: string = tenantSettings.supportPhone || mspLocation.phone || '';
+  // How long these invitations last, from the same settings row: one resolver
+  // supplies the default and the allowed range for the whole product.
+  const invitationValidityDays = resolvePortalInvitationValidityDays(tenantSettingsRow?.settings);
+
+  if (!supportEmail) {
+    throw new PortalInvitationError(
+      'A support email must be configured in Client Portal settings, or on the default client\'s location',
+      'NO_LOCATION_EMAIL'
+    );
+  }
+
+  const tenantSlug = await getTenantSlugForTenant(tenant);
+
+  // Resolve the portal origin before opening the transaction: the lookups acquire
+  // their own connection. Prefer the tenant's active custom domain serving the
+  // client portal (so the invitation lands on the host the client portal is served
+  // from); otherwise the tenant portal base URL (configured public base URL).
+  let portalBaseUrl: string | null = null;
+  try {
+    const resolved = await resolveTenantAppBase(tenant, 'client_portal');
+    if (resolved.source === 'vanity') {
+      portalBaseUrl = resolved.baseUrl;
+    }
+  } catch (domainError) {
+    console.warn('Failed to resolve custom portal domain for invitation link:', domainError);
+  }
+  if (!portalBaseUrl) {
+    portalBaseUrl = await getTenantPortalBaseUrl(tenant);
+  }
+
+  if (!portalBaseUrl) {
+    throw new PortalInvitationError(
+      'Base URL is not configured for portal invitations',
+      'BASE_URL_NOT_CONFIGURED'
+    );
+  }
+
+  return {
+    tenantDefaultClient,
+    supportEmail,
+    supportPhone,
+    tenantSlug,
+    portalBaseUrl,
+    invitationValidityDays,
+  };
+}
+
+/**
+ * Invite one contact against an already-resolved batch context. Authorization is
+ * the caller's: this is the shared body of the single and bulk entry points, so
+ * one contact's refusal or failure never touches the next one's transaction.
+ */
+async function sendPortalInvitationForContact(
+  tenant: string,
+  knex: Knex,
+  contactId: string,
+  batchContext: PortalInvitationBatchContext,
+  options?: SendPortalInvitationOptions
+): Promise<{ outcome: BulkInvitationStatus; email?: string; result: SendInvitationResult }> {
+  if (await isSharedMailboxContact(knex, tenant, contactId)) {
+    return {
+      outcome: 'skipped',
+      result: {
+        success: false,
+        error: 'Shared mailbox contacts cannot be invited to the client portal.',
+        errorCode: 'PERMISSION_DENIED_INVITE'
+      }
+    };
+  }
+
+  // Get contact details
+  const contact = await tenantDb(knex, tenant).table('contacts')
+    .where({ contact_name_id: contactId })
+    .first();
+
+  if (!contact) {
+    return {
+      outcome: 'skipped',
+      result: { success: false, error: 'Contact not found', errorCode: 'CONTACT_NOT_FOUND' }
+    };
+  }
+
+  // A deactivated contact is refused at use time (PortalInvitationService.verifyToken),
+  // so mailing it a link would report "Sent" for something the recipient can never
+  // open. "Invite all eligible" already skips these; an explicit selection and the
+  // REST endpoint reach here, and are told why.
+  if (contact.is_inactive) {
+    return {
+      outcome: 'skipped',
+      email: contact.email,
+      result: {
+        success: false,
+        error: 'This contact is inactive. Reactivate the contact before inviting it to the client portal.',
+        errorCode: 'CONTACT_INACTIVE'
+      }
+    };
+  }
+
+  // Validate contact has an email address
+  if (!contact.email || contact.email.trim() === '') {
+    return {
+      outcome: 'skipped',
+      result: {
+        success: false,
+        error: 'Contact does not have an email address. Please add an email address to the contact before sending an invitation.',
+        errorCode: 'CONTACT_MISSING_EMAIL'
+      }
+    };
+  }
+
+  // Validate email format using shared validator
+  if (!isValidEmail(contact.email.trim())) {
+    return {
+      outcome: 'skipped',
+      email: contact.email,
+      result: {
+        success: false,
+        error: 'Contact has an invalid email address. Please update the contact with a valid email address before sending an invitation.',
+        errorCode: 'CONTACT_INVALID_EMAIL'
+      }
+    };
+  }
+
+  // Do not send invitations for contacts that already have a portal user
+  const existingUserForContact = await tenantDb(knex, tenant).table('users')
+    .where({ contact_id: contactId })
+    .first();
+
+  if (existingUserForContact) {
+    return {
+      outcome: 'skipped',
+      email: contact.email,
+      result: {
+        success: false,
+        error: 'A user account already exists for this contact. Use password reset instead of sending an invitation.',
+        errorCode: 'USER_EXISTS_FOR_CONTACT'
+      }
+    };
+  }
+
+  // The email may still be held by a user row. An account orphaned by a contact
+  // delete is relinked here so the invitation lands as a password-setup link;
+  // a live owner (another contact, or an MSP user) is a real conflict.
+  const emailOwner = await findPortalEmailOwner(knex, tenant, contact.email);
+  let orphanedUserIdToRelink: string | null = null;
+  if (emailOwner) {
+    const ownerStatus = classifyPortalEmailOwner(emailOwner, contactId);
+    if (ownerStatus === 'linked_this_contact') {
+      return {
+        outcome: 'skipped',
+        email: contact.email,
+        result: {
+          success: false,
+          error: 'A user account already exists for this contact. Use password reset instead of sending an invitation.',
+          errorCode: 'USER_EXISTS_FOR_CONTACT'
+        }
+      };
+    }
+    if (ownerStatus !== 'orphaned') {
+      return {
+        outcome: 'skipped',
+        email: contact.email,
+        result: {
+          success: false,
+          error: portalEmailOwnerConflictMessage(ownerStatus),
+          errorCode: 'PORTAL_USER_ALREADY_EXISTS'
+        }
+      };
+    }
+    orphanedUserIdToRelink = emailOwner.user_id;
+  }
+  const relinked = orphanedUserIdToRelink !== null;
+
+  const {
+    tenantDefaultClient,
+    supportEmail,
+    supportPhone,
+    tenantSlug,
+    portalBaseUrl,
+    invitationValidityDays,
+  } = batchContext;
+
+  // Use a transaction to ensure atomicity
+  const result: SendInvitationResult = await knex.transaction(async (trx) => {
+    const scopedDb = tenantDb(trx, tenant);
+
+    // Adopt the orphaned account in the same transaction as the invitation, so a
+    // failed send never leaves a half-relinked user behind.
+    if (orphanedUserIdToRelink) {
+      await relinkOrphanedPortalUser(trx, tenant, orphanedUserIdToRelink, contactId);
+    }
+
+    // Create invitation within transaction
+    const invitationResult = await PortalInvitationService.createInvitationWithTransaction(
+      contactId,
+      trx,
+      invitationValidityDays
+    );
+    if (!invitationResult.success) {
+      const reason = invitationResult.error ?? '';
+      throw new PortalInvitationError(
+        reason || 'Portal invitation could not be created. Please try again.',
+        // The rate limiter's refusal carries its own code so the UI can say
+        // "too many attempts" in the reader's language.
+        reason.startsWith('Too many attempts.') ? 'RATE_LIMITED' : 'INVITATION_FAILED'
+      );
+    }
+
+    if (options?.entraPrelink?.providerAccountId && invitationResult.invitationId) {
+      await trx('portal_invitations')
+        .where({ tenant, invitation_id: invitationResult.invitationId })
+        .update({
+          metadata: trx.raw(
+            "COALESCE(metadata, '{}'::jsonb) || ?::jsonb",
+            [JSON.stringify({ entraPrelink: options.entraPrelink })]
+          )
+        });
+    }
+
+    // Get the client's client info for the email template
+    const clientClient = contact.client_id ? await scopedDb.table('clients')
+      .where({ client_id: contact.client_id })
+      .first() as any : null;
+
+    const setupUrl = new URL('/auth/portal/setup', portalBaseUrl);
+    setupUrl.searchParams.set('token', invitationResult.token || '');
+    setupUrl.searchParams.set('tenant', tenantSlug);
+    const portalSetupUrl = setupUrl.toString();
+
+    // Send portal invitation email - if this fails, transaction will rollback.
+    // The validity is the one the invitation was just stored with, and the
+    // email renders it in the recipient's own language.
+    await sendPortalInvitationEmail({
+      email: contact.email,
+      contactName: contact.full_name,
+      clientName: clientClient?.client_name || tenantDefaultClient.client_name,  // Recipient's own client name
+      tenantName: tenantDefaultClient.client_name,  // MSP name (sender of the invitation)
+      portalLink: portalSetupUrl,
+      validityDays: invitationValidityDays,
+      tenant: tenant,
+      supportEmail,  // MSP's support email for reply-to
+      supportPhone,  // MSP's support phone
+      fromName: `${tenantDefaultClient.client_name} Portal`,  // MSP's name for the portal
+      clientId: contact.client_id  // Pass client ID (stored in company_id field) for locale resolution
+    });
+
+    return {
+      success: true,
+      invitationId: invitationResult.invitationId,
+      relinked,
+      message: relinked
+        ? `Reconnected the existing portal account for ${contact.email} to this contact. The invitation link sets a new password.`
+        : `Portal invitation sent successfully to ${contact.email}`
+    };
+  }).catch((error) => {
+    console.error('Transaction failed:', error);
+    const normalized = normalizeSendPortalInvitationError(error);
+    return {
+      success: false,
+      error: normalized.message,
+      errorCode: normalized.errorCode
+    };
+  });
+
+  return { outcome: result.success ? 'sent' : 'failed', email: contact.email, result };
+}
+
+/**
+ * Everything the state rule in portalInvitationStateQuery reads about a
+ * contact: every invitation it ever had (alias `pi`) and every additional
+ * address it can receive at (alias `cea`).
+ *
+ * The classification needs the LATEST invitation, so the join cannot pre-filter
+ * to the unused ones — a newer revoked or accepted invitation is exactly what
+ * makes an older lapsed row irrelevant. The addresses travel with it because a
+ * link mailed to an address the MSP later kept as an additional one still
+ * reaches the contact, and the state expression says so.
+ */
+function joinContactInvitationState(
+  scopedDb: ReturnType<typeof tenantDb>,
+  query: Knex.QueryBuilder
+): void {
+  scopedDb.tenantJoin(query, 'portal_invitations as pi', 'pi.contact_id', 'c.contact_name_id', {
+    type: 'left',
+  });
+  scopedDb.tenantJoin(
+    query,
+    'contact_additional_email_addresses as cea',
+    'cea.contact_name_id',
+    'c.contact_name_id',
+    { type: 'left' }
+  );
+}
+
+/** Narrows a grouped contact query to the asked-for invitation states. */
+function applyInvitationStateFilter(
+  query: Knex.QueryBuilder,
+  states: PortalInvitationStateTarget[],
+  groupColumns: string[]
+): void {
+  const having = invitationStateHaving(states);
+  query.groupBy(...groupColumns).havingRaw(having.sql, having.bindings);
+}
+
+/**
+ * Contacts without a portal user, narrowed to what this caller may read.
+ * Same query shape as getContactsEligibleForInvitation, so "invite all eligible"
+ * and the count the confirmation dialog shows come from the same rule.
+ * `invitationStates` narrows that set to the chase-up case.
+ */
+async function resolveEligibleContactIdsForInvitation(
+  scope: ClientScopeContext,
+  tenant: string,
+  knex: Knex,
+  clientId: string | null,
+  invitationStates: PortalInvitationStateTarget[] = []
+): Promise<string[]> {
+  const rows = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const scopedDb = tenantDb(trx, tenant);
+    const query = scopedDb.table('contacts as c');
+    (await scope.narrowing('contact', 'c')).apply(query);
+    scopedDb.tenantJoin(query, 'users as u', 'u.contact_id', 'c.contact_name_id', {
+      type: 'left',
+      on(join) {
+        join.andOn(trx.raw('u.user_type = ?', ['client']));
+      },
+    });
+    if (invitationStates.length > 0) {
+      joinContactInvitationState(scopedDb, query);
+    }
+    query
+      .whereNull('u.user_id')
+      .whereRaw('coalesce(c.is_inactive, false) = false')
+      .modify((qb: Knex.QueryBuilder) => {
+        if (clientId) qb.andWhere('c.client_id', clientId);
+        if (invitationStates.length > 0) {
+          applyInvitationStateFilter(qb, invitationStates, ['c.contact_name_id', 'c.full_name']);
+        }
+      })
+      .select('c.contact_name_id')
+      .orderBy('c.full_name', 'asc');
+    return query as unknown as Promise<Array<{ contact_name_id: string }>>;
+  });
+
+  return rows.map((row) => row.contact_name_id);
+}
+
+/** Only the states a batch can be aimed at, de-duplicated. */
+function normalizeInvitationStates(states: unknown): PortalInvitationStateTarget[] {
+  if (!Array.isArray(states)) {
+    return [];
+  }
+
+  return Array.from(new Set(
+    states.filter((state): state is PortalInvitationStateTarget =>
+      state === 'pending' || state === 'expired')
+  ));
+}
+
+/**
+ * Which of these contacts the send path would refuse because their email is
+ * already held by a user it cannot adopt. Classified with
+ * `classifyPortalEmailOwner` — the very function sendPortalInvitationForContact
+ * refuses on — so a preview built on this cannot count an invitation the batch
+ * will skip.
+ */
+async function resolvePortalEmailConflicts(
+  db: DbConnection,
+  tenant: string,
+  contacts: Array<{ contact_name_id: string; email: string | null }>
+): Promise<Set<string>> {
+  const byEmail = new Map<string, string[]>();
+  for (const contact of contacts) {
+    const email = String(contact.email ?? '').trim().toLowerCase();
+    if (!email) continue;
+    byEmail.set(email, [...(byEmail.get(email) ?? []), contact.contact_name_id]);
+  }
+  if (byEmail.size === 0) {
+    return new Set();
+  }
+
+  const scopedDb = tenantDb(db, tenant);
+  const ownerQuery = scopedDb.table('users as u')
+    .whereIn(db.raw('lower(u.email)') as unknown as string, [...byEmail.keys()])
+    .select(
+      'u.user_id',
+      'u.user_type',
+      'u.contact_id',
+      'u.username',
+      db.raw('lower(u.email) as owner_email'),
+      'c.contact_name_id as linked_contact_id'
+    );
+  scopedDb.tenantJoin(ownerQuery, 'contacts as c', 'u.contact_id', 'c.contact_name_id', { type: 'left' });
+  const owners = await ownerQuery as unknown as Array<PortalEmailOwnerRow & { owner_email: string }>;
+
+  const conflicted = new Set<string>();
+  for (const owner of owners) {
+    for (const contactId of byEmail.get(owner.owner_email) ?? []) {
+      const status = classifyPortalEmailOwner(owner, contactId);
+      // 'orphaned' is relinked by the send, and 'linked_this_contact' already
+      // reads as a portal user; everything else is a refusal.
+      if (status === 'internal' || status === 'linked_other_contact') {
+        conflicted.add(contactId);
+      }
+    }
+  }
+
+  return conflicted;
+}
+
+/**
+ * Every contact of a client with its invitation state, so the rollout can be
+ * run from the contact list instead of contact by contact. Tenant-scoped and
+ * narrowed by the caller's bundle exactly as the eligible set is.
+ *
+ * `null` means this caller may not read invitation state at all, which is not
+ * the same answer as "nobody has been invited" — a reader who cannot see the
+ * state is shown no column rather than a column of "Not invited".
+ */
+export const getPortalInvitationStatesForClient = withAuth(async (
+  user: IUserWithRoles,
+  { tenant }: AuthContext,
+  clientId: string
+): Promise<PortalInvitationContactState[] | null> => {
+  try {
+    const { knex } = await createTenantKnex();
+    const normalizedClientId = clientId?.trim();
+    if (!normalizedClientId) {
+      return null;
+    }
+
+    const scope = await createClientScopeContext(knex, tenant, user);
+    if (!(
+      await canManageClientPortalTargetClient(user, tenant, knex, 'read', normalizedClientId)
+      && await scope.permits('client', normalizedClientId)
+    )) {
+      return null;
+    }
+
+    const rows = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const scopedDb = tenantDb(trx, tenant);
+      const query = scopedDb.table('contacts as c');
+      (await scope.narrowing('contact', 'c')).apply(query);
+      scopedDb.tenantJoin(query, 'users as u', 'u.contact_id', 'c.contact_name_id', {
+        type: 'left',
+        on(join) {
+          join.andOn(trx.raw('u.user_type = ?', ['client']));
+        },
+      });
+      joinContactInvitationState(scopedDb, query);
+      query
+        .andWhere('c.client_id', normalizedClientId)
+        .groupBy('c.contact_name_id', 'c.full_name', 'c.email', 'c.is_inactive')
+        .orderBy('c.full_name', 'asc')
+        .select('c.contact_name_id')
+        .select('c.email')
+        // A deactivated contact cannot be invited and cannot use a link already
+        // in its mailbox, so the column says so instead of counting down to an
+        // expiry that will never matter. Nullable column, NULL is active.
+        .select(trx.raw('coalesce(c.is_inactive, false) as contact_inactive'))
+        .select(trx.raw('coalesce(bool_or(u.user_id is not null), false) as has_portal_user'))
+        // A portal user that was deactivated is not an active one: the row says
+        // so instead of passing for "Active portal user".
+        .select(trx.raw('coalesce(bool_or(u.user_id is not null and u.is_inactive = false), false) as has_active_portal_user'))
+        .select(trx.raw(`(${LATEST_INVITATION_STATE_SQL}) as invitation_state`))
+        .select(trx.raw(`${LATEST_INVITATION_EXPIRES_AT_SQL} as latest_expires_at`));
+      const contactRows = await query as unknown as Array<{
+        contact_name_id: string;
+        email: string | null;
+        contact_inactive: boolean | null;
+        has_portal_user: boolean | null;
+        has_active_portal_user: boolean | null;
+        invitation_state: string | null;
+        latest_expires_at: Date | string | null;
+      }>;
+
+      // Whose email the send path would refuse, by the same rule it refuses on.
+      // Only the contacts a batch could still be aimed at are looked up: the
+      // conflict is read for invitable candidates only, and the lookup is an
+      // unindexed lower(email) scan over users that runs on every list load.
+      const conflictedContactIds = await resolvePortalEmailConflicts(
+        trx,
+        tenant,
+        contactRows.filter((row) => !row.has_portal_user && !row.contact_inactive)
+      );
+      return { contactRows, conflictedContactIds };
+    });
+
+    return rows.contactRows.map((row) => {
+      const state = classifyPortalInvitationState(row);
+
+      return {
+        contactId: row.contact_name_id,
+        state,
+        expiresAt: state === 'pending' && row.latest_expires_at
+          ? new Date(row.latest_expires_at).toISOString()
+          : null,
+        emailConflict: rows.conflictedContactIds.has(row.contact_name_id),
+        contactInactive: Boolean(row.contact_inactive),
+      };
+    });
+
+  } catch (error) {
+    console.error('Error fetching portal invitation states:', error);
+    return null;
+  }
+});
+
+/**
+ * Invite many contacts in one request. Sends sequentially so each contact keeps
+ * its own transaction and its own outcome: one bad address never costs the rest
+ * of the batch their invitations.
+ */
+export const sendBulkPortalInvitations = withAuth(async (
+  user: IUserWithRoles,
+  { tenant }: AuthContext,
+  params: SendBulkPortalInvitationsParams
+): Promise<BulkSendInvitationResult> => {
+  const refusal = (error: string, errorCode: PortalInvitationErrorCode): BulkSendInvitationResult => ({
+    success: false,
+    total: 0,
+    sent: 0,
+    skipped: 0,
+    failed: 0,
+    results: [],
+    error,
+    errorCode
+  });
+
+  try {
+    const { knex } = await createTenantKnex();
+
+    if (!tenant) {
+      throw new Error('Tenant is required');
+    }
+
+    const clientId = params?.clientId?.trim() || null;
+    const requestedContactIds = Array.from(new Set(
+      (params?.contactIds ?? []).filter((id): id is string => typeof id === 'string' && id.trim() !== '')
+    ));
+
+    const invitationStates = normalizeInvitationStates(params?.invitationStates);
+
+    if (requestedContactIds.length === 0 && !params?.allEligible && invitationStates.length === 0) {
+      return refusal('Select at least one contact to invite', 'NO_TARGETS_SELECTED');
+    }
+
+    // Bundle narrowing is resolved once for the batch and applies to every way
+    // targets are chosen: an explicit list of ids is no wider a door than
+    // "invite all eligible".
+    const scope = await createClientScopeContext(knex, tenant, user);
+
+    // A client-scoped batch is authorized once against that client; a free-form
+    // list of ids is authorized contact by contact below.
+    if (clientId && !(
+      await canManageClientPortalTargetClient(user, tenant, knex, 'invite', clientId)
+      && await scope.permits('client', clientId)
+    )) {
+      return refusal('Permission denied: Cannot invite users', 'PERMISSION_DENIED_INVITE');
+    }
+
+    if (requestedContactIds.length > BULK_PORTAL_INVITATION_LIMIT) {
+      return refusal(
+        `Too many contacts in one request. Invite at most ${BULK_PORTAL_INVITATION_LIMIT} contacts at a time.`,
+        'BATCH_LIMIT_EXCEEDED'
+      );
+    }
+
+    const results: BulkSendInvitationItemResult[] = [];
+    let targetContactIds: string[];
+
+    if (requestedContactIds.length > 0) {
+      const scopedDb = tenantDb(knex, tenant);
+      const narrowing = await scope.narrowing('contact', 'c');
+      const requestedContactsQuery = (states: PortalInvitationStateTarget[]) => {
+        const query = scopedDb.table('contacts as c')
+          .whereIn('c.contact_name_id', requestedContactIds)
+          .modify((qb: Knex.QueryBuilder) => {
+            // An id that belongs to another client is not this batch's to invite.
+            if (clientId) qb.andWhere('c.client_id', clientId);
+            if (states.length > 0) {
+              applyInvitationStateFilter(qb, states, ['c.contact_name_id']);
+            }
+          })
+          .select('c.contact_name_id');
+        if (states.length > 0) {
+          joinContactInvitationState(scopedDb, query);
+        }
+        // A contact the caller's bundle hides does not exist for this batch,
+        // exactly as it does not exist for their contact list.
+        narrowing.apply(query);
+        return query as unknown as Promise<Array<{ contact_name_id: string }>>;
+      };
+
+      const resolvable = new Set((await requestedContactsQuery([])).map((row) => row.contact_name_id));
+      // An explicit list that came from a state selection is re-checked here
+      // against the current state: the sender was shown "resend the expired
+      // ones", and anything that has moved on since is not theirs to mail.
+      const inRequestedState = invitationStates.length > 0
+        ? new Set((await requestedContactsQuery(invitationStates)).map((row) => row.contact_name_id))
+        : null;
+
+      targetContactIds = requestedContactIds.filter(
+        (id) => resolvable.has(id) && (!inRequestedState || inRequestedState.has(id))
+      );
+      for (const contactId of requestedContactIds.filter((id) => !resolvable.has(id))) {
+        results.push({
+          contactId,
+          status: 'skipped',
+          errorCode: 'CONTACT_NOT_FOUND',
+          message: 'Contact not found'
+        });
+      }
+      if (inRequestedState) {
+        for (const contactId of requestedContactIds.filter(
+          (id) => resolvable.has(id) && !inRequestedState.has(id)
+        )) {
+          results.push({
+            contactId,
+            status: 'skipped',
+            errorCode: 'INVITATION_STATE_MISMATCH',
+            message: 'This contact\'s invitation is no longer in the state this batch was aimed at.'
+          });
+        }
+      }
+    } else {
+      // An invitation-state selection is the chase-up case and is narrower than
+      // "all eligible", so it wins when a caller asks for both.
+      targetContactIds = await resolveEligibleContactIdsForInvitation(
+        scope,
+        tenant,
+        knex,
+        clientId,
+        invitationStates
+      );
+      if (targetContactIds.length > BULK_PORTAL_INVITATION_LIMIT) {
+        return refusal(
+          `Too many eligible contacts (${targetContactIds.length}). Invite at most ${BULK_PORTAL_INVITATION_LIMIT} contacts at a time.`,
+          'BATCH_LIMIT_EXCEEDED'
+        );
+      }
+    }
+
+    const total = targetContactIds.length + results.length;
+    if (targetContactIds.length === 0) {
+      return {
+        success: true,
+        total,
+        sent: 0,
+        skipped: results.length,
+        failed: 0,
+        results
+      };
+    }
+
+    const batchContext = await resolvePortalInvitationBatchContext(tenant, knex);
+
+    for (const contactId of targetContactIds) {
+      if (!clientId && !await canManageClientPortalTargetContact(user, tenant, knex, 'invite', contactId)) {
+        results.push({
+          contactId,
+          status: 'failed',
+          errorCode: 'PERMISSION_DENIED_INVITE',
+          message: 'Permission denied: Cannot invite users'
+        });
+        continue;
+      }
+
+      const { outcome, email, result } = await sendPortalInvitationForContact(tenant, knex, contactId, batchContext);
+      results.push({
+        contactId,
+        email,
+        status: outcome,
+        invitationId: result.invitationId,
+        errorCode: result.errorCode,
+        message: result.error ?? result.message
+      });
+    }
+
+    return {
+      success: true,
+      total,
+      sent: results.filter((item) => item.status === 'sent').length,
+      skipped: results.filter((item) => item.status === 'skipped').length,
+      failed: results.filter((item) => item.status === 'failed').length,
+      results
+    };
+
+  } catch (error) {
+    console.error('Error sending bulk portal invitations:', error);
+    const normalized = normalizeSendPortalInvitationError(error);
+    return refusal(normalized.message ?? 'Failed to send portal invitations', normalized.errorCode);
   }
 });
 
@@ -961,18 +1654,21 @@ export async function completePortalSetup(
         return user;
       };
 
-      // Check if user already exists
-      const existingUser = await scopedDb.table('users')
-        .where({ contact_id: contact.contact_name_id })
-        .first();
-
-      if (existingUser) {
-        // Treat as a password reset for existing client user when a password is supplied.
-        // For Entra pre-link invitations, password setup is optional.
+      // Treat as a password reset for an existing client user when a password is
+      // supplied. For Entra pre-link invitations, password setup is optional.
+      // `relinkContactId` re-points an account orphaned by a contact delete.
+      const completeSetupForExistingUser = async (
+        existingUser: { user_id: string; username?: string | null },
+        relinkContactId?: string
+      ): Promise<CompleteSetupResult> => {
         try {
           await knex.transaction(async (trx) => {
             await acquireMicrosoftOAuthLinkLock(trx);
             await assertMicrosoftOAuthLinkAvailable(existingUser.user_id, trx);
+
+            if (relinkContactId) {
+              await relinkOrphanedPortalUser(trx, tenant, existingUser.user_id, relinkContactId);
+            }
 
             if (normalizedPassword) {
               const { hashPassword } = await import('@alga-psa/core/encryption');
@@ -1011,7 +1707,7 @@ export async function completePortalSetup(
           return {
             success: true,
             userId: existingUser.user_id,
-            username: existingUser.username,
+            username: existingUser.username ?? undefined,
             message: normalizedPassword
               ? 'Password updated. You can now sign in.'
               : 'Portal account is ready. Continue with Microsoft sign in.'
@@ -1031,19 +1727,27 @@ export async function completePortalSetup(
             errorCode: 'RESET_PASSWORD_FAILED'
           } as CompleteSetupResult;
         }
+      };
+
+      // Check if user already exists
+      const existingUser = await scopedDb.table('users')
+        .where({ contact_id: contact.contact_name_id })
+        .first();
+
+      if (existingUser) {
+        return completeSetupForExistingUser(existingUser);
       }
 
-      const normalizedContactEmail = String(contact.email || '').trim().toLowerCase();
-      const existingEmailOwner = normalizedContactEmail
-        ? await knex('users')
-            .where({ tenant })
-            .andWhereRaw('lower(email) = ?', [normalizedContactEmail])
-            .first(['user_id'])
-        : null;
-      if (existingEmailOwner?.user_id) {
+      const existingEmailOwner = await findPortalEmailOwner(knex, tenant, contact.email);
+      if (existingEmailOwner) {
+        // An account orphaned by a contact delete still owns this email: relink it
+        // and let the invitation act as the password-setup link it promised to be.
+        if (classifyPortalEmailOwner(existingEmailOwner, contact.contact_name_id) === 'orphaned') {
+          return completeSetupForExistingUser(existingEmailOwner, contact.contact_name_id);
+        }
         return {
           success: false,
-          error: 'A portal user already exists for this contact or email address',
+          error: 'An account already exists for this email address. Sign in instead, or reset your password from the sign-in page.',
           errorCode: 'PORTAL_USER_ALREADY_EXISTS'
         } as CompleteSetupResult;
       }
@@ -1159,14 +1863,41 @@ export const getPortalInvitations = withAuth(async (
 
     const invitations = await PortalInvitationService.getInvitationHistory(contactId);
 
-    return invitations.map(invitation => {
+    return invitations.map((invitation, index) => {
       let status: 'pending' | 'expired' | 'used' | 'revoked' = 'pending';
+      let unusableReason: InvitationUseTimeRefusal | undefined;
 
       if (invitation.used_at) {
         status = invitation.metadata?.revoked ? 'revoked' : 'used';
+      } else if (index > 0) {
+        // A newer row supersedes this token, whether that row is pending,
+        // expired, used or explicitly revoked. verifyToken applies the same rule.
+        status = 'revoked';
       } else if (new Date(invitation.expires_at) < new Date()) {
         status = 'expired';
+      } else {
+        // The expiry is not the only thing that kills a link: verifyToken also
+        // refuses a deactivated contact and an address the contact no longer
+        // has, and with a multi-day validity such a row sits here looking
+        // perfectly live. Reporting it as pending with a future expiry would
+        // tell the MSP there is nothing to do about a link that cannot be
+        // opened, while the client's contact list already calls it expired.
+        // Same rule, one row at a time.
+        unusableReason = invitationRefusedAtUseTime({
+          contactInactive: invitation.contact_inactive,
+          contactEmails: invitation.contact_emails,
+          invitationEmail: invitation.email,
+        }) ?? undefined;
+        if (unusableReason) {
+          status = 'expired';
+        }
       }
+
+      // A resend reuses the row it renews, so "Sent" alone would still read as
+      // the day the invitation was first created; the resend stamps say when it
+      // last went out and how often.
+      const lastSentAt = invitation.metadata?.last_sent_at;
+      const resendCount = Number(invitation.metadata?.resend_count ?? 0);
 
       return {
         invitation_id: invitation.invitation_id,
@@ -1174,7 +1905,10 @@ export const getPortalInvitations = withAuth(async (
         created_at: invitation.created_at.toISOString(),
         expires_at: invitation.expires_at.toISOString(),
         used_at: invitation.used_at?.toISOString(),
-        status
+        last_sent_at: typeof lastSentAt === 'string' ? lastSentAt : undefined,
+        resend_count: resendCount > 0 ? resendCount : undefined,
+        status,
+        unusable_reason: unusableReason
       };
     });
 

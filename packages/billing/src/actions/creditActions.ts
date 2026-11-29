@@ -4,13 +4,14 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { IInvoice, IInvoiceCharge, ITransaction, ICreditTracking } from '@alga-psa/types';
-import type { IUser } from '@alga-psa/types';
+import type { IUser, InvoiceStatus } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { Knex } from 'knex';
 import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import type { CreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import { getAvailableCredit } from '../lib/creditBalance';
+import { deriveInvoiceStatus } from '../lib/balanceDue';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { withAuth } from '@alga-psa/auth';
@@ -915,13 +916,20 @@ export async function applyCreditToInvoiceInternal(
                 invoice_id: invoiceId,
                 tenant
             })
-            .select('credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id')
+            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id')
             .forUpdate()
             .first();
 
         if (!invoice) {
             throw new Error(`Invoice ${invoiceId} not found`);
         }
+
+        // The locked invoice row is authoritative for credit ownership. Reject
+        // mismatches before writes, including pre-profile and legacy credits.
+        if (String(invoice.client_id).toLowerCase() !== String(clientId).toLowerCase()) {
+            throw new Error('Credit client does not own the invoice');
+        }
+        const invoiceClientId = String(invoice.client_id);
 
         const invoiceCurrency = invoice.currency_code || 'USD';
         // Credit application is constrained to the invoice's own billing
@@ -985,7 +993,7 @@ export async function applyCreditToInvoiceInternal(
         // clamp itself is deferred until after the cross-currency validation
         // below, so an invoice with no eligible charges cannot silently swallow
         // the explicit currency-mismatch error.
-        const policy = await resolveCreditDrawdownPolicy(trx, tenant, clientId);
+        const policy = await resolveCreditDrawdownPolicy(trx, tenant, invoiceClientId);
 
         const creditOrderBy: Array<{ column: string; order: 'asc' | 'desc'; nulls?: 'last' }> =
             policy.applicationOrder === 'oldest_first'
@@ -1018,7 +1026,7 @@ export async function applyCreditToInvoiceInternal(
         const now = new Date().toISOString();
         const creditEntriesQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
             .where({
-                client_id: clientId,
+                client_id: invoiceClientId,
                 tenant,
                 is_expired: false,
                 currency_code: invoiceCurrency // Only get credits in the same currency
@@ -1046,7 +1054,7 @@ export async function applyCreditToInvoiceInternal(
             // Check if there are credits in other currencies
             const otherCurrencyCredits = await tenantScopedTable(trx, tenant, 'credit_tracking')
                 .where({
-                    client_id: clientId,
+                    client_id: invoiceClientId,
                     tenant,
                     is_expired: false
                 })
@@ -1058,7 +1066,7 @@ export async function applyCreditToInvoiceInternal(
                 throw new Error(`No ${invoiceCurrency} credits available. Credits exist in other currencies but cannot be applied to ${invoiceCurrency} invoices.`);
             }
 
-            console.log(`No valid credit entries found for client ${clientId}`);
+            console.log(`No valid credit entries found for client ${invoiceClientId}`);
             return;
         }
 
@@ -1075,7 +1083,7 @@ export async function applyCreditToInvoiceInternal(
         // totalAppliedAmount` is the true post-application balance. Scoped to
         // the invoice's billing profile (F111/D7): sibling profiles' credit
         // never counts toward this profile's balance.
-        const availableCredit = await getAvailableCredit(trx, tenant, clientId, invoiceCurrency, invoiceBillingProfileId);
+        const availableCredit = await getAvailableCredit(trx, tenant, invoiceClientId, invoiceCurrency, invoiceBillingProfileId);
 
         const invoiceProjectId = invoice.project_id ?? null;
         if (invoiceProjectId) {
@@ -1200,7 +1208,7 @@ export async function applyCreditToInvoiceInternal(
         // If no credits were applied, exit early
         appliedAmountResult = totalAppliedAmount;
         if (totalAppliedAmount <= 0) {
-            console.log(`No credits were applied for client ${clientId}`);
+            console.log(`No credits were applied for client ${invoiceClientId}`);
             return;
         }
         
@@ -1210,7 +1218,7 @@ export async function applyCreditToInvoiceInternal(
         // Create the main credit application transaction
         const [creditTransaction] = await tenantScopedTable(trx, tenant, 'transactions').insert({
             transaction_id: uuidv4(),
-            client_id: clientId,
+            client_id: invoiceClientId,
             billing_profile_id: invoiceBillingProfileId,
             invoice_id: invoiceId,
             amount: -totalAppliedAmount,
@@ -1250,6 +1258,22 @@ export async function applyCreditToInvoiceInternal(
             .update({
                 credit_applied: trx.raw('COALESCE(credit_applied, 0) + ?', [totalAppliedAmount])
             });
+
+        // Credit applied is a status input: an invoice whose recorded payments
+        // plus this credit now cover it is paid. Same derivation as finalize and
+        // payment record/reverse; draft, cancelled and void are left unchanged.
+        // (alga-2026-0003329)
+        const derivedStatus = deriveInvoiceStatus({
+            totalAmount: Number(invoice.total_amount),
+            creditApplied: alreadyAppliedCredit + totalAppliedAmount,
+            totalPaid: Number(paymentTotal?.total ?? 0),
+            currentStatus: invoice.status,
+        });
+        if (derivedStatus !== invoice.status) {
+            await tenantScopedTable(trx, tenant, 'invoices')
+                .where({ invoice_id: invoiceId, tenant })
+                .update({ status: derivedStatus as InvoiceStatus });
+        }
         
         // For each applied credit, create a related_transaction_id reference
         for (const appliedCredit of appliedCredits) {
@@ -1261,7 +1285,7 @@ export async function applyCreditToInvoiceInternal(
         }
         
         // Log the credit application
-        console.log(`Applied ${totalAppliedAmount} credit to invoice ${invoiceId} for client ${clientId}. Remaining credit: ${newBalance}`);
+        console.log(`Applied ${totalAppliedAmount} credit to invoice ${invoiceId} for client ${invoiceClientId}. Remaining credit: ${newBalance}`);
         console.log(`Applied from ${appliedCredits.length} different credit sources, prioritized by expiration date.`);
 
         const appliedInvoice = await loadCreditSourceInvoice(trx, tenant, invoiceId);
@@ -1439,7 +1463,21 @@ export const applyCreditToInvoice = withAuth(async (
         throw new Error('Permission denied: Cannot apply credits to invoices');
     }
 
-    const { appliedAmount } = await applyCreditToInvoiceInternal(tenant, user, clientId, invoiceId, requestedAmount);
+    const { knex } = await createTenantKnex();
+    const invoice = await tenantDb(knex, tenant).table('invoices')
+        .where({ invoice_id: invoiceId })
+        .select('client_id')
+        .first();
+    if (!invoice) {
+        throw new Error(`Invoice ${invoiceId} not found`);
+    }
+
+    const invoiceClientId = String(invoice.client_id);
+    if (invoiceClientId.toLowerCase() !== String(clientId).toLowerCase()) {
+        throw new Error('Credit client does not own the invoice');
+    }
+
+    const { appliedAmount } = await applyCreditToInvoiceInternal(tenant, user, invoiceClientId, invoiceId, requestedAmount);
 
     // Reconcile any still-active Checkout links now that the balance changed:
     // a customer must not be able to pay the pre-credit amount through an old

@@ -3,6 +3,7 @@ import type { CadenceOwner } from "./recurringTiming.interfaces";
 import type { ChargeExplanation } from "./billingCompute.interfaces";
 import type { BillingCycleType } from "./billing.interfaces";
 import type { FixedPricingBasis } from "./contractLineServiceConfiguration.interfaces";
+import type { ContractBillingTrace } from "./contract.interfaces";
 import type { WasmInvoiceViewModel } from "../lib/invoice-renderer/types";
 
 /**
@@ -191,6 +192,8 @@ export interface ScenarioLine {
   key: string;
   /** Live row this line originated from; null for scenario-added lines. */
   origin_contract_line_id: string | null;
+  /** Live activity status; omitted by older snapshots and scenario-added lines. */
+  is_active?: boolean;
   contract_line_name: string;
   contract_line_type: "Fixed" | "Hourly" | "Usage";
   billing_frequency: string;
@@ -216,6 +219,14 @@ export interface ScenarioPricingSchedule {
   end_date: ISO8601String | null;
   /** Cents. */
   custom_rate: number | null;
+  /**
+   * Scenario line key this schedule is scoped to (snapshot keys are the
+   * `contract_line_id`), matching `contract_pricing_schedules.contract_line_id`.
+   * Null or absent is the whole-contract scope: the rate becomes the period fee
+   * of every fixed-fee line, and a line-scoped row wins on its own line — the
+   * same precedence the engine applies.
+   */
+  contract_line_key?: string | null;
 }
 
 export interface ScenarioDiscount {
@@ -340,6 +351,13 @@ export interface ContractScenario {
   contract_id: string | null;
   is_system_managed_default: boolean;
   client_binding: ScenarioClientBinding;
+  /**
+   * Which billing profile(s) and terms the live contract resolved to when the
+   * scenario was snapshotted. Display only: simulated pricing does not read it
+   * (tax still uses the client-level exemption). Absent on scenarios persisted
+   * before this field existed; null for drafts and template-only scenarios.
+   */
+  billing_identity?: ContractBillingTrace | null;
   invoice_schedule: ScenarioBillingSchedule;
   billing_frequency: string;
   contract_start_date: ISO8601String | null;
@@ -389,6 +407,10 @@ export interface ContractWizardFixedLine {
   source_template_line_id?: string;
   contract_line_name?: string;
   description?: string | null;
+  /** Invoice title for the bundle row; blank falls back to the line name. */
+  invoice_line_description?: string | null;
+  /** Muted line under the bundle title on invoices. */
+  invoice_line_subtitle?: string | null;
   location_id?: string | null;
   /** Falls back to the contract billing_frequency. */
   billing_frequency?: string;
