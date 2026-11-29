@@ -1103,5 +1103,35 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/AssetStatsPayload/properties/_links",
     "reason": "alga-2026-0003448 (PR 4542): AssetStatsPayload documented a nested `data` object and `_links` that GET /api/v1/assets/stats never returned (createApiResponse puts the statistics object itself in `data`, with no links). The schema now describes the body the route actually sends, so these two properties leave the document; no caller ever received them."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1tags~1entity~1{entityType}~1{entityId}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR 4466: document the tag assignment fields the REST route actually returns. The generic success schema allowed fields such as board_id and created_by that are absent from REST responses; callers receive the same payload and existing assignments remain readable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1tags~1entity~1{entityType}~1{entityId}/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "PR 4466: document the tag assignment fields the REST route actually returns. The generic success schema allowed fields such as board_id and created_by that are absent from REST responses; callers receive the same payload and existing assignments remain readable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1tags~1{id}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR 4466: document the tag assignment fields the REST route actually returns. The generic success schema allowed fields such as board_id and created_by that are absent from REST responses; callers receive the same payload and existing assignments remain readable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1tags~1entity~1{entityType}~1{entityId}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR 4466: document the tag assignment fields the REST route actually returns. The generic success schema allowed fields such as board_id and created_by that are absent from REST responses; callers receive the same payload and existing assignments remain readable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1tags~1entity~1{entityType}~1{entityId}/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "PR 4466: document the tag assignment fields the REST route actually returns. The generic success schema allowed fields such as board_id and created_by that are absent from REST responses; callers receive the same payload and existing assignments remain readable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1tags~1{id}/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR 4466: document the tag assignment fields the REST route actually returns. The generic success schema allowed fields such as board_id and created_by that are absent from REST responses; callers receive the same payload and existing assignments remain readable."
   }
 ]
