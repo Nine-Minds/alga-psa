@@ -28,6 +28,12 @@ export interface CreateContactAsParams {
    * that survive.
    */
   queueCreatedEvent?: boolean;
+  /**
+   * Default false. Lets a contact be created with no email. Only the ticket CSV import sets it: its file carries
+   * a contact name and nothing else. Every other caller keeps the email-required rule. A supplied email is still
+   * validated; the command's authorization steps are unchanged. `findOrCreateContactAs` ignores it.
+   */
+  allowMissingEmail?: boolean;
 }
 
 /** The one stable code of the generic duplicate-email result. S3, S4 and S6 match on this. */
@@ -146,7 +152,7 @@ async function mayDiscloseHolder(
  */
 export async function createContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor, queueCreatedEvent }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, queueCreatedEvent, allowMissingEmail }: CreateContactAsParams,
 ): Promise<IContact> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -159,7 +165,7 @@ export async function createContactAs(
     }
   }
 
-  return insertContact(trx, tenant, actor, input, queueCreatedEvent);
+  return insertContact(trx, tenant, actor, input, queueCreatedEvent, allowMissingEmail);
 }
 
 async function insertContact(
@@ -168,8 +174,9 @@ async function insertContact(
   actor: ContactCreateActor,
   input: CreateContactInput,
   queueCreatedEvent = true,
+  allowMissingEmail = false,
 ): Promise<IContact> {
-  const created = await ContactModel.createContact(input, tenant, trx);
+  const created = await ContactModel.createContact(input, tenant, trx, { allowMissingEmail });
   if (queueCreatedEvent) queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
   return created;
 }

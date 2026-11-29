@@ -51,6 +51,9 @@ function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | 
     if (error.message.startsWith('EMAIL_EXISTS:')) {
       return actionError(error.message);
     }
+    if (error.message.startsWith('VALIDATION_ERROR:')) {
+      return actionError(error.message.slice('VALIDATION_ERROR:'.length).trim());
+    }
     if (
       error.message === 'Cannot create custom priorities for an ITIL board. Map unmatched priorities to existing ITIL priorities or use the default.' ||
       error.message === 'No ticket statuses found for the selected board. Please configure statuses first.' ||
@@ -756,6 +759,8 @@ export const importTickets = withAuth(async (
             actor: user,
             input: { full_name: contactName, client_id: clientId, is_inactive: false },
             queueCreatedEvent: false,
+            // The CSV carries a contact name only; no other caller of the command may omit the email.
+            allowMissingEmail: true,
           });
           contactId = newContact.contact_name_id as string;
           createdContactMap.set(dedupeKey, contactId);
