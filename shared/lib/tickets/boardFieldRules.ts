@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { calculateItilPriority } from '../itil/priorityMatrix';
@@ -78,6 +79,46 @@ export async function attachRetainedCategoryFilterIds<T extends BoardFieldCatego
   return categories.map(row => row.standard_category_id
     ? { ...row, retained_filter_ids: retainedByStandard.get(row.standard_category_id) ?? [] }
     : row);
+}
+
+/**
+ * Keep the standard identity of category copies that are about to be deleted, so a boardless
+ * saved selection, filter or rule naming one board's copy still matches every other board's copy
+ * of the same standard category. The one place every delete goes through: the board delete, the
+ * single delete in settings and the REST delete. Nothing is re-pointed and no unused row is kept;
+ * a row with no standard link and an identity already journalled are both left alone. The journal
+ * has no board/category FK, so the entry outlives the row it names.
+ */
+export async function retainStandardCategoryIdentities(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  categoryIds: readonly string[]
+): Promise<number> {
+  const ids = [...new Set(categoryIds.filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return 0;
+  const rows: Array<{ category_id: string; board_id: string | null; standard_category_id: string | null }> =
+    await tenantDb(conn, tenant).table('categories')
+      .whereIn('category_id', ids)
+      .whereNotNull('standard_category_id')
+      .select('category_id', 'board_id', 'standard_category_id');
+  if (!rows.length) return 0;
+  const journalled = await tenantDb(conn, tenant).table('itil_category_remap')
+    .whereIn('old_category_id', rows.map(row => row.category_id))
+    .select('old_category_id', 'standard_category_id');
+  const known = new Set(journalled.map(row => `${row.old_category_id}:${row.standard_category_id}`));
+  const inserts = rows
+    .filter(row => !known.has(`${row.category_id}:${row.standard_category_id}`))
+    .map(row => ({
+      tenant,
+      remap_id: randomUUID(),
+      kind: 'identity',
+      board_id: row.board_id,
+      old_category_id: row.category_id,
+      standard_category_id: row.standard_category_id,
+    }));
+  if (!inserts.length) return 0;
+  await tenantDb(conn, tenant).table('itil_category_remap').insert(inserts);
+  return inserts.length;
 }
 
 export type BoardFieldName = 'board_id' | 'priority_id' | 'category_id' | 'subcategory_id' | 'itil_impact' | 'itil_urgency';

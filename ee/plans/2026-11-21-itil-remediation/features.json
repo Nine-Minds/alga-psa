@@ -1294,5 +1294,17 @@
     "commitGroup": "category-filters",
     "implemented": true,
     "description": "Ghost Usage counts, review candidates and classification, both Knowledge Base article-list actions and REST KB result/count filters match every board copy of a selected standard category; custom category, tenant and authorization scope remain exact. Grouped KB options retain aliases so existing article selections display without rewriting stored metadata."
+  },
+  {
+    "id": "F147",
+    "commitGroup": "writers-create",
+    "implemented": true,
+    "description": "Automated create paths that run with the fall-back policy report the priority the ticket was saved with, not the one that was asked for: workflow `tickets.create` returns the reloaded row's priority, and the inbound-email ticket-create activity entry records the resolved priority."
+  },
+  {
+    "id": "F148",
+    "commitGroup": "category-rules",
+    "implemented": true,
+    "description": "Deleting a single standard category keeps the standard identity that cross-board filters match on, the way deleting its board does: one shared rule (`retainStandardCategoryIdentities`) journals the identity, and the board delete, the settings delete (including its cascaded children) and the REST delete all call it instead of keeping their own copy of the loop."
   }
 ]

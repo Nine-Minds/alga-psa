@@ -4,7 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { ITicketCategory, DeletionDependency, DeletionValidationResult } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import { attachRetainedCategoryFilterIds, findCategoryParentBoardProblem, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { attachRetainedCategoryFilterIds, findCategoryParentBoardProblem, listCategoriesForBoard, retainStandardCategoryIdentities } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -920,6 +920,9 @@ export const deleteCategory = withAuth(async (
     return withTransaction(db, async (trx: Knex.Transaction): Promise<DeleteCategoryResult> => {
       const allSubcategoryIds = await collectAllSubcategoryIds(trx, categoryId, tenant);
 
+      // The cascade takes the children too, so every standard copy about to go keeps its identity.
+      await retainStandardCategoryIdentities(trx, tenant, [categoryId, ...allSubcategoryIds]);
+
       if (allSubcategoryIds.length > 0) {
         await tenantScopedTable(trx, 'categories', tenant)
           .whereIn('category_id', allSubcategoryIds)
@@ -963,6 +966,10 @@ export const deleteCategory = withAuth(async (
   }
 
   const result = await deleteEntityWithValidation('category', categoryId, db, tenant, async (trx, tenantId) => {
+    // A standard copy left behind by a board that no longer uses the standard set keeps its
+    // identity, so cross-board filters still match the other boards' copies.
+    await retainStandardCategoryIdentities(trx, tenantId, [categoryId]);
+
     const deletedCount = await tenantScopedTable(trx, 'categories', tenantId)
       .where({ category_id: categoryId })
       .delete();

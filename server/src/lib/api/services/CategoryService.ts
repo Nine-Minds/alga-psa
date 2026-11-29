@@ -5,7 +5,7 @@
  */
 
 import { Knex } from 'knex';
-import { findCategoryParentBoardProblem } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { findCategoryParentBoardProblem, retainStandardCategoryIdentities } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -616,6 +616,10 @@ export class CategoryService extends BaseService {
       if (parseInt(usageCount?.count as string || '0') > 0) {
         throw new ConflictError('Cannot delete category that is in use by tickets');
       }
+
+      // A standard copy left behind by a board that no longer uses the standard set keeps its
+      // identity, so cross-board filters still match the other boards' copies.
+      await retainStandardCategoryIdentities(trx, context.tenant, [id]);
 
       const deleted = await this.buildTenantScopedQuery(trx, context)
         .where('category_id', id)

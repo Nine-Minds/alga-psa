@@ -2778,5 +2778,19 @@
     ],
     "implemented": true,
     "description": "Delete a representative ITIL board through the shared lifecycle, call the actual MSP option loader, then render named, personal-default, board-default and tenant-default views: saved parent inclusions and child exclusions survive via tenant-scoped retained identities and the SQL predicate still selects the intended tickets. Retained custom selections keep both exact and standard matches without changing labels; foreign retained ids are excluded."
+  },
+  {
+    "id": "T307",
+    "commitGroup": "writers-create",
+    "featureIds": ["F147"],
+    "implemented": true,
+    "description": "Call the registered workflow `tickets.create` handler with a priority of the family the board does not use, with the persistence seam standing in for the fall-back result: the action's output carries the stored priority and status, not the input priority. The fall-back itself stays covered against PostgreSQL by T146."
+  },
+  {
+    "id": "T308",
+    "commitGroup": "category-rules",
+    "featureIds": ["F148"],
+    "implemented": true,
+    "description": "Two ITIL boards each hold a copy of one standard category; the first board is switched to its own categories and its unused copy deleted through the settings action and, in a second case, through REST. Both journal one identity row for the deleted copy, the cascade also journals the children it takes, and a saved selection naming the deleted copy still matches the surviving board's copy through the real option/alias/predicate layer. The REST delete still refuses a copy whose board uses the standard set and journals nothing; the shared rule skips a category with no standard link, is idempotent and never journals another tenant's row."
   }
 ]

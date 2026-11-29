@@ -414,6 +414,18 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Review corrections to the implemented rules
 
+- **Saved priority reported, single-category delete keeps its identity (2026-11-28 review,
+  F147/F148, T307/T308).** Workflow `tickets.create` runs with the fall-back policy, so the
+  priority it stored can differ from the one the step asked for; it now returns the reloaded row's
+  priority, as it already did for the status, and the inbound-email create's activity entry records
+  the resolved priority rather than the defaults row's. No other echoed field of those handlers is
+  subject to the fall-back, and the other fall-back writers return no priority at all. Deleting a
+  single standard category — in settings, including its cascaded children, or over REST — now
+  keeps the standard identity that cross-board filters match on, through one shared rule
+  (`retainStandardCategoryIdentities`) that the board delete also calls instead of its own copy of
+  the loop. Nothing is re-pointed, no unused row is retained, and a copy whose board still uses the
+  standard set is refused as before.
+
 - **Deletion identity and completion recovery (2026-11-25 review, T304–T305).** Runtime board
   deletion preserves each removed standard copy's identity in `itil_category_remap`, including
   categories seeded after deployment. The same transaction deletes unused rows; it re-points no

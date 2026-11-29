@@ -3846,3 +3846,153 @@ Cover the actual loader, dashboard, view hook and SQL matching paths.
 
 Alice keeps the saved category keys through the looking glass. 🗝️ 🪞
 ```
+
+## 2026-11-28 scoped round — after-merge checks, workflow create echo, single-category delete (mc15)
+
+Current `origin/main` (`3c7ef13a8c`) was merged into the branch from outside the round
+(`559a094454`); `git rev-list --count HEAD..origin/main` is 0 at the start of this round. The
+merge brought 87 commits. The round did not redo the merge.
+
+### After-merge checks
+
+- The three card migrations still sort last: the newest migration main added is
+  `20261124010000_repair_invoice_status_from_recorded_payments.cjs`, and the card's are
+  `20261124120000`, `20261124120100`, `20261124120200`. `npm run lint:migrations` →
+  *0 violations, 22 annotations honoured, 0 undecided, 0 stale, 3 files scanned*.
+- `npm install` (clean), `npm run build:shared` (success), `npx nx build-deps server`: every
+  dependency package built; only the terminal `server:build` target failed, with
+  `FATAL ERROR: Ineffective mark-compacts near heap limit ... heap out of memory` at the 8 GB
+  `NODE_OPTIONS` ceiling. That is the Next production build on this host, not a package build, and
+  not something this round changed; the production-build proof for T214 was recorded in the
+  2026-11-24 round and is repeated below through the running slot instead.
+- `npm run artifacts:check` regenerated the OpenAPI (CE 1261 / EE 1305 routes), the MCP and chat
+  registries (CE 894 ⊂ EE 893 entries) and the pseudo-locales (106 files from 53 sources) and
+  reported **clean (0 drifted files, OpenAPI additive vs HEAD)**. Nothing in the working tree
+  changed, so the textual merge of the generated files was already correct. The drift allow-list
+  still holds its 225 entries.
+- `npm run guard:ticket-board-field-rules` → OK. `npm run test:i18n` → 81/81. The pinned lists
+  (`readAuthorizationCoverage.contract.test.ts`, `permissionCoverage.contract.test.ts`) → 9/9.
+- Every ITIL suite: 27 unit suites (213 tests) and 15 integration suites against this slot's
+  Postgres — the second-ITIL-board surface suite 44/44 with no expected-fail rows left, and the
+  other 14 suites 172/172. The merge broke nothing.
+- Slot brought in line: `npm install`, shared and dependency packages rebuilt, CE+EE migrations
+  run (`node scripts/run-ee-migrations.js latest`, batch 62, 5 migrations), dev server restarted
+  on 3115 and serving. One piece of slot bookkeeping was needed first: this slot's
+  `knex_migrations` still held the card's migrations under the timestamps they carried before they
+  were restamped (`20261122120000`/`20261123090000`/`20261123093000`), so knex called the
+  directory corrupt. The three rows were renamed to the current file names — the files are
+  byte-identical renames (`git log --diff-filter=R` reports R100) — rather than re-running them.
+
+### Workflow `tickets.create` reported the asked-for priority (F147, T307)
+
+`shared/workflow/runtime/actions/businessOperations/tickets.ts` created with
+`boardFieldPolicy: 'fallback'` and then returned `priority_id: input.priority_id`, so a step
+branching on the action's output saw a priority the ticket does not have whenever the board uses
+the other family. It already reloaded the row for `created_at`/`status_id`; the return now takes
+the priority from it too. The output schema carries no category, subcategory or board, and
+`priority_id` cannot come back null because the input requires one and the fall-back keeps the
+candidate when the board has no default.
+
+The other handlers in that file: `tickets.update_fields` runs on the default refuse policy and
+already returns `updated.priority_id`; `tickets.assign` and the rest do not echo board-owned
+fields. The other fall-back writers (`renewalTicket`, telephony `autoTicketFromCall`, the inbound
+webhook create, `entityAppliers`, the service-request provider) return only ticket id and number.
+One more echo of the same shape was in `shared/workflow/actions/emailWorkflowActions.ts`: the
+inbound-email ticket-create activity entry recorded `ticketData.priority_id` (the defaults row's)
+while the ticket was created with the resolved `priorityId`. It now records the resolved one.
+
+### A single standard-category delete lost the identity filters match on (F148, T308)
+
+`packages/tickets/src/services/boardLifecycle.ts` journalled an `identity` row for every standard
+copy it was about to delete; the two individual deletes did not. Path: two ITIL boards created
+after deployment, a saved cross-board selection holding the first board's copy, that board
+switched to its own categories, its unused copy deleted — the selection stopped matching the
+surviving board's copy, because `attachRetainedCategoryFilterIds` had nothing to offer
+`standardCategoryFilterOptions` and the id was dropped as unknown.
+
+The retention is now one shared rule, `retainStandardCategoryIdentities` in
+`shared/lib/tickets/boardFieldRules.ts`, next to the read half that consumes the journal. It takes
+the ids about to go, skips rows with no standard link, skips an identity already journalled, reads
+each row's own `board_id`, and stays inside the tenant on both the category read and the journal
+read. Three callers, no second copy of the loop:
+
+- `boardLifecycle` board delete (its inline loop removed; the rows it passes all sit on the board
+  being deleted, so reading `board_id` from the row gives the same value it wrote before);
+- `packages/tickets/src/actions/ticketCategoryActions.ts`, both delete branches — the forced
+  cascade retains the parent and every collected descendant before deleting them, the ordinary
+  branch retains the leaf inside the `deleteEntityWithValidation` callback;
+- `server/src/lib/api/services/CategoryService.ts` before its `del()`.
+
+A copy whose board still uses the standard set is refused by the existing checks
+(`validateCategoryDeletionInternal`, `assertCategoryMutable`) before any of this runs, so the only
+rows that reach the rule are copies a board type switch left behind — which is the path the review
+described.
+
+### SLA clocks on a new ITIL board: slot state, not a branch defect
+
+With the slot in line, an ITIL board was created through `POST /api/v1/boards` and a ticket on it
+through `POST /api/v1/tickets`. The board came out of the one create with its ITIL Standard SLA
+policy and an ITIL default priority assigned and its 35 per-board standard categories, with no MSP
+page rendered — T214's acceptance, on the merged branch. The ticket's `sla_policy_id`,
+`sla_started_at`, `sla_response_due_at` and `sla_resolution_due_at` were all null and stayed null.
+
+The cause is this host's shared Redis, not this branch:
+
+- the slot's SLA subscriber is registered and connected — the dev-server log has
+  `[SlaSubscriber] Registered SLA event handlers`, and the slot's server process appears as its
+  own consumer in the `event-processors` group;
+- that group on `alga-psa:event-stream:global:TICKET_CREATED` holds 711 consumers, because every
+  host-run dev server of every worktree joins it and no worktree sets `REDIS_PREFIX` or
+  `REDIS_EVENT_CONSUMER_GROUP`;
+- immediately after the create, `XPENDING` showed the new ticket's event (it is the stream's last
+  entry) delivered to a consumer belonging to **another worktree's** dev server, whose working
+  directory is a different checkout. That server looks the ticket up in its own database, cannot
+  find it, and `handleTicketCreatedEvent` throws so the bus redelivers;
+- the same stream's dead-letter already holds an event from an earlier session that died after 11
+  deliveries, for a ticket that exists in exactly one other worktree's database.
+
+So a ticket created on one slot starts its SLA only if that slot's own server happens to win the
+delivery. Nothing was changed for it: no product code, no repair job, no slot configuration. The
+fix, when a future SLA browser check is wanted on a slot, is to isolate the bus per worktree
+(`REDIS_PREFIX`), which is slot setup rather than product work.
+
+### The retention proved on real PostgreSQL, and one more piece of stale slot schema
+
+Deleting the observation board through `DELETE /api/v1/boards/{id}` journalled 35 `identity` rows
+for its standard copies and then removed them — the shared rule on a real PostgreSQL with the real
+check constraint, not the in-memory fixture. The first attempt failed with
+`new row for relation "itil_category_remap" violates check constraint
+"itil_category_remap_kind_check"`, because this slot's constraint still listed only
+`replace, insert, reparent, unflag`: the slot ran this migration in an earlier round from the copy
+that predated the `flag` and `identity` kinds, and the migration's constraint reconciliation runs
+only when the migration runs. The released file always installs all six values, and the pre-restamp
+copy never existed outside this branch, so no deployed database can reach that state — the same
+class of half-built slot schema as the 2026-11-23 leftover board. The slot's constraint was brought
+in line with the committed migration (drop and re-add with the six values) rather than any product
+change, and the delete then succeeded. Everything the observation created on the slot — the board,
+its ticket, its journal rows and the API key — was removed afterwards.
+
+### Verification for this round
+
+```sh
+npm run lint:migrations
+npm run artifacts:check
+npm run guard:ticket-board-field-rules
+npm run test:i18n
+cd server && npx vitest run src/test/unit/product/readAuthorizationCoverage.contract.test.ts \
+  src/test/unit/product/permissionCoverage.contract.test.ts
+cd server && npx vitest run $(ls src/test/unit | grep -i '^itil' | sed 's|^|src/test/unit/|') \
+  src/test/unit/api/boardService.itilDelete.test.ts \
+  src/test/unit/api/ticketService.standardCategories.test.ts \
+  src/test/unit/itilCategoryDeleteIdentity.test.ts \
+  src/test/unit/workflowTicketAssignmentModelRuntime.test.ts
+cd server && TEST_DB_NAME=test_db_mc15 DB_HOST=127.0.0.1 DB_PORT=5432 \
+  npx vitest run --config vitest.config.ts src/test/integration/itil*.ts
+```
+
+Results: migration lint clean; artifacts clean; guard OK; i18n 81/81; pinned lists 9/9; ITIL unit
+27 files / 213 tests; the new `itilCategoryDeleteIdentity` 5/5 and
+`workflowTicketAssignmentModelRuntime` 6/6 (the fifth and sixth being this round's cases); ITIL
+integration 15 files / 216 tests. The suite database and the schema template this run created on
+the shared Postgres were dropped again, together with the slot API key and the board and ticket
+the SLA observation made.

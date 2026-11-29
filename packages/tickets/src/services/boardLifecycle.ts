@@ -23,6 +23,7 @@ import {
   boardFieldKind,
   defaultPriorityForBoardRow,
   listPrioritiesForKind,
+  retainStandardCategoryIdentities,
   type BoardFieldKind,
 } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import {
@@ -865,21 +866,9 @@ export async function deleteBoardCore(
     }
 
     const deletable = rows.filter(row => !keep.has(row.category_id));
-    // Boardless views/rules and fixed workflow inputs can still name these copies. Keep their
-    // standard identity, including copies seeded after the migration, without re-pointing any
-    // stored reference or retaining unused category rows. The journal has no board/category FK.
-    for (const row of deletable) {
-      if (!row.standard_category_id) continue;
-      const identity = await tenantScopedTable('itil_category_remap')
-        .where({ old_category_id: row.category_id, standard_category_id: row.standard_category_id })
-        .first('remap_id');
-      if (!identity) {
-        await tenantScopedTable('itil_category_remap').insert({
-          tenant, remap_id: uuidv4(), kind: 'identity', board_id: boardId,
-          old_category_id: row.category_id, standard_category_id: row.standard_category_id,
-        });
-      }
-    }
+    // Boardless views/rules and fixed workflow inputs can still name these copies. The shared
+    // rule keeps their standard identity, including copies seeded after the migration.
+    await retainStandardCategoryIdentities(trx, tenant, deletable.map(row => row.category_id));
     const childIds = deletable.filter(row => row.parent_category).map(row => row.category_id);
     if (childIds.length > 0) {
       await tenantScopedTable('categories').whereIn('category_id', childIds).delete();

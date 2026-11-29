@@ -1461,7 +1461,9 @@ export async function createTicketFromEmail(
             title: ticketData.title,
             board_id: ticketData.board_id ?? null,
             status_id: ticketData.status_id ?? null,
-            priority_id: ticketData.priority_id ?? null,
+            // The priority the ticket was created with, not the one the defaults row asked for:
+            // this path falls back (R6), so the two differ whenever the board uses the other family.
+            priority_id: priorityId ?? null,
             assigned_to: assignedTo ?? null,
             client_id: ticketData.client_id ?? null,
             ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,

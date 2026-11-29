@@ -48,7 +48,43 @@ policy to an existing board.
 
 ## Testing
 
-Current scoped repair on mc15 (MSP saved standard-category selections):
+Current round on mc15 (after-merge checks, workflow create echo, single-category delete identity):
+
+- **Branch is level with `origin/main`** (0 commits behind; the merge of current main was made
+  from outside this round). The three card migrations still sort after everything main added, and
+  `npm run lint:migrations` reports 0 violations with 22 annotations honoured and none stale.
+- **Artifacts regenerated, not hand-merged**: `npm run artifacts:check` rebuilt the CE/EE OpenAPI
+  documents, the MCP and chat registries and the pseudo-locales, and reported clean with 0 drifted
+  files; the drift allow-list still matches.
+- **Checks re-run after the merge**: board-field guard OK; `npm run test:i18n` 81/81; the pinned
+  permission and read-coverage lists 9/9.
+- **Every ITIL suite re-run**: 27 unit suites / 213 tests, and 15 integration suites / 216 tests
+  against a slot-local PostgreSQL — including the second-ITIL-board surface suite at 44/44 with no
+  expected-fail rows. The merge broke nothing.
+- **Two new behavioural suites for this round's fixes**: the workflow runtime harness now calls the
+  registered `tickets.create` handler with a priority of the family the board does not use and
+  asserts the action reports the stored priority (6/6 in that file); a new
+  `itilCategoryDeleteIdentity` suite (5/5) deletes a standard copy through the settings action,
+  through its forced cascade and through REST, then checks a saved cross-board selection still
+  matches the surviving board's copy through the real option, alias and predicate layer, that a
+  copy on a board still using the standard set is refused, and that the shared rule is idempotent
+  and tenant-scoped.
+- **Slot brought in line before anything was judged on it**: install, package rebuild, CE+EE
+  migrations (batch of 5) and a dev-server restart. One piece of slot bookkeeping was needed: the
+  slot's migration log still named the card's three migrations by their pre-restamp timestamps, so
+  those rows were renamed to the current, byte-identical file names rather than re-run.
+- **One ITIL board and one ticket created through the REST API on the slot**: the board came out of
+  the single create path with its ITIL Standard SLA policy, an ITIL default priority and its own
+  copy of the standard categories, with no MSP page rendered. The ticket's SLA fields stayed null,
+  and the cause was isolated to this host rather than the branch: every worktree's dev server joins
+  the same event-bus consumer group, and the new ticket's created-event was delivered to another
+  checkout's server, which cannot see the ticket and makes the bus redeliver. The slot's own SLA
+  subscriber is registered and connected. Nothing was changed for it.
+- The Next production build on this host ran out of its 8 GB heap; every dependency package built.
+  The production-build proof for the SLA-on-create acceptance is the earlier recorded run plus the
+  REST create above. No browser tour, no CI monitoring and no broad suite was repeated.
+
+Previous scoped repair on mc15 (MSP saved standard-category selections):
 
 - **88 tests passed across six focused files**: `TicketingDashboardContainer.savedCategories`
   (9), `ticketListViewAdapter` (9), `ticketViewSettings` (46),

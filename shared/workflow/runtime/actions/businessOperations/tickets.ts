@@ -635,7 +635,10 @@ export function registerTicketActions(): void {
         url: null,
         created_at: new Date(createdTicket.entered_at).toISOString(),
         status_id: createdTicket.status_id,
-        priority_id: input.priority_id
+        // The create runs with `boardFieldPolicy: 'fallback'`, so a priority of the family the
+        // board does not use became the board's default (R7). A later step must branch on the
+        // priority the ticket has, not the one that was asked for.
+        priority_id: createdTicket.priority_id
       };
     })
   });
