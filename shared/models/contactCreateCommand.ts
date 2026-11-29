@@ -21,6 +21,13 @@ export interface CreateContactAsParams {
    * after it (record-create authorization, the scope-projected duplicate check) is unchanged.
    */
   authorizeActor?: (trx: Knex.Transaction) => Promise<void>;
+  /**
+   * Default true: the command queues `contact.created` on `trx` (published after commit). Set false only for a
+   * caller whose own rollbacks do not unwind queued hooks, i.e. one using raw `SAVEPOINT` SQL rather than knex
+   * savepoints (the ticket CSV import). That caller then owns the one publish and must queue it for the contacts
+   * that survive.
+   */
+  queueCreatedEvent?: boolean;
 }
 
 /** The one stable code of the generic duplicate-email result. S3, S4 and S6 match on this. */
@@ -139,7 +146,7 @@ async function mayDiscloseHolder(
  */
 export async function createContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, queueCreatedEvent }: CreateContactAsParams,
 ): Promise<IContact> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -152,7 +159,7 @@ export async function createContactAs(
     }
   }
 
-  return insertContact(trx, tenant, actor, input);
+  return insertContact(trx, tenant, actor, input, queueCreatedEvent);
 }
 
 async function insertContact(
@@ -160,9 +167,10 @@ async function insertContact(
   tenant: string,
   actor: ContactCreateActor,
   input: CreateContactInput,
+  queueCreatedEvent = true,
 ): Promise<IContact> {
   const created = await ContactModel.createContact(input, tenant, trx);
-  queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
+  if (queueCreatedEvent) queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
   return created;
 }
 
@@ -181,7 +189,7 @@ export interface FindOrCreateContactResult {
  */
 export async function findOrCreateContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, queueCreatedEvent }: CreateContactAsParams,
 ): Promise<FindOrCreateContactResult> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -210,7 +218,7 @@ export async function findOrCreateContactAs(
     }
   }
 
-  const created = await insertContact(trx, tenant, actor, input);
+  const created = await insertContact(trx, tenant, actor, input, queueCreatedEvent);
   return { contact: { ...created, client_name: await clientNameOf(trx, tenant, input.client_id) }, isNew: true };
 }
 

@@ -6,7 +6,13 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { getSecret } from '@alga-psa/core/secrets';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 
 dotenv.config();
 
@@ -338,6 +344,14 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 
+// The create command's RBAC step (`contact:create`) stands in for the same denied-permission set the mocked
+// `requirePermission` below reads; its record-create scope step (bundles, kernel) runs for real.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: async (_user: unknown, resource: string, action: string) =>
+    !runtimeState.deniedPermissions.has(`${resource}:${action}`),
+}));
+
 vi.mock('../businessOperations/shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../businessOperations/shared')>();
 
@@ -348,7 +362,9 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
         throw new Error('DB unavailable for test runtime state');
       }
 
-      return runtimeState.db.transaction(async (trx) => {
+      // An owning withTransaction frame, as the real withTenantTransaction: the create command's after-commit
+      // `contact.created` hook flushes only through it.
+      return withTransaction(runtimeState.db, async (trx) => {
         await trx.raw(`select set_config('app.current_tenant', ?, true)`, [runtimeState.tenantId]);
         return fn({
           tenantId: runtimeState.tenantId,
@@ -476,6 +492,72 @@ describe('contact workflow runtime DB-backed action handlers', () => {
       })
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
+
+  it('S4: contacts.create / contacts.duplicate run the create command: a bundle-restricted actor creates in scope and is refused out of scope', async () => {
+    const adminId = runtimeState.actorUserId;
+    const clientA = await createClient(db, runtimeState.tenantId, 'Scoped Client A');
+    const clientB = await createClient(db, runtimeState.tenantId, 'Scoped Client B');
+    const restrictedId = await createUser(db, runtimeState.tenantId, { user_type: 'internal', first_name: 'Rita', last_name: 'Restricted' });
+    const sourceB = await createContactRaw(db, runtimeState.tenantId, { client_id: clientB });
+    await createContactRaw(db, runtimeState.tenantId, { client_id: clientB, email: 'held.by.b@example.com' });
+
+    // A published assignment, so the record-create fast path cannot skip the check.
+    const bundle = await createAuthorizationBundle(db, { tenant: runtimeState.tenantId, name: 'client-a-only', actorUserId: adminId });
+    await upsertBundleRule(db, {
+      tenant: runtimeState.tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+      resourceType: 'contact', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] }, actorUserId: adminId,
+    });
+    await publishBundleRevision(db as any, { tenant: runtimeState.tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: adminId });
+    await createBundleAssignment(db, { tenant: runtimeState.tenantId, bundleId: bundle.bundleId, targetType: 'user', targetId: restrictedId, actorUserId: adminId });
+
+    const contactRows = async (email: string) =>
+      tenantTable(db, runtimeState.tenantId, 'contacts').where({ tenant: runtimeState.tenantId, email });
+
+    runtimeState.actorUserId = restrictedId;
+
+    // In scope: created, and exactly one CONTACT_CREATED goes out (the command's; the action publishes none of its own).
+    const created = await invokeAction('contacts.create', { full_name: 'In Scope', email: 'in.scope@example.com', client_id: clientA });
+    expect(created.created).toBe(true);
+    expect(await contactRows('in.scope@example.com')).toHaveLength(1);
+    const createdEvents = runtimeState.publishedEvents.filter((e) => e.eventType === 'CONTACT_CREATED');
+    expect(createdEvents).toHaveLength(1);
+    expect(createdEvents[0].payload.contactId).toBe(created.contact.contact_name_id);
+    expect(createdEvents[0].idempotencyKey).toBe(`contact_created:${created.contact.contact_name_id}`);
+
+    // Out of scope (client B) and no client: refused as PERMISSION_DENIED, no row, no event, nothing about client B.
+    runtimeState.publishedEvents.length = 0;
+    for (const input of [
+      { full_name: 'Out Of Scope', email: 'out.of.scope@example.com', client_id: clientB },
+      { full_name: 'No Client', email: 'no.client@example.com' },
+    ]) {
+      const refusal = await invokeAction('contacts.create', input).catch((e) => e);
+      expect(refusal).toMatchObject({ code: 'PERMISSION_DENIED' });
+      expect(JSON.stringify(refusal)).not.toContain('Scoped Client B');
+      expect(await contactRows(input.email)).toHaveLength(0);
+    }
+
+    // The scope refusal wins over the duplicate check: an address held in client B is not reported as in use.
+    const overHolder = await invokeAction('contacts.create', { full_name: 'Probe', email: 'held.by.b@example.com', client_id: clientB }).catch((e) => e);
+    expect(overHolder).toMatchObject({ code: 'PERMISSION_DENIED' });
+
+    // In scope, but the address is held by a contact the actor cannot read: the generic in-use conflict, no client named.
+    const probe = await invokeAction('contacts.create', { full_name: 'Probe', email: 'held.by.b@example.com', client_id: clientA }).catch((e) => e);
+    expect(probe).toMatchObject({ code: 'CONFLICT', message: 'EMAIL_EXISTS: This email address is already in use' });
+    expect(JSON.stringify(probe)).not.toContain('Scoped Client B');
+    expect(await contactRows('held.by.b@example.com')).toHaveLength(1);
+
+    // duplicate: target client B is refused, target client A succeeds with one event. (Source reads are not narrowed by this action.)
+    const dupRefused = await invokeAction('contacts.duplicate', { source_contact_id: sourceB, email: 'dup.b@example.com', target_client_id: clientB }).catch((e) => e);
+    expect(dupRefused).toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(await contactRows('dup.b@example.com')).toHaveLength(0);
+    expect(runtimeState.publishedEvents.filter((e) => e.eventType === 'CONTACT_CREATED')).toHaveLength(0);
+
+    const dupOk = await invokeAction('contacts.duplicate', { source_contact_id: sourceB, email: 'dup.a@example.com', target_client_id: clientA });
+    expect(await contactRows('dup.a@example.com')).toHaveLength(1);
+    const dupEvents = runtimeState.publishedEvents.filter((e) => e.eventType === 'CONTACT_CREATED');
+    expect(dupEvents).toHaveLength(1);
+    expect(dupEvents[0].payload.contactId).toBe(dupOk.duplicate_contact.contact_name_id);
+  }, 120_000);
 
   it('T004: contacts.update patches supplied fields, preserves omitted fields, returns before/after and enforces model email rules', async () => {
     const clientId = await createClient(db, runtimeState.tenantId, 'Update Client');
