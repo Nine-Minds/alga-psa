@@ -21,7 +21,6 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/tickets/src/actions/ticketImportActions.ts': 'queueContactCreated',
   'packages/marketing/src/lib/capture.ts': 'queueContactUpdated',
   'packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts': 'trackContactUpdates',
-  'server/src/lib/migrations/appliers/entityAppliers.ts': 'queueContactCreated',
   'server/src/lib/api/services/ContactService.ts': 'CONTACT_UPDATED',
   'server/src/lib/api/services/ClientService.ts': 'CONTACT_ARCHIVED',
   'shared/workflow/actions/emailWorkflowActions.ts': 'CONTACT_CREATED',
@@ -29,7 +28,6 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'shared/workflow/runtime/actions/businessOperations/clients.ts': 'CONTACT_ARCHIVED',
   'ee/server/src/lib/integrations/entra/sync/contactReconciler.ts': 'trackContactUpdates',
   'ee/server/src/lib/integrations/entra/sync/disableHandler.ts': 'trackContactUpdates',
-  'ee/server/src/lib/integrations/entra/reconciliationQueueService.ts': 'queueContactCreated',
   'ee/packages/threecx/src/lib/contacts.ts': 'trackContactUpdates',
 };
 
@@ -100,6 +98,10 @@ const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
   'server/src/lib/api/services/ContactService.ts': { call: 'createContactAs(', min: 1 },
   'packages/tickets/src/actions/ticketImportActions.ts': { call: 'createContactAs(', min: 1 },
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': { call: 'createContactAs(', min: 2 },
+  // Operator "resolve as new": the route's signed-in user (`requireEntraAccess('update')`) is the actor.
+  'ee/server/src/lib/integrations/entra/reconciliationQueueService.ts': { call: 'createContactAs(trx', min: 1 },
+  // Interactive migration run: `ApplierContext.actorUserId` is the user who started it (`migrationActions`).
+  'server/src/lib/migrations/appliers/entityAppliers.ts': { call: 'createContactAs(trx', min: 1 },
 };
 
 /**
@@ -107,18 +109,20 @@ const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
  * needs its reason; a file that inserts contacts and is not here, not an actor path, not the command and not
  * the model owner fails the completeness test.
  */
+// Not listed, because the scanner cannot see it (the table name is a variable): server/src/lib/migrations/appliers/
+// quietCoreApplier.ts inserts contacts for the AMP workspace import with paused dispatch. Its only caller is
+// AmpWorkspaceImportService (server/scripts/import-amp-workspace.ts), whose actor is a generated inactive, role-less
+// user in a brand-new suspended tenant: no real user, so it stays a system writer.
 const DIRECT_INSERT_ALLOWLIST: Record<string, string> = {
-  'shared/workflow/actions/emailWorkflowActions.ts': 'inbound email creates the sender contact; the sender is not a user, so there is no actor to scope',
-  'packages/clients/src/actions/inboundActions.ts': 'inbound webhook entity mapping (authenticated by webhook slug, not a user session); creates and maps contacts for the sender system',
-  'packages/marketing/src/lib/capture.ts': 'public capture-form submission (anonymous, no user actor); find-or-create of the submitter in one transaction',
-  'ee/server/src/lib/integrations/entra/sync/contactReconciler.ts': 'Entra sync reconciliation (background job, no user actor)',
-  'ee/server/src/lib/integrations/entra/reconciliationQueueService.ts': 'Entra reconciliation queue resolution creates the contact the sync matched (sync pipeline, not a client-scoped create)',
-  'ee/packages/threecx/src/lib/contacts.ts': '3CX integration sync (background job, no user actor)',
-  'server/src/lib/migrations/appliers/entityAppliers.ts': 'migration applier: imports a vetted migration package on behalf of the tenant admin run, not an interactive create',
-  'ee/temporal-workflows/src/activities/customer-tracking-activities.ts': 'tenant provisioning creates the first contact of a brand-new tenant (no actor, no scope exists yet)',
-  'ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts': 'co-managed provisioning creates the first contact of a brand-new customer tenant (no actor)',
-  'shared/services/emailService.ts': 'not called by any production path (test-only helper); inbound email goes through emailWorkflowActions',
-  'packages/portal-shared/src/actions/portalInvitationActions.ts': '`createClientPortalUser` creates a portal user and its contact, gated by `user:create` on the own client, which the seat does not hold; deliberately not moved onto the command',
+  'shared/workflow/actions/emailWorkflowActions.ts': 'inbound email creates the sender contact. Callers: `createContactForInboundSender` from shared/services/email/processInboundEmailInApp.ts (inbound email processor, driven by the mail provider) and `createOrFindContact` from the `create_or_find_contact` workflow action in shared/workflow/runtime/actions/registerEmailWorkflowActions.ts; the sender is an external address, not a user, so there is no actor to scope. FOLLOW-UP: that registered workflow action is also reachable from any workflow whose run has an actor user; not routed in S4',
+  'packages/clients/src/actions/inboundActions.ts': 'inbound webhook contact upsert. Called only by the dispatcher `dispatchInboundWebhookHandler` (server/src/lib/inboundWebhooks/dispatcher.ts) through the registry populated by server/src/lib/inboundWebhooks/actions/bootstrap.ts; the request is authenticated by `verifyInboundWebhookAuth` (webhook slug and secret) and its ctx is { tenant, webhookSlug, deliveryId, headers, rawBody, idempotencyKey } with no user — an external system, not a user, is the writer',
+  'packages/marketing/src/lib/capture.ts': 'public capture-form submission. Called only by the capture route server/src/app/api/marketing/capture/[tenant]/[slug]/route.ts via `submitCaptureInternal`; anonymous visitor, no user actor; find-or-create of the submitter in one transaction',
+  'ee/server/src/lib/integrations/entra/sync/contactReconciler.ts': 'Entra sync reconciliation. Called by the sync engine ee/server/src/lib/integrations/entra/sync/syncEngine.ts (background sync job), which never calls `resolveEntraQueueToNewContact`; no user actor. The operator resolve-new path is a separate, routed writer (reconciliationQueueService.ts)',
+  'ee/packages/threecx/src/lib/contacts.ts': '3CX contact create. Caller traced for `createContactFromThreecx`: ee/packages/threecx/src/lib/routes/contactsHandler.ts `handleThreecxCreateContact`, authenticated by `authenticateThreecxRequest` (tenant slug and 3CX credential), no user actor. FOLLOW-UP: `completeThreecxPendingContact` in the same file is called by an admin through packages/integrations/src/actions/integrations/telephony/telephonyActions.ts (`withAuth` + `runThreecxAdminMutation`), so that one has a user actor; not routed in S4',
+  'ee/temporal-workflows/src/activities/customer-tracking-activities.ts': 'tenant provisioning creates the first contact of a brand-new tenant. Called by `createCustomerContactActivity` from ee/temporal-workflows/src/workflows/shared/tenant-creation-steps.ts (Temporal tenant-creation workflow); no actor, no scope exists yet',
+  'ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts': 'co-managed provisioning creates the first contact of a brand-new customer tenant. Called by `bootstrapCoManagedWorkspace` from ee/temporal-workflows/src/activities/co-managed-provisioning-activities.ts (Temporal activity); no actor',
+  'shared/services/emailService.ts': 'not called by any production path (test-only helper `createEmailService`); inbound email goes through emailWorkflowActions',
+  'packages/portal-shared/src/actions/portalInvitationActions.ts': '`createClientPortalUser` (called from packages/client-portal portalInvitationActions and server UserManagement) creates a portal user and its contact, gated by `user:create` on the own client, which the seat does not hold; deliberately not moved onto the command',
 };
 
 describe('contacts writer classification', () => {
