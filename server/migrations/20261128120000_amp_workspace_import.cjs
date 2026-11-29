@@ -36,14 +36,12 @@ exports.up = async function up(knex) {
   // Keep the lexical constraint; never interpolate these values into SQL identifiers.
   await knex.raw('ALTER TABLE document_associations DROP CONSTRAINT IF EXISTS document_associations_entity_type_check');
   await knex.raw("ALTER TABLE document_associations ADD CONSTRAINT document_associations_entity_type_check CHECK (entity_type ~ '^[a-z][a-z0-9_]{0,63}$') NOT VALID");
-  // The temporary archive has no compatibility or migration path. Its operational receipts are retired.
-  // Activations reference restores through a foreign key, so they go first.
-  for (const name of ['portable_workspace_activations', 'portable_workspace_restore_uploads', 'portable_workspace_restores', 'portable_restore_suspensions']) {
-    // migration-lint: allow 3 - the card orders the portable archive format deleted with no compatibility path; these tables only hold receipts of that retired restore engine, nothing reads them after this change
-    await knex.schema.dropTableIfExists(name);
-  }
+  // The retired portable restore tables (portable_workspace_activations, portable_workspace_restore_uploads,
+  // portable_workspace_restores, portable_restore_suspensions) are left in place, unused: the release still
+  // running during blue/green reads them (upgrade-order N-1 gate). A later contract migration drops them once
+  // no deployed release references them; tenant deletion keeps covering them until then.
 };
 exports.down = async function down() {
-  throw new Error('AMP workspace replacement is irreversible: retired archive receipts, activations and suspension state are not recreated');
+  throw new Error('AMP workspace replacement is irreversible: the widened suspension and ownership constraints are not narrowed back');
 };
 exports.config = { transaction: false };

@@ -194,9 +194,9 @@ describe('AMP workspace replacement', () => {
     expect(document.content).toContain(`\`/api/documents/download/${ids.file}\``);
     const inspection = await db('migration_reports').where({ tenant: target, migration_job_id: result.migrationJobId, report_type: 'inspection' }).first();
     expect(inspection.summary.exclusions).toContainEqual(expect.objectContaining({ reason: 'secret' }));
-    // The retired restore tables are gone after the replacement migration; nothing recreates them.
+    // The retired restore tables survive this release for N-1 compatibility, but the AMP restore never writes them.
     for (const table of ['portable_workspace_activations', 'portable_workspace_restore_uploads', 'portable_workspace_restores', 'portable_restore_suspensions']) {
-      expect((await db.raw('select to_regclass(?) as name', [table])).rows[0].name, table).toBeNull();
+      if ((await db.raw('select to_regclass(?) as name', [table])).rows[0].name) expect(await db(table).where({ tenant: target }), table).toHaveLength(0);
     }
     const before = await db('migration_identity_mappings').where({ tenant: target });
     expect((await service.importPackage(input)).state).toBe('completed');

@@ -628,6 +628,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'permissions', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'permissions_tenant_foreign' },
   { child: 'po_landed_costs', parent: 'purchase_orders', column: 'po_id', deleteRule: 'CASCADE', name: 'fk_po_landed_costs_po' },
   { child: 'policies', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'policies_tenant_foreign' },
+  { child: 'portable_workspace_activations', parent: 'portable_workspace_restores', column: '', deleteRule: 'NO ACTION', name: 'portable_workspace_activation_restore_fk' },
   { child: 'portal_domain_session_otts', parent: 'portal_domains', column: 'portal_domain_id', deleteRule: 'CASCADE', name: 'portal_domain_session_otts_portal_domain_id_foreign' },
   { child: 'portal_domain_session_otts', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'portal_domain_session_otts_tenant_foreign' },
   { child: 'portal_domain_session_otts', parent: 'users', column: 'user_id', deleteRule: 'CASCADE', name: 'portal_domain_session_otts_tenant_user_id_foreign' },

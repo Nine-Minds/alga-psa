@@ -106,15 +106,18 @@ describe('retired workspace archive surface', () => {
     expect(specifiers).toEqual([]);
   });
 
-  it('leaves the historical restore migrations untouched and adds one deletion migration after them', () => {
+  it('leaves the historical restore migrations untouched and keeps their tables through this release (N-1)', () => {
     const migrations = readdirSync(join(root, 'server/migrations')).filter(name => name.endsWith('.cjs')).sort();
     const deletion = migrations.find(name => name.endsWith('_amp_workspace_import.cjs'))!;
     expect(deletion).toBeDefined();
     expect(deletion.slice(0, 14) > '20261124010000').toBe(true);
     for (const historical of migrations.filter(name => /portable/.test(name))) expect(historical < deletion, historical).toBe(true);
     const source = readFileSync(join(root, 'server/migrations', deletion), 'utf8');
-    for (const table of ['portable_workspace_activations', 'portable_workspace_restore_uploads', 'portable_workspace_restores', 'portable_restore_suspensions']) {
-      expect(source, table).toContain(table);
+    // The release still serving during blue/green reads these tables, so no migration of this change may drop
+    // them (upgrade-order gate); a later contract migration does, once no deployed release references them.
+    for (const name of migrations.filter(name => name >= deletion)) {
+      const code = readFileSync(join(root, 'server/migrations', name), 'utf8').replace(/\/\/.*$/gm, '');
+      expect(code, name).not.toMatch(/dropTable|DROP\s+TABLE/i);
     }
     expect(source).toMatch(/exports\.down = async function down\(\) \{\s*throw new Error/);
   });

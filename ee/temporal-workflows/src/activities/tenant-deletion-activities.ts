@@ -498,6 +498,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_provisioning_operations',
   'co_managed_purchase_operations',
   'co_managed_independent_upgrades',
+  'portable_workspace_activations',
   'co_managed_upgrade_purchases',
   'tenant_license_state',
   'co_managed_meeting_creation_operations',
@@ -517,6 +518,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_archive_files',
   'co_managed_project_task_references',
   'collaboration_actor_references',
+  'portable_restore_suspensions',
+  'portable_workspace_restores',
+  'portable_workspace_restore_uploads',
   'co_managed_participation_evidence',
   // Handoffs FK to ticket work, which FKs to relationships: children first. References and
   // receipts reference the client/board/relationship rows deleted later.

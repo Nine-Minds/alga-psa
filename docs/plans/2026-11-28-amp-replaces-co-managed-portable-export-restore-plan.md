@@ -254,9 +254,12 @@ tenant.
   `migration_jobs.created_target` + `target_policies`; create `migration_staged_attachments`
   (tenant-scoped, distributed, `expires_at`, CHECK `sha256 ~ '^[a-f0-9]{64}$'` and
   `size <= 104857600`); widen `tenants.suspended_reason` to allow `amp_workspace_review`;
-  relax `document_associations.entity_type` to a lexical check; and **irreversibly drop**
-  `portable_workspace_restore_uploads`, `portable_workspace_restores`,
-  `portable_restore_suspensions`. `down` throws; `transaction: false`.
+  relax `document_associations.entity_type` to a lexical check (both CHECKs NOT VALID,
+  validated by `20261128120100_validate_amp_workspace_constraints.cjs`). `down` throws;
+  `transaction: false`. The four retired portable tables are **not** dropped in this
+  release: the upgrade-order (N-1, blue/green) gate requires that the release still in
+  production can keep using its tables. They stay unused and covered by tenant deletion
+  until a follow-up contract migration drops them after this release is deployed.
 - `server/scripts/import-amp-workspace.ts` (new): the installation-operator CLI that
   creates the fresh target tenant (suspended, reason `amp_workspace_review`), imports
   records + files, and reports the migration job id. Replaces
@@ -330,7 +333,8 @@ Delete, do not stub:
   (the manifest charter), and any portable references in `docs/reference/amp/README.md`.
 
 The four historical portable migrations remain in `server/migrations/` (never rewritten);
-the new migration in §8 drops their tables irreversibly.
+their tables stay (unused) through this release and are dropped by a later contract
+migration once no deployed release references them (expand/contract, upgrade-order gate).
 
 ## 11. Work order
 
