@@ -4102,3 +4102,129 @@ Results: all three typechecks clean (the `server` one needs CI's 14 GB budget; 8
 `ticketSlaStageEvents.transport` 3/3; guard OK. The 31 tickets test files that import an
 `@alga-psa/auth/*` subpath were run together as the alias check: 343/343. No database was created
 this round.
+
+## 2026-11-29 scoped round — second merge of main, AMP audit, SLA clocks on an isolated bus (mc15)
+
+### 1. Merge of current `origin/main` (`1456891b81`, 26 commits past the last merge)
+
+Merged, not rebased (`78b0b74e48`). Both conflicts were modify/delete, and both took main's
+deletion:
+
+- `packages/co-managed/src/portableWorkCatalog.ts` and
+  `server/src/test/unit/product/coManagedPortableSchemaContract.test.ts`. Main deleted the whole
+  co-managed portable export/restore surface in `0ebdd48627` and replaced it with AMP, so the
+  card's two edits there (carry `standard_category_id`; drop the two `display_itil_*` columns) had
+  nothing left to apply to. **F143 and T250 are removed from the feature and test lists**, and the
+  PRD's "Checks that came from main and had to change" records why.
+
+**Audit of main's replacement surface against this card.** Everything the operator named was read:
+
+- `packages/migration-spec/src/workspace.ts` (the AMP package dictionary) and
+  `server/src/lib/migrations/workspaceMapping.ts` (dictionary → native columns) carry **no ITIL
+  column at all**: no `display_itil_*`, no `is_from_itil_standard`, no `itil_priority_level`, no
+  `itil_impact`/`itil_urgency`. `work_boards` projects only name and description, so a restored
+  board takes the column defaults — `category_type`/`priority_type` both `'custom'`
+  (`20250930000001_rename_channels_to_boards.cjs:37-38`) — and its restored categories and
+  priorities are plain custom rows. A restore can therefore not produce an ITIL board, a flagged
+  category or a mixed board, and the board field rules hold by construction. `T232` now pins both
+  files in the place of the deleted portable catalogue.
+- `server/src/lib/migrations/appliers/entityAppliers.ts`: AMP's ticket apply still goes through
+  `TicketModel.createTicket` with `{ boardFieldPolicy: 'fallback' }` (R6/R7), which the merge kept
+  and which `itilCreateWritersContract` and the guard already pin.
+- `server/src/lib/migrations/appliers/workspaceAppliers.ts` inserts the restored rows itself. That
+  is a row restore of an exported workspace, not a board create: it must keep the package's own
+  ids, statuses and categories, so routing it through the one create would corrupt a restore. With
+  no ITIL field in the package it cannot break a card rule.
+- `packages/db/src/lib/tenantTableManifest.ts`, the deletion-order literal in
+  `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, and
+  `packages/db/src/lib/tenantTableMetadata.ts` (already carried it): the card's new table
+  `itil_category_remap` is registered in all three, deleted just before the categories it
+  remembers. It declares no foreign key, so `tenantTableForeignKeys.ts` needs no entry;
+  `generate-tenant-manifest.ts --place` reports no ordering constraint, and
+  `computeTenantDeletionOrder()` reports no violation. The golden counts move 637 → 638 (shared)
+  and 638 → 639 (the enterprise manifest).
+
+One consequence had to be settled: `isTenantTable` in the coverage analyzer is manifest
+membership, so registering the journal made `getTicketCategories`'s read of it (through
+`attachRetainedCategoryFilterIds`) count as touching tenant data. The action never had a
+permission check — its own `categories` read goes through the tenant-scoped table helper, a call
+form the analyzer does not attribute — so it is pinned with that reason beside its sibling
+`getTicketCategoriesByBoard`, which this card pinned for the same reason.
+
+**Migration order.** Main added `20261128120000_amp_workspace_import.cjs` and
+`20261128120100_validate_amp_workspace_constraints.cjs`, so the card's three `20261124…`
+migrations no longer sort last. Neither of main's two names `categories`, `priorities`, `boards`,
+`sla_policies`, `tickets` or anything ITIL, and `npm run lint:migrations` is clean on the merged
+tree (*0 violations, 22 annotations honoured, 0 undecided, 0 stale, 3 files scanned*), so **the
+card's migrations are not renamed**: nothing in them depends on main's two and no table is shared.
+
+### 2. SLA clocks on a bus of this slot's own
+
+`REDIS_PREFIX=alga-psa-mc15:` was appended to this worktree's `server/.env` (git-ignored) with a
+comment saying what it is for. **To undo it:** delete that line and the three comment lines above
+it from `server/.env` and restart the slot's dev server; nothing else holds the value, no other
+worktree's files or processes were touched, and the shared Redis and Postgres containers were not
+changed. The slot's only event-bus process is the dev server on port 3115 (no worker runs for this
+slot); after the restart its log shows the consumer groups on the prefixed streams, e.g.
+`[EventBus] Created consumer group for stream: alga-psa-mc15:event-stream:global:TICKET_CREATED`.
+
+Then the proof, on a new ITIL board created through the `createBoard` server action (board came out
+`itil/itil` with the tenant's `ITIL Standard` policy, `is_itil_standard=true`):
+
+| ticket created by | policy | start | response due | resolution due |
+| --- | --- | --- | --- | --- |
+| `addTicket` server action (the web path, posted as a form) | set | set | set | set |
+| `POST /api/v1/tickets` (201) | set | set | set | set |
+
+The slot's own log handled both events — two `[SlaSubscriber] Handling TICKET_CREATED` followed by
+two `[SlaSubscriber] Started SLA tracking for ticket`, and no `Ticket not found for
+TICKET_CREATED` line. So the REST ticket's missing clocks in the earlier browser check were the
+shared bus, not this branch. Afterwards the two tickets, the board and the temporary API key the
+REST half needed were deleted again, and the proof script (which resolves dev server-action ids
+out of the running slot's turbopack chunks, so it only works on a dev build) was not kept.
+
+### Verification for this round
+
+```sh
+npm run lint:migrations
+npm install && npm run build:shared && npx nx build-deps server
+npm run artifacts:check
+npm run guard:ticket-board-field-rules && npm run test:i18n
+cd server && npx vitest run --config vitest.config.ts \
+  src/test/unit/product/permissionCoverage.contract.test.ts \
+  src/test/unit/product/readAuthorizationCoverage.contract.test.ts \
+  src/test/unit/temporal/tenantDeletionManifestCoverage.test.ts \
+  src/test/unit/contract/tenantLifecycleLists.contract.test.ts \
+  src/test/unit/itilCleanupContract.test.ts
+cd packages/db && npx vitest run src/lib/tenantTableManifest.*.test.ts
+cd ee/temporal-workflows && npx vitest run --config vitest.no-docker.config.ts \
+  src/db/__tests__/tenantTableManifest.test.ts
+cd server && npx vitest run --config vitest.config.ts $(ls src/test/unit | grep -i '^itil' | sed 's|^|src/test/unit/|') \
+  src/test/unit/api/boardService.itilDelete.test.ts src/test/unit/api/ticketItilLevel.responses.test.ts \
+  src/test/unit/sla/slaSubscriber*.test.ts
+cd server && TEST_DB_NAME=test_db_mc15 DB_HOST=127.0.0.1 DB_PORT=5432 \
+  npx vitest run --config vitest.config.ts src/test/integration/itil*.ts
+cd packages/co-managed && npx tsc --noEmit
+cd packages/db && npx tsc --noEmit
+cd packages/tickets && npx tsc --noEmit
+cd ee/temporal-workflows && npx tsc --noEmit
+cd server && NODE_OPTIONS=--max-old-space-size=14336 npx tsc --noEmit -p tsconfig.json
+```
+
+Results: migration lint clean; `artifacts:check` **clean (0 drifted files, OpenAPI additive)** —
+the OpenAPI, MCP and chat registries and the 106 pseudo-locale files were regenerated rather than
+hand-merged, and the drift allow-list needed no new entry; guard OK; i18n 81/81; the pinned
+permission and read-coverage lists 9/9; the manifest suites 29/29 (shared) and 10/10 (enterprise);
+ITIL unit **30 files / 256 tests**; ITIL integration **15 files / 216 tests**, the
+second-ITIL-board surface suite 44/44 with no expected-fail rows; five typechecks clean (`server`
+at CI's 14 GB budget, as before). `npx nx build-deps server` built every dependency package; only
+the terminal Next production build OOMs at the 8 GB ceiling on this host, as in the previous
+round. The slot was brought in line with the merged branch: `npm install`, packages rebuilt, CE+EE
+migrations run on this slot's database (batch 63, main's two AMP migrations), dev server restarted
+on 3115.
+
+The suite database `test_db_mc15` this run created on the shared Postgres was dropped again, with
+the three ITIL migration/edit test databases earlier rounds had left behind.
+
+The White Rabbit finally hears his own watch tick, now that the other rabbits run on their own
+streams. 🐇⏱️

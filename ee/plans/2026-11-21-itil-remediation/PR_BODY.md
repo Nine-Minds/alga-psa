@@ -48,7 +48,55 @@ policy to an existing board.
 
 ## Testing
 
-Current round on mc15 (the fourth category delete now keeps the standard identity):
+Current round on mc15 (second merge of current main, and the SLA clocks proven on a bus of this
+slot's own):
+
+- **Current `origin/main` merged** (merge, not rebase; 26 commits). Both conflicts were
+  modify/delete and took main's deletion: main removed the co-managed portable export/restore
+  surface and replaced it with AMP, so the card's two edits there (carry the standard-category
+  link; drop the two board display columns) had nothing left to apply to. The two feature/test
+  entries that only described that surface are removed from the plan lists, and the PRD says so.
+- **Main's replacement surface audited against this card.** The AMP package dictionary and its
+  dictionary→column mapping carry no ITIL column at all, so a restored board takes the custom
+  column defaults and its restored categories and priorities are plain custom rows: a restore
+  cannot produce an ITIL board, a flagged category or a mixed board. AMP's ticket apply already
+  goes through the shared model with the fall-back board-field policy. The cleanup contract now
+  pins those two files in the place of the deleted catalogue. The card's new journal table is
+  registered in main's tenant table manifest, in the enterprise deletion-order literal and in the
+  table metadata, deleted just before the categories it remembers; the golden counts move by one
+  in each list, and the ordering engine reports no violation.
+- **Migration order**: main's two new migrations share no table with the card's three and nothing
+  in the card's depends on them, and `npm run lint:migrations` is clean on the merged tree (0
+  violations, 22 annotations honoured, none stale), so the card's migrations were **not renamed**.
+- **Artifacts regenerated, not hand-merged**: `npm run artifacts:check` rebuilt the CE/EE OpenAPI
+  documents, the MCP and chat registries and the pseudo-locales and reported clean (0 drifted
+  files, OpenAPI additive); the drift allow-list needed no new entry.
+- **Checks re-run after the merge**: board-field guard OK; `npm run test:i18n` 81/81; the pinned
+  permission and read-coverage lists 9/9; the manifest suites 29/29 and 10/10; five typechecks
+  clean (`co-managed`, `db`, `tickets`, `temporal-workflows`, `server`). One consequence of
+  registering the journal in the manifest had to be settled: the coverage analyzer takes its
+  tenant-table set from that manifest, so the unguarded category picker's read of the journal
+  became visible; the action never had a permission check and is pinned with that reason beside its
+  sibling.
+- **Every ITIL suite re-run**: 30 unit suites / 256 tests, and 15 integration suites / 216 tests
+  against a slot-local PostgreSQL, the second-ITIL-board surface suite at 44/44 with no
+  expected-fail rows.
+- **SLA clocks proven on an isolated event bus.** The earlier check's REST ticket had no clocks
+  because every checkout on this host shares one event-bus namespace and consumer group, so a
+  created-event can be delivered to a server that cannot see the ticket. With a slot-local prefix
+  set in the slot's own (git-ignored) environment file and the dev server restarted, a new ITIL
+  board created through the server action came out with the ITIL Standard policy, and a ticket
+  created through the web action path and a ticket created through `POST /api/v1/tickets` both got
+  that policy, a start time and both due times, with the slot's own log handling both events and no
+  "ticket not found" redelivery. The board, both tickets and the temporary API key were removed
+  afterwards. That is host setup, not a product change: no branch code was changed for it.
+- Feature and test accounting is now **147 features and 307 tests** implemented, each with its
+  `commitGroup`: the two entries that described the surface main deleted are gone, and no test
+  points at a removed feature.
+- The Next production build on this host still runs out of its 8 GB heap; every dependency package
+  built. No browser tour, no CI monitoring and no broad suite was repeated.
+
+Previous round on mc15 (the fourth category delete now keeps the standard identity):
 
 - **The generic reference-data delete was the one category delete without retention.** The
   `categories` branch of `deleteReferenceDataItem` — the delete behind the onboarding wizard's
@@ -63,7 +111,8 @@ Current round on mc15 (the fourth category delete now keeps the standard identit
   PRD and the SCRATCHPAD now name all four deletes. No broad suite, browser tour or CI job was
   repeated for this scoped repair.
 
-Previous round on mc15 (two stale test expectations this card left behind; no product code changed):
+Round before that on mc15 (two stale test expectations this card left behind; no product code
+changed):
 
 - **`boardService.writable`'s delete expectation named two of the three delete options.**
   `confirmLastItilBoard: true` reached `BoardService.delete` after the assertion was written. REST
@@ -80,7 +129,7 @@ Previous round on mc15 (two stale test expectations this card left behind; no pr
 - Feature and test accounting is unchanged: 148 features and 308 tests implemented, each with its
   `commitGroup`. No broad suite, browser tour or CI job was repeated for that scoped repair.
 
-Round before that on mc15 (after-merge checks, workflow create echo, single-category delete
+Earlier round on mc15 (after-merge checks, workflow create echo, single-category delete
 identity):
 
 - **Branch is level with `origin/main`** (0 commits behind; the merge of current main was made
