@@ -1,8 +1,15 @@
+/**
+ * The recovery this covers only exists in the enterprise edition: the committed SLA is replayed
+ * through the EE Temporal backend and the worker's own workflow runs it. The test therefore lives
+ * in the EE app, which may depend on the CE app and on the worker. The reverse — a `server` test
+ * importing the worker — would make the community image build the separately deployed worker
+ * (`tools/nx-tests/nxWorkspace.test.ts` holds that boundary).
+ */
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../../../shared/test-utils/itilSqliteKnex';
 import { registerSlaPauseCondition, resetSlaPauseConditionsForTests } from '@alga-psa/shared/lib/sla/slaPauseConditions';
-import { TemporalSlaBackend } from '../../../../../ee/server/src/lib/sla/TemporalSlaBackend';
+import { TemporalSlaBackend } from '../../../lib/sla/TemporalSlaBackend';
 
 const mocks = vi.hoisted(() => ({
   db: undefined as any,
@@ -30,7 +37,7 @@ vi.mock('@temporalio/workflow', () => ({
   log: { info: vi.fn(), warn: vi.fn() },
   proxyActivities: () => ({
     calculateNextWakeTime: async ({ currentTime, targetMinutes, schedule, pauseMinutes }: any) => {
-      const { calculateDeadline } = await import('../../../../../packages/sla/src/services/businessHoursCalculator');
+      const { calculateDeadline } = await import('../../../../../../packages/sla/src/services/businessHoursCalculator');
       return new Date(calculateDeadline(schedule, new Date(currentTime), targetMinutes).getTime() + pauseMinutes * 60_000).toISOString();
     },
     completeIfTicketClosed: async () => {
@@ -58,25 +65,25 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 // SQLite executes the real service DML and transactions; advisory locks require Postgres.
-vi.mock('../../../../../packages/sla/src/services/slaLock', () => ({
+vi.mock('../../../../../../packages/sla/src/services/slaLock', () => ({
   acquireTicketSlaLock: vi.fn(async () => undefined),
 }));
-vi.mock('../../../../../packages/sla/src/services/backends/SlaBackendFactory', () => ({
+vi.mock('../../../../../../packages/sla/src/services/backends/SlaBackendFactory', () => ({
   SlaBackendFactory: { getBackend: async () => mocks.backend },
 }));
 vi.mock('@alga-psa/sla', async () => ({
-  ...await import('../../../../../packages/sla/src/services/slaService'),
-  ...await import('../../../../../packages/sla/src/services/slaPauseService'),
-  ...await import('../../../../../packages/sla/src/services/slaBackendActions'),
+  ...await import('../../../../../../packages/sla/src/services/slaService'),
+  ...await import('../../../../../../packages/sla/src/services/slaPauseService'),
+  ...await import('../../../../../../packages/sla/src/services/slaBackendActions'),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: (...args: unknown[]) => mocks.publish(...args),
 }));
 
-import { __testHooks } from '../../../lib/eventBus/subscribers/slaSubscriber';
-import { pauseSla, resumeSla } from '../../../../../packages/sla/src/services/slaPauseService';
-import { recordFirstResponse, recordResolution } from '../../../../../packages/sla/src/services/slaService';
-import { slaTicketWorkflow } from '../../../../../ee/temporal-workflows/src/workflows/sla-ticket-workflow';
+import { __testHooks } from '../../../../../../server/src/lib/eventBus/subscribers/slaSubscriber';
+import { pauseSla, resumeSla } from '../../../../../../packages/sla/src/services/slaPauseService';
+import { recordFirstResponse, recordResolution } from '../../../../../../packages/sla/src/services/slaService';
+import { slaTicketWorkflow } from '../../../../../temporal-workflows/src/workflows/sla-ticket-workflow';
 
 describe('T278: committed creation pause survives publication recovery', () => {
   const tenant = randomUUID(), ticketId = randomUUID(), policyId = randomUUID();

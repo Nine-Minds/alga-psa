@@ -1929,7 +1929,7 @@ Added behavioral suites:
 - `server/src/test/unit/onboarding/onboardingTicketPriorityOrder.test.ts`: the real wizard and
   shared create core with an initially empty priority catalog, compared with settings creation.
 
-`server/test-utils/itilSqliteKnex.ts` supplies connectionless, in-memory SQL for these focused
+`shared/test-utils/itilSqliteKnex.ts` supplies connectionless, in-memory SQL for these focused
 regressions. It runs real Knex PostgreSQL DML through Node 22's SQLite, translating only the
 portable bindings/casts used here. It does not simulate PostgreSQL DDL, Citus, row locks or
 transaction isolation. Those remain the responsibility of the existing database suites. The
@@ -4228,3 +4228,72 @@ the three ITIL migration/edit test databases earlier rounds had left behind.
 
 The White Rabbit finally hears his own watch tick, now that the other rabbits run on their own
 streams. 🐇⏱️
+
+## Round of 2026-11-29: the test fixtures had to respect the Nx layering
+
+The `circular-deps` workflow went red on the branch and green on main: 9 cycles against the
+3-cycle baseline, 6 of them new. A second gate was red for the same reason, `test:nx`
+(`tools/nx-tests/nxWorkspace.test.ts`, run on PRs through `production-regression.yml` →
+`workspace-tests.yml` → the `nx-tooling` lane): "plans dependency builds without prematurely
+building the server" failed, because `nx build-deps server` now scheduled a build of the
+separately deployed EE worker.
+
+Nx derives project edges from every import statement, test files included, so four test-only
+imports of this card created library→application and application→application edges. `server`
+depends on nearly every library, so each library→`server` edge closed a cycle:
+
+| Import | Edge | New home |
+| --- | --- | --- |
+| `server/test-utils/itilSqliteKnex.ts` from `shared`, `documents`, `inventory`, `tickets`, `co-managed` tests | 5 × lib→`server` | `shared/test-utils/itilSqliteKnex.ts`. It only needs Knex, and `shared` sits below every consumer, so the edges now point down. |
+| `server/public/locales/es/msp/settings.json` imported as a module from two `tickets` tests | `tickets`→`server` (static + dynamic) | Read with `readFileSync`, the convention already used by `packages/ui` and `packages/clients` locale tests. A file read is not a dependency. |
+| `shared/services/tickets/ticketSlaStageEvents` from a `packages/event-bus` test | `event-bus`→`shared` | The test moved to `shared/services/tickets/ticketSlaStageEvents.transport.test.ts`, beside the publisher it covers; `shared`→`event-bus` is the real direction. |
+| `ee/temporal-workflows/.../sla-ticket-workflow` from a `server` test | `server`→`temporal-workflows` | The test moved to `ee/server/src/__tests__/unit/sla/slaSubscriber.pauseRecovery.test.ts`. The recovery it covers only exists in the enterprise edition (EE Temporal backend, EE worker), and `ee/server` may depend on both the CE app and the worker. |
+
+The baseline in `.github/known-cycles.json` was deliberately left at its three entries. Baselining
+`server -> temporal-workflows` would not have helped: main's build-plan gate forbids that edge
+whether or not it is a known cycle, because it puts the EE worker into the community image build.
+
+Homes were chosen so that no suite loses a CI lane: `shared/**` and `packages/**` tests are in the
+server unit shards' include (`server/vitest.config.ts`), and `ee/server/src/__tests__/unit/**` is
+the `enterprise-unit` lane's own set (`scripts/lib/test-discovery.mjs`), which
+`production-regression.yml` runs on every pull request. `temporal-workflows` was ruled out as a
+home for the recovery test: `unit-tests.yml` excludes that project, so the test would have stopped
+running on PRs.
+
+Verification of the repair:
+
+```
+npx nx graph --file=/tmp/graph.json
+node scripts/check-circular-deps.mjs /tmp/graph.json --baseline .github/known-cycles.json
+node scripts/guard-keyboard-shortcuts-boundary.mjs --graph /tmp/graph.json
+npx vitest run --config tools/nx-tests/vitest.config.ts tools/nx-tests/nxWorkspace.test.ts
+npm run guard:ticket-board-field-rules
+cd server && SKIP_DB_TESTS=1 npx vitest run migrations/__tests__/itilCategoryCompatibility.test.ts \
+  $(ls src/test/unit | grep -i '^itil' | sed 's|^|src/test/unit/|') \
+  src/test/unit/api/{boardService.itilDelete,ticketItilLevel.responses,ticketService.standardCategories,kbArticleService.standardCategories}.test.ts \
+  src/test/unit/sla/slaSubscriber.completionRecovery.test.ts \
+  src/test/unit/onboarding/{onboardingCategoryRules,onboardingTicketPriorityOrder}.test.ts \
+  ../shared/services/tickets/ticketSlaStageEvents.transport.test.ts \
+  ../packages/tickets/src/components/settings/BoardsSettings.boardTypeSwitch.test.tsx \
+  ../packages/tickets/src/actions/board-actions/boardActions.mutationGuard.test.ts \
+  ../packages/tickets/src/components/TicketingDashboardContainer.savedCategories.test.tsx
+cd shared && npx vitest run models/__tests__/ticketModel.categoryNormalization.test.ts \
+  services/tickets/ticketSlaStageEvents.transport.test.ts
+cd ee/server && npx vitest run --config vitest.unit.config.ts src/__tests__/unit/sla/slaSubscriber.pauseRecovery.test.ts
+cd packages/documents && npx vitest run tests/kbArticleStandardCategories.test.ts
+cd packages/inventory && npx vitest run src/lib/ghostUsage.standardCategories.test.ts
+cd packages/co-managed && npx vitest run src/ticketEditing.categoryTranslation.test.ts
+cd shared && npx tsc --noEmit
+cd packages/tickets && npx tsc --noEmit
+```
+
+Results: 3 cycles found, 3 known, **no new circular dependencies** (exit 0); the boundary guard OK;
+`nxWorkspace.test.ts` **9/9** (the build-plan case that was red is green); the card's guard OK; the
+moved and touched suites **all green and at their previous counts** — the recovery test 10/10 in
+`ee/server`, the transport test 3/3 under both the `shared` and the server lane configs, the three
+`tickets` suites 44/44, the 18 server ITIL suites (unit, api, onboarding and the migration
+compatibility suite) 140/140, `shared` 5/5, and the three package
+suites 3/3 each. No feature or test entry changed meaning; no production code was touched.
+
+The Cheshire Cat kept its grin and moved to a lower branch, so the tree stopped eating its own
+tail. 🐈🌳

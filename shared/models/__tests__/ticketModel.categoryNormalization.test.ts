@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../server/test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../test-utils/itilSqliteKnex';
 import { TicketModel, ticketSchema } from '../ticketModel';
 import { silentTicketCreation } from '../../lib/tickets/ticketLifecycleEvents';
 

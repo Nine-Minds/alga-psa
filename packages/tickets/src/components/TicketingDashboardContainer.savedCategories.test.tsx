@@ -3,7 +3,7 @@ import React from 'react';
 import { randomUUID } from 'node:crypto';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../../server/test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import { createTicketQuerySchema } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { ticketFiltersToPredicates } from '../lib/ticketFilterPredicates';

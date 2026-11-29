@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
 const mocks = vi.hoisted(() => ({ db: undefined as any, publish: vi.fn(), complete: vi.fn(), rollback: false }));
 vi.mock('@alga-psa/db', () => ({

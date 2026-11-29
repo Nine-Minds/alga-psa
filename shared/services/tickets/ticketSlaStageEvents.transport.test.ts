@@ -1,6 +1,11 @@
+/**
+ * The publisher under test is this package's; the event bus it writes through is one of its
+ * dependencies. The test therefore lives beside the publisher: a test in `@alga-psa/event-bus`
+ * that imports `shared` would reverse that direction and close an Nx dependency cycle.
+ */
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { useIsolatedEventBusModules } from '@alga-psa/event-bus/testing/isolatedEventBusModules';
 
 const mocks = vi.hoisted(() => ({ createClient: vi.fn(), getSecret: vi.fn() }));
 vi.mock('redis', () => ({ createClient: mocks.createClient }));
@@ -27,7 +32,7 @@ describe('SLA stage delivery through the real publisher and event bus', () => {
         buildTicketResolutionSlaStageEnteredEvent,
         buildTicketResolutionSlaStageCompletionEvent,
         publishWorkflowTicketSlaStageEvent,
-      } = await import('../../../shared/services/tickets/ticketSlaStageEvents');
+      } = await import('./ticketSlaStageEvents');
       const fields = {
         tenantId: '00000000-0000-4000-8000-000000000001',
         ticketId: '00000000-0000-4000-8000-000000000002',
@@ -63,7 +68,7 @@ describe('SLA stage delivery through the real publisher and event bus', () => {
           ...(stage === 'entered' ? provenance : {}),
         });
       }
-      const { getEventBus } = await import('./eventBus');
+      const { getEventBus } = await import('@alga-psa/event-bus/eventBus');
       await getEventBus().close();
     },
   );

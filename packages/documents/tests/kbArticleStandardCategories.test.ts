@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../server/test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../shared/test-utils/itilSqliteKnex';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args), hasPermission: async () => true }));

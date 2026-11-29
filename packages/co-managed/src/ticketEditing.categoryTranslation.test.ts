@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../server/test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../shared/test-utils/itilSqliteKnex';
 
 vi.mock('./sharedWork', () => ({ withCoManagedSharedWork: async (trx: any, actor: any, resource: any, _action: any, fn: any) =>
   fn({ trx, actor, resource, redactedFields: [], sessionId: actor.sessionId }) }));

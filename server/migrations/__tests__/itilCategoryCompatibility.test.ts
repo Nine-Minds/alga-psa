@@ -9,7 +9,7 @@ import { createTicketQuerySchema } from '@alga-psa/shared/lib/ticketQuery/ticket
 import { matchingRuleTemplateIds } from '@alga-psa/shared/lib/ticketChecklists/applyTemplates';
 import { attachRetainedCategoryFilterIds, translateStandardCategoryForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
-import { itilSqliteKnex } from '../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../shared/test-utils/itilSqliteKnex';
 
 const file = resolve(__dirname, '../20261124120000_itil_categories_per_board.cjs');
 // Exercise the migration's real data phases without invoking schema/bootstrap on a shared server.

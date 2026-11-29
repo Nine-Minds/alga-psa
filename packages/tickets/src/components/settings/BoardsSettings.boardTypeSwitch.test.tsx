@@ -11,12 +11,20 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import BoardsSettings from './BoardsSettings';
 import { toast } from 'react-hot-toast';
 import i18next from 'i18next';
-import spanishSettings from '../../../../../server/public/locales/es/msp/settings.json';
+
+// The shipped locale pack is read, not imported: a module import from this package to the
+// server app's public tree is an Nx dependency edge, and a package must not depend on the
+// application it is built into.
+const spanishSettings = JSON.parse(readFileSync(
+  resolve(__dirname, '../../../../../server/public/locales/es/msp/settings.json'), 'utf8',
+));
 
 const getAllBoardsMock = vi.fn();
 const createBoardMock = vi.fn();
@@ -435,8 +443,7 @@ describe('BoardsSettings board type switch', () => {
   });
 
   it('shows the localized action refusal without changing the board', async () => {
-    const { default: pack } = await import('../../../../../server/public/locales/es/msp/settings.json');
-    const message = pack.ticketing.boards.errors.noCustomPriorities;
+    const message = spanishSettings.ticketing.boards.errors.noCustomPriorities;
     switchBoardTypeMock.mockResolvedValue({ actionError: message, messageKey: 'msp/settings:ticketing.boards.errors.noCustomPriorities' });
     getAllBoardsMock.mockResolvedValue([{ board_id: 'board-itil', board_name: 'Standard board', category_type: 'itil', priority_type: 'itil' }]);
     getBoardTypeSwitchSummaryMock.mockResolvedValue({ boardId: 'board-itil', boardName: 'Standard board', from: 'itil', to: 'custom', mixed: false,

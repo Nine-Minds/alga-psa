@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { TicketService } from '../../../lib/api/services/TicketService';
 import { getTicketById } from '@alga-psa/tickets/actions/ticketActions';
-import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
 const state = vi.hoisted(() => ({
   db: null as any,

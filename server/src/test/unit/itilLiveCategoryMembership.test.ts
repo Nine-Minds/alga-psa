@@ -5,7 +5,7 @@ import { createTicketQuerySchema } from '@alga-psa/shared/lib/ticketQuery/ticket
 import { ticketFiltersToPredicates } from '@alga-psa/tickets/lib/ticketFilterPredicates';
 import { ChangedSinceLoad } from '@alga-psa/tickets/lib/changedSinceLoad';
 import { handleTicketListChangeForDashboard } from '@alga-psa/tickets/lib/liveTicketChangeWiring';
-import { itilSqliteKnex } from '../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const tenant = randomUUID(), first = randomUUID(), second = randomUUID(), custom = randomUUID(), old = randomUUID(), standard = randomUUID();

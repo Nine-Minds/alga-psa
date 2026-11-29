@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { withTransaction } from '@alga-psa/db';
 import { createBoardRecord } from '@alga-psa/shared/lib/tickets/boardCreateCore';
 import { summariseBoardTypeSwitch, updateBoardCore } from '@alga-psa/tickets/services/boardLifecycle';
-import { itilSqliteKnex } from '../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 
 const published = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: published }));

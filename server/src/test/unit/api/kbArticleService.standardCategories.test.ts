@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KbArticleService } from '../../../lib/api/services/KbArticleService';
-import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
 const readScope = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/authorization/knowledgeBaseReadAuthorization', async importOriginal => ({

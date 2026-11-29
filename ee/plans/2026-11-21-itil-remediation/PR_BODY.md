@@ -48,7 +48,30 @@ policy to an existing board.
 
 ## Testing
 
-Current round on mc15 (second merge of current main, and the SLA clocks proven on a bus of this
+Current round: the card's new test fixtures put where the workspace's layering allows.
+
+- **Two graph gates from main were red and are green again.** `circular-deps` reported 6 new
+  cycles against its 3-cycle baseline, and `tools/nx-tests/nxWorkspace.test.ts` (run on pull
+  requests) failed "plans dependency builds without prematurely building the server". Both came
+  from four test-only imports: five tests imported the SQLite fixture out of the `server` app, two
+  imported a locale pack as a module, one event-bus test imported the shared publisher, and one
+  `server` test imported the EE worker's SLA workflow, which put the separately deployed worker
+  into `nx build-deps server`. The fixture now lives in `shared/test-utils/`, the locale pack is
+  read with `readFileSync` the way other packages' locale tests read it, the transport test sits
+  beside the publisher in `shared/services/tickets/`, and the enterprise-only SLA recovery test
+  sits in `ee/server/src/__tests__/unit/sla/`. The known-cycles baseline is unchanged, and every
+  moved suite keeps a pull-request lane.
+- After the moves: `check-circular-deps` reports **3 cycles, 3 known, none new**;
+  `guard-keyboard-shortcuts-boundary` OK; `nxWorkspace.test.ts` **9/9**;
+  `guard:ticket-board-field-rules` OK.
+- The moved and touched suites, at their previous counts: the SLA recovery test **10/10** in
+  `ee/server`, the transport test **3/3** under both the `shared` and the server lane configs, the
+  three `tickets` suites **44/44**, 18 server ITIL suites **140/140**, `shared` **5/5**, and the
+  `documents`, `inventory` and `co-managed` suites **3/3** each.
+- Typechecks clean: `shared`, `packages/tickets`, `packages/co-managed`, `packages/documents`,
+  `packages/inventory`, `packages/event-bus`, `ee/server` and `server`.
+
+Earlier round (second merge of current main, and the SLA clocks proven on a bus of this
 slot's own):
 
 - **Current `origin/main` merged** (merge, not rebase; 26 commits). Both conflicts were

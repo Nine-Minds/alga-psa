@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TicketService } from '../../../lib/api/services/TicketService';
-import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
 const readable = vi.hoisted(() => vi.fn(() => true));
 vi.mock('../../../lib/api/controllers/authorizationKernel', async (importOriginal) => ({

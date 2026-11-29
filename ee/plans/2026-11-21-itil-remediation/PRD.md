@@ -684,6 +684,28 @@ used `t('common.loading', …)` with an inline English default, a key that resol
 `BoardsSettings.tsx`'s namespaces. It is now `ticketing.boards.dialog.changeBoardTypeLoading` in
 every locale, and `itilBoardTypeSwitchContract.test.ts` pins it with the dialog's other strings.
 
+Two graph gates from main — `.github/workflows/circular-deps.yml` and
+`tools/nx-tests/nxWorkspace.test.ts` — rejected where four of the card's new test files sat, not
+what they assert. Nx reads test imports as project edges, so a fixture in the `server` app that a
+library imports points a library at the application, and `server` depends on nearly every library:
+five such imports of the SQLite fixture, plus two locale-pack module imports, produced six new
+cycles, and a `server` test importing the EE worker's SLA workflow put the separately deployed
+worker into `nx build-deps server`. No feature or test changed meaning; each fixture moved to the
+layer that owns it, and every suite kept a pull-request lane:
+
+- `server/test-utils/itilSqliteKnex.ts` → `shared/test-utils/itilSqliteKnex.ts`. It needs only
+  Knex, and `shared` sits below `tickets`, `documents`, `inventory`, `co-managed` and the apps.
+- The two `tickets` tests that imported `server/public/locales/es/msp/settings.json` as a module
+  now read it with `readFileSync`, as the `packages/ui` and `packages/clients` locale tests do.
+- The SLA-stage transport test moved from `packages/event-bus` to
+  `shared/services/tickets/ticketSlaStageEvents.transport.test.ts`, beside the publisher it
+  covers; `shared` → `event-bus` is the direction that exists.
+- `slaSubscriber.pauseRecovery.test.ts` moved to `ee/server/src/__tests__/unit/sla/`. The recovery
+  it proves is enterprise-only (EE Temporal backend, EE worker workflow), and `ee/server` may
+  depend on the CE app and on the worker. `.github/known-cycles.json` was left at its three
+  entries on purpose: baselining `server -> temporal-workflows` would still have failed main's
+  build-plan gate, which forbids that edge however it is classified.
+
 ### Tests that pin source text rather than behaviour
 
 Converted in the earlier round: T194 (the board import is driven end to end; only "reference-data

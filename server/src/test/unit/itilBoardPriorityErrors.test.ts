@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
-import { itilSqliteKnex } from '../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const tenant = randomUUID(), userId = randomUUID(), boardId = randomUUID();

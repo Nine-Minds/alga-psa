@@ -5,7 +5,7 @@ import { deleteBoardCore } from '@alga-psa/tickets/services/boardLifecycle';
 import { attachRetainedCategoryFilterIds, translateStandardCategoryPairForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import { createTicketQuerySchema } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
-import { itilSqliteKnex } from '../../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
 const cleanup = vi.hoisted(() => vi.fn(async () => ({ prioritiesDeleted: 2, prioritiesSkippedReason: 'still used' })));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn() }));

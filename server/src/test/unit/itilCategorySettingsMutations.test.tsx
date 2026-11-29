@@ -7,7 +7,7 @@ import '@testing-library/jest-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
 import { toast } from 'react-hot-toast';
-import { itilSqliteKnex } from '../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 import esTickets from '../../../public/locales/es/features/tickets.json';
 import esCommon from '../../../public/locales/es/common.json';
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 
 vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
   captureTicketTransitionSnapshot: vi.fn(async () => ({})),

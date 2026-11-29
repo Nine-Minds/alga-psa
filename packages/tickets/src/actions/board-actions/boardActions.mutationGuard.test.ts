@@ -3,6 +3,8 @@
  * check, then an unconditional ticket_settings:<action> check, then a strict
  * input projection — all before any read or write.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let currentUser: any;
@@ -24,7 +26,11 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async () => {
-    const { default: pack } = await import('../../../../../server/public/locales/es/msp/settings.json');
+    // Read, never import: a module import from this package to the server app's public tree
+    // is an Nx dependency edge, and a package must not depend on the application it is built into.
+    const pack = JSON.parse(readFileSync(
+      resolve(__dirname, '../../../../../server/public/locales/es/msp/settings.json'), 'utf8',
+    ));
     return { t: (key: string) => key.split('.').reduce((value: any, part) => value?.[part], pack) };
   },
 }));

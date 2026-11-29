@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { itilSqliteKnex } from '../../../../server/test-utils/itilSqliteKnex';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 import { queryGhostUsageReport, selectClassifiableCandidates } from './ghostUsage';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
