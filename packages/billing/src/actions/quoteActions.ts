@@ -490,6 +490,18 @@ async function projectMutationQuoteResult(
   return projectQuoteRecord(quote, decision.redactedFields) ?? quoteReadSuppressedError();
 }
 
+/** A sent/resent/reminded quote, projected like any other quote return, with its delivery report attached. */
+async function projectSendResult(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  user: BillingAuthUser,
+  quote: IQuote,
+  delivery: QuoteEmailDelivery
+): Promise<QuoteSendResult | ActionPermissionError> {
+  const projected = await projectMutationQuoteResult(knex, tenant, user, quote);
+  return 'permissionError' in projected ? projected : withEmailDelivery(projected, delivery);
+}
+
 const QUOTE_DATE_FIELDS = [
   'quote_date',
   'valid_until',
@@ -1747,7 +1759,9 @@ export const duplicateQuote = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, duplicatedQuote.quote_id) as IQuote;
+    return await projectMutationQuoteResult(
+      trx, tenant, user as BillingAuthUser, await Quote.getById(trx, tenant, duplicatedQuote.quote_id) as IQuote
+    );
   });
   });
 });
@@ -1825,7 +1839,9 @@ export const saveQuoteAsTemplate = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, templateQuote.quote_id) as IQuote;
+    return await projectMutationQuoteResult(
+      trx, tenant, user as BillingAuthUser, await Quote.getById(trx, tenant, templateQuote.quote_id) as IQuote
+    );
   });
   });
 });
@@ -1849,7 +1865,8 @@ export const createQuoteRevision = withAuth(async (
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await withTransaction(knex, (trx) => Quote.createRevision(trx, tenant, quoteId, getActorUserId(user)));
+  const revisedQuote = await withTransaction(knex, (trx) => Quote.createRevision(trx, tenant, quoteId, getActorUserId(user)));
+  return await projectMutationQuoteResult(knex, tenant, user as BillingAuthUser, revisedQuote);
   });
 });
 
@@ -1907,7 +1924,13 @@ export const listQuoteVersions = withAuth(async (
   if (!readableQuote) {
     return permissionError('Permission denied: Cannot read quote', 'msp/quotes:errors.permissions.readOne');
   }
-  return await Quote.listVersions(knex, tenant, quoteId);
+  // Every version carries its lines: each is answered under its own read decision, like getQuote.
+  const versions = await Quote.listVersions(knex, tenant, quoteId);
+  const projected = await Promise.all(versions.map(async (version) => {
+    const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, version);
+    return decision.allowed ? projectQuoteRecord(version, decision.redactedFields) : null;
+  }));
+  return projected.filter((version): version is IQuote => version !== null);
 });
 
 /**
@@ -2176,7 +2199,7 @@ export const markQuoteAccepted = withAuth(async (
       throw new Error('Only sent quotes can be marked as accepted');
     }
 
-    return result.quote;
+    return await projectMutationQuoteResult(trx, tenant, user as BillingAuthUser, result.quote as IQuote);
   });
   });
 });
@@ -2268,7 +2291,7 @@ export const sendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return await projectSendResult(knex, tenant, user as BillingAuthUser, await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
   });
 });
 
@@ -2330,7 +2353,7 @@ export const resendQuote = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return await projectSendResult(knex, tenant, user as BillingAuthUser, await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
   });
 });
 
@@ -2392,7 +2415,7 @@ export const sendQuoteReminder = withAuth(async (
     metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return withEmailDelivery(await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
+  return await projectSendResult(knex, tenant, user as BillingAuthUser, await Quote.getById(knex, tenant, quoteId) as IQuote, delivery);
   });
 });
 

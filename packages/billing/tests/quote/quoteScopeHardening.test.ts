@@ -106,6 +106,20 @@ vi.mock('../../src/models/quote', () => {
         Object.assign(row, patch);
         return { ...row };
       }),
+      // A revision is a copy of the source quote and its lines; only the returned shape matters here.
+      createRevision: vi.fn(async (_conn: any, _tenant: string, quoteId: string) => {
+        const source = state.db.tables.quotes.find((quote: FakeRow) => quote.quote_id === quoteId)!;
+        const revised = { ...source, quote_id: randomUUID(), parent_quote_id: quoteId, version: (source.version ?? 1) + 1 };
+        state.db.tables.quotes.push(revised);
+        for (const item of state.db.tables.quote_items.filter((row: FakeRow) => row.quote_id === quoteId)) {
+          state.db.tables.quote_items.push({ ...item, quote_item_id: randomUUID(), quote_id: revised.quote_id });
+        }
+        return withItems(revised);
+      }),
+      listVersions: vi.fn(async (_conn: any, _tenant: string, quoteId: string) =>
+        state.db.tables.quotes
+          .filter((quote: FakeRow) => quote.quote_id === quoteId || quote.parent_quote_id === quoteId)
+          .map(withItems)),
     },
   };
 });
@@ -141,10 +155,16 @@ import {
   addQuoteItem,
   createQuote,
   createQuoteFromTemplate,
+  createQuoteRevision,
+  duplicateQuote,
   getQuote,
+  listQuoteVersions,
+  markQuoteAccepted,
+  saveQuoteAsTemplate,
   updateQuote,
   updateQuoteItem,
 } from '../../src/actions/quoteActions';
+import { decideQuote } from '../../src/services/quoteDecisionService';
 import QuoteItem from '../../src/models/quoteItem';
 
 // --- fixtures ---------------------------------------------------------------------------------------------------
@@ -279,6 +299,52 @@ describe('F5: a redaction of quote_items.cost reaches nested lines', () => {
     const created: any = await createQuote(createInput(CLIENT_A) as any);
     expect(isActionFailure(created)).toBe(false);
     for (const item of created.quote_items ?? []) expect(item).not.toHaveProperty('cost');
+  });
+});
+
+// --- F5 (every quote-returning action) ------------------------------------------------------------------------
+describe('F5: actions that return a whole quote project its lines under the same read decision', () => {
+  beforeEach(() => {
+    state.rules = [{ id: 'hide-cost', resource: 'billing', action: 'read', redactedFields: ['quote_items.cost'] }];
+    state.db.tables.quote_items.push(itemRow());
+  });
+
+  const expectCostHidden = (quote: any) => {
+    expect(isActionFailure(quote)).toBe(false);
+    expect(quote.quote_items.length).toBeGreaterThan(0);
+    for (const item of quote.quote_items) {
+      expect(item).not.toHaveProperty('cost');
+      expect(item.unit_price).toBe(50000);
+    }
+  };
+
+  it('duplicateQuote does not expose the copied lines\' cost', async () => {
+    expectCostHidden(await duplicateQuote(QUOTE_ID));
+  });
+
+  it('saveQuoteAsTemplate does not expose the template lines\' cost', async () => {
+    expectCostHidden(await saveQuoteAsTemplate(QUOTE_ID));
+  });
+
+  it('createQuoteRevision does not expose the revised lines\' cost', async () => {
+    expectCostHidden(await createQuoteRevision(QUOTE_ID));
+  });
+
+  it('listQuoteVersions does not expose any version\'s line cost', async () => {
+    state.db.tables.quotes.push(quoteRow({ quote_id: randomUUID(), parent_quote_id: QUOTE_ID, version: 2 }));
+    const versions: any = await listQuoteVersions(QUOTE_ID);
+    expect(Array.isArray(versions)).toBe(true);
+    expect(versions).toHaveLength(2);
+    expectCostHidden(versions.find((version: any) => version.quote_id === QUOTE_ID));
+  });
+
+  it('markQuoteAccepted does not expose the accepted quote\'s line cost', async () => {
+    state.db.tables.quotes[0].status = 'sent';
+    vi.mocked(decideQuote).mockImplementationOnce(async () => ({
+      status: 'decided',
+      quote: { ...state.db.tables.quotes[0], status: 'accepted', quote_items: state.db.tables.quote_items.map((row: FakeRow) => ({ ...row })) },
+    }) as any);
+    expectCostHidden(await markQuoteAccepted(QUOTE_ID));
   });
 });
 
