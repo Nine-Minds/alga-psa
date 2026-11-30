@@ -1343,5 +1343,17 @@
     ],
     "implemented": true,
     "description": "A board's default priority is checked when the write changes it or changes the board's priority kind; an unchanged stored value of the other family no longer blocks a save of other fields (R5/D3). The editor badges such a stored default so an admin can see it and pick one that fits, and an ordinary save of an existing board carries neither kind — the type switch is the only path that changes them, so a stale editor cannot switch a board back by saving a rename."
+  },
+  {
+    "id": "F154",
+    "commitGroup": "sla",
+    "implemented": true,
+    "description": "A failed Redis connect attempt is remembered for a short cool-down: callers inside the window are answered at once with the last error instead of each spending a whole connect cycle, so a request that publishes does not hang during an outage, and the first caller after the window tries again. A subscriber registered while Redis is down keeps its handler and the consumer loop ensures its stream and group once Redis returns, so a boot during an outage ends up complete whatever moment Redis comes back."
+  },
+  {
+    "id": "F155",
+    "commitGroup": "sla",
+    "implemented": true,
+    "description": "A failed post-commit SLA stage publish no longer skips the SLA backend actions: the committed SLA gets its timer (or completion signal) and the publish failure is raised afterwards, so event-bus/inbound delivery recovery still redelivers. A redelivery dispatches the same action for the same ticket, which the Temporal backend treats as already started, so nothing runs twice."
   }
 ]

@@ -291,7 +291,7 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
     expect(order).toEqual(['commit', 'stage', 'timer']);
   });
 
-  it('T278: propagates a post-commit stage publication failure and retries with the same idempotency key', async () => {
+  it('T317: propagates a post-commit stage publication failure, keeps the timer, and retries with the same idempotency key', async () => {
     startSlaForTicketMock.mockResolvedValue({
       success: true,
       sla_policy_id: startAction.policyId,
@@ -319,14 +319,20 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
     await expect(__testHooks.handleTicketCreatedEvent(createdEvent()))
       .rejects.toThrow('stage publication unavailable');
     expect(commits).toBe(1);
-    expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+    // The SLA is committed, so its timer is dispatched even though the stage event could not be
+    // published; the failure is raised afterwards, so delivery recovery still redelivers (F155).
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledExactlyOnceWith([startAction]);
 
     await __testHooks.handleTicketCreatedEvent(createdEvent());
     expect(publishWorkflowEventMock).toHaveBeenCalledTimes(2);
     const [first, retry] = publishWorkflowEventMock.mock.calls.map(([event]) => event);
     expect(first.idempotencyKey).toBe(`ticket:${TICKET_ID}:sla:resolution:entered:2026-04-28T22:00:00.000Z`);
     expect(retry).toEqual(first);
-    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledExactlyOnceWith([startAction]);
+    // The redelivery dispatches the same start for the same ticket, which the Temporal backend
+    // treats as already started (see ee/server/src/lib/sla/__tests__/TemporalSlaBackend.test.ts),
+    // so no second workflow is started.
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledTimes(2);
+    expect(dispatchSlaBackendActionsMock.mock.calls.every(([actions]) => actions === undefined || JSON.stringify(actions) === JSON.stringify([startAction]))).toBe(true);
   });
 
   it('T278: publishes no stage or timer when committing the SLA transaction fails', async () => {
@@ -386,7 +392,7 @@ describe('slaSubscriber TICKET_CREATED handling', () => {
 });
 
 describe('slaSubscriber TICKET_CLOSED handling', () => {
-  it('rejects a failed completion publication so redelivery can reuse the same idempotency key', async () => {
+  it('T317: rejects a failed completion publication, still signals completion, and reuses the idempotency key on redelivery', async () => {
     const stageCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
       tenantId: TENANT_ID, ticketId: TICKET_ID, slaPolicyId: startAction.policyId,
       slaStartedAt: '2026-04-28T20:00:00.000Z', slaResolutionDueAt: '2026-04-28T23:00:00.000Z',
@@ -397,10 +403,12 @@ describe('slaSubscriber TICKET_CLOSED handling', () => {
     publishWorkflowEventMock.mockRejectedValueOnce(new Error('event delivery unavailable')).mockResolvedValueOnce(undefined);
     const event = { ...createdEvent(), eventType: 'TICKET_CLOSED' };
     await expect(__testHooks.handleTicketClosedEvent(event)).rejects.toThrow('event delivery unavailable');
-    expect(dispatchSlaBackendActionsMock).not.toHaveBeenCalled();
+    // The resolution is committed, so the clock is told regardless of the publish (F155).
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledOnce();
     await __testHooks.handleTicketClosedEvent(event);
     expect(publishWorkflowEventMock.mock.calls.map(([published]) => published.idempotencyKey)).toEqual([stageCompletionEvent!.idempotencyKey, stageCompletionEvent!.idempotencyKey]);
-    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledOnce();
+    // The completion signal of the redelivery is the same signal for the same ticket.
+    expect(dispatchSlaBackendActionsMock).toHaveBeenCalledTimes(2);
   });
 
   it.each(['TICKET_SLA_STAGE_MET', 'TICKET_SLA_STAGE_BREACHED'] as const)('publishes %s once after resolution commits, independent of the close producer', async eventType => {

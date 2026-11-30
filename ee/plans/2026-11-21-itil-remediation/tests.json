@@ -2844,5 +2844,23 @@
     ],
     "implemented": true,
     "description": "The board editor of a board whose stored default priority is of the other family shows the mismatch warning, and the save it sends carries the stored default unchanged and neither category_type nor priority_type"
+  },
+  {
+    "id": "T316",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F154"
+    ],
+    "implemented": true,
+    "description": "With fake timers and a mocked Redis: no new connect attempt inside the cool-down window and one after it, a publish during the outage returns promptly without a new cycle (and a strict publish still reports the failure), and two subscribers registered during the outage both receive an event once Redis returns"
+  },
+  {
+    "id": "T317",
+    "commitGroup": "sla",
+    "featureIds": [
+      "F155"
+    ],
+    "implemented": true,
+    "description": "A post-commit stage publish failure on TICKET_CREATED and on TICKET_CLOSED still dispatches the SLA backend action once and then propagates, and the redelivery dispatches the same action for the same ticket with the same idempotency key — including through the real resolution service in the completion-recovery suite"
   }
 ]

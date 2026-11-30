@@ -64,6 +64,8 @@ describe('EventBus connection attempt recovery', () => {
     expect(mocks.createClient).toHaveBeenCalledOnce();
     expect(bus.isConnected()).toBe(false);
 
+    // Past the connect cool-down, which holds callers to one attempt per window (F154).
+    await vi.advanceTimersByTimeAsync(2_001);
     await Promise.all([bus.initialize(), bus.initialize()]);
     expect(mocks.createClient).toHaveBeenCalledTimes(2);
     expect(recovered.connect).toHaveBeenCalledOnce();
@@ -80,6 +82,7 @@ describe('EventBus connection attempt recovery', () => {
 
     await expect(bus.initialize()).rejects.toThrow('Secret temporarily unavailable');
     expect(mocks.createClient).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_001);
     await bus.initialize();
     expect(recovered.connect).toHaveBeenCalledOnce();
     expect(bus.isConnected()).toBe(true);

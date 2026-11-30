@@ -70,7 +70,9 @@ it.each(['met', 'breached'] as const)('retries the original %s completion after 
   await expect(__testHooks.handleTicketClosedEvent(event)).rejects.toThrow('transport unavailable');
   const committedAudit = await readAudits();
   expect((await readTicket()).sla_resolution_met).toBe(outcome === 'met' ? 1 : 0);
-  expect(mocks.complete).not.toHaveBeenCalled();
+  // The resolution is committed, so the clock is completed even though the publish failed (F155);
+  // the same completion is signalled again on the redelivery below, which is idempotent.
+  expect(mocks.complete).toHaveBeenCalledExactlyOnceWith(ticketId, 'resolution', outcome === 'met');
 
   // Reopen as the product does (closed_at becomes null), then change the live policy/deadline.
   // Recovery must use neither those values nor the retry clock to rebuild the event.
@@ -90,7 +92,8 @@ it.each(['met', 'breached'] as const)('retries the original %s completion after 
     payload: { slaPolicyId: policyId, targetAt: '2026-04-28T12:00:00.000Z' },
     ctx: { occurredAt: closedAt },
   });
-  expect(mocks.complete).toHaveBeenCalledExactlyOnceWith(ticketId, 'resolution', outcome === 'met');
+  expect(mocks.complete).toHaveBeenCalledTimes(2);
+  expect(mocks.complete.mock.calls[1]).toEqual(mocks.complete.mock.calls[0]);
 });
 
 it('keeps separate snapshots for distinct close events, and recovers an earlier delivery after another close', async () => {

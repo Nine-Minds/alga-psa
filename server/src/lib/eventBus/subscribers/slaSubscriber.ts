@@ -268,16 +268,28 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
           // This handler owns the transaction. Await publication after commit so a failure
           // reaches event-bus/inbound delivery recovery; after-commit hooks swallow rejection.
           // The builder's idempotency key is retained on redelivery.
+          //
+          // The backend actions are dispatched even when that publish fails: the ticket's SLA is
+          // committed, and losing its timer would leave an SLA that never fires. The publish error
+          // is raised afterwards, so recovery still redelivers; the dispatch it re-runs is
+          // idempotent per ticket (the Temporal backend treats an already-started workflow as
+          // started), so nothing is started twice.
+          let stagePublishError: unknown;
           if (result.enteredSlaEvent) {
-            await publishWorkflowTicketSlaStageEvent(result.enteredSlaEvent, {
-              tenantId,
-              actor: userId
-                ? { actorType: 'USER' as const, actorUserId: userId }
-                : { actorType: 'SYSTEM' as const },
-              occurredAt: result.enteredSlaEvent.payload.enteredAt,
-            });
+            try {
+              await publishWorkflowTicketSlaStageEvent(result.enteredSlaEvent, {
+                tenantId,
+                actor: userId
+                  ? { actorType: 'USER' as const, actorUserId: userId }
+                  : { actorType: 'SYSTEM' as const },
+                occurredAt: result.enteredSlaEvent.payload.enteredAt,
+              });
+            } catch (error) {
+              stagePublishError = error;
+            }
           }
           await dispatchSlaBackendActions(result.backendActions);
+          if (stagePublishError) throw stagePublishError;
         });
       }
     );
@@ -465,16 +477,25 @@ async function handleTicketClosedEvent(event: unknown): Promise<void> {
 
         // The shared resolution service builds completion from its locked SLA snapshot.
         // Publish only after the write commits, regardless of which surface closed the ticket.
+        // As on create: a failed publish does not skip the backend actions — the resolution is
+        // committed, so the clock has to be told — and the failure is raised afterwards so
+        // delivery recovery still sees it. The completion signal is idempotent for the ticket.
+        let stagePublishError: unknown;
         if (result.stageCompletionEvent) {
-          await publishWorkflowTicketSlaStageEvent(result.stageCompletionEvent, {
-            tenantId,
-            actor: userId
-              ? { actorType: 'USER', actorUserId: userId }
-              : { actorType: 'SYSTEM' },
-            occurredAt: result.recorded_at.toISOString(),
-          });
+          try {
+            await publishWorkflowTicketSlaStageEvent(result.stageCompletionEvent, {
+              tenantId,
+              actor: userId
+                ? { actorType: 'USER', actorUserId: userId }
+                : { actorType: 'SYSTEM' },
+              occurredAt: result.recorded_at.toISOString(),
+            });
+          } catch (error) {
+            stagePublishError = error;
+          }
         }
         await runWithTenant(tenantId, () => dispatchSlaBackendActions(result.backendActions));
+        if (stagePublishError) throw stagePublishError;
       }
     );
   } catch (error) {

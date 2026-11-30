@@ -4549,3 +4549,48 @@ audit and parity green.
 
 The Tin Man was finally allowed through the gate without being sent back for the dent he came with.
 🪓🚪
+
+## Round of 2026-11-30: behaviour while Redis is down (mc15)
+
+Item 6 of the note, two places.
+
+**`packages/event-bus/src/eventBus.ts` — a cool-down beside the recovery.** Clearing the failed
+attempt (this branch's earlier fix) removed the poisoned promise but left every caller during an
+outage starting its own connect cycle and waiting it out: a request that publishes hangs, and at
+boot each subscriber registration retries separately. A failed attempt is now remembered for
+`CONNECT_COOLDOWN_MS` (2 s); inside the window a caller gets the last error at once, the first
+caller after it tries again, and a success forgets the failure.
+
+The registration half: `subscribe()` put the handler in the map *after* `initialize()`, so an
+outage decided which handlers the process had — and a Redis that came back mid-boot left some
+subscribers registered and some not. The handler now goes into this process's own map first, and
+when the Redis-side work fails the subscription stays and the consumer loop is started: that loop
+re-ensures the stream and group of every active subscription on each cycle
+(`startEventProcessing`, the `ensureStreamAndGroup` call per active subscription), so the
+registration completes whenever Redis returns. `subscribe` still throws for a closed bus.
+
+Two existing cases in `eventBus.connectionRecovery.test.ts` retried immediately; they now advance
+past the window, which is the behaviour the item asks for. New `eventBus.connectionCooldown.test.ts`
+(3 cases, fake timers): no new attempt inside the window and one after it; a publish during the
+outage returns promptly, makes no second cycle and a strict publish still reports the failure; two
+subscribers registered during the outage both receive a TICKET_CREATED once Redis is back.
+`packages/event-bus` 17 files / 44 tests pass.
+
+**`server/src/lib/eventBus/subscribers/slaSubscriber.ts` — a failed publish no longer drops the
+clock.** Both publish-then-dispatch sites (TICKET_CREATED, TICKET_CLOSED) dispatched the SLA backend
+actions only after the stage event was published, so a transport failure left a committed SLA with
+no timer, or a resolution the clock was never told about. Both now keep the publish error, dispatch
+the actions, and then raise it — so delivery recovery still redelivers (the operator's note of
+2026-11-25 stands) and the actions are not lost. The redelivery dispatches the same action for the
+same ticket: `TemporalSlaBackend.startSlaTracking` treats `WorkflowExecutionAlreadyStartedError` as
+started (pinned in `ee/server/src/lib/sla/__tests__/TemporalSlaBackend.test.ts`) and the completion
+is a signal, so nothing runs twice. The two sites at ~393 and ~541 dispatch without publishing and
+needed nothing.
+
+Three existing cases asserted the old "no dispatch on publish failure" and now assert the new
+behaviour, including the completion-recovery suite that runs the real resolution service against
+SQLite. `server/src/test/unit/sla` 5 files / 119 tests pass; `itilSlaContract`, `itilCleanupContract`
+and `itilBoardFieldRulesGuard` 48/48.
+
+The Tin Man's clock kept ticking even when the messenger lost the letter — and the Scarecrow stopped
+sending a new messenger down the road every single minute. ⏱️📮
