@@ -238,7 +238,7 @@ vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', () =
     is_discount: Boolean(item.is_discount),
     billing_frequency: item.billing_frequency ?? null,
     is_taxable: item.is_taxable ?? true,
-    location_id: null,
+    location_id: item.location_id ?? null,
   }),
   calculateDraftQuoteTotals: () => ({
     subtotal: 0,
@@ -459,6 +459,86 @@ describe('QuoteForm template instantiation', () => {
     const [, payload] = actions.updateQuote.mock.calls[0];
     expect(payload).toMatchObject({ title: 'Edited title', template_id: 'layout-9' });
     expect(payload).not.toHaveProperty('source_template_id');
+  });
+
+  it('edit mode: changing the client of a quote with located lines clears stored locations, then reparents, then saves the re-sited lines', async () => {
+    clientCatalog.current = [
+      { client_id: 'client-1', client_name: 'Old Co', default_currency_code: 'USD' },
+      { client_id: 'client-2', client_name: 'New Co', default_currency_code: 'USD' },
+    ];
+    getActiveLocationsMock.mockImplementation(async (clientId: string) =>
+      clientId === 'client-2'
+        ? [{ location_id: 'loc-new', client_id: 'client-2', location_name: 'New HQ', is_default: true, is_active: true }]
+        : [{ location_id: 'loc-old', client_id: 'client-1', location_name: 'Old HQ', is_default: true, is_active: true }]);
+    const stored = {
+      ...editQuote,
+      title: 'Pinned',
+      contact_id: 'contact-1',
+      quote_items: [
+        { quote_item_id: 'qi-1', description: 'Managed Endpoint', quantity: 1, unit_price: 1000, location_id: 'loc-old' },
+        { quote_item_id: 'qi-2', description: 'No site', quantity: 1, unit_price: 500, location_id: null },
+      ],
+    };
+    actions.getQuote.mockResolvedValue(stored);
+    actions.updateQuoteItem.mockImplementation(async (id: string, input: any) => ({ quote_item_id: id, ...input }));
+    actions.reorderQuoteItems.mockResolvedValue([]);
+
+    renderForm({ quoteId: 'quote-1' });
+    await screen.findByLabelText('Title');
+    // wait for the old client's locations to load and the unsited line to be sited there
+    await waitFor(() =>
+      expect(lineItemsEditorMock.current?.items.map((item: any) => item.location_id)).toEqual(['loc-old', 'loc-old']));
+
+    fireEvent.change(document.getElementById('quote-client') as HTMLSelectElement, { target: { value: 'client-2' } });
+    // the auto re-siting effect stamps the new client's primary location once its locations load
+    await waitFor(() =>
+      expect(lineItemsEditorMock.current?.items.every((item: any) => item.location_id === 'loc-new')).toBe(true));
+
+    fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
+    await waitFor(() => expect(actions.updateQuote).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(actions.updateQuoteItem).toHaveBeenCalledTimes(3));
+
+    const calls: Array<{ kind: string; args: any[]; order: number }> = [];
+    for (const [name, mock] of [['updateQuoteItem', actions.updateQuoteItem], ['updateQuote', actions.updateQuote]] as const) {
+      mock.mock.calls.forEach((args: any[], index: number) =>
+        calls.push({ kind: name, args, order: mock.mock.invocationCallOrder[index] }));
+    }
+    calls.sort((a, b) => a.order - b.order);
+
+    // (a) only the stored located line is cleared, under the old client
+    expect(calls[0].kind).toBe('updateQuoteItem');
+    expect(calls[0].args[0]).toBe('qi-1');
+    expect(calls[0].args[1]).toEqual({ location_id: null });
+    // (b) then the reparent, with the contact and opportunity cleared
+    expect(calls[1].kind).toBe('updateQuote');
+    expect(calls[1].args[1]).toMatchObject({ client_id: 'client-2', contact_id: null, opportunity_id: null });
+    // (c) then the item loop writes the lines at the new client's location
+    expect(calls.slice(2).map((call) => [call.kind, call.args[1].location_id])).toEqual([
+      ['updateQuoteItem', 'loc-new'],
+      ['updateQuoteItem', 'loc-new'],
+    ]);
+  });
+
+  it('edit mode: when the reparent itself fails after the locations were cleared, the error says the client was not changed', async () => {
+    clientCatalog.current = [
+      { client_id: 'client-1', client_name: 'Old Co', default_currency_code: 'USD' },
+      { client_id: 'client-2', client_name: 'New Co', default_currency_code: 'USD' },
+    ];
+    actions.getQuote.mockResolvedValue({
+      ...editQuote,
+      title: 'Pinned',
+      quote_items: [{ quote_item_id: 'qi-1', description: 'Line', quantity: 1, unit_price: 1000, location_id: 'loc-old' }],
+    });
+    actions.updateQuoteItem.mockImplementation(async (id: string, input: any) => ({ quote_item_id: id, ...input }));
+    actions.updateQuote.mockResolvedValue({ permissionError: 'Permission denied: Cannot update quote' });
+
+    renderForm({ quoteId: 'quote-1' });
+    await screen.findByLabelText('Title');
+    fireEvent.change(document.getElementById('quote-client') as HTMLSelectElement, { target: { value: 'client-2' } });
+    fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
+
+    await screen.findByText(/Permission denied: Cannot update quote The client was not changed\./);
+    expect(actions.updateQuoteItem).toHaveBeenCalledTimes(1); // only the clearing call; no item loop
   });
 
   it('T005: a deep link naming a missing template degrades to a blank, submittable quote', async () => {
