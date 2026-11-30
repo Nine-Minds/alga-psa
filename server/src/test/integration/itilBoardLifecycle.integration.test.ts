@@ -227,7 +227,7 @@ describe('ITIL board lifecycle (integration)', () => {
       );
 
       // What an older client sends. The schema accepts it and drops the two keys, so the create
-      // never writes a column that no longer exists.
+      // never writes them — the columns are still there until a later release drops them.
       const parsed = createBoardInputSchema.parse({
         board_name: 'Legacy payload board',
         display_itil_impact: true,
@@ -237,7 +237,9 @@ describe('ITIL board lifecycle (integration)', () => {
 
       const board = await create(parsed as Record<string, unknown>);
       expect(board.board_name).toBe('Legacy payload board');
-      expect('display_itil_impact' in board).toBe(false);
+      // The payload's `true` reached nothing: the stored row keeps the column's default.
+      expect((board as Record<string, unknown>).display_itil_impact ?? false).toBe(false);
+      expect((board as Record<string, unknown>).display_itil_urgency ?? false).toBe(false);
 
       const patch = updateBoardInputSchema.parse({ description: 'edited', display_itil_impact: false });
       expect(patch).toEqual({ description: 'edited' });

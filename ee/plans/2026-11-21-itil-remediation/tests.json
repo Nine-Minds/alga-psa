@@ -2092,7 +2092,7 @@
       "F134"
     ],
     "implemented": true,
-    "description": "Board create and update on web and REST succeed with the columns dropped, and a request that still sends them is accepted and ignored"
+    "description": "Board create and update on web and REST succeed without writing the two display columns, and a request that still sends them is accepted and ignored; no migration on this branch drops the columns (the drop ships in a follow-up release)"
   },
   {
     "id": "T233",

@@ -109,10 +109,14 @@ describe('ITIL cleanup', () => {
     expect(offenders.map((file) => path.relative(REPO_ROOT, file))).toEqual([]);
   });
 
-  it('T232: the two board display columns are dropped, accepted and never written', () => {
-    const migration = source('server/migrations/20261124120200_drop_board_itil_display_columns.cjs');
-    expect(migration).toContain("['display_itil_impact', 'display_itil_urgency']");
-    expect(migration).toContain('table.dropColumn(column);');
+  it('T232: the two board display columns are accepted and never read or written', () => {
+    // The columns themselves stay in the database until a later release drops them: the version in
+    // production still selects and inserts them, and a migration runs before traffic moves. No
+    // migration on this branch touches them.
+    const dropped = fs
+      .readdirSync(path.resolve(REPO_ROOT, 'server/migrations'))
+      .filter((file) => /display_itil|board_itil_display/.test(file));
+    expect(dropped).toEqual([]);
 
     // Nothing writes them any more: not the board create, not the dev seed, not the AMP workspace
     // surface that replaced the co-managed portable catalogue.

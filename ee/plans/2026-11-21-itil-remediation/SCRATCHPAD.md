@@ -4379,3 +4379,44 @@ refusal still happens before the write.
 The White Rabbit stopped shouting "off with its head" at every caller who asked for a board that
 was never there — a plain "no such board" does nicely. 🐇🚪
 
+
+## Round of 2026-11-30: the deferred column drop (mc15)
+
+The operator's note of 2026-11-30, item 1. The drop of `boards.display_itil_impact` and
+`display_itil_urgency` cannot ship in this PR. Migrations run before traffic moves to the new
+version: the version in production still selects both columns in
+`packages/tickets/src/actions/ticketCategoryActions.ts` and inserts them on board create in
+`packages/tickets/src/actions/board-actions/boardActions.ts` (on `origin/main`), with readers in
+QuickAddTicket, TicketInfo, BentoHero and `useTicketFieldReferenceData`. Between the migration and
+the cutover — and after any rollback — both of those fail for every tenant.
+
+What changed:
+
+- `server/migrations/20261124120200_drop_board_itil_display_columns.cjs` is removed. The branch now
+  carries two migrations, `20261124120000_itil_categories_per_board.cjs` and
+  `20261124120100_flag_itil_standard_sla_policy.cjs`.
+- Both columns are `boolean DEFAULT false` (added by
+  `20250916120000_add_itil_configuration_to_channels.cjs`, carried over by the channels→boards
+  rename), so this branch's create, which names neither column, inserts cleanly while they are
+  still there. `itilBoardLifecycle` T232 proves it on a live database.
+- The code half stands: nothing reads or writes them, both keys are still accepted and stripped by
+  `boardInputSchema`/the REST board schema, and the REST response does not describe them.
+  `itilCleanupContract` T232 now asserts the code half plus "no migration on this branch touches
+  the columns" instead of pinning the deleted migration's body; the lifecycle integration case
+  asserts the payload's `true` reached nothing instead of the column being absent.
+- `scripts/ci/artifact-drift-allow.json`: the four reasons now say the columns are no longer read
+  or written and that the drop ships later, rather than that they are dropped.
+- Plan files: F134 and T232 say the drop moves to a follow-up release; the PRD's "Data Model and
+  API" line and its deviations section say the same.
+
+Slot state, not product code: this slot's database had already run the drop. Re-added as main has
+them and the migration row removed, so the slot matches the merged branch —
+
+```
+ALTER TABLE boards ADD COLUMN IF NOT EXISTS display_itil_impact boolean DEFAULT false,
+                   ADD COLUMN IF NOT EXISTS display_itil_urgency boolean DEFAULT false;
+DELETE FROM knex_migrations WHERE name = '20261124120200_drop_board_itil_display_columns.cjs';
+```
+
+The Queen's gardeners painted the two white roses red again, since the croquet game is still being
+played on the old lawn for a while yet. 🌹🃏

@@ -152,7 +152,7 @@ All new strings go through `t()` in every locale; every new interactive element 
 - `categories.standard_category_id uuid NULL`: the `standard_categories.id` a row was copied from. Partial unique index on `(tenant, board_id, standard_category_id)` where not null. `is_from_itil_standard` stays and is kept equal to "has a standard link".
 - `itil_category_remap (tenant, remap_id, kind, board_id, standard_category_id, old_category_id, new_category_id, old_parent_category, created_at)`: the migration's journal. `kind = 'replace'` is the row the plan asks for — one per category id the migration replaced on a board, looked up by `(board_id, old_category_id)`. An `identity` row retains the original category-to-standard mapping for runtime translation and matching, even when no board-scoped reference was replaced. The other four kinds are what `down()` needs and nothing else can derive: `'insert'` (a copy the migration created), `'reparent'` (a standard child whose parent moved, with the parent it had), `'unflag'` (a row that lost `is_from_itil_standard`) and `'flag'` (a row whose flag was set). Kept after the migration.
 - `sla_policies.is_itil_standard boolean NOT NULL DEFAULT false`, at most one per tenant.
-- `boards.display_itil_impact` and `boards.display_itil_urgency` are dropped; nothing reads them.
+- `boards.display_itil_impact` and `boards.display_itil_urgency` are no longer read or written by this version; the columns themselves are dropped in a follow-up release (see "Deviations for the operator").
 - `tickets.itil_priority_level` stays but is no longer written or accepted from clients; readers take the level from the priority row (D8).
 - The SLA hooks in `packages/tickets` (ITIL policy setup, SLA cancellation) are held on `globalThis`, the way `ticketListViews.ts` and `ticketResponsibility.ts` hold their providers, because Next builds separate module instances for startup code and server actions.
 - Shared module `shared/lib/tickets/boardFieldRules.ts`: plain functions taking a knex connection or transaction and a tenant, so server actions, REST services, co-managed and `shared/workflow` can all call it. The Impact × Urgency matrix moves to `shared/lib/itil/priorityMatrix.ts`.
@@ -280,6 +280,20 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
 
 ### Items implemented differently from their description
 
+- **F134 / T232: the column drop is deferred to a follow-up release.** The drop of
+  `boards.display_itil_impact` and `boards.display_itil_urgency` cannot ship with this PR.
+  Migrations run before traffic moves to the new version, and the version in production still
+  selects both columns (`packages/tickets/src/actions/ticketCategoryActions.ts`) and inserts them
+  on board create (`packages/tickets/src/actions/board-actions/boardActions.ts`), with readers in
+  QuickAddTicket, TicketInfo, BentoHero and `useTicketFieldReferenceData`. Between the migration
+  and the cutover — and after any rollback — ticket forms and board create would fail for every
+  tenant on the running version. The migration is removed from the branch;
+  `20261124120200_drop_board_itil_display_columns.cjs` is not part of this release. Both columns
+  are `boolean DEFAULT false`, so this branch's create, which names neither, inserts cleanly while
+  they are still there. What stays: no code reads or writes them, both keys are still accepted and
+  stripped on the way in, and the REST response no longer describes them. A later release drops
+  the columns on their own.
+
 - **T214 ("the same holds in a production build, for the server action and for `POST
   /api/v1/boards`").** Now proven on a real production build, not only by the double-bundle unit
   test: `scripts/check-itil-sla-on-production-build.mjs` signs in through the auth routes, finds
@@ -398,11 +412,11 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   arbitrary helper names, object aliases and Temporal workers are included. Every newly found
   read has a reason on the allow-list. The current inventory is in the SCRATCHPAD.
 
-- **Migration timestamps after the latest main merge.** The three migrations are now
-  `20261124120000_itil_categories_per_board.cjs`,
-  `20261124120100_flag_itil_standard_sla_policy.cjs` and
-  `20261124120200_drop_board_itil_display_columns.cjs`, after main's portal-notices migration.
-  Their bodies and relative order are unchanged. The review clone has applied the old filenames;
+- **Migration timestamps after the latest main merge.** The branch's two migrations are now
+  `20261124120000_itil_categories_per_board.cjs` and
+  `20261124120100_flag_itil_standard_sla_policy.cjs`, after main's portal-notices migration.
+  (A third, `20261124120200_drop_board_itil_display_columns.cjs`, was removed again — see the
+  deferred column drop below.) Their bodies and relative order are unchanged. The review clone has applied the old filenames;
   its migration history must be reconciled with these names before the next migration run. This
   is slot maintenance, not a production repair or a new migration.
 

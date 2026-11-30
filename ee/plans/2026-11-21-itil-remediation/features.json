@@ -1203,7 +1203,7 @@
       "Data Model and API"
     ],
     "implemented": true,
-    "description": "display_itil_impact and display_itil_urgency are removed from board schemas, types and writes, and dropped by migration"
+    "description": "display_itil_impact and display_itil_urgency are removed from board schemas, types, reads and writes; the column drop itself moves to a follow-up release, because the version in production still reads and writes them (operator note 2026-11-30, item 1)"
   },
   {
     "id": "F135",
