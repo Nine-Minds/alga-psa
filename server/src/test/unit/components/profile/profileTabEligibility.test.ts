@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CO_MANAGED_SEAT_SURFACE, surfaceAllowsProfileSection } from '@shared/services/productSurfaceKinds';
 import {
   getEligibleProfileTabIds,
+  isAvatarUploadEligible,
   isOnboardingPreferenceEligible,
   resolveEligibleProfileTab,
 } from '@/components/settings/profile/profileTabEligibility';
@@ -40,5 +41,11 @@ describe('profile tab eligibility', () => {
   it('hides the onboarding preference from a seat only', () => {
     expect(isOnboardingPreferenceEligible(CO_MANAGED_SEAT_SURFACE)).toBe(false);
     expect(isOnboardingPreferenceEligible(null)).toBe(true);
+  });
+
+  it('keeps the avatar upload control from a seat only', () => {
+    expect(isAvatarUploadEligible(CO_MANAGED_SEAT_SURFACE)).toBe(false);
+    expect(isAvatarUploadEligible(null)).toBe(true);
+    expect(isAvatarUploadEligible(undefined)).toBe(true);
   });
 });

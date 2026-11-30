@@ -2,6 +2,8 @@ import { getVisibleUserProfileTabs } from '@alga-psa/integrations/lib/calendarAv
 import { surfaceAllowsProfileSection } from '@shared/services/productSurfaceKinds';
 
 export const DASHBOARD_ONBOARDING_PROFILE_SECTION = 'dashboard-onboarding';
+/** The upload/delete control for the user's own profile picture on the Profile tab. */
+export const AVATAR_UPLOAD_PROFILE_SECTION = 'avatar-upload';
 
 interface ProfileTabEligibilityInput {
   /** Principal kind of the signed-in user; absent for an ordinary MSP user. */
@@ -33,4 +35,12 @@ export function resolveEligibleProfileTab(
 /** Whether the principal sees the dashboard onboarding preference on the profile page. */
 export function isOnboardingPreferenceEligible(surfaceKind?: string | null): boolean {
   return !surfaceKind || surfaceAllowsProfileSection(surfaceKind, DASHBOARD_ONBOARDING_PROFILE_SECTION);
+}
+
+/**
+ * Whether the principal sees the profile-picture upload control. A kind that omits it keeps a read-only avatar:
+ * a picture it uploads is a document its own document-read rules would refuse to serve back, so it could not see it.
+ */
+export function isAvatarUploadEligible(surfaceKind?: string | null): boolean {
+  return !surfaceKind || surfaceAllowsProfileSection(surfaceKind, AVATAR_UPLOAD_PROFILE_SECTION);
 }

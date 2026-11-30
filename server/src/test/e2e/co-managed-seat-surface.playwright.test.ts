@@ -164,6 +164,9 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
       const profile = await page.goto(`${baseUrl}/msp/profile`, { waitUntil: 'domcontentloaded' });
       expect(profile?.status(), 'the self-profile opens for a seat technician').toBe(200);
       await expect(page.locator('#email')).toHaveValue(seat.email);
+      // The picture is read-only: a seat could upload one but its document-read rules would refuse to serve it back.
+      await expect(page.locator('[data-automation-id="user-avatar-readonly"]')).toBeVisible();
+      await expect(page.locator('[data-automation-id="edit-user-image-button"]')).toHaveCount(0);
 
       // Edit a personal field, save, reload: the value persists. The original value is restored afterwards so a
       // rerun against the same rows starts from the same state.
@@ -211,6 +214,8 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
       const apiKeysTab = page.getByRole('tab', { name: /API Keys/i });
       await expect(apiKeysTab).toBeVisible();
       await expect(apiKeysTab).toHaveAttribute('aria-selected', 'true');
+      await page.goto(`${baseUrl}/msp/profile`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-automation-id="edit-user-image-button"]')).toBeVisible();
     } finally {
       await db.destroy();
     }

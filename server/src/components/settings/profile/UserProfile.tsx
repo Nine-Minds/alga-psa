@@ -22,11 +22,12 @@ import { InternalNotificationPreferences } from '@alga-psa/notifications/compone
 import { EmailNotificationPreferences } from '@alga-psa/notifications/components/settings/EmailNotificationPreferences';
 import PasswordChangeForm from '@alga-psa/users/components/settings/PasswordChangeForm';
 import UserAvatarUpload from '@alga-psa/users/components/profile/UserAvatarUpload';
+import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import SessionManagement from '@alga-psa/auth/components/settings/security/SessionManagement';
 import ApiKeysSetup from './ApiKeysSetup';
 import KeyboardShortcutsPanel from '@/components/keyboard-shortcuts/KeyboardShortcutsPanel';
 import { isCalendarEnterpriseEdition } from '@alga-psa/integrations/lib/calendarAvailability';
-import { getEligibleProfileTabIds, resolveEligibleProfileTab } from './profileTabEligibility';
+import { getEligibleProfileTabIds, isAvatarUploadEligible, resolveEligibleProfileTab } from './profileTabEligibility';
 import { useProduct } from '@/context/ProductContext';
 import { toast } from 'react-hot-toast';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePhoneNumberField } from '@alga-psa/validation';
@@ -336,15 +337,26 @@ export default function UserProfile({ userId }: UserProfileProps) {
             <CardTitle>{t('profile.basicInfo.title')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* User Avatar Upload */}
-            <UserAvatarUpload
-              userId={user.user_id}
-              userName={`${user.first_name} ${user.last_name}`}
-              avatarUrl={avatarUrl}
-              onAvatarChange={() => invalidateUserAvatar(user.user_id, user.tenant)}
-              className="mb-4"
-              size="xl"
-            />
+            {/* User Avatar Upload; read-only for a principal whose surface omits the control */}
+            {isAvatarUploadEligible(surfaceKind) ? (
+              <UserAvatarUpload
+                userId={user.user_id}
+                userName={`${user.first_name} ${user.last_name}`}
+                avatarUrl={avatarUrl}
+                onAvatarChange={() => invalidateUserAvatar(user.user_id, user.tenant)}
+                className="mb-4"
+                size="xl"
+              />
+            ) : (
+              <div className="mb-4" data-automation-id="user-avatar-readonly">
+                <UserAvatar
+                  userId={user.user_id}
+                  userName={`${user.first_name} ${user.last_name}`}
+                  avatarUrl={avatarUrl}
+                  size="xl"
+                />
+              </div>
+            )}
             
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <div>

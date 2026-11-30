@@ -49,7 +49,7 @@ export interface SurfaceKind {
   home?: string;
   /**
    * The sections of the self-profile page (`/msp/profile`) the kind may use: tab ids, plus
-   * `dashboard-onboarding` for the onboarding preference. Absent: the kind has no profile page. Ordinary
+   * `dashboard-onboarding` for the onboarding preference and `avatar-upload` for the profile-picture control. Absent: the kind has no profile page. Ordinary
    * principals have no kind and see every section their product and edition offer.
    */
   profileSections?: readonly string[];
@@ -120,7 +120,9 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
     capabilities: ['scheduling_time_actions'],
     home: '/msp/tickets',
     // Own details, sign-in security, notifications and shortcuts. No API Keys (a seat holds no general credential),
-    // no SSO or calendar linking, and no dashboard onboarding preference (the seat has no dashboard).
+    // no SSO or calendar linking, no dashboard onboarding preference (the seat has no dashboard), and no avatar upload:
+    // a user picture is neither client-visible nor attached to a ticket, so the seat's document-read rules refuse to
+    // serve it back and the seat would never see what it uploaded.
     profileSections: ['profile', 'security', 'notifications', 'keyboard-shortcuts'],
     // The mobile app's operational screens. Each endpoint opened here was traced to the seat rules narrowing its
     // reads and writes; the static siblings of a wildcard are closed first because `*` would match them.
