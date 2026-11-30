@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const calls: any[] = [];
 let insertResult: any[] = [];
 let updateResult = 0;
+let firstResult: any;
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (name: string) => {
@@ -14,16 +15,17 @@ vi.mock('@alga-psa/db', () => ({
       q.where = (w: any) => { calls.push(['where', w]); return q; };
       q.whereIn = (c: any, v: any) => { calls.push(['whereIn', c, v]); return q; };
       q.update = (u: any) => { calls.push(['update', u]); return Promise.resolve(updateResult); };
+      q.first = () => { calls.push(['first']); return Promise.resolve(firstResult); };
       return q;
     },
   }),
 }));
 
-import { claimDelivery, finishDelivery, CO_MANAGED_LEDGER, COMMENT_EMAIL_LEDGER, SCHEDULE_REMINDER_LEDGER, scheduleReminderKey } from '../deliveryLedger';
+import { claimDelivery, finishDelivery, readDelivery, CO_MANAGED_LEDGER, COMMENT_EMAIL_LEDGER, SCHEDULE_REMINDER_LEDGER, scheduleReminderKey } from '../deliveryLedger';
 const db: any = { raw: (s: string) => s };
 
 describe('deliveryLedger', () => {
-  beforeEach(() => { calls.length = 0; insertResult = []; updateResult = 0; });
+  beforeEach(() => { calls.length = 0; insertResult = []; updateResult = 0; firstResult = undefined; });
 
   it('fresh insert owns the send', async () => {
     insertResult = [{ comment_id: 'c' }];
@@ -49,6 +51,11 @@ describe('deliveryLedger', () => {
     await finishDelivery(db, COMMENT_EMAIL_LEDGER, 't', { comment_id: 'c', recipient: 'a@b.com' }, 'sending');
     expect(calls.find((c) => c[0] === 'update')[1]).toMatchObject({ state: 'sending', requires_reconciliation: true });
   });
+  it('reads the row a lost claim collided with, by the same canonical key the claim wrote', async () => {
+    firstResult = { state: 'sent' };
+    expect(await readDelivery(db, COMMENT_EMAIL_LEDGER, 't', { comment_id: 'c', recipient: ' A@B.com ' })).toEqual({ state: 'sent' });
+    expect(calls).toEqual([['where', { tenant: 't', comment_id: 'c', recipient: 'a@b.com' }], ['first']]);
+  });
   it('rejects a key missing a column', async () => {
     await expect(claimDelivery(db, CO_MANAGED_LEDGER, 't', { delivery_kind: 'k' } as any)).rejects.toThrow(/source_id/);
   });
@@ -71,6 +78,11 @@ describe('deliveryLedger', () => {
       await claimDelivery(db, SCHEDULE_REMINDER_LEDGER, 't', scheduleReminderKey({ entryId: 'e', occurrenceStart: start, userId: 'u', leadMinutes: 5 }));
       expect(calls.find((c) => c[0] === 'whereIn')[2]).toEqual(['failed']);
       expect(calls.find((c) => c[0] === 'where')[1]).toMatchObject({ occurrence_start: '2026-11-23T14:45:00.000Z', lead_minutes: '5' });
+    });
+    it('reads a delivery from raw Date/number keys as the canonical row the claim inserted', async () => {
+      firstResult = { state: 'sending' };
+      await readDelivery(db, SCHEDULE_REMINDER_LEDGER, 't', { entry_id: 'e', occurrence_start: start, user_id: 'u', lead_minutes: 5 });
+      expect(calls[0]).toEqual(['where', { tenant: 't', entry_id: 'e', occurrence_start: '2026-11-23T14:45:00.000Z', user_id: 'u', lead_minutes: '5' }]);
     });
     it('rejects non-integer leads and invalid dates', async () => {
       await expect(claimDelivery(db, SCHEDULE_REMINDER_LEDGER, 't', { entry_id: 'e', occurrence_start: start, user_id: 'u', lead_minutes: 1.5 })).rejects.toThrow(/lead_minutes/);

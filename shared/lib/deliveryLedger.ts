@@ -94,6 +94,19 @@ export async function claimDelivery(
   return retried > 0;
 }
 
+/**
+ * The ledger row for `key`, or undefined. The key is canonicalized exactly as `claimDelivery` writes it, so a caller
+ * that lost the claim can look up the winning row (e.g. to see whether it was already `sent`).
+ */
+export async function readDelivery<Row = Record<string, unknown>>(
+  db: Knex | Knex.Transaction,
+  ledger: DeliveryLedger,
+  tenant: string,
+  key: DeliveryKey,
+): Promise<Row | undefined> {
+  return tenantDb(db, tenant).table(ledger.table).where(qualify(ledger, tenant, key)).first();
+}
+
 export async function finishDelivery(
   db: Knex | Knex.Transaction,
   ledger: DeliveryLedger,

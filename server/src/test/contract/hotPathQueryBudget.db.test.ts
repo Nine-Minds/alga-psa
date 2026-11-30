@@ -39,6 +39,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Temporal } from '@js-temporal/polyfill';
+import { evaluateCalendarMonthEndEarlyCloseEligibility } from '@alga-psa/shared/billingClients/calendarMonthEndClosePolicy';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   NEUTRALITY_FENCED_STEPS,
@@ -50,6 +52,8 @@ import {
   describeStatement,
   matchesDenylist,
   runHotPathScenarioOnce,
+  SCENARIO_CLOCK_DAY_OF_MONTH,
+  scenarioClockStart,
   type ScenarioResult,
   type TenantPosture,
 } from './hotPathScenario';
@@ -220,6 +224,9 @@ describe('hot-path query budget', () => {
 
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
+    // Only `Date` is faked (Temporal.Now reads it too); timers stay real, and the clock keeps
+    // advancing from the pinned instant so ordering by written timestamps is unchanged.
+    vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockStart(new Date()), shouldAdvanceTime: true });
     connection = await createTestDbConnection();
     // Production config: server/src/instrumentation.ts always installs the co-managed resolver.
     const { installCoManagedWriteAdmission } = await import('@alga-psa/licensing/co-managed-write-admission');
@@ -246,6 +253,7 @@ describe('hot-path query budget', () => {
 
   afterAll(async () => {
     await connection?.destroy();
+    vi.useRealTimers();
   });
 
   it(
@@ -392,6 +400,57 @@ describe('hot-path query budget', () => {
     expect(describeStatement('insert into public.comments (a) values ($1)')).toMatchObject({ verb: 'insert', table: 'comments', lock: false });
     for (const ignored of ['BEGIN;', 'commit', 'ROLLBACK', 'SAVEPOINT trx2;', 'RELEASE SAVEPOINT trx2;']) {
       expect(describeStatement(ignored)).toBeNull();
+    }
+  });
+});
+
+describe('hot-path scenario clock', () => {
+  // The extreme offsets (UTC-12, UTC+14) plus common billing timezones.
+  const TIME_ZONES = ['Etc/GMT+12', 'America/Los_Angeles', 'UTC', 'Asia/Kolkata', 'Pacific/Kiritimati'];
+
+  it('never lands on the first or last calendar day of a month, in any timezone', () => {
+    const offending: string[] = [];
+    for (let day = Date.UTC(2024, 0, 1); day < Date.UTC(2029, 0, 1); day += 24 * 60 * 60 * 1000) {
+      for (const msOfDay of [0, 12 * 60 * 60 * 1000, 24 * 60 * 60 * 1000 - 1]) {
+        const real = new Date(day + msOfDay);
+        const pinned = scenarioClockStart(real);
+        expect(pinned.getUTCDate()).toBe(SCENARIO_CLOCK_DAY_OF_MONTH);
+        expect(pinned.getTime() - real.getTime()).toBe(
+          (SCENARIO_CLOCK_DAY_OF_MONTH - real.getUTCDate()) * 24 * 60 * 60 * 1000,
+        );
+        for (const timeZone of TIME_ZONES) {
+          const local = Temporal.Instant.from(pinned.toISOString()).toZonedDateTimeISO(timeZone).toPlainDate();
+          if (local.day === 1 || local.day === local.daysInMonth) offending.push(`${real.toISOString()} ${timeZone} -> ${local}`);
+        }
+      }
+    }
+    expect(offending).toEqual([]);
+  });
+
+  it('keeps the month-end early close (+4 invoice.generate statements) out of the scenario on a real month end', () => {
+    // The open November window of the fixture's open-ended monthly arrears contract line.
+    const novemberWindow = {
+      duePosition: 'arrears' as const,
+      cadenceSource: 'client_schedule' as const,
+      servicePeriodStart: '2026-11-01',
+      servicePeriodEnd: '2026-12-01',
+      invoiceWindowStart: '2026-12-01',
+    };
+    const realMonthEnd = new Date('2026-11-30T06:14:00Z');
+    const eligibleOn = (asOf: Date, timeZone: string) =>
+      evaluateCalendarMonthEndEarlyCloseEligibility({ ...novemberWindow, asOf, timeZone }).eligible;
+    try {
+      vi.useFakeTimers({ toFake: ['Date'], now: realMonthEnd });
+      expect(eligibleOn(new Date(), 'UTC')).toBe(true);
+
+      vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockStart(realMonthEnd) });
+      for (const timeZone of TIME_ZONES) {
+        // Temporal.Now is what getAvailableRecurringDueWork resolves "today" from.
+        const today = new Date(Temporal.Now.instant().epochMilliseconds);
+        expect(eligibleOn(today, timeZone), timeZone).toBe(false);
+      }
+    } finally {
+      vi.useRealTimers();
     }
   });
 });
