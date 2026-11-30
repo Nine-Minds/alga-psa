@@ -5,7 +5,6 @@
  */
 
 import { ticketCreationWithActor } from '../../lib/tickets/ticketLifecycleEvents';
-import { resolveTicketPriorityFields } from '../../lib/tickets/boardFieldRules';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -1347,26 +1346,10 @@ export async function createTicketFromEmail(
       }
 
       // R6: an inbound email has nobody to show a field error to, so a priority that does not fit
-      // the board falls back to the board's default rather than dropping the email. The defaults
-      // row that supplied it is badged in settings until an admin picks a fitting priority.
-      let priorityId = ticketData.priority_id;
-      if (ticketData.board_id) {
-        const resolved = await resolveTicketPriorityFields(trx, tenant, {
-          boardId: ticketData.board_id,
-          priorityId: ticketData.priority_id ?? null,
-          policy: 'fallback',
-        });
-        if ((resolved.priority_id ?? undefined) !== priorityId) {
-          console.warn('createTicketFromEmail: configured priority does not fit the board; using the board default', {
-            tenant,
-            boardId: ticketData.board_id,
-            configuredPriorityId: ticketData.priority_id ?? null,
-            usedPriorityId: resolved.priority_id,
-          });
-        }
-        priorityId = resolved.priority_id ?? undefined;
-      }
-
+      // the board falls back to the board's default rather than dropping the email. The decision
+      // and its trace belong to the create funnel, which records what was configured and what was
+      // used on the ticket's own activity; the defaults row that supplied it is badged in settings
+      // until an admin picks a fitting priority.
       // Use enhanced TicketModel with events and analytics
       const result = await TicketModel.createTicketWithRetry({
         title: ticketData.title,
@@ -1376,7 +1359,7 @@ export async function createTicketFromEmail(
         source: ticketData.source || 'email',
         board_id: ticketData.board_id,
         status_id: ticketData.status_id,
-        priority_id: priorityId,
+        priority_id: ticketData.priority_id,
         category_id: ticketData.category_id,
         subcategory_id: ticketData.subcategory_id,
         location_id: locationId,
@@ -1394,11 +1377,14 @@ export async function createTicketFromEmail(
       // assignment while retaining the publisher's transaction/outbox semantics.
       const createdTicket = await tenantDb(trx, tenant).table('tickets')
         .where({ ticket_id: result.ticket_id })
-        .first('assigned_to');
+        .first('assigned_to', 'priority_id');
       if (!createdTicket) {
         throw new Error('Created ticket could not be reloaded after insert.');
       }
       const finalAssignedTo = createdTicket.assigned_to;
+      // F147: the priority the ticket was saved with, which is the board's default whenever the
+      // configured one belonged to the other family.
+      const priorityId = createdTicket.priority_id as string | null;
 
       // Note: Event publishing failure should not prevent ticket creation
       if (finalAssignedTo) {

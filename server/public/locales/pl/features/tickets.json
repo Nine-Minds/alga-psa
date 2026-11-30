@@ -3303,6 +3303,7 @@
     },
     "events": {
       "created": "{{actor}}: utworzono zgłoszenie",
+      "boardFieldAdjusted": "{{actor}} zapisał to zgłoszenie z własnymi wartościami tablicy",
       "createdFromTemplateNamed": "{{actor}}: utworzono to zgłoszenie z szablonu „{{templateName}}”",
       "createdFromTemplate": "{{actor}}: utworzono to zgłoszenie z szablonu",
       "duplicatedFromNumber": "{{actor}}: utworzono to zgłoszenie jako duplikat zgłoszenia #{{ticketNumber}}",
@@ -3372,6 +3373,7 @@
         "documentRemoved": "Usunięto dokument",
         "inboundEmail": "Przychodząca wiadomość e-mail",
         "createdFromTemplate": "Utworzono z szablonu",
+        "boardFieldAdjusted": "Zastosowano wartości tablicy",
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",
@@ -3421,6 +3423,10 @@
     "empty": {
       "noActivity": "Brak aktywności. Nowe zdarzenia będą pojawiać się tutaj wraz ze zmianami w zgłoszeniu.",
       "noMatches": "Brak wpisów pasujących do bieżących filtrów."
+    },
+    "boardFieldAdjusted": {
+      "none": "brak",
+      "unknownValue": "wartość, która już nie istnieje"
     }
   },
   "bundle": {

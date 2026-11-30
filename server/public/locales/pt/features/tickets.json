@@ -3281,6 +3281,7 @@
     },
     "events": {
       "created": "{{actor}} criou o ticket",
+      "boardFieldAdjusted": "{{actor}} salvou este ticket com os valores próprios do painel",
       "createdFromTemplateNamed": "{{actor}} criou este ticket a partir do modelo \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} criou este ticket a partir de um modelo",
       "duplicatedFromNumber": "{{actor}} criou este ticket como uma cópia do ticket #{{ticketNumber}}",
@@ -3350,6 +3351,7 @@
         "documentRemoved": "Documento removido",
         "inboundEmail": "Email recebido",
         "createdFromTemplate": "Criado a partir de modelo",
+        "boardFieldAdjusted": "Valores do painel aplicados",
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",
@@ -3399,6 +3401,10 @@
     "empty": {
       "noActivity": "Nenhuma atividade ainda. Novos eventos aparecerão aqui conforme o ticket for alterado.",
       "noMatches": "Nenhum registro corresponde aos filtros atuais."
+    },
+    "boardFieldAdjusted": {
+      "none": "nenhum",
+      "unknownValue": "um valor que já não existe"
     }
   },
   "bundle": {

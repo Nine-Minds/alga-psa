@@ -149,6 +149,8 @@ function eventIcon(eventType: string): React.ReactElement {
       return <Copy className="h-4 w-4" />;
     case 'TICKET_CREATED_FROM_TEMPLATE':
       return <LayoutTemplate className="h-4 w-4" />;
+    case 'TICKET_BOARD_FIELD_ADJUSTED':
+      return <AlertTriangle className="h-4 w-4" />;
     case 'TICKET_CLOSED':
       return <CheckCircle className="h-4 w-4" />;
     case 'TICKET_REOPENED':
@@ -216,6 +218,20 @@ function notificationSuppressionAnnotation(activity: TicketActivityRow, t: Timel
   return undefined;
 }
 
+interface BoardFieldAdjustmentDetail {
+  field?: string;
+  configuredName?: string | null;
+  usedName?: string | null;
+}
+
+/** "priority: Own Low → P3 - Medium", or "category: Hardware → none". */
+function describeBoardFieldAdjustment(adjustment: BoardFieldAdjustmentDetail, t: TimelineT): string {
+  const none = t('activityTimeline.boardFieldAdjusted.none', { defaultValue: 'none' });
+  const configured = adjustment.configuredName
+    ?? t('activityTimeline.boardFieldAdjusted.unknownValue', { defaultValue: 'a value that no longer exists' });
+  return `${fieldLabel(adjustment.field ?? '', t)}: ${configured} → ${adjustment.usedName ?? none}`;
+}
+
 function describeActivity(
   activity: TicketActivityRow,
   visibilityLabel: (visible: boolean) => string,
@@ -234,6 +250,22 @@ function describeActivity(
         title: details.template_name
           ? t('activityTimeline.events.createdFromTemplateNamed', { defaultValue: '{{actor}} created this ticket from template "{{templateName}}"', actor, templateName: details.template_name })
           : t('activityTimeline.events.createdFromTemplate', { defaultValue: '{{actor}} created this ticket from a template', actor }),
+      };
+    }
+    case 'TICKET_BOARD_FIELD_ADJUSTED': {
+      // An automated create whose configured priority or category did not fit the board: the
+      // ticket was saved with the board's value instead of being refused (R6/D7). The names are
+      // snapshots taken at creation, so the line still reads after a rename.
+      const details = (activity.details ?? {}) as { adjustments?: BoardFieldAdjustmentDetail[] };
+      const adjustments = Array.isArray(details.adjustments) ? details.adjustments : [];
+      return {
+        title: t('activityTimeline.events.boardFieldAdjusted', {
+          defaultValue: '{{actor}} saved this ticket with the board’s own values',
+          actor,
+        }),
+        subtitle: adjustments.length > 0
+          ? adjustments.map((adjustment) => describeBoardFieldAdjustment(adjustment, t)).join(' · ')
+          : undefined,
       };
     }
     case 'TICKET_DUPLICATED_FROM': {
@@ -475,6 +507,7 @@ const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: 'TICKET_DOCUMENT_REMOVED', label: t('activityTimeline.filters.events.documentRemoved', { defaultValue: 'Document removed' }) },
   { value: 'TICKET_INBOUND_EMAIL_RECEIVED', label: t('activityTimeline.filters.events.inboundEmail', { defaultValue: 'Inbound email' }) },
   { value: 'TICKET_CREATED_FROM_TEMPLATE', label: t('activityTimeline.filters.events.createdFromTemplate', { defaultValue: 'Created from template' }) },
+  { value: 'TICKET_BOARD_FIELD_ADJUSTED', label: t('activityTimeline.filters.events.boardFieldAdjusted', { defaultValue: 'Board values applied' }) },
   { value: 'TICKET_DUPLICATED_FROM', label: t('activityTimeline.filters.events.duplicatedFrom', { defaultValue: 'Duplicated from' }) },
   { value: 'TICKET_DUPLICATED_TO', label: t('activityTimeline.filters.events.duplicatedTo', { defaultValue: 'Duplicated to' }) },
   { value: 'TICKET_BUNDLE_REOPENED', label: t('activityTimeline.filters.events.bundleReopened', { defaultValue: 'Bundle reopened' }) },

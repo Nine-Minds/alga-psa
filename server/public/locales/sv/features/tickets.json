@@ -3135,6 +3135,7 @@
     },
     "events": {
       "created": "{{actor}} skapade ärendet",
+      "boardFieldAdjusted": "{{actor}} sparade det här ärendet med tavlans egna värden",
       "createdFromTemplateNamed": "{{actor}} skapade det här ärendet från mallen ”{{templateName}}”",
       "createdFromTemplate": "{{actor}} skapade det här ärendet från en mall",
       "duplicatedFromNumber": "{{actor}} skapade det här ärendet som en kopia av #{{ticketNumber}}",
@@ -3204,6 +3205,7 @@
         "documentRemoved": "Dokument borttaget",
         "inboundEmail": "Inkommande e-post",
         "createdFromTemplate": "Skapat från mall",
+        "boardFieldAdjusted": "Tavlans värden tillämpade",
         "duplicatedFrom": "Duplicerat från",
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",
@@ -3253,6 +3255,10 @@
     "empty": {
       "noActivity": "Ingen aktivitet ännu. Nya händelser visas här när ärendet ändras.",
       "noMatches": "Inga poster matchar de aktuella filtren."
+    },
+    "boardFieldAdjusted": {
+      "none": "ingen",
+      "unknownValue": "ett värde som inte längre finns"
     }
   },
   "bundle": {

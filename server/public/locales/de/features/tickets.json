@@ -3135,6 +3135,7 @@
     },
     "events": {
       "created": "{{actor}} hat das Ticket erstellt",
+      "boardFieldAdjusted": "{{actor}} hat dieses Ticket mit den eigenen Werten des Boards gespeichert",
       "createdFromTemplateNamed": "{{actor}} hat dieses Ticket aus der Vorlage „{{templateName}}“ erstellt",
       "createdFromTemplate": "{{actor}} hat dieses Ticket aus einer Vorlage erstellt",
       "duplicatedFromNumber": "{{actor}} hat dieses Ticket als Duplikat von #{{ticketNumber}} erstellt",
@@ -3204,6 +3205,7 @@
         "documentRemoved": "Dokument entfernt",
         "inboundEmail": "Eingehende E-Mail",
         "createdFromTemplate": "Aus Vorlage erstellt",
+        "boardFieldAdjusted": "Board-Werte angewendet",
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
@@ -3253,6 +3255,10 @@
     "empty": {
       "noActivity": "Noch keine Aktivitäten. Neue Ereignisse erscheinen hier, wenn sich das Ticket ändert.",
       "noMatches": "Keine Einträge entsprechen den aktuellen Filtern."
+    },
+    "boardFieldAdjusted": {
+      "none": "keiner",
+      "unknownValue": "ein Wert, der nicht mehr existiert"
     }
   },
   "bundle": {

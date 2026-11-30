@@ -125,6 +125,8 @@ describe('ITIL create writers (integration)', () => {
     await tt('comments').del();
     await tt('comment_threads').del();
     await tt('ticket_watchers').del();
+    // The fall-back's trace references its ticket (F156).
+    await tt('ticket_audit_logs').del();
     await tt('asset_associations').del();
     await tt('next_number').del();
     await cleanupItilSecondBoardFixture(db, fixture.tenantId);
@@ -141,6 +143,86 @@ describe('ITIL create writers (integration)', () => {
     dbRef.tenant = fixture.tenantId;
     userRef.user = { user_id: fixture.userId, user_type: 'internal', tenant: fixture.tenantId };
   }
+
+  describe('the fall-back leaves a trace on the ticket (F156)', () => {
+    async function adjustments(ticketId: string) {
+      const rows = await tt('ticket_audit_logs')
+        .where({ ticket_id: ticketId, event_type: 'TICKET_BOARD_FIELD_ADJUSTED' })
+        .select('details', 'source', 'actor_type');
+      return rows;
+    }
+
+    it('T318: a repaired priority on an ITIL board is recorded with both names', async () => {
+      await withFixture();
+      const { ticket_id } = await createThroughModel({
+        boardId: fixture.boards.itilTwo,
+        priorityId: fixture.ownPriorityIds[0],
+        policy: 'fallback',
+      });
+
+      const [row] = await adjustments(ticket_id);
+      expect(row, 'the fall-back must be recorded on the ticket').toBeTruthy();
+      const details = typeof row.details === 'string' ? JSON.parse(row.details) : row.details;
+      expect(details.adjustments).toHaveLength(1);
+      expect(details.adjustments[0]).toMatchObject({
+        field: 'priority_id',
+        configuredId: fixture.ownPriorityIds[0],
+        usedId: (await storedTicket(ticket_id)).priority_id,
+      });
+      // Both values are named, so the entry still reads after a rename.
+      expect(details.adjustments[0].configuredName).toBeTruthy();
+      expect(details.adjustments[0].usedName).toBeTruthy();
+      expect(details.adjustments[0].configuredName).not.toBe(details.adjustments[0].usedName);
+    }, HOOK_TIMEOUT);
+
+    it('T318: the same holds on a board with the tenant’s own priorities', async () => {
+      await withFixture();
+      const { ticket_id } = await createThroughModel({
+        boardId: fixture.boards.own,
+        priorityId: fixture.itilPriorityIds[1],
+        policy: 'fallback',
+      });
+
+      const [row] = await adjustments(ticket_id);
+      expect(row).toBeTruthy();
+      const details = typeof row.details === 'string' ? JSON.parse(row.details) : row.details;
+      expect(details.adjustments[0]).toMatchObject({
+        field: 'priority_id',
+        configuredId: fixture.itilPriorityIds[1],
+      });
+      expect(fixture.ownPriorityIds).toContain(details.adjustments[0].usedId);
+    }, HOOK_TIMEOUT);
+
+    it('T318: a dropped category of another board is recorded, and a create that fits records nothing', async () => {
+      await withFixture();
+      const dropped = await createThroughModel({
+        boardId: fixture.boards.itilTwo,
+        categoryId: fixture.ownCategory.parentId,
+        policy: 'fallback',
+      });
+
+      const [row] = await adjustments(dropped.ticket_id);
+      expect(row).toBeTruthy();
+      const details = typeof row.details === 'string' ? JSON.parse(row.details) : row.details;
+      expect(details.adjustments).toHaveLength(1);
+      expect(details.adjustments[0]).toMatchObject({
+        field: 'category_id',
+        configuredId: fixture.ownCategory.parentId,
+        usedId: null,
+        usedName: null,
+      });
+      expect(details.adjustments[0].configuredName).toBeTruthy();
+
+      // Nothing was adjusted here, so there is nothing to say.
+      const kept = await createThroughModel({
+        boardId: fixture.boards.itilTwo,
+        priorityId: fixture.itilPriorityIds[2],
+        categoryId: standardCategoryOnBoard(fixture.boards.itilTwo, firstStandardId()),
+        policy: 'fallback',
+      });
+      expect(await adjustments(kept.ticket_id)).toEqual([]);
+    }, HOOK_TIMEOUT);
+  });
 
   describe('the field policy inside TicketModel.createTicket (F069)', () => {
     it('T134: refuse rejects a wrong-family priority and a category from another board', async () => {

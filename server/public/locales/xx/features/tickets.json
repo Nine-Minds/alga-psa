@@ -3281,6 +3281,7 @@
     },
     "events": {
       "created": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħḗ ŧīƈķḗŧ⟧",
+      "boardFieldAdjusted": "⟦{{actor}} şȧṽḗḓ ŧħīş ŧīƈķḗŧ ŵīŧħ ŧħḗ ƀǿȧřḓ’ş ǿŵƞ ṽȧŀŭḗş⟧",
       "createdFromTemplateNamed": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ŧḗḿƥŀȧŧḗ \"{{templateName}}\"⟧",
       "createdFromTemplate": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ȧ ŧḗḿƥŀȧŧḗ⟧",
       "duplicatedFromNumber": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ȧş ȧ ḓŭƥŀīƈȧŧḗ ȯƒ #{{ticketNumber}}⟧",
@@ -3350,6 +3351,7 @@
         "documentRemoved": "⟦Ḓȯƈŭḿḗƞŧ řḗḿȯṽḗḓ⟧",
         "inboundEmail": "⟦Īƞƀȯŭƞḓ ḗḿȧīŀ⟧",
         "createdFromTemplate": "⟦Ƈřḗȧŧḗḓ ƒřȯḿ ŧḗḿƥŀȧŧḗ⟧",
+        "boardFieldAdjusted": "⟦Ɓǿȧřḓ ṽȧŀŭḗş ȧƥƥŀīḗḓ⟧",
         "duplicatedFrom": "⟦Ḓŭƥŀīƈȧŧḗḓ ƒřȯḿ⟧",
         "duplicatedTo": "⟦Ḓŭƥŀīƈȧŧḗḓ ŧȯ⟧",
         "bundleReopened": "⟦Ɓŭƞḓŀḗ řḗȯƥḗƞḗḓ⟧",
@@ -3399,6 +3401,10 @@
     "empty": {
       "noActivity": "⟦Ƞȯ ȧƈŧīṽīŧẏ ẏḗŧ. Ƞḗẇ ḗṽḗƞŧş ẇīŀŀ ȧƥƥḗȧř ħḗřḗ ȧş ŧħḗ ŧīƈķḗŧ ƈħȧƞɠḗş.⟧",
       "noMatches": "⟦Ƞȯ ḗƞŧřīḗş ḿȧŧƈħ ŧħḗ ƈŭřřḗƞŧ ƒīŀŧḗřş.⟧"
+    },
+    "boardFieldAdjusted": {
+      "none": "⟦ƞǿƞḗ⟧",
+      "unknownValue": "⟦ȧ ṽȧŀŭḗ ŧħȧŧ ƞǿ ŀǿƞɠḗř ḗẋīşŧş⟧"
     }
   },
   "bundle": {

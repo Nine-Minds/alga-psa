@@ -353,7 +353,7 @@ export function label(trx: any, tenant: string, query: any) {
       ['packages/tickets/src/actions/inboundActions.ts', "boardFieldPolicy: 'fallback'"],
       ['server/src/lib/service-requests/providers/builtins/ticketOnlyExecutionProvider.ts', 'resolveTicketPriorityFields'],
       ['server/src/lib/migrations/appliers/entityAppliers.ts', "boardFieldPolicy: 'fallback'"],
-      ['shared/workflow/actions/emailWorkflowActions.ts', 'resolveTicketPriorityFields'],
+      ['shared/workflow/actions/emailWorkflowActions.ts', "boardFieldPolicy: 'fallback'"],
       // Updates.
       ['packages/tickets/src/actions/ticketActions.ts', 'prepareTicketFieldPatchOrThrow'],
       ['packages/tickets/src/actions/optimizedTicketActions.ts', 'prepareTicketFieldPatchOrThrow'],

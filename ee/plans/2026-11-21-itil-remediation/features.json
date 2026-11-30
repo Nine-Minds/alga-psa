@@ -159,7 +159,7 @@
       "R6"
     ],
     "implemented": true,
-    "description": "Inbound email ticket creation resolves its priority with policy fallback"
+    "description": "Inbound email ticket creation resolves its priority with policy fallback (decided in the create funnel since F156, which also records what was configured and what was used)"
   },
   {
     "id": "F019",
@@ -1355,5 +1355,14 @@
     "commitGroup": "sla",
     "implemented": true,
     "description": "A failed post-commit SLA stage publish no longer skips the SLA backend actions: the committed SLA gets its timer (or completion signal) and the publish failure is raised afterwards, so event-bus/inbound delivery recovery still redelivers. A redelivery dispatches the same action for the same ticket, which the Temporal backend treats as already started, so nothing runs twice."
+  },
+  {
+    "id": "F156",
+    "commitGroup": "writers-create",
+    "prdRefs": [
+      "Rules"
+    ],
+    "implemented": true,
+    "description": "Inbound email keeps the fall-back — no incoming ticket is refused for a board-owned field — and the fall-back now leaves a trace on the ticket instead of only a server log: one localized activity entry (TICKET_BOARD_FIELD_ADJUSTED) naming each configured priority or category that did not fit the board and the value the ticket was saved with. It is written where the fall-back is decided, inside TicketModel.applyBoardFieldRules, so every automated create path gets the same entry from the same code; createTicketFromEmail no longer resolves the priority itself and reports the priority the row was saved with."
   }
 ]

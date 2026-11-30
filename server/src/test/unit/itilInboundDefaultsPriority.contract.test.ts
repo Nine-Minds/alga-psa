@@ -81,14 +81,14 @@ describe('inbound defaults priority strings', () => {
 });
 
 describe('inbound email priority wiring', () => {
-  it('F018: createTicketFromEmail resolves its priority with the fall-back policy', () => {
+  it('F018: createTicketFromEmail leaves the fall-back to the create funnel, and reports what was used', () => {
     const text = source('shared/workflow/actions/emailWorkflowActions.ts');
-    expect(text).toContain("import { resolveTicketPriorityFields } from '../../lib/tickets/boardFieldRules'");
-
-    const call = text.slice(text.indexOf('const resolved = await resolveTicketPriorityFields('));
-    expect(call.slice(0, 400)).toContain("policy: 'fallback'");
-    // The resolved value, not the configured one, reaches the create.
-    expect(text).toContain('priority_id: priorityId,');
+    // The funnel decides and traces it (F156), so this path no longer resolves the priority itself.
+    expect(text).not.toContain('resolveTicketPriorityFields');
+    expect(text).toContain("{ boardFieldPolicy: 'fallback' }");
+    // F147: the activity entry names the priority the ticket was saved with, read back from the row.
+    expect(text).toContain(".first('assigned_to', 'priority_id')");
+    expect(text).toContain('priority_id: priorityId ?? null,');
   });
 
   it('F016: both inbound-defaults writes check the priority against the board', () => {

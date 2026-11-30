@@ -4594,3 +4594,40 @@ and `itilBoardFieldRulesGuard` 48/48.
 
 The Tin Man's clock kept ticking even when the messenger lost the letter — and the Scarecrow stopped
 sending a new messenger down the road every single minute. ⏱️📮
+
+## Round of 2026-11-30: the inbound fall-back now says what it did (mc15)
+
+Item 7a of the note. Inbound email keeps the fall-back — no incoming ticket is ever refused for a
+board-owned field — and what was missing was the trace: a swapped priority or a dropped category
+left only a `console.warn` in `createTicketFromEmail`.
+
+The entry is written where the fall-back is **decided**, not per caller:
+`TicketModel.applyBoardFieldRules` now returns the adjustments it made under the fall-back policy
+(`describeBoardFieldFallback`, which snapshots both names so the line still reads after a rename),
+and `createTicket` writes one `TICKET_BOARD_FIELD_ADJUSTED` activity row after the insert, with the
+source matching how the ticket arrived (inbound email, workflow, client portal, API, system). Every
+automated create path — inbound email, the webhook, RMM, Huntress, telephony, renewals, workflow
+`tickets.create`, the AMP applier — gets it from that one place. A field the caller left empty is
+not recorded: only a value that was configured can have been repaired. The write never fails the
+create.
+
+`createTicketFromEmail` lost its own pre-resolution (it would have hidden the adjustment from the
+funnel) and now reads `priority_id` back from the created row for its own CREATED entry, which is
+what F147 asked for. Its pin in `itilInboundDefaultsPriority.contract` and the guard's writer list
+follow the new shape.
+
+Rendering: `TicketActivityTimeline` describes the entry ("… saved this ticket with the board's own
+values" plus "priority: Own Low → P3 - Medium" per adjustment), gives it an icon and a filter
+option. Four new keys in all 11 locales (es usted-only, nl "bord"); `find-missing-i18n-keys`,
+`audit-all` and template parity pass.
+
+Checks: `itilCreateWriters` 24/24 including the three new T318 cases (ITIL board, a board with the
+tenant's own priorities, a dropped category, and nothing recorded when the values fit); the ITIL
+integration set (`itilSecondBoardSurfaces`, `itilUpdateWriters`, `itilImpactUrgency`,
+`itilBoardLifecycle`) 94/94; the five writer/guard contract suites 68/68 after re-pinning the
+multi-line `applyBoardFieldRules` call; `guard:ticket-board-field-rules` OK; `shared` and
+`packages/tickets` typecheck clean. The suite's cleanup now also clears `ticket_audit_logs`, which
+the new row references.
+
+The Wizard still let every traveller through the gate, but the Guardian finally wrote in the ledger
+which pair of spectacles he had handed out instead of the ones they asked for. 👓📖

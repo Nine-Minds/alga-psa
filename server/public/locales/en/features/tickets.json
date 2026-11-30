@@ -3281,6 +3281,7 @@
     },
     "events": {
       "created": "{{actor}} created the ticket",
+      "boardFieldAdjusted": "{{actor}} saved this ticket with the board’s own values",
       "createdFromTemplateNamed": "{{actor}} created this ticket from template \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} created this ticket from a template",
       "duplicatedFromNumber": "{{actor}} created this ticket as a duplicate of #{{ticketNumber}}",
@@ -3350,6 +3351,7 @@
         "documentRemoved": "Document removed",
         "inboundEmail": "Inbound email",
         "createdFromTemplate": "Created from template",
+        "boardFieldAdjusted": "Board values applied",
         "duplicatedFrom": "Duplicated from",
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",
@@ -3399,6 +3401,10 @@
     "empty": {
       "noActivity": "No activity yet. New events will appear here as the ticket changes.",
       "noMatches": "No entries match the current filters."
+    },
+    "boardFieldAdjusted": {
+      "none": "none",
+      "unknownValue": "a value that no longer exists"
     }
   },
   "bundle": {

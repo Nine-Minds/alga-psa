@@ -3281,6 +3281,7 @@
     },
     "events": {
       "created": "{{actor}} ha creato il ticket",
+      "boardFieldAdjusted": "{{actor}} ha salvato questo ticket con i valori propri della bacheca",
       "createdFromTemplateNamed": "{{actor}} ha creato questo ticket dal modello \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} ha creato questo ticket da un modello",
       "duplicatedFromNumber": "{{actor}} ha creato questo ticket come duplicato di #{{ticketNumber}}",
@@ -3350,6 +3351,7 @@
         "documentRemoved": "Documento rimosso",
         "inboundEmail": "Email in entrata",
         "createdFromTemplate": "Creato da modello",
+        "boardFieldAdjusted": "Valori della bacheca applicati",
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",
@@ -3399,6 +3401,10 @@
     "empty": {
       "noActivity": "Nessuna attività per ora. I nuovi eventi appariranno qui man mano che il ticket viene modificato.",
       "noMatches": "Nessuna voce corrisponde ai filtri attuali."
+    },
+    "boardFieldAdjusted": {
+      "none": "nessuno",
+      "unknownValue": "un valore che non esiste più"
     }
   },
   "bundle": {

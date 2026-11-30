@@ -2862,5 +2862,14 @@
     ],
     "implemented": true,
     "description": "A post-commit stage publish failure on TICKET_CREATED and on TICKET_CLOSED still dispatches the SLA backend action once and then propagates, and the redelivery dispatches the same action for the same ticket with the same idempotency key — including through the real resolution service in the completion-recovery suite"
+  },
+  {
+    "id": "T318",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A fall-back create whose configured priority is of the other family on an ITIL board, and on a board with the tenant's own priorities, writes one TICKET_BOARD_FIELD_ADJUSTED activity entry naming both values; a configured category of another board is recorded as dropped; a create whose values fit, and a create that configured nothing, write no entry"
   }
 ]

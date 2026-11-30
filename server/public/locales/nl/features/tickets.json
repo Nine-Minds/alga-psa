@@ -3281,6 +3281,7 @@
     },
     "events": {
       "created": "{{actor}} heeft het ticket aangemaakt",
+      "boardFieldAdjusted": "{{actor}} heeft dit ticket opgeslagen met de eigen waarden van het bord",
       "createdFromTemplateNamed": "{{actor}} heeft dit ticket aangemaakt op basis van het sjabloon \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} heeft dit ticket aangemaakt op basis van een sjabloon",
       "duplicatedFromNumber": "{{actor}} heeft dit ticket aangemaakt als duplicaat van #{{ticketNumber}}",
@@ -3350,6 +3351,7 @@
         "documentRemoved": "Document verwijderd",
         "inboundEmail": "Binnenkomende e-mail",
         "createdFromTemplate": "Aangemaakt op basis van sjabloon",
+        "boardFieldAdjusted": "Bordwaarden toegepast",
         "duplicatedFrom": "Gedupliceerd vanuit",
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",
@@ -3399,6 +3401,10 @@
     "empty": {
       "noActivity": "Nog geen activiteit. Nieuwe gebeurtenissen verschijnen hier wanneer het ticket verandert.",
       "noMatches": "Er zijn geen items die overeenkomen met de huidige filters."
+    },
+    "boardFieldAdjusted": {
+      "none": "geen",
+      "unknownValue": "een waarde die niet meer bestaat"
     }
   },
   "bundle": {
