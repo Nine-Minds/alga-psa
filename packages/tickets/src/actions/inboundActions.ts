@@ -243,6 +243,10 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
         };
       }
 
+      // Keep the transition snapshot and model update under the same ticket lock.
+      // Otherwise a concurrent assignment can be announced again by this action.
+      await tenantDb(trx, ctx.tenant).table('tickets')
+        .where({ ticket_id: lookup.algaEntityId }).forUpdate().first('ticket_id');
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
       const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx, {},
         new WorkflowEventPublisher({ transaction: trx }));
