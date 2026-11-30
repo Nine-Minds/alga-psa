@@ -4,15 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // handlers. Only persistence, unrelated write effects and delivery are doubled.
 const state = vi.hoisted(() => ({
   ticket: {} as Record<string, any>,
+  resources: [] as Array<{ additional_user_id: string }>,
+  committedTicket: {} as Record<string, any>,
+  committedResources: [] as Array<{ additional_user_id: string }>,
+  deliverImmediately: false,
+  inTransaction: false,
+  publicationDuringTransaction: [] as string[],
   events: [] as Array<{ eventType: string; payload: Record<string, any> }>,
   notify: vi.fn(async () => undefined),
 }));
 
-function table(name: string) {
+function table(name: string, committedRead = false) {
   let updated = false;
   const rows = () => {
-    if (name.startsWith('tickets')) return [{ ...state.ticket }];
-    if (name === 'ticket_resources') return [{ additional_user_id: 'member' }, { additional_user_id: 'support' }];
+    if (name.startsWith('tickets')) return [{ ...(committedRead ? state.committedTicket : state.ticket) }];
+    if (name === 'ticket_resources') return committedRead ? state.committedResources : state.resources;
     if (name === 'team_members') return [{ user_id: 'lead' }, { user_id: 'member' }];
     if (name === 'teams') return [{ team_name: 'Support team' }];
     if (name === 'users') return [{ first_name: 'Test', last_name: 'Agent' }];
@@ -41,7 +47,23 @@ function createKnex() {
   return {
     raw: vi.fn(),
     transaction: async (callback: (trx: any) => Promise<unknown>) => {
-      const trx = { raw: vi.fn(), commit: vi.fn(async () => undefined), rollback: vi.fn(async () => undefined) };
+      state.committedTicket = structuredClone(state.ticket);
+      state.committedResources = structuredClone(state.resources);
+      state.inTransaction = true;
+      const trx = {
+        isTestTransaction: true,
+        raw: vi.fn(),
+        commit: vi.fn(async () => {
+          state.committedTicket = structuredClone(state.ticket);
+          state.committedResources = structuredClone(state.resources);
+          state.inTransaction = false;
+        }),
+        rollback: vi.fn(async () => {
+          state.ticket = structuredClone(state.committedTicket);
+          state.resources = structuredClone(state.committedResources);
+          state.inTransaction = false;
+        }),
+      };
       try {
         const result = await callback(trx);
         await trx.commit();
@@ -57,7 +79,10 @@ function createKnex() {
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: createKnex() }),
-  tenantDb: () => ({ table, tenantJoin: vi.fn() }),
+  tenantDb: (conn: any) => ({
+    table: (name: string) => table(name, state.deliverImmediately && !conn.isTestTransaction),
+    tenantJoin: vi.fn(),
+  }),
   releaseSeatTicketOnMove: async () => ({ assigneeCleared: false }),
   recordTicketAssigneeChange: async () => undefined,
 }));
@@ -68,13 +93,14 @@ vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertAc
 vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', () => ({ propagateBundleMasterStatus: async () => undefined }));
 vi.mock('@alga-psa/shared/lib/ticketActivity', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/shared/lib/ticketActivity')>(),
-  buildCuratedTicketDiffWithLabels: async () => ({}),
+  buildCuratedTicketDiffWithLabels: vi.fn(async () => ({})),
 }));
 vi.mock('@alga-psa/shared/services/tickets/teamAssignmentCore', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/shared/services/tickets/teamAssignmentCore')>(),
   applyTicketTeamColumnChange: async (_trx: unknown, _tenant: string, _actor: string, _id: string, change: any) => {
     state.ticket.assigned_team_id = change.nextTeamId;
     state.ticket.assigned_to ??= 'lead';
+    state.resources = [{ additional_user_id: 'member' }, { additional_user_id: 'support' }];
   },
 }));
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
@@ -94,8 +120,8 @@ vi.mock('@alga-psa/shared/models/ticketModel', () => ({
 vi.mock('@alga-psa/shared/inboundWebhooks/externalEntityMappings', () => ({ lookupAlgaEntityByExternalId: async () => ({ algaEntityId: 'ticket' }) }));
 vi.mock('@alga-psa/event-bus/publishers', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
-  publishWorkflowEvent: async (event: any) => { state.events.push({ ...event, payload: { ...event.payload, tenantId: 'tenant' } }); },
-  publishBuiltWorkflowPayload: async (event: any) => { state.events.push(event); },
+  publishWorkflowEvent: async (event: any) => publish({ ...event, payload: { ...event.payload, tenantId: 'tenant' } }),
+  publishBuiltWorkflowPayload: async (event: any) => publish(event),
 }));
 vi.mock('@alga-psa/notifications/actions', () => ({ createNotificationFromTemplateInternal: state.notify }));
 vi.mock('../../../lib/utils/notificationLinkResolver', () => ({ resolveNotificationLinks: async () => ({ internalUrl: '/ticket', portalUrl: '/portal/ticket' }) }));
@@ -104,10 +130,15 @@ import { TicketService } from '../../../lib/api/services/TicketService';
 import { ticketInboundActions } from '@alga-psa/tickets/actions/inboundActions';
 import { internalNotificationSubscriberTestHarness as subscriber } from '../../../lib/eventBus/subscribers/internalNotificationSubscriber';
 import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
+import { buildCuratedTicketDiffWithLabels } from '@alga-psa/shared/lib/ticketActivity';
 
 beforeEach(() => {
   vi.clearAllMocks();
   state.events = [];
+  state.resources = [{ additional_user_id: 'member' }, { additional_user_id: 'support' }];
+  state.deliverImmediately = false;
+  state.inTransaction = false;
+  state.publicationDuringTransaction = [];
   state.ticket = {
     ticket_id: 'ticket', tenant: 'tenant', ticket_number: 'T-1', title: 'Assignment test',
     status_id: 'status', board_id: 'board', priority_id: 'priority', client_id: 'client',
@@ -129,13 +160,46 @@ async function update(surface: string, patch: Record<string, unknown>) {
   }
 }
 
-async function deliver() {
+async function deliverEvent(event: { eventType: string; payload: Record<string, any> }) {
   const opts = { db: { raw: vi.fn() } as any, propagateErrors: true };
+  if (event.eventType === 'TICKET_ASSIGNED') await subscriber.handleTicketAssigned(event as any, opts);
+  if (event.eventType === 'TICKET_UPDATED') await subscriber.handleTicketUpdated(event as any, opts);
+}
+
+async function publish(event: { eventType: string; payload: Record<string, any> }) {
+  state.events.push(event);
+  if (state.inTransaction) state.publicationDuringTransaction.push(event.eventType);
+  if (state.deliverImmediately) await deliverEvent(event);
+}
+
+async function deliver() {
   for (const event of state.events) {
-    if (event.eventType === 'TICKET_ASSIGNED') await subscriber.handleTicketAssigned(event as any, opts);
-    if (event.eventType === 'TICKET_UPDATED') await subscriber.handleTicketUpdated(event as any, opts);
+    await deliverEvent(event);
   }
 }
+
+it('commits REST team routing and resources before immediately consumed notifications', async () => {
+  state.deliverImmediately = true;
+  state.ticket.assigned_to = 'previous-user';
+  state.resources = [{ additional_user_id: 'previous-support' }];
+  await update('REST', { assigned_team_id: 'team', assigned_to: null });
+  expect(state.publicationDuringTransaction).toEqual([]);
+  expect(state.events.map(event => event.eventType)).toEqual(['TICKET_ASSIGNED', 'TICKET_UPDATED']);
+  expect(state.events.find(event => event.eventType === 'TICKET_UPDATED')?.payload.changes).toMatchObject({
+    assigned_to: { old: 'previous-user', new: 'lead' },
+    assigned_team_id: { old: null, new: 'team' },
+  });
+  expect(state.notify.mock.calls.map((call: any) => call[1].user_id).sort()).toEqual(['lead', 'member', 'support']);
+});
+
+it('publishes no REST assignment/update notification when later transaction work fails', async () => {
+  state.deliverImmediately = true;
+  vi.mocked(buildCuratedTicketDiffWithLabels).mockRejectedValueOnce(new Error('activity failed'));
+  await expect(update('REST', { assigned_team_id: 'team' })).rejects.toThrow('activity failed');
+  expect(state.events).toEqual([]);
+  expect(state.notify).not.toHaveBeenCalled();
+  expect(state.ticket).toMatchObject({ assigned_to: null, assigned_team_id: null });
+});
 
 describe.each(['REST', 'webhook'])('%s assignment event delivery', surface => {
   it.each([false, true])('notifies each final staff recipient once (mixed update: %s)', async mixed => {

@@ -3,11 +3,11 @@ import { TicketModel } from '../ticketModel';
 import { removeTeamFromTicketCore } from '../../services/tickets/teamAssignmentCore';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
-import { createTenantKnex, prepareTicketAssigneeChange, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
+import { createTenantKnex, prepareTicketAssigneeChange, recordTicketAssigneeChange, recordSeatTicketCreated, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { handCoManagedSeatTicketToClientIt, handCoManagedSeatTicketToMsp } from '../../../packages/co-managed/src/seatTicketHandoff';
 import { endCoManagedSeatArrangement } from '../../../packages/co-managed/src/seatArrangementEnd';
 import { releaseCoManagedSeatAllocation } from '@alga-psa/licensing';
-import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore, recordTicketAssigneeChange as recordTicketAssigneeChangeCore } from '../../../packages/db/src/lib/seatTicketWork';
+import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore, recordTicketAssigneeChange as recordTicketAssigneeChangeCore, recordSeatTicketCreated as recordSeatTicketCreatedCore } from '../../../packages/db/src/lib/seatTicketWork';
 import { announceCoManagedSeatHandoff } from '../../../packages/co-managed/src/seatNotifications';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 
@@ -77,6 +77,10 @@ function fixture() {
         const incoming = (Array.isArray(data) ? data : [data]).map(row => ({
           ...(table === 'co_managed_seat_ticket_handoffs' ? { occurred_at: new Date() } : {}), ...row,
         }));
+        if (table === 'co_managed_seat_ticket_work' && incoming.some(row =>
+          rows[table]?.some(existing => existing.tenant === row.tenant && existing.ticket_id === row.ticket_id))) {
+          throw Object.assign(new Error('duplicate seat ticket work primary key'), { code: '23505' });
+        }
         if (table === 'ticket_resources') {
           for (const resource of incoming) {
             if (resource.assigned_to === resource.additional_user_id || !rows.tickets.some(ticket =>
@@ -121,6 +125,7 @@ function fixture() {
 
 beforeEach(() => {
   vi.mocked(recordTicketAssigneeChange).mockReset();
+  vi.mocked(recordSeatTicketCreated).mockReset();
   vi.clearAllMocks();
   vi.mocked(releaseSeatTicketOnMove).mockImplementation(async () => ({ assigneeCleared: false }));
   vi.mocked(assertHumanWorkAssignee).mockResolvedValue(undefined);
@@ -282,6 +287,45 @@ describe('model team column enforcement', () => {
 });
 
 describe('team creation followed by co-managed seat handoff', () => {
+  it.each(['explicit team', 'board default', 'explicit person'])(
+    'initializes seat creation before team assignment advances its revision (%s)', async routing => {
+      const { trx, rows } = fixture();
+      rows.co_managed_seat_arrangements = [{ arrangement_id: id(30), client_id: id(11), state: 'active' }];
+      rows.co_managed_seat_assignments = [explicit, lead, member].map(user_id => ({
+        user_id, arrangement_id: id(30), state: 'active',
+      }));
+      rows.co_managed_seat_board_scopes = [{ arrangement_id: id(30), board_id: id(12) }];
+      rows.boards = [{ board_id: id(12), default_assigned_team_id: teamId }];
+      vi.mocked(recordSeatTicketCreated).mockImplementation(recordSeatTicketCreatedCore);
+      vi.mocked(recordTicketAssigneeChange).mockImplementation(recordTicketAssigneeChangeCore);
+      const business = vi.spyOn(TicketModel, 'validateBusinessRules').mockResolvedValue({ valid: true });
+      const billing = vi.spyOn(TicketModel, 'resolveTicketBillingProfileId').mockResolvedValue(null);
+      const assignedTo = routing === 'explicit person' ? explicit : lead;
+      const revision = routing === 'explicit person' ? 1 : 2;
+      const publishTicketCreated = vi.fn(async ({ ticketId: createdId }) => {
+        expect(rows.tickets.find(row => row.ticket_id === createdId)).toMatchObject({ assigned_to: assignedTo, assigned_team_id: teamId });
+        expect(rows.co_managed_seat_ticket_work).toEqual([expect.objectContaining({
+          ticket_id: createdId, responsibility: 'client_it', revision,
+        })]);
+      });
+      try {
+        const created = await trx.transaction((conn: any) => TicketModel.createTicket({
+          title: 'Seat team creation', client_id: id(11), board_id: id(12), status_id: id(13), priority_id: id(14),
+          ...(routing === 'board default' ? {} : { assigned_team_id: teamId }),
+          ...(routing === 'explicit person' ? { assigned_to: explicit } : {}),
+        }, id(20), conn, {}, { publishTicketCreated } as any, undefined, explicit));
+        expect(recordSeatTicketCreated).toHaveBeenCalledTimes(1);
+        expect(recordTicketAssigneeChange).toHaveBeenCalledTimes(revision - 1);
+        expect(rows.co_managed_seat_ticket_work).toEqual([expect.objectContaining({
+          tenant: id(20), ticket_id: created.ticket_id, arrangement_id: id(30), responsibility: 'client_it', revision,
+        })]);
+        expect(rows.ticket_resources.map(row => row.additional_user_id).sort()).toEqual(
+          (routing === 'explicit person' ? [lead, member] : [member]).sort());
+        expect(publishTicketCreated).toHaveBeenCalledTimes(1);
+      } finally { business.mockRestore(); billing.mockRestore(); }
+    },
+  );
+
   async function createTeamTicket(assignedTo?: string) {
     const { trx, rows } = fixture();
     const business = vi.spyOn(TicketModel, 'validateBusinessRules').mockResolvedValue({ valid: true });

@@ -2680,13 +2680,17 @@ export class TicketService extends BaseService<ITicket> {
 
       // A date-only correction is historical bookkeeping, not a live ticket update.
       if (enteredAt === undefined || Object.keys(cleanedData).some((field) => field !== 'entered_at')) {
-        await this.safePublishEvent('TICKET_UPDATED', context, buildTicketUpdatedPayload({
+        const updatedPayload = buildTicketUpdatedPayload({
           ticketId: ticket.ticket_id,
           updatedByUserId: context.userId,
           changes: structuredChanges,
           suppressContactNotifications,
           suppressInternalNotifications,
-        }));
+        });
+        // Notification subscribers read routing/resources on another connection.
+        // They must see the committed row before assignment delivery is deduplicated.
+        registerAfterCommit(trx, () => this.safePublishEvent('TICKET_UPDATED', context, updatedPayload),
+          `TICKET_UPDATED ticket=${ticket.ticket_id}`);
       }
 
       // Activity-timeline row for REST API updates. Uses curated diff so

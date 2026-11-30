@@ -1195,6 +1195,10 @@ export class TicketModel {
     // Insert the ticket
     await tenantDb(trx, tenant).table('tickets').insert(dbData);
 
+    // Initialize the creator's seat responsibility before team routing can
+    // advance its revision. Both bookkeeping calls may write the same work row.
+    await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
+
     // Apply the team through the same core used by explicit team assignment.
     // This stays in the creation transaction and precedes TICKET_CREATED so
     // subscribers observe the final routing. Stale defaults are soft failures.
@@ -1205,9 +1209,6 @@ export class TicketModel {
         trx, tenant, userId ?? null, ticketId, boardDefaults.defaultTeamId, cleanedInput.board_id!,
       );
     }
-
-    // A ticket a seat technician raises for their own client starts with client IT. Nothing is written for any other creator.
-    await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
 
     // Bring ticket_watchers in line with the initial attributes.watch_list (inbound To/Cc,
     // board defaults); the mirror is then rewritten from the table.
