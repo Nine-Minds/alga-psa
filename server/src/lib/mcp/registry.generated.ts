@@ -48075,23 +48075,40 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "client",
+                "ticket",
+                "project",
+                "project_task",
+                "workflow_form",
+                "opportunity"
+              ]
+            },
+            "tags": {
               "type": "array",
               "items": {
-                "type": "object",
-                "additionalProperties": {}
+                "$ref": "#/components/schemas/WorkV1TagAssignment"
               }
+            },
+            "total_tags": {
+              "type": "integer"
             }
+          },
+          "required": [
+            "entity_id",
+            "entity_type",
+            "tags",
+            "total_tags"
           ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
         }
       },
       "required": [
@@ -48158,6 +48175,89 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "meta": {
           "type": "object",
           "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_tags_entity_entitytype_entityid",
+    "method": "put",
+    "path": "/api/v1/tags/entity/{entityType}/{entityId}",
+    "displayName": "Replace entity tags",
+    "summary": "Replace entity tags",
+    "description": "Replaces the tag set attached to an entity.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "entityType",
+        "in": "path",
+        "required": true,
+        "description": "Tagged entity type from route segment.",
+        "schema": {
+          "type": "string",
+          "description": "Tagged entity type from route segment."
+        }
+      },
+      {
+        "name": "entityId",
+        "in": "path",
+        "required": true,
+        "description": "Tagged entity id from route segment.",
+        "schema": {
+          "type": "string",
+          "description": "Tagged entity id from route segment."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "additionalProperties": {},
+      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "client",
+                "ticket",
+                "project",
+                "project_task",
+                "workflow_form",
+                "opportunity"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkV1TagAssignment"
+              }
+            },
+            "replaced_count": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "entity_id",
+            "entity_type",
+            "tags",
+            "replaced_count"
+          ]
         }
       },
       "required": [
@@ -48384,23 +48484,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WorkV1TagAssignment"
         }
       },
       "required": [
