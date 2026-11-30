@@ -2849,7 +2849,8 @@
     "Verified no defect in ticket-created-client and ticket-updated-client: grep confirms they reference no {{ticket.summary}}/{{ticket.updatedAt}} variance (they always use {{ticket.description}} / {{{ticket.changes}}}), matching the inventory.",
     "Verified callSiteFiles: both files exist and assemble the template data. ticketEmailSubscriber.ts builds baseTicketContext per handler (created/updated/closed/assigned/comment); ticketAutoCloseWarningSubscriber.ts assembles the reduced data.ticket {id,title,metaLine,scheduledCloseDate,url} and sends via getEmailNotificationService().sendNotification. No assembled-but-unlisted context fields were found \u2014 every field of each assembled object is already accounted for as used or available-unused.",
     "Verified accuracy of descriptions/examples: ticket.id is mapped from ticket_number/ticketNumber (human-readable number, not UUID); scheduledCloseDate is a formatted 'Month D, YYYY' string via toLocaleDateString('en-US'); createdAt is a formatted Intl date-time with short tz; priorityColor default #8A4DEA; auto-close metaLine is just 'Ticket #<number>'. All match the inventory.",
-    "Availability labels: all existing 'used' / 'available-unused' labels verified correct against template references vs assembled context. The 8 newly added pl-only/unassembled paths are labeled 'used' (the template does reference them) with an explicit note that the value is not assembled so it renders empty \u2014 the two-value availability enum has no distinct 'referenced-but-missing' state."
+    "Availability labels: all existing 'used' / 'available-unused' labels verified correct against template references vs assembled context. The 8 newly added pl-only/unassembled paths are labeled 'used' (the template does reference them) with an explicit note that the value is not assembled so it renders empty \u2014 the two-value availability enum has no distinct 'referenced-but-missing' state.",
+    "CORRECTION (alga-2026-0003457) - ticket.description vs ticket.descriptionHtml: the HTML body of ticket-created-client, ticket-assigned, ticket-team-assigned and ticket-board-status-entered printed the Markdown-flavoured text rendition ({{{ticket.description}}}); every HTML body that shows a description now prints ticket.descriptionHtml (used) while the text/plain part keeps ticket.description. ticket-created and ticket-board-created had already moved (migrations 20261123000214 / 20261117060736) but were still recorded here as 'available-unused'."
    ],
    "templates": [
     {
@@ -3101,8 +3102,15 @@
       {
        "path": "ticket.description",
        "type": "string",
-       "description": "Ticket description body (HTML-rendered via {{{ }}} in en/pt; plain {{ }} in fr/es/de/nl/it); falls back to 'No description provided.'.",
+       "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
        "example": "Toner is jammed and red error light is on.",
+       "availability": "used"
+      },
+      {
+       "path": "ticket.descriptionHtml",
+       "type": "string",
+       "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
+       "example": "<p>Toner is jammed\u2026</p>",
        "availability": "used"
       },
       {
@@ -3962,7 +3970,7 @@
       {
        "path": "ticket.description",
        "type": "string",
-       "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+       "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
        "example": "Toner is jammed and red error light is on.",
        "availability": "used"
       },
@@ -3998,9 +4006,9 @@
       {
        "path": "ticket.descriptionHtml",
        "type": "string",
-       "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+       "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
        "example": "<p>Toner is jammed\u2026</p>",
-       "availability": "available-unused"
+       "availability": "used"
       },
       {
        "path": "ticket.requesterEmail",
@@ -4170,7 +4178,7 @@
       {
        "path": "ticket.description",
        "type": "string",
-       "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+       "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
        "example": "Toner is jammed and red error light is on.",
        "availability": "used"
       },
@@ -4198,9 +4206,9 @@
       {
        "path": "ticket.descriptionHtml",
        "type": "string",
-       "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+       "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
        "example": "<p>Toner is jammed\u2026</p>",
-       "availability": "available-unused"
+       "availability": "used"
       },
       {
        "path": "ticket.requesterEmail",
@@ -4384,7 +4392,7 @@
       {
        "path": "ticket.description",
        "type": "string",
-       "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+       "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
        "example": "Toner is jammed and red error light is on.",
        "availability": "used"
       },
@@ -4412,9 +4420,9 @@
       {
        "path": "ticket.descriptionHtml",
        "type": "string",
-       "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+       "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
        "example": "<p>Toner is jammed\u2026</p>",
-       "availability": "available-unused"
+       "availability": "used"
       },
       {
        "path": "ticket.requesterEmail",
@@ -4737,7 +4745,7 @@
       {
        "path": "ticket.description",
        "type": "string",
-       "description": "Ticket description body shown in the description box (rendered via {{ }}).",
+       "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
        "example": "Toner is jammed and red error light is on.",
        "availability": "used"
       },
@@ -4856,16 +4864,16 @@
       {
        "path": "ticket.descriptionText",
        "type": "string",
-       "description": "Plain-text description; assembled but unused.",
+       "description": "Plain-text version of the description; assembled but not referenced.",
        "example": "Toner is jammed and red error light is on.",
        "availability": "available-unused"
       },
       {
        "path": "ticket.descriptionHtml",
        "type": "string",
-       "description": "HTML description; assembled but the template uses ticket.description.",
+       "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
        "example": "<p>Toner is jammed\u2026</p>",
-       "availability": "available-unused"
+       "availability": "used"
       }
      ]
     },
@@ -4989,8 +4997,15 @@
       {
        "path": "ticket.description",
        "type": "string",
-       "description": "Ticket description body (HTML-rendered via {{{ }}}).",
+       "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
        "example": "Toner is jammed and red error light is on.",
+       "availability": "used"
+      },
+      {
+       "path": "ticket.descriptionHtml",
+       "type": "string",
+       "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
+       "example": "<p>Toner is jammed\u2026</p>",
        "availability": "used"
       },
       {

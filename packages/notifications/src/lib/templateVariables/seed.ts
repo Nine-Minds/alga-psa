@@ -2730,8 +2730,15 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}} in en/pt; plain {{ }} in fr/es/de/nl/it); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "used"
           },
           {
@@ -3559,7 +3566,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -3595,9 +3602,9 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
             "example": "<p>Toner is jammed…</p>",
-            "availability": "available-unused"
+            "availability": "used"
           },
           {
             "path": "ticket.requesterEmail",
@@ -3761,7 +3768,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -3789,9 +3796,9 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
             "example": "<p>Toner is jammed…</p>",
-            "availability": "available-unused"
+            "availability": "used"
           },
           {
             "path": "ticket.requesterEmail",
@@ -3969,7 +3976,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -3997,9 +4004,9 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
             "example": "<p>Toner is jammed…</p>",
-            "availability": "available-unused"
+            "availability": "used"
           },
           {
             "path": "ticket.requesterEmail",
@@ -4308,7 +4315,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body shown in the description box (rendered via {{ }}).",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -4427,16 +4434,16 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionText",
             "type": "string",
-            "description": "Plain-text description; assembled but unused.",
+            "description": "Plain-text version of the description; assembled but not referenced.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "available-unused"
           },
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML description; assembled but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
             "example": "<p>Toner is jammed…</p>",
-            "availability": "available-unused"
+            "availability": "used"
           }
         ]
       },
@@ -4551,8 +4558,15 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}).",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "used"
           },
           {
