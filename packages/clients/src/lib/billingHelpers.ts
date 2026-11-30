@@ -7,6 +7,7 @@ import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/te
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
 import {
   getPrepaidBalanceAlertSettingsDb,
   updatePrepaidBalanceAlertSettingsDb,
@@ -425,11 +426,15 @@ export const getDefaultTemplateAsync = withAuth(async (
 });
 
 export const setClientTemplateAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   templateId: string | null
 ): Promise<void> => {
+  // invoice_template_id is a client billing column: changing it needs billing:update, like updateClient.
+  if (!await hasPermission(user, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action)) {
+    throw new Error('Permission denied: Cannot update client billing settings');
+  }
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
