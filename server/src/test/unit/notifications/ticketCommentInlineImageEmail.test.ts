@@ -4,8 +4,13 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
     downloadFile: vi.fn(),
   },
 }));
+// The provider's own attachment allowance; unknown (undefined) unless a test says otherwise.
+vi.mock('../../../lib/notifications/providerAttachmentBudget', () => ({
+  resolveProviderAttachmentBudget: vi.fn(async () => undefined),
+}));
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getTenantContext } from '@alga-psa/db';
+import { resolveProviderAttachmentBudget } from '../../../lib/notifications/providerAttachmentBudget';
 import {
   extractDocumentViewFileId,
   rewriteTicketImagesToCid,
@@ -235,6 +240,68 @@ describe('ticketCommentInlineImageEmail', () => {
         reason: 'attachment_total_bytes_exceeded',
       }),
     ]);
+  });
+
+  it('keeps the URL for an image the tenant provider would reject, so the email still sends', async () => {
+    // Microsoft Graph refuses the whole message for an attachment over its 3 MB
+    // simple-attachment limit, which would cost the notification itself.
+    const { db } = createMockDb([
+      { document_id: 'doc-1', document_name: 'screenshot.png', file_id: 'file-1', mime_type: 'image/png', file_size: 2_500_000 },
+    ]);
+    const downloadSpy = vi.spyOn(StorageService, 'downloadFile');
+    vi.mocked(resolveProviderAttachmentBudget).mockResolvedValue(2_031_616);
+
+    const result = await rewriteTicketImagesToCid({
+      db,
+      tenantId: 'tenant-1',
+      ticketId: 'ticket-1',
+      cidScope: 'description',
+      html: '<p><img src="/api/documents/view/file-1" /></p>',
+    });
+
+    expect(result.attachments).toHaveLength(0);
+    expect(result.html).toContain('src="/api/documents/view/file-1"');
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({ resolvedFileId: 'file-1', strategy: 'url-fallback', reason: 'attachment_over_max_bytes' }),
+    ]);
+    expect(downloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('inlines nothing for a provider that accepts no attachments', async () => {
+    const { db } = createMockDb([
+      { document_id: 'doc-1', document_name: 'shot.png', file_id: 'file-1', mime_type: 'image/png' },
+    ]);
+    const downloadSpy = vi.spyOn(StorageService, 'downloadFile');
+    vi.mocked(resolveProviderAttachmentBudget).mockResolvedValue(0);
+
+    const result = await rewriteTicketImagesToCid({
+      db,
+      tenantId: 'tenant-1',
+      ticketId: 'ticket-1',
+      cidScope: 'description',
+      html: '<p><img src="/api/documents/view/file-1" /></p>',
+    });
+
+    expect(result.attachments).toHaveLength(0);
+    expect(result.html).toContain('src="/api/documents/view/file-1"');
+    expect(downloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not read the provider settings when no image belongs to the ticket', async () => {
+    const { db } = createMockDb([]);
+
+    const result = await rewriteTicketImagesToCid({
+      db,
+      tenantId: 'tenant-1',
+      ticketId: 'ticket-1',
+      cidScope: 'comment',
+      html: '<p><img src="/api/documents/view/file-1" /></p>',
+    });
+
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({ resolvedFileId: 'file-1', strategy: 'url-fallback', reason: 'not_ticket_document' }),
+    ]);
+    expect(resolveProviderAttachmentBudget).not.toHaveBeenCalled();
   });
 
   it('names the CID after the scope, so a description image is its own part', async () => {
