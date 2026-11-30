@@ -281,6 +281,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_identity_mappings',
   'migration_reports',
   'migration_mapping_profiles',
+  'migration_staged_attachments',
   'migration_jobs',
   'job_details',
   'jobs',
@@ -498,8 +499,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_provisioning_operations',
   'co_managed_purchase_operations',
   'co_managed_independent_upgrades',
-  'co_managed_upgrade_purchases',
   'portable_workspace_activations',
+  'co_managed_upgrade_purchases',
   'tenant_license_state',
   'co_managed_meeting_creation_operations',
   'co_management_relationship_events',
@@ -518,10 +519,10 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_archive_files',
   'co_managed_project_task_references',
   'collaboration_actor_references',
-  'co_managed_participation_evidence',
   'portable_restore_suspensions',
   'portable_workspace_restores',
   'portable_workspace_restore_uploads',
+  'co_managed_participation_evidence',
   // Handoffs FK to ticket work, which FKs to relationships: children first. References and
   // receipts reference the client/board/relationship rows deleted later.
   'co_management_ticket_handoffs',
@@ -534,6 +535,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_management_command_receipts',
   // Delivery ledger rows cite tickets/users only by soft id; leaf, before relationships.
   'co_management_deliveries',
+  // Schedule reminder ledger: soft ids only (entry/user), leaf.
+  'schedule_entry_reminder_deliveries',
   'co_management_relationships',
 
   // === LEVEL 3: Mid-level entities ===
