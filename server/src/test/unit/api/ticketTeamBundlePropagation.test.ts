@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   hooks: [] as Array<() => Promise<unknown>>,
   events: [] as any[],
   lockedTicketReads: [] as string[],
+  lockedTicketBatches: [] as Array<{ expression: string; targets: string[]; orderBy: string | undefined; ids: string[] }>,
 }));
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tenant = id(1), master = id(2), child = id(3), team = id(4), lead = id(5);
@@ -28,6 +29,8 @@ function trx(expression: string): any {
   const source = state.rows[table] ??= [];
   let selected = source;
   let locked = false;
+  let lockTargets: string[] = [];
+  let orderBy: string | undefined;
   const column = (key: string) => key.split('.').pop()!;
   const columns: string[] = [];
   const project = (row: any) => columns.length && !columns.some(key => column(key) === '*')
@@ -43,7 +46,12 @@ function trx(expression: string): any {
     whereIn(key: string, values: any[]) { selected = selected.filter(row => values.includes(row[column(key)])); return query; },
     whereNull(key: string) { selected = selected.filter(row => row[column(key)] == null); return query; },
     select(...keys: Array<string | string[]>) { columns.push(...keys.flat()); return query; },
-    forUpdate: () => { locked = true; return query; },
+    forUpdate: (...targets: string[]) => { locked = true; lockTargets = targets; return query; },
+    orderBy(key: string) {
+      orderBy = key;
+      selected = [...selected].sort((a, b) => String(a[column(key)]).localeCompare(String(b[column(key)])));
+      return query;
+    },
     forShare: () => query,
     whereNot(key: string, value: any) { selected = selected.filter(row => row[column(key)] !== value); return query; },
     del: () => query.delete(),
@@ -84,7 +92,12 @@ function trx(expression: string): any {
       return query;
     },
     returning: async () => selected.map(row => ({ ...row })),
-    then: (resolve: any, reject: any) => Promise.resolve(selected.map(project)).then(resolve, reject),
+    then: (resolve: any, reject: any) => {
+      if (table === 'tickets' && locked) state.lockedTicketBatches.push({
+        expression, targets: lockTargets, orderBy, ids: selected.map(row => row.ticket_id),
+      });
+      return Promise.resolve(selected.map(project)).then(resolve, reject);
+    },
   };
   return query;
 }
@@ -164,6 +177,7 @@ beforeEach(() => {
   vi.mocked(assertHumanWorkAssignee).mockReset();
   state.hooks = []; state.events = []; state.writes = [];
   state.lockedTicketReads = [];
+  state.lockedTicketBatches = [];
   const ticket = { tenant, title: 'Bundle ticket', status_id: openStatus, is_closed: false, board_id: board,
     priority_id: id(14), client_id: id(15), assigned_team_id: null, entered_at: '2026-01-01T00:00:00Z', attributes: {} };
   state.rows = {
@@ -326,6 +340,12 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
     await update(surface, { assigned_to: null,
       ...(boundary ? { status_id: mode === 'close' ? closedStatus : openStatus } : {}),
     }, boundary ? true : undefined);
+    expect(state.lockedTicketBatches).toContainEqual({
+      expression: boundary ? 'tickets as t' : 'tickets',
+      targets: boundary ? ['t'] : [],
+      orderBy: boundary ? 't.ticket_id' : 'ticket_id',
+      ids: [child, id(16)],
+    });
     expect(state.rows.tickets.every(ticket => ticket.assigned_to === null)).toBe(true);
     expect(state.rows.tickets.find(ticket => ticket.ticket_id === child).assigned_team_id).toBeNull();
     expect(state.rows.ticket_resources).toEqual([]);

@@ -1267,7 +1267,9 @@ async function deriveBundleChildren(
       't.is_closed',
       'p.propagation_id'
     )
-    .where({ 't.master_ticket_id': masterId });
+    .where({ 't.master_ticket_id': masterId })
+    .orderBy('t.ticket_id', 'asc')
+    .forUpdate('t');
 
   return rows.map((row: Record<string, unknown>) => ({
     ticket_id: String(row.ticket_id),
@@ -1467,7 +1469,9 @@ export async function propagateBundleMasterStatus(
 
     const childRows = await tenantScopedTable(trx, 'tickets', ctx.tenant)
       .where({ master_ticket_id: masterId })
-      .select(['ticket_id', 'status_id', 'assigned_to', 'assigned_team_id', 'priority_id', 'closed_at', 'closed_by', 'is_closed']);
+      .select(['ticket_id', 'status_id', 'assigned_to', 'assigned_team_id', 'priority_id', 'closed_at', 'closed_by', 'is_closed'])
+      .orderBy('ticket_id', 'asc')
+      .forUpdate();
 
     // `tickets.is_closed` is authoritative. A closed child keeps its status on
     // a non-boundary master change; stamping the master's (open) status onto it
