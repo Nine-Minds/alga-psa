@@ -326,10 +326,10 @@ describe('TaskForm tags on a seat technician\'s project surface', () => {
     expect(screen.queryByText(EMPTY_MESSAGE)).not.toBeInTheDocument();
   });
 
-  // The screen that really produces a display-only tags field: the cross-tenant shared project screen
-  // (/msp/co-management/projects/[customerTenant]/[relationshipId]/[projectId], server/src/lib/co-managed/sharedProjectDataSource.ts)
-  // admits only task_name, status and due date, so `tags` is always frozen there, and a view-only grant also sets readOnly.
-  it('shows tags display-only on the shared-project screen, whose admitted fields leave tags frozen', async () => {
+  // No live screen produces this state today: a seat's task is never read-only, and the cross-tenant shared-project screen
+  // (/msp/co-management/projects/[customerTenant]/[relationshipId]/[projectId]) uses a non-native source, for which TaskForm
+  // renders no tags section at all. This pins the defensive branch for a native screen that freezes `tags`.
+  it('shows tags display-only when a native project screen freezes the tags field', async () => {
     const applied = definitionTag('m1', 'blocked', 'task-1');
     tagState.all = [applied, definitionTag('m2', 'urgent', 'task-9')];
     tagState.applied = [applied];
