@@ -31,10 +31,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 637 unique ordered names', () => {
+  it('has 638 unique ordered names', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(637);
-    expect(new Set(order).size).toBe(637);
+    expect(order).toHaveLength(638);
+    expect(new Set(order).size).toBe(638);
   });
 
   it('declares the eight breakCircularDependencies FKs as null-before-delete', () => {
