@@ -198,7 +198,7 @@ Both merges are committed as real two-parent merges: `06127ad4bf`
 (`f569cd1bda` + pinned main `7ead18eb06`) and `012e32ba7f`
 (`06127ad4bf` + `6c7799c049`). Main's per-line pricing, atomic Quick Add and the
 shared quote-to-contract builder survive alongside the cadence policy.
-`origin/main` has since moved to `f48f1fc452`, whose 57 changed paths do not
+`origin/main` has since moved to `82cd4ac011`, whose 79 changed paths do not
 intersect this card's files, so no further merge was taken. See
 [the merge record](INTEGRATION.md) for the ancestry and scope checks. No push,
 production access or new external resources in this round.

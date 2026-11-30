@@ -42,10 +42,11 @@ was authored by this branch.
 
 ## origin/main after the second merge
 
-`origin/main` has since advanced to `f48f1fc452` (57 changed paths since
-`6c7799c049`). **None of those 57 paths intersect this card's changed files**, so
-there is nothing to reconcile and no third merge was taken; chasing a moving
-branch would only churn the ancestry the operator asked to be recorded once.
+`origin/main` has since advanced to `82cd4ac011` (79 changed paths since
+`6c7799c049`, re-fetched and re-checked in the latest review-correction round).
+**None of those 79 paths intersect this card's changed files**, so there is
+nothing to reconcile and no third merge was taken; chasing a moving branch would
+only churn the ancestry the operator asked to be recorded once.
 
 ## Scope
 
