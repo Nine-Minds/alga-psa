@@ -577,20 +577,15 @@
         "ended": "Ended"
       }
     },
-    "portableExport": {
+    "ampExport": {
       "title": "Export workspace",
-      "description": "Download an encrypted, portable archive of your workspace records and files.",
-      "recovery": "Keep the recovery passphrase somewhere safe. Without it, the archive cannot be opened.",
-      "connections": "The archive contains your workspace records and the files stored in your workspace. Document records and associations, time, schedule, meeting and conversation history are not included yet and arrive in a later release. Billing, MSP-private data and integration secrets are not included.",
-      "passphrase": "Recovery passphrase",
-      "confirmPassphrase": "Confirm recovery passphrase",
-      "download": "Prepare and download archive",
-      "requested": "Your request opens in a new tab. Preparation may take a few minutes; your browser will download the file when it is ready.",
-      "loadError": "You cannot export this workspace with your current access.",
-      "lengthError": "Use a passphrase between 16 and 1024 UTF-8 bytes.",
-      "matchError": "The recovery passphrases must match.",
+      "description": "Download an AMP package containing your workspace records and files.",
+      "download": "Prepare and download AMP package",
+      "requested": "Your request opens in a new tab. Your browser will download the package when it is ready.",
       "unavailable": "Workspace export is not available in this edition.",
-      "loading": "Loading…"
+      "loadError": "Workspace export is unavailable. Refresh and try again.",
+      "loading": "Loading…",
+      "security": "The package contains sensitive workspace data. Store it securely. Credentials and provider secrets are excluded."
     },
     "acceptance": {
       "accept": "Accept and activate workspace",
