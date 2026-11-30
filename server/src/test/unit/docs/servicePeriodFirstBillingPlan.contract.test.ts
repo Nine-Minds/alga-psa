@@ -110,7 +110,14 @@ const persistedReaderExclusions = new Set([
 // inventory snapshot was taken; they are excluded from the snapshot equality
 // check so the inventory remains an accurate record of its point in time.
 const billingCycleAlignmentPostInventoryRefs = new Set([
+  // Atomic quick-add contract saves extracted preset copying into a shared
+  // transactional service after the pass-0 snapshot.
+  'packages/billing/src/services/contractLinePresetCopyService.ts',
   'packages/billing/src/services/quoteConversionService.ts',
+  // Quote-to-contract quantity parity moved line construction into a shared
+  // builder and added alignment comparison coverage after the pass-0 snapshot.
+  'shared/billingClients/quoteToContractLines.ts',
+  'server/src/test/infrastructure/billing/quotes/quoteConversion.test.ts',
   // Prepaid balance alert subscriber integration test (feature/low-balance-alerts)
   // seeds billing_cycle_alignment in fixtures; landed after the pass-0 snapshot.
   'server/src/lib/eventBus/subscribers/prepaidBalanceAlertSubscriber.integration.test.ts',
@@ -152,6 +159,9 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // Hot-path budget clock regression evaluates the calendar month-end close policy
+  // against an arrears window carrying service-period bounds.
+  'server/src/test/contract/hotPathQueryBudget.db.test.ts',
   // alga-2026-0003012: shared invoice field policy classifies service-period fields for create and update.
   'server/src/lib/api/schemas/invoiceFieldPolicy.ts',
   // Bundle presentation compares component quantities across billed periods.

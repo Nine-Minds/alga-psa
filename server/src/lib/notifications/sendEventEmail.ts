@@ -1,5 +1,5 @@
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
-import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import { claimDelivery, finishDelivery, readDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb } from '@alga-psa/db';
@@ -663,9 +663,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
       finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
-      const { ledger, key } = claim;
-      const normalizedKey = Object.fromEntries(Object.entries(key).map(([k, v]) => [k, ledger.normalized?.includes(k) ? v.trim().toLowerCase() : v]));
-      const delivery = await tenantDb(knex, claim.tenant).table(ledger.table).where(normalizedKey).first();
+      const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
       throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
         'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });

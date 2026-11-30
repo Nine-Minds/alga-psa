@@ -2,6 +2,22 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-11-24 — Portal invitations: resend by invitation state, configurable validity
+
+**Affected endpoints:** `POST /api/v1/clients/{id}/portal-invitations`, `POST /api/v1/portal-invitations/bulk`
+
+Invitations used to live for a fixed 24 hours, which made a rollout a manual chase. The validity is now a tenant setting (default 7 days, clamped to 1–30) and a batch can be aimed at the contacts whose invitation lapsed instead of listing their ids.
+
+**Changes:**
+
+- New optional `invitation_states`: an array of `expired` and/or `pending`, selecting the contacts of the client whose *latest* invitation is in one of those states. One of `contact_ids`, `all_eligible: true` or `invitation_states` is still required. Combined with `contact_ids` it narrows that list; combined with `all_eligible` it wins, because it is the narrower chase-up set.
+- Resending to a contact that already holds an unused, unexpired invitation now extends that invitation to the full validity and keeps the same token, so the link in the earlier email stays usable and matches the expiry the new email states. A resend to a different primary mailbox revokes and replaces the token, even if the previous address remains additional, preserving delivery provenance when that address is later removed.
+- Invitation lifetime comes from the tenant's client portal settings (default 7 days). The setting itself is not exposed over REST — client portal settings have no API surface — so it is read and written in the MSP app only.
+- New per-contact `error_code` values in `results`: `CONTACT_INACTIVE` (the contact is deactivated, so a link mailed to it could never be used), `INVITATION_STATE_MISMATCH` (an explicitly listed contact is no longer in the state the batch was aimed at) and `RATE_LIMITED` (previously reported as `INVITATION_FAILED`). A deactivated contact that used to come back `sent` now comes back `skipped` with `CONTACT_INACTIVE`.
+- Only the latest invitation may be renewed or verified. A newer used or revoked row cannot expose an older usable token; superseded links show as revoked in history. Concurrent sends serialize on the contact.
+- A token is also refused at use time when the contact was deactivated or when the address the invitation was sent to is none of the contact's addresses any more — its primary one or any of its additional ones, the same set that decides whose address an incoming email is. A link sitting in an address the MSP kept on the contact therefore still works; resending repairs the rest. Lapsed invitations are now retained for 90 days instead of being deleted on the next completed setup, so they stay visible as expired.
+- `POST /api/v1/portal-invitations/bulk` also accepts optional `invitation_states` alongside required `contact_ids`, with the same validation, narrowing and per-contact mismatch result.
+
 ## 2026-11-21 — Board team default, Admin team creation and category trees
 
 **Affected endpoints:** `PUT /api/v1/boards/{id}`, `GET /api/v1/boards/{id}`, `POST /api/v1/teams`, `GET /api/v1/categories/ticket/tree`, `GET /api/v1/categories/ticket/tree/{boardId}`, and the role, permission, team and metadata routes
@@ -320,6 +336,18 @@ Ticket templates (title, description, board, category, priority, ITIL values, ta
 - `POST /tickets/templates/{templateId}/instantiate` creates one ticket and returns it in the same shape as `POST /tickets`. Body: `client_id` (required), `contact_name_id`, `location_id`, `asset_ids`, `assigned_to`, `status_id`, `due_date`, `suppressContactNotifications`, `suppressInternalNotifications`. The ticket gets the template's tags, custom fields and checklist items and records `created_from_template_id`. Title tokens (`{{client}}`, `{{contact}}`, `{{due_date}}`, `{{month}}`, `{{year}}`) are filled in from the request.
 - Templates can now be bound to one client: `client_id` on a template is `null` (every client) or one client UUID. `GET /tickets/templates?client_id=…` returns that client's templates plus the tenant-wide ones, and instantiating a client-bound template for a different client is refused with `400`. Deleting a client deactivates and detaches its templates; merging clients moves them to the surviving client.
 - Permissions: `ticket_template:read` to list and read, `create`/`update`/`delete` for the writes, and `ticket:create` plus `ticket_template:read` to instantiate. Internal (MSP) callers only — the endpoints are not part of the client-portal API.
+
+## 2026-11-02 — Tag assignment response fields corrected
+
+**Affected endpoints:** `GET /api/v1/tags/{id}`, `GET /api/v1/tags/entity/{entityType}/{entityId}`, `POST /api/v1/tags/entity/{entityType}/{entityId}`, and `PUT /api/v1/tags/entity/{entityType}/{entityId}`
+
+Tag assignment responses no longer include `board_id` or `created_by`. Those values are not required to identify or display an assignment. This removes both fields from the public assignment response and removes their use in REST assignment read-back; the reduced-schema test specifically verifies behavior when `tag_definitions.board_id` is absent. `created_by` remains used by the mapping write and UI authorization paths. Assignment responses continue to include `tag_id`, `tag_text`, `tagged_id`, `tagged_type`, `background_color`, `text_color`, `tenant`, and `created_at` when available.
+
+**Compatibility and versioning decision:** This removes response fields and is a breaking change for clients that consume either field. The endpoint path remains under `/api/v1`; this correction ships with the `1.7.0` server release (version bump from `1.6.17`). Integrations must stop depending on `board_id` and `created_by` in assignment responses. The OpenAPI contract now describes the narrowed assignment shape.
+
+The implementation also uses the same schema-safe assignment projection for entity GET, GET-by-ID, POST read-back, and PUT replacement. PUT replacement remains atomic on insertion or read-back failure.
+
+This verifies tolerance of the exercised reduced schema. It does not identify the original undefined column reported by YourColo or establish that the customer incident is resolved; deployment evidence is still required.
 
 ## 2026-10-28 — Duplicate time sheets blocked per user and period
 
