@@ -31,6 +31,8 @@ const MESSAGE_KEYS: Record<ContractSimulationErrorCode, string> = {
   CONTRACT_SIMULATION_SCENARIO_INVALID: "scenarioInvalid",
   CONTRACT_SIMULATION_SCENARIO_REFERENCE_INVALID: "scenarioReferenceInvalid",
   CONTRACT_SIMULATION_UNEXPECTED: "unexpected",
+  CONTRACT_SIMULATOR_FORBIDDEN: "permissionDenied",
+  CONTRACT_SIMULATOR_TIER_REQUIRED: "tierRequired",
 };
 
 /**

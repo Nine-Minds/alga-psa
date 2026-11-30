@@ -2599,7 +2599,10 @@
       "invalidReplayRange": "La plage de relecture n'est pas valide. Choisissez une plage qui se termine après son début et couvre au plus 120 périodes de facturation.",
       "scenarioInvalid": "Ce scénario ne peut pas être simulé car sa configuration est incomplète. Rechargez la page et réessayez.",
       "scenarioReferenceInvalid": "Ce scénario fait référence à un élément qui n'est plus disponible, comme une ligne de contrat, un service, un taux de taxe ou un site du client. Rechargez la page pour repartir du contrat actuel.",
-      "unexpected": "Le simulateur n'a pas pu s'exécuter à cause d'une erreur inattendue. Réessayez ; si le problème persiste, contactez le support."
+      "unexpected": "Le simulateur n'a pas pu s'exécuter à cause d'une erreur inattendue. Réessayez ; si le problème persiste, contactez le support.",
+      "permissionDenied": "Vous n'avez pas accès au simulateur de contrat. Demandez l'accès à un administrateur si vous en avez besoin.",
+      "tierRequired": "Le simulateur de contrat n'est pas inclus dans votre offre actuelle.",
+      "genericFailure": "Le simulateur n'a pas pu terminer cette demande. Réessayez ; si le problème persiste, contactez le support."
     },
     "explanation": {
       "amount": "Montant",

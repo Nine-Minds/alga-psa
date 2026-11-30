@@ -2599,7 +2599,10 @@
       "invalidReplayRange": "L'intervallo di riproduzione non è valido. Scegli un intervallo che termini dopo il suo inizio e non copra più di 120 periodi di fatturazione.",
       "scenarioInvalid": "Questo scenario non può essere simulato perché la sua configurazione è incompleta. Ricarica la pagina e riprova.",
       "scenarioReferenceInvalid": "Questo scenario fa riferimento a qualcosa che non è più disponibile, come una riga di contratto, un servizio, un'aliquota fiscale o una sede del cliente. Ricarica la pagina per ripartire dal contratto attuale.",
-      "unexpected": "Il simulatore non è riuscito a partire a causa di un errore imprevisto. Riprova; se il problema persiste, contatta l'assistenza."
+      "unexpected": "Il simulatore non è riuscito a partire a causa di un errore imprevisto. Riprova; se il problema persiste, contatta l'assistenza.",
+      "permissionDenied": "Non hai accesso al simulatore di contratti. Chiedi a un amministratore se ti serve.",
+      "tierRequired": "Il simulatore di contratti non è incluso nel tuo piano attuale.",
+      "genericFailure": "Il simulatore non è riuscito a completare la richiesta. Riprova; se il problema persiste, contatta l'assistenza."
     },
     "explanation": {
       "amount": "Importo",

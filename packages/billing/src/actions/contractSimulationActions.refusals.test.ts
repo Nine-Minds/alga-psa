@@ -139,20 +139,38 @@ describe("contractSimulationActions access guard", () => {
     guards.currentUser = { user_id: "u", user_type: "internal" };
   });
 
-  it.each(actionCalls)("%s throws TierAccessError below Pro without loading the simulator or the database", async (_name, call) => {
-    guards.resolveTenantTier.mockResolvedValue("solo");
-    const actions = await import("./contractSimulationActions");
-    await expect(call(actions)).rejects.toBeInstanceOf(TierAccessError);
+  const expectDenial = (name: string, outcome: any, code: string, key: string) => {
+    const diagnostic = name === "runContractSimulation" ? outcome.diagnostics?.[0] : outcome.diagnostic;
+    if (name === "runContractSimulation") {
+      expect(outcome.periods).toEqual([]);
+    } else {
+      expect(outcome.refused).toBe(true);
+    }
+    expect(diagnostic).toMatchObject({
+      severity: "error",
+      code,
+      message_key: `msp/contracts:contractSimulator.errors.${key}`,
+    });
+    expect(diagnostic.message).not.toMatch(/tenant|user_id|portal-/i);
+  };
+  const expectNoAccess = () => {
     expect(guards.createTenantKnex).not.toHaveBeenCalled();
     Object.values(simulator).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+  };
+
+  it.each(actionCalls)("%s returns a tier-required denial below Pro without loading the simulator or the database", async (name, call) => {
+    guards.resolveTenantTier.mockResolvedValue("solo");
+    const actions = await import("./contractSimulationActions");
+    expectDenial(name, await call(actions), "CONTRACT_SIMULATOR_TIER_REQUIRED", "tierRequired");
+    expectNoAccess();
   });
 
-  it.each(actionCalls)("%s refuses a user without billing:read before checking the tier", async (_name, call) => {
+  it.each(actionCalls)("%s denies a user without billing:read before checking the tier", async (name, call) => {
     guards.hasPermission.mockResolvedValue(false);
     const actions = await import("./contractSimulationActions");
-    await expect(call(actions)).rejects.toThrow(/Permission denied/);
+    expectDenial(name, await call(actions), "CONTRACT_SIMULATOR_FORBIDDEN", "permissionDenied");
     expect(guards.resolveTenantTier).not.toHaveBeenCalled();
-    expect(guards.createTenantKnex).not.toHaveBeenCalled();
+    expectNoAccess();
   });
 
   it.each(["Client Admin", "Finance"]) (
@@ -161,16 +179,67 @@ describe("contractSimulationActions access guard", () => {
       guards.currentUser = { user_id: `portal-${roleName}`, user_type: "client", roleName };
       const actions = await import("./contractSimulationActions");
 
-      for (const [, call] of actionCalls) {
-        await expect(call(actions)).rejects.toThrow(/internal users/);
+      for (const [name, call] of actionCalls) {
+        expectDenial(name, await call(actions), "CONTRACT_SIMULATOR_FORBIDDEN", "permissionDenied");
       }
 
       expect(guards.hasPermission).not.toHaveBeenCalled();
       expect(guards.resolveTenantTier).not.toHaveBeenCalled();
-      expect(guards.createTenantKnex).not.toHaveBeenCalled();
-      Object.values(simulator).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+      expectNoAccess();
     },
   );
+
+  it("denies in CE too without reporting not_enterprise to an unpermitted user", async () => {
+    process.env.EDITION = "ce";
+    delete process.env.NEXT_PUBLIC_EDITION;
+    guards.currentUser = { user_id: "portal", user_type: "client" };
+    const { getContractScenarioSnapshot } = await import("./contractSimulationActions");
+    expect(await (getContractScenarioSnapshot as any)("c1")).toMatchObject({
+      refused: true,
+      diagnostic: { code: "CONTRACT_SIMULATOR_FORBIDDEN" },
+    });
+  });
+
+  it.each(actionCalls)("%s rethrows a non-tier error from the tier check", async (_name, call) => {
+    guards.resolveTenantTier.mockRejectedValue(new Error("tier lookup exploded"));
+    const actions = await import("./contractSimulationActions");
+    await expect(call(actions)).rejects.toThrow(/tier lookup exploded/);
+    expectNoAccess();
+  });
+
+  it.each(actionCalls)("%s lets an authorized user reach the simulator", async (name, call) => {
+    simulator.snapshotContractToScenario.mockResolvedValue({ scenario_id: "ok" });
+    simulator.draftContractToScenario.mockResolvedValue({ scenario_id: "ok" });
+    simulator.simulateContractScenario.mockResolvedValue({ periods: [] });
+    simulator.loadRecentAverageAssumptions.mockResolvedValue({ ok: 1 });
+    simulator.loadReplayAssumptions.mockResolvedValue({ ok: 1 });
+    const actions = await import("./contractSimulationActions");
+    const outcome: any = await call(actions);
+    expect(outcome.refused).toBeUndefined();
+    expect(Object.values(simulator).some((fn) => fn.mock.calls.length > 0)).toBe(true);
+    expect(name).toBeTruthy();
+  });
+
+  it("keeps NOT_AUTHENTICATED thrown from inside the simulator", async () => {
+    simulator.snapshotContractToScenario.mockRejectedValue(
+      new CodedError("user is not logged in", "NOT_AUTHENTICATED"),
+    );
+    const { getContractScenarioSnapshot } = await import("./contractSimulationActions");
+    await expect((getContractScenarioSnapshot as any)("c1")).rejects.toThrow(/not logged in/);
+  });
+
+  it("maps a permission error raised inside the simulator to the forbidden diagnostic without its raw text", async () => {
+    simulator.snapshotContractToScenario.mockRejectedValue(
+      new Error("Permission denied: Cannot read secret_table for tenant abc"),
+    );
+    simulator.simulateContractScenario.mockRejectedValue(new TierAccessError("contract_simulator" as any, "pro" as any, "solo" as any));
+    const actions: any = await import("./contractSimulationActions");
+    const snap = await actions.getContractScenarioSnapshot("c1");
+    expect(snap).toMatchObject({ refused: true, diagnostic: { code: "CONTRACT_SIMULATOR_FORBIDDEN" } });
+    expect(JSON.stringify(snap)).not.toMatch(/secret_table|abc/);
+    const run = await actions.runContractSimulation(scenario);
+    expect(run.diagnostics[0]).toMatchObject({ code: "CONTRACT_SIMULATOR_TIER_REQUIRED" });
+  });
 
   it("rejects portal replay assumptions carrying another client's scenario before protected reads", async () => {
     guards.currentUser = { user_id: "portal-finance", user_type: "client" };
@@ -181,7 +250,7 @@ describe("contractSimulationActions access guard", () => {
     };
 
     await expect(actions.getContractSimulationReplayAssumptions(foreignScenario, "2026-01-01", "2026-02-01"))
-      .rejects.toThrow(/internal users/);
+      .resolves.toMatchObject({ refused: true, diagnostic: { code: "CONTRACT_SIMULATOR_FORBIDDEN" } });
     expect(guards.createTenantKnex).not.toHaveBeenCalled();
     expect(simulator.loadReplayAssumptions).not.toHaveBeenCalled();
   });

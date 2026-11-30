@@ -58,9 +58,14 @@ export default function ContractDraftSimulator({
         }
         setScenario(outcome);
       })
-      .catch((cause) => {
+      .catch(() => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : String(cause));
+          setError(
+            latest.current.t("contractSimulator.errors.genericFailure", {
+              defaultValue:
+                "The simulator couldn't complete that request. Try again; if it keeps happening, contact support.",
+            }),
+          );
         }
       })
       .finally(() => {

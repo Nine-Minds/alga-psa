@@ -22,8 +22,8 @@ import {
 import { createTenantKnex } from "@alga-psa/db";
 import { withAuth } from "@alga-psa/auth/withAuth";
 import { hasPermission } from "@alga-psa/auth/rbac";
-import { assertTenantTierAccess } from "@alga-psa/licensing";
-import { isAuthorizationThrow } from "@alga-psa/ui/lib/errorHandling";
+import { assertTenantTierAccess, TierAccessError } from "@alga-psa/licensing";
+import { isAuthorizationThrow, NOT_AUTHENTICATED_MESSAGE } from "@alga-psa/ui/lib/errorHandling";
 
 function isEnterpriseBuild(): boolean {
   return (
@@ -32,24 +32,49 @@ function isEnterpriseBuild(): boolean {
   );
 }
 
+const FORBIDDEN_MESSAGE =
+  "You don't have access to the contract simulator. Ask an administrator if you need it.";
+const TIER_REQUIRED_MESSAGE =
+  "The contract simulator isn't included in your current plan.";
+
+function forbiddenDiagnostic(): SimulationDiagnostic {
+  return simulationRefusalToDiagnostic({
+    message: FORBIDDEN_MESSAGE,
+    code: "CONTRACT_SIMULATOR_FORBIDDEN",
+    messageKey: "msp/contracts:contractSimulator.errors.permissionDenied",
+  });
+}
+
+function tierRequiredDiagnostic(): SimulationDiagnostic {
+  return simulationRefusalToDiagnostic({
+    message: TIER_REQUIRED_MESSAGE,
+    code: "CONTRACT_SIMULATOR_TIER_REQUIRED",
+    messageKey: "msp/contracts:contractSimulator.errors.tierRequired",
+  });
+}
+
 /**
  * Single access guard for every simulator action: require an internal user,
  * then billing:read, then the tenant's tier (the simulator is a Pro feature).
- * Must run before the EE module loads or any database access. Throws
- * TierAccessError outside the refusalAware/runAware wrappers so it reaches the
- * caller.
+ * Must run before the EE module loads or any database access. Returns a
+ * blocking diagnostic instead of throwing: Next.js hides the message of an
+ * error thrown out of a server action in production, so a thrown denial
+ * reached the user as "Minified React error #441". The diagnostic text never
+ * names the tenant or user. Errors other than a tier failure propagate.
  */
-async function assertContractSimulatorAccess(
+async function simulatorAccessDenial(
   user: Parameters<typeof hasPermission>[0],
   tenant: string,
-): Promise<void> {
-  if (!isLicensedUserType(user.user_type)) {
-    throw new Error("Permission denied: Contract simulator is for internal users");
+): Promise<SimulationDiagnostic | null> {
+  if (!isLicensedUserType(user.user_type)) return forbiddenDiagnostic();
+  if (!(await hasPermission(user, "billing", "read"))) return forbiddenDiagnostic();
+  try {
+    await assertTenantTierAccess(tenant, TIER_FEATURES.CONTRACT_SIMULATOR);
+  } catch (error) {
+    if (error instanceof TierAccessError) return tierRequiredDiagnostic();
+    throw error;
   }
-  if (!(await hasPermission(user, "billing", "read"))) {
-    throw new Error("Permission denied: Cannot read billing");
-  }
-  await assertTenantTierAccess(tenant, TIER_FEATURES.CONTRACT_SIMULATOR);
+  return null;
 }
 
 const UNAVAILABLE: ContractSimulationUnavailable = {
@@ -110,12 +135,31 @@ function failureDiagnostic(
 }
 
 /**
+ * A denial raised from inside the simulator becomes the same safe diagnostic
+ * the guard returns, so its raw text can't leak and the client never sees a
+ * thrown denial (which production renders as React error #441). Denying is
+ * unchanged; only the transport differs. NOT_AUTHENTICATED is the exception:
+ * session expiry has its own client handling, so it stays thrown. Returns
+ * null for anything that isn't a denial.
+ */
+function denialFromThrow(error: unknown): SimulationDiagnostic | null {
+  if (error instanceof TierAccessError) return tierRequiredDiagnostic();
+  if (!isAuthorizationThrow(error)) return null;
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === "NOT_AUTHENTICATED" || (error instanceof Error && error.message === NOT_AUTHENTICATED_MESSAGE)) {
+    throw error;
+  }
+  return forbiddenDiagnostic();
+}
+
+/**
  * Safety-net boundary for the operations that don't return a result
  * (snapshot, draft scenario, prefill). Next.js hides the message of an error
  * thrown out of a server action in production builds (the user sees "Minified
  * React error #441"), so a coded refusal comes back as a typed refusal the UI
  * renders, and anything else is logged and comes back as a generic one.
- * Permission and session failures keep their existing thrown path.
+ * A denial raised inside becomes the forbidden diagnostic; a lapsed session
+ * (NOT_AUTHENTICATED) is still thrown.
  */
 async function refusalAware<T>(
   operation: string,
@@ -124,7 +168,8 @@ async function refusalAware<T>(
   try {
     return await run();
   } catch (error) {
-    if (isAuthorizationThrow(error)) throw error;
+    const denial = denialFromThrow(error);
+    if (denial) return { refused: true, diagnostic: denial };
     return { refused: true, diagnostic: failureDiagnostic(operation, error) };
   }
 }
@@ -141,9 +186,8 @@ async function runAware(
   try {
     return await run();
   } catch (error) {
-    if (isAuthorizationThrow(error)) throw error;
     return blockedSimulationResult(scenario, [
-      failureDiagnostic("simulation run", error),
+      denialFromThrow(error) ?? failureDiagnostic("simulation run", error),
     ]);
   }
 }
@@ -164,7 +208,8 @@ export const getContractScenarioSnapshot = withAuth(
   ): Promise<
     ContractScenario | ContractSimulationUnavailable | ContractSimulationRefusal
   > => {
-    await assertContractSimulatorAccess(user, tenant);
+    const denial = await simulatorAccessDenial(user, tenant);
+    if (denial) return { refused: true, diagnostic: denial };
 
     const ee = await loadEnterpriseSimulator();
     if (!ee?.snapshotContractToScenario) return UNAVAILABLE;
@@ -189,7 +234,8 @@ export const getContractDraftSimulationScenario = withAuth(
   ): Promise<
     ContractScenario | ContractSimulationUnavailable | ContractSimulationRefusal
   > => {
-    await assertContractSimulatorAccess(user, tenant);
+    const denial = await simulatorAccessDenial(user, tenant);
+    if (denial) return { refused: true, diagnostic: denial };
     const ee = await loadEnterpriseSimulator();
     if (!ee?.draftContractToScenario) return UNAVAILABLE;
     const { knex } = await createTenantKnex();
@@ -212,7 +258,8 @@ export const runContractSimulation = withAuth(
   ): Promise<
     ContractSimulationResult | ContractSimulationUnavailable
   > => {
-    await assertContractSimulatorAccess(user, tenant);
+    const denial = await simulatorAccessDenial(user, tenant);
+    if (denial) return blockedSimulationResult(scenario, [denial]);
     assertSimulationPeriodCountWithinBounds(scenario?.horizon?.period_count);
 
     const ee = await loadEnterpriseSimulator();
@@ -236,7 +283,8 @@ export const getRecentContractSimulationAssumptions = withAuth(
     | ContractSimulationUnavailable
     | ContractSimulationRefusal
   > => {
-    await assertContractSimulatorAccess(user, tenant);
+    const denial = await simulatorAccessDenial(user, tenant);
+    if (denial) return { refused: true, diagnostic: denial };
     assertSimulationPeriodCountWithinBounds(scenario?.horizon?.period_count);
     assertSimulationPeriodCountWithinBounds(periodCount);
     const ee = await loadEnterpriseSimulator();
@@ -260,7 +308,8 @@ export const getContractSimulationReplayAssumptions = withAuth(
     | ContractSimulationUnavailable
     | ContractSimulationRefusal
   > => {
-    await assertContractSimulatorAccess(user, tenant);
+    const denial = await simulatorAccessDenial(user, tenant);
+    if (denial) return { refused: true, diagnostic: denial };
     assertSimulationPeriodCountWithinBounds(scenario?.horizon?.period_count);
     const ee = await loadEnterpriseSimulator();
     if (!ee?.loadReplayAssumptions) return UNAVAILABLE;

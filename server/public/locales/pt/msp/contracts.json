@@ -2599,7 +2599,10 @@
       "invalidReplayRange": "O intervalo de reprodução não é válido. Escolha um intervalo que termine depois de começar e abranja no máximo 120 períodos de faturamento.",
       "scenarioInvalid": "Este cenário não pode ser simulado porque sua configuração está incompleta. Recarregue a página e tente novamente.",
       "scenarioReferenceInvalid": "Este cenário se refere a algo que não está mais disponível, como uma linha de contrato, um serviço, uma alíquota de imposto ou um local do cliente. Recarregue a página para começar do contrato atual.",
-      "unexpected": "O simulador não pôde ser executado devido a um erro inesperado. Tente novamente; se o problema continuar, entre em contato com o suporte."
+      "unexpected": "O simulador não pôde ser executado devido a um erro inesperado. Tente novamente; se o problema continuar, entre em contato com o suporte.",
+      "permissionDenied": "Você não tem acesso ao simulador de contratos. Peça a um administrador se precisar dele.",
+      "tierRequired": "O simulador de contratos não está incluído no seu plano atual.",
+      "genericFailure": "O simulador não conseguiu concluir a solicitação. Tente novamente; se o problema continuar, entre em contato com o suporte."
     },
     "explanation": {
       "amount": "Valor",

@@ -108,6 +108,13 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   // without re-running the load.
   const describeBlockingRef = useRef(describeBlocking);
   describeBlockingRef.current = describeBlocking;
+  // Fallback for a thrown error: its message is redacted in production builds,
+  // so show a localized sentence and never error.message.
+  const genericFailureRef = useRef("");
+  genericFailureRef.current = t("contractSimulator.errors.genericFailure", {
+    defaultValue:
+      "The simulator couldn't complete that request. Try again; if it keeps happening, contact support.",
+  });
 
   const [horizonCount, setHorizonCount] = useState(6);
   const [compareEnabled, setCompareEnabled] = useState(false);
@@ -209,9 +216,9 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         if (HORIZON_OPTIONS.includes(snapshot.horizon.period_count)) {
           setHorizonCount(snapshot.horizon.period_count);
         }
-      } catch (error) {
+      } catch {
         if (!cancelled) {
-          setLoadError(error instanceof Error ? error.message : String(error));
+          setLoadError(genericFailureRef.current);
         }
       } finally {
         if (!cancelled) {
@@ -425,8 +432,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         return;
       }
       applyPrefill(outcome, "recent_average");
-    } catch (error) {
-      setPrefillError(error instanceof Error ? error.message : String(error));
+    } catch {
+      setPrefillError(genericFailureRef.current);
     } finally {
       setIsPrefilling(false);
     }
@@ -452,8 +459,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           return;
         }
         applyPrefill(outcome, "replay");
-      } catch (error) {
-        setPrefillError(error instanceof Error ? error.message : String(error));
+      } catch {
+        setPrefillError(genericFailureRef.current);
       } finally {
         setIsPrefilling(false);
       }
@@ -510,8 +517,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           );
       setSelectedPeriodIndex(firstChangedPeriod >= 0 ? firstChangedPeriod : 0);
       setExplanationLine(null);
-    } catch (error) {
-      setRunError(error instanceof Error ? error.message : String(error));
+    } catch {
+      setRunError(genericFailureRef.current);
     } finally {
       setIsSimulating(false);
     }
