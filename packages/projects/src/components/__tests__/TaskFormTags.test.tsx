@@ -283,9 +283,11 @@ describe('TaskForm tags on a seat technician\'s project surface', () => {
     tagState.applied = [applied];
     renderForm();
     expect(await screen.findByText('blocked')).toBeInTheDocument();
+    // Removal is offered once permissions load; the seat's choices then settle with nothing left to pick.
+    expect(await screen.findByRole('button', { name: /remove|delete|×|x/i, hidden: true })).toBeInTheDocument();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(screen.queryByText(EMPTY_MESSAGE)).not.toBeInTheDocument();
     expect(picker()).toBeNull();
-    expect(screen.getByRole('button', { name: /remove|delete|×|x/i, hidden: true })).toBeInTheDocument();
   });
 
   it('shows applied tags with no way to change them on a read-only task', async () => {

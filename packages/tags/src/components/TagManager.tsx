@@ -405,10 +405,11 @@ export const TagManager: React.FC<TagManagerProps> = ({
   const hasAnyChoice = choices.length > 0 || tags.length > 0;
   const hasUnappliedChoice = choices.some(tag => !appliedTexts.has(tag.tag_text.toLowerCase()));
   const showEmptyChoices = existingOnly && choicesLoaded && !hasAnyChoice && Boolean(emptyChoicesMessage);
+  // A seat's "+" waits for its choices: offering it before they load would show a picker that may have nothing to offer.
   const showPicker = !readOnly
     && (permissions.canAddExisting || permissions.canCreateNew)
     && !showEmptyChoices
-    && (!existingOnly || !choicesLoaded || hasUnappliedChoice);
+    && (!existingOnly || (choicesLoaded && hasUnappliedChoice));
 
   const gapClass = size === 'sm' ? 'gap-0.5' : size === 'lg' ? 'gap-1.5' : 'gap-1';
 

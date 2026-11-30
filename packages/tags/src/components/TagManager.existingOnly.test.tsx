@@ -130,6 +130,19 @@ describe('TagManager existing-only behaviour keys on resolverGoverned', () => {
     expect(screen.getByText('remove-blocked')).toBeInTheDocument();
   });
 
+  it('a seat gets no "+" while its choices are still loading', async () => {
+    let resolveChoices: (choices: ITag[]) => void = () => undefined;
+    hoisted.findAllTagsByType.mockImplementation(() => new Promise<ITag[]>(resolve => { resolveChoices = resolve; }));
+    setContext({ perms: SEAT });
+    renderManager([mapping('m1', 'blocked')], SEAT);
+    await waitFor(() => expect(hoisted.findAllTagsByType).toHaveBeenCalledWith('project_task'));
+    expect(screen.getByText('remove-blocked')).toBeInTheDocument();
+    expect(screen.queryByTestId('picker')).not.toBeInTheDocument();
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
+    resolveChoices([definition('d1', 'blocked'), definition('d2', 'urgent')]);
+    expect(await screen.findByText('offer-urgent')).toBeInTheDocument();
+  });
+
   it('a seat with nothing to pick or remove sees the empty state', async () => {
     hoisted.findAllTagsByType.mockResolvedValue([]);
     setContext({ perms: SEAT });
