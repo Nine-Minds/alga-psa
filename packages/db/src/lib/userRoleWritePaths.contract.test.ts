@@ -44,7 +44,6 @@ const SYNCED_WRITERS: Record<string, string> = {
   'shared/models/userModel.ts': 'addUserRoles',
   'ee/server/src/lib/integrations/entra/sync/clientPortalProvisioning.ts': 'addUserRoles',
   'ee/server/src/lib/integrations/entra/sync/workflowPortalAccessActions.ts': 'addUserRoles',
-  'ee/server/src/lib/co-managed/portableWorkspaceRestoreDatabase.ts': 'syncContactClientAdminFlag',
 };
 
 /**
@@ -59,8 +58,6 @@ const EXEMPT_WRITERS: Record<string, string> = {
     'assigns the co-managed seat role to an internal (seat technician) user in the sponsor tenant; internal users have no contact and therefore no flag',
   'packages/co-managed/src/seatRevocation.ts':
     'revokes or restores the seat role of an internal seat technician; internal users have no contact and therefore no flag',
-  'ee/server/src/lib/co-managed/portableWorkspaceActivation.ts':
-    'grants the administrator role to the internal administrator user of a newly activated workspace; internal users have no contact',
   'ee/server/src/lib/service-principals/service.ts':
     "writes roles for service principals (users.user_type 'service'), which have no contact and no portal scope",
   'ee/server/src/lib/actions/service-principal-actions.ts':
@@ -83,11 +80,9 @@ const EXEMPT_WRITERS: Record<string, string> = {
  * Manifest-driven writers have no literal table name at their write statement.
  * Keep their entry points in the inventory explicitly, with a write marker so
  * changing the dynamic implementation requires reviewing this classification.
- * Restore is synced after ALL tables and deferred links have been written;
- * tenant deletion is exempt because it removes the contacts as well.
+ * Tenant deletion is exempt because it removes the contacts as well.
  */
 const DYNAMIC_WRITERS: Record<string, string> = {
-  'ee/server/src/lib/co-managed/portableWorkspaceRestoreDatabase.ts': 'own.table(table).insert(',
   'ee/temporal-workflows/src/activities/tenant-deletion-activities.ts': 'explicitTenantDeletionTableQuery(k, tenantId, tableBoundary).delete()',
 };
 
@@ -143,7 +138,6 @@ describe('user_roles writer classification', () => {
     expect(writers).toContain(WRITE_OWNER);
     expect(writers).toContain('packages/co-managed/src/seatInvitation.ts');
     expect(writers).toContain('ee/server/src/lib/service-principals/service.ts');
-    expect(writers).toContain('ee/server/src/lib/co-managed/portableWorkspaceRestoreDatabase.ts');
     expect(writers).toContain('ee/temporal-workflows/src/activities/tenant-deletion-activities.ts');
   });
 
@@ -206,10 +200,7 @@ describe('role-definition writer classification', () => {
         return lines.some((line, i) => /['"`]roles['"`]/.test(line) && /\.update\(/.test(lines.slice(i, i + 9).join(' ')));
       });
     const synced = ['packages/auth/src/actions/policyActions.ts', 'server/src/lib/api/services/PermissionRoleService.ts'];
-    // Scanner lookahead sees a USERS update after a roles read; activation
-    // grants an internal administrator role and never changes its definition.
-    const exempt = ['ee/server/src/lib/co-managed/portableWorkspaceActivation.ts'];
-    expect(writers.filter((file: string) => !synced.includes(file) && !exempt.includes(file))).toEqual([]);
+    expect(writers.filter((file: string) => !synced.includes(file))).toEqual([]);
     for (const file of synced) {
       expect(writers).toContain(file);
       expect(read(file)).toContain('await lockClientPortalMutations(');
