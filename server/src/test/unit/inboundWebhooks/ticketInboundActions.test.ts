@@ -173,6 +173,7 @@ describe('ticket inbound webhook actions', () => {
 
   it('T1013: updateTicketByExternalId resolves the ticket mapping and updates mapped fields', async () => {
     const { getAction } = await loadTicketInboundActions();
+    const { WorkflowEventPublisher } = await import('@alga-psa/shared/workflow/adapters/workflowEventPublisher');
     const action = getAction('updateTicketByExternalId');
 
     await expect(
@@ -218,6 +219,8 @@ describe('ticket inbound webhook actions', () => {
       },
       'tenant-a',
       'trx',
+      {},
+      expect.any(WorkflowEventPublisher),
     );
   });
 
