@@ -211,6 +211,30 @@ Outcomes worth stating:
 - **Flagged categories with no board** (left by deleting the last ITIL board while tickets still used them): references from ITIL boards move to the board's copy. Tickets on other boards keep pointing at them; the rows stay, without the flag or a board, and R2 applies to them.
 - Step 4 keeps every ticket on the same category by meaning; only the id changes. No ticket on a non-ITIL board is touched.
 
+#### How it writes while the previous version is still serving
+
+The migration runs before the new image serves traffic, so the version it runs beside still saves
+these rows. Three rules follow from that (F157):
+
+- **One short transaction per change, under a 2s `lock_timeout`, retried.** This is the
+  repository's convention for a busy table (`categories`, `tickets`) — `SET LOCAL lock_timeout`
+  inside the transaction that writes, as `20261118120000` does. With `transaction: false` each
+  statement holds its lock for its own length, so a save in flight delays one statement rather than
+  the migration, and a statement that cannot take the lock in 2s is tried again. The DDL on
+  `categories` (add column, and the drop in `down()`) follows the same bound.
+- **A stored JSON site is re-read under lock before it is written.** The scan that finds candidates
+  reads the whole tenant without locks and may be stale by the time a row's turn comes, so the row
+  is locked, read again, and the swap applied to *what was just read*; the condition that decides
+  whether the row belongs to this board (the view's `boardId`, the RMM settings' board, the
+  webhook's board literal, a recurring override's effective board, a workflow step's fixed board)
+  is part of the document and is re-checked there. An admin who saved that row in the gap keeps the
+  change and still gets the swap.
+- **The journal row goes in before the change it describes, in the same transaction.** A stop in
+  the middle can therefore leave neither a change `down()` cannot see nor a journal row for a
+  change that never happened. `replace` pairs already journalled are loaded per tenant, so a re-run
+  of a half-finished step records nothing twice; the `insert` id is minted before the insert for the
+  same reason.
+
 ### Reversal
 
 `down()` reads `itil_category_remap` newest first and undoes each kind: `'replace'` moves every reference in step 4 back to its old id, `'reparent'` restores the parent, `'unflag'` restores the flag, `'insert'` deletes the copy, and `'identity'` needs no reversal because it changes no category. Links need no restoring: the column is dropped with the table at the end. The table is otherwise kept, so a setting found later that still holds an old id for a board can be corrected by looking up `(board_id, old_category_id)`.

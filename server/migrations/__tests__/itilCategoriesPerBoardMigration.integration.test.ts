@@ -681,6 +681,149 @@ describe('ITIL per-board category migration', () => {
   });
 
   // -------------------------------------------------------------------------
+  // How it writes while the previous version is still serving (F036)
+  // -------------------------------------------------------------------------
+
+  it('T319: a saved view changed between the scan and the write keeps the admin’s change and still gets the swap', async () => {
+    const scenario = await newTenant();
+    const first = await addBoard(scenario, 'ITIL One', 'itil');
+    const second = await addBoard(scenario, 'ITIL Two', 'itil');
+    await addLegacySet(scenario, first);
+    // Two views of the same board: the site scans both, then writes them one at a time. The
+    // trigger stands in for an admin saving the second one in that gap.
+    const firstView = randomUUID();
+    const savedInTheGap = randomUUID();
+    await db('list_views').insert(
+      [firstView, savedInTheGap].map((viewId) => ({
+        tenant: scenario.tenant,
+        view_id: viewId,
+        list_key: 'tickets',
+        settings: JSON.stringify({
+          filters: { boardId: second, categoryId: scenario.categories.Hardware },
+        }),
+      }))
+    );
+    // The id is inlined: a bind parameter inside a dollar-quoted body is not a parameter.
+    await db.raw(
+      `CREATE FUNCTION admin_saves_in_the_gap() RETURNS trigger AS $$
+       BEGIN
+         UPDATE list_views
+            SET settings = jsonb_set(settings, '{filters,search}', '"saved by an admin"')
+          WHERE tenant = NEW.tenant AND view_id = '${savedInTheGap}'
+            AND settings #> '{filters,search}' IS NULL;
+         RETURN NEW;
+       END; $$ LANGUAGE plpgsql`
+    );
+    await db.raw(`CREATE TRIGGER admin_saves_in_the_gap AFTER UPDATE ON list_views
+                  FOR EACH ROW WHEN (pg_trigger_depth() = 0) EXECUTE FUNCTION admin_saves_in_the_gap()`);
+
+    try {
+      await up();
+    } finally {
+      await db.raw('DROP TRIGGER IF EXISTS admin_saves_in_the_gap ON list_views');
+      await db.raw('DROP FUNCTION IF EXISTS admin_saves_in_the_gap()');
+    }
+
+    const copy = (await copyOn(scenario.tenant, second, STD.hardware)).category_id;
+    const raced = await db('list_views').where({ tenant: scenario.tenant, view_id: savedInTheGap }).first();
+    // Not overwritten: the write re-read the row and applied the swap to what it found there.
+    expect(raced.settings.filters.search).toBe('saved by an admin');
+    expect(raced.settings.filters.categoryId).toBe(copy);
+    const untouched = await db('list_views').where({ tenant: scenario.tenant, view_id: firstView }).first();
+    expect(untouched.settings.filters.categoryId).toBe(copy);
+  });
+
+  it('T320: a journal row whose swap never happened is completed by a re-run, and not journalled twice', async () => {
+    const scenario = await newTenant();
+    const first = await addBoard(scenario, 'ITIL One', 'itil');
+    const second = await addBoard(scenario, 'ITIL Two', 'itil');
+    await addLegacySet(scenario, first);
+    const ticketId = randomUUID();
+    await db('tickets').insert({
+      tenant: scenario.tenant, ticket_id: ticketId, board_id: second,
+      category_id: scenario.categories.Hardware,
+    });
+
+    // One run, then hand-write the state a stop between the journal row and its swap would leave:
+    // the pair is recorded, the reference still holds the old id.
+    await up();
+    await db('tickets').where({ tenant: scenario.tenant, ticket_id: ticketId })
+      .update({ category_id: scenario.categories.Hardware });
+    const pairs = () =>
+      db('itil_category_remap')
+        .where({
+          tenant: scenario.tenant, kind: 'replace', board_id: second,
+          old_category_id: scenario.categories.Hardware,
+        })
+        .select('remap_id');
+    expect(await pairs()).toHaveLength(1);
+
+    // The re-run finds the journal row and the un-swapped reference.
+    const migration = createRequire(__filename)(path.join(migrationsRoot, MIGRATION));
+    await migration.up(db);
+
+    const copy = (await copyOn(scenario.tenant, second, STD.hardware)).category_id;
+    expect((await ticket(scenario.tenant, ticketId)).category_id).toBe(copy);
+    expect(await pairs()).toHaveLength(1);
+  });
+
+  it('T321: a run that stops after some swaps is completed by a re-run, and down() reverts all of them', async () => {
+    const scenario = await newTenant();
+    const first = await addBoard(scenario, 'ITIL One', 'itil');
+    const second = await addBoard(scenario, 'ITIL Two', 'itil');
+    await addLegacySet(scenario, first);
+    const ticketId = randomUUID();
+    const templateId = randomUUID();
+    const integrationId = randomUUID();
+    await db('tickets').insert({
+      tenant: scenario.tenant, ticket_id: ticketId, board_id: second,
+      category_id: scenario.categories.Hardware,
+    });
+    await db('ticket_templates').insert({
+      tenant: scenario.tenant, template_id: templateId, board_id: second,
+      category_id: scenario.categories.Software,
+    });
+    await db('rmm_integrations').insert({
+      tenant: scenario.tenant, integration_id: integrationId, provider: 'huntress',
+      settings: JSON.stringify({ boardId: second, categoryId: scenario.categories.Network }),
+    });
+
+    // The RMM settings are written after the ticket and template columns, so a failure there
+    // stops the run with some swaps committed and journalled.
+    const migration = createRequire(__filename)(path.join(migrationsRoot, MIGRATION));
+    await db.raw(`CREATE FUNCTION stop_mid_repoint() RETURNS trigger AS $$
+                  BEGIN RAISE EXCEPTION 'stopped mid re-point'; END; $$ LANGUAGE plpgsql`);
+    await db.raw(`CREATE TRIGGER stop_mid_repoint BEFORE UPDATE ON rmm_integrations
+                  FOR EACH ROW EXECUTE FUNCTION stop_mid_repoint()`);
+    try {
+      await expect(migration.up(db)).rejects.toThrow(/stopped mid re-point/);
+    } finally {
+      await db.raw('DROP TRIGGER IF EXISTS stop_mid_repoint ON rmm_integrations');
+      await db.raw('DROP FUNCTION IF EXISTS stop_mid_repoint()');
+    }
+
+    const hardwareCopy = await db('categories')
+      .where({ tenant: scenario.tenant, board_id: second, standard_category_id: STD.hardware })
+      .first();
+    expect((await ticket(scenario.tenant, ticketId)).category_id).toBe(hardwareCopy.category_id);
+
+    // The re-run completes the rest.
+    await migration.up(db);
+    expect((await db('rmm_integrations').where({ tenant: scenario.tenant, integration_id: integrationId }).first())
+      .settings.categoryId).toBe((await copyOn(scenario.tenant, second, STD.network)).category_id);
+    expect((await db('ticket_templates').where({ tenant: scenario.tenant, template_id: templateId }).first())
+      .category_id).toBe((await copyOn(scenario.tenant, second, STD.software)).category_id);
+
+    // Every swap of both runs is journalled, so down() puts them all back.
+    await migration.down(db);
+    expect((await ticket(scenario.tenant, ticketId)).category_id).toBe(scenario.categories.Hardware);
+    expect((await db('ticket_templates').where({ tenant: scenario.tenant, template_id: templateId }).first())
+      .category_id).toBe(scenario.categories.Software);
+    expect((await db('rmm_integrations').where({ tenant: scenario.tenant, integration_id: integrationId }).first())
+      .settings.categoryId).toBe(scenario.categories.Network);
+  });
+
+  // -------------------------------------------------------------------------
   // The three outcomes the PRD states (F035 and the two re-homing cases)
   // -------------------------------------------------------------------------
 

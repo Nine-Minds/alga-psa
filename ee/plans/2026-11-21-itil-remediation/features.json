@@ -1304,9 +1304,11 @@
   {
     "id": "F149",
     "commitGroup": "board-lifecycle",
-    "prdRefs": ["Problem 4"],
+    "prdRefs": [
+      "Problem 4"
+    ],
     "implemented": true,
-    "description": "A board refusal keeps its own status on every transport: the one lifecycle reports a board this tenant does not have, and a refused board shape, as coded refusals (`boardNotFoundError`, `BoardLifecycleError`), and the REST board service answers 404 for the first and 400 for the rest \u2014 never a 500 that hides the reason the settings screen shows."
+    "description": "A board refusal keeps its own status on every transport: the one lifecycle reports a board this tenant does not have, and a refused board shape, as coded refusals (`boardNotFoundError`, `BoardLifecycleError`), and the REST board service answers 404 for the first and 400 for the rest — never a 500 that hides the reason the settings screen shows."
   },
   {
     "id": "F150",
@@ -1364,5 +1366,14 @@
     ],
     "implemented": true,
     "description": "Inbound email keeps the fall-back — no incoming ticket is refused for a board-owned field — and the fall-back now leaves a trace on the ticket instead of only a server log: one localized activity entry (TICKET_BOARD_FIELD_ADJUSTED) naming each configured priority or category that did not fit the board and the value the ticket was saved with. It is written where the fall-back is decided, inside TicketModel.applyBoardFieldRules, so every automated create path gets the same entry from the same code; createTicketFromEmail no longer resolves the priority itself and reports the priority the row was saved with."
+  },
+  {
+    "id": "F157",
+    "commitGroup": "category-schema",
+    "prdRefs": [
+      "Category migration"
+    ],
+    "implemented": true,
+    "description": "The category migration writes while the previous version still serves: every change runs in its own short transaction under a 2s lock_timeout (retried), following the repository's convention for the busy categories/tickets tables, and the DDL follows the same bound; each stored JSON site is scanned without locks, then each candidate row is locked, read again and the swap applied to what was just read, so an admin's save in the gap is kept; the journal row goes in before the change it describes and in the same transaction, with the pairs already journalled loaded per tenant so a re-run records nothing twice"
   }
 ]

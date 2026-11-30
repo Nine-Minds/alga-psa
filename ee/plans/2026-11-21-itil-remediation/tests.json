@@ -2183,7 +2183,7 @@
       "F054"
     ],
     "implemented": true,
-    "description": "The category picker badges a copy of a standard category (standard_category_id) and not a board\u2019s own row that still carries the old is_from_itil_standard flag, for a parent and for a child"
+    "description": "The category picker badges a copy of a standard category (standard_category_id) and not a board’s own row that still carries the old is_from_itil_standard flag, for a parent and for a child"
   },
   {
     "id": "T243",
@@ -2270,21 +2270,27 @@
   {
     "id": "T253",
     "commitGroup": "sla",
-    "featureIds": ["F144"],
+    "featureIds": [
+      "F144"
+    ],
     "implemented": true,
     "description": "The ticket-created subscriber rejects an unsuccessful SLA start with its service error or a fallback error, exits the transaction through rollback and dispatches no timer or stage event; a successful no-policy result resolves without pause or stage work"
   },
   {
     "id": "T254",
     "commitGroup": "sla",
-    "featureIds": ["F129"],
+    "featureIds": [
+      "F129"
+    ],
     "implemented": true,
     "description": "The ticket-created subscriber passes the stored board, priority and creation time to the SLA service, publishes the returned resolution deadline as a stage-entered event only after transaction completion, and then dispatches the timer"
   },
   {
     "id": "T255",
     "commitGroup": "sla",
-    "featureIds": ["F145"],
+    "featureIds": [
+      "F145"
+    ],
     "implemented": true,
     "description": "With mocked Redis, concurrent callers share a failed connection and then a fresh successful attempt; setup failure before client construction is retryable; a late rejection from a closed bus leaves its replacement connected; the consumer delivers and acknowledges TICKET_CREATED after disconnection and a failed replacement attempt without manual reinitialization"
   },
@@ -2612,7 +2618,9 @@
   {
     "id": "T290",
     "commitGroup": "impact-urgency",
-    "featureIds": ["F066"],
+    "featureIds": [
+      "F066"
+    ],
     "implemented": true,
     "description": "Execute REST TicketService list/getById and the getTicketById server action with real tenant-scoped SQL: serialized responses derive the priority level despite stale non-null or null ticket values; custom, missing, absent and foreign-only priorities return null, duplicate foreign priority ids cannot affect results, field redaction still applies and reads do not rewrite the ticket assessment."
   },
@@ -2773,23 +2781,30 @@
   {
     "id": "T307",
     "commitGroup": "writers-create",
-    "featureIds": ["F147"],
+    "featureIds": [
+      "F147"
+    ],
     "implemented": true,
     "description": "Call the registered workflow `tickets.create` handler with a priority of the family the board does not use, with the persistence seam standing in for the fall-back result: the action's output carries the stored priority and status, not the input priority. The fall-back itself stays covered against PostgreSQL by T146."
   },
   {
     "id": "T308",
     "commitGroup": "category-rules",
-    "featureIds": ["F148"],
+    "featureIds": [
+      "F148"
+    ],
     "implemented": true,
     "description": "Two ITIL boards each hold a copy of one standard category; the first board is switched to its own categories and its unused copy deleted through the settings action, through REST and through the generic reference-data delete behind the onboarding wizard's category table. Each journals one identity row for the deleted copy, the cascade also journals the children it takes, and a saved selection naming the deleted copy still matches the surviving board's copy through the real option/alias/predicate layer. The REST and reference-data deletes still refuse a copy whose board uses the standard set and journal nothing; the shared rule skips a category with no standard link, is idempotent and never journals another tenant's row."
   },
   {
     "id": "T309",
     "commitGroup": "board-lifecycle",
-    "featureIds": ["F104", "F149"],
+    "featureIds": [
+      "F104",
+      "F149"
+    ],
     "implemented": true,
-    "description": "The real `updateBoardCore` and `summariseBoardTypeSwitch` refuse an unknown board id and another tenant's board as a not-found refusal, and refuse deactivating a board a live co-managed relationship depends on as a plain refusal; the REST board service answers the first with 404 and the second \u2014 like a payload its writable projection rejects \u2014 with 400, each carrying the lifecycle's own message, while a fault still propagates untouched."
+    "description": "The real `updateBoardCore` and `summariseBoardTypeSwitch` refuse an unknown board id and another tenant's board as a not-found refusal, and refuse deactivating a board a live co-managed relationship depends on as a plain refusal; the REST board service answers the first with 404 and the second — like a payload its writable projection rejects — with 400, each carrying the lifecycle's own message, while a fault still propagates untouched."
   },
   {
     "id": "T310",
@@ -2871,5 +2886,32 @@
     ],
     "implemented": true,
     "description": "A fall-back create whose configured priority is of the other family on an ITIL board, and on a board with the tenant's own priorities, writes one TICKET_BOARD_FIELD_ADJUSTED activity entry naming both values; a configured category of another board is recorded as dropped; a create whose values fit, and a create that configured nothing, write no entry"
+  },
+  {
+    "id": "T319",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F157"
+    ],
+    "implemented": true,
+    "description": "A saved view changed between the migration's scan and its write keeps the admin's change and still gets the category swap"
+  },
+  {
+    "id": "T320",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F157"
+    ],
+    "implemented": true,
+    "description": "A journal row whose swap never happened (a stop between the two) is completed by a re-run, and the pair is not journalled twice"
+  },
+  {
+    "id": "T321",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F157"
+    ],
+    "implemented": true,
+    "description": "A run that stops after some swaps is completed by a re-run, and down() reverts the swaps of both runs"
   }
 ]

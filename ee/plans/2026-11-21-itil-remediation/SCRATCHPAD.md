@@ -4656,3 +4656,49 @@ guard, the ITIL suites named in each section above). Open, in the note's own ord
 Item 7c and 7d needed no code and are in the PR body's deploy notes, with 7a's release-note line
 and item 1's; item 9's Testing section lists what ran this round and says plainly that the
 REST-created ticket's SLA clocks were proven on an isolated event bus, not by a browser check.
+
+## Round of 2026-11-30: how the category migration writes (mc15)
+
+Item 7b of the note. Three changes in
+`server/migrations/20261124120000_itil_categories_per_board.cjs`, no change to what the migration
+produces (all 31 existing cases still pass unchanged).
+
+**Concurrent saves.** Each JSON site read the whole tenant and wrote the changed rows back whole
+later, so a save that landed in that gap was overwritten. Every JSON write now goes through
+`swapJson`: the row is locked (`forUpdate`), its value is read **again**, and the swap is applied to
+what was just read. The condition that decides whether the row belongs to this board is part of the
+document in every case — the view's `boardId`/`boardIds`, the RMM settings' `boardId`, the webhook's
+quoted board literal, a recurring override's effective board, a workflow step's fixed board — so
+each one moved into the `apply` closure and is re-checked against the fresh read. The outer loops
+keep their scans, now only as a candidate filter on a throwaway copy.
+
+**Journal order.** `migrateTenant` step 4 journalled after `repointBoardReferences` had finished a
+whole board. The `replace` row is now written by `journalPen.before`, inside the swap's own
+transaction and ahead of the write, so the two commit together; the pairs already in the table are
+loaded once per tenant (`journalledReplaces`), so a re-run of a half-finished step adds nothing
+twice. The same reasoning applied to step 3's `insert`, which journalled *after* the insert: the id
+is now minted first and `journalThenWrite` puts the journal row in ahead of it (a stop between the
+two used to leave a copy `down()` would not remove, and a re-run would not journal it because the
+link was already there). `flag`, `reparent` and `unflag` already journalled first and are now
+atomic with their write. `down()` passes a `silentPen`: it is undoing the rows it reads.
+
+**Lock timeouts.** The repository has a convention for a busy table and this migration did not
+follow it: `SET LOCAL lock_timeout` in the writing transaction (`20261118120000`), or the savepoint
+variant for DDL inside a migration transaction (`20261026090000`, `20261029140400` and six others —
+the savepoint form cannot be used here because this migration has `transaction: false`, where
+`SAVEPOINT` is not valid). `withShortTransaction` is the one helper: 2s `lock_timeout`, up to three
+attempts on `55P03`/`40P01`/`40001`. It wraps every row write of step 3, 4 and 5 and the two
+`categories` DDL statements (add column in `up()`, drop in `down()`).
+
+Gotcha for the next reader: a `WHEN (pg_trigger_depth() = ...)` guard on a trigger used to simulate
+the concurrent save must be `= 0`. The WHEN clause is evaluated before the trigger function is
+entered, so the depth is still the caller's; `= 1` never matches and the trigger silently never
+fires.
+
+Checks: `itilCategoriesPerBoardMigration.integration.test.ts` 34/34 (31 existing + T319–T321) on
+this slot's Postgres; `lint:migrations` 0 violations, 0 stale annotations (four R5 annotations became
+stale when their writes moved into callbacks and are now plain comments; `swapJson`'s write needed an
+UNRESOLVED annotation, since its table name is a parameter of the helper).
+
+The Queen's gardeners learned to look at the rose again before painting it, and to write in the book
+before they picked up the brush. 🌹📓

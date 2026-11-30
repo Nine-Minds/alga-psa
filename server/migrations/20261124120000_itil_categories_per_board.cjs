@@ -36,6 +36,20 @@
  * tenant-pinned, values are read first and written back as parameters (no column references in an
  * UPDATE), and the new table's primary key and every index lead with `tenant`. No RLS policies.
  *
+ * How it writes, while the previous version is still serving:
+ *   - every change runs in its own short transaction under a 2s `lock_timeout`, retried — the
+ *     repository's convention for a busy table (`categories`, `tickets`), so a save in flight
+ *     delays one statement rather than the migration, and the DDL follows the same bound;
+ *   - a stored JSON site (a workflow draft or version, a saved view, the board's own view, RMM
+ *     settings, a webhook mapping, a recurring override, a checklist rule) is SCANNED without
+ *     locks to find candidates, then each candidate row is locked, READ AGAIN and the swap applied
+ *     to what was just read. An admin who saved that row in the gap keeps the change and still
+ *     gets the swap;
+ *   - the journal row goes in BEFORE the change it describes and in the same transaction, so a
+ *     stop in the middle can leave neither a change `down()` cannot see nor a journal row for a
+ *     change that never happened. The pairs already journalled are loaded per tenant, so a re-run
+ *     of a half-finished step records nothing twice.
+ *
  * Idempotent: a second run finds every link set, every copy present and every reference already
  * pointing at the board's own copy, so it writes nothing — and therefore no journal row either.
  *
@@ -48,8 +62,32 @@ const { tenantDb } = require('./utils/tenantDb.cjs');
 
 const REMAP_TABLE = 'itil_category_remap';
 const UNIQUE_INDEX = 'categories_tenant_board_standard_category_unique';
+const LOCK_ATTEMPTS = 3;
+const LOCK_CODES = new Set(['55P03', '40P01', '40001']);
 
 exports.config = { transaction: false };
+
+/**
+ * One short transaction under a 2s `lock_timeout`, retried while the lock is held by someone else.
+ *
+ * The repository's convention for a busy table (`categories`, `tickets`): `SET LOCAL lock_timeout`
+ * inside the transaction that writes, as 20261118120000 does, rather than one long transaction that
+ * waits. Because this migration runs with `transaction: false`, each DDL statement and each row
+ * swap of step 4 holds its lock for its own length only — a save in flight at the time delays one
+ * statement, not the migration — and a statement that cannot get the lock in 2s is tried again.
+ */
+async function withShortTransaction(knex, work) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await knex.transaction(async (trx) => {
+        await trx.raw(`SET LOCAL lock_timeout = '2s'`);
+        return work(trx);
+      });
+    } catch (error) {
+      if (attempt >= LOCK_ATTEMPTS || !LOCK_CODES.has(error && error.code)) throw error;
+    }
+  }
+}
 
 exports.up = async function up(knex) {
   if (!(await knex.schema.hasTable('categories')) || !(await knex.schema.hasTable('boards'))) {
@@ -86,9 +124,12 @@ exports.down = async function down(knex) {
 
 async function addSchema(knex) {
   if (!(await knex.schema.hasColumn('categories', 'standard_category_id'))) {
-    await knex.schema.alterTable('categories', (table) => {
-      table.uuid('standard_category_id').nullable();
-    });
+    // ACCESS EXCLUSIVE on a busy table, catalog-only (nullable, no default), under the 2s bound.
+    await withShortTransaction(knex, (trx) =>
+      trx.schema.alterTable('categories', (table) => {
+        table.uuid('standard_category_id').nullable();
+      })
+    );
   }
 
   if (!(await knex.schema.hasTable(REMAP_TABLE))) {
@@ -145,10 +186,12 @@ async function dropSchema(knex) {
   await knex.raw(`DROP INDEX IF EXISTS ${UNIQUE_INDEX}`);
   await knex.schema.dropTableIfExists(REMAP_TABLE);
   if (await knex.schema.hasColumn('categories', 'standard_category_id')) {
-    await knex.schema.alterTable('categories', (table) => {
-      // migration-lint: allow R3 - down() drops the column this up() added, nothing older
-      table.dropColumn('standard_category_id');
-    });
+    await withShortTransaction(knex, (trx) =>
+      trx.schema.alterTable('categories', (table) => {
+        // migration-lint: allow R3 - down() drops the column this up() added, nothing older
+        table.dropColumn('standard_category_id');
+      })
+    );
   }
 }
 
@@ -238,7 +281,14 @@ async function migrateTenant(knex, tenant, standard) {
     await buildBoardSet(knex, db, tenant, board.board_id, categories, byId, mapped, standard, copies);
   }
 
-  // Step 4 — move the references of each ITIL board onto that board's own copies.
+  // Step 4 — move the references of each ITIL board onto that board's own copies. Every swap is
+  // journalled before it happens and in the same transaction, so a stop in the middle leaves no
+  // swap `down()` cannot see; the pairs already journalled are loaded first, so a re-run of a
+  // half-finished step adds no second row for a pair it already recorded.
+  const journalledReplaces = new Set(
+    (await db.table(REMAP_TABLE).where({ kind: 'replace' }).select('board_id', 'old_category_id'))
+      .map((row) => copyKey(row.board_id, row.old_category_id))
+  );
   for (const board of itilBoards) {
     const repoint = new Map();
     for (const [categoryId, standardId] of mapped) {
@@ -247,20 +297,12 @@ async function migrateTenant(knex, tenant, standard) {
       repoint.set(categoryId, copy);
     }
     if (repoint.size === 0) continue;
-    const replaced = await repointBoardReferences(knex, db, board.board_id, repoint);
-    for (const oldId of replaced) {
-      await journal(db, tenant, {
-        kind: 'replace',
-        board_id: board.board_id,
-        standard_category_id: mapped.get(oldId) ?? null,
-        old_category_id: oldId,
-        new_category_id: repoint.get(oldId),
-      });
-    }
+    const pen = journalPen(knex, tenant, board.board_id, repoint, mapped, journalledReplaces);
+    await repointBoardReferences(knex, db, board.board_id, repoint, pen);
   }
 
   // Step 5 — the flag is "has a standard link", and only a row on an ITIL board keeps a link.
-  await reconcileFlags(db, tenant, categories, copies, itilBoards);
+  await reconcileFlags(knex, tenant, categories, copies, itilBoards);
 }
 
 /**
@@ -306,19 +348,16 @@ async function buildBoardSet(knex, db, tenant, boardId, categories, byId, mapped
     copies.set(copyKey(boardId, standardId), row.category_id);
     if (row.standard_category_id !== standardId || row.is_from_itil_standard !== true) {
       // down() restores exactly what up() changed, so a flag this step turns on is journalled.
-      if (row.is_from_itil_standard !== true) {
-        await journal(db, tenant, {
-          kind: 'flag',
-          board_id: boardId,
-          standard_category_id: standardId,
-          old_category_id: row.category_id,
-        });
-      }
-      // migration-lint: allow R5 - one row by primary key: the category this board already holds
-      await db
-        .table('categories')
-        .where({ category_id: row.category_id })
-        .update({ standard_category_id: standardId, is_from_itil_standard: true });
+      const flagged = row.is_from_itil_standard !== true
+        ? { kind: 'flag', board_id: boardId, standard_category_id: standardId, old_category_id: row.category_id }
+        : null;
+      // One row by primary key: the category this board already holds.
+      await journalThenWrite(knex, tenant, flagged, (txDb) =>
+        txDb
+          .table('categories')
+          .where({ category_id: row.category_id })
+          .update({ standard_category_id: standardId, is_from_itil_standard: true })
+      );
       row.standard_category_id = standardId;
       row.is_from_itil_standard = true;
     }
@@ -330,30 +369,32 @@ async function buildBoardSet(knex, db, tenant, boardId, categories, byId, mapped
   const author = createdBy ?? (await firstUserId(db));
   if (!author) return;
 
-  // 3b — insert what the board is missing, parents first.
+  // 3b — insert what the board is missing, parents first. The id is minted here so the journal row
+  // can go in ahead of the insert: a stop between the two would otherwise leave a copy `down()`
+  // does not remove, and a re-run would not journal it (the link is already there).
   for (const std of standard.parents) {
     if (copies.has(copyKey(boardId, std.id))) continue;
-    const categoryId = await insertCopy(knex, db, tenant, boardId, std, null, author);
+    const categoryId = randomUUID();
+    await journalThenWrite(
+      knex,
+      tenant,
+      { kind: 'insert', board_id: boardId, standard_category_id: std.id, new_category_id: categoryId },
+      (txDb) => insertCopy(knex, txDb, tenant, categoryId, boardId, std, null, author)
+    );
     copies.set(copyKey(boardId, std.id), categoryId);
-    await journal(db, tenant, {
-      kind: 'insert',
-      board_id: boardId,
-      standard_category_id: std.id,
-      new_category_id: categoryId,
-    });
   }
   for (const std of standard.children) {
     if (copies.has(copyKey(boardId, std.id))) continue;
     const parentId = copies.get(copyKey(boardId, std.parent_category_uuid));
     if (!parentId) continue;
-    const categoryId = await insertCopy(knex, db, tenant, boardId, std, parentId, author);
+    const categoryId = randomUUID();
+    await journalThenWrite(
+      knex,
+      tenant,
+      { kind: 'insert', board_id: boardId, standard_category_id: std.id, new_category_id: categoryId },
+      (txDb) => insertCopy(knex, txDb, tenant, categoryId, boardId, std, parentId, author)
+    );
     copies.set(copyKey(boardId, std.id), categoryId);
-    await journal(db, tenant, {
-      kind: 'insert',
-      board_id: boardId,
-      standard_category_id: std.id,
-      new_category_id: categoryId,
-    });
   }
 
   // 3c — a standard child of this board whose parent sits on another board, or on none, is
@@ -364,16 +405,20 @@ async function buildBoardSet(knex, db, tenant, boardId, categories, byId, mapped
     if (!row) continue;
     const parentId = copies.get(copyKey(boardId, std.parent_category_uuid));
     if (!parentId || row.parent_category === parentId) continue;
-    await journal(db, tenant, {
-      kind: 'reparent',
-      board_id: boardId,
-      standard_category_id: std.id,
-      old_category_id: categoryId,
-      new_category_id: parentId,
-      old_parent_category: row.parent_category,
-    });
-    // migration-lint: allow R5 - one row by primary key: this board's copy of one standard child
-    await db.table('categories').where({ category_id: categoryId }).update({ parent_category: parentId });
+    await journalThenWrite(
+      knex,
+      tenant,
+      {
+        kind: 'reparent',
+        board_id: boardId,
+        standard_category_id: std.id,
+        old_category_id: categoryId,
+        new_category_id: parentId,
+        old_parent_category: row.parent_category,
+      },
+      // One row by primary key: this board's copy of one standard child.
+      (txDb) => txDb.table('categories').where({ category_id: categoryId }).update({ parent_category: parentId })
+    );
     row.parent_category = parentId;
   }
 }
@@ -390,8 +435,7 @@ async function firstUserId(db) {
   return user ? user.user_id : null;
 }
 
-async function insertCopy(knex, db, tenant, boardId, std, parentId, author) {
-  const categoryId = randomUUID();
+async function insertCopy(knex, db, tenant, categoryId, boardId, std, parentId, author) {
   // migration-lint: allow R5 - one row: one standard category missing from one board (35 at most)
   await db.table('categories').insert({
     category_id: categoryId,
@@ -409,7 +453,7 @@ async function insertCopy(knex, db, tenant, boardId, std, parentId, author) {
 }
 
 /** Step 5. The flag mirrors the link: set where a link was taken, cleared where there is none. */
-async function reconcileFlags(db, tenant, categories, copies, itilBoards) {
+async function reconcileFlags(knex, tenant, categories, copies, itilBoards) {
   const keptLink = new Set(copies.values());
   const itilBoardIds = new Set(itilBoards.map((board) => board.board_id));
 
@@ -419,19 +463,21 @@ async function reconcileFlags(db, tenant, categories, copies, itilBoards) {
     if (!row.is_from_itil_standard && !row.standard_category_id) continue;
     // Only a flag that was really set is journalled: a row that held a link without the flag has
     // nothing for down() to restore, and the link's column is dropped with the journal table.
-    if (row.is_from_itil_standard) {
-      await journal(db, tenant, {
-        kind: 'unflag',
-        board_id: row.board_id ?? null,
-        standard_category_id: row.standard_category_id ?? null,
-        old_category_id: row.category_id,
-      });
-    }
-    // migration-lint: allow R5 - one row by primary key: one category of one tenant
-    await db
-      .table('categories')
-      .where({ category_id: row.category_id })
-      .update({ is_from_itil_standard: false, standard_category_id: null });
+    const unflagged = row.is_from_itil_standard
+      ? {
+          kind: 'unflag',
+          board_id: row.board_id ?? null,
+          standard_category_id: row.standard_category_id ?? null,
+          old_category_id: row.category_id,
+        }
+      : null;
+    // One row by primary key: one category of one tenant.
+    await journalThenWrite(knex, tenant, unflagged, (txDb) =>
+      txDb
+        .table('categories')
+        .where({ category_id: row.category_id })
+        .update({ is_from_itil_standard: false, standard_category_id: null })
+    );
     row.is_from_itil_standard = false;
     row.standard_category_id = null;
   }
@@ -439,6 +485,101 @@ async function reconcileFlags(db, tenant, categories, copies, itilBoards) {
 
 async function journal(db, tenant, row) {
   await db.table(REMAP_TABLE).insert({ tenant, remap_id: randomUUID(), ...row });
+}
+
+/**
+ * A change this migration makes to a `categories` row, with its journal row ahead of it in one
+ * short transaction: a stop can leave neither a change `down()` cannot see nor a journal row for a
+ * change that never happened, and the row is locked for the length of this statement only.
+ */
+async function journalThenWrite(knex, tenant, row, write) {
+  await withShortTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    if (row) await journal(db, tenant, row);
+    await write(db);
+  });
+}
+
+/**
+ * The `replace` journal of one board. `before` writes the row for each (board, old id) pair a swap
+ * is about to make — in the swap's own transaction, ahead of the write, so the two commit together
+ * and a stop can never leave a swap unjournalled. A pair is journalled once: `known` holds the
+ * pairs already committed (loaded per tenant, so a re-run does not duplicate) and `pending` the
+ * ones this transaction added, which are promoted to `known` only once it has committed.
+ */
+function journalPen(knex, tenant, boardId, repoint, mapped, known) {
+  return {
+    knex,
+    tenant,
+    async before(db, oldIds, pending) {
+      for (const oldId of oldIds) {
+        const key = copyKey(boardId, oldId);
+        if (known.has(key) || pending.has(key)) continue;
+        await journal(db, tenant, {
+          kind: 'replace',
+          board_id: boardId,
+          standard_category_id: mapped.get(oldId) ?? null,
+          old_category_id: oldId,
+          new_category_id: repoint.get(oldId),
+        });
+        pending.add(key);
+      }
+    },
+    settle(pending) {
+      for (const key of pending) known.add(key);
+    },
+  };
+}
+
+/** The reversal writes no journal: `down()` is undoing the rows it reads. */
+function silentPen(knex, tenant) {
+  return { knex, tenant, async before() {}, settle() {} };
+}
+
+/**
+ * One column site's swap: `UPDATE ... SET column = new WHERE board_id = ? AND column = old`, with
+ * the journal row ahead of it in the same short transaction. A set-based statement needs no
+ * re-read — it moves whatever points at the old id at the moment it runs, so a row an admin has
+ * just pointed somewhere else is left alone by the WHERE clause itself.
+ */
+async function swapColumn(pen, { table, column, boardId, oldId, newId }) {
+  const pending = new Set();
+  await withShortTransaction(pen.knex, async (trx) => {
+    const db = tenantDb(trx, pen.tenant);
+    await pen.before(db, [oldId], pending);
+    // migration-lint: allow UNRESOLVED - table is one of the literal COLUMN_SITES above, and this is one tenant-scoped set of rows by (board_id, category id)
+    await db.table(table).where({ board_id: boardId, [column]: oldId }).update({ [column]: newId });
+  });
+  pen.settle(pending);
+}
+
+/**
+ * One JSON site's swap. The scan that found this row read the whole tenant without locks and may be
+ * stale by now, so the authoritative work happens here: the row is locked, its value is read again,
+ * and the swap is applied to **what was just read**. An admin who saved the row in the gap keeps
+ * the change and still gets the swap; the journal row goes in before the update, in this same
+ * transaction.
+ *
+ * `apply(document, replaced)` re-checks the row's own board scope and mutates the document in
+ * place, returning whether anything changed.
+ */
+async function swapJson(pen, { table, where, column, apply }) {
+  const pending = new Set();
+  const replaced = await withShortTransaction(pen.knex, async (trx) => {
+    const db = tenantDb(trx, pen.tenant);
+    const fresh = await db.table(table).where(where).forUpdate().first(column);
+    if (!fresh) return new Set();
+    const document = asObject(fresh[column]);
+    if (!document) return new Set();
+    const found = new Set();
+    if (!apply(document, found)) return new Set();
+    await pen.before(db, found, pending);
+    // migration-lint: allow UNRESOLVED - table is one of the literal JSON sites of step 4, and this is one tenant-scoped row by primary key, its JSON read under lock and written back as a parameter
+    await db.table(table).where(where).update({ [column]: JSON.stringify(document) });
+    return found;
+  });
+  pen.settle(pending);
+  return replaced;
 }
 
 // ---------------------------------------------------------------------------
@@ -458,7 +599,7 @@ const COLUMN_SITES = [
  * the same standard category. Returns the set of old ids that something actually pointed at, so the
  * journal carries one row per replaced (board, old id) pair and none for a board that kept its rows.
  */
-async function repointBoardReferences(knex, db, boardId, repoint) {
+async function repointBoardReferences(knex, db, boardId, repoint, pen) {
   const replaced = new Set();
   const oldIds = [...repoint.keys()];
 
@@ -473,23 +614,25 @@ async function repointBoardReferences(knex, db, boardId, repoint) {
         .distinct(column)
         .pluck(column);
       for (const oldId of inUse) {
-        // migration-lint: allow UNRESOLVED - site.table is one of the literal COLUMN_SITES above, and this is one tenant-scoped row by (board_id, category id)
-        await db
-          .table(site.table)
-          .where({ board_id: boardId, [column]: oldId })
-          .update({ [column]: repoint.get(oldId) });
+        await swapColumn(pen, {
+          table: site.table,
+          column,
+          boardId,
+          oldId,
+          newId: repoint.get(oldId),
+        });
         replaced.add(oldId);
       }
     }
   }
 
-  for (const oldId of await repointChecklistPredicates(knex, db, boardId, repoint)) replaced.add(oldId);
-  for (const oldId of await repointRecurringOverrides(knex, db, boardId, repoint)) replaced.add(oldId);
-  for (const oldId of await repointBoardView(db, boardId, repoint)) replaced.add(oldId);
-  for (const oldId of await repointListViews(knex, db, boardId, repoint)) replaced.add(oldId);
-  for (const oldId of await repointHuntressSettings(knex, db, boardId, repoint)) replaced.add(oldId);
-  for (const oldId of await repointWorkflowDefinitions(knex, db, boardId, repoint)) replaced.add(oldId);
-  for (const oldId of await repointInboundWebhooks(knex, db, boardId, repoint)) replaced.add(oldId);
+  for (const oldId of await repointChecklistPredicates(knex, db, boardId, repoint, pen)) replaced.add(oldId);
+  for (const oldId of await repointRecurringOverrides(knex, db, boardId, repoint, pen)) replaced.add(oldId);
+  for (const oldId of await repointBoardView(db, boardId, repoint, pen)) replaced.add(oldId);
+  for (const oldId of await repointListViews(knex, db, boardId, repoint, pen)) replaced.add(oldId);
+  for (const oldId of await repointHuntressSettings(knex, db, boardId, repoint, pen)) replaced.add(oldId);
+  for (const oldId of await repointWorkflowDefinitions(knex, db, boardId, repoint, pen)) replaced.add(oldId);
+  for (const oldId of await repointInboundWebhooks(knex, db, boardId, repoint, pen)) replaced.add(oldId);
 
   return replaced;
 }
@@ -567,22 +710,25 @@ function repointChecklistPredicate(node, boardId, repoint, replaced, inheritedBo
   return swapCategoryKeys(node, repoint, replaced, ['value']);
 }
 
-async function repointChecklistPredicates(knex, db, boardId, repoint) {
+async function repointChecklistPredicates(knex, db, boardId, repoint, pen) {
   const replaced = new Set();
   if (!(await knex.schema.hasColumn('checklist_template_apply_rules', 'where'))) return replaced;
   const rows = await db.table('checklist_template_apply_rules')
     .where({ where_version: 1 }).select('apply_rule_id', 'where');
   for (const row of rows) {
-    const predicate = asObject(row.where);
-    if (!repointChecklistPredicate(predicate, boardId, repoint, replaced)) continue;
-    // migration-lint: allow R5 - one rule by primary key, with JSON read and rewritten as a parameter
-    await db.table('checklist_template_apply_rules').where({ apply_rule_id: row.apply_rule_id })
-      .update({ where: JSON.stringify(predicate) });
+    // The scan is a candidate filter on a copy; the write re-applies to the locked row.
+    if (!repointChecklistPredicate(asObject(row.where), boardId, repoint, new Set())) continue;
+    for (const oldId of await swapJson(pen, {
+      table: 'checklist_template_apply_rules',
+      where: { apply_rule_id: row.apply_rule_id },
+      column: 'where',
+      apply: (predicate, found) => repointChecklistPredicate(predicate, boardId, repoint, found),
+    })) replaced.add(oldId);
   }
   return replaced;
 }
 
-async function repointRecurringOverrides(knex, db, boardId, repoint) {
+async function repointRecurringOverrides(knex, db, boardId, repoint, pen) {
   const replaced = new Set();
   if (!(await knex.schema.hasTable('recurring_ticket_definitions'))) return replaced;
 
@@ -603,18 +749,24 @@ async function repointRecurringOverrides(knex, db, boardId, repoint) {
     return overridden ?? definitionBoardId;
   };
 
+  /** Re-checked against the locked row: the board the overrides name is part of the document. */
+  const applyDefinitionOverrides = (definition) => (document, found) => {
+    if (boardOf(inheritedBoard(definition), document) !== boardId) return false;
+    const category = asObject(document.category);
+    if (!category) return false;
+    return swapCategoryKeys(category, repoint, found, OVERRIDE_CATEGORY_KEYS);
+  };
+
   for (const definition of definitions) {
     const overrides = asObject(definition.overrides);
     if (!overrides) continue;
-    if (boardOf(inheritedBoard(definition), overrides) !== boardId) continue;
-    const category = asObject(overrides.category);
-    if (!category) continue;
-    if (!swapCategoryKeys(category, repoint, replaced, OVERRIDE_CATEGORY_KEYS)) continue;
-    // migration-lint: allow R5 - one row by primary key: one recurring definition of one tenant
-    await db
-      .table('recurring_ticket_definitions')
-      .where({ definition_id: definition.definition_id })
-      .update({ overrides: JSON.stringify(overrides) });
+    if (!applyDefinitionOverrides(definition)(overrides, new Set())) continue;
+    for (const oldId of await swapJson(pen, {
+      table: 'recurring_ticket_definitions',
+      where: { definition_id: definition.definition_id },
+      column: 'overrides',
+      apply: applyDefinitionOverrides(definition),
+    })) replaced.add(oldId);
   }
 
   if (!(await knex.schema.hasTable('recurring_ticket_definition_clients'))) return replaced;
@@ -624,83 +776,103 @@ async function repointRecurringOverrides(knex, db, boardId, repoint) {
     .table('recurring_ticket_definition_clients')
     .select('definition_client_id', 'definition_id', 'overrides');
 
+  const applyClientOverrides = (definition) => (document, found) => {
+    const effectiveBoard = boardOf(boardOf(inheritedBoard(definition), definition.overrides), document);
+    if (effectiveBoard !== boardId) return false;
+    const category = asObject(document.category);
+    if (!category) return false;
+    return swapCategoryKeys(category, repoint, found, OVERRIDE_CATEGORY_KEYS);
+  };
+
   for (const row of clientRows) {
     const overrides = asObject(row.overrides);
     if (!overrides) continue;
     const definition = definitionBoards.get(row.definition_id);
     if (!definition) continue;
-    const effectiveBoard = boardOf(boardOf(inheritedBoard(definition), definition.overrides), overrides);
-    if (effectiveBoard !== boardId) continue;
-    const category = asObject(overrides.category);
-    if (!category) continue;
-    if (!swapCategoryKeys(category, repoint, replaced, OVERRIDE_CATEGORY_KEYS)) continue;
-    // migration-lint: allow R5 - one row by primary key: one client override of one definition
-    await db
-      .table('recurring_ticket_definition_clients')
-      .where({ definition_client_id: row.definition_client_id })
-      .update({ overrides: JSON.stringify(overrides) });
+    if (!applyClientOverrides(definition)(overrides, new Set())) continue;
+    for (const oldId of await swapJson(pen, {
+      table: 'recurring_ticket_definition_clients',
+      where: { definition_client_id: row.definition_client_id },
+      column: 'overrides',
+      apply: applyClientOverrides(definition),
+    })) replaced.add(oldId);
   }
 
   return replaced;
 }
 
 /** The board's own default view: its filters are this board's by definition. */
-async function repointBoardView(db, boardId, repoint) {
-  const replaced = new Set();
+async function repointBoardView(db, boardId, repoint, pen) {
+  const apply = (document, found) => {
+    const filters = asObject(document.filters);
+    if (!filters) return false;
+    return swapCategoryKeys(filters, repoint, found, FILTER_CATEGORY_KEYS);
+  };
+
   const board = await db.table('boards').where({ board_id: boardId }).first('list_view_settings');
   const settings = asObject(board?.list_view_settings);
-  const filters = asObject(settings?.filters);
-  if (!filters) return replaced;
-  if (!swapCategoryKeys(filters, repoint, replaced, FILTER_CATEGORY_KEYS)) return replaced;
-  // migration-lint: allow R5 - one row by primary key: the board whose own default view this is
-  await db
-    .table('boards')
-    .where({ board_id: boardId })
-    .update({ list_view_settings: JSON.stringify(settings) });
-  return replaced;
+  if (!settings || !apply(settings, new Set())) return new Set();
+  return swapJson(pen, {
+    table: 'boards',
+    where: { board_id: boardId },
+    column: 'list_view_settings',
+    apply,
+  });
 }
 
 /** A personal or shared view is re-pointed only when its filters name this one board. */
-async function repointListViews(knex, db, boardId, repoint) {
+async function repointListViews(knex, db, boardId, repoint, pen) {
   const replaced = new Set();
   if (!(await knex.schema.hasTable('list_views'))) return replaced;
 
-  const views = await db.table('list_views').select('view_id', 'settings');
-  for (const view of views) {
-    const settings = asObject(view.settings);
-    const filters = asObject(settings?.filters);
-    if (!filters) continue;
+  // Which boards a view names is part of its settings, so it is re-read with the row.
+  const apply = (document, found) => {
+    const filters = asObject(document.filters);
+    if (!filters) return false;
     const boardIds = Array.isArray(filters.boardIds) ? filters.boardIds : [];
     const namesThisBoardOnly =
       filters.boardId === boardId
         ? boardIds.length === 0 || (boardIds.length === 1 && boardIds[0] === boardId)
         : boardIds.length === 1 && boardIds[0] === boardId && !filters.boardId;
-    if (!namesThisBoardOnly) continue;
-    if (!swapCategoryKeys(filters, repoint, replaced, FILTER_CATEGORY_KEYS)) continue;
-    // migration-lint: allow R5 - one row by primary key: one saved view of one tenant
-    await db
-      .table('list_views')
-      .where({ view_id: view.view_id })
-      .update({ settings: JSON.stringify(settings) });
+    if (!namesThisBoardOnly) return false;
+    return swapCategoryKeys(filters, repoint, found, FILTER_CATEGORY_KEYS);
+  };
+
+  const views = await db.table('list_views').select('view_id', 'settings');
+  for (const view of views) {
+    const settings = asObject(view.settings);
+    if (!settings || !apply(settings, new Set())) continue;
+    for (const oldId of await swapJson(pen, {
+      table: 'list_views',
+      where: { view_id: view.view_id },
+      column: 'settings',
+      apply,
+    })) replaced.add(oldId);
   }
 
   return replaced;
 }
 
-async function repointHuntressSettings(knex, db, boardId, repoint) {
+async function repointHuntressSettings(knex, db, boardId, repoint, pen) {
   const replaced = new Set();
   if (!(await knex.schema.hasTable('rmm_integrations'))) return replaced;
+
+  // The board these settings write to is part of the document, so it is re-read with the row.
+  const apply = (document, found) => {
+    if (document.boardId !== boardId) return false;
+    return swapCategoryKeys(document, repoint, found, ['categoryId', 'subcategoryId']);
+  };
 
   const rows = await db.table('rmm_integrations').select('integration_id', 'settings');
   for (const row of rows) {
     const settings = asObject(row.settings);
-    if (!settings || settings.boardId !== boardId) continue;
-    if (!swapCategoryKeys(settings, repoint, replaced, ['categoryId', 'subcategoryId'])) continue;
-    // migration-lint: allow R5 - one row by primary key: one integration row of one tenant
-    await db
-      .table('rmm_integrations')
-      .where({ integration_id: row.integration_id })
-      .update({ settings: JSON.stringify(settings) });
+    if (!settings || !apply(settings, new Set())) continue;
+    for (const oldId of await swapJson(pen, {
+      table: 'rmm_integrations',
+      where: { integration_id: row.integration_id },
+      column: 'settings',
+      apply,
+    })) replaced.add(oldId);
   }
 
   return replaced;
@@ -732,36 +904,27 @@ function repointWorkflowSteps(steps, boardId, repoint, replaced) {
   return changed;
 }
 
-async function repointWorkflowDefinitions(knex, db, boardId, repoint) {
+async function repointWorkflowDefinitions(knex, db, boardId, repoint, pen) {
   const replaced = new Set();
+  // Each step's board is a fixed id inside the document, so the walker re-checks it on the
+  // locked row. A draft an admin saved in the gap keeps its edit and still gets the swap.
+  const apply = (document, found) => repointWorkflowSteps(document.steps, boardId, repoint, found);
 
-  if (await knex.schema.hasTable('workflow_definitions')) {
-    const rows = await db.table('workflow_definitions').select('workflow_id', 'draft_definition');
+  for (const site of [
+    { table: 'workflow_definitions', key: 'workflow_id', column: 'draft_definition' },
+    { table: 'workflow_definition_versions', key: 'version_id', column: 'definition_json' },
+  ]) {
+    if (!(await knex.schema.hasTable(site.table))) continue;
+    const rows = await db.table(site.table).select(site.key, site.column);
     for (const row of rows) {
-      const definition = asObject(row.draft_definition);
-      if (!definition) continue;
-      if (!repointWorkflowSteps(definition.steps, boardId, repoint, replaced)) continue;
-      // migration-lint: allow R5 - one row by primary key: one workflow draft of one tenant
-      await db
-        .table('workflow_definitions')
-        .where({ workflow_id: row.workflow_id })
-        .update({ draft_definition: JSON.stringify(definition) });
-    }
-  }
-
-  if (await knex.schema.hasTable('workflow_definition_versions')) {
-    const rows = await db
-      .table('workflow_definition_versions')
-      .select('version_id', 'definition_json');
-    for (const row of rows) {
-      const definition = asObject(row.definition_json);
-      if (!definition) continue;
-      if (!repointWorkflowSteps(definition.steps, boardId, repoint, replaced)) continue;
-      // migration-lint: allow R5 - one row by primary key: one published workflow version
-      await db
-        .table('workflow_definition_versions')
-        .where({ version_id: row.version_id })
-        .update({ definition_json: JSON.stringify(definition) });
+      const definition = asObject(row[site.column]);
+      if (!definition || !apply(definition, new Set())) continue;
+      for (const oldId of await swapJson(pen, {
+        table: site.table,
+        where: { [site.key]: row[site.key] },
+        column: site.column,
+        apply,
+      })) replaced.add(oldId);
     }
   }
 
@@ -780,17 +943,16 @@ function literalValue(raw) {
   return match ? { value: match[1], quote: trimmed[0] } : null;
 }
 
-async function repointInboundWebhooks(knex, db, boardId, repoint) {
+async function repointInboundWebhooks(knex, db, boardId, repoint, pen) {
   const replaced = new Set();
   if (!(await knex.schema.hasTable('inbound_webhooks'))) return replaced;
 
-  const rows = await db.table('inbound_webhooks').select('inbound_webhook_id', 'handler_config');
-  for (const row of rows) {
-    const config = asObject(row.handler_config);
-    const mapping = asObject(config?.field_mapping);
-    if (!mapping) continue;
+  // The webhook's board is a quoted literal in the mapping, so it is re-read with the row.
+  const apply = (document, found) => {
+    const mapping = asObject(document.field_mapping);
+    if (!mapping) return false;
     const board = literalValue(mapping.board_id);
-    if (!board || board.value !== boardId) continue;
+    if (!board || board.value !== boardId) return false;
 
     let changed = false;
     for (const key of OVERRIDE_CATEGORY_KEYS) {
@@ -799,16 +961,22 @@ async function repointInboundWebhooks(knex, db, boardId, repoint) {
       const next = repoint.get(literal.value);
       if (!next) continue;
       mapping[key] = `${literal.quote}${next}${literal.quote}`;
-      replaced.add(literal.value);
+      found.add(literal.value);
       changed = true;
     }
-    if (!changed) continue;
+    return changed;
+  };
 
-    // migration-lint: allow R5 - one row by primary key: one webhook of one tenant
-    await db
-      .table('inbound_webhooks')
-      .where({ inbound_webhook_id: row.inbound_webhook_id })
-      .update({ handler_config: JSON.stringify(config) });
+  const rows = await db.table('inbound_webhooks').select('inbound_webhook_id', 'handler_config');
+  for (const row of rows) {
+    const config = asObject(row.handler_config);
+    if (!config || !apply(config, new Set())) continue;
+    for (const oldId of await swapJson(pen, {
+      table: 'inbound_webhooks',
+      where: { inbound_webhook_id: row.inbound_webhook_id },
+      column: 'handler_config',
+      apply,
+    })) replaced.add(oldId);
   }
 
   return replaced;
@@ -829,7 +997,7 @@ async function revertTenant(knex, tenant) {
   for (const entry of entries) {
     if (entry.kind !== 'replace') continue;
     const back = new Map([[entry.new_category_id, entry.old_category_id]]);
-    await repointBoardReferences(knex, db, entry.board_id, back);
+    await repointBoardReferences(knex, db, entry.board_id, back, silentPen(knex, tenant));
   }
 
   for (const entry of entries) {
