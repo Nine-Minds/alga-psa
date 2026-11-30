@@ -103,7 +103,7 @@ export async function buildTicketDescriptionEmailParts(params: {
   if (!inlineImages) {
     return {
       text,
-      html: (await sanitizeEmailHtml(formatting.html)) || escapedFallback,
+      html: await sanitizedOrFallback(formatting.html, escapedFallback, { tenantId, ticketId }),
       attachments: [],
     };
   }
@@ -133,9 +133,32 @@ export async function buildTicketDescriptionEmailParts(params: {
     });
   });
 
+  const html = await sanitizedOrFallback(imageRewrite.html, escapedFallback, { tenantId, ticketId });
   return {
     text,
-    html: (await sanitizeEmailHtml(imageRewrite.html)) || escapedFallback,
-    attachments: imageRewrite.attachments,
+    html,
+    // Images the fallback HTML cannot reference would ride along as stray parts.
+    attachments: html === escapedFallback ? [] : imageRewrite.attachments,
   };
+}
+
+/**
+ * The sanitised HTML, or the escaped paragraph when nothing survives. Sanitising
+ * loads jsdom and DOMPurify on first use, so it is the one step here that can
+ * fail on infrastructure rather than content: that costs the description's
+ * formatting, never the email (the handlers whose templates only mention the
+ * description could not fail on it before this helper existed).
+ */
+async function sanitizedOrFallback(
+  html: string,
+  escapedFallback: string,
+  meta: { tenantId: string; ticketId: string }
+): Promise<string> {
+  const sanitized = await optionalEmailData(
+    'the description HTML',
+    undefined as string | undefined,
+    () => sanitizeEmailHtml(html),
+    meta
+  );
+  return sanitized || escapedFallback;
 }

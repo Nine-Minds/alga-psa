@@ -12,6 +12,10 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
 vi.mock('@alga-psa/core/logger', () => ({
   default: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
+// The tenant provider's attachment allowance; unknown here, so the configured limits stand.
+vi.mock('../../../lib/notifications/providerAttachmentBudget', () => ({
+  resolveProviderAttachmentBudget: vi.fn(async () => undefined),
+}));
 
 import { StorageService } from '@alga-psa/storage/StorageService';
 import {
@@ -143,6 +147,28 @@ describe('buildTicketDescriptionEmailParts', () => {
     expect(result.text).toBe('No description provided.');
     expect(result.html).toBe('<p>No description provided.</p>');
     expect(result.attachments).toEqual([]);
+  });
+
+  it('still returns a description when sanitising itself fails, with no stray parts', async () => {
+    // Sanitising loads jsdom/DOMPurify on first use, so it can fail on
+    // infrastructure rather than content; the handlers whose templates only
+    // mention the description could not fail on it before this helper existed.
+    const sanitizer = await import('@alga-psa/shared/lib/email/sanitizeEmailHtml');
+    const spy = vi.spyOn(sanitizer, 'sanitizeEmailHtml').mockRejectedValue(new Error('jsdom unavailable'));
+    vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({
+      buffer: Buffer.from('png-bytes'),
+      metadata: { original_name: 'signature-logo.png', mime_type: 'image/png', size: 9 },
+    });
+    try {
+      const result = await parts(createMockDb([imageDocumentRow]), DESCRIPTION_BLOCKS);
+
+      expect(result.text).toContain('**Wim Kerkhoff**');
+      expect(result.html).toBe(`<p>${result.text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`);
+      // The fallback HTML references no image, so no part rides along unreferenced.
+      expect(result.attachments).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('sanitises HTML the converter passes through verbatim', async () => {
