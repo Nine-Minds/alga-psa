@@ -66,6 +66,26 @@ export function preserveEmbeddedImageUrlBlocks(
   ];
 }
 
+/**
+ * Append image blocks to a stored block body that holds no `cid:` reference to rewrite.
+ *
+ * The reply parser's safety net can reject its own HTML trim and hand back the text result
+ * alone, so the comment was built from plain text and the customer's inline screenshot had no
+ * `cid:` left anywhere in the stored body to resolve. Appending the served images keeps them
+ * (alga-2026-0003353). Only ever applied to content this pipeline wrote, and idempotent: a
+ * mapping whose URL is already present is not appended again.
+ */
+function appendEmbeddedImageBlocks(content: string, mappings: EmbeddedImageUrlMapping[]): string {
+  try {
+    const blocks = JSON.parse(content);
+    if (!Array.isArray(blocks)) return content;
+    const withImages = preserveEmbeddedImageUrlBlocks(blocks, mappings);
+    return withImages === blocks ? content : JSON.stringify(withImages);
+  } catch {
+    return content;
+  }
+}
+
 function blocksFallbackFromText(text: string) {
   return [
     {
@@ -188,7 +208,9 @@ function ticketDescriptionAccessor(ticketId: string): BodyAccessor {
  * A target is only rewritten when the stored body still equals the content
  * this pipeline wrote, or still contains an unresolved `cid:` that matches a
  * mapping. Edited content is patched in place; it is never replaced wholesale
- * and no second image block is appended once the served URL is present.
+ * and no second image block is appended once the served URL is present. A
+ * pipeline-authored body with no `cid:` at all (the parser rejected its HTML
+ * trim, so the comment came from plain text) gets the images appended.
  * Best-effort: a failure on one target is logged and does not affect others or
  * the caller's disposition.
  */
@@ -222,15 +244,19 @@ export async function applyEmbeddedImageUrlMappingsToStoredBodies(
         const current = await accessor.read(db);
         if (!current) return;
 
+        const pipelineAuthored = target.originalContent !== undefined
+          && current === target.originalContent;
+
         let next: string;
-        if (
-          target.originalContent !== undefined
-          && current === target.originalContent
-          && wholesaleContent
-        ) {
+        if (pipelineAuthored && wholesaleContent) {
           next = wholesaleContent;
         } else {
           next = rewriteEmbeddedImageSourcesInContent(current, mappings);
+          if (pipelineAuthored && next === current) {
+            // Nothing to resolve in place: the body was stored from plain text (a rejected
+            // HTML trim), so the inline images need appending rather than rewriting.
+            next = appendEmbeddedImageBlocks(current, mappings);
+          }
         }
 
         if (next === current) return;

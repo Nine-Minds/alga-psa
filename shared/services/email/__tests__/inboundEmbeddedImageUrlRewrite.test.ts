@@ -186,6 +186,53 @@ describe('inboundEmbeddedImageUrlRewrite', () => {
     expect(attributes.watch_list).toEqual([]);
   });
 
+  describe('a body stored without any cid (the parser rejected its HTML trim)', () => {
+    const textOnlyBody = async () => JSON.stringify(await blocksFromEmailBody({ text: 'Here is the screenshot.' }));
+
+    it('appends the served image to pipeline-authored content', async () => {
+      const original = await textOnlyBody();
+      db.comments.set('comment-1', original);
+
+      // No `html` argument: the parse returned the text result alone, so there is no
+      // wholesale rendition to swap in and nothing in the body to rewrite in place.
+      await applyEmbeddedImageUrlMappingsToStoredBodies({
+        tenantId: 'tenant-1',
+        text: 'Here is the screenshot.',
+        mappings: CID_MAPPINGS,
+        targets: [{ kind: 'comment', id: 'comment-1', originalContent: original }],
+      });
+
+      const stored = db.comments.get('comment-1')!;
+      expect(stored).toContain('Here is the screenshot.');
+      expect(stored).toContain('/api/documents/view/file-1');
+      expect(JSON.parse(stored)).toHaveLength(2);
+    });
+
+    it('appends once, and never to content a human has edited', async () => {
+      const original = await textOnlyBody();
+      const args = {
+        tenantId: 'tenant-1',
+        text: 'Here is the screenshot.',
+        mappings: CID_MAPPINGS,
+        targets: [{ kind: 'comment' as const, id: 'comment-1', originalContent: original }],
+      };
+
+      db.comments.set('comment-1', original);
+      await applyEmbeddedImageUrlMappingsToStoredBodies(args);
+      const afterFirst = db.comments.get('comment-1');
+      await applyEmbeddedImageUrlMappingsToStoredBodies(args);
+      expect(db.comments.get('comment-1')).toBe(afterFirst);
+
+      const edited = '[{"type":"paragraph","content":[{"type":"text","text":"human edited","styles":{}}]}]';
+      db.comments.set('comment-2', edited);
+      await applyEmbeddedImageUrlMappingsToStoredBodies({
+        ...args,
+        targets: [{ kind: 'comment' as const, id: 'comment-2', originalContent: original }],
+      });
+      expect(db.comments.get('comment-2')).toBe(edited);
+    });
+  });
+
   it('touches only the comment when the outcome is replied (no description target)', async () => {
     const original = await cidBody();
     db.comments.set('comment-1', original);
