@@ -135,6 +135,14 @@ const WRITE_ALLOW_LIST = new Set([
   // The two alert writers that insert their ticket row directly; both resolve the fields first.
   'shared/rmm/alerts/ticketCreator.ts',
   'ee/server/src/lib/integrations/huntress/incidents/ticketCreator.ts',
+  // The AMP import's ticket projection. Its board, priority and category are all rows the same
+  // package created in this import — the board is custom (no AMP field maps to category_type or
+  // priority_type), the priorities carry no standard flag, and the categories arrive without a
+  // board. Sending it through the rules would drop every imported category under the fall-back
+  // policy (a boardless category does not belong to the ticket's board, R2), losing imported data,
+  // and the row keeps its imported identity (AMP number, migration source, closed state) that
+  // TicketModel.createTicket does not preserve.
+  'server/src/lib/migrations/appliers/quietCoreApplier.ts',
   // Not a production path (see above).
   'shared/services/emailService.ts',
 ]);
@@ -215,17 +223,52 @@ function findTableReads(source, file) {
 }
 
 /**
+ * Every variable this file assigns a string literal or an object literal to, by name, from a
+ * declaration or a later assignment. A writer that assembles the table name and the row in
+ * variables first (`table = 'tickets'; values = { board_id, ... }; own.table(table).insert(values)`)
+ * is the same direct write as the inline form, so the guard resolves one hop by name.
+ */
+function collectLocalLiterals(tree) {
+  const strings = new Map();
+  const objects = new Map();
+  const remember = (map, name, node) => {
+    if (!map.has(name)) map.set(name, []);
+    map.get(name).push(node);
+  };
+  function visit(node) {
+    const pairs = ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer
+      ? [[node.name.text, node.initializer]]
+      : ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left)
+        ? [[node.left.text, node.right]]
+        : [];
+    for (const [name, value] of pairs) {
+      if (ts.isStringLiteralLike(value)) remember(strings, name, value);
+      else if (ts.isObjectLiteralExpression(value)) remember(objects, name, value);
+      else if (ts.isArrayLiteralExpression(value)) {
+        for (const element of value.elements.filter(ts.isObjectLiteralExpression)) remember(objects, name, element);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  return { strings, objects };
+}
+
+/**
  * A write is "direct" when an update/insert on `tickets` names one of the board-owned columns.
  *
- * Only literal payload objects (including insert arrays) are read, so a later statement cannot
- * be mistaken for this one's payload — `.update(slaUpdateData)` followed by an event log
- * that carries `priority_id` is not a ticket field write. A payload built elsewhere and passed by
- * name is not a shape this guard can judge; the contract test (F136) covers those writers.
+ * Literal payload objects (including insert arrays) are read, and so is one hop through a variable
+ * of this file, so a writer cannot go around the guard by naming its table and its row. A payload
+ * assembled from a function argument or a spread of another module's value is still not a shape
+ * this guard can judge; the contract test (F136) covers those writers.
  */
 function findDirectTicketWrites(source, file) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const findings = [];
-  const namesTickets = (arg) => ts.isStringLiteralLike(arg) && TICKETS_TABLE_NAME.test(arg.text);
+  const local = collectLocalLiterals(tree);
+  const namesTickets = (arg) =>
+    (ts.isStringLiteralLike(arg) && TICKETS_TABLE_NAME.test(arg.text)) ||
+    (ts.isIdentifier(arg) && (local.strings.get(arg.text) ?? []).some((value) => TICKETS_TABLE_NAME.test(value.text)));
   // Follow only this write's receiver chain, never a nearby statement or a nested callback.
   // Callable knex/transaction roots, table/from and tenant helpers all name the table in args.
   function ticketRoot(node) {
@@ -245,7 +288,8 @@ function findDirectTicketWrites(source, file) {
       const root = ticketRoot(node.expression.expression);
       const payload = node.arguments[0];
       const objects = payload && ts.isObjectLiteralExpression(payload) ? [payload]
-        : payload && ts.isArrayLiteralExpression(payload) ? payload.elements.filter(ts.isObjectLiteralExpression) : [];
+        : payload && ts.isArrayLiteralExpression(payload) ? payload.elements.filter(ts.isObjectLiteralExpression)
+        : payload && ts.isIdentifier(payload) ? (local.objects.get(payload.text) ?? []) : [];
       if (root) for (const object of objects) {
         for (const property of object.properties) {
           const name = property.name;

@@ -451,6 +451,14 @@ export async function updateBoardCore(
       && boardFieldKind(boardData.priority_type) !== boardFieldKind(currentBoard.priority_type));
   if (kindChanged) {
     await switchBoardTypeCore(trx, tenant, actor, boardId, nextPriorityKind, { publish: false });
+  } else if (nextCategoryKind === 'itil') {
+    // F158: the per-board seeding is reached from the board lifecycle, not only from create and
+    // the type switch. An ITIL board created by the previous version between the category
+    // migration and the cutover never ran the per-board seeding — nothing else would ever give it
+    // its set, and every picker on it comes back empty. Saving the board repairs it. The call is
+    // the same idempotent ensure the create uses: two reads and nothing written once the set is
+    // there, keyed by `standard_category_id`, and it never touches another board's rows.
+    await ItilStandardsService.copyItilCategoriesToTenant(trx, tenant, actor.userId, boardId);
   }
 
   if (ticketStatuses) {

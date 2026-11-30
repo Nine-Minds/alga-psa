@@ -4702,3 +4702,43 @@ UNRESOLVED annotation, since its table name is a parameter of the helper).
 
 The Queen's gardeners learned to look at the rose again before painting it, and to write in the book
 before they picked up the brush. 🌹📓
+
+## Round of 2026-11-30: an ITIL board without its standard set, and the guard's reach (mc15)
+
+Item 8, first bullet. Read in the code before changing anything.
+
+**What can produce such a board.** Of the three candidates the note names, only one is real:
+
+- *The AMP import's board creators* cannot. `AmpWorkspaceImportService` inserts its "Imported
+  workspace" board with `board_name` and `is_default` only, and the generic `work_boards` projection
+  in `workspaceAppliers.ts` carries the two fields its spec declares (`name`, `description` —
+  `packages/migration-spec/src/workspace.ts`, `WORKSPACE_MAPPING`). No AMP field maps to
+  `category_type` or `priority_type` anywhere in the import or the spec, so both boards take the
+  column default `'custom'` (20250916120000) and need no standard set. Imported priorities carry no
+  standard flag and imported categories arrive without a board. T322 pins all of that in the suite
+  that actually imports a workspace, so a new AMP field cannot change it quietly.
+- *A board created by the previous version between the migration and the cutover* can, and nothing
+  gave it its set: the old per-board step did not exist, and after the cutover only create and the
+  type switch reach the seeding. F158 adds the third reach in the same module: `updateBoardCore`
+  runs `copyItilCategoriesToTenant` for a board that is and stays ITIL. It is the same idempotent
+  ensure the create uses (keyed by `standard_category_id`, scoped to the board, two reads and no
+  write once the set is there), so saving such a board repairs it. The residual window is named in
+  the PRD: a board nobody saves keeps an empty category list until it is saved or switched.
+
+**The AMP ticket writer and the guard.** `quietCoreApplier.ts` inserts ticket rows with
+`board_id`, `priority_id` and `category_id`, and the guard could not see it: both the table name
+and the row reach `own.table(table).insert(values)` through variables, one of them assigned in a
+branch. The guard now resolves one hop by name (`collectLocalLiterals`), which across the whole
+repository found exactly that one writer and no false positive. It is allow-listed with its reason
+rather than routed through the rules: its board, priority and category are all rows the same import
+created, and the fall-back policy would *drop* every imported category (they arrive without a
+board, so R2 rejects them against the ticket's board) — a worse outcome than leaving a create-only
+projection alone, and `TicketModel.createTicket` would not keep the AMP number, the migration
+source or the closed state either. Four fixtures (T324) cover the new call forms.
+
+Checks: `itilBoardLifecycle.integration` 15/15 including T323 (reverting the `updateBoardCore`
+branch fails it); `itilBoardFieldRulesGuard` 38/38 including the four new fixtures;
+`guard:ticket-board-field-rules` OK. T322 lives in `ampWorkspace.db.test.ts`, which needs an
+isolated `amp_*_test` database; not run this round — see the round summary.
+
+The Scarecrow looked for a brain in the two places it could not be and found it in the third. 🧠🌾

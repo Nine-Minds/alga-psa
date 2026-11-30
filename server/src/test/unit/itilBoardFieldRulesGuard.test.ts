@@ -143,6 +143,18 @@ export async function setPriority(trx: unknown, tenant: string, ticketId: string
     ['object alias', "trx({ t: 'tickets' }).update({ 'priority_id': id })", 'priority_id'],
     ['shorthand field', "trx('tickets').update({ priority_id })", 'priority_id'],
     ['array insert', "trx('tickets').insert([{ board_id: board }])", 'board_id'],
+    // The AMP applier's shape: the table and the row are assembled in variables first.
+    ['table named through a variable', "const table = 'tickets'; trx(table).insert({ board_id: board })", 'board_id'],
+    ['payload named through a variable', "const values = { priority_id: id }; trx('tickets').insert(values)", 'priority_id'],
+    [
+      'both named through variables, assigned in a branch',
+      `let table = 'comments';
+let values: Record<string, unknown> = { body };
+if (entity === 'tickets') { table = 'tickets'; values = { category_id: id }; }
+await own.table(table).insert(values);`,
+      'category_id',
+    ],
+    ['array of rows named through a variable', "const rows = [{ subcategory_id: id }]; trx('tickets').insert(rows)", 'subcategory_id'],
   ])('T234: rejects %s', (_name, body, field) => {
     const root = fixtureTree('packages/tickets/src/actions/newWrite.ts', body);
     try {
@@ -168,8 +180,10 @@ export async function setPriority(trx: unknown, tenant: string, ticketId: string
   });
 
   it('T234: an update whose payload is built elsewhere is not a ticket field write', () => {
-    // The payload is a variable, so the guard cannot read it; a nearby `priority_id` in an
-    // unrelated call must not be mistaken for this update's. F136 covers those writers instead.
+    // The guard resolves a payload variable to the literals this file assigns it, and this one
+    // holds no board-owned field; a nearby `priority_id` in an unrelated call must not be mistaken
+    // for this update's. A payload assembled from an argument is still beyond it — F136 covers
+    // those writers instead.
     const root = fixtureTree(
       'packages/sla/src/services/slaWrite.ts',
       `import { tenantScopedTable } from '@alga-psa/db';

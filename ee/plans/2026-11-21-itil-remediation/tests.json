@@ -2913,5 +2913,32 @@
     ],
     "implemented": true,
     "description": "A run that stops after some swaps is completed by a re-run, and down() reverts the swaps of both runs"
+  },
+  {
+    "id": "T322",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F158"
+    ],
+    "implemented": true,
+    "description": "Neither board the AMP workspace import creates is an ITIL board, no imported category carries a standard link and no imported priority carries the standard flag"
+  },
+  {
+    "id": "T323",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F158"
+    ],
+    "implemented": true,
+    "description": "Saving an ITIL board whose standard set is missing gives it its own copy of the set, children under its own parents, matching the other ITIL board's standard rows, and saving again writes nothing further"
+  },
+  {
+    "id": "T324",
+    "commitGroup": "guard",
+    "featureIds": [
+      "F135"
+    ],
+    "implemented": true,
+    "description": "The guard rejects a ticket write whose table name, payload, branch-assigned pair or array of rows reaches the call through a variable of the same file"
   }
 ]

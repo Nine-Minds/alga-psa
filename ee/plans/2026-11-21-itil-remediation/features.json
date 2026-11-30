@@ -1375,5 +1375,15 @@
     ],
     "implemented": true,
     "description": "The category migration writes while the previous version still serves: every change runs in its own short transaction under a 2s lock_timeout (retried), following the repository's convention for the busy categories/tickets tables, and the DDL follows the same bound; each stored JSON site is scanned without locks, then each candidate row is locked, read again and the swap applied to what was just read, so an admin's save in the gap is kept; the journal row goes in before the change it describes and in the same transaction, with the pairs already journalled loaded per tenant so a re-run records nothing twice"
+  },
+  {
+    "id": "F158",
+    "commitGroup": "board-lifecycle",
+    "prdRefs": [
+      "Board lifecycle: one create",
+      "Category migration"
+    ],
+    "implemented": true,
+    "description": "The per-board ITIL category seeding is reached from the board lifecycle rather than only from create and the type switch: updateBoardCore runs the same idempotent ensure for a board that is and stays ITIL, so an ITIL board left without its standard set by the previous version during the deploy window is repaired by saving it. The AMP import's two board creators cannot produce such a board (no AMP field maps to category_type or priority_type, so both boards are custom) and the AMP ticket projection is on the guard's write allow-list with its reason, with the guard extended to see a table name and a payload that reach the call through variables"
   }
 ]

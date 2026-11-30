@@ -316,6 +316,46 @@ describe('ITIL board lifecycle (integration)', () => {
       ).toBe('itil');
     }, HOOK_TIMEOUT);
 
+    it('T323: saving an ITIL board that has no standard set gives it one', async () => {
+      await withFixture();
+      // The shape the deploy window can leave: the previous version created an ITIL board after
+      // the category migration had run, so its per-board seeding never happened. Nothing else
+      // reaches such a board; the one board lifecycle does, from the update.
+      await tt('categories').where({ board_id: fixture.boards.itilTwo }).delete();
+      expect(await tt('categories').where({ board_id: fixture.boards.itilTwo })).toHaveLength(0);
+
+      await db.transaction((trx) =>
+        updateBoardCore(trx, fixture.tenantId, actor(), fixture.boards.itilTwo, {
+          board_name: 'ITIL Two (renamed)',
+        } as never)
+      );
+
+      const seeded = await tt('categories')
+        .where({ board_id: fixture.boards.itilTwo })
+        .whereNotNull('standard_category_id')
+        .select('category_id', 'standard_category_id', 'parent_category');
+      expect(seeded.length).toBeGreaterThan(0);
+      // Its own copies, not another board's rows, and every child under this board's parent.
+      const ownIds = new Set(seeded.map((row) => row.category_id));
+      for (const row of seeded.filter((candidate) => candidate.parent_category)) {
+        expect(ownIds.has(row.parent_category as string)).toBe(true);
+      }
+      const onFirstBoard = await tt('categories')
+        .where({ board_id: fixture.boards.itilOne })
+        .whereNotNull('standard_category_id')
+        .select('standard_category_id');
+      expect(new Set(seeded.map((row) => row.standard_category_id)))
+        .toEqual(new Set(onFirstBoard.map((row) => row.standard_category_id)));
+
+      // Saving again writes nothing further.
+      await db.transaction((trx) =>
+        updateBoardCore(trx, fixture.tenantId, actor(), fixture.boards.itilTwo, {
+          board_name: 'ITIL Two',
+        } as never)
+      );
+      expect(await tt('categories').where({ board_id: fixture.boards.itilTwo })).toHaveLength(seeded.length);
+    }, HOOK_TIMEOUT);
+
     it('T189: an update that sets a default priority of the wrong family is refused', async () => {
       await withFixture();
       const refusal = await db.transaction((trx) =>

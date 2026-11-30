@@ -177,6 +177,18 @@ describe('AMP workspace replacement', () => {
     const second = await db('tickets').where({ tenant: target, title: 'Second request' }).first();
     expect(await db('priorities').where({ tenant: target, priority_id: second.priority_id }).first()).toMatchObject({ priority_name: 'High' });
     expect(await db('categories').where({ tenant: target, category_id: second.category_id }).first()).toMatchObject({ category_name: 'Network' });
+    // T322 — `ee/plans/2026-11-21-itil-remediation` (F158): neither board this import creates (the
+    // workspace's own, and the service's "Imported workspace") is an ITIL board. No AMP field maps
+    // to category_type or priority_type, so they take the column default; an ITIL board without
+    // its per-board standard category set cannot come from here. An AMP field that changed that
+    // would have to go through the one board create, which seeds the set.
+    const importedBoards = await db('boards').where({ tenant: target }).select('board_name', 'category_type', 'priority_type');
+    expect(importedBoards.length).toBeGreaterThanOrEqual(2);
+    for (const board of importedBoards) {
+      expect(board, board.board_name).toMatchObject({ category_type: 'custom', priority_type: 'custom' });
+    }
+    expect(await db('categories').where({ tenant: target }).whereNotNull('standard_category_id')).toHaveLength(0);
+    expect(await db('priorities').where({ tenant: target, is_from_itil_standard: true })).toHaveLength(0);
     expect(await db('severities').where({ tenant: target, severity_name: 'Major' })).toHaveLength(1);
     const restoredNote = await db('interactions').where({ tenant: target, title: 'System-typed note' }).first();
     expect(await db('interaction_types').where({ tenant: target, type_id: restoredNote.type_id }).first()).toMatchObject({ type_name: `AMP system note ${ids.systemKind}` });
