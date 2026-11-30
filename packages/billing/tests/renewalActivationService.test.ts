@@ -6,11 +6,13 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ table: (table: string) => {
+    table = table.split(' as ')[0];
     let filter: any = {};
     const q: any = {
       where: (data: any) => { Object.assign(filter, data); return q; },
       orderBy: () => q, forUpdate: () => q, whereIn: () => q, whereNotNull: () => q,
       andWhere: () => q, andWhereRaw: () => q,
+      join: () => q,
       select: async () => state.sources,
       pluck: async () => ['line'],
       first: async () => table === 'contracts' ? { status: 'active', renewal_of_contract_id: 'source' }
@@ -24,7 +26,7 @@ vi.mock('@alga-psa/db', () => ({
       },
     };
     return q;
-  } }),
+  }, tenantJoin: (query: any, table: string) => query.join(table) }),
   registerAfterCommit: (_trx: unknown, callback: () => Promise<void>) => state.commits.push(callback),
 }));
 vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
