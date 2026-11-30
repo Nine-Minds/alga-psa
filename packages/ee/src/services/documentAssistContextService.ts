@@ -1,5 +1,9 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
+// Pure module (no imports of its own), so naming the one cadence rule here adds
+// no package edge back into @alga-psa/shared — and the context cannot drift from
+// what the screens and the engine say.
+import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
 
 const MAX_ENTITY_CONTEXT_CHARS = 12000;
 const MAX_COMMENTS = 20;
@@ -198,10 +202,45 @@ async function resolveProjectTask(knex: Knex, entityId: string, tenant: string):
   return lines.join('\n');
 }
 
+/**
+ * What the contract actually bills on, for the "Billing:" fact in the LLM
+ * context.
+ *
+ * `contracts.billing_frequency` is not that: the engine schedules per line, so a
+ * client-cadence line follows `clients.billing_cycle` and a contract-cadence
+ * line its own frequency, while the header column is never read. Stating the
+ * header value here would feed document assistance a frequency the corrected
+ * screens contradict, so the cadence is derived from the lines — and omitted
+ * when they disagree rather than naming one of them.
+ */
+async function resolveContractBilledCadence(
+  db: ReturnType<typeof tenantDb>,
+  contractId: string,
+): Promise<string | null> {
+  const ownerQuery = db.table('contracts as c').where('c.contract_id', contractId);
+  db.tenantJoin(ownerQuery, 'clients as oc', 'oc.client_id', 'c.owner_client_id', { type: 'left' });
+  const owner = await ownerQuery.first({ billing_cycle: 'oc.billing_cycle' }) as
+    | { billing_cycle?: string | null }
+    | undefined;
+  const lineRows = await db.table('contract_lines')
+    .where({ contract_id: contractId })
+    .select('cadence_owner', 'billing_frequency') as
+    Array<{ cadence_owner?: string | null; billing_frequency?: string | null }>;
+
+  const cadence = resolveEffectiveContractCadence({
+    contractCadenceFrequencies: lineRows
+      .filter((line) => (line.cadence_owner ?? 'client') !== 'client')
+      .map((line) => line.billing_frequency),
+    hasClientCadenceLines: lineRows.some((line) => (line.cadence_owner ?? 'client') === 'client'),
+    clientBillingCycle: owner?.billing_cycle ?? null,
+  });
+  return cadence.status === 'single' ? cadence.cadence : null;
+}
+
 async function resolveContract(knex: Knex, entityId: string, tenant: string): Promise<string | null> {
   const db = tenantDb(knex, tenant);
   const contract = await db.table('contracts as c')
-    .select({ contract_name: 'c.contract_name', contract_description: 'c.contract_description', status: 'c.status', billing_frequency: 'c.billing_frequency' })
+    .select({ contract_name: 'c.contract_name', contract_description: 'c.contract_description', status: 'c.status' })
     .where('c.contract_id', entityId)
     .first();
 
@@ -213,12 +252,13 @@ async function resolveContract(knex: Knex, entityId: string, tenant: string): Pr
     .where('cc.contract_id', entityId);
   db.tenantJoin(clientContractQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
   const clientContract = await clientContractQuery.first();
+  const billedCadence = await resolveContractBilledCadence(db, entityId);
 
   const lines: string[] = [];
   lines.push(`## Contract: ${contract.contract_name}`);
   const meta: string[] = [];
   if (contract.status) meta.push(`Status: ${contract.status}`);
-  if (contract.billing_frequency) meta.push(`Billing: ${contract.billing_frequency}`);
+  if (billedCadence) meta.push(`Billing: ${billedCadence}`);
   if (meta.length > 0) lines.push(`- ${meta.join(' | ')}`);
   if (clientContract?.client_name) lines.push(`- Client: ${clientContract.client_name}`);
   if (clientContract?.start_date) lines.push(`- Start: ${new Date(clientContract.start_date).toISOString().slice(0, 10)}`);
