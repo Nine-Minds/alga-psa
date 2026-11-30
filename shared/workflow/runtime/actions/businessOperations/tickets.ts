@@ -1828,8 +1828,9 @@ export function registerTicketActions(): void {
       }
 
       const include: Partial<NonNullable<typeof input.include>> = input.include ?? {};
+      // redactWorkflowTicket already omitted attributes that store a masked key.
       const includeAttributes = Boolean(include.attributes || include.custom_fields)
-        && !hidden('attributes') && ticket.attributes !== undefined;
+        && ticket.attributes !== undefined;
       const attrs = includeAttributes ? parseJsonMaybe(ticket.attributes) : undefined;
 
       const displayNames = await loadTicketDisplayNames(tx, ticket, grant.redactedFields);

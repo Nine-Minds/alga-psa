@@ -23,15 +23,24 @@ export function workflowTicketFieldHidden(redactions: string[], ...names: string
 export function redactWorkflowTicket(ticket: Record<string, any>, redactions: string[]): Record<string, any> {
   return Object.fromEntries(Object.entries(ticket).flatMap(([key, value]) => {
     const sources = [key, ...(WORKFLOW_TICKET_DERIVED_SOURCES[key] ?? [])];
+    let applicable = redactions;
     if (key === 'attributes') {
       const attributes = typeof value === 'string' ? safeParseAttributes(value) : value;
       // Attribute keys are extensible. Include their actual paths so a mask
       // on either `attributes.key` or its `key` alias hides the whole value.
       if (attributes && typeof attributes === 'object' && !Array.isArray(attributes)) {
-        sources.push(...Object.keys(attributes).map(field => `attributes.${field}`));
+        const keys = Object.keys(attributes);
+        sources.push(...keys.map(field => `attributes.${field}`));
+        // A mask below `attributes.` hides the value only when this ticket
+        // stores that key; unparseable attributes keep every mask (fail closed).
+        applicable = redactions.filter(raw => {
+          const rest = /^(?:fields\.)?(?:tickets\.)?attributes\.(.+)$/.exec(raw)?.[1];
+          return rest === undefined
+            || keys.some(stored => rest === stored || rest.startsWith(`${stored}.`) || stored.startsWith(`${rest}.`));
+        });
       }
     }
-    if (!workflowTicketFieldHidden(redactions, ...sources)) return [[key, value]];
+    if (!workflowTicketFieldHidden(applicable, ...sources)) return [[key, value]];
     // Attributes are optional; scalar summary fields are nullable.
     return key === 'attributes' ? [] : [[key, null]];
   }));

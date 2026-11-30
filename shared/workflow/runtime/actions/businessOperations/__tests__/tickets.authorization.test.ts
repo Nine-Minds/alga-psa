@@ -231,6 +231,33 @@ describe('registered ticket action authorization boundary', () => {
     expect(result.ticket.attributes).toEqual(ticket.attributes);
   });
 
+  it.each([
+    'tickets.attributes.secret_alias', 'fields.tickets.attributes.secret_alias', 'attributes.secret_alias',
+    'tickets.secret_alias', 'tickets.attributes.private_payload.token',
+  ])('returns attributes when the masked attribute key is not stored on this ticket: %s', async mask => {
+    state.hidden = [mask];
+    const result = await action('find').handler({ ticket_id: ticketId, include: { attributes: true } }, ctx);
+    expect(result.ticket.attributes).toEqual(ticket.attributes);
+  });
+
+  it.each([
+    ['tickets.attributes.custom_fields.secret', { custom_fields: { secret: 'private' } }],
+    ['tickets.attributes.a', { 'a.b': 'dotted key' }],
+    ['tickets.attributes.a.b.c', { 'a.b': { c: 'dotted parent' } }],
+  ])('still omits attributes when the mask %s reaches a stored key', async (mask, attributes) => {
+    state.hidden = [mask];
+    state.candidateRows[0] = { ...ticket, attributes };
+    const result = await action('find').handler({ ticket_id: ticketId, include: { attributes: true } }, ctx);
+    expect(result.ticket).not.toHaveProperty('attributes');
+  });
+
+  it('keeps every attribute mask when stored attributes cannot be parsed', async () => {
+    state.hidden = ['tickets.attributes.secret_alias'];
+    state.candidateRows[0] = { ...ticket, attributes: '{not json' };
+    const result = await action('find').handler({ ticket_id: ticketId, include: { attributes: true } }, ctx);
+    expect(result.ticket).not.toHaveProperty('attributes');
+  });
+
   it('suppresses requester identity and skips its lookup when contact_id is masked', async () => {
     state.hidden = ['tickets.contact_id'];
     const result = await action('find').handler({ ticket_id: ticketId }, ctx);
