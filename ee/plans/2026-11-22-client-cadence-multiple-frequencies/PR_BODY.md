@@ -19,17 +19,26 @@ contract-anniversary schedules are unchanged. There is no data migration.
   client-cadence periods and create none — the engine then refused the charge.
   The line editor now holds no unsupported value, says why, and keeps Save
   disabled until a supported frequency is chosen; the shared policy raises a
-  typed refusal (REST: 400 `UNSUPPORTED_CONTRACT_CADENCE_FREQUENCY`) for any
-  request that authors such a frequency or moves a line onto contract cadence
-  while one is stored. An untouched line keeps its stored frequency, so legacy
-  rows stay editable.
+  typed refusal (REST: 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` with
+  `error.details.contractCadenceSupported: false`) for any request that authors
+  such a frequency or moves a line onto contract cadence while one is stored. An
+  untouched line keeps its stored frequency, so legacy rows stay editable. The
+  template-lines step offers only schedulable frequencies, and a template line
+  already stored weekly or bi-weekly on the contract's own schedule blocks the
+  clone with that message instead of copying a line that never invoices.
 - **The header and contract-list Billing Frequency come from the lines'
   effective schedules, not `contracts.billing_frequency`.** Quick Add records
   the client's cycle on the header because it authors client-cadence lines by
   default, so a quarterly preset taken onto the contract's own schedule showed
   a quarterly line under a Monthly label. The stat now names the client's cycle,
   a single contract-cadence frequency, or "Mixed" when the lines disagree, and
-  falls back to the stored value only when there is nothing to derive from.
+  falls back to the stored value only when there is nothing to derive from. The
+  header's Billing Frequency **select** is likewise offered only on a contract
+  with no lines: with lines on the contract's own schedule it is replaced by what
+  those lines bill and a pointer to the Contract Lines tab, because saving it
+  wrote a column the engine never reads (a quarterly line stayed quarterly while
+  the header said Annually). A header save still never rewrites a frequency the
+  user did not edit.
 - The shared authoring policy distinguishes requested changes from stored values.
   Unrelated edits and payloads repeating stored cadence/frequency leave legacy
   mismatches editable and preserve the stored frequency byte-for-byte.
@@ -41,7 +50,9 @@ contract-anniversary schedules are unchanged. There is no data migration.
 - Choices are collected before any write. Quick Add retains its atomic
   `saveQuickAddContract` transaction; Add Lines collects all choices before copying.
   Approval is scoped to the destination and cycle and discarded when either
-  changes, including switching away and back. The shared copy resolver preserves
+  changes, including switching away and back; the wizard-from-template step
+  discards its per-line approvals the same way, so an answer given for a monthly
+  client is never applied to a weekly one. The shared copy resolver preserves
   an explicit contract-cadence answer even when the client's cycle matches.
 - The alternate `contractLineMappingActions.addContractLine` attachment path now
   applies the same copy decision before writing. The model uses the action's
@@ -81,8 +92,11 @@ divergent copy returns 400 describing the choices before writing. Ownerless lega
 
 REST write paths that author a contract-cadence frequency the contract schedule
 cannot materialize (weekly, bi-weekly) now answer 400 with code
-`UNSUPPORTED_CONTRACT_CADENCE_FREQUENCY` and the supported frequencies in the
-message. Previously such a body was accepted and left the line with no service
+`CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` (`error.details.contractCadenceSupported`
+is `false`, and `error.details.resolutions` lists only `client-period`) and the
+supported frequencies in the message. The same refusal now also covers a
+copy/from-template request whose SOURCE line bills on the contract's own
+schedule at such a frequency. Previously such a body was accepted and left the line with no service
 periods. A request that does not touch `billing_frequency` or `cadence_owner` is
 unaffected, so an existing line in that state stays editable.
 
@@ -116,6 +130,14 @@ card's period regeneration or selective frequency refresh. Quick Add and Add Lin
 require a resolved client cycle before saving; a failed or billing-redacted lookup
 keeps submission blocked.
 
+The EE document-assist context builder
+(`packages/ee/src/services/documentAssistContextService.ts`) still describes a
+contract with the stored `contracts.billing_frequency`, so its LLM context can
+disagree with the corrected screens. It is left as a known gap: `packages/ee`
+imports nothing from `@alga-psa/shared` (the stub graph would gain an
+`ee-stubs -> shared` project cycle), and duplicating the cadence derivation there
+would be a second copy of the rule this card centralises.
+
 The previously observed wizard contracts-list refresh failure remains unattributed;
 this PR does not claim to fix it.
 
@@ -133,11 +155,27 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Review-correction round: the two reported correctness findings are fixed and
-covered. **111 tests passed across 4 focused suites** for the changed surfaces
-(cadence domain rules including the new unsupported-contract-cadence refusal and
-the effective-contract-cadence derivation; the authoring UI including the blocked
-line-editor save; the wiring guards; and the new header-stat rendering suite).
+Latest review-correction round: the three reported findings (stale template
+frequency approval across a destination change, unvalidated contract-cadence
+template copies, and the ignored header frequency select) are fixed and covered.
+**339 tests passed across 47 focused suites** for the changed surfaces — the
+cadence domain rules (including the new contract-cadence copy refusal), the
+template-lines step and its helpers, the authoring UI (including the new header
+notice), the wiring guards, the wizard rendering suites, the REST contract-line
+cadence suites and the preset/repository copy suites. Two failures reproduced
+unchanged from before this round (`contractWizardCadenceOwner.wiring` T106/T231
+and `templateCadenceOwnerRoundTrip.actions` T120), in sources this round does not
+touch. Translations validate across all ten locales with the glossary gate green
+(30 glossary tests), and shared, billing, clients and server TypeScript compile.
+A single headless load of a contract detail page on the slot rendered the header
+card with no page errors (the slot's dev server needed a stale `packages/core`
+rebuild first, a build artifact of the main merge, not a repo change).
+
+Previous review-correction round: the two correctness findings then reported were
+fixed and covered (**111 tests across 4 focused suites**: cadence domain rules
+including the unsupported-contract-cadence refusal and the effective-contract-cadence
+derivation; the authoring UI including the blocked line-editor save; the wiring
+guards; and the header-stat rendering suite).
 Translations validate across all ten locales with the glossary gate green, and
 shared, billing, clients and server TypeScript all compile.
 
