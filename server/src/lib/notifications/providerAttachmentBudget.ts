@@ -12,7 +12,7 @@ import { TenantEmailService } from '@alga-psa/email';
 const EXPANSION_FACTOR = 0.7;
 const HEADROOM_BYTES = 64 * 1024;
 
-/** The same reservation prepareCommentAttachmentEmail makes for comment files. */
+/** The one reservation both inline ticket images and comment files are measured against. */
 export function providerAttachmentBudget(maxAttachmentBytes: number): number {
   return Math.max(0, Math.floor(maxAttachmentBytes * EXPANSION_FACTOR) - HEADROOM_BYTES);
 }
