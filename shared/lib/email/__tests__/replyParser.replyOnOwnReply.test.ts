@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { htmlToVisibleText, parseEmailReply } from '../replyParser';
+// Pure string handling (no database, no BlockNote): the gate decision belongs with the parse
+// results it is made from, so a regression in either shows up here.
+import { hasSubstantiveReplyContent } from '../../../services/email/inboundReplyBody';
 
 // Hand-built imitation of the Gmail reply captured on ticket alga-2026-0003353: a contact
 // replying to their own earlier reply, whose quoted history still carries the pre-2026-11-15
@@ -132,6 +135,21 @@ describe('Gmail reply to the contact’s own reply (alga-2026-0003353)', () => {
       }
     });
 
+    it('keeps an empty reply empty when only the HTML boundary attribute says so', () => {
+      // No text part witnesses the empty reply, so the restore guard used to resurrect the
+      // whole notification even though the boundary attribute had matched (alga-2026-0003353).
+      const html = '<div dir="ltr"><br></div>'
+        + `<div data-alga-reply-boundary="true" data-alga-reply-token="TOK-11" style="display:none">${TOKEN}`
+        + '--- Please reply above this line ---</div><p>New comment added</p><p>Comment from Dana Tech</p>';
+      const result = parseEmailReply({ text: '', html });
+
+      expect(result.appliedHeuristics).toContain('html-boundary');
+      expect(result.appliedHeuristics).not.toContain('html-restore-original');
+      expect(result.sanitizedHtml).toBe('<div dir="ltr"><br></div>');
+      expectNoNotification(result);
+      expect(hasSubstantiveReplyContent(result, { text: '', html })).toBe(false);
+    });
+
     it('preserves ambiguous legacy HTML when only an attribution precedes the marker', () => {
       const html = QUOTED_HTML.replace('<div dir="ltr">ANSWER</div>', '<div dir="ltr"><br></div>');
       // With no text part or quoted blockquote, the parser cannot distinguish the final
@@ -171,6 +189,52 @@ describe('Gmail reply to the contact’s own reply (alga-2026-0003353)', () => {
       expect(result.appliedHeuristics).toContain('legacy-boundary-ambiguous');
       expect(result.warnings).toContain('Legacy reply marker has no confirmed trailing quote; preserving the body.');
       expect(result.confidence).not.toBe('high');
+    });
+
+    // The Microsoft Graph adapter hands the parser `bodyPreview` as the text part whenever the
+    // body is HTML (MicrosoftGraphAdapter.getMessageDetails), and a preview carries no `>`
+    // prefixes. Calling that "ambiguous" stored the whole notification as the comment and
+    // stopped an empty reply from reading as empty (alga-2026-0003353).
+    describe('an Outlook envelope quoted without `>` prefixes', () => {
+      const ENVELOPE = [
+        '________________',
+        'From: MSP Support <support@msp.test>',
+        'Sent: Monday, November 17, 2026 7:15 AM',
+        'To: Jane Client <jane@client.test>',
+        'Subject: Ticket update',
+        '',
+        TOKEN,
+        '--- Please reply above this line ---',
+        'NEW COMMENT ADDED',
+        'Comment from Dana Tech',
+        'Here is where the deployment stands this morning.',
+      ].join('\n');
+      const html = (authored: string) => `<div dir="ltr">${authored}</div><div id="appendonsend"></div><hr>`
+        + '<div><b>From:</b> MSP Support &lt;support@msp.test&gt;<br><b>Sent:</b> Monday, November 17, 2026 7:15 AM<br>'
+        + '<b>To:</b> Jane Client<br><b>Subject:</b> Ticket update</div>'
+        + `<div><div style="display:none">${TOKEN}</div>`
+        + '<p>--- Please reply above this line ---</p><p>New comment added</p><p>Comment from Dana Tech</p>'
+        + '<p>Here is where the deployment stands this morning.</p></div>';
+
+      it('reads an empty reply as empty, so the token-only gate still skips it', () => {
+        const body = { text: `\n\n${ENVELOPE}`, html: html('<br>') };
+        const result = parseEmailReply(body);
+
+        expect(result.sanitizedText).toBe('');
+        expect(result.appliedHeuristics).toContain('empty-alga-reply');
+        expectNoNotification(result);
+        expect(hasSubstantiveReplyContent(result, body)).toBe(false);
+      });
+
+      it('hands the authored line alone to the text consumers', () => {
+        // The co-managed writer stores `sanitizedText` verbatim, so the quoted notification
+        // must not be what it receives.
+        const body = { text: `Sounds good, go ahead.\n\n${ENVELOPE}`, html: html('Sounds good, go ahead.') };
+        const result = parseEmailReply(body);
+
+        expect(result.sanitizedText).toBe('Sounds good, go ahead.');
+        expect(hasSubstantiveReplyContent(result, body)).toBe(true);
+      });
     });
 
     it('preserves a multipart bottom answer when the notification has no quote prefixes', () => {

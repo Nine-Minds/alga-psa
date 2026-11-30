@@ -111,6 +111,9 @@ interface TrimResult {
 }
 
 interface HtmlTrimResult extends TrimResult {
+  /** Keep the HTML whole: the marker it carries may have the author's own words below it. */
+  preserveUntrimmedHtml?: boolean;
+  /** Keep the text whole too: its own suffix shows the author writing below the quote. */
   preserveUntrimmedText?: boolean;
 }
 
@@ -130,6 +133,26 @@ const providerAttributionTailRegex = /[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,}>?\s*wrot
 const localizedProviderAttributionRegex = /(?:[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,}>?\s*(?:a écrit|escribió|schrieb)\s*:|schrieb\s+[^:<>]*<?[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,}>?\s*:)$/i;
 
 /**
+ * Footers a client or a gateway appends below the quote it just created: a generic "sent from
+ * my …" sign-off (only a handful of devices are spelled out in `signatureMarkers`), the Outlook
+ * promo, or a confidentiality disclaimer. Such a line is furniture, not the author still
+ * writing, so it must not turn trailing history into an inline quotation (alga-2026-0003353).
+ */
+const FOOTER_LINE_PATTERNS: RegExp[] = [
+  /^sent (?:from|via|using) (?:my |an? |the )?[\p{L}\p{N} .'’+-]{1,40}$/iu,
+  /^get outlook for /i,
+  /^(?:confidentiality|privacy) (?:notice|statement|disclaimer)\b/i,
+  /^disclaimer\b/i,
+  /^(?:this|the) (?:e-?mail|message|communication|transmission)\b.*\b(?:confidential|privileged|intended (?:solely |only )?(?:for|recipient))/i,
+];
+
+/** Is this line signature or footer furniture rather than something the author wrote? */
+function isSignatureOrFooterLine(line: string, config: ReplyParserConfig): boolean {
+  return config.signatureMarkers.some((regex) => regex.test(line))
+    || FOOTER_LINE_PATTERNS.some((regex) => regex.test(line));
+}
+
+/**
  * Does a quoted run start here and carry on to the end of the message, or to a signature?
  * Authored text below a quote means the author quoted inline, so it is not trailing history
  * and nothing above it may be cut.
@@ -146,7 +169,7 @@ function isTrailingQuotedHistory(lines: string[], startIndex: number, config: Re
       quoted += 1;
       continue;
     }
-    if (config.signatureMarkers.some((regex) => regex.test(line))) {
+    if (isSignatureOrFooterLine(line, config)) {
       break;
     }
     return false;
@@ -161,7 +184,9 @@ function isTrailingQuotedHistory(lines: string[], startIndex: number, config: Re
  * by more authored text. Cutting at such an attribution deletes the customer's own answer —
  * the reply-to-own-reply shape this parser exists to handle puts the answer right there
  * (alga-2026-0003353). Mail whose quoted history is not `>`-prefixed (an Outlook envelope, an
- * html-to-text rendition) shows no run, so it keeps being cut as before.
+ * html-to-text rendition) shows no run, so it keeps being cut as before. A sign-off or a
+ * gateway disclaimer below the run is the client's own furniture, not the author writing on,
+ * so trailing history followed by "Sent from my Galaxy" stays trailing history.
  */
 function introducesInlineQuote(lines: string[], startIndex: number, config: ReplyParserConfig): boolean {
   let sawQuotedLine = false;
@@ -175,7 +200,7 @@ function introducesInlineQuote(lines: string[], startIndex: number, config: Repl
       sawQuotedLine = true;
       continue;
     }
-    if (config.signatureMarkers.some((regex) => regex.test(line))) {
+    if (isSignatureOrFooterLine(line, config)) {
       return false;
     }
     return sawQuotedLine;
@@ -433,11 +458,11 @@ function endsWithProviderReplyHeader(prefixHtml: string, config: ReplyParserConf
 }
 
 /**
- * Find the end index (just past `</blockquote>`) of the tag whose opening tag ends at
+ * Find the end index (just past the closing tag) of the `tag` element whose opening tag ends at
  * `afterOpenIndex`, depth-counting to handle nesting. Returns -1 when unclosed.
  */
-function findMatchingBlockquoteCloseEnd(html: string, afterOpenIndex: number): number {
-  const tokenRegex = /<\/?blockquote\b[^>]*>/gi;
+function findMatchingCloseEnd(html: string, tag: string, afterOpenIndex: number): number {
+  const tokenRegex = new RegExp(`</?${tag}\\b[^>]*>`, 'gi');
   tokenRegex.lastIndex = afterOpenIndex;
   let depth = 1;
   let match: RegExpExecArray | null;
@@ -506,7 +531,7 @@ function trimQuotedHistoryBlockquotes(html: string, config: ReplyParserConfig): 
 
     const openIndex = openMatch.index;
     const openTag = openMatch[0];
-    const closeEnd = findMatchingBlockquoteCloseEnd(result, openIndex + openTag.length);
+    const closeEnd = findMatchingCloseEnd(result, 'blockquote', openIndex + openTag.length);
     const recognizedQuote =
       blockquoteTagIndicatesQuotedHistory(openTag) ||
       endsWithProviderReplyHeader(result.slice(0, openIndex), config);
@@ -551,7 +576,12 @@ function cutOffsetForHtmlMarker(html: string, index: number): number {
   return html.startsWith('</', tagStart) ? index : tagStart;
 }
 
-function trimHtmlAtBoundary(html: string, config: ReplyParserConfig, originalText: string): HtmlTrimResult {
+function trimHtmlAtBoundary(
+  html: string,
+  config: ReplyParserConfig,
+  originalText: string,
+  textAboveMarkerIsEmpty: boolean,
+): HtmlTrimResult {
   const attributeIndex = html.toLowerCase().indexOf(config.htmlBoundaryAttribute.toLowerCase());
 
   if (attributeIndex >= 0) {
@@ -580,23 +610,92 @@ function trimHtmlAtBoundary(html: string, config: ReplyParserConfig, originalTex
   // the text, was what the comment stored (alga-2026-0003353).
   const markerIndex = earliestMarkerIndex(html, config);
   if (markerIndex >= 0) {
-    // A text part is evidence only when its original suffix is entirely quoted history.
-    // Comparing already-trimmed renditions cannot detect an answer below the same marker
-    // in both parts. Preserve both renditions when that suffix is ambiguous, including
-    // HTML-only mail and notifications rendered without quote prefixes.
-    const textLines = normalizeText(originalText).split('\n');
-    const markerLine = textLines.findIndex((line) => earliestMarkerIndex(line, config) >= 0);
-    if (markerLine < 0 || !isTrailingQuotedHistory(textLines, markerLine, config)) {
-      return { text: html.trim(), preserveUntrimmedText: true };
-    }
-    return {
+    const markerCut: HtmlTrimResult = {
       text: html.slice(0, cutOffsetForHtmlMarker(html, markerIndex)).trim(),
       matched: 'alga-reply-marker',
       heuristic: 'html-marker-boundary',
     };
+    switch (classifyMarkerSuffix(html, markerIndex, originalText, config)) {
+      case 'trailing-history':
+        return markerCut;
+      case 'authored-tail':
+        // The author wrote below the marker, in both renditions: cut neither.
+        return { text: html.trim(), preserveUntrimmedHtml: true, preserveUntrimmedText: true };
+      default:
+        // Unresolved. The text side still cuts at the marker — that is what tells an empty
+        // reply from a reply, and what the co-managed writer stores. The HTML keeps everything
+        // when something was authored above the marker, because a bottom answer would otherwise
+        // be lost with the quote; with nothing above it there is nothing to protect, so the cut
+        // applies and no notification is left to store (alga-2026-0003353).
+        return textAboveMarkerIsEmpty
+          ? markerCut
+          : { text: html.trim(), preserveUntrimmedHtml: true };
+    }
   }
 
   return { text: html.trim() };
+}
+
+type MarkerSuffixClass = 'trailing-history' | 'authored-tail' | 'unresolved';
+
+/**
+ * What follows a legacy marker: the quoted notification alone, the author's own words, or
+ * something no rendition shows.
+ * - `trailing-history`: the text part is `>`-quoted from the marker to the end of the message.
+ * - `authored-tail`: a `>`-quoted run with the author writing below it, or — for a client that
+ *   wraps quoted history in a container — visible text after that container closes. Mail with
+ *   no text part counts here: there is no second rendition to judge by, so preserve too much.
+ * - `unresolved`: a flat rendition (an Outlook envelope, an html-to-text or Graph `bodyPreview`
+ *   rendition) marks neither the end of the quote nor an answer below it.
+ */
+function classifyMarkerSuffix(
+  html: string,
+  markerIndex: number,
+  originalText: string,
+  config: ReplyParserConfig,
+): MarkerSuffixClass {
+  if (!originalText.trim()) {
+    return 'authored-tail';
+  }
+
+  const textLines = normalizeText(originalText).split('\n');
+  const markerLine = textLines.findIndex((line) => earliestMarkerIndex(line, config) >= 0);
+  if (markerLine >= 0) {
+    if (isTrailingQuotedHistory(textLines, markerLine, config)) {
+      return 'trailing-history';
+    }
+    if (introducesInlineQuote(textLines, markerLine, config)) {
+      return 'authored-tail';
+    }
+  }
+
+  return htmlHasTextAfterQuoteContainer(html, markerIndex, config) ? 'authored-tail' : 'unresolved';
+}
+
+/** Elements mail clients wrap quoted history in, besides `blockquote`. */
+const QUOTE_CONTAINER_TAGS = ['blockquote', 'div', 'table'];
+
+/**
+ * Is there substantive visible text after the quote container the marker sits inside? A client
+ * that wraps the quoted message (gmail_quote, a cited blockquote) says where its history ends,
+ * so anything after it is the author's bottom reply.
+ */
+function htmlHasTextAfterQuoteContainer(html: string, markerIndex: number, config: ReplyParserConfig): boolean {
+  const openRegex = new RegExp(`<(${QUOTE_CONTAINER_TAGS.join('|')})\\b[^>]*>`, 'gi');
+  for (let match = openRegex.exec(html); match && match.index < markerIndex; match = openRegex.exec(html)) {
+    const tag = match[1].toLowerCase();
+    if (tag !== 'blockquote' && !blockquoteTagIndicatesQuotedHistory(match[0])) {
+      continue;
+    }
+    const closeEnd = findMatchingCloseEnd(html, tag, match.index + match[0].length);
+    if (closeEnd <= markerIndex) {
+      continue;
+    }
+    if (hasSubstantiveVisibleText(html.slice(closeEnd), config)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -619,6 +718,8 @@ function stripProviderHeaders(text: string, config: ReplyParserConfig, preserveU
   let matched: string | undefined;
   let heuristic: string | undefined;
   let removedQuoted = false;
+  /** Set when an attribution was kept as introducing an inline quote: its own run stays too. */
+  let keepQuotedRunUnderAttribution = false;
   const isProviderHeader = (line: string): boolean => {
     if (!config.providerReplyHeaders.some((regex) => regex.test(line))) return false;
     // Above our boundary, a script can have "written" authored evidence in any
@@ -670,9 +771,12 @@ function stripProviderHeaders(text: string, config: ReplyParserConfig, preserveU
         }
       } else if (introducesInlineQuote(lines, i + 1, config)) {
         // An `On … wrote:` line with the author still writing below its quote introduces an
-        // inline quote. Keep the line, drop its quoted run below, and keep reading: the words
-        // under it are the customer's.
+        // inline quote. Keep the line and its own quoted run — the author's answer below the
+        // run is an answer to that question — and keep reading: the words under it are the
+        // customer's. Dropping the first run only (the attribution supplies it) left the
+        // first answer without its question (alga-2026-0003353).
         kept.push(rawLine);
+        keepQuotedRunUnderAttribution = true;
         continue;
       }
 
@@ -706,11 +810,13 @@ function stripProviderHeaders(text: string, config: ReplyParserConfig, preserveU
         return (!preserveUnattributedQuotes && /\bwrote:$/i.test(value))
           || isProviderHeader(value);
       });
+      const keepRunUnderAttribution = keepQuotedRunUnderAttribution;
+      keepQuotedRunUnderAttribution = false;
       // Above an explicit boundary, even a trailing quotation may be authored evidence.
       // Without an attribution, preserve it rather than silently deleting the customer's
       // error message. Elsewhere, keep the existing inline-quotation safeguard.
-      if (!hasAttribution && (preserveUnattributedQuotes
-        || (precedingLine && introducesInlineQuote(lines, i, config)))) {
+      if (keepRunUnderAttribution || (!hasAttribution && (preserveUnattributedQuotes
+        || (precedingLine && introducesInlineQuote(lines, i, config))))) {
         kept.push(...lines.slice(i, end));
       } else {
         kept.push(...lines.slice(i, end).filter((value) => !value.trim()));
@@ -721,6 +827,9 @@ function stripProviderHeaders(text: string, config: ReplyParserConfig, preserveU
     }
 
     kept.push(rawLine);
+    if (line) {
+      keepQuotedRunUnderAttribution = false;
+    }
   }
 
   const cleaned = kept.join('\n').trim();
@@ -756,6 +865,52 @@ function stripSignature(text: string, config: ReplyParserConfig): TrimResult {
   }
 
   return { text: text.trim() };
+}
+
+interface TextTrimPipeline {
+  text: string;
+  boundary?: string;
+  boundaryHeuristic?: string;
+  tokenStrip: TrimResult;
+  providerTrim: TrimResult;
+  signatureTrim: TrimResult;
+}
+
+/**
+ * The text-side trims in order: the explicit Alga boundary, hidden token artifacts, provider
+ * attributions and quoted runs, then the signature. Pure and side-effect free, so the HTML side
+ * can ask what survived above a legacy marker before deciding what it may cut.
+ *
+ * The explicit Alga boundary can sit several quote levels down (a reply to one's own reply quotes
+ * a notification that is itself quoted), so the text above it still holds provider attributions
+ * and quoted lines; those are stripped too. A strip that leaves nothing above a matched boundary
+ * means the reply held only quote furniture ("On … wrote:" and a stray `>`), and that empty
+ * result is the right one — keeping the unstripped text filed a comment reading "On … wrote:"
+ * (alga-2026-0003353).
+ */
+function runTextTrims(originalText: string, config: ReplyParserConfig): TextTrimPipeline {
+  const boundaryTrim = trimAtExplicitDelimiter(originalText, config);
+  const tokenStrip = stripTokenArtifacts(boundaryTrim.text, config);
+  let text = tokenStrip.text;
+
+  const providerTrim = stripProviderHeaders(text, config, Boolean(boundaryTrim.matched));
+  if (providerTrim.heuristic) {
+    text = providerTrim.text;
+  }
+
+  const signatureTrim = stripSignature(text, config);
+  if (signatureTrim.heuristic) {
+    text = signatureTrim.text;
+  }
+
+  return {
+    text: compactWhitespace(text),
+    boundary: boundaryTrim.matched,
+    boundaryHeuristic: boundaryTrim.heuristic,
+    tokenStrip,
+    providerTrim,
+    signatureTrim,
+  };
 }
 
 function compactWhitespace(text: string): string {
@@ -890,30 +1045,32 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
   const textTokens = extractTokensFromText(originalText, mergedConfig);
   const tokens = mergeTokenMetadata(htmlTokens, textTokens);
 
-  // Step 1: explicit boundary trimming (text + html). An ambiguous legacy HTML boundary
-  // also invalidates the text cut: an authored bottom reply may follow it in both parts.
+  // Step 1: the text trims run first and unconditionally. They are pure, and the HTML side needs
+  // their outcome: with nothing authored above a legacy marker there is nothing for an untrimmed
+  // HTML rendition to protect.
+  const textTrims = runTextTrims(originalText, mergedConfig);
   const trimmedHtmlResult = originalHtml
-    ? trimHtmlAtBoundary(originalHtml, mergedConfig, originalText)
+    ? trimHtmlAtBoundary(originalHtml, mergedConfig, originalText, !textTrims.text)
     : undefined;
-  const preserveUntrimmedText = trimmedHtmlResult?.preserveUntrimmedText;
-  const textTrim: TrimResult = preserveUntrimmedText
-    ? { text: originalText }
-    : trimAtExplicitDelimiter(originalText, mergedConfig);
-  let { text: trimmedText, matched: textBoundary, heuristic: textBoundaryHeuristic } = textTrim;
+  // An ambiguous legacy marker invalidates the text cut too when the text part is what shows
+  // the author writing below it: the answer sits below the same marker in both renditions.
+  const preserveUntrimmedText = Boolean(trimmedHtmlResult?.preserveUntrimmedText);
 
-  if (preserveUntrimmedText) {
+  const tokenStrip = preserveUntrimmedText
+    ? stripTokenArtifacts(originalText, mergedConfig)
+    : textTrims.tokenStrip;
+  const textBoundary = preserveUntrimmedText ? undefined : textTrims.boundary;
+  let trimmedText = preserveUntrimmedText ? tokenStrip.text : textTrims.text;
+
+  if (trimmedHtmlResult?.preserveUntrimmedHtml) {
     appliedHeuristics.push('legacy-boundary-ambiguous');
     warnings.push('Legacy reply marker has no confirmed trailing quote; preserving the body.');
   }
-
-  const tokenStrip = stripTokenArtifacts(trimmedText, mergedConfig);
-  trimmedText = tokenStrip.text;
   if (tokenStrip.heuristic) {
     appliedHeuristics.push(tokenStrip.heuristic);
   }
-
-  if (textBoundaryHeuristic) {
-    appliedHeuristics.push(textBoundaryHeuristic);
+  if (!preserveUntrimmedText && textTrims.boundaryHeuristic) {
+    appliedHeuristics.push(textTrims.boundaryHeuristic);
   }
   if (trimmedHtmlResult?.heuristic) {
     appliedHeuristics.push(trimmedHtmlResult.heuristic);
@@ -922,16 +1079,10 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
   let strategy: ReplyParsingStrategy = textBoundary || trimmedHtmlResult?.matched ? 'custom-boundary' : 'fallback';
   let confidence: ReplyParseConfidence = strategy === 'custom-boundary' ? 'high' : 'low';
 
-  // The explicit Alga boundary can sit several quote levels down (a reply to one's own reply
-  // quotes a notification that is itself quoted), so the text above it still holds provider
-  // attributions and quoted lines. Strip those too, but when the boundary already matched keep
-  // the result only if authored text survives: an empty reply above the boundary must stay
-  // empty, and ambiguous mail keeps preserving too much.
-  const providerTrim: TrimResult = preserveUntrimmedText
-    ? { text: trimmedText }
-    : stripProviderHeaders(trimmedText, mergedConfig, Boolean(textBoundary));
-  if (providerTrim.heuristic && (!textBoundary || providerTrim.text.trim())) {
-    trimmedText = providerTrim.text;
+  // A preserved body keeps every trim below the token strip unapplied, so only their heuristics
+  // (and the signature one, read by the empty-reply judgement) are of interest here.
+  const providerTrim = preserveUntrimmedText ? undefined : textTrims.providerTrim;
+  if (providerTrim?.heuristic) {
     appliedHeuristics.push(providerTrim.heuristic);
     if (!textBoundary) {
       strategy = providerTrim.heuristic === 'provider-header' ? 'provider-header' : 'quoted-block';
@@ -939,11 +1090,8 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
     }
   }
 
-  const signatureTrim: TrimResult = preserveUntrimmedText
-    ? { text: trimmedText }
-    : stripSignature(trimmedText, mergedConfig);
-  if (signatureTrim.heuristic) {
-    trimmedText = signatureTrim.text;
+  const signatureTrim = preserveUntrimmedText ? undefined : textTrims.signatureTrim;
+  if (signatureTrim?.heuristic) {
     appliedHeuristics.push(signatureTrim.heuristic);
     strategy = strategy === 'fallback' ? 'signature-trim' : strategy;
     confidence = confidence === 'low' ? 'medium' : confidence;
@@ -953,6 +1101,19 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
   const emptyAlgaReply = Boolean(
     tokens?.conversationToken && (textBoundary || tokenStrip.matched),
   );
+  // A matched boundary attribute says the same thing for mail with no text part to witness it.
+  // Media above the cut can still be the whole reply, so this signal only guards the raw-HTML
+  // restore below, never the text result (alga-2026-0003353).
+  const emptyHtmlBoundaryReply = trimmedHtmlResult?.heuristic === 'html-boundary';
+  if (emptyAlgaReply && !trimmedText) {
+    appliedHeuristics.push('empty-alga-reply');
+    if (signatureTrim?.heuristic) {
+      // Nothing but a sign-off sat above our own boundary, so an image left in the HTML
+      // rendition is that signature's logo — furniture, not a screenshot that is itself the
+      // reply. Consumers read this to tell those two apart (alga-2026-0003353).
+      appliedHeuristics.push('empty-alga-reply-signature-only');
+    }
+  }
   if (!trimmedText && !emptyAlgaReply) {
     // Preserve the fallback for ambiguous email, but never resurrect an Alga
     // notification after its reply boundary/token removal left no reply text.
@@ -1030,10 +1191,11 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
     // the text fallback above can only restore a text part — HTML-only mail has none, so a trim
     // that swallowed the whole body (a reply delivered inside a quote, an answer below an
     // old-layout notification) would otherwise store a blank comment. An empty reply above our
-    // own boundary still stays empty, and preserving too much remains the safe failure mode.
+    // own boundary still stays empty — whether the text part or the HTML boundary attribute is
+    // what says so — and preserving too much remains the safe failure mode.
     const htmlHasContent = htmlToVisibleText(sanitizedHtml ?? '').trim().length > 0
       || hasHtmlMediaContent(sanitizedHtml ?? '');
-    if (!htmlHasContent && !trimmedText && !emptyAlgaReply) {
+    if (!htmlHasContent && !trimmedText && !emptyAlgaReply && !emptyHtmlBoundaryReply) {
       sanitizedHtml = originalHtml.trim() || undefined;
       if (sanitizedHtml) {
         appliedHeuristics.push('html-restore-original');

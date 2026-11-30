@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseEmailReply } from '../replyParser';
+import { htmlToVisibleText, parseEmailReply } from '../replyParser';
+// The comment gate is pure string handling (no database, no BlockNote), so the parser's own
+// suites assert the decision it makes on a parse result rather than only the parse itself.
+import { hasSubstantiveReplyContent } from '../../../services/email/inboundReplyBody';
 
 describe('replyParser provider-header heuristics', () => {
   it.each(['', '\n--- Please reply above this line ---\nOld notification'])(
@@ -194,7 +197,10 @@ Ticket Update: monitor order`,
 
     expect(result.sanitizedText).toContain('Answers inline.');
     expect(result.sanitizedText).toContain('Yes please, two of them.');
-    expect(result.sanitizedText).not.toContain('do you want the monitors too?');
+    // The question stays with the answer it belongs to: an attribution classed as introducing
+    // an inline quote supplies that first run, so dropping it left the answer answering
+    // nothing (alga-2026-0003353).
+    expect(result.sanitizedText).toContain('do you want the monitors too?');
     expect(result.sanitizedText).not.toContain('Ticket Update');
   });
 
@@ -225,5 +231,79 @@ We have dispatched a technician to floor 3.`,
 
     expect(result.appliedHeuristics).toContain('provider-header');
     expect(result.sanitizedText).toBe('Rebooted and all good now.');
+  });
+
+  // A client or gateway footer below the quote it created is furniture, not the author writing
+  // on. Reading it as authored text kept the whole quoted run (and the attribution above it),
+  // and the longer text then rejected a correct HTML blockquote trim (alga-2026-0003353).
+  describe('a footer below trailing quoted history', () => {
+    const QUOTED = [
+      'Ticket Update: Printer offline',
+      'We have dispatched a technician to floor 3.',
+      'Please leave the machine powered on.',
+    ];
+    const quotedHtml = (lines: string[]) => '<div>Rebooted and all good now.</div>'
+      + `<blockquote class="gmail_quote">${lines.map((line) => `<p>${line}</p>`).join('')}</blockquote>`;
+
+    it.each([
+      'Sent from my Galaxy',
+      'Sent from my Galaxy S24 Ultra',
+      'Sent via my BlackBerry',
+      'Get Outlook for Android',
+      'Confidentiality notice: this message is intended for the addressee only.',
+      'This email and any attachments are confidential and intended solely for the addressee.',
+    ])('trims the quote and keeps the HTML trim below footer %j', (footer) => {
+      const body = {
+        text: `Rebooted and all good now.\n\n${QUOTED.map((line) => `> ${line}`).join('\n')}\n\n${footer}`,
+        html: `${quotedHtml(QUOTED)}<div>${footer}</div>`,
+      };
+      const result = parseEmailReply(body);
+
+      expect(result.sanitizedText).toBe(`Rebooted and all good now.\n\n${footer}`);
+      expect(result.sanitizedHtml).toBeDefined();
+      expect(result.sanitizedHtml).not.toContain('blockquote');
+      expect(result.appliedHeuristics).not.toContain('html-trim-rejected');
+      for (const line of QUOTED) {
+        expect(result.sanitizedText).not.toContain(line);
+        expect(htmlToVisibleText(result.sanitizedHtml ?? '')).not.toContain(line);
+      }
+      // The comment gate still sees a reply, exactly as it did before PR 4533.
+      expect(hasSubstantiveReplyContent(result, body)).toBe(true);
+    });
+
+    it('keeps the HTML trim when the retained quote would dwarf the authored text', () => {
+      const long = Array.from({ length: 14 }, (_, index) => (
+        `Line ${index + 1}: the dispatcher will call the site contact before arriving.`
+      ));
+      const result = parseEmailReply({
+        text: `Rebooted and all good now.\n\n${long.map((line) => `> ${line}`).join('\n')}\n\nSent from my Galaxy`,
+        html: `${quotedHtml(long)}<div>Sent from my Galaxy</div>`,
+      });
+
+      expect(result.sanitizedText).toBe('Rebooted and all good now.\n\nSent from my Galaxy');
+      expect(result.sanitizedHtml).toBeDefined();
+      expect(result.appliedHeuristics).not.toContain('html-trim-rejected');
+    });
+
+    it('cuts an attribution and its history when only a footer follows the quote', () => {
+      const result = parseEmailReply({
+        text: 'Rebooted and all good now.\n\n'
+          + 'On Mon, Nov 17, 2026 at 8:42 AM Dana Tech <dana@msp.test> wrote:\n'
+          + `${QUOTED.map((line) => `> ${line}`).join('\n')}\n\nSent from my Galaxy`,
+      });
+
+      expect(result.sanitizedText).toBe('Rebooted and all good now.');
+      expect(result.appliedHeuristics).toContain('provider-header');
+    });
+  });
+
+  it('keeps every quoted question with the answer below it', () => {
+    // An attribution classed as introducing inline quotes supplies the first question, so
+    // dropping that one run left the first answer answering nothing (alga-2026-0003353).
+    const text = 'On Mon, Nov 17, 2026 at 8:42 AM Dana Tech <dana@msp.test> wrote:\n'
+      + '> Do you want monitors?\nYes\n> How many?\nTwo\n> Which size?\n27 inch';
+    const result = parseEmailReply({ text });
+
+    expect(result.sanitizedText).toBe(text);
   });
 });
