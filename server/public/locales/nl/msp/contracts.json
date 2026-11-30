@@ -3207,7 +3207,11 @@
     "followsClientScheduleUnknownCycle": "Regels volgen het facturatieschema van de klant.",
     "selectFrequencyPlaceholder": "Selecteer de factuurfrequentie",
     "contractCadenceFrequencyRequired": "Kies de frequentie waarmee deze regel op het eigen schema van het contract wordt gefactureerd.",
-    "contractCadenceFrequencyUnsupported": "Het eigen schema van het contract kan {{frequency}} niet factureren. Kies een ondersteunde frequentie voordat u opslaat, of zet Cadanse-eigenaar terug op het schema van de klant."
+    "contractCadenceFrequencyUnsupported": "Het eigen schema van het contract kan {{frequency}} niet factureren. Kies een ondersteunde frequentie voordat u opslaat, of zet Cadanse-eigenaar terug op het schema van de klant.",
+    "contractCadenceNotSchedulable": "Het eigen schema van het contract kan {{frequency}} niet factureren; het ondersteunt alleen {{supported}}. Kies een ondersteunde frequentie voor deze regel.",
+    "contractCadenceLinesBill": "Regels worden {{frequency}} gefactureerd volgens het eigen schema van het contract.",
+    "contractCadenceLinesMixed": "Regels worden gefactureerd volgens hun eigen schema's, die per regel worden ingesteld.",
+    "pointerContractLineFrequency": "Om dit te wijzigen, opent u het tabblad Contractregels en stelt u de frequentie op de regel in."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Factureer het pakket van {{rate}} {{frequency}} volgens het eigen contractschema",

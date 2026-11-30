@@ -53,7 +53,10 @@ import { getInvoiceTemplates } from '@alga-psa/billing/actions/invoiceTemplates'
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
-import { ClientCadenceFrequencyNotice } from './ClientCadenceFrequencyNotice';
+import {
+  ClientCadenceFrequencyNotice,
+  ContractCadenceFrequencyNotice,
+} from './ClientCadenceFrequencyNotice';
 import { AssignmentBillingProfileField } from './AssignmentBillingProfileField';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import ContractHeader from './ContractHeader';
@@ -373,6 +376,15 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
           }),
     [summary, contractClientBillingCycle],
   );
+  // Lines on the contract's own schedule carry their own frequency, which is
+  // the one the engine bills; this header column is never read for them. So the
+  // select is replaced by what those lines bill rather than offering an edit
+  // that saves a value nothing acts on (and that the derived stat ignores).
+  const headerFrequencyFollowsLines = summary !== null && summary.contractCadenceLineCount > 0;
+  // The select is offered only while neither the client's schedule nor a line's
+  // own schedule decides the frequency — an empty contract, where the stored
+  // value is still the default a first line is authored from.
+  const headerFrequencyEditable = !headerFrequencyFollowsClient && !headerFrequencyFollowsLines;
   const isSystemManagedDefault = contract?.is_system_managed_default === true;
   const primaryAssignmentUsesTenantRenewalDefaults =
     primaryAssignment?.use_tenant_renewal_defaults !== false;
@@ -961,7 +973,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         })
       );
     }
-    if (!editBillingFrequency) {
+    // Required only while the select is offered: with the lines deciding the
+    // frequency there is no field to fill, and a contract stored without one
+    // must not be unsavable because of a value this card no longer edits.
+    if (headerFrequencyEditable && !editBillingFrequency) {
       errors.push(
         t('contractDetail.validation.billingFrequency', {
           defaultValue: 'Billing frequency',
@@ -983,16 +998,16 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         return;
       }
       // Build contract update payload. The header frequency is sent only when
-      // the user edited it: with every line on the client's schedule the select
-      // is hidden (the card above states the cycle instead), so saving a name
-      // or a description must not quietly rewrite a stored frequency nobody
-      // touched.
+      // the user edited it: with the lines deciding what is billed — the
+      // client's schedule, or each line's own frequency — the select is hidden
+      // (the card above states what they bill instead), so saving a name or a
+      // description must not quietly rewrite a stored frequency nobody touched.
       const contractUpdatePayload: any = {
         contract_name: editContractName,
         contract_description: editDescription || undefined,
         tenant
       };
-      if (!headerFrequencyFollowsClient && editBillingFrequency !== formBaseline?.billingFrequency) {
+      if (headerFrequencyEditable && editBillingFrequency !== formBaseline?.billingFrequency) {
         contractUpdatePayload.billing_frequency = editBillingFrequency;
       }
 
@@ -1864,6 +1879,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             clientBillingCycle={contractClientBillingCycle}
                             pointerTarget="contract-lines-tab"
                             automationId="contract-detail-client-cadence-frequency"
+                          />
+                        ) : headerFrequencyFollowsLines ? (
+                          <ContractCadenceFrequencyNotice
+                            billedFrequency={
+                              headerBilledCadence.status === 'single' ? headerBilledCadence.cadence : null
+                            }
+                            mixed={headerBilledCadence.status === 'mixed'}
+                            automationId="contract-detail-contract-cadence-frequency"
                           />
                         ) : (
                           <>
@@ -2748,7 +2771,11 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   id="save-edit-contract-btn"
                   type="submit"
                   disabled={isSaving || isSystemManagedDefault}
-                  className={!editContractName.trim() || !editBillingFrequency ? 'opacity-50' : ''}
+                  className={
+                    !editContractName.trim() || (headerFrequencyEditable && !editBillingFrequency)
+                      ? 'opacity-50'
+                      : ''
+                  }
                 >
                   <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                     {isSaving

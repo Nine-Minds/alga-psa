@@ -377,6 +377,20 @@ export function resolveCopiedClientCadenceFrequency(input: {
   const authored = canonicalCadenceName(input.sourceBillingFrequency);
 
   if (sourceOwner === 'contract') {
+    // Contract cadence honours the authored frequency — but only the ones its
+    // schedule can materialize. A weekly (or bi-weekly) source copied here
+    // generates no service periods at all, so the live line would never
+    // invoice; the copy is refused instead of creating it. With no destination
+    // cycle (a template cloned into another template) there is no client
+    // schedule to name, and the template's own authoring validation applies.
+    const destinationCycle = canonicalCadenceName(input.clientBillingCycle);
+    if (destinationCycle !== null && authored !== null && !isSupportedContractCadenceFrequency(authored)) {
+      throw new ClientCadenceFrequencyNotAllowedError({
+        authoredFrequency: authored,
+        authoredRate: input.authoredRate,
+        clientBillingCycle: destinationCycle,
+      });
+    }
     return {
       cadence_owner: 'contract',
       billing_frequency: authored,

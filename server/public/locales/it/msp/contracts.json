@@ -3207,7 +3207,11 @@
     "followsClientScheduleUnknownCycle": "Le righe seguono il piano di fatturazione del cliente.",
     "selectFrequencyPlaceholder": "Selezioni la frequenza di fatturazione",
     "contractCadenceFrequencyRequired": "Scelga la frequenza con cui questa riga viene fatturata sul calendario proprio del contratto.",
-    "contractCadenceFrequencyUnsupported": "Il calendario proprio del contratto non può fatturare {{frequency}}. Scelga una frequenza supportata prima di salvare oppure riporti il Titolare della cadenza sul calendario del cliente."
+    "contractCadenceFrequencyUnsupported": "Il calendario proprio del contratto non può fatturare {{frequency}}. Scelga una frequenza supportata prima di salvare oppure riporti il Titolare della cadenza sul calendario del cliente.",
+    "contractCadenceNotSchedulable": "Il calendario proprio del contratto non può fatturare {{frequency}}; supporta solo {{supported}}. Scelga una frequenza supportata per questa riga.",
+    "contractCadenceLinesBill": "Le righe vengono fatturate {{frequency}} secondo il calendario proprio del contratto.",
+    "contractCadenceLinesMixed": "Le righe vengono fatturate secondo i propri calendari, impostati su ciascuna riga.",
+    "pointerContractLineFrequency": "Per modificarla, apri la scheda Righe contratto e imposta la frequenza sulla riga."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fattura il pacchetto di {{rate}} {{frequency}} secondo il calendario del contratto",

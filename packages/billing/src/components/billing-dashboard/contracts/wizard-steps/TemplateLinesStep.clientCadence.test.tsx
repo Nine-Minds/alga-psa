@@ -29,6 +29,9 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
   useBillingFrequencyOptions: () => [
     { value: 'monthly', label: 'Monthly' },
     { value: 'quarterly', label: 'Quarterly' },
+    // Offered by the enum, unschedulable on the contract's own cadence: the
+    // step must not pass it to the select.
+    { value: 'weekly', label: 'Weekly' },
   ],
   useFormatBillingFrequency: () => (value: string) => value,
   useFormatContractLineType: () => (value: string) => value,
@@ -36,7 +39,11 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
 
 import { CurrencyFormatProvider } from '@alga-psa/ui/lib';
 import { TemplateLinesStep } from './TemplateLinesStep';
-import { divergentTemplateLineBlocker } from './templateLineFrequency';
+import {
+  divergentTemplateLineBlocker,
+  templateFrequencyApprovalsStillApply,
+  templateLineEditsWithoutFrequencyApprovals,
+} from './templateLineFrequency';
 
 const field = (over: Record<string, unknown> = {}) => ({
   slot_key: 'k',
@@ -177,5 +184,93 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     expect(container.querySelector('[data-automation-id="tpl-line-frequency-choice-l1"]')).toBeNull();
     expect(divergentTemplateLineBlocker(makeView({ frequency: 'quarterly', cadenceOwner: 'contract' }), []))
       .toBeNull();
+  });
+
+  // Contract cadence honours the frequency, but materializes periods only for
+  // the ones it supports: a weekly contract-cadence line would be copied into a
+  // live line that never invoices.
+  describe('a contract-cadence line the contract schedule cannot bill', () => {
+    const weeklyOwnSchedule = () => makeView({ frequency: 'weekly', cadenceOwner: 'contract' });
+
+    it('states why and blocks the clone until a supported frequency is chosen', () => {
+      const view = weeklyOwnSchedule();
+      const { container } = render(<Harness view={view} />);
+      expect(container.querySelector('#tpl-line-contract-frequency-unsupported-l1')).not.toBeNull();
+      expect(screen.getByText(/cannot bill weekly; it supports monthly, quarterly/)).toBeTruthy();
+      expect(divergentTemplateLineBlocker(view, [])).toMatchObject({
+        kind: 'contract-cadence-unsupported',
+        lineName: 'Managed Support',
+        billingFrequency: 'weekly',
+      });
+    });
+
+    it('holds no unsupported value in the select, and clears once answered', () => {
+      const view = weeklyOwnSchedule();
+      let latest: any[] = [];
+      const { container } = render(<Harness view={view} onEdits={(e) => (latest = e)} />);
+      const select = container.querySelector('#tpl-line-frequency-l1');
+      expect(select?.textContent).toContain('Select billing frequency');
+      fireEvent.click(select!);
+      fireEvent.click(screen.getByText('Quarterly'));
+      expect(latest).toEqual([{ template_line_id: 'l1', billing_frequency: 'quarterly' }]);
+      expect(divergentTemplateLineBlocker(view, latest)).toBeNull();
+    });
+  });
+
+  describe('frequency approvals belong to one destination', () => {
+    const monthly = { clientId: 'c1', clientBillingCycle: 'monthly' };
+
+    it('survives the client cycle simply becoming known (a resumed draft)', () => {
+      expect(templateFrequencyApprovalsStillApply(
+        { clientId: null, clientBillingCycle: null },
+        monthly,
+      )).toBe(true);
+      expect(templateFrequencyApprovalsStillApply(
+        { clientId: 'c1', clientBillingCycle: null },
+        monthly,
+      )).toBe(true);
+      expect(templateFrequencyApprovalsStillApply(
+        monthly,
+        { clientId: 'c1', clientBillingCycle: 'semi_annually' },
+      )).toBe(false);
+    });
+
+    it('drops when the destination client or its cycle changes', () => {
+      // "Bill 900.00 every month" is not consent to bill it every week.
+      expect(templateFrequencyApprovalsStillApply(
+        monthly,
+        { clientId: 'c2', clientBillingCycle: 'monthly' },
+      )).toBe(false);
+      expect(templateFrequencyApprovalsStillApply(
+        monthly,
+        { clientId: 'c1', clientBillingCycle: 'weekly' },
+      )).toBe(false);
+    });
+
+    it('strips only the recorded answers, leaving amount edits alone', () => {
+      const edits = [
+        { template_line_id: 'l1', divergent_frequency_resolution: 'client-period' as const, line_name: 'Support' },
+        { template_line_id: 'l2', fixed_base_rate: 90000 },
+      ];
+      expect(templateLineEditsWithoutFrequencyApprovals(edits)).toEqual([
+        { template_line_id: 'l1', line_name: 'Support' },
+        { template_line_id: 'l2', fixed_base_rate: 90000 },
+      ]);
+      const untouched = [{ template_line_id: 'l2', fixed_base_rate: 90000 }];
+      expect(templateLineEditsWithoutFrequencyApprovals(untouched)).toBe(untouched);
+    });
+
+    it('leaves a stale answer blocking the clone once it is dropped', () => {
+      const weeklyClient = makeView({ frequency: 'quarterly', clientCycle: 'weekly' });
+      const approvedForMonthly = [
+        { template_line_id: 'l1', divergent_frequency_resolution: 'client-period' as const },
+      ];
+      // The approval as recorded would store weekly billing without asking.
+      expect(divergentTemplateLineBlocker(weeklyClient, approvedForMonthly)).toBeNull();
+      expect(divergentTemplateLineBlocker(
+        weeklyClient,
+        templateLineEditsWithoutFrequencyApprovals(approvedForMonthly),
+      )).toMatchObject({ kind: 'client-cadence', intent: { clientCycle: 'weekly' } });
+    });
   });
 });

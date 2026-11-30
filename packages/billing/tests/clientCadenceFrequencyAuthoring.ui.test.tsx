@@ -54,7 +54,10 @@ vi.mock('@alga-psa/ui/lib', () => ({
 }));
 import { DivergentPresetFrequencyChoice } from '../src/components/billing-dashboard/contracts/DivergentPresetFrequencyChoice';
 
-import { ClientCadenceFrequencyNotice } from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
+import {
+  ClientCadenceFrequencyNotice,
+  ContractCadenceFrequencyNotice,
+} from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
 import {
   ContractLineFrequencyResolution,
   contractLineFrequencyNeedsSupportedChoice,
@@ -111,6 +114,23 @@ describe('ClientCadenceFrequencyNotice', () => {
         'To bill on a different frequency, open the Contract Lines tab, set the line to "Contract anniversary" and choose the frequency there.',
       ),
     ).toBeTruthy();
+  });
+});
+
+// The header column is not what a contract-cadence line bills: the engine reads
+// each line's frequency, so editing it would store a value nothing acts on.
+describe('ContractCadenceFrequencyNotice', () => {
+  it('states what the lines bill and where that frequency is set', () => {
+    render(<ContractCadenceFrequencyNotice billedFrequency="quarterly" />);
+    expect(screen.getByText("Lines bill quarterly on the contract's own schedule.")).toBeTruthy();
+    expect(
+      screen.getByText('To change it, open the Contract Lines tab and set the frequency on the line.'),
+    ).toBeTruthy();
+  });
+
+  it('names no single frequency when the lines disagree', () => {
+    render(<ContractCadenceFrequencyNotice billedFrequency="quarterly" mixed />);
+    expect(screen.getByText('Lines bill on their own schedules, set on each line.')).toBeTruthy();
   });
 });
 

@@ -3207,7 +3207,11 @@
     "followsClientScheduleUnknownCycle": "⟦Ŀīƞḗş ƒȯŀŀȯẇ ŧħḗ ƈŀīḗƞŧ'ş ƀīŀŀīƞɠ şƈħḗḓŭŀḗ.⟧",
     "selectFrequencyPlaceholder": "⟦Şḗŀḗƈŧ ƀīŀŀīƞɠ ƒřḗʠŭḗƞƈẏ⟧",
     "contractCadenceFrequencyRequired": "⟦Ƈħȯȯşḗ ŧħḗ ƒřḗʠŭḗƞƈẏ ŧħīş ŀīƞḗ ƀīŀŀş ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ.⟧",
-    "contractCadenceFrequencyUnsupported": "⟦Ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ ƈȧƞƞȯŧ ƀīŀŀ {{frequency}}. Ƈħȯȯşḗ ȧ şŭƥƥȯřŧḗḓ ƒřḗʠŭḗƞƈẏ ƀḗƒȯřḗ şȧṽīƞɠ, ȯř şḗŧ Ƈȧḓḗƞƈḗ Ȯẇƞḗř ƀȧƈķ ŧȯ ŧħḗ ƈŀīḗƞŧ'ş şƈħḗḓŭŀḗ.⟧"
+    "contractCadenceFrequencyUnsupported": "⟦Ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ ƈȧƞƞȯŧ ƀīŀŀ {{frequency}}. Ƈħȯȯşḗ ȧ şŭƥƥȯřŧḗḓ ƒřḗʠŭḗƞƈẏ ƀḗƒȯřḗ şȧṽīƞɠ, ȯř şḗŧ Ƈȧḓḗƞƈḗ Ȯẇƞḗř ƀȧƈķ ŧȯ ŧħḗ ƈŀīḗƞŧ'ş şƈħḗḓŭŀḗ.⟧",
+    "contractCadenceNotSchedulable": "⟦Ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ ƈȧƞƞȯŧ ƀīŀŀ {{frequency}}; īŧ şŭƥƥȯřŧş {{supported}} ȯƞŀẏ. Ƈħȯȯşḗ ȧ şŭƥƥȯřŧḗḓ ƒřḗʠŭḗƞƈẏ ƒȯř ŧħīş ŀīƞḗ.⟧",
+    "contractCadenceLinesBill": "⟦Ŀīƞḗş ƀīŀŀ {{frequency}} ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ.⟧",
+    "contractCadenceLinesMixed": "⟦Ŀīƞḗş ƀīŀŀ ȯƞ ŧħḗīř ȯẇƞ şƈħḗḓŭŀḗş, şḗŧ ȯƞ ḗȧƈħ ŀīƞḗ.⟧",
+    "pointerContractLineFrequency": "⟦Ŧȯ ƈħȧƞɠḗ īŧ, ȯƥḗƞ ŧħḗ Ƈȯƞŧřȧƈŧ Ŀīƞḗş ŧȧƀ ȧƞḓ şḗŧ ŧħḗ ƒřḗʠŭḗƞƈẏ ȯƞ ŧħḗ ŀīƞḗ.⟧"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "⟦Ɓīŀŀ ƀŭƞḓŀḗ {{rate}} {{frequency}} ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ’ş ȯẇƞ şƈħḗḓŭŀḗ⟧",

@@ -3207,7 +3207,11 @@
     "followsClientScheduleUnknownCycle": "Lines follow the client's billing schedule.",
     "selectFrequencyPlaceholder": "Select billing frequency",
     "contractCadenceFrequencyRequired": "Choose the frequency this line bills on the contract's own schedule.",
-    "contractCadenceFrequencyUnsupported": "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule."
+    "contractCadenceFrequencyUnsupported": "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule.",
+    "contractCadenceNotSchedulable": "The contract's own schedule cannot bill {{frequency}}; it supports {{supported}} only. Choose a supported frequency for this line.",
+    "contractCadenceLinesBill": "Lines bill {{frequency}} on the contract's own schedule.",
+    "contractCadenceLinesMixed": "Lines bill on their own schedules, set on each line.",
+    "pointerContractLineFrequency": "To change it, open the Contract Lines tab and set the frequency on the line."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Bill bundle {{rate}} {{frequency}} on the contract’s own schedule",

@@ -95,6 +95,20 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain('resolution: edits.divergent_frequency_resolution ?? options.divergentFrequencyResolution');
     // The REST from-template path supplies the client cycle itself.
     expect(source).toContain('clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenant, contractId)');
+    // A contract-owned source is honoured only for a frequency the contract
+    // schedule can materialize; the copy rule refuses the rest rather than
+    // inserting a live line with no service periods (behaviour: domain test).
+    const rule = read('../../../shared/billingClients/clientCadenceFrequencyRule.ts');
+    expect(rule).toContain('if (destinationCycle !== null && authored !== null && !isSupportedContractCadenceFrequency(authored)) {');
+  });
+
+  it('a template frequency approval is dropped when the destination changes', () => {
+    const wizard = read('../src/components/billing-dashboard/contracts/ContractWizard.tsx');
+    expect(wizard).toContain('templateFrequencyApprovalsStillApply(');
+    expect(wizard).toContain('templateLineEditsWithoutFrequencyApprovals(');
+    // Dropped during render: an effect would leave one render — and a submit —
+    // holding a previous client's answer.
+    expect(wizard).toContain('setApprovedFrequencyDestination(frequencyDestination);');
   });
 
   // Behaviour (both paths, same rows): the divergent-frequency parity case in
@@ -293,11 +307,24 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(detail).toContain('hasClientCadenceLines: summary.contractLineCount - summary.contractCadenceLineCount > 0');
     expect(detail).toContain('billedCadenceMixed={headerBilledCadence.status === \'mixed\'}');
     expect(detail).toContain("headerBilledCadence.status === 'unknown' && headerFrequencyFollowsClient");
+    // Lines on the contract's own schedule carry the frequency the engine
+    // bills, so the header select is replaced there too: editing it would save
+    // a value nothing reads and leave the derived stat where it was.
+    expect(detail).toContain(
+      'const headerFrequencyFollowsLines = summary !== null && summary.contractCadenceLineCount > 0;',
+    );
+    expect(detail).toContain(
+      'const headerFrequencyEditable = !headerFrequencyFollowsClient && !headerFrequencyFollowsLines;',
+    );
+    expect(detail).toContain('headerFrequencyFollowsLines ? (\n                          <ContractCadenceFrequencyNotice');
     // Saving the card never rewrites a frequency the user did not edit: with
     // the select hidden, a name or description save leaves the stored value.
     expect(detail).toContain(
-      'if (!headerFrequencyFollowsClient && editBillingFrequency !== formBaseline?.billingFrequency) {',
+      'if (headerFrequencyEditable && editBillingFrequency !== formBaseline?.billingFrequency) {',
     );
+    // ... and a contract stored without one does not become unsavable because
+    // of a field this card no longer edits.
+    expect(detail).toContain('if (headerFrequencyEditable && !editBillingFrequency) {');
     const header = read('../src/components/billing-dashboard/contracts/ContractHeader.tsx');
     // A client cycle is read from the cycle namespace, which carries the
     // spellings (bi-weekly, semi-annually) the line-frequency enum does not.
@@ -330,6 +357,13 @@ describe('client-cadence frequency: the authoring screens', () => {
     const source = read('../src/components/billing-dashboard/contracts/AddContractLinesDialog.tsx');
     expect(source).toContain('divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle)');
     expect(source).toContain('<DivergentPresetFrequencyChoice');
+  });
+
+  it('the template lines step offers only schedulable contract frequencies', () => {
+    const source = read('../src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx');
+    expect(source).toContain('options={contractCadenceFrequencyOptions}');
+    expect(source).toContain('const contractCadenceFrequencyOptions = frequencyOptions.filter((option) =>\n    isSupportedContractCadenceFrequency(option.value),\n  );');
+    expect(source).toContain('unsupportedContractCadenceTemplateFrequency(line, edit)');
   });
 
   it('the template wizard says when its frequency applies', () => {

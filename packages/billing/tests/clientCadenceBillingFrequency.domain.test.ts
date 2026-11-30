@@ -272,6 +272,33 @@ describe('client-cadence billing frequency', () => {
       })).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly' });
     });
 
+    // A contract-owned source is honoured, but only for a frequency the
+    // contract schedule can materialize: weekly generates no service periods,
+    // so the copy would be a live line that never invoices.
+    it('refuses a contract-cadence source the contract schedule cannot bill', () => {
+      const attempt = () => resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: 'contract',
+        sourceBillingFrequency: 'weekly',
+        clientBillingCycle: 'monthly',
+      });
+      expect(attempt).toThrow(/supports monthly, quarterly, semi-annually, and annual/);
+      try {
+        attempt();
+      } catch (error) {
+        const refusal = error as ClientCadenceFrequencyNotAllowedError;
+        expect(refusal.contractCadenceSupported).toBe(false);
+        expect(refusal.choiceRequired).toBe(false);
+      }
+    });
+
+    it('leaves a template-to-template copy to the template authoring rules', () => {
+      expect(resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: 'contract',
+        sourceBillingFrequency: 'weekly',
+        clientBillingCycle: null,
+      })).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'weekly' });
+    });
+
     it('a matching client-cadence copy takes the client cycle', () => {
       expect(resolveCopiedClientCadenceFrequency({
         sourceCadenceOwner: 'client',

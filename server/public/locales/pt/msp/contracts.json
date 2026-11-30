@@ -3207,7 +3207,11 @@
     "followsClientScheduleUnknownCycle": "As linhas seguem o cronograma de faturamento do cliente.",
     "selectFrequencyPlaceholder": "Selecione a frequência de faturação",
     "contractCadenceFrequencyRequired": "Escolha a frequência com que esta linha é faturada no calendário próprio do contrato.",
-    "contractCadenceFrequencyUnsupported": "O calendário próprio do contrato não pode faturar {{frequency}}. Escolha uma frequência suportada antes de guardar ou volte a definir o Responsável pela cadência para o calendário do cliente."
+    "contractCadenceFrequencyUnsupported": "O calendário próprio do contrato não pode faturar {{frequency}}. Escolha uma frequência suportada antes de guardar ou volte a definir o Responsável pela cadência para o calendário do cliente.",
+    "contractCadenceNotSchedulable": "O calendário próprio do contrato não pode faturar {{frequency}}; suporta apenas {{supported}}. Escolha uma frequência suportada para esta linha.",
+    "contractCadenceLinesBill": "As linhas são faturadas {{frequency}} no calendário próprio do contrato.",
+    "contractCadenceLinesMixed": "As linhas são faturadas nos seus próprios calendários, definidos em cada linha.",
+    "pointerContractLineFrequency": "Para alterar, abra a aba Linhas do contrato e defina a frequência na linha."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Faturar o pacote de {{rate}} {{frequency}} segundo o calendário do contrato",

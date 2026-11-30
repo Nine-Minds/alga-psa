@@ -39,6 +39,41 @@ export function useFormatClientBillingCycle(): (cycle: string) => string {
   return (cycle: string) => formatLabel(cycle).toLowerCase();
 }
 
+/** The frequencies the contract's own schedule can bill, as one phrase. */
+function useSupportedContractCadenceFrequencies(): string {
+  const { i18n } = useTranslation('msp/contracts');
+  const language = i18n?.language;
+  const formatCycle = useFormatClientBillingCycle();
+  return React.useMemo(() => {
+    const labels = SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => formatCycle(frequency));
+    try {
+      return new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(labels);
+    } catch {
+      return labels.join(', ');
+    }
+    // formatCycle is a fresh closure each render; the language is what changes the output.
+  }, [language]);
+}
+
+/**
+ * The refusal for a line that bills on the contract's OWN schedule at a
+ * frequency that schedule cannot materialize (weekly, bi-weekly): it would
+ * generate no service periods at all, so the line would never invoice. Says
+ * nothing about the client's cycle, which is not what such a line follows.
+ */
+export function useUnsupportedContractCadenceFrequencyMessage(): (billingFrequency: string) => string {
+  const { t } = useTranslation('msp/contracts');
+  const formatCycle = useFormatClientBillingCycle();
+  const supported = useSupportedContractCadenceFrequencies();
+  return (billingFrequency) =>
+    t('clientCadenceFrequency.contractCadenceNotSchedulable', {
+      defaultValue:
+        "The contract's own schedule cannot bill {{frequency}}; it supports {{supported}} only. Choose a supported frequency for this line.",
+      frequency: formatCycle(billingFrequency),
+      supported,
+    });
+}
+
 /**
  * The prompt for a divergent-frequency intent, in the reader's language.
  *
@@ -54,18 +89,9 @@ export function useClientCadenceFrequencyIntentMessage(): (
     'status' | 'authoredFrequency' | 'clientCycle'
   >,
 ) => string {
-  const { t, i18n } = useTranslation('msp/contracts');
-  const language = i18n?.language;
+  const { t } = useTranslation('msp/contracts');
   const formatCycle = useFormatClientBillingCycle();
-  const supported = React.useMemo(() => {
-    const labels = SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => formatCycle(frequency));
-    try {
-      return new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(labels);
-    } catch {
-      return labels.join(', ');
-    }
-    // formatCycle is a fresh closure each render; the language is what changes the output.
-  }, [language]);
+  const supported = useSupportedContractCadenceFrequencies();
 
   return (intent) => {
     const cycle = formatCycle(intent.clientCycle);
@@ -172,6 +198,54 @@ export function ClientCadenceFrequencyNotice({
             })}
       </p>
       <p className="text-xs text-[rgb(var(--color-text-400))]">{pointer}</p>
+    </div>
+  );
+}
+
+/**
+ * Read-only replacement for the contract header's Billing Frequency select when
+ * the contract has lines billing on its OWN schedule.
+ *
+ * `contracts.billing_frequency` is not what those lines bill: the engine reads
+ * each line's `billing_frequency`, so changing the header would save a value
+ * nothing acts on — a quarterly line stays quarterly, and the stat (derived from
+ * the lines) would not move either. The card therefore states what the lines
+ * bill and points at the place a line's frequency is actually set.
+ */
+export function ContractCadenceFrequencyNotice({
+  billedFrequency,
+  mixed = false,
+  automationId = 'contract-cadence-frequency-notice',
+}: {
+  /** The one frequency every line bills on; null when it is not known. */
+  billedFrequency?: string | null;
+  /** Lines bill on more than one schedule, so no single frequency describes them. */
+  mixed?: boolean;
+  automationId?: string;
+}) {
+  const { t } = useTranslation('msp/contracts');
+  const formatClientBillingCycle = useFormatClientBillingCycle();
+  return (
+    <div className="space-y-2" data-automation-id={automationId}>
+      <Label className="flex items-center gap-2">
+        <Repeat className="h-4 w-4" />
+        {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing Frequency' })}
+      </Label>
+      <p className="text-sm text-[rgb(var(--color-text-600))]">
+        {mixed || !billedFrequency
+          ? t('clientCadenceFrequency.contractCadenceLinesMixed', {
+              defaultValue: "Lines bill on their own schedules, set on each line.",
+            })
+          : t('clientCadenceFrequency.contractCadenceLinesBill', {
+              defaultValue: "Lines bill {{frequency}} on the contract's own schedule.",
+              frequency: formatClientBillingCycle(billedFrequency),
+            })}
+      </p>
+      <p className="text-xs text-[rgb(var(--color-text-400))]">
+        {t('clientCadenceFrequency.pointerContractLineFrequency', {
+          defaultValue: "To change it, open the Contract Lines tab and set the frequency on the line.",
+        })}
+      </p>
     </div>
   );
 }

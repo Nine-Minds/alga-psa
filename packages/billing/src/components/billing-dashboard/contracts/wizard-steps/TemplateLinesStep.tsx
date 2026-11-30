@@ -13,14 +13,21 @@ import {
   useFormatContractLineType,
 } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
-import type { DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
+import {
+  isSupportedContractCadenceFrequency,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
 import {
   ClientCadenceFrequencyNotice,
   useClientCadenceFrequencyIntentMessage,
   useClientCadencePeriodRateLabel,
   useFormatClientBillingCycle,
+  useUnsupportedContractCadenceFrequencyMessage,
 } from '../ClientCadenceFrequencyNotice';
-import { templateLineClientCadenceIntent } from './templateLineFrequency';
+import {
+  templateLineClientCadenceIntent,
+  unsupportedContractCadenceTemplateFrequency,
+} from './templateLineFrequency';
 import { useTemplateMoney } from '../useTemplateMoney';
 import { TemplateAmountInput } from '../TemplateAmountInput';
 import {
@@ -108,7 +115,13 @@ function TemplateLinesBody({
   // The shared intent message is English by construction; render it from the
   // intent's status so a German reader gets a German sentence.
   const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const unsupportedContractCadenceMessage = useUnsupportedContractCadenceFrequencyMessage();
   const formatCadenceName = useFormatClientBillingCycle();
+  // Contract cadence schedules only the supported frequencies, so the select
+  // offers only those: the rest would author a line with no service periods.
+  const contractCadenceFrequencyOptions = frequencyOptions.filter((option) =>
+    isSupportedContractCadenceFrequency(option.value),
+  );
 
   // Pre-fill required, unset member rates from the contract-currency catalog once
   // per (template, currency). They are real edits, so the server writes exactly
@@ -273,6 +286,7 @@ function TemplateLinesBody({
         // asks, before anything is written, when the two differ.
         const followsClientSchedule = (line.cadence_owner ?? 'client') === 'client';
         const cadenceIntent = templateLineClientCadenceIntent(line, view.client_billing_cycle, edit);
+        const unsupportedContractCadenceFrequency = unsupportedContractCadenceTemplateFrequency(line, edit);
         const rateInContractCurrency = line.line_type !== 'Fixed' || lineRate == null ? null : contractMoney(lineRate);
         return (
           <section key={lineId} className="space-y-4 rounded-md border p-4">
@@ -370,13 +384,30 @@ function TemplateLinesBody({
                   <Label htmlFor={`tpl-line-frequency-${lineId}`}>
                     {t('wizardTemplateLines.billingFrequency', { defaultValue: 'Billing frequency' })}
                   </Label>
+                  {/* The contract's own schedule honours this frequency, but
+                      materializes periods only for the ones it supports: a
+                      weekly line would never invoice, so the select offers
+                      only those and holds no unsupported stored value. */}
                   <CustomSelect
                     id={`tpl-line-frequency-${lineId}`}
-                    options={frequencyOptions}
-                    value={edit.billing_frequency ?? line.billing_frequency}
+                    options={contractCadenceFrequencyOptions}
+                    value={unsupportedContractCadenceFrequency === null ? (edit.billing_frequency ?? line.billing_frequency) : ''}
                     onValueChange={(value: string) => patchLine(lineId, { billing_frequency: value })}
-                    placeholder={formatFrequency(line.billing_frequency)}
+                    placeholder={
+                      unsupportedContractCadenceFrequency === null
+                        ? formatFrequency(line.billing_frequency)
+                        : t('clientCadenceFrequency.selectFrequencyPlaceholder', {
+                            defaultValue: 'Select billing frequency',
+                          })
+                    }
                   />
+                  {unsupportedContractCadenceFrequency !== null && (
+                    <Alert variant="destructive" id={`tpl-line-contract-frequency-unsupported-${lineId}`}>
+                      <AlertDescription>
+                        {unsupportedContractCadenceMessage(unsupportedContractCadenceFrequency)}
+                      </AlertDescription>
+                    </Alert>
+                  )}
                 </div>
               )}
               <div className="space-y-2">

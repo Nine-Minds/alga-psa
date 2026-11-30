@@ -3219,7 +3219,11 @@
     "followsClientScheduleUnknownCycle": "Pozycje są zgodne z harmonogramem rozliczeń klienta.",
     "selectFrequencyPlaceholder": "Wybierz częstotliwość rozliczeń",
     "contractCadenceFrequencyRequired": "Wybierz częstotliwość, z jaką ta pozycja jest rozliczana we własnym harmonogramie umowy.",
-    "contractCadenceFrequencyUnsupported": "Własny harmonogram umowy nie może rozliczać {{frequency}}. Wybierz obsługiwaną częstotliwość przed zapisaniem albo przywróć Właściciela cyklu do harmonogramu klienta."
+    "contractCadenceFrequencyUnsupported": "Własny harmonogram umowy nie może rozliczać {{frequency}}. Wybierz obsługiwaną częstotliwość przed zapisaniem albo przywróć Właściciela cyklu do harmonogramu klienta.",
+    "contractCadenceNotSchedulable": "Własny harmonogram umowy nie może rozliczać {{frequency}}; obsługuje tylko {{supported}}. Wybierz dla tej pozycji obsługiwaną częstotliwość.",
+    "contractCadenceLinesBill": "Pozycje są rozliczane {{frequency}} według własnego harmonogramu umowy.",
+    "contractCadenceLinesMixed": "Pozycje są rozliczane według własnych harmonogramów, ustawianych na każdej pozycji.",
+    "pointerContractLineFrequency": "Aby to zmienić, otwórz kartę Pozycje umowy i ustaw częstotliwość na pozycji."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Nalicz opłatę za pakiet {{rate}} {{frequency}} według harmonogramu umowy",

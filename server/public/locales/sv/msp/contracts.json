@@ -3207,7 +3207,11 @@
     "followsClientScheduleUnknownCycle": "Raderna följer kundens faktureringsschema.",
     "selectFrequencyPlaceholder": "Välj faktureringsfrekvens",
     "contractCadenceFrequencyRequired": "Välj den frekvens som den här raden faktureras med på avtalets eget schema.",
-    "contractCadenceFrequencyUnsupported": "Avtalets eget schema kan inte fakturera {{frequency}}. Välj en frekvens som stöds innan du sparar, eller ställ tillbaka Kadensägare på kundens schema."
+    "contractCadenceFrequencyUnsupported": "Avtalets eget schema kan inte fakturera {{frequency}}. Välj en frekvens som stöds innan du sparar, eller ställ tillbaka Kadensägare på kundens schema.",
+    "contractCadenceNotSchedulable": "Avtalets eget schema kan inte fakturera {{frequency}}; det stöder endast {{supported}}. Välj en frekvens som stöds för den här raden.",
+    "contractCadenceLinesBill": "Raderna faktureras {{frequency}} enligt avtalets eget schema.",
+    "contractCadenceLinesMixed": "Raderna faktureras enligt sina egna scheman, som ställs in på varje rad.",
+    "pointerContractLineFrequency": "För att ändra det, öppna fliken Avtalsrader och ställ in frekvensen på raden."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fakturera paketet på {{rate}} {{frequency}} enligt avtalets eget schema",

@@ -46,11 +46,18 @@ import {
   hasMissingPriceSetSlots,
   missingTemplateAmountsMessage,
 } from "./wizard-steps/templateLineAmounts";
-import { divergentTemplateLineBlocker } from "./wizard-steps/templateLineFrequency";
+import {
+  divergentTemplateLineBlocker,
+  templateFrequencyApprovalsStillApply,
+  templateLineEditsWithoutFrequencyApprovals,
+  type TemplateFrequencyApprovalDestination,
+  type TemplateLineFrequencyBlocker,
+} from "./wizard-steps/templateLineFrequency";
 import { draftClientCadenceFrequencyDivergence } from "./wizard-steps/draftLineFrequency";
 import {
   useClientCadenceFrequencyIntentMessage,
   useFormatClientBillingCycle,
+  useUnsupportedContractCadenceFrequencyMessage,
 } from "./ClientCadenceFrequencyNotice";
 import {
   createClientContractFromWizard,
@@ -403,6 +410,16 @@ export function ContractWizard({
 }: ContractWizardProps) {
   const { t } = useTranslation("msp/contracts");
   const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const unsupportedContractCadenceMessage =
+    useUnsupportedContractCadenceFrequencyMessage();
+  const templateFrequencyBlockerMessage = (
+    blocker: TemplateLineFrequencyBlocker,
+  ) =>
+    `${blocker.lineName}: ${
+      blocker.kind === "client-cadence"
+        ? intentMessage(blocker.intent)
+        : unsupportedContractCadenceMessage(blocker.billingFrequency)
+    }`;
   const formatCadenceName = useFormatClientBillingCycle();
   const { formatCurrency } = useFormatters();
   const money = (minorUnits: number, currencyCode: string) =>
@@ -454,6 +471,45 @@ export function ContractWizard({
   const [wizardData, setWizardData] = useState<ContractWizardData>(() => ({
     ...buildInitialContractWizardData(editingContract),
   }));
+
+  // A frequency approval ("bill 900.00 every month") answers ONE destination.
+  // Changing the client — or that client's cycle — would otherwise carry the
+  // answer onto a weekly client and store weekly billing nobody agreed to, so
+  // the recorded answers are dropped here, the way the preset dialogs do.
+  // Dropped during RENDER, before a submit can read a previous client's answer;
+  // an effect would leave one render holding stale financial consent.
+  const [approvedFrequencyDestination, setApprovedFrequencyDestination] =
+    useState<TemplateFrequencyApprovalDestination>(() => ({
+      clientId: wizardData.client_id || null,
+      clientBillingCycle: wizardData.client_billing_cycle ?? null,
+    }));
+  const frequencyDestination: TemplateFrequencyApprovalDestination = {
+    clientId: wizardData.client_id || null,
+    clientBillingCycle: wizardData.client_billing_cycle ?? null,
+  };
+  if (
+    approvedFrequencyDestination.clientId !== frequencyDestination.clientId ||
+    approvedFrequencyDestination.clientBillingCycle !==
+      frequencyDestination.clientBillingCycle
+  ) {
+    const stillApply = templateFrequencyApprovalsStillApply(
+      approvedFrequencyDestination,
+      frequencyDestination,
+    );
+    setApprovedFrequencyDestination(frequencyDestination);
+    if (!stillApply) {
+      setWizardData((prev) => {
+        if (!prev.template_lines?.length) return prev;
+        const cleared = templateLineEditsWithoutFrequencyApprovals(
+          prev.template_lines,
+        );
+        return cleared === prev.template_lines
+          ? prev
+          : { ...prev, template_lines: cleared };
+      });
+    }
+  }
+
   const formatList = useMemo(
     () =>
       new Intl.ListFormat(undefined, { style: "long", type: "conjunction" }),
@@ -1061,7 +1117,7 @@ export function ContractWizard({
           if (divergent) {
             setErrors((prev) => ({
               ...prev,
-              [errorKey]: `${divergent.lineName}: ${intentMessage(divergent.intent)}`,
+              [errorKey]: templateFrequencyBlockerMessage(divergent),
             }));
             return false;
           }
@@ -1165,7 +1221,7 @@ export function ContractWizard({
             if (divergent) {
               setErrors((prev) => ({
                 ...prev,
-                [errorKey]: `${divergent.lineName}: ${intentMessage(divergent.intent)}`,
+                [errorKey]: templateFrequencyBlockerMessage(divergent),
               }));
               return false;
             }

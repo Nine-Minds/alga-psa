@@ -3207,7 +3207,11 @@
     "followsClientScheduleUnknownCycle": "Les lignes suivent le calendrier de facturation du client.",
     "selectFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
     "contractCadenceFrequencyRequired": "Choisissez la fréquence à laquelle cette ligne est facturée sur le calendrier propre au contrat.",
-    "contractCadenceFrequencyUnsupported": "Le calendrier propre au contrat ne peut pas facturer {{frequency}}. Choisissez une fréquence prise en charge avant d'enregistrer, ou remettez le Responsable de cadence sur le calendrier du client."
+    "contractCadenceFrequencyUnsupported": "Le calendrier propre au contrat ne peut pas facturer {{frequency}}. Choisissez une fréquence prise en charge avant d'enregistrer, ou remettez le Responsable de cadence sur le calendrier du client.",
+    "contractCadenceNotSchedulable": "Le calendrier propre au contrat ne peut pas facturer {{frequency}} ; il ne prend en charge que {{supported}}. Choisissez une fréquence prise en charge pour cette ligne.",
+    "contractCadenceLinesBill": "Les lignes sont facturées {{frequency}} selon le calendrier propre au contrat.",
+    "contractCadenceLinesMixed": "Les lignes sont facturées selon leurs propres calendriers, définis sur chaque ligne.",
+    "pointerContractLineFrequency": "Pour le modifier, ouvrez l'onglet Lignes de contrat et réglez la fréquence sur la ligne."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturer le forfait de {{rate}} {{frequency}} selon le calendrier propre au contrat",
