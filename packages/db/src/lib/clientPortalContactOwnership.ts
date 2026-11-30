@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { isClientUserType } from '@alga-psa/types';
 import { tenantDb } from './tenantDb';
 import { lockUserRoleFloor } from './userRoleFloor';
 
@@ -53,7 +54,7 @@ export async function assertClientPortalContactAvailable(
   contactId: string | null | undefined,
   currentUserId?: string,
 ): Promise<void> {
-  if (userType !== 'client' || !contactId) return;
+  if (!isClientUserType(userType) || !contactId) return;
   const availability = await checkClientPortalContactAvailability(trx, tenant, contactId, currentUserId);
   if (availability === 'not_found') throw new Error('Contact not found');
   if (availability === 'occupied') throw new Error('This contact already has a client portal user. Choose another contact.');

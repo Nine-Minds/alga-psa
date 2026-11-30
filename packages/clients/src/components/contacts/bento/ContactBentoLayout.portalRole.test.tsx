@@ -27,7 +27,12 @@ vi.mock('@alga-psa/ui', () => {
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
   const value = { t };
-  return { useTranslation: () => value };
+  return {
+    useTranslation: () => value,
+    useFormatters: () => ({
+      formatDate: (value: string | Date) => new Date(value).toISOString().slice(0, 10),
+    }),
+  };
 });
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => {
   const value = { renderDocuments: () => null, getDocumentsByEntity: vi.fn() };

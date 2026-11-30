@@ -13,6 +13,7 @@ import {
   IUser, IUserWithRoles, IRole, IRoleWithPermissions, ITeam,
   INTERACTIVE_USER_TYPES,
   getRoleAssignmentViolation,
+  isClientUserType,
   isInteractiveUserType,
   isLicensedUserType,
 } from '@alga-psa/types';
@@ -91,7 +92,7 @@ async function enforceClientPortalContactOwnership(
   contactId: string | null | undefined,
   currentUserId?: string,
 ): Promise<void> {
-  if (userType !== 'client' || !contactId) return;
+  if (!isClientUserType(userType) || !contactId) return;
   const availability = await checkClientPortalContactAvailability(trx, tenant, contactId, currentUserId);
   if (availability === 'not_found') throw new NotFoundError('Contact not found');
   if (availability === 'occupied') {
