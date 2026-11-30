@@ -81,11 +81,17 @@ function resolveInlineImageRewriteLimits(
   };
 }
 
-export interface RewriteTicketCommentImagesResult {
+export interface RewriteTicketImagesResult {
   html: string;
   attachments: EmailAttachment[];
   outcomes: InlineImageRewriteOutcome[];
 }
+
+/**
+ * Which part of the ticket the rewritten HTML comes from. It only names the CID,
+ * so a description image and a comment image of the same file stay distinct parts.
+ */
+export type TicketImageCidScope = 'comment' | 'description';
 
 export function extractImageSourcesFromHtml(html: string): string[] {
   if (!html || typeof html !== 'string') return [];
@@ -122,22 +128,33 @@ function rewriteHtmlImageSources(html: string, replacementMap: Map<string, strin
   });
 }
 
-function buildInlineCid(params: { ticketId: string; fileId: string; index: number }): string {
-  const { ticketId, fileId, index } = params;
-  return `ticket-comment-${ticketId}-${fileId}-${index + 1}@alga-psa`;
+function buildInlineCid(params: {
+  scope: TicketImageCidScope;
+  ticketId: string;
+  fileId: string;
+  index: number;
+}): string {
+  const { scope, ticketId, fileId, index } = params;
+  return `ticket-${scope}-${ticketId}-${fileId}-${index + 1}@alga-psa`;
 }
 
 function isImageMimeType(mimeType: string | null | undefined): boolean {
   return Boolean(mimeType && mimeType.toLowerCase().startsWith('image/'));
 }
 
-export async function rewriteTicketCommentImagesToCid(params: {
+/**
+ * Turns the `/api/documents/view/...` images of one ticket rendition (a comment
+ * body or the ticket description) into CID attachments. Every image must be a
+ * document of this ticket; anything else keeps its URL.
+ */
+export async function rewriteTicketImagesToCid(params: {
   db: Knex;
   tenantId: string;
   ticketId: string;
   html: string;
+  cidScope: TicketImageCidScope;
   limits?: Partial<InlineImageRewriteLimits>;
-}): Promise<RewriteTicketCommentImagesResult> {
+}): Promise<RewriteTicketImagesResult> {
   const limits = resolveInlineImageRewriteLimits(params.limits);
   const imageSources = extractImageSourcesFromHtml(params.html);
   if (imageSources.length === 0) {
@@ -267,6 +284,7 @@ export async function rewriteTicketCommentImagesToCid(params: {
         continue;
       }
       const cid = buildInlineCid({
+        scope: params.cidScope,
         ticketId: params.ticketId,
         fileId,
         index: attachments.length,

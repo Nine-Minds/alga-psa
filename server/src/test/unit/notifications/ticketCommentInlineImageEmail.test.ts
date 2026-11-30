@@ -8,7 +8,7 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { getTenantContext } from '@alga-psa/db';
 import {
   extractDocumentViewFileId,
-  rewriteTicketCommentImagesToCid,
+  rewriteTicketImagesToCid,
 } from '../../../lib/eventBus/subscribers/ticketCommentInlineImageEmail';
 
 function createMockDb(rows: any[]) {
@@ -52,10 +52,11 @@ describe('ticketCommentInlineImageEmail', () => {
       },
     });
 
-    const result = await rewriteTicketCommentImagesToCid({
+    const result = await rewriteTicketImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
+      cidScope: 'comment',
       html: '<p>Hello<img src="/api/documents/view/file-1" /></p>',
     });
 
@@ -86,10 +87,11 @@ describe('ticketCommentInlineImageEmail', () => {
     });
 
     expect(getTenantContext()).toBeUndefined();
-    await rewriteTicketCommentImagesToCid({
+    await rewriteTicketImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
+      cidScope: 'comment',
       html: '<p><img src="/api/documents/view/file-1" /></p>',
     });
 
@@ -109,10 +111,11 @@ describe('ticketCommentInlineImageEmail', () => {
     vi.spyOn(StorageService, 'downloadFile').mockRejectedValue(new Error('download failure'));
 
     const html = '<p>Hello<img src="/api/documents/view/file-1" /></p>';
-    const result = await rewriteTicketCommentImagesToCid({
+    const result = await rewriteTicketImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
+      cidScope: 'comment',
       html,
     });
 
@@ -149,10 +152,11 @@ describe('ticketCommentInlineImageEmail', () => {
     });
 
     const html = '<p>Hello<img src="/api/documents/view/file-1" /></p>';
-    const result = await rewriteTicketCommentImagesToCid({
+    const result = await rewriteTicketImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
+      cidScope: 'comment',
       html,
       limits: {
         maxInlineImageBytes: 10,
@@ -201,10 +205,11 @@ describe('ticketCommentInlineImageEmail', () => {
       },
     }));
 
-    const result = await rewriteTicketCommentImagesToCid({
+    const result = await rewriteTicketImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
+      cidScope: 'comment',
       html: '<p><img src="/api/documents/view/file-1" /><img src="/api/documents/view/file-2" /></p>',
       limits: {
         maxInlineImageBytes: 10,
@@ -230,6 +235,27 @@ describe('ticketCommentInlineImageEmail', () => {
         reason: 'attachment_total_bytes_exceeded',
       }),
     ]);
+  });
+
+  it('names the CID after the scope, so a description image is its own part', async () => {
+    const { db } = createMockDb([
+      { document_id: 'doc-1', document_name: 'shot.png', file_id: 'file-1', mime_type: 'image/png' },
+    ]);
+    vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({
+      buffer: Buffer.from('png-bytes'),
+      metadata: { original_name: 'shot.png', mime_type: 'image/png', size: 9 },
+    });
+
+    const result = await rewriteTicketImagesToCid({
+      db,
+      tenantId: 'tenant-1',
+      ticketId: 'ticket-1',
+      cidScope: 'description',
+      html: '<p><img src="/api/documents/view/file-1" /></p>',
+    });
+
+    expect(result.attachments[0]?.cid).toBe('ticket-description-ticket-1-file-1-1@alga-psa');
+    expect(result.html).toContain('src="cid:ticket-description-ticket-1-file-1-1@alga-psa"');
   });
 
   it('extractDocumentViewFileId parses relative and absolute document-view URLs', () => {
