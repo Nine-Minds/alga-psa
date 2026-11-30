@@ -26,32 +26,11 @@
  */
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { vi } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
 
 export const SCENARIO_ID = 'psa-canonical-v1';
 export const SCENARIO_EDGE = 'ce';
-
-/** Day of the month the scenario clock runs on: never the first or last day in any timezone. */
-export const SCENARIO_CLOCK_DAY_OF_MONTH = 15;
-
-/**
- * The scenario's wall clock: the real instant moved to day 15 of its UTC month, at the
- * same time of day.
- *
- * Product code reads "today" from `Date` / `Temporal.Now`, and some paths branch on the
- * calendar. For example, recurring due work offers the month-end early close on the final
- * calendar day of the open month and then re-validates the canonical window, adding 4
- * statements to invoice.generate. On the real clock the committed budget would hold only on
- * days that are not a month end in the tenant's billing timezone. Day 15 at any time of day
- * is day 14, 15 or 16 from UTC-12 to UTC+14, so no first-of-month or last-of-month branch
- * runs. The clock stays within 16 days of the database's `now()`, and the time of day keeps
- * moving, so timestamps the scenario writes still increase.
- */
-export function scenarioClockStart(realNow: Date): Date {
-  const pinned = new Date(realNow.getTime());
-  pinned.setUTCDate(SCENARIO_CLOCK_DAY_OF_MONTH);
-  return pinned;
-}
 
 /**
  * Tables the scenario must never touch yet. Later cards append their own table
@@ -143,6 +122,40 @@ export interface StepResult {
 export interface ScenarioResult {
   steps: StepResult[];
   totals: { statements: number; locks: number };
+}
+
+/**
+ * The scenario's own "now": noon UTC on the 15th of the wall clock's current
+ * month. Product code on the measured path reads the clock (for example, on the
+ * final calendar day of a month the recurring due-work listing offers the open
+ * window for month-end early close and re-validates it, which is real extra
+ * work). A budget that depends on the day the job happens to run is not a
+ * budget, so every scenario run happens on this ordinary mid-month business
+ * day. It is the 14th-16th in every timezone from UTC-12 to UTC+14, so never a
+ * month end anywhere. It stays in the wall clock's month so that the JS clock
+ * and the database's now() are never more than about 16 days apart.
+ */
+export function scenarioClockFor(wallClock: Date): Date {
+  return new Date(Date.UTC(wallClock.getUTCFullYear(), wallClock.getUTCMonth(), 15, 12, 0, 0));
+}
+
+/**
+ * Runs `fn` with Date (and therefore Temporal.Now) pinned to the scenario
+ * clock. Time still advances in real time from there, so timeouts and
+ * durations behave normally. Only Date is faked; timers stay real so the pg
+ * pool and knex keep working. A caller that had already faked Date gets its
+ * own wall-clock reading back afterwards.
+ */
+async function onScenarioClock<T>(fn: () => Promise<T>): Promise<T> {
+  const callerFaked = vi.isFakeTimers();
+  const wallClock = new Date();
+  vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockFor(wallClock), shouldAdvanceTime: true });
+  try {
+    return await fn();
+  } finally {
+    if (callerFaked) vi.setSystemTime(wallClock);
+    else vi.useRealTimers();
+  }
 }
 
 /** The identity the stubbed JWT decode returns for the current step. */
@@ -1006,12 +1019,19 @@ const STEPS: Record<StepName, StepFn> = {
 };
 
 /**
- * Runs the whole scenario once, in one outer transaction that is always rolled
- * back, and returns per-step statement and lock counts.
+ * Runs the whole scenario once, on the scenario clock, in one outer transaction
+ * that is always rolled back, and returns per-step statement and lock counts.
  */
 export async function runHotPathScenarioOnce(
   connection: Knex,
   options: RunScenarioOptions = {},
+): Promise<ScenarioResult> {
+  return onScenarioClock(() => runHotPathScenarioOnceOnClock(connection, options));
+}
+
+async function runHotPathScenarioOnceOnClock(
+  connection: Knex,
+  options: RunScenarioOptions,
 ): Promise<ScenarioResult> {
   const product = await loadProduct();
   const trx = await connection.transaction();

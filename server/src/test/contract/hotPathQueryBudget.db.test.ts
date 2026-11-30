@@ -42,6 +42,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
 import { evaluateCalendarMonthEndEarlyCloseEligibility } from '@alga-psa/shared/billingClients/calendarMonthEndClosePolicy';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { snapshotCapabilityRegistry } from '@alga-psa/core/capability/testing';
 import {
   NEUTRALITY_FENCED_STEPS,
   NEW_TABLE_DENYLIST,
@@ -52,8 +53,7 @@ import {
   describeStatement,
   matchesDenylist,
   runHotPathScenarioOnce,
-  SCENARIO_CLOCK_DAY_OF_MONTH,
-  scenarioClockStart,
+  scenarioClockFor,
   type ScenarioResult,
   type TenantPosture,
 } from './hotPathScenario';
@@ -224,9 +224,6 @@ describe('hot-path query budget', () => {
 
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
-    // Only `Date` is faked (Temporal.Now reads it too); timers stay real, and the clock keeps
-    // advancing from the pinned instant so ordering by written timestamps is unchanged.
-    vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockStart(new Date()), shouldAdvanceTime: true });
     connection = await createTestDbConnection();
     // Production config: server/src/instrumentation.ts always installs the co-managed resolver.
     const { installCoManagedWriteAdmission } = await import('@alga-psa/licensing/co-managed-write-admission');
@@ -257,6 +254,30 @@ describe('hot-path query budget', () => {
   });
 
   it(
+    'measures the committed budget when the job runs on the last day of a month',
+    async () => {
+      // On the final calendar day the recurring due-work listing offers the open
+      // window for month-end early close and re-validates it (extra statements on
+      // invoice.generate). The scenario runs on its own clock, so a run that starts
+      // on a month end must measure exactly what the committed budget says.
+      const wall = new Date();
+      const monthEnd = new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0, 15, 0, 0));
+      vi.useFakeTimers({ toFake: ['Date'], now: monthEnd, shouldAdvanceTime: true });
+      try {
+        const runs = await measureStable(connection);
+        const snapshot = readSnapshot();
+        expect(runs[0].steps.map(({ name, statements, locks }) => ({ name, statements, locks }))).toEqual(
+          snapshot.steps.map(({ name, statements, locks }) => ({ name, statements, locks })),
+        );
+        expect(new Date().getUTCDate(), 'the caller keeps its own month-end clock afterwards').toBe(monthEnd.getUTCDate());
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+    HOOK_TIMEOUT,
+  );
+
+  it(
     'matches the committed per-step statement and lock budget',
     async () => {
       // Discarded warm-up run: first execution fills process-level caches
@@ -283,7 +304,16 @@ describe('hot-path query budget', () => {
       };
       const leaks: string[] = [];
       for (const posture of UNSERVED_POSTURES) {
-        const postureRuns = await measureStable(connection, { afterFixture: (tenant) => applyPosture(posture, tenant) });
+        // The posture is scoped to its own measurement. The suite runs in shuffled
+        // order, so gate inputs left behind here would change what a later test
+        // measures as the psa-canonical baseline.
+        const restoreGateInputs = snapshotCapabilityRegistry();
+        let postureRuns: ScenarioResult[];
+        try {
+          postureRuns = await measureStable(connection, { afterFixture: (tenant) => applyPosture(posture, tenant) });
+        } finally {
+          restoreGateInputs();
+        }
         const entries = NEUTRALITY_FENCED_STEPS.map((name) => {
           const base = baselineByName.get(name)!;
           const got = postureRuns[0].steps.find((s) => s.name === name)!;
@@ -301,6 +331,14 @@ describe('hot-path query budget', () => {
         });
         neutrality.postures[posture.name] = { description: posture.description, steps: entries };
       }
+      // Once the postures are done the baseline must measure what it did before them,
+      // whatever test the shuffled sequence runs next.
+      const after = await measureStable(connection);
+      expect(
+        after[0].steps.map(({ name, statements, locks }) => ({ name, statements, locks })),
+        'the neutrality pass left gate inputs behind that change the psa-canonical baseline',
+      ).toEqual(measured.steps.map(({ name, statements, locks }) => ({ name, statements, locks })));
+
       expect(
         leaks,
         'NEUTRALITY BROKEN: a tenant not served by co-managed-seat must run exactly the baseline statements on ' +
@@ -392,6 +430,13 @@ describe('hot-path query budget', () => {
     HOOK_TIMEOUT,
   );
 
+  it('runs the scenario on noon UTC of the 15th, whatever the wall-clock day', () => {
+    for (const wall of ['2026-11-30T23:59:59Z', '2026-12-01T00:00:00Z', '2028-02-29T15:00:00Z', '2027-01-31T03:00:00Z']) {
+      const clock = scenarioClockFor(new Date(wall));
+      expect(clock.toISOString()).toBe(`${wall.slice(0, 7)}-15T12:00:00.000Z`);
+    }
+  });
+
   it('normalises statements: parameterised text only, verb, first table, lock', () => {
     const s = describeStatement('select  *\n from "tickets" t join users u on u.a = $1 where t.tenant = $2 for update');
     expect(s).toMatchObject({ verb: 'select', table: 'tickets', lock: true });
@@ -412,15 +457,10 @@ describe('hot-path scenario clock', () => {
     const offending: string[] = [];
     for (let day = Date.UTC(2024, 0, 1); day < Date.UTC(2029, 0, 1); day += 24 * 60 * 60 * 1000) {
       for (const msOfDay of [0, 12 * 60 * 60 * 1000, 24 * 60 * 60 * 1000 - 1]) {
-        const real = new Date(day + msOfDay);
-        const pinned = scenarioClockStart(real);
-        expect(pinned.getUTCDate()).toBe(SCENARIO_CLOCK_DAY_OF_MONTH);
-        expect(pinned.getTime() - real.getTime()).toBe(
-          (SCENARIO_CLOCK_DAY_OF_MONTH - real.getUTCDate()) * 24 * 60 * 60 * 1000,
-        );
+        const pinned = scenarioClockFor(new Date(day + msOfDay));
         for (const timeZone of TIME_ZONES) {
           const local = Temporal.Instant.from(pinned.toISOString()).toZonedDateTimeISO(timeZone).toPlainDate();
-          if (local.day === 1 || local.day === local.daysInMonth) offending.push(`${real.toISOString()} ${timeZone} -> ${local}`);
+          if (local.day === 1 || local.day === local.daysInMonth) offending.push(`${pinned.toISOString()} ${timeZone} -> ${local}`);
         }
       }
     }
@@ -443,7 +483,7 @@ describe('hot-path scenario clock', () => {
       vi.useFakeTimers({ toFake: ['Date'], now: realMonthEnd });
       expect(eligibleOn(new Date(), 'UTC')).toBe(true);
 
-      vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockStart(realMonthEnd) });
+      vi.useFakeTimers({ toFake: ['Date'], now: scenarioClockFor(realMonthEnd) });
       for (const timeZone of TIME_ZONES) {
         // Temporal.Now is what getAvailableRecurringDueWork resolves "today" from.
         const today = new Date(Temporal.Now.instant().epochMilliseconds);
