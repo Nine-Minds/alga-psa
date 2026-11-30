@@ -34,6 +34,7 @@ vi.mock('@alga-psa/auth', async importOriginal => {
   getSession: async () => ({ user: { id: actor.user.user_id, tenant: actor.user.tenant, user_type: actor.user.user_type } }),
   getApiKeyUserOverride: () => null };
 });
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(async () => undefined) }));
 vi.mock('@alga-psa/user-composition/actions', async importOriginal => {
   const real = await importOriginal<any>();
   return { ...real, getCurrentUser: async () => actor.user };
@@ -164,5 +165,74 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     actor.user = billingEditor;
     await expect(setClientTemplateAsync(clientId, null)).resolves.toBeUndefined();
     expect((await stored()).invoice_template_id).toBeNull();
+  });
+
+  // Importer fixtures: own roles, users and clients per case, independent of the tests above.
+  const importFixture = async (label: string) => {
+    const tag = `${label} ${randomUUID().slice(0, 6)}`;
+    const noBilling = await makeRole(`${tag} importer`, [['client', 'read'], ['client', 'create'], ['client', 'update'], ['billing', 'read']]);
+    const withBilling = await makeRole(`${tag} billing importer`, [['client', 'read'], ['client', 'create'], ['client', 'update'], ['billing', 'read'], ['billing', 'update']]);
+    const mk = async (username: string, roleId: string) => {
+      const id = await createUser(db, tenant, { user_type: 'internal', username: `${label}.${username}.${randomUUID().slice(0, 6)}` });
+      await grantRole(id, roleId);
+      return db('users').where({ tenant, user_id: id }).first();
+    };
+    const seed = async (name: string) => {
+      const id = await createClient(db, tenant, `${tag} ${name}`, { credit_limit: 100 });
+      await db('clients').where({ tenant, client_id: id }).update({ billing_email: 'old@imp.example', auto_invoice: false, notes: 'old', tax_id_number: 'OLD' });
+      return { id, name: `${tag} ${name}` };
+    };
+    return { importer: await mk('plain', noBilling), billingImporter: await mk('billing', withBilling), a: await seed('A'), b: await seed('B') };
+  };
+  const row = (id: string) => db('clients').where({ tenant, client_id: id }).first();
+
+  it('CSV import refuses a billing change without billing:update, still imports the other row, and allows it with', async () => {
+    const { importClientsFromCSV } = await import('../../../../packages/clients/src/actions/clientActions');
+    const f = await importFixture('csv');
+    const beforeA = await row(f.a.id);
+
+    actor.user = f.importer;
+    const results = await importClientsFromCSV([
+      { client_name: f.a.name, credit_limit: '9999', auto_invoice: 'true', notes: 'sneaky' },
+      { client_name: f.b.name, notes: 'imported note' },
+    ], true);
+    expect(results).toHaveLength(2);
+    expect(results[0].success).toBe(false);
+    expect(results[0].message).toMatch(/billing/i);
+    expect(await row(f.a.id)).toEqual(beforeA);
+    expect(results[1].success, results[1].message).toBe(true);
+    expect((await row(f.b.id)).notes).toBe('imported note');
+
+    actor.user = f.billingImporter;
+    const ok = await importClientsFromCSV([{ client_name: f.a.name, credit_limit: '9999', auto_invoice: 'true' }], true);
+    expect(ok[0].success, ok[0].message).toBe(true);
+    const after = await row(f.a.id);
+    expect(Number(after.credit_limit)).toBe(9999);
+    expect(after.auto_invoice).toBe(true);
+  });
+
+  it('Xero CSV import refuses a billing_email change without billing:update, still updates the later row, and allows it with', async () => {
+    const { XeroCsvClientSyncService } = await import('../../../../packages/integrations/src/services/xeroCsvClientSyncService');
+    const { runWithTenant } = await import('@alga-psa/db');
+    const f = await importFixture('xero');
+    const beforeA = await row(f.a.id);
+    const service = new XeroCsvClientSyncService();
+    const run = (csv: string, user: any) =>
+      runWithTenant(tenant, () => service.importClients(csv, { matchBy: 'name', updateExistingClients: true, createNewClients: false }, user.user_id));
+    const header = '*ContactName,EmailAddress,TaxNumber';
+
+    // The refused row comes first; the good row after it must still commit in the shared transaction.
+    const result = await run(`${header}\n"${f.a.name}",new@imp.example,\n"${f.b.name}",,NEWTAX\n`, f.importer);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].contactName).toBe(f.a.name);
+    expect(result.errors[0].error).toMatch(/billing/i);
+    expect(result.updated).toBe(1);
+    expect(await row(f.a.id)).toEqual(beforeA);
+    expect((await row(f.b.id)).tax_id_number).toBe('NEWTAX');
+
+    const ok = await run(`${header}\n"${f.a.name}",new@imp.example,\n`, f.billingImporter);
+    expect(ok.errors).toEqual([]);
+    expect(ok.updated).toBe(1);
+    expect((await row(f.a.id)).billing_email).toBe('new@imp.example');
   });
 });
