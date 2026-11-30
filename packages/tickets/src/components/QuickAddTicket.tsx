@@ -290,6 +290,10 @@ export function QuickAddTicket({
   const [isLoadingStatuses, setIsLoadingStatuses] = useState(false);
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [contacts, setContacts] = useState<IContact[]>([]);
+  // The client's default contact, waiting for that client's contact list to load before it is picked.
+  const [pendingDefaultContactId, setPendingDefaultContactId] = useState<string | null>(null);
+  // Which client the loaded `contacts` belong to, so a default missing from them can be dropped.
+  const [contactsClientId, setContactsClientId] = useState<string | null>(null);
   const [locations, setLocations] = useState<IClientLocation[]>([]);
   const [locationId, setLocationId] = useState<string | null>(null);
   // Who put the location there. A location the dispatcher chose by hand is never replaced when the
@@ -445,6 +449,11 @@ export function QuickAddTicket({
           setSelectedClientType(formData.selectedClient.client_type as 'company' | 'individual');
           if (formData.contacts) {
             setContacts(formData.contacts);
+            setContactsClientId(formData.selectedClient.client_id);
+          }
+          // An explicit contact (prefilled or duplicated) wins over the client's default.
+          if (!prefilledContact && !duplicateFromTicketId && formData.selectedClient.client_type === 'company') {
+            setPendingDefaultContactId(formData.selectedClient.default_contact_id ?? null);
           }
         } else {
           // No prefilled client, ensure isPrefilledClient is false
@@ -551,6 +560,7 @@ export function QuickAddTicket({
       if (!clientId) {
         // Clear both contacts and locations when no client is selected
         setContacts([]);
+        setContactsClientId(null);
         setLocations([]);
         return;
       }
@@ -577,6 +587,7 @@ export function QuickAddTicket({
           const contactsData = results[1];
           console.log('Fetched contacts:', contactsData);
           setContacts(contactsData || []);
+          setContactsClientId(clientId);
         }
       } catch (error) {
         console.error('Error fetching client data:', error);
@@ -584,6 +595,7 @@ export function QuickAddTicket({
         // Only clear contacts if we were trying to fetch them
         if (!isPrefilledClient) {
           setContacts([]);
+          setContactsClientId(null);
         }
       }
     };
@@ -725,6 +737,7 @@ export function QuickAddTicket({
     // Assets are picked from the client's own list, so the previous client's selection no longer applies.
     setExtraAssetIds([]);
     setContactId(null);
+    setPendingDefaultContactId(null);
     // The location belongs to the client that was selected before.
     applyLocation(null, null);
     setContactLocationIds([]);
@@ -746,6 +759,9 @@ export function QuickAddTicket({
             ? selectedClient.client_type
             : null
         );
+        if (selectedClient?.client_type === 'company') {
+          setPendingDefaultContactId(selectedClient.properties?.primary_contact_id || null);
+        }
       } catch (error) {
         console.error('Error fetching selected client:', error);
       }
@@ -879,6 +895,29 @@ export function QuickAddTicket({
 
     await loadContactLocations(nextContactId);
   };
+
+  // Picks the client's default contact once that client's contacts are loaded, as though the
+  // dispatcher chose it, so its location fills too. A contact chosen first wins, and an inactive
+  // default is skipped. Applied once: clearing the contact afterwards leaves it cleared. A default
+  // missing from the client's loaded contacts (deleted or out of scope) is dropped, so a later
+  // contacts refresh cannot apply it unexpectedly.
+  useEffect(() => {
+    if (!pendingDefaultContactId) return;
+    if (contactId) {
+      setPendingDefaultContactId(null);
+      return;
+    }
+    const defaultContact = contacts.find(
+      (candidate) => candidate.contact_name_id === pendingDefaultContactId && candidate.client_id === clientId
+    );
+    if (!defaultContact) {
+      if (clientId && contactsClientId === clientId) setPendingDefaultContactId(null);
+      return;
+    }
+    setPendingDefaultContactId(null);
+    if (defaultContact.is_inactive) return;
+    void handleContactSelect(defaultContact.contact_name_id);
+  }, [pendingDefaultContactId, contacts, contactsClientId, contactId, clientId]);
 
   // The contact's own sites first and marked, then everything else the client has.
   const contactLocationIdSet = useMemo(() => new Set(contactLocationIds), [contactLocationIds]);
@@ -1035,6 +1074,8 @@ export function QuickAddTicket({
     setContactPrimaryLocationId(null);
     setLocations([]);
     setContacts([]);
+    setContactsClientId(null);
+    setPendingDefaultContactId(null);
     // Reset isPrefilledClient - it will be set to true again if there's a prefilled client
     setIsPrefilledClient(false);
     // client_type for a prefilled client is resolved by getTicketFormData (selectedClient) on load.
