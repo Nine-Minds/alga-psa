@@ -13,6 +13,23 @@ contract-anniversary schedules are unchanged. There is no data migration.
   schedule for another frequency. Frequency overrides apply only to contract
   cadence. The line editor supports selecting that frequency and resolving a
   flagged legacy mismatch.
+- **Contract cadence can only be chosen at a frequency it can schedule.** It
+  materializes service periods for monthly, quarterly, semi-annual and annual
+  only, so moving a weekly or bi-weekly line onto it used to retire that line's
+  client-cadence periods and create none — the engine then refused the charge.
+  The line editor now holds no unsupported value, says why, and keeps Save
+  disabled until a supported frequency is chosen; the shared policy raises a
+  typed refusal (REST: 400 `UNSUPPORTED_CONTRACT_CADENCE_FREQUENCY`) for any
+  request that authors such a frequency or moves a line onto contract cadence
+  while one is stored. An untouched line keeps its stored frequency, so legacy
+  rows stay editable.
+- **The header and contract-list Billing Frequency come from the lines'
+  effective schedules, not `contracts.billing_frequency`.** Quick Add records
+  the client's cycle on the header because it authors client-cadence lines by
+  default, so a quarterly preset taken onto the contract's own schedule showed
+  a quarterly line under a Monthly label. The stat now names the client's cycle,
+  a single contract-cadence frequency, or "Mixed" when the lines disagree, and
+  falls back to the stored value only when there is nothing to derive from.
 - The shared authoring policy distinguishes requested changes from stored values.
   Unrelated edits and payloads repeating stored cadence/frequency leave legacy
   mismatches editable and preserve the stored frequency byte-for-byte.
@@ -62,8 +79,17 @@ contract returns 404, including bulk create. Copy/template/assignment routes acc
 divergent copy returns 400 describing the choices before writing. Ownerless legacy
 `plan_templates` copies are checked when attached to a client-owned contract.
 
+REST write paths that author a contract-cadence frequency the contract schedule
+cannot materialize (weekly, bi-weekly) now answer 400 with code
+`UNSUPPORTED_CONTRACT_CADENCE_FREQUENCY` and the supported frequencies in the
+message. Previously such a body was accepted and left the line with no service
+periods. A request that does not touch `billing_frequency` or `cadence_owner` is
+unaffected, so an existing line in that state stays editable.
+
 OpenAPI JSON/YAML variants and both MCP/chat registries were regenerated and committed
-in earlier rounds. This review correction changes no REST schema or registry surface.
+in earlier rounds. This review correction changes no REST schema or registry surface:
+the new refusal is a validation result on existing fields, carried by the shared
+error envelope that already derives its status from the thrown error.
 
 The following read-only query is supplied for operator review, not executed here.
 Production exposure sizing (with the operator's tenant exclusions) and any customer
@@ -93,20 +119,34 @@ keeps submission blocked.
 The previously observed wizard contracts-list refresh failure remains unattributed;
 this PR does not claim to fix it.
 
+One change in `packages/billing/src/models/contractLineMapping.ts` is outside the
+cadence rule and is kept deliberately: detaching a line clears `custom_rate`, and
+`contract_lines_rate_provenance_rate_check` requires `rate_provenance = 'inherited'`
+for a cleared rate, so the detach also clears provenance. This card routes the
+matching attach (`addContractLine`) through the authoring policy; without the
+provenance clear the attach/detach round trip this card changed raises PostgreSQL
+23514 for any priced preset line, which is why it is not split out.
+
 [Option 2 follow-up](PRD.md) documents multiple-client-cycle service periods,
 single invoice-window assignment, canonical timing selection, rollout parity,
 gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-This correction round: **194 tests passed across 16 focused suites**. Coverage includes
-attachment action/model refusals and both resolutions, approval invalidation through
-the hook and real Quick Add dialog, copy decisions, authoring UI, atomic Quick Add,
-and REST legacy editability. The added `saveContractLineEdit` tests execute the public
-action's draft filtering, version checks, transaction boundary, real authoring policy
-and returned-error mapping with mocked storage/side effects. They cover unrelated
-invoice-text edits, member re-rating, repeated stored values, stale versions and
-explicit frequency/cadence refusals. Billing and tooling TypeScript and `git diff --check` pass.
+Review-correction round: the two reported correctness findings are fixed and
+covered. **111 tests passed across 4 focused suites** for the changed surfaces
+(cadence domain rules including the new unsupported-contract-cadence refusal and
+the effective-contract-cadence derivation; the authoring UI including the blocked
+line-editor save; the wiring guards; and the new header-stat rendering suite).
+Translations validate across all ten locales with the glossary gate green, and
+shared, billing, clients and server TypeScript all compile.
+
+Earlier rounds' coverage stands: attachment action/model refusals and both
+resolutions, approval invalidation through the hook and the real Quick Add
+dialog, copy decisions, atomic Quick Add, REST legacy editability, the
+`saveContractLineEdit` public-action tests, quote-builder rates and cadence,
+reporting, portal displays, bucket periods, cycle confirmation and the EE
+simulator.
 
 Earlier slot reproduction and DB evidence are retained: six monthly windows each
 charged 900.00 for the quarterly fixed line and 12,000.00 for the annual line; MRR
@@ -114,25 +154,13 @@ agreed with each full monthly charge. Earlier headless browser evidence showed
 900.00 in successive monthly previews. No new browser walkthrough, database,
 container, production query, full-suite run or CI polling was performed this round.
 
-## Main integration and focused revalidation
+## Main integration
 
-The host preserved all 68 main-owned documents in `f569cd1bda` and started a normal
-merge of `7ead18eb06`. All 13 conflict files now contain the inspected, previously
-reconciled implementations, preserving main's per-line pricing, atomic Quick Add
-and shared quote builder alongside the cadence policy. The automatic merge's
-duplicate simulator test block was removed. Runtime source otherwise matches the
-reviewed pre-merge HEAD.
-
-Fresh focused validation: **182 tests passed across 14 suites** (134 billing,
-19 shared quote-builder, 29 simulator); billing and tooling TypeScript passed.
-All 68 main documents are preserved byte-for-byte. The prospective merge delta
-against pinned main is 232 paths; engine, migrations and the three deferred
-client-cycle writers match main. Existing reproduction and browser evidence is
-reused. See [the current normal-merge record](INTEGRATION.md) for completion and
-post-commit ancestry/scope checks. No push, production access or new external
-resources were made in this round.
-
-The sandbox denied the single staging attempt at the parent worktree's
-`index.lock`; commit was not reached and no retry was made. All conflict contents
-are resolved, but Mission Control must stage them and finish the existing normal
-merge. Actual post-commit three-dot verification remains pending that host commit.
+Both merges are committed as real two-parent merges: `06127ad4bf`
+(`f569cd1bda` + pinned main `7ead18eb06`) and `012e32ba7f`
+(`06127ad4bf` + `6c7799c049`). Main's per-line pricing, atomic Quick Add and the
+shared quote-to-contract builder survive alongside the cadence policy.
+`origin/main` has since moved to `f48f1fc452`, whose 57 changed paths do not
+intersect this card's files, so no further merge was taken. See
+[the merge record](INTEGRATION.md) for the ancestry and scope checks. No push,
+production access or new external resources in this round.

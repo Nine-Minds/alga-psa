@@ -1,16 +1,25 @@
 # Normal merge resolution: cadence and main
 
-This record supersedes the earlier ancestry-only handoff. The host preserved all
-68 main-owned documents in `f569cd1bda` and started a **normal merge** of
-`7ead18eb06fd7e4704e5caece1798688af21dcc7`. Keep that merge and its `MERGE_HEAD`;
-do not abort it, replace it with an ours-strategy merge, reset or rebuild the branch.
+Both merges are **committed**. This record supersedes the earlier "awaiting a host
+commit" handoff.
+
+## Recorded ancestry
+
+```text
+06127ad4bf  f569cd1bda  7ead18eb06   # normal merge of pinned main (2026-11-25)
+012e32ba7f  06127ad4bf  6c7799c049   # merge of the then-current origin/main
+```
+
+Both are real two-parent merges: `git merge-base --is-ancestor` holds for
+`7ead18eb06` and for `6c7799c049`. The branch was never aborted, reset, rebuilt
+or flattened into a single-parent snapshot.
 
 ## Resolved boundaries
 
 All 13 conflicted paths were inspected against both parents. Their previously
 reviewed HEAD versions already integrate main's changes, so those versions were
-restored in the worktree. This also removes the simulator test block duplicated
-by the automatic merge outside its conflict markers.
+restored. This also removed the simulator test block duplicated by the automatic
+merge outside its conflict markers.
 
 - `ScenarioPanel.tsx` and its test retain main's per-line pricing schedules and
   currency behavior together with effective client-cycle labels and controls.
@@ -24,65 +33,28 @@ by the automatic merge outside its conflict markers.
   test retain PR #4522's shared builder, quoted-rate handling and the shared
   `resolveConvertedRecurringLineCadence` decision.
 
-No new runtime behavior was introduced. Before this documentation update, the
-resolved worktree was byte-identical to HEAD. Unrelated untracked evidence at
-`docs/evidence/alga-2026-0003120-draft/` remains untouched.
+The second merge was conflict-free: main's new work in this card's area was
+confined to `creditActions.ts`, `invoiceModification.ts` and
+`recordExternalPayment.ts`, none of which this card touches. Both sides were
+verified rather than inferred from the clean merge — no file present in
+`6c7799c049` is missing from the merged tree, and every file differing from it
+was authored by this branch.
 
-## Verification on 2026-11-25
+## origin/main after the second merge
 
-- **182 tests passed across 14 focused suites**: 134 billing tests (nine suites),
-  19 shared quote-builder tests (two suites), and 29 simulator tests (three suites).
-  Coverage includes client-cadence policy and legacy editability, authoring UI,
-  preset approvals, Quick Add dates/save guards, quote rate/cadence construction,
-  simulator schedule selection/currency and prepaid-block normalization.
-- Billing TypeScript and tooling-test TypeScript passed.
-- The 68 preserved main documents match main byte-for-byte in both HEAD and the worktree.
-- The prospective merge review scope is **232 paths** against the incoming main.
-  Engine source, migrations, REST client update, account mapping and client merge
-  remain identical to main. `contractMonthlyValue.ts` still changes only cadence
-  normalization and its query inputs; rate resolution remains intact.
-- Prior six-window engine/MRR and browser evidence is retained. No browser run,
-  database, container, production access, full-suite run or CI polling was needed.
+`origin/main` has since advanced to `f48f1fc452` (57 changed paths since
+`6c7799c049`). **None of those 57 paths intersect this card's changed files**, so
+there is nothing to reconcile and no third merge was taken; chasing a moving
+branch would only churn the ancestry the operator asked to be recorded once.
 
-## Sandbox Git result
+## Scope
 
-The single staging attempt failed before commit:
+`git diff origin/main...HEAD --stat` lists this card's files only (171 source,
+55 locale, 6 OpenAPI artifacts, plus this round's additions). Engine source,
+migrations, the REST client update, account mapping and client merge remain
+identical to main. `contractMonthlyValue.ts` still changes only cadence
+normalization and its query inputs; rate resolution is untouched.
+`git diff --check` is clean. Unrelated untracked evidence at
+`docs/evidence/alga-2026-0003120-draft/` is left alone.
 
-```text
-fatal: Unable to create '/Users/natalliabukhtsik/Desktop/projects/alga-psa/.git/worktrees/alga-psa-mc12/index.lock': Operation not permitted
-```
-
-No retry, broader permission request or push was made. The worktree files are
-resolved, but the index still lists 13 unmerged paths because staging could not
-run. `MERGE_HEAD` is intact. Mission Control must stage these resolutions and
-commit the existing normal merge from the host. Actual post-commit ancestry and
-three-dot checks remain host work; the 232-path scope above is a precommit check.
-
-## Finish the existing merge
-
-Stage the 13 resolved conflict paths plus this record and `PR_BODY.md`, leaving
-unrelated untracked evidence alone. Commit the existing merge with:
-
-```text
-Merge main while preserving billing cadence
-
-Resolve the normal main merge with the reviewed cadence implementation,
-retaining per-line pricing, atomic saves and the shared quote builder.
-Record focused validation and the preserved main documents.
-
-Two Wonderland paths share one billing clock. 🐇 🕰️
-```
-
-Then verify the actual committed scope (the precommit comparison alone does not
-prove recorded ancestry):
-
-```sh
-git rev-list --parents -n 1 HEAD
-git merge-base --is-ancestor 7ead18eb06fd7e4704e5caece1798688af21dcc7 HEAD
-git diff --check 7ead18eb06fd7e4704e5caece1798688af21dcc7...HEAD
-git diff --stat 7ead18eb06fd7e4704e5caece1798688af21dcc7...HEAD
-```
-
-Expect two parents (the prior HEAD and pinned main), 232 changed paths and no
-unrelated deletions. All 68 preserved documents must still match pinned main.
 Do not push or merge the PR; Mission Control owns subsequent publication.
