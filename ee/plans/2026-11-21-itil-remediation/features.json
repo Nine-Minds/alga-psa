@@ -1385,5 +1385,14 @@
     ],
     "implemented": true,
     "description": "The per-board ITIL category seeding is reached from the board lifecycle rather than only from create and the type switch: updateBoardCore runs the same idempotent ensure for a board that is and stays ITIL, so an ITIL board left without its standard set by the previous version during the deploy window is repaired by saving it. The AMP import's two board creators cannot produce such a board (no AMP field maps to category_type or priority_type, so both boards are custom) and the AMP ticket projection is on the guard's write allow-list with its reason, with the guard extended to see a table name and a payload that reach the call through variables"
+  },
+  {
+    "id": "F159",
+    "commitGroup": "impact-urgency",
+    "prdRefs": [
+      "Rules"
+    ],
+    "implemented": true,
+    "description": "A ticket template (and a recurring schedule's effective fields) may not be saved with only one of itil_impact and itil_urgency on a board that uses ITIL priorities: findTicketFieldReferenceProblems reports the pair, so the save is refused where the admin can read it instead of every occurrence failing later. The message is the shared rule's own (IMPACT_URGENCY_TOGETHER_MESSAGE), so the interactive refusal and the template refusal read the same"
   }
 ]

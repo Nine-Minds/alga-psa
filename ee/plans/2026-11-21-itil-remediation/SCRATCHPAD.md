@@ -4781,3 +4781,34 @@ committed values came from a different character mapping than the generator now 
 regenerated too, so `artifacts:check` has nothing left to report.
 
 The White Rabbit's proclamation finally matched what the court actually did with the tarts. 🐇📜
+
+## Round of 2026-11-30: half an assessment on a ticket template (mc15)
+
+Item 8, third bullet. A template carries `itil_impact` and `itil_urgency` (`templateColumns`,
+`ticketTemplateActions.ts`), and nothing checked that it carries both: saved with one half, the
+template looked fine and every occurrence failed later, where no admin reads the error.
+
+The check went where the other template/schedule reference checks live —
+`findTicketFieldReferenceProblems` — rather than into the action, because that one function is what
+the template save, the template read (the editor lists its problems), the schedule save and each
+generated occurrence all call. `TicketFieldReferenceFields` gained the pair as optional fields, so
+the two template call sites that pass the whole row (`{ fields: input }`, `{ fields: template }`)
+pick it up with no change; `resolveTemplateTicketFields` does not carry the pair, so the schedule
+paths are unaffected for now and `resolveTicketPriorityFieldsOrThrow` stays their backstop.
+
+Scoped to `boardFieldKind(board.priority_type) === 'itil'`: a board with the tenant's own
+priorities does not price them from the pair, so half a pair there is not this rule's business and
+refusing it would be a new refusal. No new text either — the shared rule's message is now the
+exported `IMPACT_URGENCY_TOGETHER_MESSAGE` (with `IMPACT_URGENCY_TOGETHER_KEY` beside it), so the
+interactive refusal and the template refusal read the same words, already in all 11 locales.
+
+`TicketTemplateReferenceProblem.field` gained `itil_impact`/`itil_urgency`; the editor renders the
+problems as a list of messages (`TicketTemplateEditor.tsx`, one `<li>` per problem), so no control
+mapping needed changing.
+
+Checks: `priorityBoardType.integration` 13/13 with the new T325, which drives the real
+`createTicketTemplate`/`updateTicketTemplate`; reverting only the new condition fails it.
+`packages/tickets` typecheck clean after `build:shared`.
+
+Tweedledum and Tweedledee were finally stopped at the door together, instead of one of them being
+sent in to fail at the party. 👬🚪

@@ -3,6 +3,8 @@ import { tenantDb } from '@alga-psa/db';
 import type { TicketTemplateReferenceProblem } from '@alga-psa/types';
 import {
   BoardFieldRuleError,
+  boardFieldKind,
+  IMPACT_URGENCY_TOGETHER_MESSAGE,
   describePriorityBoardKindMismatch,
   findBoardFieldProblems,
   findTicketPatchBoardFieldProblems,
@@ -34,6 +36,9 @@ export interface TicketFieldReferenceFields {
   assigned_to?: string | null;
   assigned_team_id?: string | null;
   additional_agent_ids?: readonly string[];
+  /** R4's pair. A template or a schedule carries it, and half of it breaks every occurrence. */
+  itil_impact?: number | null;
+  itil_urgency?: number | null;
 }
 
 export interface TicketFieldReferenceTargets {
@@ -256,6 +261,19 @@ export async function findTicketFieldReferenceProblems(
     }
   } else if (targets.schedule) {
     problems.push({ field: 'priority_id', message: 'A priority is required: choose one on the template or override it for this schedule' });
+  }
+
+  // R4: on a board that prices its priorities from Impact x Urgency, half a pair cannot resolve to
+  // one. Stored with half, it is the occurrence that fails — hours later, with nobody reading the
+  // error — so the save is refused here, where the admin can read it.
+  if (
+    board && boardFieldKind(board.priority_type) === 'itil' &&
+    (fields.itil_impact == null) !== (fields.itil_urgency == null)
+  ) {
+    problems.push({
+      field: fields.itil_impact == null ? 'itil_impact' : 'itil_urgency',
+      message: IMPACT_URGENCY_TOGETHER_MESSAGE,
+    });
   }
 
   // R2 is one rule in one place: the category belongs to the board, the subcategory to its parent.

@@ -2940,5 +2940,14 @@
     ],
     "implemented": true,
     "description": "The guard rejects a ticket write whose table name, payload, branch-assigned pair or array of rows reaches the call through a variable of the same file"
+  },
+  {
+    "id": "T325",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F159"
+    ],
+    "implemented": true,
+    "description": "Creating or updating a ticket template with half an Impact/Urgency pair on an ITIL board is refused and the stored row keeps its pair; both halves or neither saves; a board with the tenant's own priorities is unaffected"
   }
 ]

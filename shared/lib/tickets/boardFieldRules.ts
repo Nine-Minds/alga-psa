@@ -121,6 +121,14 @@ export async function retainStandardCategoryIdentities(
   return inserts.length;
 }
 
+/**
+ * R4's half-pair refusal, in one place: the rule raises it on an interactive ticket write and the
+ * ticket-template save reports it through `findTicketFieldReferenceProblems`.
+ */
+export const IMPACT_URGENCY_TOGETHER_MESSAGE =
+  'Impact and urgency must be set together on a board that uses ITIL priorities.';
+export const IMPACT_URGENCY_TOGETHER_KEY = 'features/tickets:errors.ticket.impactUrgencyTogether';
+
 export type BoardFieldName = 'board_id' | 'priority_id' | 'category_id' | 'subcategory_id' | 'itil_impact' | 'itil_urgency';
 
 export interface BoardFieldProblem {
@@ -768,8 +776,8 @@ export async function resolveTicketPriorityFields(
         problems: [
           {
             field: impact === null ? 'itil_impact' : 'itil_urgency',
-            message: 'Impact and urgency must be set together on a board that uses ITIL priorities.',
-            messageKey: 'features/tickets:errors.ticket.impactUrgencyTogether',
+            message: IMPACT_URGENCY_TOGETHER_MESSAGE,
+            messageKey: IMPACT_URGENCY_TOGETHER_KEY,
           },
         ],
       };
