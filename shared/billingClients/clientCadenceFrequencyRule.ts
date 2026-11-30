@@ -341,6 +341,48 @@ export function resolveClientCadenceFrequencyIntent(input: {
   };
 }
 
+/**
+ * What a COPY of a preset / template line onto a client still needs the user
+ * for, decided WITHOUT writing anything.
+ *
+ * The dialogs copy each selected source in its own transaction, so a refusal
+ * first discovered inside {@link resolveCopiedClientCadenceFrequency} would
+ * leave the sources before it committed. This mirrors that function's refusals
+ * for both cadence owners so a preflighted batch never reaches one:
+ *
+ * - a client-cadence source whose frequency diverges from the cycle is the
+ *   `choice-required` / `unsupported` pair {@link resolveClientCadenceFrequencyIntent}
+ *   already describes;
+ * - a CONTRACT-cadence source keeps its authored frequency, so the only thing
+ *   that can stop it is a frequency the contract schedule cannot materialize
+ *   (weekly, bi-weekly) — including one that happens to equal the client's
+ *   cycle, which is why this cannot be answered by comparing the two.
+ */
+export function resolveCopiedRecurringLineIntent(input: {
+  sourceCadenceOwner: string | null | undefined;
+  sourceBillingFrequency: string | null | undefined;
+  clientBillingCycle: string | null | undefined;
+}): ClientCadenceFrequencyIntent {
+  if (input.sourceCadenceOwner === 'contract') {
+    const clientCycle = canonicalCadenceName(input.clientBillingCycle);
+    const authored = canonicalCadenceName(input.sourceBillingFrequency);
+    if (clientCycle === null || authored === null || isSupportedContractCadenceFrequency(authored)) {
+      return { status: 'ok-client-cycle', billingFrequency: authored ?? 'monthly' };
+    }
+    return {
+      status: 'unsupported',
+      authoredFrequency: authored,
+      clientCycle,
+      contractCadenceSupported: false,
+      message: unsupportedContractCadenceFrequencyMessage(authored, clientCycle),
+    };
+  }
+  return resolveClientCadenceFrequencyIntent({
+    authoredFrequency: input.sourceBillingFrequency,
+    clientCycle: input.clientBillingCycle,
+  });
+}
+
 /** How a divergent copy was resolved by the user. */
 export type DivergentFrequencyResolution = 'contract-cadence' | 'client-period';
 

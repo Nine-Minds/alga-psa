@@ -66,6 +66,15 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
     }
   }, [isOpen]);
 
+  /** Show what did get committed; a failed refresh must not replace the reported error. */
+  const refreshAfterPartialAdd = async () => {
+    try {
+      await onAdd();
+    } catch (refreshError) {
+      console.error('Error refreshing contract lines after a partial add:', refreshError);
+    }
+  };
+
   const handleAdd = async () => {
     if (selectedPresetIds.size === 0 || !clientBillingCycle) return;
 
@@ -89,6 +98,10 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
       const expectedError = results.find(isReturnedActionError);
       if (expectedError) {
         setError(getErrorMessage(expectedError));
+        // Each copy is its own transaction, so the ones that succeeded are
+        // already committed. Refresh anyway, or the failure is reported over a
+        // stale list and a retry adds the committed lines a second time.
+        await refreshAfterPartialAdd();
         return;
       }
 
@@ -99,6 +112,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
       setError(t('addLines.errors.failedToAddPresets', {
         defaultValue: 'Failed to add selected presets.',
       }));
+      await refreshAfterPartialAdd();
     } finally {
       setIsAdding(false);
     }

@@ -15,7 +15,7 @@ import {
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
-  resolveClientCadenceFrequencyIntent,
+  resolveCopiedRecurringLineIntent,
   type ClientCadenceFrequencyIntent,
   type DivergentFrequencyResolution,
 } from '@shared/billingClients/clientCadenceFrequencyRule';
@@ -461,11 +461,23 @@ export function useContractLinePresetSelection({
   }, []);
 
   /**
-   * Selected presets whose stored frequency is not the client's billing cycle,
-   * under client cadence. The engine bills those once per CLIENT period at the
-   * preset's full rate, so the user must say which they mean before anything is
-   * written. A preset stored `cadence_owner='contract'` never appears here: it
-   * copies through with its authored frequency.
+   * Selected presets the copy cannot carry out as stored, decided BEFORE the
+   * first write — the dialogs copy each preset in its own transaction, so a
+   * refusal discovered mid-copy would commit some presets and not others.
+   *
+   * Two kinds reach the user:
+   *
+   * - a client-cadence preset whose stored frequency is not the client's cycle:
+   *   the engine would bill its full rate once per CLIENT period, so the user
+   *   picks which they mean (`choice-required`);
+   * - a CONTRACT-cadence preset whose frequency the contract's own schedule
+   *   cannot materialize (weekly / bi-weekly): nothing can bill it here, and
+   *   `resolveCopiedClientCadenceFrequency` refuses it server-side, so it is
+   *   surfaced as the same `unsupported` refusal instead of being discovered
+   *   after the first line is committed.
+   *
+   * Every other contract-cadence preset copies through with its authored
+   * frequency and never appears here.
    */
   const divergentPresetIntents = useCallback(
     (clientBillingCycle: string | null | undefined): Array<{
@@ -475,12 +487,12 @@ export function useContractLinePresetSelection({
       if (!clientBillingCycle) return [];
       return availablePresets
         .filter((preset) => selectedPresetIds.has(preset.preset_id))
-        .filter((preset) => (preset.cadence_owner ?? 'client') === 'client')
         .map((preset) => ({
           preset,
-          intent: resolveClientCadenceFrequencyIntent({
-            authoredFrequency: preset.billing_frequency,
-            clientCycle: clientBillingCycle,
+          intent: resolveCopiedRecurringLineIntent({
+            sourceCadenceOwner: preset.cadence_owner,
+            sourceBillingFrequency: preset.billing_frequency,
+            clientBillingCycle: clientBillingCycle,
           }),
         }))
         .filter((entry): entry is {

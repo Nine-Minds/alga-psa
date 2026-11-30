@@ -5,6 +5,7 @@ import {
   isClientCadenceFrequencyNotAllowedError,
   resolveClientCadenceFrequencyIntent,
   resolveCopiedClientCadenceFrequency,
+  resolveCopiedRecurringLineIntent,
   resolveEffectiveContractCadence,
 } from '../../../shared/billingClients/clientCadenceFrequencyRule';
 import { resolveConvertedRecurringLineCadence } from '../../../shared/billingClients/convertedRecurringLineCadence';
@@ -354,6 +355,58 @@ describe('client-cadence billing frequency', () => {
       } catch (error) {
         expect((error as ClientCadenceFrequencyNotAllowedError).choiceRequired).toBe(false);
       }
+    });
+  });
+
+  /**
+   * The dialogs copy each selected source in its own transaction, so a refusal
+   * first met inside the copy commits the sources before it and reports a
+   * failure. The preflight has to agree with the copy on EVERY source, not just
+   * the client-cadence ones.
+   */
+  describe('resolveCopiedRecurringLineIntent (preflight before the first write)', () => {
+    const copyThrows = (source: { sourceCadenceOwner: string; sourceBillingFrequency: string }, cycle: string) => {
+      try {
+        resolveCopiedClientCadenceFrequency({ ...source, clientBillingCycle: cycle, resolution: 'client-period' });
+        return false;
+      } catch {
+        return true;
+      }
+    };
+
+    it.each([
+      ['weekly', 'monthly'],
+      ['bi-weekly', 'monthly'],
+      // Equal to the client's cycle and still unbillable on the contract's own
+      // schedule: comparing the two frequencies cannot find this one.
+      ['weekly', 'weekly'],
+    ])('refuses a contract-cadence %s source on a %s client, exactly as the copy does', (frequency, cycle) => {
+      const source = { sourceCadenceOwner: 'contract', sourceBillingFrequency: frequency };
+      expect(resolveCopiedRecurringLineIntent({ ...source, clientBillingCycle: cycle })).toMatchObject({
+        status: 'unsupported', authoredFrequency: frequency, clientCycle: cycle, contractCadenceSupported: false,
+      });
+      expect(copyThrows(source, cycle)).toBe(true);
+    });
+
+    it.each(['monthly', 'quarterly', 'semi-annually', 'annually'])(
+      'lets a contract-cadence %s source copy through untouched', (frequency) => {
+        const source = { sourceCadenceOwner: 'contract', sourceBillingFrequency: frequency };
+        expect(resolveCopiedRecurringLineIntent({ ...source, clientBillingCycle: 'monthly' }))
+          .toMatchObject({ status: 'ok-client-cycle' });
+        expect(copyThrows(source, 'monthly')).toBe(false);
+      },
+    );
+
+    it('still asks the client-cadence question', () => {
+      expect(resolveCopiedRecurringLineIntent({
+        sourceCadenceOwner: 'client', sourceBillingFrequency: 'quarterly', clientBillingCycle: 'monthly',
+      })).toMatchObject({ status: 'choice-required', authoredFrequency: 'quarterly', clientCycle: 'monthly' });
+    });
+
+    it('decides nothing for a template with no destination cycle', () => {
+      expect(resolveCopiedRecurringLineIntent({
+        sourceCadenceOwner: 'contract', sourceBillingFrequency: 'weekly', clientBillingCycle: null,
+      })).toMatchObject({ status: 'ok-client-cycle' });
     });
   });
 
