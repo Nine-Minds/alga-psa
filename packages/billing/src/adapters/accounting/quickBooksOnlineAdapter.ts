@@ -631,7 +631,9 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
           lineAmountFractionDigits: 2 - currencyFractionDigits(invoiceCurrency)
         });
         salesDetail.Qty = isCreditNote ? Math.abs(lineQuantity.quantity) : lineQuantity.quantity;
-        salesDetail.UnitPrice = fromMinorUnits(lineQuantity.unitPriceCents, 'en-US', invoiceCurrency);
+        salesDetail.UnitPrice = Number(
+          fromMinorUnits(lineQuantity.unitPriceCents, 'en-US', invoiceCurrency).toFixed(QBO_MAX_UNIT_PRICE_DECIMALS)
+        );
         if (shouldIncludeAuthoritativeTax) {
           const rawTaxCents = coerceChargeCents(charge.tax_amount);
           if (rawTaxCents !== null) {

@@ -443,3 +443,49 @@ describe.each(['qbo', 'xero'] as const)('%s fixed-plan seats over emulator HTTP'
     }
   });
 });
+
+describe('QBO serialized unit-price precision', () => {
+  it.each([
+    ['USD', 0.7433333, 2.23],
+    ['JPY', 74.3333333, 223],
+  ] as const)('keeps three-seat prices within seven decimals in %s', async (currency, price, amount) => {
+    const { lines, net, total, parentTax } = seedSeatInvoice('quickbooks_online', currency, 3, 223);
+    const emulator = await startSeatExportEmulator('qbo', harness.secrets);
+    try {
+      harness.rows.tenant_external_entity_mappings[0].external_entity_id = emulator.contactId;
+      const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+      const result = await new QuickBooksOnlineAdapter().transform(context('quickbooks_online', lines, false));
+      const invoice = (result.documents[0].payload as any).invoice;
+      const scale = 10 ** currencyFractionDigits(currency);
+      const check = (stored: any) => {
+        expect(stored.Line[1]).toMatchObject({
+          Amount: amount, SalesItemLineDetail: { Qty: 3, UnitPrice: price }
+        });
+        for (const line of stored.Line) {
+          expect(JSON.stringify(line.SalesItemLineDetail.UnitPrice)).toMatch(/^\d+(\.\d{1,7})?$/);
+        }
+        expect(stored.TxnTaxDetail).toEqual({ TotalTax: parentTax / scale });
+        expect(stored.Line.map((line: any) => line.SalesItemLineDetail.TaxCodeRef))
+          .toEqual(invoice.Line.map((line: any) => line.SalesItemLineDetail.TaxCodeRef));
+        expect(stored.Line.reduce((sum: number, line: any) => sum + Math.round(line.Amount * scale), parentTax)).toBe(total);
+      };
+      check(invoice);
+      const created = await emulator.write(invoice);
+      const updated = await emulator.write(invoice, created);
+      expect(updated.Id).toBe(created.Id);
+      expect(updated.SyncToken).toBe('1');
+      for (const stored of [created, updated, await emulator.read(created.Id)]) {
+        check(stored);
+        // The non-AST simulator preserves supplied tax but totals only net lines.
+        expect(stored.TotalAmt).toBe(net / scale);
+      }
+      expect(emulator.writes).toHaveLength(2);
+      for (const request of emulator.writes) {
+        expect(request.status).toBe(200);
+        check(request.body);
+      }
+    } finally {
+      await emulator.stop();
+    }
+  });
+});
