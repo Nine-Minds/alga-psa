@@ -65,6 +65,7 @@ function trx(table: string): any {
   return query;
 }
 trx.fn = { now: () => new Date() };
+trx.raw = vi.fn(() => null);
 
 vi.mock('@alga-psa/db', async () => {
   const { registerAfterCommit, flushAfterCommitHooks, settleSavepointHooks } = await import('../../../db/src/lib/afterCommit');
@@ -183,6 +184,60 @@ async function update(surface: string, patch: Record<string, any> = { assigned_t
     tenant, webhookSlug: 'team-lock', deliveryId: id(20), headers: {}, rawBody: {}, idempotencyKey: null,
   }, { external_id: 'external', ...patch });
 }
+
+describe('ordinary team assignment with real close rules', () => {
+  const closedStatus = id(90);
+  beforeEach(() => {
+    state.rows.tickets[0].master_ticket_id = null;
+    state.rows.statuses.push({ status_id: closedStatus, board_id: board, status_type: 'ticket', is_closed: true });
+    state.rows.board_close_rules = [{ board_id: board, is_enabled: true, required_fields: ['assigned_to'] }];
+  });
+
+  it.each(['omitted', 'null', 'explicit', 'existing'])('closes with the resolved principal (%s)', async assignment => {
+    if (assignment === 'existing') state.rows.tickets[0].assigned_to = explicit;
+    const expectedPrincipal = ['explicit', 'existing'].includes(assignment) ? explicit : lead;
+    expect(await update('ordinary', {
+      status_id: closedStatus,
+      assigned_team_id: teamId,
+      ...(assignment === 'null' ? { assigned_to: null } : {}),
+      ...(assignment === 'explicit' ? { assigned_to: explicit } : {}),
+    })).toBe('success');
+    expect(state.rows.tickets[0]).toMatchObject({
+      status_id: closedStatus, is_closed: true, assigned_to: expectedPrincipal, assigned_team_id: teamId,
+    });
+    expect(state.rows.ticket_resources.map(row => row.additional_user_id).sort()).toEqual(
+      (expectedPrincipal === lead ? [member, otherMember] : [lead, member, otherMember]).sort(),
+    );
+    expect(state.rows.ticket_resources.every(row => row.assigned_to === expectedPrincipal && row.role === 'team_member')).toBe(true);
+    expect(state.events.filter(event => event.eventType === 'TICKET_CLOSED')).toHaveLength(1);
+  });
+
+  it('rolls back the resolved team and resources when another close rule fails', async () => {
+    state.rows.board_close_rules[0].required_fields.push('category_id');
+    const before = structuredClone(state.rows.tickets);
+    expect(await update('ordinary', { status_id: closedStatus, assigned_team_id: teamId, assigned_to: null }))
+      .toMatchObject({ actionError: 'Ticket cannot be closed: Required fields are missing: Category' });
+    expect(state.writes).toContain('ticket_resources');
+    expect(state.rows.tickets).toEqual(before);
+    expect(state.rows.ticket_resources).toEqual([]);
+    expect(state.events).toEqual([]);
+    expect(publishTicketTransitionsAfterCommit).not.toHaveBeenCalled();
+  });
+
+  it('refuses closing when the same write drops the principal and team', async () => {
+    await update('ordinary', { assigned_team_id: teamId });
+    const before = structuredClone(state.rows.tickets);
+    const resourcesBefore = structuredClone(state.rows.ticket_resources);
+    state.events = [];
+    vi.mocked(publishTicketTransitionsAfterCommit).mockClear();
+    expect(await update('ordinary', { status_id: closedStatus, assigned_to: null }))
+      .toMatchObject({ actionError: 'Ticket cannot be closed: Required fields are missing: Assignee' });
+    expect(state.rows.tickets).toEqual(before);
+    expect(state.rows.ticket_resources).toEqual(resourcesBefore);
+    expect(state.events).toEqual([]);
+    expect(publishTicketTransitionsAfterCommit).not.toHaveBeenCalled();
+  });
+});
 
 describe.each(['ordinary', 'inbound'])('%s team updates through the core', surface => {
   it.each([false, true])('clears principal and resources unless a team is supplied (%s)', async explicitTeam => {

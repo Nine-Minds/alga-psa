@@ -3169,33 +3169,6 @@ export async function updateTicketInTransaction(
             displayName: formatLiveUpdateDisplayName(user),
           };
 
-    // Pre-close validation gates: when this update flips the ticket from an
-    // open to a closed status, enforce the board's close rules before any
-    // writes. Throws TicketCloseValidationError (aborting the transaction)
-    // unless gates pass, a permissioned override applies, or the caller is an
-    // exempt automation path (bypassCloseRules).
-    if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
-      if (isClosingTicket) {
-        const merged = { ...currentTicket, ...updateData };
-        await enforceTicketCloseRules(trx, tenant, {
-          ticket: {
-            ticket_id: id,
-            board_id: merged.board_id ?? null,
-            category_id: merged.category_id ?? null,
-            subcategory_id: merged.subcategory_id ?? null,
-            priority_id: merged.priority_id ?? null,
-            assigned_to: merged.assigned_to ?? null,
-          },
-          override: options?.overrideCloseRules
-            ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
-            : undefined,
-          bypass: options?.bypassCloseRules,
-          actor: actorInfo,
-          source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        });
-      }
-    }
-
     // A public resolution comment moves the ticket to awaiting_client just
     // before the UI closes it. Persist the close and response-state reset in
     // the same write so a closed ticket never reloads as awaiting a response.
@@ -3298,6 +3271,29 @@ export async function updateTicketInTransaction(
       await finalizeResourceReassignment(updatedTicket.assigned_to);
       // Settle placement after explicit team resolution and resource finalization.
       await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    }
+
+    // Evaluate close rules against the final assignment after team resolution and
+    // resource changes. A refusal rolls back this transaction before publication.
+    if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
+      if (isClosingTicket) {
+        await enforceTicketCloseRules(trx, tenant, {
+          ticket: {
+            ticket_id: id,
+            board_id: updatedTicket.board_id ?? null,
+            category_id: updatedTicket.category_id ?? null,
+            subcategory_id: updatedTicket.subcategory_id ?? null,
+            priority_id: updatedTicket.priority_id ?? null,
+            assigned_to: updatedTicket.assigned_to ?? null,
+          },
+          override: options?.overrideCloseRules
+            ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
+            : undefined,
+          bypass: options?.bypassCloseRules,
+          actor: actorInfo,
+          source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+        });
+      }
     }
 
     // Emit expanded domain transition events for workflow v2 triggers.

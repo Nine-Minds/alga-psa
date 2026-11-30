@@ -2356,49 +2356,6 @@ export class TicketService extends BaseService<ITicket> {
           .first()
         : null;
 
-      // Pre-close validation gates: when this update flips the ticket from an
-      // open to a closed status, enforce the board's close rules before any
-      // writes. Surfaces as a 422 with structured failure details.
-      if (statusChanged) {
-        if (nextStatus?.is_closed && !previousStatus?.is_closed) {
-          const merged = { ...currentTicket, ...cleanedData };
-          try {
-            await enforceTicketCloseRules(trx, context.tenant, {
-              ticket: {
-                ticket_id: id,
-                board_id: merged.board_id ?? null,
-                category_id: merged.category_id ?? null,
-                subcategory_id: merged.subcategory_id ?? null,
-                priority_id: merged.priority_id ?? null,
-                assigned_to: merged.assigned_to ?? null,
-              },
-              override: overrideCloseRules
-                ? {
-                    requested: true,
-                    reason: overrideCloseRulesReason,
-                    user: { user_id: context.userId, user_type: 'internal', tenant: context.tenant },
-                  }
-                : undefined,
-              actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
-              source: TICKET_ACTIVITY_SOURCE.API,
-            });
-          } catch (error) {
-            if (error instanceof TicketCloseValidationError) {
-              throw new ValidationError(
-                'Ticket close rules not satisfied',
-                error.failures.map((f) => ({
-                  path: ['status_id'],
-                  rule: f.rule,
-                  message: f.message,
-                  ...(f.meta ?? {}),
-                }))
-              );
-            }
-            throw error;
-          }
-        }
-      }
-
       // Sync-mode bundle masters require an explicit propagation choice before a
       // boundary-crossing status write. Nothing is written when we bail here.
       if (statusChanged && cleanedData.status_id) {
@@ -2553,6 +2510,47 @@ export class TicketService extends BaseService<ITicket> {
         await finalizeResourceReassignment(ticket.assigned_to);
         // Settle placement after explicit team resolution and resource finalization.
         await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      }
+
+      // Evaluate close rules against the final assignment after team resolution and
+      // resource changes. A refusal rolls back this transaction before publication.
+      if (statusChanged) {
+        if (nextStatus?.is_closed && !previousStatus?.is_closed) {
+          try {
+            await enforceTicketCloseRules(trx, context.tenant, {
+              ticket: {
+                ticket_id: id,
+                board_id: ticket.board_id ?? null,
+                category_id: ticket.category_id ?? null,
+                subcategory_id: ticket.subcategory_id ?? null,
+                priority_id: ticket.priority_id ?? null,
+                assigned_to: ticket.assigned_to ?? null,
+              },
+              override: overrideCloseRules
+                ? {
+                    requested: true,
+                    reason: overrideCloseRulesReason,
+                    user: { user_id: context.userId, user_type: 'internal', tenant: context.tenant },
+                  }
+                : undefined,
+              actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
+              source: TICKET_ACTIVITY_SOURCE.API,
+            });
+          } catch (error) {
+            if (error instanceof TicketCloseValidationError) {
+              throw new ValidationError(
+                'Ticket close rules not satisfied',
+                error.failures.map((f) => ({
+                  path: ['status_id'],
+                  rule: f.rule,
+                  message: f.message,
+                  ...(f.meta ?? {}),
+                }))
+              );
+            }
+            throw error;
+          }
+        }
       }
 
       if (clearsResponseStateOnClose) {

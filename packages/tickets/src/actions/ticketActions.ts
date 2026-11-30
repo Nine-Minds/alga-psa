@@ -1727,37 +1727,6 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         })
         .first();
 
-      // Pre-close validation gates: when this update flips the ticket from an
-      // open to a closed status, enforce the board's close rules before any
-      // writes. Throws TicketCloseValidationError (aborting the transaction)
-      // unless gates pass or a permissioned override applies.
-      if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
-        const nextStatus = await tenantScopedTable(trx, 'statuses', tenant)
-          .where({ status_id: updateData.status_id })
-          .first();
-        if (nextStatus?.is_closed && !oldStatus?.is_closed) {
-          const merged = { ...currentTicket, ...updateData };
-          await enforceTicketCloseRules(trx, tenant, {
-            ticket: {
-              ticket_id: id,
-              board_id: merged.board_id ?? null,
-              category_id: merged.category_id ?? null,
-              subcategory_id: merged.subcategory_id ?? null,
-              priority_id: merged.priority_id ?? null,
-              assigned_to: merged.assigned_to ?? null,
-            },
-            override: options?.overrideCloseRules
-              ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
-              : undefined,
-            actor: {
-              actorType: TICKET_ACTIVITY_ACTOR.USER,
-              userId: user.user_id,
-            },
-            source: TICKET_ACTIVITY_SOURCE.UI,
-          });
-        }
-      }
-
       // Human-work guard: only when this write changes assigned_to (legacy references untouched).
       // The placement the write leaves behind is what scope is judged against, not the stored one.
       const pendingPlacement = { clientId: updateData.client_id, boardId: updateData.board_id };
@@ -1824,6 +1793,34 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         await finalizeResourceReassignment(updatedTicket.assigned_to);
         // Settle placement after explicit team resolution and resource finalization.
         await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      }
+
+      // Evaluate close rules against the final assignment after team resolution and
+      // resource changes. A refusal rolls back this transaction before publication.
+      if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
+        const nextStatus = await tenantScopedTable(trx, 'statuses', tenant)
+          .where({ status_id: updateData.status_id })
+          .first();
+        if (nextStatus?.is_closed && !oldStatus?.is_closed) {
+          await enforceTicketCloseRules(trx, tenant, {
+            ticket: {
+              ticket_id: id,
+              board_id: updatedTicket.board_id ?? null,
+              category_id: updatedTicket.category_id ?? null,
+              subcategory_id: updatedTicket.subcategory_id ?? null,
+              priority_id: updatedTicket.priority_id ?? null,
+              assigned_to: updatedTicket.assigned_to ?? null,
+            },
+            override: options?.overrideCloseRules
+              ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
+              : undefined,
+            actor: {
+              actorType: TICKET_ACTIVITY_ACTOR.USER,
+              userId: user.user_id,
+            },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
+        }
       }
 
       // Get the new status if it was updated

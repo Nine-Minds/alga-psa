@@ -120,7 +120,6 @@ vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertAc
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
   TicketModel: { validateStatusBelongsToBoard: async () => ({ valid: true }) },
 }));
-vi.mock('@alga-psa/tickets/lib/validateTicketClosure', () => ({ enforceTicketCloseRules: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/ticketActivity', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/shared/lib/ticketActivity')>(),
   buildCuratedTicketDiffWithLabels: async () => ({}), writeTicketActivity: vi.fn(),
@@ -184,6 +183,64 @@ async function update(surface: string, patch: Record<string, any>, propagateToCh
   }
   return transaction(trx, conn => updateTicketInTransaction(conn, user as any, tenant, master, patch, { propagateToChildren }));
 }
+
+describe.each(['REST', 'cached'])('%s team assignment with real close rules', surface => {
+  beforeEach(() => {
+    state.rows.ticket_bundle_settings = [];
+    state.rows.tickets[0].assigned_to = null;
+    state.rows.board_close_rules = [{ board_id: board, is_enabled: true, required_fields: ['assigned_to'] }];
+  });
+
+  it.each(['omitted', 'null', 'explicit', 'existing'])('closes with the resolved principal (%s)', async assignment => {
+    if (assignment === 'existing') state.rows.tickets[0].assigned_to = principal;
+    const expectedPrincipal = ['explicit', 'existing'].includes(assignment) ? principal : lead;
+    await update(surface, {
+      status_id: closedStatus,
+      assigned_team_id: team,
+      ...(assignment === 'null' ? { assigned_to: null } : {}),
+      ...(assignment === 'explicit' ? { assigned_to: principal } : {}),
+    });
+    expect(state.rows.tickets[0]).toMatchObject({
+      status_id: closedStatus, is_closed: true, assigned_to: expectedPrincipal, assigned_team_id: team,
+    });
+    const resources = state.rows.ticket_resources.filter(row => row.ticket_id === master);
+    expect(resources.map(row => row.additional_user_id).sort()).toEqual(
+      (expectedPrincipal === lead ? [member] : [lead, member]).sort(),
+    );
+    expect(resources.every(row => row.assigned_to === expectedPrincipal && row.role === 'team_member')).toBe(true);
+    expect(state.events.filter(event => event.eventType === 'TICKET_CLOSED' && event.payload.ticketId === master)).toHaveLength(1);
+  });
+
+  it('rolls back the resolved team and resources when another close rule fails', async () => {
+    state.rows.board_close_rules[0].required_fields.push('category_id');
+    const before = structuredClone(state.rows.tickets);
+    const resourcesBefore = structuredClone(state.rows.ticket_resources);
+    await expect(update(surface, { status_id: closedStatus, assigned_team_id: team, assigned_to: null }))
+      .rejects.toMatchObject(surface === 'REST'
+        ? { message: 'Ticket close rules not satisfied', details: [expect.objectContaining({ missing_fields: ['category_id'] })] }
+        : { failures: [expect.objectContaining({ meta: { missing_fields: ['category_id'] } })] });
+    // Prove the real core ran before validation, but none of its writes survived.
+    expect(state.writes.some(write => write.table === 'ticket_resources' && write.data !== 'delete')).toBe(true);
+    expect(state.rows.tickets).toEqual(before);
+    expect(state.rows.ticket_resources).toEqual(resourcesBefore);
+    expect(state.events).toEqual([]);
+    expect(state.hooks).toEqual([]);
+  });
+
+  it('refuses closing when the same write drops the principal and team', async () => {
+    await update(surface, { assigned_team_id: team });
+    const before = structuredClone(state.rows.tickets);
+    const resourcesBefore = structuredClone(state.rows.ticket_resources);
+    state.events = [];
+    await expect(update(surface, { status_id: closedStatus, assigned_to: null }))
+      .rejects.toMatchObject(surface === 'REST'
+        ? { message: 'Ticket close rules not satisfied', details: [expect.objectContaining({ missing_fields: ['assigned_to'] })] }
+        : { failures: [expect.objectContaining({ meta: { missing_fields: ['assigned_to'] } })] });
+    expect(state.rows.tickets).toEqual(before);
+    expect(state.rows.ticket_resources).toEqual(resourcesBefore);
+    expect(state.events).toEqual([]);
+  });
+});
 
 describe.each(['REST', 'cached'])('%s team updates through real bundle propagation', surface => {
   it.each([false, true])('drops the team unless explicitly supplied when clearing a principal (%s)', async explicitTeam => {
