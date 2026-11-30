@@ -460,6 +460,8 @@
     "watchListUpdateFailed": "Kan de volglijst niet bijwerken",
     "loadAllContactsFailed": "Kan niet alle contacten laden",
     "contactUpdated": "Contact succesvol bijgewerkt",
+    "itilAssessmentUpdateFailed": "Bijwerken van ITIL-impact en -urgentie is mislukt",
+    "itilAssessmentUpdated": "ITIL-impact en -urgentie succesvol bijgewerkt",
     "itilImpactUpdated": "ITIL-impact succesvol bijgewerkt",
     "itilUrgencyUpdated": "ITIL-urgentie succesvol bijgewerkt",
     "itilImpactUpdateFailed": "Kan ITIL-impact niet bijwerken",

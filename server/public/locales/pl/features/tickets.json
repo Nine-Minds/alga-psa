@@ -462,6 +462,8 @@
     "watchListUpdateFailed": "Nie udało się zaktualizować listy obserwowanych",
     "loadAllContactsFailed": "Nie udało się załadować wszystkich kontaktów",
     "contactUpdated": "Pomyślnie zaktualizowano kontakt",
+    "itilAssessmentUpdateFailed": "Nie udało się zaktualizować wpływu i pilności ITIL",
+    "itilAssessmentUpdated": "Pomyślnie zaktualizowano wpływ i pilność ITIL",
     "itilImpactUpdated": "Pomyślnie zaktualizowano wpływ ITIL",
     "itilUrgencyUpdated": "Pomyślnie zaktualizowano pilność ITIL",
     "itilImpactUpdateFailed": "Nie udało się zaktualizować wpływu ITIL",

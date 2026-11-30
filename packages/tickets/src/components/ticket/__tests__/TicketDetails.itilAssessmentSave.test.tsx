@@ -15,6 +15,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
+import { updateTicketWithCache } from '../../../actions/optimizedTicketActions';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
 const {
@@ -488,6 +489,32 @@ describe('TicketDetails re-reads an ITIL write the server settles', () => {
 
     await act(async () => { fireEvent.click(screen.getByTestId('save-assessment')); });
 
+    const assessment = screen.getByTestId('ticket-info-assessment');
+    expect(assessment.getAttribute('data-impact')).toBe('3');
+    expect(assessment.getAttribute('data-urgency')).toBe('3');
+    expect(assessment.getAttribute('data-priority')).toBe('priority-2');
+  });
+
+  it('T311: a drawer host saves Impact and Urgency in one write on an unassessed ticket', async () => {
+    // No `onBatchTicketUpdate`: this is every drawer host of this screen. One half on its own is
+    // refused on a ticket with no assessment yet (R4), so the pair must leave as one statement.
+    getTicketByIdMock.mockResolvedValue({
+      ...baseTicket,
+      itil_impact: 3,
+      itil_urgency: 3,
+      priority_id: 'priority-2',
+    });
+
+    await act(async () => { renderTicketDetails(); });
+    expect(screen.getByTestId('ticket-info-assessment').getAttribute('data-impact')).toBe('');
+
+    await act(async () => { fireEvent.click(screen.getByTestId('save-assessment')); });
+
+    const writes = vi.mocked(updateTicketWithCache).mock.calls;
+    expect(writes).toHaveLength(1);
+    expect(writes[0][1]).toEqual({ itil_impact: 3, itil_urgency: 3 });
+
+    // And what the server settled is on screen after the re-read: the matrix priority.
     const assessment = screen.getByTestId('ticket-info-assessment');
     expect(assessment.getAttribute('data-impact')).toBe('3');
     expect(assessment.getAttribute('data-urgency')).toBe('3');

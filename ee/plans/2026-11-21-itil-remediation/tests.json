@@ -2799,5 +2799,14 @@
     ],
     "implemented": true,
     "description": "On an ITIL board, a patch naming only the category moves it and clears a stored subcategory of the old category, clearing the category takes the subcategory with it, a subcategory that still fits survives, and a patch naming both halves that do not fit is still refused — at the rule level, through TicketModel.updateTicket (the workflow tickets.update_fields and inbound webhook update path) and through the real REST TicketService.update"
+  },
+  {
+    "id": "T311",
+    "commitGroup": "impact-urgency",
+    "featureIds": [
+      "F151"
+    ],
+    "implemented": true,
+    "description": "Rendering TicketDetails as a drawer host does (no onBatchTicketUpdate) and saving Impact and Urgency together makes exactly one ticket write carrying both halves, and the screen then shows the assessment and the matrix priority the server settled"
   }
 ]

@@ -4454,3 +4454,36 @@ cd server && TEST_DB_NAME=test_db_mc15 DB_PORT=5432 DB_HOST=localhost npx vitest
 
 The Cheshire Cat changed which tree it sat in and no longer insisted on keeping the old branch under
 its paws. 🐈🌳
+
+## Round of 2026-11-30: the drawers could not set an assessment (mc15)
+
+Item 3 of the note. `TicketDetails.handleBatchSaveChanges` has a fall-back for hosts that pass no
+`onBatchTicketUpdate`, and that fall-back wrote one field per call. `TicketInfo` collects Impact and
+Urgency into one `changes` object, so the pair arrived together and left as two writes: the first
+half alone is refused by the rule on a ticket with no assessment (correct for an interactive write,
+R4), and the pair was lost. Only `TicketDetailsContainer` passes `onBatchTicketUpdate`, so every
+drawer host was affected: the client and contact ticket drawers, the scheduling, activity, asset and
+project cross-feature drawers and `useTicketDetailsDrawer`.
+
+Fixed in the sender, once, inside the screen rather than in each host: `handleItilFieldsChange`
+takes the fields it is given and writes them in a single `updateTicketWithCache` call;
+`handleItilFieldChange` is a one-field wrapper for the interactive pickers, whose single half the
+rule still refuses. The batch fall-back now writes the ticket fields first (so a board or category
+the same batch carries is in place) and the assessment last, as one statement. The suppression
+branch does the same.
+
+Two senders were looked for, not one: `TicketInfo` also has a per-field branch for a host that
+passes no `onSaveChanges`, but both product renders of `TicketInfo` (`TicketDetails` lines ~4790 and
+~5034) pass it, so that branch is reached only by its own tests. Left alone.
+
+New strings `messages.itilAssessmentUpdated` / `itilAssessmentUpdateFailed` in all 11 locales
+(es usted-only, xx/yy pseudo). `find-missing-i18n-keys`, `audit-all` (8 locales, 0 forbidden) and
+template parity for all 8 pass.
+
+T311 renders the screen the way a drawer host does and asserts exactly one write carrying both
+halves, then the settled priority on screen. Reverting only `TicketDetails.tsx` fails it with
+"expected [ …(2) ] to have a length of 1". `packages/tickets` `src/components/ticket/__tests__`
+36 files / 235 tests pass.
+
+The Mad Hatter poured the tea and the milk into the cup in one go, since pouring the tea alone had
+been getting the cup taken away. 🫖🎩

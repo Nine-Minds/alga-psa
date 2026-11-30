@@ -1316,5 +1316,14 @@
     ],
     "implemented": true,
     "description": "A patch that changes a ticket's category and does not name a subcategory clears a stored subcategory that is not a child of the new category, under every policy — the caller did not choose that subcategory, the same principle the board move already follows for a category the patch did not name. A patch that names both and they do not fit is still refused."
+  },
+  {
+    "id": "F151",
+    "commitGroup": "impact-urgency",
+    "prdRefs": [
+      "Rules"
+    ],
+    "implemented": true,
+    "description": "Impact and Urgency leave the ticket screen as one write, whichever host rendered it: the batch save inside TicketDetails writes the pair in a single statement instead of one call per half, so a host that passes no onBatchTicketUpdate (every drawer) can set an assessment on a ticket that has none. A single half from an interactive picker is still refused by the rule (R4)."
   }
 ]

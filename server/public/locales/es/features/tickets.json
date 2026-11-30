@@ -460,6 +460,8 @@
     "watchListUpdateFailed": "Error al actualizar la lista de seguimiento",
     "loadAllContactsFailed": "Error al cargar todos los contactos",
     "contactUpdated": "Contacto actualizado correctamente",
+    "itilAssessmentUpdateFailed": "No se pudo actualizar el impacto y la urgencia ITIL",
+    "itilAssessmentUpdated": "Impacto y urgencia ITIL actualizados correctamente",
     "itilImpactUpdated": "Impacto ITIL actualizado correctamente",
     "itilUrgencyUpdated": "Urgencia ITIL actualizada correctamente",
     "itilImpactUpdateFailed": "Error al actualizar el impacto ITIL",

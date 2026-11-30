@@ -428,6 +428,8 @@
     "watchListUpdateFailed": "Beobachtungsliste konnte nicht aktualisiert werden",
     "loadAllContactsFailed": "Alle Kontakte konnten nicht geladen werden",
     "contactUpdated": "Kontakt erfolgreich aktualisiert",
+    "itilAssessmentUpdateFailed": "ITIL-Auswirkung und -Dringlichkeit konnten nicht aktualisiert werden",
+    "itilAssessmentUpdated": "ITIL-Auswirkung und -Dringlichkeit erfolgreich aktualisiert",
     "itilImpactUpdated": "ITIL-Auswirkung erfolgreich aktualisiert",
     "itilUrgencyUpdated": "ITIL-Dringlichkeit erfolgreich aktualisiert",
     "itilImpactUpdateFailed": "ITIL-Auswirkung konnte nicht aktualisiert werden",

@@ -460,6 +460,8 @@
     "watchListUpdateFailed": "Échec de la mise à jour de la liste de surveillance",
     "loadAllContactsFailed": "Échec du chargement de tous les contacts",
     "contactUpdated": "Contact mis à jour avec succès",
+    "itilAssessmentUpdateFailed": "Échec de la mise à jour de l’impact et de l’urgence ITIL",
+    "itilAssessmentUpdated": "Impact et urgence ITIL mis à jour avec succès",
     "itilImpactUpdated": "Impact ITIL mis à jour avec succès",
     "itilUrgencyUpdated": "Urgence ITIL mise à jour avec succès",
     "itilImpactUpdateFailed": "Échec de la mise à jour de l'impact ITIL",

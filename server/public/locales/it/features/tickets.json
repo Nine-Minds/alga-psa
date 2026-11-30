@@ -460,6 +460,8 @@
     "watchListUpdateFailed": "Impossibile aggiornare l'elenco di controllo",
     "loadAllContactsFailed": "Impossibile caricare tutti i contatti",
     "contactUpdated": "Contatto aggiornato con successo",
+    "itilAssessmentUpdateFailed": "Impossibile aggiornare l’impatto e l’urgenza ITIL",
+    "itilAssessmentUpdated": "Impatto e urgenza ITIL aggiornati con successo",
     "itilImpactUpdated": "Impatto ITIL aggiornato con successo",
     "itilUrgencyUpdated": "Urgenza ITIL aggiornata con successo",
     "itilImpactUpdateFailed": "Impossibile aggiornare l'impatto ITIL",

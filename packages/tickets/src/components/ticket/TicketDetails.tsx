@@ -2850,35 +2850,28 @@ const handleClose = () => {
         }
     };
 
-    const handleItilFieldChange = async (field: string, value: any) => {
+    /**
+     * R4: Impact and Urgency are one value. A write that carries both halves goes in **one**
+     * statement, whichever host rendered this screen — on a ticket with no assessment yet each half
+     * on its own is refused, and writing them one after the other would refuse the first and lose
+     * the pair. Hosts that pass `onBatchTicketUpdate` route through their own batch; the drawers
+     * that do not land here.
+     */
+    const handleItilFieldsChange = async (fields: Record<string, unknown>) => {
+        const changedFields = Object.keys(fields);
+        if (changedFields.length === 0) return;
+        const pair = changedFields.includes('itil_impact') && changedFields.includes('itil_urgency');
         try {
             // First update local state immediately for UI responsiveness
-            switch (field) {
-                case 'itil_impact':
-                    setItilImpact(value);
-                    break;
-                case 'itil_urgency':
-                    setItilUrgency(value);
-                    break;
-                // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
-            }
+            // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
+            if ('itil_impact' in fields) setItilImpact(fields.itil_impact as number | undefined);
+            if ('itil_urgency' in fields) setItilUrgency(fields.itil_urgency as number | undefined);
 
-            // Create update object with the specific ITIL field
-            const updateData: any = {};
-            updateData[field] = value;
+            // NOTE: the priority mapping is the server's: it derives the matrix priority from
+            // Impact × Urgency in the same write (R4).
+            const updateData: any = { ...fields };
 
-            // If we're updating impact or urgency, calculate the new ITIL priority
-            if (field === 'itil_impact' || field === 'itil_urgency') {
-                const currentImpact = field === 'itil_impact' ? value : itilImpact;
-                const currentUrgency = field === 'itil_urgency' ? value : itilUrgency;
-
-                // NOTE: Priority mapping is now handled in the backend
-                // The backend will calculate and map ITIL priority to the correct priority_id
-            }
-
-            // NOTE: Category management is now unified through the CategoryPicker
-
-            await runWithPendingLiveFields([field], async () => {
+            await runWithPendingLiveFields(changedFields, async () => {
                 const result = await updateTicketWithCache(ticket.ticket_id!, updateData);
                 if (isReturnedActionError(result)) {
                     throw result;
@@ -2895,21 +2888,29 @@ const handleClose = () => {
             setUpdatedByUser(localActor);
             // R4: the server derives the priority from Impact × Urgency in the same write, so the
             // screen re-reads rather than keep showing the priority the ticket held before.
-            await refreshTicketSnapshot([field]);
+            await refreshTicketSnapshot(changedFields);
             onSaved?.();
 
-            if (field === 'itil_impact') {
+            if (pair) {
+                toast.success(t('messages.itilAssessmentUpdated'));
+            } else if (changedFields.includes('itil_impact')) {
                 toast.success(t('messages.itilImpactUpdated'));
-            } else if (field === 'itil_urgency') {
+            } else if (changedFields.includes('itil_urgency')) {
                 toast.success(t('messages.itilUrgencyUpdated'));
             }
         } catch (error) {
-            if (field === 'itil_urgency') {
+            if (pair) {
+                handleTicketActionError(error, t('messages.itilAssessmentUpdateFailed'));
+            } else if (changedFields.includes('itil_urgency')) {
                 handleTicketActionError(error, t('messages.itilUrgencyUpdateFailed'));
             } else {
                 handleTicketActionError(error, t('messages.itilImpactUpdateFailed'));
             }
         }
+    };
+
+    const handleItilFieldChange = async (field: string, value: any) => {
+        await handleItilFieldsChange({ [field]: value });
     };
 
     // Handler for batch save changes from TicketInfo
@@ -3015,20 +3016,18 @@ const handleClose = () => {
                 ) {
                     await refreshTicketSnapshot(Object.keys(ticketChanges));
                 }
-                for (const [field, value] of itilEntries) {
-                    await handleItilFieldChange(field, value);
-                }
+                // Both halves in one statement (R4), never one write per half.
+                await handleItilFieldsChange(Object.fromEntries(itilEntries));
                 onSaved?.();
                 return true;
             }
 
-            for (const [field, value] of entries) {
-                if (field === 'itil_impact' || field === 'itil_urgency') {
-                    await handleItilFieldChange(field, value);
-                } else {
-                    await handleSelectChange(field as keyof ITicket, value as string | null);
-                }
+            for (const [field, value] of ticketEntries) {
+                await handleSelectChange(field as keyof ITicket, value as string | null);
             }
+            // The assessment last and in one statement: the board or category this batch also
+            // carries is in place by then, and a pair is never split into two refused halves (R4).
+            await handleItilFieldsChange(Object.fromEntries(itilEntries));
             return true;
         } catch (error) {
             console.error('Error in batch save:', error);
@@ -3036,7 +3035,7 @@ const handleClose = () => {
         }
     }, [
         confirmBundlePropagation,
-        handleItilFieldChange,
+        handleItilFieldsChange,
         handleSelectChange,
         hasItilAssessment,
         localActor,

@@ -428,6 +428,8 @@
     "watchListUpdateFailed": "Det gick inte att uppdatera bevakningslistan",
     "loadAllContactsFailed": "Det gick inte att läsa in alla kontakter",
     "contactUpdated": "Kontakten har uppdaterats",
+    "itilAssessmentUpdateFailed": "ITIL-påverkan och brådskan kunde inte uppdateras",
+    "itilAssessmentUpdated": "ITIL-påverkan och brådskan har uppdaterats",
     "itilImpactUpdated": "ITIL-påverkan har uppdaterats",
     "itilUrgencyUpdated": "ITIL-brådskan har uppdaterats",
     "itilImpactUpdateFailed": "Det gick inte att uppdatera ITIL-påverkan",
