@@ -134,7 +134,8 @@ const mapQuoteItemToViewModel = (
     applies_to_service_id: item.applies_to_service_id ?? null,
     tax_region: item.tax_region ?? null,
     tax_rate: item.tax_rate ?? null,
-    location_id: locationId,
+    // An unresolved location (another client's, or gone) renders as "no location": the line joins the unassigned group.
+    location_id: resolvedLocation ? locationId : null,
     location: resolvedLocation,
   };
 };
@@ -198,9 +199,12 @@ const buildLocationGroups = (
 async function fetchQuoteItemLocations(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
+  clientId: string | null | undefined,
   locationIds: string[],
 ): Promise<QuoteViewModelLocation[]> {
-  if (locationIds.length === 0) return [];
+  // Only the quote's own client's locations resolve; a client-less quote resolves none. A line pinned to a
+  // location of another client renders as "no location" instead of leaking that client's name and address.
+  if (locationIds.length === 0 || !clientId) return [];
   const rows = await tenantDb(knexOrTrx, tenant).table('client_locations')
     .select(
       'location_id as id',
@@ -215,6 +219,7 @@ async function fetchQuoteItemLocations(
       'country_name',
       'region_code',
     )
+    .where('client_id', clientId)
     .whereIn('location_id', locationIds);
 
   return rows.map((row: Record<string, unknown>) => {
@@ -718,7 +723,7 @@ export async function mapLoadedQuoteToViewModel(
       signerName: signer?.signerName,
       signerContactId: signer?.signerContactId,
     }),
-    fetchQuoteItemLocations(knexOrTrx, tenant, locationIds),
+    fetchQuoteItemLocations(knexOrTrx, tenant, quote.client_id, locationIds),
   ]);
 
   const locationsById = new Map<string, QuoteViewModelLocation>();
