@@ -167,6 +167,19 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect((await stored()).invoice_template_id).toBeNull();
   });
 
+  it('updateClientBillingScheduleAsync refuses a billing cycle change without billing:update and allows it with', async () => {
+    const { updateClientBillingScheduleAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
+    const before = await stored();
+    expect(before.billing_cycle).toBe('monthly');
+    const change = { clientId, billingCycle: 'quarterly' as const, anchor: { dayOfMonth: 1, monthOfYear: 1 } };
+    actor.user = editor;
+    await expect(updateClientBillingScheduleAsync(change)).rejects.toThrow(/billing/i);
+    expect((await stored()).billing_cycle).toBe('monthly');
+    actor.user = billingEditor;
+    await expect(updateClientBillingScheduleAsync(change)).resolves.toEqual({ success: true });
+    expect((await stored()).billing_cycle).toBe('quarterly');
+  });
+
   // Importer fixtures: own roles, users and clients per case, independent of the tests above.
   const importFixture = async (label: string) => {
     const tag = `${label} ${randomUUID().slice(0, 6)}`;

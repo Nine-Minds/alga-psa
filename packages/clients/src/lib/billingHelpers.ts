@@ -191,10 +191,14 @@ export const createNextBillingCycleAsync = withAuth(async (
 });
 
 export const updateClientBillingScheduleAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   input: UpdateClientBillingScheduleInput
 ): Promise<{ success: true }> => {
+  // billing_cycle and the anchor are client billing columns: changing the schedule needs billing:update, like updateClient.
+  if (!await hasPermission(user, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action)) {
+    throw new Error('Permission denied: Cannot update client billing settings');
+  }
   const { knex } = await createTenantKnex();
 
   // Route through the shared cadence-change layer so the scalar, anchor, cycle
