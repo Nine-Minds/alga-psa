@@ -270,10 +270,17 @@ describe('template cadence owner roundtrip actions', () => {
     expect(draft).toMatchObject({
       contract_id: 'contract-1',
       billing_frequency: 'monthly',
-      usage_billing_frequency: 'monthly',
       cadence_owner: 'contract',
       billing_timing: 'advance',
       template_id: 'template-1',
     });
+    // The usage frequency is no longer flattened onto one contract-wide field:
+    // each resumed service carries its own line's cadence owner and frequency,
+    // so a draft that mixes schedules round-trips instead of collapsing onto
+    // whichever line was read last.
+    expect((draft as any).usage_billing_frequency).toBeUndefined();
+    expect((draft as any).usage_services).toEqual([
+      expect.objectContaining({ billing_frequency: 'monthly', cadence_owner: 'contract' }),
+    ]);
   });
 });

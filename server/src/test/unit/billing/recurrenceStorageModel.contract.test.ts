@@ -359,7 +359,10 @@ describe('recurrence storage model contracts', () => {
     expect(contractLineMappingActions).toContain('billingTiming: dbUpdateData.billing_timing,');
     expect(contractLineMappingActions).toContain('billing_timing: recurringAuthoringPolicy.billingTiming,');
     expect(contractLineMappingModel).toContain('return normalizeLiveRecurringStorage(line);');
-    expect(contractLineMappingModel).toContain("first(['cadence_owner', 'billing_timing', 'contract_line_type']);");
+    // `billing_frequency` joined this read because the client-cadence rule needs
+    // the STORED frequency as the policy's fallback: that is what tells an
+    // untouched legacy mismatch apart from a requested divergent frequency.
+    expect(contractLineMappingModel).toContain("first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);");
     expect(contractLineMappingModel).toContain('billing_timing: recurringAuthoringPolicy.billingTiming,');
     expect(contractLineMappingModel).toContain("'billing_timing',");
     expect(packageRepository).toContain('return normalizeLiveRecurringStorage(row);');

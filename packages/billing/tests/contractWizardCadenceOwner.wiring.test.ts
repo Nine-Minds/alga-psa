@@ -12,9 +12,14 @@ describe('contract wizard cadence_owner wiring', () => {
     expect(source).toContain("from '@shared/billingClients/recurringAuthoringPolicy';");
     expect(source).toContain('resolveRecurringAuthoringPolicy');
     expect(source.match(/const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy\(/g)?.length).toBe(2);
-    expect(source.match(/billing_timing: (?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy)\.billingTiming/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(source.match(/cadence_owner: (?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy)\.cadenceOwner/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(source.match(/billing_cycle_alignment: (?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy)\.billingCycleAlignment/g)?.length).toBeGreaterThanOrEqual(4);
+    // `groupPolicy` / `usageLinePolicy` are the per-line-group resolutions the
+    // client-cadence frequency rule needs: a line group states its own cadence
+    // owner and frequency, and the contract-wide policy is only its fallback.
+    // They write the same three columns, so they count here too.
+    const policies = '(?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy|usageLinePolicy|groupPolicy)';
+    expect(source.match(new RegExp(`billing_timing: ${policies}\\.billingTiming`, 'g'))?.length).toBeGreaterThanOrEqual(4);
+    expect(source.match(new RegExp(`cadence_owner: ${policies}\\.cadenceOwner`, 'g'))?.length).toBeGreaterThanOrEqual(4);
+    expect(source.match(new RegExp(`billing_cycle_alignment: ${policies}\\.billingCycleAlignment`, 'g'))?.length).toBeGreaterThanOrEqual(4);
     expect(source).toContain("let cadenceOwner: CadenceOwner = 'client';");
     expect(source).toContain('cadence_owner: cadenceOwner,');
   });

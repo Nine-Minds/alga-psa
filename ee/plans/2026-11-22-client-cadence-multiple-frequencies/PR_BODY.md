@@ -65,8 +65,34 @@ contract-anniversary schedules are unchanged. There is no data migration.
   and explains that rates do not scale. The transaction refreshes only line
   frequencies matching the previous client cycle; legacy mismatches are not rewritten.
 - Mismatch chips and the billing-dashboard audit expose existing divergent lines.
-  Portal labels, contract reports and the simulator use effective cadence. Bucket
-  fallback periods handle every client cycle. Cycle names and prompts are localized.
+  The audit is authorized per client, not just per tenant: the caller's client
+  read scope is compiled into both the paged read and the total, so an MSP user a
+  bundle narrows to a portfolio or a selected set of clients never receives
+  another client's name, contract, rate or mismatch count from it.
+- Portal labels, contract reports, the simulator and the **EE document-assist
+  context** use the effective cadence. The LLM context stated the stored
+  `contracts.billing_frequency`, so a quarterly contract-cadence line could read
+  as monthly there while the corrected screens said quarterly; it now derives the
+  cadence from the lines and says nothing about billing when they disagree.
+  Bucket fallback periods handle every client cycle. Cycle names and prompts are
+  localized.
+- **Add from Presets validates every selected source before the first copy.** The
+  preflight only looked at client-cadence presets, so a preset stored on the
+  contract's own schedule at a weekly frequency — which the copy refuses, because
+  that schedule materializes no periods for it — was met only after a valid
+  preset beside it had been committed in its own transaction. One shared
+  `resolveCopiedRecurringLineIntent` now answers for both cadence owners, so the
+  batch is blocked with that message before anything is written, and a refusal
+  that still happens refreshes the list rather than reporting a failure over a
+  line that was added.
+- **A prepaid block keeps its own schedule through resume.** A resumed draft
+  settles on one contract-wide cadence owner (the client's as soon as any line
+  follows it), and the block was rebuilt from that answer — moving a
+  contract-anniversary block onto the client's schedule at the same frequency,
+  which the monthly-total guard cannot see. The block now carries its own
+  `cadence_owner` and `billing_frequency` through resume, is resolved per line on
+  save like every other line group, and is on the round-trip fidelity check as a
+  `prepaid` entry, so a resume that would re-anchor it is refused instead.
 
 ## Deployment and API compatibility
 
@@ -130,14 +156,6 @@ card's period regeneration or selective frequency refresh. Quick Add and Add Lin
 require a resolved client cycle before saving; a failed or billing-redacted lookup
 keeps submission blocked.
 
-The EE document-assist context builder
-(`packages/ee/src/services/documentAssistContextService.ts`) still describes a
-contract with the stored `contracts.billing_frequency`, so its LLM context can
-disagree with the corrected screens. It is left as a known gap: `packages/ee`
-imports nothing from `@alga-psa/shared` (the stub graph would gain an
-`ee-stubs -> shared` project cycle), and duplicating the cadence derivation there
-would be a second copy of the rule this card centralises.
-
 The previously observed wizard contracts-list refresh failure remains unattributed;
 this PR does not claim to fix it.
 
@@ -155,21 +173,33 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest review-correction round: the three reported findings (stale template
-frequency approval across a destination change, unvalidated contract-cadence
-template copies, and the ignored header frequency select) are fixed and covered.
-**339 tests passed across 47 focused suites** for the changed surfaces — the
-cadence domain rules (including the new contract-cadence copy refusal), the
-template-lines step and its helpers, the authoring UI (including the new header
-notice), the wiring guards, the wizard rendering suites, the REST contract-line
-cadence suites and the preset/repository copy suites. Two failures reproduced
-unchanged from before this round (`contractWizardCadenceOwner.wiring` T106/T231
-and `templateCadenceOwnerRoundTrip.actions` T120), in sources this round does not
-touch. Translations validate across all ten locales with the glossary gate green
-(30 glossary tests), and shared, billing, clients and server TypeScript compile.
-A single headless load of a contract detail page on the slot rendered the header
-card with no page errors (the slot's dev server needed a stale `packages/core`
-rebuild first, a build artifact of the main merge, not a repo change).
+Latest review-correction round: the four reported findings (unauthorized audit
+scope, the obsolete document-assist frequency, the unpreflighted contract-cadence
+preset, and the prepaid block re-anchored on resume) are fixed and covered, and
+the reported red assertions are reconciled with the implementation they describe.
+**439 tests passed across 48 focused suites** — the cadence domain rules
+(including the new copy preflight parity against the server refusal), the audit
+authorization and query suites, the new preset-refusal and document-assist
+suites, the recurring-shape projection, the resume action suite, the wiring
+guards, the authoring and localization UI suites, and the REST contract-line
+cadence suites. The two assertions the review reported red
+(`contractWizardCadenceOwner.wiring` T106/T231 and
+`templateCadenceOwnerRoundTrip.actions` T120) now assert what the card
+implements: the per-line-group policy variables that write the cadence columns,
+and the per-service frequency that replaced the flattened contract-wide field.
+Two further assertions of the same kind were reconciled with it — the hourly
+resume case (two hourly lines on different frequencies now round-trip instead of
+being refused) and `recurrenceStorageModel` T246 (`billing_frequency` joined the
+stored-fallback read). The two guarded DB suites that cover the changed prepaid
+and engine paths were run against a disposable migrated database
+(`prepaidBlockWizardSubmission.db`, `billingFrequencyClientCadence.db`: 14 tests
+passing); that database and its schema template were dropped afterwards.
+`server/src/test/infrastructure/billing/quotes/quoteConversion.test.ts` was not
+run: it expects its own Postgres on port 5472, which this environment does not
+provide, and this round changes nothing on the conversion path. Billing and
+server TypeScript compile and `git diff --check` is clean. No locale file changed
+this round. No new browser walkthrough, production query, container, full-suite
+run or CI polling was performed.
 
 Previous review-correction round: the two correctness findings then reported were
 fixed and covered (**111 tests across 4 focused suites**: cadence domain rules
