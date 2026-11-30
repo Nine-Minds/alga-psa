@@ -140,6 +140,20 @@ function buildInlineCid(params: {
   return `ticket-${scope}-${ticketId}-${fileId}-${index + 1}@alga-psa`;
 }
 
+/** Must stay in sync with `buildInlineCid`. */
+const INLINE_CID_REGEX = /^ticket-(?:comment|description)-.+@alga-psa$/;
+
+/**
+ * True only for the CIDs this module mints. Those parts exist solely because the
+ * rewritten body points at them, so one that the finally rendered body does not
+ * reference is dead weight. Other senders assign a CID to a part that is also an
+ * attachment in its own right (a comment's image file, which the "Attached
+ * files" list deliberately omits), and dropping those would lose the file.
+ */
+export function isInlineTicketImageCid(cid: string | undefined): boolean {
+  return Boolean(cid && INLINE_CID_REGEX.test(cid));
+}
+
 function isImageMimeType(mimeType: string | null | undefined): boolean {
   return Boolean(mimeType && mimeType.toLowerCase().startsWith('image/'));
 }

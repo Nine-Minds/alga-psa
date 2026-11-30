@@ -13,6 +13,7 @@ import { getTenantContext } from '@alga-psa/db';
 import { resolveProviderAttachmentBudget } from '../../../lib/notifications/providerAttachmentBudget';
 import {
   extractDocumentViewFileId,
+  isInlineTicketImageCid,
   rewriteTicketImagesToCid,
 } from '../../../lib/eventBus/subscribers/ticketCommentInlineImageEmail';
 
@@ -323,6 +324,16 @@ describe('ticketCommentInlineImageEmail', () => {
 
     expect(result.attachments[0]?.cid).toBe('ticket-description-ticket-1-file-1-1@alga-psa');
     expect(result.html).toContain('src="cid:ticket-description-ticket-1-file-1-1@alga-psa"');
+    // The send drops an unreferenced part only for the CIDs minted here.
+    expect(isInlineTicketImageCid(result.attachments[0]?.cid)).toBe(true);
+  });
+
+  it('isInlineTicketImageCid ignores CIDs other senders mint', () => {
+    expect(isInlineTicketImageCid('ticket-comment-ticket-1-file-1-1@alga-psa')).toBe(true);
+    // prepareCommentAttachmentEmail's CID for a comment's image file, which is an
+    // attachment in its own right even when the body never links to it.
+    expect(isInlineTicketImageCid('comment-c1-doc-1@alga-psa')).toBe(false);
+    expect(isInlineTicketImageCid(undefined)).toBe(false);
   });
 
   it('extractDocumentViewFileId parses relative and absolute document-view URLs', () => {

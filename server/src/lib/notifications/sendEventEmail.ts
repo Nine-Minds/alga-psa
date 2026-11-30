@@ -22,6 +22,7 @@ import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/share
 import { persistReplyToken } from './replyTokenPersistence';
 import { lookupEmailTemplate } from './emailTemplateLookup';
 import { isTicketEmailTemplate, templateVariablesHiddenFromClients } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
+import { isInlineTicketImageCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
 
 /** The comment email in either rendering: the internal template or its client counterpart. */
 const isTicketCommentTemplate = (template: string): boolean => isTicketEmailTemplate(template, 'ticket-comment-added');
@@ -57,20 +58,25 @@ function warnAboutVariablesHiddenFromClients(
   });
 }
 /**
- * An inline part is only worth sending if the rendered body shows it. A caller
- * attaches the images of the variable it expects the template to print, but the
- * template that actually renders is the tenant's if they have one: a Description
- * box still printing `ticket.description` instead of `ticket.descriptionHtml`
- * displays no image, and every unreferenced CID part then shows up as a stray
- * attachment on the message. File attachments (no `cid`) are never inline and
- * always kept.
+ * An inline-only part is only worth sending if the rendered body shows it. A
+ * caller attaches the images of the variable it expects the template to print,
+ * but the template that actually renders is the tenant's if they have one: a
+ * Description box still printing `ticket.description` instead of
+ * `ticket.descriptionHtml` displays no image, and every unreferenced CID part
+ * then shows up as a stray attachment on the message.
+ *
+ * Only the ticket inline-image CIDs are inline-only. A part with any other CID —
+ * or none at all — is a file the recipient is meant to receive whether or not the
+ * body links to it, so it is always kept.
  */
 export function retainReferencedInlineAttachments(
   html: string,
   attachments: EmailAttachment[] | undefined,
 ): EmailAttachment[] | undefined {
   if (!attachments?.length) return attachments;
-  const referenced = attachments.filter((attachment) => !attachment.cid || html.includes(attachment.cid));
+  const referenced = attachments.filter(
+    (attachment) => !isInlineTicketImageCid(attachment.cid) || html.includes(attachment.cid!),
+  );
   return referenced.length === attachments.length ? attachments : referenced;
 }
 

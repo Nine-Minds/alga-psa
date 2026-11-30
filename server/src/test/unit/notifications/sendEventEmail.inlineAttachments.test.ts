@@ -36,6 +36,17 @@ describe('retainReferencedInlineAttachments', () => {
     expect(retainReferencedInlineAttachments(html, attachments)).toEqual([referenced, file]);
   });
 
+  it('keeps a comment attachment whose image the body never links to', () => {
+    // prepareCommentAttachmentEmail gives every image document a CID by mime type
+    // alone and keeps image names out of the "Attached files" list, so a body that
+    // never names the file (an SVG, served from /api/documents/download) has no
+    // `cid:` reference. The part is still the file the recipient must receive.
+    const attachments = [inline('comment-c1-d1@alga-psa'), file];
+    const html = '<p>See the diagram.</p>';
+
+    expect(retainReferencedInlineAttachments(html, attachments)).toBe(attachments);
+  });
+
   it('leaves an empty or absent attachment list alone', () => {
     expect(retainReferencedInlineAttachments('<p>hi</p>', [])).toEqual([]);
     expect(retainReferencedInlineAttachments('<p>hi</p>', undefined)).toBeUndefined();
