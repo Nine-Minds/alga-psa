@@ -47,8 +47,9 @@
  *     gets the swap;
  *   - the journal row goes in BEFORE the change it describes and in the same transaction, so a
  *     stop in the middle can leave neither a change `down()` cannot see nor a journal row for a
- *     change that never happened. The pairs already journalled are loaded per tenant, so a re-run
- *     of a half-finished step records nothing twice.
+ *     change that never happened. An attempt the lock bound cut short takes its journal row with
+ *     it, so the attempt that replaces it writes the row again. The pairs already journalled are
+ *     loaded per tenant, so a re-run of a half-finished step records nothing twice.
  *
  * Idempotent: a second run finds every link set, every copy present and every reference already
  * pointing at the board's own copy, so it writes nothing — and therefore no journal row either.
@@ -505,7 +506,9 @@ async function journalThenWrite(knex, tenant, row, write) {
  * is about to make — in the swap's own transaction, ahead of the write, so the two commit together
  * and a stop can never leave a swap unjournalled. A pair is journalled once: `known` holds the
  * pairs already committed (loaded per tenant, so a re-run does not duplicate) and `pending` the
- * ones this transaction added, which are promoted to `known` only once it has committed.
+ * ones ONE attempt added, which are promoted to `known` only once that attempt has committed. An
+ * attempt that rolls back takes its journal rows with it, so its `pending` set is discarded too
+ * and the retry journals the pair again.
  */
 function journalPen(knex, tenant, boardId, repoint, mapped, known) {
   return {
@@ -541,14 +544,19 @@ function silentPen(knex, tenant) {
  * the journal row ahead of it in the same short transaction. A set-based statement needs no
  * re-read — it moves whatever points at the old id at the moment it runs, so a row an admin has
  * just pointed somewhere else is left alone by the WHERE clause itself.
+ *
+ * The pending set is created inside the attempt: when a retried attempt rolls back it takes its
+ * journal row with it, so the memory of having written one must go with it as well. Otherwise the
+ * retry would skip the insert and commit a swap with no `replace` row behind it.
  */
 async function swapColumn(pen, { table, column, boardId, oldId, newId }) {
-  const pending = new Set();
-  await withShortTransaction(pen.knex, async (trx) => {
+  const pending = await withShortTransaction(pen.knex, async (trx) => {
+    const attempt = new Set();
     const db = tenantDb(trx, pen.tenant);
-    await pen.before(db, [oldId], pending);
+    await pen.before(db, [oldId], attempt);
     // migration-lint: allow UNRESOLVED - table is one of the literal COLUMN_SITES above, and this is one tenant-scoped set of rows by (board_id, category id)
     await db.table(table).where({ board_id: boardId, [column]: oldId }).update({ [column]: newId });
+    return attempt;
   });
   pen.settle(pending);
 }
@@ -562,21 +570,24 @@ async function swapColumn(pen, { table, column, boardId, oldId, newId }) {
  *
  * `apply(document, replaced)` re-checks the row's own board scope and mutates the document in
  * place, returning whether anything changed.
+ *
+ * The pending set belongs to one attempt, for the reason given on `swapColumn`.
  */
 async function swapJson(pen, { table, where, column, apply }) {
-  const pending = new Set();
-  const replaced = await withShortTransaction(pen.knex, async (trx) => {
+  const { replaced, pending } = await withShortTransaction(pen.knex, async (trx) => {
+    const attempt = new Set();
+    const nothing = { replaced: new Set(), pending: attempt };
     const db = tenantDb(trx, pen.tenant);
     const fresh = await db.table(table).where(where).forUpdate().first(column);
-    if (!fresh) return new Set();
+    if (!fresh) return nothing;
     const document = asObject(fresh[column]);
-    if (!document) return new Set();
+    if (!document) return nothing;
     const found = new Set();
-    if (!apply(document, found)) return new Set();
-    await pen.before(db, found, pending);
+    if (!apply(document, found)) return nothing;
+    await pen.before(db, found, attempt);
     // migration-lint: allow UNRESOLVED - table is one of the literal JSON sites of step 4, and this is one tenant-scoped row by primary key, its JSON read under lock and written back as a parameter
     await db.table(table).where(where).update({ [column]: JSON.stringify(document) });
-    return found;
+    return { replaced: found, pending: attempt };
   });
   pen.settle(pending);
   return replaced;

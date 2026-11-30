@@ -228,6 +228,40 @@ describe('ITIL per-board category migration', () => {
     return db('tickets').where({ tenant, ticket_id: ticketId }).first();
   }
 
+  /**
+   * Makes the FIRST row-touching UPDATE on `table` fail with 55P03 — the code the migration's
+   * short transaction retries. It stands in for a lock wait past the 2s bound: the counter is a
+   * sequence, so it survives the rollback of the attempt it aborted and the retry goes through.
+   */
+  async function failFirstUpdate(table: string): Promise<void> {
+    await db.raw('CREATE SEQUENCE itil_fail_once_seq');
+    await db.raw(`
+      CREATE FUNCTION itil_fail_once() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF nextval('itil_fail_once_seq') = 1 THEN
+          RAISE EXCEPTION 'canceling statement due to lock timeout' USING ERRCODE = '55P03';
+        END IF;
+        RETURN NEW;
+      END $$;
+    `);
+    await db.raw(
+      'CREATE TRIGGER itil_fail_once_trigger BEFORE UPDATE ON ?? FOR EACH ROW EXECUTE FUNCTION itil_fail_once()',
+      [table]
+    );
+  }
+
+  /** How many row-touching UPDATEs the trigger saw. Two means the retry ran. */
+  async function failedUpdateAttempts(): Promise<number> {
+    const { rows } = await db.raw('SELECT last_value, is_called FROM itil_fail_once_seq');
+    return rows[0].is_called ? Number(rows[0].last_value) : 0;
+  }
+
+  async function clearFailFirstUpdate(table: string): Promise<void> {
+    await db.raw('DROP TRIGGER IF EXISTS itil_fail_once_trigger ON ??', [table]);
+    await db.raw('DROP FUNCTION IF EXISTS itil_fail_once()');
+    await db.raw('DROP SEQUENCE IF EXISTS itil_fail_once_seq');
+  }
+
   // -------------------------------------------------------------------------
   // Schema (F022, F029)
   // -------------------------------------------------------------------------
@@ -1081,6 +1115,84 @@ describe('ITIL per-board category migration', () => {
     expect(await db('itil_category_remap').where({ tenant: scenario.tenant, kind: 'replace', board_id: first }))
       .toHaveLength(0);
   });
+
+  // A trigger on a distributed table needs citus.enable_unsafe_triggers, so the two retry tests
+  // below run on plain Postgres; what they cover is the migration's own bookkeeping, not Citus.
+  it.skipIf(isCitus)(
+    'T326: a column swap whose first attempt loses the lock race still journals the pair exactly once',
+    async () => {
+      const scenario = await newTenant();
+      const first = await addBoard(scenario, 'ITIL One', 'itil');
+      const second = await addBoard(scenario, 'ITIL Two', 'itil');
+      await addLegacySet(scenario, first);
+      const ticketId = randomUUID();
+      await db('tickets').insert({
+        tenant: scenario.tenant, ticket_id: ticketId, board_id: second,
+        category_id: scenario.categories.Hardware,
+      });
+
+      await failFirstUpdate('tickets');
+      let attempts = 0;
+      try {
+        await up();
+        attempts = await failedUpdateAttempts();
+      } finally {
+        await clearFailFirstUpdate('tickets');
+      }
+
+      // The first attempt journalled the pair and then lost the ticket row; the retry committed.
+      expect(attempts).toBe(2);
+      const copy = await copyOn(scenario.tenant, second, STD.hardware);
+      expect((await ticket(scenario.tenant, ticketId)).category_id).toBe(copy.category_id);
+      const replacements = await db('itil_category_remap').where({
+        tenant: scenario.tenant, kind: 'replace', board_id: second,
+        old_category_id: scenario.categories.Hardware,
+      });
+      expect(replacements).toHaveLength(1);
+      expect(replacements[0].new_category_id).toBe(copy.category_id);
+
+      await down();
+      expect((await ticket(scenario.tenant, ticketId)).category_id).toBe(scenario.categories.Hardware);
+    }
+  );
+
+  it.skipIf(isCitus)(
+    'T327: a JSON swap whose first attempt loses the lock race still journals the pair exactly once',
+    async () => {
+      const scenario = await newTenant();
+      const first = await addBoard(scenario, 'ITIL One', 'itil');
+      const second = await addBoard(scenario, 'ITIL Two', 'itil');
+      await addLegacySet(scenario, first);
+      const viewId = randomUUID();
+      await db('list_views').insert({
+        tenant: scenario.tenant, view_id: viewId, list_key: 'tickets',
+        settings: JSON.stringify({ filters: { boardId: second, categoryId: scenario.categories.Hardware } }),
+      });
+
+      await failFirstUpdate('list_views');
+      let attempts = 0;
+      try {
+        await up();
+        attempts = await failedUpdateAttempts();
+      } finally {
+        await clearFailFirstUpdate('list_views');
+      }
+
+      expect(attempts).toBe(2);
+      const copy = await copyOn(scenario.tenant, second, STD.hardware);
+      const view = async () => db('list_views').where({ tenant: scenario.tenant, view_id: viewId }).first();
+      expect((await view()).settings.filters.categoryId).toBe(copy.category_id);
+      expect(
+        await db('itil_category_remap').where({
+          tenant: scenario.tenant, kind: 'replace', board_id: second,
+          old_category_id: scenario.categories.Hardware,
+        })
+      ).toHaveLength(1);
+
+      await down();
+      expect((await view()).settings.filters.categoryId).toBe(scenario.categories.Hardware);
+    }
+  );
 
   it('T074: deletes no category row', async () => {
     const scenario = await newTenant();

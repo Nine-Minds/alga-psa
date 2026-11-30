@@ -2213,6 +2213,26 @@
     "description": "down() restores exactly the flags up() changed: a flag cleared on a non-ITIL board comes back, a row that held a link without the flag does not gain one, and a never-flagged row is untouched"
   },
   {
+    "id": "T326",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "implemented": true,
+    "description": "A column swap whose first attempt fails with 55P03 after its journal insert is journalled exactly once by the retry that commits, and down() puts the ticket back on the old id"
+  },
+  {
+    "id": "T327",
+    "commitGroup": "category-schema",
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "implemented": true,
+    "description": "A JSON site's swap whose first attempt fails with 55P03 after its journal insert is journalled exactly once by the retry that commits, and down() puts the saved view back on the old id"
+  },
+  {
     "id": "T246",
     "commitGroup": "category-rules",
     "featureIds": [

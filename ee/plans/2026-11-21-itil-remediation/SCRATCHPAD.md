@@ -4886,3 +4886,36 @@ before. 51/51.
 
 The Cheshire Cat may vanish and leave only his grin, and the grin is still enough to tell you which
 cat it was. 😼🗂️
+
+## Round of 2026-11-30: a retried swap that journalled nothing (mc15)
+
+Item 1 of the note, confirmed in the code and then by test. `swapColumn` and `swapJson` built the
+`pending` set **outside** `withShortTransaction` and handed the same set to every attempt.
+`journalPen.before` skips a pair already in `pending`, so after an attempt that journalled the pair
+and then lost the row to the 2s `lock_timeout` (`55P03`, the code the helper retries), the rollback
+took the journal row with it while the set still held the key: the retry skipped the insert, the
+UPDATE committed, and `settle` promoted the key to `known`. References moved with no `replace` row,
+`down()` would leave them on the board's copies and then delete those copies, and a re-run could not
+journal them because the old ids were gone. The `tickets` UPDATE is exactly where a lock wait happens
+while the previous version is still serving, so this was the realistic path.
+
+**Fix.** The set is created inside the attempt and returned from it, so `settle` only ever promotes
+the keys of the attempt that committed; a rolled-back attempt leaves nothing behind in memory either.
+`swapJson` returns `{ replaced, pending }` from the transaction for the same reason. The header
+comment's sentence about a stop leaving no change `down()` cannot see now also says what happens on
+a retry, and `journalPen`'s own comment says "one attempt" rather than "this transaction".
+
+**The seam the tests use.** A second connection holding a row lock past the 2s bound reproduces it
+but depends on timing; the smallest deterministic equivalent is a `BEFORE UPDATE` trigger that raises
+`55P03` on the **first** row-touching UPDATE of the table, counted with a **sequence** — `nextval`
+survives the rollback of the transaction it aborted, so the retry passes the trigger and commits,
+which is precisely the first-attempt-fails shape. T326 does this on `tickets` (a column site) and
+T327 on `list_views` (a JSON site); each asserts the retry ran (the sequence reached 2), that exactly
+one `replace` row exists for the pair, and that `down()` puts the reference back on the old id. Both
+fail on the pre-fix code with "expected [] to have a length of 1" — no journal row at all. They are
+skipped on Citus, where a trigger on a distributed table needs `citus.enable_unsafe_triggers`; what
+they cover is the migration's own bookkeeping, not Citus.
+
+Checks: `itilCategoriesPerBoardMigration.integration.test.ts` 36/36 on this slot's Postgres.
+
+The painters were made to write each rose in the book again when the first page tore out. 🌹🔁📓
