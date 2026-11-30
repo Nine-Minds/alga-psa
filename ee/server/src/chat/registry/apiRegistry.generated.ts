@@ -7012,7 +7012,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/assets/stats",
     "displayName": "Get asset statistics",
     "summary": "Get asset statistics",
-    "description": "Returns tenant-scoped aggregate asset statistics including total counts, counts by type/status/client, warranty counts, and maintenance due/overdue counts. The service runs multiple aggregate queries filtered by context.tenant; assets_by_client is limited to the top 10 client names. The response links currently point at /api/v2/assets paths.",
+    "description": "Returns aggregate statistics over the tenant assets the caller is authorized to read: total and deployed counts, counts by type/status/client, warranty counts, maintenance due/overdue counts, and asset value from purchase_cost (minor units, grouped by currency). Each asset is authorized and projected before it is counted, so fields redacted for the caller never contribute; value fields are omitted rather than reported as partial totals.",
     "tags": [
       "Assets"
     ],
@@ -17749,7 +17749,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/portal-invitations",
     "displayName": "Invite a client's contacts to the client portal",
     "summary": "Invite a client's contacts to the client portal",
-    "description": "Sends client portal invitations for one client: either every eligible contact (all_eligible) or a named subset (contact_ids) validated against the client in the path. Invitations go out one at a time, so a contact that cannot be invited never costs the rest of the batch theirs; the response reports each contact's outcome and the request is a 200 even when some were skipped or failed.",
+    "description": "Sends client portal invitations for one client: every eligible contact (all_eligible), only those whose invitation expired or is still pending (invitation_states), or a named subset (contact_ids) validated against the client in the path. Invitations go out one at a time, so a contact that cannot be invited never costs the rest of the batch theirs; the response reports each contact's outcome and the request is a 200 even when some were skipped or failed.",
     "tags": [
       "Portal Invitations"
     ],
@@ -17795,9 +17795,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "all_eligible": {
           "type": "boolean",
           "description": "Invite every active contact of the client that has no client portal user yet. Ignored when contact_ids is given."
+        },
+        "invitation_states": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "expired",
+              "pending"
+            ]
+          },
+          "minItems": 1,
+          "description": "Narrows the contacts to those whose latest invitation is expired and/or still pending — the chase-up case. A contact whose latest invitation was used or revoked is in neither state, whatever older invitations it has. A resend renews the link for the tenant's full invitation validity. Narrower than all_eligible, and it also narrows contact_ids: an id whose invitation is no longer in one of these states comes back as skipped with INVITATION_STATE_MISMATCH."
         }
       },
-      "description": "Supply contact_ids, or all_eligible=true. One of the two is required."
+      "description": "Supply contact_ids, all_eligible=true, or invitation_states. One of the three is required."
     },
     "responseBodySchema": {
       "type": "object",
@@ -17849,7 +17861,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/portal-invitations/bulk",
     "displayName": "Invite contacts to the client portal in bulk",
     "summary": "Invite contacts to the client portal in bulk",
-    "description": "Sends client portal invitations for the named contacts, which may belong to different clients; each contact is authorized against its own client before anything is sent. Same per-contact result envelope as the client-scoped endpoint.",
+    "description": "Sends client portal invitations for the named contacts, which may belong to different clients; each contact is authorized against its own client before anything is sent. Optional invitation_states narrows contact_ids to expired and/or pending invitations using the same latest-invitation rule as the client-scoped endpoint. Same per-contact result envelope as the client-scoped endpoint.",
     "tags": [
       "Portal Invitations"
     ],
@@ -17880,6 +17892,18 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minItems": 1,
           "maxItems": 500,
           "description": "Contacts to invite, in any client. Each contact is authorized against its own client."
+        },
+        "invitation_states": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "expired",
+              "pending"
+            ]
+          },
+          "minItems": 1,
+          "description": "Narrows the contacts to those whose latest invitation is expired and/or still pending — the chase-up case. A contact whose latest invitation was used or revoked is in neither state, whatever older invitations it has. A resend renews the link for the tenant's full invitation validity. It narrows contact_ids: an id whose invitation is no longer in one of these states comes back as skipped with INVITATION_STATE_MISMATCH."
         }
       },
       "required": [
@@ -30390,7 +30414,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/software/search",
     "displayName": "Search software across the fleet",
     "summary": "Search software across the fleet",
-    "description": "Searches installed software across all assets in the tenant, with filters for name/publisher search, category, software_type, is_managed, is_security_relevant, and client_id. Paginated. Authenticated by the global x-api-key middleware and tenant-scoped by the underlying withAuth action (it calls the searchSoftwareFleetWide server action directly rather than using a route-level controller wrapper).",
+    "description": "Searches installed software across all assets in the tenant, with filters for name/publisher search, category, software_type, is_managed, is_security_relevant, and client_id. Paginated. The route bridges the x-api-key identity into the searchSoftwareFleetWide withAuth action (session callers without a key use the session), which is tenant-scoped and requires asset:read and applies record-level read authorization. Missing or invalid credentials return 401, a caller without asset:read returns 403, and invalid parameters return 400.",
     "tags": [
       "Software"
     ],
@@ -30469,7 +30493,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 200
+          "maximum": 100
         }
       },
       {
@@ -53720,23 +53744,40 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "client",
+                "ticket",
+                "project",
+                "project_task",
+                "workflow_form",
+                "opportunity"
+              ]
+            },
+            "tags": {
               "type": "array",
               "items": {
-                "type": "object",
-                "additionalProperties": {}
+                "$ref": "#/components/schemas/WorkV1TagAssignment"
               }
+            },
+            "total_tags": {
+              "type": "integer"
             }
+          },
+          "required": [
+            "entity_id",
+            "entity_type",
+            "tags",
+            "total_tags"
           ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
         }
       },
       "required": [
@@ -53814,6 +53855,100 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "meta": {
           "type": "object",
           "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_tags_entity_entitytype_entityid",
+    "method": "put",
+    "path": "/api/v1/tags/entity/{entityType}/{entityId}",
+    "displayName": "Replace entity tags",
+    "summary": "Replace entity tags",
+    "description": "Replaces the tag set attached to an entity.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "entityType",
+        "in": "path",
+        "required": true,
+        "description": "Tagged entity type from route segment.",
+        "schema": {
+          "type": "string",
+          "description": "Tagged entity type from route segment."
+        }
+      },
+      {
+        "name": "entityId",
+        "in": "path",
+        "required": true,
+        "description": "Tagged entity id from route segment.",
+        "schema": {
+          "type": "string",
+          "description": "Tagged entity id from route segment."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "additionalProperties": {},
+      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "entity_type": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "client",
+                "ticket",
+                "project",
+                "project_task",
+                "workflow_form",
+                "opportunity"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkV1TagAssignment"
+              }
+            },
+            "replaced_count": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "entity_id",
+            "entity_type",
+            "tags",
+            "replaced_count"
+          ]
         }
       },
       "required": [
@@ -54073,23 +54208,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WorkV1TagAssignment"
         }
       },
       "required": [

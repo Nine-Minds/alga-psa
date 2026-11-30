@@ -113,6 +113,7 @@
     "signOut": "Sair",
     "coManaged": "TI cogerida",
     "coManagedArchive": "Arquivo de TI cogerida",
+    "coManagedExport": "Exportar espaço de trabalho",
     "coManagedAdministration": "Acesso e administração",
     "assetsAudits": "Auditorias de locais"
   },

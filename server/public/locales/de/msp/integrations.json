@@ -4778,6 +4778,7 @@
       "contentRequired": "CSV-Inhalt ist erforderlich"
     },
     "clientLookup": {
+      "permissionDenied": "Sie haben keine Berechtigung, Kontakte für diesen Kunden zu erstellen",
       "contactWithoutClient": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits im System ohne Kundenzuordnung",
       "emailOnAnotherClient": "Diese E-Mail-Adresse ist bereits einem anderen Kunden zugeordnet",
       "emailOnAnotherClientNamed": "Diese E-Mail-Adresse ist bereits {{clientName}} zugeordnet"
