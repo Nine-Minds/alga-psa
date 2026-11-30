@@ -30,9 +30,9 @@ export const getXcitiumSettings = action('read', async (_user, tenant) => {
   const hasToken = Boolean(await secrets.getTenantSecret(tenant, XCITIUM_TOKEN_SECRET));
   const mappings: Array<{
     mapping_id: string; external_organization_name: string; external_organization_id: string;
-    client_id: string | null; auto_sync_assets: boolean; contact_assignment_mode: string; last_synced_at: string | null;
+    client_id: string | null; contact_assignment_mode: string; last_synced_at: string | null;
   }> = row ? await db.table('rmm_organization_mappings').where({ integration_id: row.integration_id })
-    .select('mapping_id', 'external_organization_name', 'external_organization_id', 'client_id', 'auto_sync_assets', 'contact_assignment_mode', 'last_synced_at')
+    .select('mapping_id', 'external_organization_name', 'external_organization_id', 'client_id', 'contact_assignment_mode', 'last_synced_at')
     .orderBy('external_organization_name') : [];
   return { isActive: Boolean(row?.is_active), instanceUrl: row?.instance_url ?? '', hasToken, mappings };
 });
@@ -134,18 +134,6 @@ export const disconnectXcitium = action('update', async (_user, tenant) => {
   const secrets = await getSecretProviderInstance();
   await secrets.setTenantSecret(tenant, XCITIUM_TOKEN_SECRET, null);
   return { disconnected: true };
-});
-
-export const setXcitiumCompanyAutoSync = action('update', async (user, tenant, input: { mappingId: string; enabled: boolean }) => {
-  const parsed = z.object({ mappingId: z.string().uuid(), enabled: z.boolean() }).safeParse(input);
-  if (!parsed.success) throw new XcitiumError('Invalid sync settings.');
-  if (parsed.data.enabled && !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot sync assets.');
-  const { knex, integration } = await buildXcitiumClient(tenant);
-  const changed = await tenantDb(knex, tenant).table('rmm_organization_mappings')
-    .where({ integration_id: integration.integration_id, mapping_id: parsed.data.mappingId }).whereNotNull('client_id')
-    .update({ auto_sync_assets: parsed.data.enabled, updated_at: knex.fn.now() });
-  if (!changed) throw new XcitiumError('Map this company to an Alga client first.');
-  return { saved: true };
 });
 
 export const listXcitiumDevices = action('read', async (user, tenant, mappingId: string) => {

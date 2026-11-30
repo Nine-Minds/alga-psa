@@ -36,9 +36,10 @@ hostnames, or device data belong in the repository or its fixtures.
   shared workspaces are protected. This identity is not stored as a signed-in
   user; owner matching is off by default. Devices can also be assigned manually
   through the normal asset UI.
-- Scheduled refresh through the shared RMM job and schedule controls. It is off
-  by default and requires both a global schedule and company opt-in. It refreshes
-  only previously imported device ID/UUID pairs, not other company devices.
+- Scheduled refresh through the shared RMM job and device-sync schedule controls.
+  It is off by default and governed by `rmm_integrations.settings.deviceSync`.
+  Each run refreshes previously imported device ID/UUID pairs for every company
+  mapped to an Alga client. It never imports other company devices.
 - Asset refresh and Remote Desktop through the existing provider dispatch and
   remote-access UI. Links are generated on demand, validated as `crc://` or
   `crcc://`, and never stored. Remote launch requires asset update plus the shared
@@ -58,7 +59,8 @@ asset refresh, remote-link generation, and the registered device-sync strategy.
 Opening settings only reads Alga's local configuration. Saving credentials
 leaves the integration inactive. A successful connection test marks it active but
 does not enable a schedule. The shared scheduler runs only when the integration
-is active and its device-sync setting is enabled; company opt-in is also required.
+is active and its device-sync setting is enabled. Each run refreshes imported
+devices for all mapped companies and skips unmapped companies.
 No alert fetcher or outbound reset adapter is registered.
 
 Use account permissions appropriate to the intended test scope.
@@ -210,8 +212,9 @@ links are never written to asset metadata.
   Import selected. Existing linked devices are refreshed; no duplicates are created.
 - Use View asset to manage contact assignments or launch Remote Desktop from a
   machine with the Xcitium desktop client installed.
-- To exercise recurring refresh, opt the mapped company into Scheduled refresh
-  and enable the shared schedule. The Alga job worker/reconciler must also run.
+- To exercise recurring refresh, enable the shared device-sync schedule. It
+  refreshes imported devices for all mapped companies. The Alga job
+  worker/reconciler must also run.
 - Alert ticket creation and auto-close remain unavailable until the transport is
   verified. Deploying AV/EDR supplies test events but does not itself connect them.
 

@@ -42,10 +42,10 @@ export async function discoverXcitiumCompanies(tenant: string) {
 }
 
 /** Import or refresh one identity explicitly selected by an operator. */
-export async function syncXcitiumCompany(tenant: string, mappingId: string, actorUserId: string | undefined, selection: XcitiumDeviceSelection, scheduled = false) {
+export async function syncXcitiumCompany(tenant: string, mappingId: string, actorUserId: string | undefined, selection: XcitiumDeviceSelection) {
   const selected = xcitiumDeviceSelectionSchema.safeParse(selection);
   if (!selected.success) throw new XcitiumError('Enter the test device ID and UUID before importing.');
-  return syncXcitiumDeviceBatch(tenant, mappingId, actorUserId, [selected.data], { scheduled });
+  return syncXcitiumDeviceBatch(tenant, mappingId, actorUserId, [selected.data]);
 }
 
 /** Read all validated company inventory without importing or enrolling anything. */
@@ -77,11 +77,10 @@ export async function listXcitiumCompanyDevices(tenant: string, mappingId: strin
 /** Validate every selected identity before one atomic import, using a single inventory read. */
 export async function syncXcitiumDeviceBatch(
   tenant: string, mappingId: string, actorUserId: string | undefined, selections: XcitiumDeviceSelection[],
-  options: { scheduled?: boolean; expectedClientId?: string } = {},
+  options: { expectedClientId?: string } = {},
 ) {
   const selected = xcitiumDeviceSelectionsSchema.safeParse(selections);
   if (!selected.success) throw new XcitiumError('Select between 1 and 200 distinct devices to import.');
-  const scheduled = options.scheduled === true;
   const { knex, integration, client } = await buildXcitiumClient(tenant);
   const db = tenantDb(knex, tenant);
   const mapping = await db.table('rmm_organization_mappings')
@@ -90,7 +89,6 @@ export async function syncXcitiumDeviceBatch(
   if (options.expectedClientId !== undefined && mapping.client_id !== options.expectedClientId) {
     throw new XcitiumError('The company mapping changed. Reload the device list before importing.');
   }
-  if (scheduled && !mapping.auto_sync_assets) return { imported: 0, assigned: 0, softwareFailed: 0 };
   // The documented API still reads company inventory. Restrict writes to the
   // explicitly selected identity; this is not an upstream permission boundary.
   const inventory = await client.listDevices(Number(mapping.external_organization_id));
@@ -128,7 +126,6 @@ export async function syncXcitiumDeviceBatch(
     const current = await scoped.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();
     if (!current || current.client_id !== mapping.client_id) throw new XcitiumError('The company mapping changed. Please retry the sync.');
-    if (scheduled && !current.auto_sync_assets) return { imported: 0, assigned: 0, softwareFailed: 0 };
     let imported = 0;
     let assigned = 0;
     for (const device of devices) {
@@ -191,7 +188,7 @@ export async function syncXcitiumImportedDevices(tenant: string, integrationId: 
   if (integration.integration_id !== integrationId) throw new XcitiumError('Xcitium integration changed.');
   const db = tenantDb(knex, tenant);
   const mappings = await db.table('rmm_organization_mappings')
-    .where({ integration_id: integrationId, auto_sync_assets: true }).whereNotNull('client_id')
+    .where({ integration_id: integrationId }).whereNotNull('client_id')
     .select('mapping_id', 'external_organization_id');
   let devicesProcessed = 0;
   for (const mapping of mappings) {
@@ -206,7 +203,7 @@ export async function syncXcitiumImportedDevices(tenant: string, integrationId: 
     });
     for (let offset = 0; offset < selections.length; offset += XCITIUM_IMPORT_BATCH_LIMIT) {
       const result = await syncXcitiumDeviceBatch(tenant, mapping.mapping_id, undefined,
-        selections.slice(offset, offset + XCITIUM_IMPORT_BATCH_LIMIT), { scheduled: true });
+        selections.slice(offset, offset + XCITIUM_IMPORT_BATCH_LIMIT));
       devicesProcessed += result.imported;
     }
   }

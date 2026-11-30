@@ -16,7 +16,6 @@ vi.mock('@alga-psa/db', () => {
     h.query(tenant, table);
     const query: any = {
       where: (filter: any) => { h.filters.push({ tenant, table, filter }); return query; },
-      whereNotNull: () => query,
       forUpdate: () => query,
       first: async () => table === 'rmm_integrations' ? h.existing : table === 'rmm_organization_mappings' ? h.mapping : undefined,
       select: () => query, orderBy: async () => [],
@@ -34,7 +33,7 @@ vi.mock('@alga-psa/db', () => {
   } }) };
 });
 import { getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies, syncXcitiumDevices,
-  updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync, listXcitiumDevices, importXcitiumDevices } from '../../../../lib/actions/integrations/xcitiumActions';
+  updateXcitiumMapping, disconnectXcitium, listXcitiumDevices, importXcitiumDevices } from '../../../../lib/actions/integrations/xcitiumActions';
 const user = { user_id: 'actor' };
 const context = { tenant: 'tenant-a' };
 // withAuth is replaced with its authenticated callback for these tests.
@@ -60,7 +59,7 @@ describe('Xcitium authenticated actions', () => {
     expect(h.query).toHaveBeenCalledWith('tenant-a', 'rmm_integrations');
   });
   it.each([getXcitiumSettings, saveXcitiumConfiguration, testXcitiumConnection, syncXcitiumCompanies,
-    syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium, setXcitiumCompanyAutoSync, listXcitiumDevices, importXcitiumDevices])('denies unauthorized actions before any database, secret or API access', async action => {
+    syncXcitiumDevices, updateXcitiumMapping, disconnectXcitium, listXcitiumDevices, importXcitiumDevices])('denies unauthorized actions before any database, secret or API access', async action => {
     h.allowed = false;
     expect(await invoke(action)).toEqual({ success: false, error: 'Forbidden' });
     expect(h.query).not.toHaveBeenCalled(); expect(h.getSecret).not.toHaveBeenCalled();
@@ -106,12 +105,6 @@ describe('Xcitium schedule activation', () => {
     h.updateCount = 0;
     expect(await invoke(testXcitiumConnection)).toMatchObject({ success: false, error: expect.stringContaining('changed during') });
     expect(h.filters[0].filter.updated_at).toBe(h.version);
-  });
-  it('opts in only the selected company and integration', async () => {
-    const mappingId = '11111111-1111-4111-8111-111111111111';
-    expect(await invoke(setXcitiumCompanyAutoSync, { mappingId, enabled: true })).toMatchObject({ success: true });
-    expect(h.filters).toContainEqual({ tenant: 'tenant-a', table: 'rmm_organization_mappings', filter: { integration_id: 'integration', mapping_id: mappingId } });
-    expect(h.writes[0].patch).toEqual({ auto_sync_assets: true, updated_at: 'now' });
   });
 });
 
