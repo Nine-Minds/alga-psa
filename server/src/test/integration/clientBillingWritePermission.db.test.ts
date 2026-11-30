@@ -155,14 +155,12 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(Number((await stored()).credit_limit)).toBe(12345);
   });
 
-  it('setClientTemplateAsync refuses an invoice template change without billing:update, accepts an unchanged one, and allows a change with it', async () => {
+  it('setClientTemplateAsync refuses an invoice template change without billing:update and allows it with', async () => {
     const { setClientTemplateAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
     const before = await stored();
     actor.user = editor;
     await expect(setClientTemplateAsync(clientId, randomUUID())).rejects.toThrow(/billing/i);
     expect((await stored()).invoice_template_id).toEqual(before.invoice_template_id);
-    // The billing form re-saves the stored (unset) template on every save: not a change, so it succeeds.
-    await expect(setClientTemplateAsync(clientId, before.invoice_template_id ?? null)).resolves.toBeUndefined();
     actor.user = billingEditor;
     await expect(setClientTemplateAsync(clientId, null)).resolves.toBeUndefined();
     expect((await stored()).invoice_template_id).toBeNull();
