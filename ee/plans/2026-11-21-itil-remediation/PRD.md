@@ -850,7 +850,10 @@ Still pinned as text, with the reason:
   behaviour; the contract only names them.
 - **T133, T209** — "every new key exists in every locale and passes the glossary checks". The
   tests read the locale files, which is the data they are about, and `npm run test:i18n` is the
-  gate.
+  gate. T133's *second* case is no longer a text pin: "the refusals the server composes carry
+  those keys" now calls `resolveTicketPriorityFields` against an in-memory fixture and asserts the
+  `messageKey` on the problem it hands back, for both refusals of the group. It had broken on the
+  harmless extraction of the message into a constant — the fragility this list exists to remove.
 - **T174, T180–T183** — what is left of them after the conversions above is structure: an
   option payload that must carry the family, a lookup that must stay keyed by board,
   a build-graph edge that must not exist. The lists themselves are driven by

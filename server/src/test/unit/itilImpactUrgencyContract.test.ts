@@ -9,6 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { resolveTicketPriorityFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
 const LOCALES_DIR = path.resolve(REPO_ROOT, 'server/public/locales');
@@ -168,12 +170,47 @@ describe('ITIL Impact × Urgency wiring', () => {
     }
   });
 
-  it('T133: the refusals the server composes carry those keys', () => {
-    const rules = source('shared/lib/tickets/boardFieldRules.ts');
-    expect(rules).toContain("messageKey: 'features/tickets:errors.ticket.impactUrgencyTogether'");
-    expect(rules).toContain(
-      "messageKey: 'features/tickets:errors.ticket.itilPriorityMissingForAssessment'"
-    );
+  it('T133: the refusals the server composes carry those keys', async () => {
+    // The rule is called, not read: a key is only useful if the problem the writer hands back
+    // actually carries it. The two refusals of this group, on an ITIL board.
+    const fixture = itilSqliteKnex();
+    const tenant = '11111111-1111-4111-8111-111111111111';
+    const board = '22222222-2222-4222-8222-222222222222';
+    try {
+      fixture.sqlite.exec(`
+        CREATE TABLE boards (tenant text, board_id text, board_name text, category_type text,
+          priority_type text, is_inactive integer, default_priority_id text);
+        CREATE TABLE priorities (tenant text, priority_id text, priority_name text, item_type text,
+          order_number integer, is_from_itil_standard integer, itil_priority_level integer);
+      `);
+      await fixture.db('boards').insert({
+        tenant, board_id: board, board_name: 'ITIL One', category_type: 'itil',
+        priority_type: 'itil', is_inactive: false, default_priority_id: null,
+      });
+
+      const half = await resolveTicketPriorityFields(fixture.db, tenant, {
+        boardId: board, itilImpact: 2, policy: 'refuse',
+      } as never);
+      expect(half.problems).toEqual([
+        expect.objectContaining({
+          field: 'itil_urgency',
+          messageKey: 'features/tickets:errors.ticket.impactUrgencyTogether',
+        }),
+      ]);
+
+      // Both halves, and the tenant has no ITIL priority of the level they compute.
+      const unusable = await resolveTicketPriorityFields(fixture.db, tenant, {
+        boardId: board, itilImpact: 2, itilUrgency: 2, policy: 'refuse',
+      } as never);
+      expect(unusable.problems).toEqual([
+        expect.objectContaining({
+          messageKey: 'features/tickets:errors.ticket.itilPriorityMissingForAssessment',
+        }),
+      ]);
+    } finally {
+      await fixture.close();
+    }
+
     // The thrown error is the channel that reaches the user as a field error, not a redacted 500.
     // It is recognised by its code since the `writers-create` group moved the class into `shared/`
     // (two bundles, two classes), which also covers the refusals `TicketModel` raises.
