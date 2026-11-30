@@ -2943,9 +2943,7 @@ export async function updateTicketInTransaction(
         throw new Error('suppressInternalNotifications requires suppressContactNotifications');
       }
 
-    // Co-managed collaborator edits (admitted by the shared-work domain). Every
-    // statement in this block is conditional on `collaboration`: a native caller
-    // issues exactly the queries it issued before, and takes no additional lock.
+    // Co-managed collaborator edits are admitted by the shared-work domain.
     if (authorizationContext !== undefined && authorizationContext !== AUTO_CLOSE_TICKET_AUTHORIZATION) {
       throw new Error('Invalid ticket update authorization context');
     }
@@ -2980,16 +2978,12 @@ export async function updateTicketInTransaction(
       });
     }
 
-    // Get current ticket state before update
-    // An update that carries `attributes` re-writes the stored watch_list mirror, so it
-    // takes the same row lock as watcher writes (TicketWatcherService) to avoid
-    // restoring a stale mirror.
-    const currentTicketQuery = tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id });
-    // A shared edit always serializes on the owner row so its baseline cannot move.
-    if ((validatedData as Record<string, unknown>).attributes !== undefined || collaboration) {
-      currentTicketQuery.forUpdate();
-    }
-    const currentTicket = await currentTicketQuery.first();
+    // Serialize the assignment snapshot with its mutation, including team drops.
+    // This also protects shared-edit baselines and the watch_list mirror.
+    const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ ticket_id: id })
+      .forUpdate()
+      .first();
 
     if (!currentTicket) {
       throw new Error('Ticket not found');

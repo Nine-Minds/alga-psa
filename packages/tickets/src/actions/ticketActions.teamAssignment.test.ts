@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   events: [] as any[],
   eventsBeforeCommit: [] as any[],
   locale: 'en',
+  lockedTicketReads: [] as string[],
 }));
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tenant = id(1), ticketId = id(2), teamId = id(3), lead = id(4), member = id(5), otherMember = id(6);
@@ -28,6 +29,7 @@ const ticketMessages = (locale: string) => JSON.parse(readFileSync(path.join(loc
 function trx(table: string): any {
   const source = state.rows[table] ??= [];
   let selected = source;
+  let locked = false;
   const query: any = {
     where(criteria: any, value?: any) {
       const entries = typeof criteria === 'string' ? [[criteria, value]] : Object.entries(criteria);
@@ -37,11 +39,14 @@ function trx(table: string): any {
     andWhere: (key: string, value: any) => query.where(key, value),
     whereIn(key: string, values: any[]) { selected = selected.filter(row => values.includes(row[key])); return query; },
     select: () => query,
-    forUpdate: () => query,
+    forUpdate: () => { locked = true; return query; },
     forShare: () => query,
     whereNot(key: string, value: any) { selected = selected.filter(row => row[key] !== value); return query; },
     del: () => query.delete(),
-    first: async () => selected[0] && { ...selected[0] },
+    first: async () => {
+      if (table === 'tickets' && locked && selected[0]) state.lockedTicketReads.push(selected[0].ticket_id);
+      return selected[0] && { ...selected[0] };
+    },
     pluck: async (key: string) => selected.map(row => row[key]),
     insert(data: any) {
       state.writes.push(table);
@@ -166,6 +171,7 @@ beforeEach(() => {
   state.events = []; state.eventsBeforeCommit = []; state.writes = [];
   state.committedRows = {}; state.beforeCommitRows = {}; state.assignmentReads = []; state.failCommit = false;
   state.locale = 'en';
+  state.lockedTicketReads = [];
   state.rows = {
     tickets: [{ ticket_id: ticketId, tenant, title: 'Before', assigned_to: null, assigned_team_id: null,
       master_ticket_id: master, board_id: board, status_id: status, client_id: client, priority_id: priority }],
@@ -240,6 +246,15 @@ describe('ordinary team assignment with real close rules', () => {
 });
 
 describe.each(['ordinary', 'inbound'])('%s team updates through the core', surface => {
+  it('locks the ticket snapshot before clearing its principal and team', async () => {
+    state.rows.ticket_bundle_settings = [];
+    Object.assign(state.rows.tickets[0], { assigned_to: lead, assigned_team_id: teamId });
+    await update(surface, { assigned_to: null });
+    expect(state.lockedTicketReads[0]).toBe(ticketId);
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(state.rows.ticket_resources).toEqual([]);
+  });
+
   it.each([false, true])('clears principal and resources unless a team is supplied (%s)', async explicitTeam => {
     state.rows.tickets[0].master_ticket_id = null;
     await update(surface, { assigned_team_id: teamId, assigned_to: explicit });

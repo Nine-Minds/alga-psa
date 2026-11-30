@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   writes: [] as Array<{ table: string; ids: string[]; data: any }>,
   hooks: [] as Array<() => Promise<unknown>>,
   events: [] as any[],
+  lockedTicketReads: [] as string[],
 }));
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tenant = id(1), master = id(2), child = id(3), team = id(4), lead = id(5);
@@ -26,6 +27,7 @@ function trx(expression: string): any {
   const table = expression.split(' ')[0];
   const source = state.rows[table] ??= [];
   let selected = source;
+  let locked = false;
   const column = (key: string) => key.split('.').pop()!;
   const columns: string[] = [];
   const project = (row: any) => columns.length && !columns.some(key => column(key) === '*')
@@ -41,11 +43,14 @@ function trx(expression: string): any {
     whereIn(key: string, values: any[]) { selected = selected.filter(row => values.includes(row[column(key)])); return query; },
     whereNull(key: string) { selected = selected.filter(row => row[column(key)] == null); return query; },
     select(...keys: Array<string | string[]>) { columns.push(...keys.flat()); return query; },
-    forUpdate: () => query,
+    forUpdate: () => { locked = true; return query; },
     forShare: () => query,
     whereNot(key: string, value: any) { selected = selected.filter(row => row[column(key)] !== value); return query; },
     del: () => query.delete(),
-    first: async () => selected[0] && project(selected[0]),
+    first: async () => {
+      if (table === 'tickets' && locked && selected[0]) state.lockedTicketReads.push(selected[0].ticket_id);
+      return selected[0] && project(selected[0]);
+    },
     insert(data: any) {
       const rows = (Array.isArray(data) ? data : [data]).map(row => ({ ...row }));
       if (table === 'ticket_resources') {
@@ -158,6 +163,7 @@ beforeEach(() => {
   vi.mocked(releaseSeatTicketOnMove).mockImplementation(async () => ({ assigneeCleared: false }));
   vi.mocked(assertHumanWorkAssignee).mockReset();
   state.hooks = []; state.events = []; state.writes = [];
+  state.lockedTicketReads = [];
   const ticket = { tenant, title: 'Bundle ticket', status_id: openStatus, is_closed: false, board_id: board,
     priority_id: id(14), client_id: id(15), assigned_team_id: null, entered_at: '2026-01-01T00:00:00Z', attributes: {} };
   state.rows = {
@@ -183,6 +189,15 @@ async function update(surface: string, patch: Record<string, any>, propagateToCh
   }
   return transaction(trx, conn => updateTicketInTransaction(conn, user as any, tenant, master, patch, { propagateToChildren }));
 }
+
+it('locks the native optimized snapshot without attributes or collaboration', async () => {
+  state.rows.ticket_bundle_settings = [];
+  state.rows.tickets[0].assigned_team_id = team;
+  await update('cached', { assigned_to: null });
+  expect(state.lockedTicketReads[0]).toBe(master);
+  expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+  expect(state.rows.ticket_resources.filter(row => row.ticket_id === master)).toEqual([]);
+});
 
 describe.each(['REST', 'cached'])('%s team assignment with real close rules', surface => {
   beforeEach(() => {

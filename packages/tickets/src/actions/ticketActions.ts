@@ -1568,9 +1568,10 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         throw new Error('Permission denied: Cannot update ticket');
       }
 
-      // Get current ticket state before update
+      // Serialize the assignment snapshot with its mutation, including team drops.
       const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
         .where({ ticket_id: id })
+        .forUpdate()
         .first();
 
       if (!currentTicket) {

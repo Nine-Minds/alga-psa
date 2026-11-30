@@ -1412,11 +1412,12 @@ export class TicketModel {
 
     const validatedData = validation.data;
 
-    // Get current ticket state
+    // Serialize the assignment snapshot with its mutation, including team drops.
     const db = tenantDb(trx, tenant);
 
     const currentTicket = await db.table('tickets')
       .where({ ticket_id: ticketId })
+      .forUpdate()
       .first();
 
     if (!currentTicket) {
