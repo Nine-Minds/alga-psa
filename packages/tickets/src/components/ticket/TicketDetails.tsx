@@ -139,7 +139,7 @@ const LIVE_UPDATE_HIGHLIGHT_MS = 600;
 /**
  * Routing and assignment saves can resolve a different principal on the server:
  * moving a ticket can unassign a seat technician, and clearing a team's principal
- * restores its lead. Re-read the saved assignment instead of merging the request.
+ * drops its team. Re-read the saved assignment instead of merging the request.
  */
 const needsAssignmentRefresh = (fields: Iterable<string>): boolean =>
     [...fields].some((field) => ['client_id', 'board_id', 'assigned_to', 'assigned_team_id'].includes(field));

@@ -55484,7 +55484,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}",
     "displayName": "Update Ticket",
     "summary": "Update a ticket with optional silent-notification controls",
-    "description": "Updates one or more ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null clears the team while retaining the assignee and additional agents. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
+    "description": "Updates one or more ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
     "tags": [
       "Work Management v1"
     ],
@@ -55563,7 +55563,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "format": "uuid",
-          "description": "Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null clears the team while retaining the assignee and additional agents."
+          "description": "Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents."
         },
         "priority_id": {
           "type": "string",

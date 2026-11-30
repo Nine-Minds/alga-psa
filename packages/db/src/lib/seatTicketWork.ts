@@ -195,6 +195,8 @@ export async function releaseSeatTicketOnMove(
     // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, notifications) are not reachable from here
     await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, updated_at: new Date() });
     await finalizeResources();
+    const { dropTicketTeamOnUnassignment } = await import('@alga-psa/shared/services/tickets/teamAssignmentCore');
+    await dropTicketTeamOnUnassignment(trx, tenant, null, ticketId, ticket.assigned_to, null);
     settled.assigneeCleared = true;
   }
 

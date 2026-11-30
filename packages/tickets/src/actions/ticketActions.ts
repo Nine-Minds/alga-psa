@@ -1,6 +1,6 @@
 'use server';
 
-import { applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -1787,7 +1787,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         .returning('*');
 
       // Retain detached resources until a temporarily null principal is resolved.
-      if (finalizeResourceReassignment && updatedTicket.assigned_to) {
+      if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
         await finalizeResourceReassignment(updatedTicket.assigned_to);
         finalizeResourceReassignment = null;
       }
@@ -1807,12 +1807,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       updatedTicket.assigned_to = null;
     }
 
-    const restoreTeamPrincipal = (isChangingAssignment || placementRelease.assigneeCleared) && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
-    if (teamWasSupplied || restoreTeamPrincipal) {
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
       await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
         currentTeamId: currentTicket.assigned_team_id ?? null,
-        nextTeamId: teamWasSupplied ? nextTeamId : currentTicket.assigned_team_id,
+        nextTeamId,
       });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
       Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
       updateData.assigned_to = updatedTicket.assigned_to;
@@ -1820,7 +1822,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
 
       if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(updatedTicket.assigned_to);
-        // Seat cleanup must see the restored resources when the patch also moves the ticket.
+        // Settle placement after explicit team resolution and resource finalization.
         await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
       }
 
@@ -1901,7 +1903,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         };
       }
 
-      if (teamWasSupplied && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id) {
+      if ((updatedTicket.assigned_team_id ?? null) !== (currentTicket.assigned_team_id ?? null)) {
         structuredChanges.assigned_team_id = {
           old: currentTicket.assigned_team_id,
           new: updatedTicket.assigned_team_id,

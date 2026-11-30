@@ -173,61 +173,35 @@ describe('model team column enforcement', () => {
       changes: expect.objectContaining({ assigned_to: { old: lead, new: nextAssignee } }),
     }));
   });
-  it.each([lead, explicit])('preserves support roles through principal restoration from %s and team removal', async previousPrincipal => {
+  it.each([lead, explicit])('drops the team and every resource when clearing %s', async previousPrincipal => {
     const { trx, rows } = fixture();
     await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: previousPrincipal }, id(20), trx);
     rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
     rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: previousPrincipal, additional_user_id: id(40), role: 'support' });
-    const publishTicketUpdated = vi.fn(async () => {
-      expect(rows.ticket_resources).toHaveLength(2);
-      expect(rows.ticket_resources).toEqual(expect.arrayContaining([member, id(40)].map(additional_user_id =>
-        expect.objectContaining({ additional_user_id, assigned_to: lead, role: 'support' }))));
-    });
+    const publishTicketUpdated = vi.fn();
     await trx.transaction((conn: any) => TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), conn, {}, { publishTicketUpdated } as any));
-    expect(publishTicketUpdated).toHaveBeenCalledTimes(1);
-    await removeTeamFromTicketCore(trx, id(20), null, ticketId, { mode: 'remove_all' });
-    expect(rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: null });
-    expect(rows.ticket_resources).toHaveLength(2);
-    expect(rows.ticket_resources.every(row => row.role === 'support' && row.assigned_to === lead)).toBe(true);
-  });
-
-  it('prunes stranded seat support after restoring a principal during a placement change', async () => {
-    const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
-    rows.ticket_resources[0].role = 'support';
-    rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(40), role: 'support' });
-    rows.co_managed_seat_assignments = [{ user_id: id(40), arrangement_id: id(80), state: 'active' }];
-    vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
-    await TicketModel.updateTicket(ticketId, { assigned_to: null, client_id: id(81) }, id(20), trx);
-    expect(rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
-    expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, assigned_to: lead, role: 'support' })]);
-    expect(releaseSeatTicketOnMove).toHaveBeenCalledTimes(2); // Initial team setup and the placement patch.
-  });
-
-  it('rolls back detached support resources when restoring a leadless team is refused', async () => {
-    const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
-    rows.ticket_resources[0].role = 'support';
-    rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(40), role: 'support' });
-    rows.teams[0].manager_id = null;
-    const before = structuredClone(rows);
-    const publishTicketUpdated = vi.fn();
-    await expect(trx.transaction((conn: any) => TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), conn, {}, { publishTicketUpdated } as any)))
-      .rejects.toMatchObject({ kind: 'team_lead_missing' });
-    expect(rows).toEqual(before);
-    expect(publishTicketUpdated).not.toHaveBeenCalled();
-  });
-
-  it('restores the guarded lead when clearing a principal while retaining its team', async () => {
-    const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: explicit }, id(20), trx);
-    const publishTicketUpdated = vi.fn();
-    await TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), trx, {}, { publishTicketUpdated } as any);
-    expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: lead });
-    expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, assigned_to: lead })]);
+    expect(rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(rows.ticket_resources).toEqual([]);
     expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      changes: expect.objectContaining({ assigned_to: { old: explicit, new: lead } }),
+      changes: expect.objectContaining({ assigned_to: { old: previousPrincipal, new: null }, assigned_team_id: { old: teamId, new: null } }),
     }));
+  });
+
+  it('clears a leadless team without trying to assign its lead', async () => {
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    rows.teams[0].manager_id = null;
+    await TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), trx);
+    expect(rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(rows.ticket_resources).toEqual([]);
+  });
+
+  it('leaves a legacy team-only row alone on an unrelated edit', async () => {
+    const { trx, rows } = fixture();
+    rows.tickets[0].assigned_team_id = teamId;
+    await TicketModel.updateTicket(ticketId, { title: 'Renamed' }, id(20), trx);
+    expect(rows.tickets[0]).toMatchObject({ title: 'Renamed', assigned_to: null, assigned_team_id: teamId });
+    expect(rows.ticket_resources).toEqual([]);
   });
 
   it('allows clearing both the team and principal together', async () => {
@@ -235,16 +209,7 @@ describe('model team column enforcement', () => {
     await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
     await TicketModel.updateTicket(ticketId, { assigned_team_id: null, assigned_to: null }, id(20), trx);
     expect(rows.tickets[0]).toMatchObject({ assigned_team_id: null, assigned_to: null });
-  });
-
-  it('refuses principal clearing if the retained team no longer has a lead', async () => {
-    const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
-    rows.teams[0].manager_id = null;
-    const publishTicketUpdated = vi.fn();
-    await expect(TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), trx, {}, { publishTicketUpdated } as any))
-      .rejects.toMatchObject({ kind: 'team_lead_missing' });
-    expect(publishTicketUpdated).not.toHaveBeenCalled();
+    expect(rows.ticket_resources).toEqual([]);
   });
 
   it.each([null, explicit])('resolves a team patch with assignee %s before publishing', async (assignedTo) => {
@@ -355,7 +320,7 @@ describe('team creation followed by co-managed seat handoff', () => {
     expect(recordTicketAssigneeChange).not.toHaveBeenCalled(); // Handoff advances the revision itself.
   });
 
-  it.each([null, lead, explicit])('retains the team principal with MSP default %s and resource-bearing tickets', async defaultAssignee => {
+  it.each([null, lead, explicit])('uses only a valid MSP default with MSP default %s and resource-bearing tickets', async defaultAssignee => {
     const { trx, rows, request } = await createTeamTicket();
     await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
     rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
@@ -364,13 +329,14 @@ describe('team creation followed by co-managed seat handoff', () => {
     const receipt = await handCoManagedSeatTicketToMsp(trx, {
       ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1,
     });
-    expect(receipt).toMatchObject({ assignedTo: lead, revision: 2 });
+    const kept = defaultAssignee === lead;
+    expect(receipt).toMatchObject({ assignedTo: kept ? lead : null, revision: 2 });
     expect(rows.co_managed_seat_ticket_work[0]).toMatchObject({ responsibility: 'msp', revision: 2 });
-    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
-    expect(rows.ticket_resources).toEqual([
+    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: kept ? lead : null, assigned_team_id: kept ? teamId : null });
+    expect(rows.ticket_resources).toEqual(kept ? [
       expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'support' }),
       expect.objectContaining({ assigned_to: lead, additional_user_id: id(40), role: 'support' }),
-    ]);
+    ] : []);
   });
 
   it('keeps teamless hand-back without a valid MSP default unassigned', async () => {
@@ -382,18 +348,14 @@ describe('team creation followed by co-managed seat handoff', () => {
     expect(rows.ticket_resources).toEqual([]);
   });
 
-  it.each(['leadless', 'seat lead', 'guard refusal'])('rolls back an invalid team fallback on hand-back: %s', async reason => {
+  it('drops a leadless team on hand-back without a valid default', async () => {
     const { trx, rows, request } = await createTeamTicket();
     await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
-    if (reason === 'leadless') rows.teams[0].manager_id = null;
-    if (reason === 'seat lead') rows.teams[0].manager_id = member;
-    if (reason === 'guard refusal') vi.mocked(assertHumanWorkAssignee).mockRejectedValueOnce(new Error('Seat out of scope'));
-    const before = structuredClone(rows);
-    vi.mocked(announceCoManagedSeatHandoff).mockClear();
-    await expect(handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 }))
-      .rejects.toThrow(reason === 'leadless' ? 'Team lead not found' : reason === 'seat lead' ? 'technician' : 'Seat out of scope');
-    expect(rows).toEqual(before);
-    expect(announceCoManagedSeatHandoff).not.toHaveBeenCalled();
+    rows.teams[0].manager_id = null;
+    const receipt = await handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 });
+    expect(receipt).toMatchObject({ assignedTo: null, revision: 2 });
+    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(rows.ticket_resources).toEqual([]);
   });
 
   it.each([true, false])('ends an arrangement with an MSP-held resource-bearing ticket (team %s)', async hasTeam => {
@@ -402,28 +364,23 @@ describe('team creation followed by co-managed seat handoff', () => {
     vi.mocked(recordTicketAssigneeChange).mockImplementationOnce(recordTicketAssigneeChangeCore);
     const result = await endCoManagedSeatArrangement(trx, { sponsorTenant: request.sponsorTenant, arrangementId: id(30), actorUserId: lead });
     expect(result).toMatchObject({ ended: true, releasedSeats: 2, ticketsReturned: 1, deactivatedTechnicians: 2 });
-    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: hasTeam ? lead : null, assigned_team_id: hasTeam ? teamId : null });
-    expect(rows.ticket_resources).toEqual(hasTeam ? [
-      expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' }),
-      expect.objectContaining({ assigned_to: lead, additional_user_id: id(40), role: 'support' }),
-    ] : []);
+    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(rows.ticket_resources).toEqual([]);
     expect(rows.co_managed_seat_ticket_handoffs).toEqual([]);
     expect(rows.co_managed_seat_ticket_work[0]).toMatchObject({ responsibility: 'msp', revision: 1 });
     expect(releaseCoManagedSeatAllocation).toHaveBeenCalledTimes(1);
   });
 
-  it('rolls back arrangement termination before releasing seats when a retained team has no lead', async () => {
-    const { trx, rows, request } = await createTeamTicket();
-    await TicketModel.updateTicket(request.ticketId, { assigned_to: explicit }, request.sponsorTenant, trx);
+  it('ends an arrangement even when the cleared ticket team has no lead', async () => {
+    const { trx, rows, request } = await createTeamTicket(explicit);
     rows.teams[0].manager_id = null;
-    const before = structuredClone(rows);
-    await expect(endCoManagedSeatArrangement(trx, { sponsorTenant: request.sponsorTenant, arrangementId: id(30), actorUserId: lead }))
-      .rejects.toMatchObject({ kind: 'team_lead_missing' });
-    expect(rows).toEqual(before);
-    expect(releaseCoManagedSeatAllocation).not.toHaveBeenCalled();
+    await endCoManagedSeatArrangement(trx, { sponsorTenant: request.sponsorTenant, arrangementId: id(30), actorUserId: lead });
+    expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(rows.ticket_resources).toEqual([]);
+    expect(releaseCoManagedSeatAllocation).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['board', 'client'])('restores the team principal after a %s-only move releases a technician', async placement => {
+  it.each(['board', 'client'])('drops the team after a %s-only move releases a technician', async placement => {
     const { trx, rows, request } = await createTeamTicket();
     // Only the explicit principal is a seat technician; the team's members are MSP staff.
     rows.co_managed_seat_assignments = rows.co_managed_seat_assignments.filter(row => row.user_id === explicit);
@@ -434,9 +391,9 @@ describe('team creation followed by co-managed seat handoff', () => {
     try {
       const patch = placement === 'board' ? { board_id: id(50), status_id: id(51) } : { client_id: id(50) };
       await trx.transaction((conn: any) => TicketModel.updateTicket(request.ticketId, patch, request.sponsorTenant, conn, {}, { publishTicketUpdated } as any));
-      expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
-      expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, assigned_to: lead, role: 'team_member' })]);
-      expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ changes: expect.objectContaining({ assigned_to: { old: explicit, new: lead } }) }));
+      expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
+      expect(rows.ticket_resources).toEqual([]);
+      expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ changes: expect.objectContaining({ assigned_to: { old: explicit, new: null }, assigned_team_id: { old: teamId, new: null } }) }));
     } finally { validateStatus.mockRestore(); }
   });
   it('rolls back resources, principal and receipt if the transactional lifecycle hook fails', async () => {

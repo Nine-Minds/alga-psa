@@ -165,37 +165,47 @@ async function update(surface: string, patch: Record<string, any> = { assigned_t
 }
 
 describe.each(['ordinary', 'inbound'])('%s team updates through the core', surface => {
-  it('preserves both support roles through principal restoration and remove_all', async () => {
+  it.each([false, true])('clears principal and resources unless a team is supplied (%s)', async explicitTeam => {
     state.rows.tickets[0].master_ticket_id = null;
     await update(surface, { assigned_team_id: teamId, assigned_to: explicit });
     state.rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
-    state.rows.ticket_resources.push({ tenant, ticket_id: ticketId, assigned_to: explicit, additional_user_id: nonmember, role: 'support' });
     state.events = [];
     vi.mocked(publishTicketTransitionsAfterCommit).mockClear();
-    const result = await update(surface, { assigned_to: null });
+    const result = await update(surface, { assigned_to: null, ...(explicitTeam ? { assigned_team_id: teamId } : {}) });
     expect(surface === 'ordinary' ? result === 'success' : (result as any).success).toBe(true);
-    expect(state.rows.tickets[0].assigned_to).toBe(lead);
-    expect(state.rows.ticket_resources).toHaveLength(3);
-    expect(state.rows.ticket_resources).toEqual(expect.arrayContaining([member, nonmember].map(additional_user_id =>
-      expect.objectContaining({ additional_user_id, assigned_to: lead, role: 'support' }))));
-    expect(state.rows.ticket_resources.find(row => row.additional_user_id === otherMember)).toMatchObject({ role: 'team_member', assigned_to: lead });
-    if (surface === 'ordinary') expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: explicitTeam ? lead : null, assigned_team_id: explicitTeam ? teamId : null });
+    if (explicitTeam) expect(state.rows.ticket_resources.every(row => row.assigned_to === lead)).toBe(true);
+    else expect(state.rows.ticket_resources).toEqual([]);
+    if (surface === 'ordinary') expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(explicitTeam ? 1 : 0);
     else expect(publishTicketTransitionsAfterCommit).toHaveBeenCalledTimes(1);
-    await removeTeamFromTicketCore(trx as any, tenant, actor, ticketId, { mode: 'remove_all' });
-    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: null });
-    expect(state.rows.ticket_resources.map(row => row.additional_user_id).sort()).toEqual([member, nonmember].sort());
+    if (surface === 'ordinary' && !explicitTeam) expect(state.events.find(event => event.eventType === 'TICKET_UPDATED')?.payload.changes)
+      .toMatchObject({ assigned_to: { old: explicit, new: null }, assigned_team_id: { old: teamId, new: null } });
   });
 
-  it('restores the team principal on a client-only move that releases a technician', async () => {
+  it('keeps the team and support role on a person-only reassignment', async () => {
+    state.rows.tickets[0].master_ticket_id = null;
+    await update(surface, { assigned_team_id: teamId });
+    state.rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
+    await update(surface, { assigned_to: explicit });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: explicit, assigned_team_id: teamId });
+    expect(state.rows.ticket_resources.find(row => row.additional_user_id === member)).toMatchObject({ assigned_to: explicit, role: 'support' });
+  });
+
+  it('leaves an unrelated legacy team-only row untouched', async () => {
+    Object.assign(state.rows.tickets[0], { master_ticket_id: null, assigned_team_id: teamId, assigned_to: null });
+    await update(surface, { title: 'Renamed' });
+    expect(state.rows.tickets[0]).toMatchObject({ title: 'Renamed', assigned_to: null, assigned_team_id: teamId });
+  });
+
+  it('drops the team on a client-only move that releases a technician', async () => {
     Object.assign(state.rows.tickets[0], { master_ticket_id: null, assigned_team_id: teamId, assigned_to: explicit });
     state.rows.ticket_resources = [{ tenant, ticket_id: ticketId, assigned_to: explicit, additional_user_id: member, role: 'team_member' }];
     state.rows.co_managed_seat_assignments = [{ user_id: explicit, arrangement_id: id(80), state: 'active' }];
     vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
     await update(surface, { client_id: id(81) });
-    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
-    expect(state.rows.ticket_resources.map(row => row.additional_user_id).sort()).toEqual([member, otherMember].sort());
-    expect(state.rows.ticket_resources.every(row => row.assigned_to === lead)).toBe(true);
-    if (surface === 'ordinary') expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(state.rows.ticket_resources).toEqual([]);
+    if (surface === 'ordinary') expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
     else expect(publishTicketTransitionsAfterCommit).toHaveBeenCalledTimes(1);
   });
 

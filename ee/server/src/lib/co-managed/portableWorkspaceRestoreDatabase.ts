@@ -1,4 +1,3 @@
-import { assignTeamToTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isCoManagedUuid } from '../../../../../packages/co-managed/src/sharedWorkIdentity';
@@ -200,7 +199,6 @@ export async function insertCoManagedPortableWorkspaceDatabase(trx: Knex.Transac
       const held = deferred.get(table), computed = [...byTable.get(table)!.values()].filter(column => column.is_generated !== 'NEVER' && prepared.columns[table]?.includes(column.column_name)).map(column => column.column_name);
       const rows = records[table].map(row => {
         const native = { ...row, ...Object.fromEntries([...(held ?? [])].map(column => [column, null])) };
-        if (table === 'tickets') delete native.assigned_team_id;
         for (const column of computed) delete native[column];
         return native;
       });
@@ -217,17 +215,9 @@ export async function insertCoManagedPortableWorkspaceDatabase(trx: Knex.Transac
     }
     for (const [table, columns] of deferred) for (const row of records[table]) {
       const update = Object.fromEntries([...columns].map(column => [column, row[column]]));
-      if (table === 'tickets') delete update.assigned_team_id;
       if (Object.values(update).every(value => value == null)) continue;
       const key = Object.fromEntries(primary.get(table)!.map(column => [column, row[column]]));
       if (Object.values(key).some(value => value == null) || await own.table(table).where(key).update(update) !== 1) fail('cycle repair lost native row');
-    }
-    // Native restore uses dynamic column maps, so it must enforce explicit
-    // ticket teams after all referenced rows exist, inside the retained transaction.
-    for (const ticket of records.tickets ?? []) {
-      if (ticket.assigned_team_id) {
-        await assignTeamToTicketCore(retained, tenant, null, ticket.ticket_id, ticket.assigned_team_id);
-      }
     }
     const written = Object.fromEntries(tables.map(table => [table, records[table].length]));
     // Every archive table must be accounted for: written natively, projected from history, or matched to a destination global.

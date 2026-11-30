@@ -607,7 +607,7 @@ describe('updateTicketWithCache live updates', () => {
     );
   });
 
-  it.each([false, true])('resolves a cleared principal with existing resources (explicit team: %s)', async (explicitTeam) => {
+  it.each([false, true])('drops a cleared principal unless a team is supplied (explicit team: %s)', async (explicitTeam) => {
     const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1', role: 'team_member' }];
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
       currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }),
@@ -618,11 +618,10 @@ describe('updateTicketWithCache live updates', () => {
       assigned_to: null,
       ...(explicitTeam ? { assigned_team_id: 'team-2' } : {}),
     })).toBe('success');
-    expect(resources).toEqual([expect.objectContaining({ assigned_to: 'lead-1', additional_user_id: 'member-1' })]);
+    expect(resources).toEqual(explicitTeam ? [expect.objectContaining({ assigned_to: 'lead-1', additional_user_id: 'member-1' })] : []);
     const assignments = publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
-    expect(assignments).toHaveLength(1);
-    expect(assignments[0].payload).toMatchObject({ newAssigneeId: 'lead-1' });
-    expect(assignments[0].payload.assignedTeamId).toBe(explicitTeam ? 'team-2' : undefined);
+    expect(assignments).toHaveLength(explicitTeam ? 1 : 0);
+    if (explicitTeam) expect(assignments[0].payload).toMatchObject({ newAssigneeId: 'lead-1', assignedTeamId: 'team-2' });
   });
 
   it('keeps a person-only reassignment individual when the ticket retains its team', async () => {
@@ -665,13 +664,13 @@ describe('updateTicketWithCache live updates', () => {
     expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
   });
 
-  it('refuses clearing the principal of a leadless team without announcing the write', async () => {
+  it('drops a leadless team without an assignment announcement', async () => {
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
       currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }), teamLead: null,
     })));
     const { updateTicketWithCache } = await import('./optimizedTicketActions');
-    expect(await updateTicketWithCache('ticket-1', { assigned_to: null })).toMatchObject({ messageKey: 'features/tickets:errors.action.teamLeadNotFound' });
-    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: null })).toBe('success');
+    expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
   });
 
   it.each(locales)('localizes a team-only sync child refusal in %s before writes or events', async locale => {

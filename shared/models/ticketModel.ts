@@ -1,5 +1,5 @@
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
-import { assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
+import { dropTicketTeamOnUnassignment, assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
@@ -1517,9 +1517,9 @@ export class TicketModel {
       throw new Error('Ticket not found or update failed');
     }
 
-    // A null intermediate principal may still resolve to the retained team's lead.
+    // A null intermediate principal may still resolve an explicitly supplied team.
     // Keep detached resources until then; explicit principals finalize before seat cleanup.
-    if (finalizeResourceReassignment && updatedTicket.assigned_to) {
+    if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
       finalizeResourceReassignment = null;
     }
@@ -1535,21 +1535,22 @@ export class TicketModel {
       updatedTicket.assigned_to = null;
     }
 
-    // Explicit clearing or a placement release must not leave a retained team ownerless.
-    // Resolve its lead through the same guarded core as an explicit team write.
-    const restoreTeamPrincipal = (reassigning || placementRelease.assigneeCleared) && !updatedTicket.assigned_to && currentTicket.assigned_team_id;
-    if (teamWasSupplied || restoreTeamPrincipal) {
+    // Clearing a principal drops its team unless this patch explicitly supplies one.
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, input.updated_by ?? userId ?? null, ticketId, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
       await applyTicketTeamColumnChange(trx, tenant, input.updated_by ?? userId ?? null, ticketId, {
         currentTeamId: currentTicket.assigned_team_id ?? null,
-        nextTeamId: teamWasSupplied ? nextTeamId : currentTicket.assigned_team_id,
+        nextTeamId,
       });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
       Object.assign(updatedTicket, await db.table('tickets').where({ ticket_id: ticketId }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
       updateData.assigned_to = updatedTicket.assigned_to;
     }
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Seat cleanup must see the restored resources when the patch also moves the ticket.
+      // Settle placement after explicit team resolution and resource finalization.
       await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
     }
 

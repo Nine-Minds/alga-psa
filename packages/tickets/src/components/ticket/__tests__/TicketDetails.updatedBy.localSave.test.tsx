@@ -515,14 +515,12 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
   });
 
   it.each(['optimized field', 'ordinary field', 'optimized batch', 'ordinary suppressed batch'])(
-    'reloads the retained team lead and resources after clearing the principal via %s',
+    'reloads the dropped team and empty resources after clearing the principal via %s',
     async (surface) => {
       const { getTicketResources } = await import('../../../actions/ticketResourceActions');
       const initialTicket = { ...baseTicket, assigned_to: 'explicit-user', assigned_team_id: 'team-1' };
-      getTicketByIdMock.mockResolvedValue({ ...initialTicket, assigned_to: 'lead-1' });
-      vi.mocked(getTicketResources).mockResolvedValueOnce([
-        { assignment_id: 'resource-1', assigned_to: 'lead-1', additional_user_id: 'member-1', role: 'team_member' },
-      ] as any);
+      getTicketByIdMock.mockResolvedValue({ ...initialTicket, assigned_to: null, assigned_team_id: null });
+      vi.mocked(getTicketResources).mockResolvedValueOnce([]);
       const save = vi.fn().mockResolvedValue(true);
       await act(async () => {
         renderTicketDetails({
@@ -537,9 +535,9 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
 
       expect(getTicketByIdMock).toHaveBeenCalledWith('ticket-1');
       expect(getTicketResources).toHaveBeenCalledWith('ticket-1');
-      expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-assignee', 'lead-1');
-      expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-team', 'team-1');
-      expect(screen.getByTestId('saved-assignment')).toHaveTextContent('member-1');
+      expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-assignee', '');
+      expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-team', '');
+      expect(screen.getByTestId('saved-assignment')).not.toHaveTextContent('member-1');
     },
   );
 

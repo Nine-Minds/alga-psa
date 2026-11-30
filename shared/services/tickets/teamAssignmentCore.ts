@@ -196,3 +196,26 @@ export async function applyTicketTeamColumnChange(
     await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'keep_all' });
   }
 }
+
+/**
+ * After a principal write, discard additional agents and drop the team on a
+ * person-to-unassigned transition. Explicit team writes resolve through the
+ * assignment core instead; unrelated edits leave legacy team-only rows alone.
+ * Callers detach resource foreign keys before changing the principal.
+ */
+export async function dropTicketTeamOnUnassignment(
+  trx: Knex.Transaction,
+  tenant: string,
+  actorUserId: string | null,
+  ticketId: string,
+  previousAssignedTo: string | null | undefined,
+  assignedTo: string | null | undefined,
+  teamWasSupplied = false,
+): Promise<boolean> {
+  if (!previousAssignedTo || assignedTo !== null || teamWasSupplied) return false;
+  await tenantScopedTable(trx, 'ticket_resources', tenant).where({ ticket_id: ticketId }).delete();
+  const ticket = await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: ticketId }).first();
+  if (!ticket?.assigned_team_id) return false;
+  await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'remove_all' });
+  return true;
+}

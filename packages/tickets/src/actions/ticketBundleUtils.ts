@@ -1,6 +1,7 @@
 'use server';
 
 import type { Knex } from 'knex';
+import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
@@ -24,7 +25,6 @@ import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
   assertBundlePropagationAuthority,
   BundlePropagationConfirmationRequiredError,
-  BundleTeamAssignmentRequiredError,
   type BundlePropagationChild,
   type BundlePropagationUnaffectedChild,
   type BundlePropagationUser,
@@ -1172,13 +1172,8 @@ async function prepareChildResourceReassignments(
   tenant: string,
   children: ReadonlyArray<{ ticket_id?: unknown; assigned_to?: unknown; assigned_team_id?: unknown }>,
   written: Record<string, unknown>,
+  actorUserId: string,
 ): Promise<() => Promise<void>> {
-  // Check the entire affected set before detaching any resources. A null
-  // principal cannot be restored by the resource finalizer; retaining a team
-  // in that state would also violate the ticket assignment rule.
-  if (written.assigned_to === null && children.some(child => child.assigned_team_id)) {
-    throw new BundleTeamAssignmentRequiredError();
-  }
   const finalizers: Array<() => Promise<void>> = [];
   if (written.assigned_to !== undefined) {
     for (const child of children) {
@@ -1191,6 +1186,9 @@ async function prepareChildResourceReassignments(
   }
   return async () => {
     for (const finalize of finalizers) await finalize();
+    for (const child of children) {
+      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined);
+    }
   };
 }
 
@@ -1486,7 +1484,7 @@ export async function propagateBundleMasterStatus(
     const childPublishes = childRows
       .map((child: Record<string, unknown>) => ({
         ticketId: child.ticket_id as string,
-        updatedFields: diffTicketFields(child, fieldsForChild(child)),
+        updatedFields: diffTicketFields(child, { ...fieldsForChild(child), ...(propagateFields.assigned_to === null && child.assigned_to && child.assigned_team_id ? { assigned_team_id: null } : {}) }),
       }))
       .filter((publish: { ticketId: string; updatedFields: string[] }) => publish.updatedFields.length > 0);
 
@@ -1506,7 +1504,7 @@ export async function propagateBundleMasterStatus(
       );
     }
 
-    const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, childRows, propagateFields);
+    const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, childRows, propagateFields, ctx.user.user_id);
     if (openChildIds.length > 0) {
       await tenantScopedTable(trx, 'tickets', ctx.tenant)
         .whereIn('ticket_id', openChildIds)
@@ -1600,7 +1598,7 @@ export async function propagateBundleMasterStatus(
   const childPublishes = affected
     .map((child) => ({
       ticketId: child.ticket_id,
-      updatedFields: diffTicketFields(child as unknown as Record<string, unknown>, propagate),
+      updatedFields: diffTicketFields(child as unknown as Record<string, unknown>, { ...propagate, ...(propagate.assigned_to === null && child.assigned_to && child.assigned_team_id ? { assigned_team_id: null } : {}) }),
     }))
     .filter((publish) => publish.updatedFields.length > 0);
 
@@ -1609,7 +1607,7 @@ export async function propagateBundleMasterStatus(
     propagateSnapshots.set(childId, await captureTicketTransitionSnapshot(trx, ctx.tenant, childId));
   }
 
-  const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, affected, propagate);
+  const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, affected, propagate, ctx.user.user_id);
   await tenantScopedTable(trx, 'tickets', ctx.tenant)
     .whereIn('ticket_id', affectedChildIds)
     // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE

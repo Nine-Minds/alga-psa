@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
-import { assignTeamToTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 import {
   advanceSeatTicketWork, liveSeatArrangement, recordTicketAssigneeChange, seatTicketWork, tenantDb, withTransaction,
@@ -185,20 +185,12 @@ export async function reassignCoManagedSeatTicketPrincipal(
   ticket: { assigned_to: string | null; assigned_team_id?: string | null },
   nextAssignedTo: string | null,
 ): Promise<string | null> {
-  if (nextAssignedTo === ticket.assigned_to && (nextAssignedTo || !ticket.assigned_team_id)) return nextAssignedTo;
+  if (nextAssignedTo === ticket.assigned_to) return nextAssignedTo;
   const sponsor = tenantDb(trx, tenant);
   const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, nextAssignedTo);
   await sponsor.table('tickets').where('ticket_id', ticketId)
     .update({ assigned_to: nextAssignedTo, updated_by: actorUserId, updated_at: new Date() });
-  if (!nextAssignedTo && ticket.assigned_team_id) {
-    // Automatic routing on an admitted hand-back, not a technician choosing MSP
-    // staff. The core still validates the lead and all newly assigned members.
-    nextAssignedTo = await assignTeamToTicketCore(trx, tenant, null, ticketId, ticket.assigned_team_id);
-    if (!await isMspStaff(sponsor, nextAssignedTo)) {
-      throw new CoManagedSeatHandoffError('TECHNICIAN_NOT_AVAILABLE');
-    }
-    await sponsor.table('tickets').where('ticket_id', ticketId).update({ updated_by: actorUserId });
-  }
+  await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, ticketId, ticket.assigned_to, nextAssignedTo);
   await finalizeResources(nextAssignedTo);
   return nextAssignedTo;
 }
@@ -216,7 +208,7 @@ const DIRECTIONS: Record<CoManagedSeatResponsibility, HandoffDirection> = {
       const kept = ticket.assigned_to && !await liveSeat(sponsor, ticket.assigned_to) ? ticket.assigned_to : null;
       if (kept) return kept;
       // A default that no longer names MSP staff is skipped: the technician cannot repair the
-      // MSP's settings. A retained team resolves its lead in the assignment seam.
+      // MSP's settings. Without a valid default the ticket becomes unassigned.
       const fallback = coManagedSeatHandoffDefaults(arrangement.handoff_defaults).assigned_to;
       return fallback && await isMspStaff(sponsor, fallback) ? fallback : null;
     },

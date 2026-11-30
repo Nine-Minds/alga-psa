@@ -372,18 +372,17 @@ describe('ticket assignment and additional agents', () => {
     const assignments = () => publishWorkflowEventMock.mock.calls
       .map(([event]: any[]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
 
-    it.each([false, true])('resolves a cleared principal with resources (explicit team: %s)', async explicitTeam => {
+    it.each([false, true])('drops a cleared principal unless a team is supplied (explicit team: %s)', async explicitTeam => {
       await scoped('tickets').where({ ticket_id: ticketId }).update({ assigned_to: actorId });
       await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, teamId));
       expect(await update({ assigned_to: null, ...(explicitTeam ? { assigned_team_id: teamId } : {}) })).toBe('success');
       expect(await scoped('tickets').where({ ticket_id: ticketId }).first())
-        .toMatchObject({ assigned_to: userA, assigned_team_id: teamId });
-      expect(await resourcesFor(ticketId)).toEqual([
+        .toMatchObject({ assigned_to: explicitTeam ? userA : null, assigned_team_id: explicitTeam ? teamId : null });
+      expect(await resourcesFor(ticketId)).toEqual(explicitTeam ? [
         expect.objectContaining({ assigned_to: userA, additional_user_id: userB, role: 'team_member' }),
-      ]);
-      expect(assignments()).toHaveLength(1);
-      expect(assignments()[0].payload).toMatchObject({ newAssigneeId: userA });
-      expect(assignments()[0].payload).not.toHaveProperty('assignedTeamId');
+      ] : []);
+      expect(assignments()).toHaveLength(explicitTeam ? 1 : 0);
+      if (explicitTeam) expect(assignments()[0].payload).toMatchObject({ newAssigneeId: userA });
     });
 
     it('keeps person-only reassignments individual on a team-owned ticket', async () => {
@@ -419,20 +418,16 @@ describe('ticket assignment and additional agents', () => {
       expect(assignments()).toHaveLength(0);
     });
 
-    it('rolls back principal clearing when the retained team has lost its lead', async () => {
+    it('drops the team even when it has lost its lead', async () => {
       const leadlessTeamId = uuidv4();
       await scoped('teams').insert({ tenant: tenantId, team_id: leadlessTeamId, team_name: 'Lost lead', manager_id: userA });
       await withTransaction(db, trx => assignTeamToTicketCore(trx, tenantId, actorId, ticketId, leadlessTeamId));
       await addResource(tenantId, ticketId, userA, userB);
       await scoped('teams').where({ team_id: leadlessTeamId }).update({ manager_id: null });
-      if (surface === 'ordinary') {
-        expect(await update({ assigned_to: null })).toMatchObject({ messageKey: 'features/tickets:errors.action.teamLeadNotFound' });
-      } else {
-        await expect(update({ assigned_to: null })).rejects.toThrow('Team lead not found');
-      }
+      expect(await update({ assigned_to: null })).toBe('success');
       expect(await scoped('tickets').where({ ticket_id: ticketId }).first())
-        .toMatchObject({ assigned_to: userA, assigned_team_id: leadlessTeamId });
-      expect(await resourcesFor(ticketId)).toEqual([expect.objectContaining({ assigned_to: userA, additional_user_id: userB })]);
+        .toMatchObject({ assigned_to: null, assigned_team_id: null });
+      expect(await resourcesFor(ticketId)).toEqual([]);
       expect(assignments()).toHaveLength(0);
     });
   });

@@ -95,9 +95,8 @@ export async function endCoManagedSeatArrangement(
           .first('assigned_to', 'assigned_team_id');
         if (!ticket || !technicianIds.includes(ticket.assigned_to)) continue;
         await reassignCoManagedSeatTicketPrincipal(trx, input.sponsorTenant, ticketId, input.actorUserId, ticket, null);
-        // Team restoration advances the revision through the core; a plain
-        // unassignment needs to record its own change.
-        if (!ticket.assigned_team_id) await recordTicketAssigneeChange(trx, input.sponsorTenant, ticketId);
+        // Record the unassignment regardless of its previous team.
+        await recordTicketAssigneeChange(trx, input.sponsorTenant, ticketId);
         ticketsReturned += 1;
       }
     }

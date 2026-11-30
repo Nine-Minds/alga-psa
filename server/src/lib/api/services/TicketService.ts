@@ -62,7 +62,7 @@ import {
   findPriorityBoardTypeProblem,
   findTicketUpdatePriorityBoardTypeProblem,
 } from '@alga-psa/tickets/lib/ticketFieldReferences';
-import { BundlePropagationConfirmationRequiredError, BundleTeamAssignmentRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
+import { BundlePropagationConfirmationRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
 import {
   BundleConcurrentModificationError,
   type ClosedMasterChoice,
@@ -84,6 +84,7 @@ import {
 import {
   TeamAssignmentError,
   applyTicketTeamColumnChange,
+  dropTicketTeamOnUnassignment,
   assignTeamToTicketCore,
   removeTeamFromTicketCore,
   type RemoveTeamFromTicketOptions,
@@ -2513,7 +2514,7 @@ export class TicketService extends BaseService<ITicket> {
         .returning('*');
 
       // Retain detached resources until a temporarily null principal is resolved.
-      if (finalizeResourceReassignment && ticket.assigned_to) {
+      if (finalizeResourceReassignment && (ticket.assigned_to || !teamWasSupplied)) {
         await finalizeResourceReassignment(ticket.assigned_to);
         finalizeResourceReassignment = null;
       }
@@ -2532,12 +2533,14 @@ export class TicketService extends BaseService<ITicket> {
       // Event snapshots include the resolved principal; child propagation only
       // receives an implicit principal when team enforcement actually changes it.
       const propagationData = { ...cleanedData };
-      const restoreTeamPrincipal = (isChangingAssignment || placementRelease.assigneeCleared) && !ticket.assigned_to && currentTicket.assigned_team_id;
-      if (teamWasSupplied || restoreTeamPrincipal) {
+      const teamDropped = await dropTicketTeamOnUnassignment(trx, context.tenant, context.userId, id, currentTicket.assigned_to, ticket.assigned_to, teamWasSupplied);
+      if (teamWasSupplied) {
         await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
           currentTeamId: currentTicket.assigned_team_id ?? null,
-          nextTeamId: teamWasSupplied ? nextTeamId : currentTicket.assigned_team_id,
+          nextTeamId,
         }).catch((error) => { throw this.mapTeamAssignmentError(error); });
+      }
+      if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
         Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
         cleanedData.assigned_team_id = ticket.assigned_team_id;
         cleanedData.assigned_to = ticket.assigned_to;
@@ -2548,7 +2551,7 @@ export class TicketService extends BaseService<ITicket> {
 
       if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(ticket.assigned_to);
-        // Seat cleanup must see the restored resources when the patch also moves the ticket.
+        // Settle placement after explicit team resolution and resource finalization.
         await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
       }
 
@@ -2600,12 +2603,7 @@ export class TicketService extends BaseService<ITicket> {
         id,
         propagationData as Record<string, unknown>,
         { propagateToChildren }
-      ).catch((error) => {
-        if (error instanceof BundleTeamAssignmentRequiredError) {
-          throw new ValidationError(error.message);
-        }
-        throw error;
-      });
+      );
 
       // A sync_updates child can no longer be reopened through this REST path:
       // the BUNDLE_CHILD_LOCKED_FIELDS gate above rejects any change to its

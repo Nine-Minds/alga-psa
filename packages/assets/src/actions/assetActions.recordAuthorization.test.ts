@@ -362,12 +362,12 @@ describe('maintenance reassignment after inbound team assignment', () => {
     expect(h.dbState.ticket_resources).toEqual(principal === support ? [] : [expect.objectContaining({ assigned_to: principal, additional_user_id: support, role: 'support' })]);
   });
 
-  it('restores the lead through the core when maintenance clears a team-owned principal', async () => {
+  it('drops the team when maintenance clears a team-owned principal', async () => {
     await assignLinkedTicketTeam();
     await setOccurrenceTicketAssignee(occurrenceId, next);
     await setOccurrenceTicketAssignee(occurrenceId, null);
-    expect(h.dbState.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: lead });
-    expect(h.dbState.ticket_resources).toEqual([expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' })]);
+    expect(h.dbState.tickets[0]).toMatchObject({ assigned_team_id: null, assigned_to: null });
+    expect(h.dbState.ticket_resources).toEqual([]);
   });
 
   it.each(['invalid', 'seat_out_of_scope'] as const)('returns a localized %s refusal and leaves assignment/resources intact', async reason => {
@@ -391,15 +391,12 @@ describe('maintenance reassignment after inbound team assignment', () => {
     expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
   });
 
-  it('rolls back principal/resource changes if a retained team has lost its lead', async () => {
+  it('can clear a principal even if its team has lost its lead', async () => {
     await assignLinkedTicketTeam();
     h.dbState.teams[0].manager_id = null;
-    const before = structuredClone(h.dbState);
-    expect(await setOccurrenceTicketAssignee(occurrenceId, null)).toMatchObject({
-      messageKey: 'msp/assets:errors.asset.teamLeadNotFound',
-      actionError: 'The selected team does not have a team lead. Choose another team or assign a lead first.',
-    });
-    expect(h.dbState).toEqual(before);
+    expect(await setOccurrenceTicketAssignee(occurrenceId, null)).toBeUndefined();
+    expect(h.dbState.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(h.dbState.ticket_resources).toEqual([]);
   });
 });
 
