@@ -1225,8 +1225,11 @@ export async function processInboundEmailInApp(
   }
 
   // Attachment submissions must reach the comment writer (response state and notifications)
-  // and artifact processing even when the parsed body is empty, as in the workflow path.
-  if (conversationToken && !emailData.attachments?.length
+  // and artifact processing even when the parsed body is empty, as in the workflow path. Only
+  // real attachments count: an inline `cid:` part is a signature logo or an image the client
+  // re-attached from the quoted thread, and letting one through filed a blank contact comment,
+  // flipped the response state and notified staff (alga-2026-0003353).
+  if (conversationToken && (countNonInlineAttachments(emailData.attachments) ?? 0) === 0
     && !hasSubstantiveReplyContent(parsedEmail, emailData.body)) {
     console.info('processInboundEmailInApp: skipping token-only inbound email with no reply content', {
       tenantId,
@@ -1986,7 +1989,10 @@ export async function processInboundEmailInApp(
           const writer = await coManagedInboundCommentSeam.resolve(tenantId);
           if (!writer) throw new InboundRetryLaterError('co-managed inbound writer is not available in this process; leaving the message to retry');
           const commentBody = replyBodyForComment(parsedEmail, emailData.body);
-          const text = (commentBody.text ?? htmlToVisibleText(commentBody.html ?? '')).trim();
+          // A successful parse of HTML-only mail hands back an empty string, not undefined, so
+          // `??` never reached the HTML projection and the writer stored a wordless comment:
+          // co-managed comments are plain text and the writer inserts it verbatim.
+          const text = (commentBody.text?.trim() || htmlToVisibleText(commentBody.html ?? '')).trim();
           const written = await writer.write({
             tenant: tenantId,
             ticketId: admission.ticketId,

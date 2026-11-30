@@ -682,6 +682,29 @@ describe('registerEmailWorkflowActionsV2 contact authorship', () => {
       expect(result.comment_id).toBeUndefined();
     });
 
+    it.each([
+      ['the provider flagged it inline', { isInline: true, contentId: 'logo' }],
+      ['only a Content-ID survived the schema', { contentId: 'logo' }],
+    ])('writes no comment when the only attachment is an inline image (%s)', async (_label, inlineFields) => {
+      // A signature logo is not a submission: counting it left a blank contact comment on the
+      // ticket, with the response state and the staff notification that follows one.
+      const { parseEmailReply } = await import('../../../../lib/email/replyParser');
+      const body = {
+        text: 'Thanks,\nJane\n\n[ALGA-REPLY-TOKEN inline-logo-token]\n'
+          + '--- Please reply above this line ---\nOld notification',
+        html: '<div>Thanks,</div><div>Jane</div><div><img src="cid:logo"></div>'
+          + '<div data-alga-reply-boundary="true">--- Please reply above this line ---</div><p>Old notification</p>',
+      };
+      const result = await commentActionResult(parseEmailReply(body), {
+        ...emailData,
+        body,
+        attachments: [{ id: 'att-logo', name: 'logo.png', contentType: 'image/png', size: 64, ...inlineFields }],
+      });
+
+      expect(createCommentFromEmailMock).not.toHaveBeenCalled();
+      expect(result.comment_id).toBeUndefined();
+    });
+
     it.each([false, true])('creates a comment for an attachment-only reply (Alga token: %j)', async (withToken) => {
       const { parseEmailReply } = await import('../../../../lib/email/replyParser');
       const body = {

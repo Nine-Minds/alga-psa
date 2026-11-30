@@ -45,6 +45,16 @@ export function replyBodyForComment(
   return { html: body?.html, text: body?.text };
 }
 
+/**
+ * Did the parse find nothing but a sign-off above the Alga boundary? The images left in such a
+ * reply's HTML belong to that signature — a logo, a tracking pixel, an image Outlook re-attached
+ * from the quoted thread — so they are not a reply of their own (alga-2026-0003353).
+ */
+function isSignatureOnlyAlgaReply(parsedEmail: any): boolean {
+  const heuristics = parsedEmail?.appliedHeuristics;
+  return Array.isArray(heuristics) && heuristics.includes('empty-alga-reply-signature-only');
+}
+
 export function hasSubstantiveReplyContent(
   parsedEmail: any,
   body: InboundEmailBodyParts | undefined,
@@ -53,7 +63,7 @@ export function hasSubstantiveReplyContent(
   // text part contains nothing but stripped history. Only inspect the selected
   // body: rejected/absent parsed HTML must never revive media from raw history.
   const html = replyBodyForComment(parsedEmail, body).html ?? '';
-  if (hasHtmlMediaContent(html)) return true;
+  if (hasHtmlMediaContent(html) && !isSignatureOnlyAlgaReply(parsedEmail)) return true;
 
   const candidateText =
     parsedEmail?.sanitizedText ??

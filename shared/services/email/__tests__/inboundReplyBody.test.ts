@@ -76,6 +76,39 @@ describe('inbound reply body', () => {
     expect(stored).not.toContain('ALGA-REPLY-TOKEN');
   });
 
+  it('does not treat a stripped signature’s logo as a reply', async () => {
+    // Nothing but a sign-off sat above the boundary, so the image left in the HTML rendition is
+    // the signature's logo (or a tracking pixel), not a screenshot the customer sent. Counting
+    // it filed a comment reading "Jane" with a logo under it (alga-2026-0003353).
+    const body = {
+      text: `Thanks,\nJane\n\n${TOKEN}\n--- Please reply above this line ---\nOld notification`,
+      html: '<div>Thanks,</div><div>Jane</div><div><img src="cid:logo"></div>'
+        + `<div data-alga-reply-boundary="true">--- Please reply above this line ---</div>`
+        + `<div style="display:none">${TOKEN}</div><p>Old notification</p>`,
+    };
+    const parsed = parseEmailReply(body);
+
+    expect(parsed.sanitizedText).toBe('');
+    expect(parsed.appliedHeuristics).toContain('empty-alga-reply-signature-only');
+    expect(hasSubstantiveReplyContent(parsed, body)).toBe(false);
+    expect(substantiveReplyBody(parsed, body)).toEqual({});
+  });
+
+  it('still keeps an inline screenshot when no sign-off was stripped', async () => {
+    const body = {
+      text: `${TOKEN}\n--- Please reply above this line ---\nOld notification`,
+      html: '<div><img src="cid:screenshot"></div>'
+        + '<div data-alga-reply-boundary="true">--- Please reply above this line ---</div>'
+        + `<div style="display:none">${TOKEN}</div><p>Old notification</p>`,
+    };
+    const parsed = parseEmailReply(body);
+
+    expect(parsed.sanitizedText).toBe('');
+    expect(parsed.appliedHeuristics).not.toContain('empty-alga-reply-signature-only');
+    expect(hasSubstantiveReplyContent(parsed, body)).toBe(true);
+    expect(await storedBody(body)).toContain('cid:screenshot');
+  });
+
   it.each([
     '<html><body>',
     '<div><br></div>',

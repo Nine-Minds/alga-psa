@@ -789,6 +789,39 @@ describe('processInboundEmailInApp', () => {
   });
 
   it.each([
+    ['the provider flagged it inline', { isInline: true, contentId: 'logo' }],
+    ['only a Content-ID survived the schema', { contentId: 'logo' }],
+  ])('skips an empty reply whose only attachment is an inline image (%s)', async (_label, inlineFields) => {
+    // A signature logo (or an image the client re-attached from the quoted thread) is not a
+    // submission: counting it filed a blank contact comment, flipped the response state to
+    // awaiting_internal and notified staff (alga-2026-0003353).
+    parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
+    findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-inline-logo' });
+
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    const result = await processInboundEmailInApp({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      emailData: buildEmailData({
+        id: 'email-inline-logo-only',
+        from: { email: 'client@example.com', name: 'Client' },
+        inReplyTo: '<previous-message@example.test>',
+        body: {
+          text: 'Thanks,\nJane\n\n[ALGA-REPLY-TOKEN inline-logo-token]\n'
+            + '--- Please reply above this line ---\nOld notification',
+          html: '<div>Thanks,</div><div>Jane</div><div><img src="cid:logo"></div>'
+            + '<div data-alga-reply-boundary="true">--- Please reply above this line ---</div><p>Old notification</p>',
+        },
+        attachments: [{ id: 'att-logo', name: 'logo.png', contentType: 'image/png', size: 64, ...inlineFields }],
+      }),
+    });
+
+    expect(result).toEqual({ outcome: 'skipped', reason: 'self_notification' });
+    expect(createCommentFromEmailMock).not.toHaveBeenCalled();
+    expect(processInboundEmailArtifactsBestEffortMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['&nbsp;-only', '<div>&nbsp;&nbsp;</div><p>&nbsp;</p>'],
     ['whitespace-only', '<div> \n </div><br>'],
   ])('does not count a %s HTML reply as substantive content', async (_label, html) => {
@@ -1726,6 +1759,120 @@ describe('processInboundEmailInApp', () => {
       });
 
       expect(content).toContain(answer);
+    });
+
+    // A rejected trim hands back no HTML, so the comment is built from plain text and the
+    // customer's inline screenshot has no `cid:` left in the stored body to resolve. The served
+    // image is appended rather than lost (alga-2026-0003353).
+    describe('inline images of a reply whose HTML trim was rejected', () => {
+      const MAPPINGS = [{
+        source: 'cid' as const,
+        reference: 'cid:screenshot',
+        fileId: 'file-777',
+        documentId: 'doc-777',
+        url: '/api/documents/view/file-777',
+      }];
+      const REJECTED_PARSE = {
+        sanitizedText: AUTHORED,
+        sanitizedHtml: undefined,
+        confidence: 'high',
+        strategy: 'custom-boundary',
+        appliedHeuristics: ['html-blockquote-trim', 'html-trim-rejected'],
+        warnings: ['HTML blockquote trim removed significantly more content than text heuristics; using text result.'],
+        tokens: { conversationToken: 'OWNREPLY-TOKEN-11' },
+      };
+      const body = {
+        text: AUTHORED,
+        html: `<div>${AUTHORED}</div><div><img src="cid:screenshot"></div>`,
+      };
+
+      /** Capture what each writer stored, and serve it back to the embedded-image rewrite. */
+      const storeBodies = (ticketRow: unknown) => {
+        const stored: { comment: string | null; ticket: Record<string, unknown> | null } = {
+          comment: null,
+          ticket: null,
+        };
+        createCommentFromEmailMock.mockImplementation(async (data: any) => {
+          stored.comment = String(data.content ?? '');
+          return 'comment-rejected-trim';
+        });
+        createTicketFromEmailMock.mockImplementation(async (data: any) => {
+          stored.ticket = { ...(data.attributes ?? {}), description: data.description };
+          return { ticket_id: 'ticket-rejected-trim', ticket_number: 'T-9' };
+        });
+        withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
+          const trx: any = vi.fn((table: string) => {
+            if (table === 'comments') {
+              return {
+                where: vi.fn().mockReturnThis(),
+                first: vi.fn(async () => (stored.comment === null ? undefined : { note: stored.comment })),
+                update: vi.fn(async (payload: any) => { stored.comment = payload.note; return 1; }),
+              };
+            }
+            if (table === 'tickets') {
+              // The reply path reads the reopen policy here; the new-ticket path reads the
+              // description the rewrite is about to patch.
+              return stored.ticket === null
+                ? makeQueryBuilder(ticketRow)
+                : {
+                  where: vi.fn().mockReturnThis(),
+                  first: vi.fn(async () => ({ attributes: JSON.stringify(stored.ticket) })),
+                  update: vi.fn(async (payload: any) => { stored.ticket = JSON.parse(payload.attributes); return 1; }),
+                };
+            }
+            if (table === 'boards') return makeQueryBuilder(reopenPolicyRows.board);
+            if (table === 'statuses') return makeQueryBuilder(reopenPolicyRows.status);
+            if (table === 'email_sending_logs') return makeQueryBuilder(emailSendingLogsState.row);
+            if (['tickets as t', 'comments as c', 'comment_threads'].includes(table)) {
+              return makeQueryBuilder(undefined);
+            }
+            throw new Error(`Unexpected table in unit test: ${table}`);
+          });
+          (trx as any).fn = { now: () => 'DB_NOW' };
+          return callback(trx);
+        });
+        return stored;
+      };
+
+      beforeEach(() => {
+        parseEmailReplyBodyMock.mockResolvedValue(REJECTED_PARSE);
+        processInboundEmailArtifactsBestEffortMock.mockResolvedValue({ embeddedImageUrlMappings: MAPPINGS });
+      });
+
+      it('appends the served image to the stored comment on the reply path', async () => {
+        findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-rejected-trim' });
+        findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-1', client_id: 'client-1' });
+        const stored = storeBodies({
+          ticket_id: 'ticket-rejected-trim', board_id: 'board-1', client_id: 'client-1', is_closed: false,
+        });
+
+        const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+        const result = await processInboundEmailInApp({
+          tenantId: 'tenant-1',
+          providerId: 'provider-1',
+          emailData: buildEmailData({ id: 'email-rejected-trim-reply', body }),
+        });
+
+        expect(result).toMatchObject({ outcome: 'replied', ticketId: 'ticket-rejected-trim' });
+        expect(stored.comment).toContain(AUTHORED);
+        expect(stored.comment).toContain('/api/documents/view/file-777');
+      });
+
+      it('appends the served image to the new ticket description and its first comment', async () => {
+        const stored = storeBodies(undefined);
+
+        const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+        const result = await processInboundEmailInApp({
+          tenantId: 'tenant-1',
+          providerId: 'provider-1',
+          emailData: buildEmailData({ id: 'email-rejected-trim-new', body }),
+        });
+
+        expect(result).toMatchObject({ outcome: 'created', ticketId: 'ticket-rejected-trim' });
+        expect(stored.comment).toContain('/api/documents/view/file-777');
+        expect(String(stored.ticket?.description)).toContain('/api/documents/view/file-777');
+        expect(String(stored.ticket?.description)).toContain(AUTHORED);
+      });
     });
 
     it.each([

@@ -13,7 +13,7 @@ const findContactByEmailMock = vi.fn();
 const upsertTicketWatchListRecipientsMock = vi.fn(async (..._args: unknown[]) => ({ updated: false, watchList: [] }));
 const servesMock = vi.fn(async () => ({ served: true }));
 const threadRow: { value: unknown } = { value: undefined };
-const parsed: { tokens: Record<string, string> } = { tokens: {} };
+const parsed: { tokens: Record<string, string>; sanitizedText?: string; sanitizedHtml?: string } = { tokens: {} };
 
 vi.mock('@alga-psa/core/capability', () => ({ serves: (...a: unknown[]) => (servesMock as any)(...a), admits: async () => ({ admitted: true }) }));
 function qb(first: unknown) {
@@ -33,7 +33,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({ table: (table: string) => conn(table).where({ tenant }) }),
 }));
 vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
-  parseEmailReplyBody: async () => ({ sanitizedText: 'the reply', sanitizedHtml: undefined, confidence: 1, strategy: 'plain', appliedHeuristics: [], warnings: [], tokens: parsed.tokens }),
+  parseEmailReplyBody: async () => ({ sanitizedText: parsed.sanitizedText ?? 'the reply', sanitizedHtml: parsed.sanitizedHtml, confidence: 1, strategy: 'plain', appliedHeuristics: [], warnings: [], tokens: parsed.tokens }),
   findTicketByReplyToken: (...a: unknown[]) => findTicketByReplyTokenMock(...a),
   findTicketByEmailThread: (...a: unknown[]) => findTicketByEmailThreadMock(...a),
   resolveInboundTicketDefaults: async () => null, resolveEffectiveInboundTicketDefaults: async () => null,
@@ -77,6 +77,7 @@ async function inbound(token: string, overrides: Record<string, unknown> = {}, o
 describe('inbound reply token matrix (CM L5)', () => {
   beforeEach(() => {
     vi.clearAllMocks(); writes.length = 0; acks.length = 0; servesMock.mockResolvedValue({ served: true });
+    parsed.sanitizedText = undefined; parsed.sanitizedHtml = undefined;
     coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset();
     coManagedDeliverySeam.register(() => ({ admitReplyToken: admitSpy } as any));
     coManagedInboundCommentSeam.register(() => ({
@@ -99,6 +100,19 @@ describe('inbound reply token matrix (CM L5)', () => {
     expect(writes[0]).toMatchObject({ audience: 'shared_it', threadId: 'thr', actor: { tenant: 'msp', userId: 'u1' }, text: 'the reply',
       operationId: coManagedInboundOperationId('tenant-1', 'ticket-1', 'msg-1') });
     expect(createCommentFromEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('an HTML-only reply reaches the writer as its visible text, not as an empty comment', async () => {
+    // A successful parse of HTML-only mail returns an empty string, never undefined, so the
+    // old `??` fallback never reached the HTML projection and the writer — which inserts the
+    // text verbatim — stored a wordless comment (alga-2026-0003353).
+    admission = { admitted: true, audience: 'shared_it', relationshipId: 'rel', threadId: 'thr', ticketId: 'ticket-1', parentCommentId: null, actor: { tenant: 'msp', userId: 'u1' } };
+    parsed.sanitizedText = '';
+    parsed.sanitizedHtml = '<div>Approved, go ahead.</div>';
+    const result = await inbound('cm2:abc', { body: { html: '<div>Approved, go ahead.</div>' } });
+    expect(result).toMatchObject({ outcome: 'replied', commentId: 'cm-comment' });
+    expect(writes).toHaveLength(1);
+    expect(writes[0].text).toBe('Approved, go ahead.');
   });
 
   it('a duplicate inbound message yields the same operation id (the writer receipt makes it exactly-once)', async () => {
