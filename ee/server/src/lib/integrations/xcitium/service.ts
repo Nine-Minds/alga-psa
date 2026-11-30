@@ -5,12 +5,11 @@ import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignF
 import { getOpenAssetAssignment } from '@alga-psa/shared/models/assetAssignmentModel';
 import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
 import { mapXcitiumDevice, getXcitiumOsName } from './mappers';
-import { assertXcitiumPreviewEnabled, XCITIUM_TOKEN_SECRET, XcitiumError } from './contracts';
+import { XCITIUM_TOKEN_SECRET, XcitiumError } from './contracts';
 import { XcitiumApiClient } from './xcitiumApiClient';
 import { xcitiumDeviceSelectionSchema, xcitiumDeviceSelectionsSchema, XCITIUM_IMPORT_BATCH_LIMIT, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
 
 export async function buildXcitiumClient(tenant: string) {
-  assertXcitiumPreviewEnabled();
   const { knex } = await createTenantKnex();
   // Preserve PostgreSQL's microsecond precision for optimistic concurrency.
   // A JS Date truncates it to milliseconds and cannot round-trip unchanged rows.

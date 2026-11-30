@@ -4,7 +4,7 @@ import { XcitiumError } from './contracts';
 
 /** INTERNAL seam for a future verified transport, NOT a claimed Xcitium wire format.
  * RMM, AV, EDR and ITDR may reuse IDs, so scope identity by product and company.
- * No absence-based resolution or outbound writes are supported in this preview.
+ * No absence-based resolution or outbound writes are supported.
  */
 const observationSchema = z.object({
   id: z.string().min(1).max(100), companyId: z.string().min(1).max(100),

@@ -33,7 +33,7 @@ const RMM_PROVIDER_REGISTRY: RmmProviderMetadata[] = [
     title: 'Xcitium',
     description: 'Sync selected devices and launch Xcitium remote control. Alert ingestion is pending API verification.',
     icon: 'xcitium',
-    badge: { label: 'Enterprise · Preview', variant: 'secondary' },
+    badge: { label: 'Enterprise', variant: 'secondary' },
     capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
     requiresEnterprise: true,
   },

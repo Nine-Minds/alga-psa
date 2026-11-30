@@ -141,7 +141,7 @@ export class XcitiumApiClient {
       }
       if (parsed.data.data.length < 200) return companies;
     }
-    throw new XcitiumError('Xcitium company pagination exceeded the preview limit.');
+    throw new XcitiumError('Xcitium company pagination exceeded the supported limit.');
   }
 
   async listDevices(companyId: number): Promise<XcitiumDevice[]> {
@@ -225,6 +225,6 @@ export class XcitiumApiClient {
         return devices;
       }
     }
-    throw new XcitiumError('Xcitium device pagination exceeded the preview limit. No devices were imported.');
+    throw new XcitiumError('Xcitium device pagination exceeded the supported limit. No devices were imported.');
   }
 }

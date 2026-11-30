@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import process from 'node:process';
 import { xcitiumId, xcitiumUuid } from './deviceIdentity';
 export { xcitiumId } from './deviceIdentity';
 
@@ -54,10 +53,4 @@ export function validateXcitiumToken(value: string | null | undefined): string {
   const token = value?.trim();
   if (!token || token.length > 4096 || !/^[!-~]+$/.test(token)) throw new XcitiumError('Enter a valid Xcitium API token.');
   return token;
-}
-export function xcitiumPreviewEnabled(): boolean {
-  return process.env.XCITIUM_API_PREVIEW_ENABLED === 'true';
-}
-export function assertXcitiumPreviewEnabled(): void {
-  if (!xcitiumPreviewEnabled()) throw new XcitiumError('Xcitium API access is disabled for this preview.');
 }

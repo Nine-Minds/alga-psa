@@ -1,7 +1,8 @@
-# Xcitium integration preview (Enterprise)
+# Xcitium integration (Enterprise)
 
-This branch implements a local development preview. A live read-only company
-request confirmed that v1 auth type 2 accepts the supplied staff API token.
+The integration uses a configured Endpoint Manager host and staff API token.
+A live read-only company request confirmed that v1 auth type 2 accepts the
+supplied staff API token.
 Company-scoped device inventory, pagination, and the selected device identity
 have also been verified with read-only calls. Remote link generation has been verified
 against the authorized management device without opening a session. Alert access still needs verification. No customer credentials, enrollment tokens,
@@ -52,13 +53,9 @@ to a verified transport before alert automation can be advertised or used.
 
 ## Runtime boundary
 
-API calls are disabled unless the server administrator sets
-`XCITIUM_API_PREVIEW_ENABLED=true`. Leave this unset in production. Saving a host
-and token is possible while API access remains disabled. Opening settings only
-reads Alga's local configuration.
-
-Enabling the flag permits connection tests, discovery, imports, asset refresh,
-remote-link generation, and the registered device-sync strategy. Saving credentials
+Saving a valid host and API token permits connection tests, discovery, imports,
+asset refresh, remote-link generation, and the registered device-sync strategy.
+Opening settings only reads Alga's local configuration. Saving credentials
 leaves the integration inactive. A successful connection test marks it active but
 does not enable a schedule. The shared scheduler runs only when the integration
 is active and its device-sync setting is enabled; company opt-in is also required.

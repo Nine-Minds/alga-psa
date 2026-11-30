@@ -8,7 +8,7 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
-import { XCITIUM_TOKEN_SECRET, XcitiumError, xcitiumErrorMessage, xcitiumPreviewEnabled, validateXcitiumToken } from '../../integrations/xcitium/contracts';
+import { XCITIUM_TOKEN_SECRET, XcitiumError, xcitiumErrorMessage, validateXcitiumToken } from '../../integrations/xcitium/contracts';
 import { normalizeXcitiumUrl } from '../../integrations/xcitium/xcitiumApiClient';
 import { buildXcitiumClient, discoverXcitiumCompanies, syncXcitiumCompany, listXcitiumCompanyDevices, syncXcitiumDeviceBatch } from '../../integrations/xcitium/service';
 import { xcitiumDeviceSelectionSchema, xcitiumDeviceSelectionsSchema, type XcitiumDeviceSelection } from '../../integrations/xcitium/deviceIdentity';
@@ -34,7 +34,7 @@ export const getXcitiumSettings = action('read', async (_user, tenant) => {
   }> = row ? await db.table('rmm_organization_mappings').where({ integration_id: row.integration_id })
     .select('mapping_id', 'external_organization_name', 'external_organization_id', 'client_id', 'auto_sync_assets', 'contact_assignment_mode', 'last_synced_at')
     .orderBy('external_organization_name') : [];
-  return { isActive: Boolean(row?.is_active), instanceUrl: row?.instance_url ?? '', hasToken, previewEnabled: xcitiumPreviewEnabled(), mappings };
+  return { isActive: Boolean(row?.is_active), instanceUrl: row?.instance_url ?? '', hasToken, mappings };
 });
 
 export const saveXcitiumConfiguration = action('update', async (_user, tenant, input: { instanceUrl: string; token?: string }) => {

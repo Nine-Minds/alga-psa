@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { getAvailableRmmProviderRegistry, getRmmProviderMetadata } from './providerRegistry';
 
 describe('RMM provider registry', () => {
-  it('exposes the Xcitium preview only in EE without advertising unverified alert or remote-control support', () => {
+  it('exposes Xcitium only in EE without advertising unverified alert support', () => {
     expect(getRmmProviderMetadata('xcitium')).toMatchObject({
+      badge: { label: 'Enterprise', variant: 'secondary' },
       requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
     });
     expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('xcitium');

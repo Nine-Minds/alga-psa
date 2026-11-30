@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   queries: [] as Array<{ tenant: string; table: string; filters: Record<string, unknown>[]; patch?: any }>,
@@ -51,9 +51,7 @@ beforeEach(() => {
   h.listCompanies.mockResolvedValue([{ id: 1, name: 'Synthetic company' }]);
   h.ingest.mockResolvedValue({ action: 'created', assetId: 'asset' }); h.assign.mockResolvedValue({ assigned: true });
   h.transaction.mockImplementation(fn => fn({ fn: { now: () => 'now' }, raw: vi.fn() }));
-  vi.stubEnv('XCITIUM_API_PREVIEW_ENABLED', 'true');
 });
-afterEach(() => vi.unstubAllEnvs());
 
 describe('Xcitium manual sync', () => {
   it('imports only the selected device from a company containing other devices', async () => {
@@ -85,10 +83,15 @@ describe('Xcitium manual sync', () => {
     h.listDevices.mockResolvedValue([{ ...device, uuid: `{${uuid.toUpperCase()}}` }]);
     expect(await syncXcitiumCompany('tenant-a', 'mapping', 'actor', { id: 10, uuid })).toEqual({ imported: 1, assigned: 0, softwareFailed: 0 });
   });
-  it('blocks API access by default before reading secrets or constructing the client', async () => {
-    vi.stubEnv('XCITIUM_API_PREVIEW_ENABLED', '');
-    await expect(buildXcitiumClient('tenant-a')).rejects.toThrow('disabled');
-    expect(h.secret).not.toHaveBeenCalled(); expect(h.createClient).not.toHaveBeenCalled();
+  it('builds the client from the saved host and tenant token', async () => {
+    await buildXcitiumClient('tenant-a');
+    expect(h.secret).toHaveBeenCalledWith('tenant-a', 'xcitium_api_token');
+    expect(h.createClient).toHaveBeenCalledWith({ instanceUrl: 'example-msp.itsm-us1.comodo.com', token: 'synthetic-token' });
+  });
+  it('requires a saved token before constructing the client', async () => {
+    h.secret.mockResolvedValue(null);
+    await expect(buildXcitiumClient('tenant-a')).rejects.toThrow('Save the Xcitium host and API token first.');
+    expect(h.createClient).not.toHaveBeenCalled();
   });
   it('discovers companies without enabling sync, creating clients, or replacing existing mappings', async () => {
     await discoverXcitiumCompanies('tenant-a');

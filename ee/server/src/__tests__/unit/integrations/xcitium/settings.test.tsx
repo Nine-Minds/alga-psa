@@ -34,13 +34,13 @@ vi.mock('@alga-psa/ui/context', () => ({ useQuickAddClient: () => ({
 vi.mock('../../../../components/settings/integrations/XcitiumDeviceBrowser', () => ({ default: ({ mapping }: any) => <div role="dialog" aria-label="Devices">{mapping.external_organization_name}</div> }));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
-vi.mock('@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings', () => ({ RmmDeviceSyncSettings: () => null }));
+vi.mock('@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings', () => ({ RmmDeviceSyncSettings: () => <div>Device sync settings</div> }));
 import XcitiumIntegrationSettings from '../../../../components/settings/integrations/XcitiumIntegrationSettings';
-const data = { instanceUrl: 'https://example-msp.itsm-us1.comodo.com', hasToken: true, previewEnabled: false, mappings: [] };
+const data = { instanceUrl: 'https://example-msp.itsm-us1.comodo.com', hasToken: true, isActive: false, mappings: [] };
 beforeEach(() => { vi.clearAllMocks(); h.get.mockResolvedValue({ success: true, data }); h.save.mockResolvedValue({ success: true, data: { saved: true } }); });
-describe('Xcitium preview settings', () => {
+describe('Xcitium settings', () => {
   it('opens the company device browser instead of asking for IDs', async () => {
-    h.get.mockResolvedValue({ success: true, data: { ...data, previewEnabled: true, mappings: [{
+    h.get.mockResolvedValue({ success: true, data: { ...data, mappings: [{
       mapping_id: 'mapping', client_id: 'client-a', external_organization_name: 'Synthetic company', external_organization_id: '1',
     }] } });
     render(<XcitiumIntegrationSettings />);
@@ -64,8 +64,22 @@ describe('Xcitium preview settings', () => {
     render(<XcitiumIntegrationSettings />);
     await screen.findByText('A token is saved. Leave blank to keep it.');
     expect(h.test).not.toHaveBeenCalled(); expect(h.discover).not.toHaveBeenCalled(); expect(h.sync).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeEnabled();
+  });
+  it.each([
+    { hasToken: true, isActive: true, visible: true },
+    { hasToken: true, isActive: false, visible: false },
+    { hasToken: false, isActive: true, visible: false },
+  ])('shows scheduling controls only for an active connection with a saved token: %s', async ({ hasToken, isActive, visible }) => {
+    h.get.mockResolvedValue({ success: true, data: { ...data, hasToken, isActive } });
+    render(<XcitiumIntegrationSettings />);
+    await waitFor(() => expect(screen.getByLabelText('Endpoint Manager host')).toHaveValue(data.instanceUrl));
+    expect(Boolean(screen.queryByText('Device sync settings'))).toBe(visible);
+    if (!hasToken) {
+      expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeDisabled();
+    }
   });
   it('saves only the edited configuration and clears the token from the form', async () => {
     render(<XcitiumIntegrationSettings />);
@@ -76,8 +90,7 @@ describe('Xcitium preview settings', () => {
     await waitFor(() => expect(screen.getByLabelText('API token')).toHaveValue(''));
     expect(h.test).not.toHaveBeenCalled(); expect(h.sync).not.toHaveBeenCalled();
   });
-  it('requires saving edited credentials before explicitly testing a preview-enabled connection', async () => {
-    h.get.mockResolvedValue({ success: true, data: { ...data, previewEnabled: true } });
+  it('requires saving edited credentials before explicitly testing a connection', async () => {
     render(<XcitiumIntegrationSettings />);
     await screen.findByText('A token is saved. Leave blank to keep it.');
     expect(screen.getByRole('button', { name: 'Test connection' })).toBeEnabled();

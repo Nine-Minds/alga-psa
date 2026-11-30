@@ -66,7 +66,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
     return perform(() => updateXcitiumMapping({ mappingId: mapping.mapping_id, clientId, assignByOwner, expectedClientId: mapping.client_id }),
       () => t('integrations.rmm.xcitium.mappingSaved', { defaultValue: 'Company mapping saved.' }));
   }
-  const canReadApi = Boolean(settings?.previewEnabled && settings.hasToken && !busy && host === settings.instanceUrl && !token);
+  const canReadApi = Boolean(settings?.hasToken && !busy && host === settings.instanceUrl && !token);
   const mappings = settings?.mappings ?? [];
   const filteredMappings = mappings.filter(mapping => {
     const matchesQuery = `${mapping.external_organization_name} ${mapping.external_organization_id}`.toLowerCase().includes(query.trim().toLowerCase());
@@ -208,11 +208,10 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
             : <DataTable id="xcitium-company-mappings" data={filteredMappings} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
           <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.ownerHelp', { defaultValue: 'Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.' })}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.previewLimits', { defaultValue: 'Browse each company’s devices and import your selection. Scheduled refresh updates imported devices only. Remote Desktop opens the installed Xcitium client. Alert tickets and automatic closure are pending API verification.' })}</p>
-        {settings && !settings.previewEnabled && <Alert><AlertDescription>{t('integrations.rmm.xcitium.apiDisabled', { defaultValue: 'API access is disabled. Ask your administrator to enable the Xcitium preview to test the connection and sync companies.' })}</AlertDescription></Alert>}
+        <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.capabilitiesHelp', { defaultValue: 'Browse each company’s devices and import your selection. Scheduled refresh updates imported devices only. Remote Desktop opens the installed Xcitium client. Alert tickets and automatic closure are pending API verification.' })}</p>
       </CardContent>
     </Card>
-    {settings?.previewEnabled && settings.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}
+    {settings?.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}
     {importMapping && <XcitiumDeviceBrowser key={importMapping.mapping_id} mapping={importMapping}
       onClose={() => setImportMapping(null)} onImported={load} />}
     {renderQuickAddClient({
