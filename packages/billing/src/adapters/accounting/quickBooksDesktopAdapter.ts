@@ -29,6 +29,7 @@ import {
   AccountingExportDocument,
   AccountingExportFileAttachment,
   AccountingExportTransformResult,
+  IServicePrice,
   AUTOMATIC_DISCOUNT_MAPPING_ID,
   DISCOUNT_MAPPING_ENTITY_TYPE
 } from '@alga-psa/types';
@@ -808,7 +809,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     // this invoice. Allocation rates are prorated, so use the current catalog
     // price in the invoice currency, or leave the item default blank.
     const allocationPrice = isAllocation
-      ? await tenantDb(knex, tenantId).table<{ rate: number }>('service_prices')
+      ? await tenantDb(knex, tenantId).table<IServicePrice>('service_prices')
         .select('rate')
         .where({ service_id: serviceId, currency_code: currency })
         .where('effective_date', '<=', new Date().toISOString().slice(0, 10))
