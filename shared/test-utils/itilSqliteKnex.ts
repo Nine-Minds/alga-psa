@@ -13,7 +13,17 @@ export function itilSqliteKnex() {
   db.client.acquireConnection = async () => ({});
   db.client.releaseConnection = async () => {};
   (db.client as any)._query = async (_connection: unknown, query: any) => {
-    const sql = query.sql.replace(/\$\d+/g, '?').replace(/::(?:uuid|timestamptz|text)/g, '').replace(/\bnow\(\)/gi, 'CURRENT_TIMESTAMP');
+    const sql = query.sql.replace(/\$\d+/g, '?').replace(/::(?:uuid|timestamptz|text)/g, '').replace(/\bnow\(\)/gi, 'CURRENT_TIMESTAMP')
+      // A single in-memory connection has nothing to contend with, so Postgres' concurrency
+      // clauses have no SQLite equivalent and no meaning here: a `SET LOCAL` of a session
+      // setting (lock_timeout) answers as a no-op, and a row lock is dropped from the read it
+      // decorates, which still returns the same row. What those clauses actually guarantee is
+      // covered by the migration's PostgreSQL integration suite, not by this fixture.
+      .replace(/\s+for\s+(?:update|no\s+key\s+update|share|key\s+share)(?:\s+of\s+[^\s]+)?(?:\s+nowait|\s+skip\s+locked)?\s*(?=$|;)/i, '');
+    if (/^\s*set\s/i.test(sql)) {
+      query.response = { command: 'SET', rows: [], rowCount: 0 };
+      return query;
+    }
     const bindings = (query.bindings ?? []).map((value: any) =>
       typeof value === 'boolean' ? Number(value) : value instanceof Date ? value.toISOString() : value);
     const statement = sqlite.prepare(sql);
