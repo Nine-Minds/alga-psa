@@ -135,6 +135,25 @@ describe('Gmail reply to the contact’s own reply (alga-2026-0003353)', () => {
       }
     });
 
+    it.each([false, true])('reads an empty Gmail reply as empty (with HTML: %j)', (withHtml) => {
+      // Hitting reply and sending nothing: everything above our boundary is Gmail's own
+      // attribution and a stray `>`. Pre-PR main kept the unstripped text when the strip left
+      // nothing, so the ticket got a comment reading "On Mon, … wrote:" — the strip is right and
+      // the empty result is the one to keep (alga-2026-0003353).
+      const body = {
+        text: QUOTED_TEXT.replace('Sounds good, go ahead.\n\n', ''),
+        ...(withHtml ? { html: QUOTED_HTML.replace('<div dir="ltr">ANSWER</div>', '<div dir="ltr"><br></div>') } : {}),
+      };
+      const result = parseEmailReply(body);
+
+      expect(result.sanitizedText).toBe('');
+      expect(result.appliedHeuristics).toContain('empty-alga-reply');
+      expect(result.sanitizedText).not.toMatch(/wrote:/);
+      expect(result.sanitizedText).not.toMatch(/^>/m);
+      expectNoNotification(result);
+      expect(hasSubstantiveReplyContent(result, body)).toBe(false);
+    });
+
     it('keeps an empty reply empty when only the HTML boundary attribute says so', () => {
       // No text part witnesses the empty reply, so the restore guard used to resurrect the
       // whole notification even though the boundary attribute had matched (alga-2026-0003353).

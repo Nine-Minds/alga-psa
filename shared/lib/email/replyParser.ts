@@ -110,6 +110,19 @@ interface TrimResult {
   heuristic?: string;
 }
 
+interface ProviderTrimResult extends TrimResult {
+  /**
+   * Quote lines kept only because unattributed text follows them — the weakest retention
+   * signal there is. The safety net discounts them: see `runTextTrims`.
+   */
+  weakQuoteLines?: string[];
+}
+
+interface SignatureTrimResult extends TrimResult {
+  /** The line the signature started on, so the HTML side can locate the same sign-off. */
+  signatureLine?: string;
+}
+
 interface HtmlTrimResult extends TrimResult {
   /** Keep the HTML whole: the marker it carries may have the author's own words below it. */
   preserveUntrimmedHtml?: boolean;
@@ -137,13 +150,29 @@ const localizedProviderAttributionRegex = /(?:[^\s<>@]+@[^\s<>@]+\.[A-Za-z]{2,}>
  * my …" sign-off (only a handful of devices are spelled out in `signatureMarkers`), the Outlook
  * promo, or a confidentiality disclaimer. Such a line is furniture, not the author still
  * writing, so it must not turn trailing history into an inline quotation (alga-2026-0003353).
+ *
+ * Every locale the parser already reads attributions in (de/fr/es/pt/it) is covered: the stock
+ * iOS/Android/Outlook sign-offs are what most replies carry, and recognizing them in English
+ * alone left non-English clients leaking the quoted notification into the comment. Each pattern
+ * needs both the opener and the device, product or confidentiality word, so an authored sentence
+ * that merely starts with "Von" or "Enviado" is not mistaken for furniture.
  */
 const FOOTER_LINE_PATTERNS: RegExp[] = [
   /^sent (?:from|via|using) (?:my |an? |the )?[\p{L}\p{N} .'’+-]{1,40}$/iu,
-  /^get outlook for /i,
+  // "Envoyé de mon iPhone", "Enviado desde mi iPhone", "Enviado do meu iPhone", "Inviato dal mio iPhone"
+  /^(?:envoy[ée]e?|enviad[oa]|inviat[oa])\s+(?:de|depuis|desde|do|da|dal|dalla|à partir de)\b[\p{L}\p{N} .'’+-]{0,40}$/iu,
+  // "Von meinem iPhone gesendet", "Gesendet von meinem Samsung Galaxy-Smartphone", "Gesendet von Mail für Windows"
+  /^(?:von|gesendet)\b[\p{L}\p{N} .'’+-]{0,40}\b(?:iphone|ipad|android|samsung|galaxy|smartphone|handy|blackberry|outlook|mail f[üu]r windows)\b/iu,
+  // The Outlook promo, in each locale it ships in ("Get/Obtenir/Obtener/Obtenha/Holen Sie sich …").
+  /^(?:get|obtenir|obtener|obtenha|obter|baixe|baixar|descargar?|descargue|t[ée]l[ée]charge[rz]|scarica|holen)\b[^\n]{0,40}\boutlook\b/iu,
+  /^outlook f[üu]r (?:android|ios)\b/iu,
   /^(?:confidentiality|privacy) (?:notice|statement|disclaimer)\b/i,
   /^disclaimer\b/i,
   /^(?:this|the) (?:e-?mail|message|communication|transmission)\b.*\b(?:confidential|privileged|intended (?:solely |only )?(?:for|recipient))/i,
+  // Localized confidentiality disclaimers a gateway appends below the quote.
+  /^(?:ce|cet|cette)\s+(?:e-?mail|message|courriel|communication|transmission)\b.*\bconfidentiel/iu,
+  /^(?:diese|dieser|dieses)\s+(?:e-?mail|nachricht|mitteilung|[üu]bertragung)\b.*\bvertraulich/iu,
+  /^(?:este|esta)\s+(?:e-?mail|correo|mensaje|mensagem|comunica)\b[\p{L}\p{N} ,.'’+-]{0,80}\bconfidencia/iu,
 ];
 
 /** Is this line signature or footer furniture rather than something the author wrote? */
@@ -712,9 +741,14 @@ function earliestMarkerIndex(html: string, config: ReplyParserConfig): number {
   }, -1);
 }
 
-function stripProviderHeaders(text: string, config: ReplyParserConfig, preserveUnattributedQuotes = false): TrimResult {
+function stripProviderHeaders(
+  text: string,
+  config: ReplyParserConfig,
+  preserveUnattributedQuotes = false,
+): ProviderTrimResult {
   const lines = normalizeText(text).split('\n');
   const kept: string[] = [];
+  const weakQuoteLines: string[] = [];
   let matched: string | undefined;
   let heuristic: string | undefined;
   let removedQuoted = false;
@@ -812,12 +846,20 @@ function stripProviderHeaders(text: string, config: ReplyParserConfig, preserveU
       });
       const keepRunUnderAttribution = keepQuotedRunUnderAttribution;
       keepQuotedRunUnderAttribution = false;
+      // The run is an inline quotation only because text that is neither attribution nor
+      // furniture follows it. That is the weakest reason to keep quoted lines, and the one a
+      // sign-off in a language `FOOTER_LINE_PATTERNS` misses can fake.
+      const keptAsInlineQuotation = !hasAttribution && !preserveUnattributedQuotes
+        && Boolean(precedingLine) && introducesInlineQuote(lines, i, config);
       // Above an explicit boundary, even a trailing quotation may be authored evidence.
       // Without an attribution, preserve it rather than silently deleting the customer's
       // error message. Elsewhere, keep the existing inline-quotation safeguard.
       if (keepRunUnderAttribution || (!hasAttribution && (preserveUnattributedQuotes
-        || (precedingLine && introducesInlineQuote(lines, i, config))))) {
+        || keptAsInlineQuotation))) {
         kept.push(...lines.slice(i, end));
+        if (keptAsInlineQuotation && !keepRunUnderAttribution) {
+          weakQuoteLines.push(...lines.slice(i, end));
+        }
       } else {
         kept.push(...lines.slice(i, end).filter((value) => !value.trim()));
         removedQuoted = true;
@@ -833,16 +875,17 @@ function stripProviderHeaders(text: string, config: ReplyParserConfig, preserveU
   }
 
   const cleaned = kept.join('\n').trim();
+  const weak = weakQuoteLines.length ? { weakQuoteLines } : {};
   if (heuristic) {
-    return { text: cleaned, matched, heuristic };
+    return { text: cleaned, matched, heuristic, ...weak };
   }
   if (removedQuoted) {
-    return { text: cleaned, matched: 'quoted-line', heuristic: 'quote-prefix' };
+    return { text: cleaned, matched: 'quoted-line', heuristic: 'quote-prefix', ...weak };
   }
-  return { text: cleaned };
+  return { text: cleaned, ...weak };
 }
 
-function stripSignature(text: string, config: ReplyParserConfig): TrimResult {
+function stripSignature(text: string, config: ReplyParserConfig): SignatureTrimResult {
   const lines = normalizeText(text).split('\n');
   let cutoff: number | undefined;
 
@@ -861,6 +904,7 @@ function stripSignature(text: string, config: ReplyParserConfig): TrimResult {
       text: lines.slice(0, cutoff).join('\n').trim(),
       matched: 'signature',
       heuristic: 'signature-trim',
+      signatureLine: lines[cutoff].trim(),
     };
   }
 
@@ -872,8 +916,8 @@ interface TextTrimPipeline {
   boundary?: string;
   boundaryHeuristic?: string;
   tokenStrip: TrimResult;
-  providerTrim: TrimResult;
-  signatureTrim: TrimResult;
+  providerTrim: ProviderTrimResult;
+  signatureTrim: SignatureTrimResult;
 }
 
 /**
@@ -911,6 +955,34 @@ function runTextTrims(originalText: string, config: ReplyParserConfig): TextTrim
     providerTrim,
     signatureTrim,
   };
+}
+
+/**
+ * Does the HTML show media *before* the sign-off the text side cut at? An image below "Thanks,"
+ * is that signature's logo; one above it is the reply itself — a screenshot an Outlook or iOS
+ * client leaves out of the text alternative entirely. Suppressing both dropped genuine
+ * screenshot-only replies, so only the ones inside the sign-off are furniture
+ * (alga-2026-0003353). With no sign-off to locate, every image counts as the reply: preserving
+ * content is the safe failure mode.
+ */
+function htmlMediaPrecedesSignature(
+  html: string,
+  signatureLine: string | undefined,
+  config: ReplyParserConfig,
+): boolean {
+  if (!html) {
+    return false;
+  }
+  // Only the rendition above our own marker is the reply. Below it sits the notification being
+  // quoted, which has sign-offs and images of its own.
+  const markerIndex = earliestMarkerIndex(html, config);
+  const region = markerIndex >= 0 ? html.slice(0, markerIndex) : html;
+  const needle = signatureLine?.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!needle) {
+    return hasHtmlMediaContent(region);
+  }
+  const index = region.toLowerCase().indexOf(needle);
+  return hasHtmlMediaContent(index < 0 ? region : region.slice(0, index));
 }
 
 function compactWhitespace(text: string): string {
@@ -1107,10 +1179,17 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
   const emptyHtmlBoundaryReply = trimmedHtmlResult?.heuristic === 'html-boundary';
   if (emptyAlgaReply && !trimmedText) {
     appliedHeuristics.push('empty-alga-reply');
-    if (signatureTrim?.heuristic) {
-      // Nothing but a sign-off sat above our own boundary, so an image left in the HTML
-      // rendition is that signature's logo — furniture, not a screenshot that is itself the
-      // reply. Consumers read this to tell those two apart (alga-2026-0003353).
+    if (
+      signatureTrim?.heuristic
+      && !htmlMediaPrecedesSignature(
+        trimmedHtmlResult?.text ?? originalHtml ?? '',
+        signatureTrim.signatureLine,
+        mergedConfig,
+      )
+    ) {
+      // Nothing but a sign-off sat above our own boundary, and every image in that rendition
+      // sits inside the sign-off: a logo or a tracking pixel, not a screenshot that is itself
+      // the reply. Consumers read this to tell those two apart (alga-2026-0003353).
       appliedHeuristics.push('empty-alga-reply-signature-only');
     }
   }
@@ -1167,12 +1246,28 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
     // Provider headers and quote prefixes were already stripped together above. Do not
     // strip again: removing the quote prefixes erased the evidence that an attribution
     // introduced an inline question followed by the author's answer.
+    //
+    // Quote lines the text side kept only because unattributed text follows them do not count
+    // towards its length: a sign-off this parser does not recognize can fake that signal, and
+    // measuring the quote it then retained rejected a correct HTML trim (alga-2026-0003353).
+    // Lines kept for a stronger reason — authored evidence above our own boundary, or an
+    // attribution's own run answered inline — still count, because there the text rendition is
+    // the one holding the customer's content and rejecting the HTML cut is what preserves it.
     if (
       sanitizedHtml
       && (appliedHeuristics.includes('html-blockquote-trim') || appliedHeuristics.includes('html-marker-boundary'))
     ) {
       const htmlVisibleLength = htmlToVisibleText(sanitizedHtml).replace(/\s+/g, ' ').trim().length;
-      const textLength = trimmedText.replace(/\s+/g, ' ').trim().length;
+      const discounted = new Set(
+        (providerTrim?.weakQuoteLines ?? []).map((line) => line.trim()).filter(Boolean),
+      );
+      const textLength = trimmedText
+        .split('\n')
+        .filter((line) => !discounted.has(line.trim()))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .length;
       if (textLength > 0 && htmlVisibleLength < textLength * 0.5) {
         warnings.push(
           'HTML blockquote trim removed significantly more content than text heuristics; using text result.',

@@ -252,6 +252,22 @@ We have dispatched a technician to floor 3.`,
       'Get Outlook for Android',
       'Confidentiality notice: this message is intended for the addressee only.',
       'This email and any attachments are confidential and intended solely for the addressee.',
+      // The same stock sign-offs in the languages this parser already reads attributions in.
+      // Recognizing them in English alone left every non-English client leaking the quoted
+      // notification into the comment (alga-2026-0003353).
+      'Von meinem iPhone gesendet',
+      'Gesendet von meinem Samsung Galaxy-Smartphone',
+      'Envoyé de mon iPhone',
+      'Enviado desde mi iPhone',
+      'Enviado do meu iPhone',
+      'Inviato dal mio iPhone',
+      'Obtenir Outlook pour Android',
+      'Obtener Outlook para Android',
+      'Holen Sie sich Outlook für Android',
+      'Outlook für Android herunterladen',
+      'Cette communication est confidentielle et destinée au seul destinataire.',
+      'Diese E-Mail ist vertraulich und ausschliesslich für den Empfänger bestimmt.',
+      'Este mensaje es confidencial y va dirigido únicamente al destinatario.',
     ])('trims the quote and keeps the HTML trim below footer %j', (footer) => {
       const body = {
         text: `Rebooted and all good now.\n\n${QUOTED.map((line) => `> ${line}`).join('\n')}\n\n${footer}`,
@@ -283,6 +299,43 @@ We have dispatched a technician to floor 3.`,
       expect(result.sanitizedText).toBe('Rebooted and all good now.\n\nSent from my Galaxy');
       expect(result.sanitizedHtml).toBeDefined();
       expect(result.appliedHeuristics).not.toContain('html-trim-rejected');
+    });
+
+    it.each(['Lähetetty iPhonesta', 'Verzonden vanaf mijn iPhone'])(
+      'discounts a quote kept only because of unrecognized sign-off %j',
+      (signOff) => {
+        // No pattern can list every locale's sign-off, and an unrecognized one still makes the
+        // text side read the quote above it as an inline quotation. That retained quote must not
+        // be measured against the HTML rendition: doing so rejected a correct blockquote trim and
+        // stored the quoted history instead (alga-2026-0003353). The text keeps the quote (the
+        // parser believes the author wrote below it); the stored body comes from the clean HTML.
+        const result = parseEmailReply({
+          text: `Rebooted and all good now.\n\n${QUOTED.map((line) => `> ${line}`).join('\n')}\n\n${signOff}`,
+          html: `${quotedHtml(QUOTED)}<div>${signOff}</div>`,
+        });
+
+        expect(result.sanitizedHtml).toBeDefined();
+        expect(result.appliedHeuristics).not.toContain('html-trim-rejected');
+        for (const line of QUOTED) {
+          expect(htmlToVisibleText(result.sanitizedHtml ?? '')).not.toContain(line);
+        }
+      },
+    );
+
+    it('still rejects a trim that would drop a quotation kept as authored evidence', () => {
+      // The counterpart to the discount above: above our own boundary an unattributed quotation
+      // is the customer's pasted evidence, so the text rendition is the one holding their
+      // content and the HTML cut has to stay rejected.
+      const result = parseEmailReply({
+        text: 'The deployment failed with this error:\n> ACCESS DENIED (code 5).\n'
+          + '> Retry failed. No machines were updated.\n\n--- Please reply above this line ---\nOld notification',
+        html: '<p>The deployment failed with this error:</p><blockquote class="gmail_quote">'
+          + '<p>ACCESS DENIED (code 5).</p><p>Retry failed. No machines were updated.</p></blockquote>',
+      });
+
+      expect(result.appliedHeuristics).toContain('html-trim-rejected');
+      expect(result.sanitizedHtml).toBeUndefined();
+      expect(result.sanitizedText).toContain('ACCESS DENIED (code 5).');
     });
 
     it('cuts an attribution and its history when only a footer follows the quote', () => {
