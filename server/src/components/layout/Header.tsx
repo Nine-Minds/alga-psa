@@ -32,7 +32,7 @@ import { NotificationBell } from '@alga-psa/notifications/components/Notificatio
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isLicensedUserType, type IUserWithRoles } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
-import { CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
+import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { useUserAvatar, useContactAvatar } from '@alga-psa/user-composition/hooks';
 import { checkAccountManagementPermission } from '@alga-psa/auth/actions/permission-actions';
@@ -44,6 +44,7 @@ import { analytics } from '@alga-psa/analytics/client';
 import { QuickCreateDialog, QuickCreateType } from './QuickCreateDialog';
 import { VendorSupportDialog } from './VendorSupportDialog';
 import { useProduct } from '@/context/ProductContext';
+import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 import { ThemeToggle } from '@alga-psa/ui/components/ThemeToggle';
 import { TrialBanner } from './TrialBanner';
 import { PaymentFailedBanner } from './PaymentFailedBanner';
@@ -186,6 +187,7 @@ export const getBreadcrumbTrailByPath = (
     ...settingsNavigationSections.flatMap((section) => section.items),
     // Contributed through the UI slot rather than menuConfig, but still a titled route.
     ...CO_MANAGED_MENU_GROUP.items,
+    ...CO_MANAGED_BREADCRUMB_ONLY_ITEMS,
   ];
 
   const segments = path.split('/');
@@ -248,12 +250,29 @@ const ALGADESK_QUICK_CREATE_TYPES: ReadonlySet<QuickCreateType> = new Set([
   'contact',
 ]);
 
+const CO_MANAGED_SEAT_QUICK_CREATE_TYPES: ReadonlySet<QuickCreateType> = new Set([
+  'ticket',
+  'contact',
+]);
+
+const CO_MANAGED_QUICK_CREATE_TYPES: ReadonlySet<QuickCreateType> = new Set([
+  'ticket',
+  'contact',
+  'project',
+  'asset',
+]);
+
 const QuickCreateMenu: React.FC<{ t: HeaderTranslator }> = ({ t }) => {
   const [activeQuickCreate, setActiveQuickCreate] = useState<QuickCreateType>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { isAlgaDesk } = useProduct();
-  const visibleOptions = isAlgaDesk
-    ? quickCreateOptions.filter((option) => ALGADESK_QUICK_CREATE_TYPES.has(option.type))
+  const { isAlgaDesk, productCode, surfaceKind } = useProduct();
+  const allowedTypes = surfaceKind === CO_MANAGED_SEAT_SURFACE
+    ? CO_MANAGED_SEAT_QUICK_CREATE_TYPES
+    : productCode === 'co_managed'
+      ? CO_MANAGED_QUICK_CREATE_TYPES
+      : isAlgaDesk ? ALGADESK_QUICK_CREATE_TYPES : null;
+  const visibleOptions = allowedTypes
+    ? quickCreateOptions.filter((option) => allowedTypes.has(option.type))
     : quickCreateOptions;
   const translatedOptions = visibleOptions.map((option) => ({
     ...option,

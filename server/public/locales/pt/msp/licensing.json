@@ -453,6 +453,8 @@
       },
       "error": {
         "operationConflict": "Esta solicitação já foi enviada com detalhes diferentes. Atualize e comece novamente.",
+        "trialClaimUnavailable": "Este teste já está em uso ou foi iniciado para outro cliente. Atualize e tente novamente.",
+        "trialSponsorNotEligible": "Este espaço de trabalho não é elegível para um teste de Seat. Verifique o plano e o estado de faturação da conta.",
         "invalidSeats": "Informe um número inteiro de lugares, no mínimo 1.",
         "invalidInvitation": "Escolha um contato para convidar.",
         "contactNotFound": "Este contato não está mais disponível. Escolha outro contato.",
@@ -505,8 +507,7 @@
         "save": "Salvar padrões de transferência"
       },
       "client": {
-        "seatArrangement": "Acordo de lugares",
-        "summary": "Acordo de lugares: {{used}} de {{count}} lugares em uso"
+        "seatArrangement": "Acordo de lugares"
       },
       "technicians": {
         "sent": "Convite enviado.",
@@ -551,6 +552,13 @@
         "addedUnavailable": "{{name}} foi adicionado, mas não pode ser convidado.",
         "unavailable": "Não listados por estarem inativos, sem e-mail ou já com vaga ou convite: {{count}}."
       },
+      "trial": {
+        "available": "Há um teste gratuito de 15 dias disponível acima. Lugares cogeridos podem ser adicionados a qualquer momento.",
+        "availableTrialEnables": "Convidar o técnico inicia o teste e ativa a TI cogerida para este cliente. Após os 15 dias, compre um lugar para manter o técnico.",
+        "pending": "Um convite para o teste de 15 dias está à espera do técnico. Lugares cogeridos podem ser adicionados a qualquer momento.",
+        "active": "O teste de 15 dias está em curso. Adicione lugares cogeridos para manter o técnico depois.",
+        "ended": "O teste de 15 dias terminou. Adicione lugares cogeridos para manter o técnico."
+      },
       "chooser": {
         "seat": "Lugar",
         "seatHint": "Os técnicos do cliente trabalham no seu PSA, limitados à sua empresa.",
@@ -558,27 +566,26 @@
         "workspaceHint": "A equipe de TI do cliente tem o seu próprio service desk e escala para você.",
         "description": "Escolha como a equipe de TI deste cliente trabalha com você.",
         "shape": "Modelo cogerido",
-        "pool": "{{available}} de {{purchased}} lugares disponíveis. {{allocated}} atribuídos."
+        "pool": "{{available}} de {{purchased}} lugares disponíveis. {{allocated}} atribuídos.",
+        "poolEmpty": "Ainda não há lugares cogeridos.",
+        "seatHintAfterTrial": "Adicione lugares cogeridos para manter o técnico após o teste de 15 dias.",
+        "seatHintTrialCovers": "O lugar de teste cobre este técnico até {{date}}. Compre um lugar para o manter.",
+        "seatHintTrial": "Grátis por 15 dias. Convide um técnico para ativar a TI cogerida para este cliente."
       },
       "states": {
         "active": "Ativo",
         "ended": "Encerrado"
       }
     },
-    "portableExport": {
+    "ampExport": {
       "title": "Exportar espaço de trabalho",
-      "description": "Baixe um arquivo portátil e criptografado com os registros e arquivos do seu espaço de trabalho.",
-      "recovery": "Guarde a frase secreta de recuperação em um local seguro. Sem ela, o arquivo não pode ser aberto.",
-      "connections": "O arquivo contém os registros do seu espaço de trabalho e os arquivos armazenados nele. Registros e associações de documentos, bem como o histórico de tempo, agenda, reuniões e conversas, ainda não estão incluídos e chegarão em uma versão posterior. Faturamento, dados privados do MSP e segredos de integração não estão incluídos.",
-      "passphrase": "Frase secreta de recuperação",
-      "confirmPassphrase": "Confirmar frase secreta de recuperação",
-      "download": "Preparar e baixar arquivo",
-      "requested": "Sua solicitação será aberta em uma nova aba. A preparação pode levar alguns minutos; seu navegador baixará o arquivo quando estiver pronto.",
-      "loadError": "Você não pode exportar este espaço de trabalho com seu acesso atual.",
-      "lengthError": "Use uma frase secreta entre 16 e 1024 bytes UTF-8.",
-      "matchError": "As frases secretas de recuperação devem coincidir.",
-      "unavailable": "A exportação do espaço de trabalho não está disponível nesta edição.",
-      "loading": "Carregando…"
+      "description": "Transfira um pacote AMP com os dados e ficheiros do espaço de trabalho.",
+      "download": "Preparar e transferir pacote AMP",
+      "requested": "O pedido abre num novo separador. O navegador transfere o pacote quando estiver pronto.",
+      "unavailable": "A exportação não está disponível nesta edição.",
+      "loadError": "A exportação está indisponível. Atualize a página e tente novamente.",
+      "loading": "A carregar…",
+      "security": "O pacote contém dados sensíveis. Guarde-o em segurança. As credenciais e os segredos dos fornecedores são excluídos."
     },
     "acceptance": {
       "accept": "Aceitar e ativar o espaço de trabalho",
@@ -606,8 +613,6 @@
     },
     "client": {
       "awaitingAcceptance": "O administrador do cliente deve aceitar antes que o acesso seja concedido.",
-      "chooseRelationship": "Escolher relação",
-      "endedHint": "Esta relação terminou. O histórico retido e os arquivos continuam disponíveis.",
       "endedOn": "Encerrada em {{date}}",
       "failedHint": "A configuração não foi concluída. As vagas continuam reservadas; tente novamente para continuar ou cancele a configuração.",
       "forClient": "TI cogerida para {{name}}",
@@ -616,6 +621,7 @@
       "inconsistentHint": "Uma configuração cogerenciada deste cliente aponta para um registro de espaço de trabalho que pertence a outro cliente. Nada pode ser gerenciado ou configurado aqui até que o suporte corrija o registro.",
       "invitation": "Convite do administrador",
       "notEnabled": "TI cogerida não ativada",
+      "notEnabledTrialEnables": "A TI cogerida ainda não está ativada. Iniciar o teste gratuito de 15 dias de um lugar ativa-a para este cliente.",
       "progress": "Progresso da configuração",
       "provisioningHint": "Os lugares reservados permanecem retidos até a configuração ser concluída ou a limpeza ser confirmada.",
       "relationship": "Relação",
@@ -624,7 +630,6 @@
       "setupHint": "Ative a TI cogerida neste cliente para reservar técnicos do cliente e convidar um administrador.",
       "tab": "TI cogerida",
       "viewDetails": "Ver detalhes",
-      "viewHistory": "Ver histórico",
       "workspace": "Espaço de trabalho do cliente",
       "seatUsage": "{{used}} de {{count}} lugares de técnico",
       "seatAllocation": "{{count}} lugares de técnico atribuídos"

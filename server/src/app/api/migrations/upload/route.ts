@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'AMP_LIMIT_EXCEEDED' }, { status: 400 });
   }
   const lowered = fileName.toLowerCase();
-  if (!lowered.endsWith('.amp') && !lowered.endsWith('.sqlite')) {
+  if (!lowered.endsWith('.amp')) {
     return NextResponse.json({ error: 'AMP_NOT_SQLITE' }, { status: 400 });
   }
   const directory = await mkdtemp(join(tmpdir(), 'amp-upload-'));
@@ -52,6 +53,9 @@ export async function POST(request: Request) {
     return await runWithTenant(user.tenant, async () => {
       await pipeline(Readable.fromWeb(request.body as never), meter, tempOutput);
       if (bytes !== declaredSize) throw new Error('AMP_UPLOAD_SIZE_MISMATCH');
+      // AMP 1.x packages were bare SQLite files. AMP 2 is a ZIP container with no conversion path,
+      // so say so plainly instead of reporting a generic upload failure the user would retry.
+      if (await startsWithSqliteHeader(packagePath)) throw new Error('AMP_UNSUPPORTED_FORMAT');
       if (!MigrationStager.hasImportableRecords(packagePath)) {
         throw new Error('AMP_PACKAGE_NO_IMPORTABLE_RECORDS');
       }
@@ -61,7 +65,7 @@ export async function POST(request: Request) {
       // content-type: the extension was already checked and this artifact is
       // ours, so a bypass must not become user-controlled.
       const upload = StorageService.uploadStream(user.tenant, storageInput, fileName, {
-        mime_type: 'application/vnd.sqlite3', uploaded_by_id: user.user_id,
+        mime_type: 'application/vnd.alga.amp+zip', uploaded_by_id: user.user_id,
         size: declaredSize, origin: 'system-artifact',
       });
       const [stored] = await Promise.all([upload, pipeline(createReadStream(packagePath), storageInput)]);
@@ -75,7 +79,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ migrationJobId, state: staged.rejected ? 'rejected' : 'needs_configuration', diagnostics: staged.validation.diagnostics, rowCounts: staged.validation.rowCounts }, { status: 201 });
     });
   } catch (error) {
-    storageInput.destroy(error as Error);
+    // Nothing may be listening yet (rejected before storage started): tear down without emitting 'error'.
+    storageInput.destroy();
     const code = migrationUploadErrorCode(error, 'AMP_UPLOAD_FAILED');
     if (code === 'AMP_UPLOAD_FAILED' || code === 'AMP_STORAGE_REJECTED') {
       logMigrationUploadFailure('/api/migrations/upload', user.tenant, error);
@@ -84,4 +89,13 @@ export async function POST(request: Request) {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+async function startsWithSqliteHeader(path: string): Promise<boolean> {
+  const file = await open(path, 'r');
+  try {
+    const header = Buffer.alloc(16);
+    const { bytesRead } = await file.read(header, 0, 16, 0);
+    return bytesRead === 16 && header.toString('latin1') === 'SQLite format 3\u0000';
+  } finally { await file.close(); }
 }
