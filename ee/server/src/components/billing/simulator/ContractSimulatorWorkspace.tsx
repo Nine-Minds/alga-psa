@@ -216,7 +216,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         if (HORIZON_OPTIONS.includes(snapshot.horizon.period_count)) {
           setHorizonCount(snapshot.horizon.period_count);
         }
-      } catch {
+      } catch (error) {
+        console.error("[ContractSimulatorWorkspace] snapshot load failed", error);
         if (!cancelled) {
           setLoadError(genericFailureRef.current);
         }
@@ -432,7 +433,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         return;
       }
       applyPrefill(outcome, "recent_average");
-    } catch {
+    } catch (error) {
+      console.error("[ContractSimulatorWorkspace] recent-average prefill failed", error);
       setPrefillError(genericFailureRef.current);
     } finally {
       setIsPrefilling(false);
@@ -459,7 +461,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           return;
         }
         applyPrefill(outcome, "replay");
-      } catch {
+      } catch (error) {
+        console.error("[ContractSimulatorWorkspace] replay prefill failed", error);
         setPrefillError(genericFailureRef.current);
       } finally {
         setIsPrefilling(false);
@@ -517,7 +520,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           );
       setSelectedPeriodIndex(firstChangedPeriod >= 0 ? firstChangedPeriod : 0);
       setExplanationLine(null);
-    } catch {
+    } catch (error) {
+      console.error("[ContractSimulatorWorkspace] simulation run failed", error);
       setRunError(genericFailureRef.current);
     } finally {
       setIsSimulating(false);

@@ -58,7 +58,8 @@ export default function ContractDraftSimulator({
         }
         setScenario(outcome);
       })
-      .catch(() => {
+      .catch((cause) => {
+        console.error("[ContractDraftSimulator] draft scenario load failed", cause);
         if (!cancelled) {
           setError(
             latest.current.t("contractSimulator.errors.genericFailure", {

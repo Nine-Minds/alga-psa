@@ -84,13 +84,27 @@ const runButton = () =>
 
 describe("contract simulator access denial", () => {
   beforeEach(() => {
-    Object.values(actions).forEach((fn) => fn.mockReset());
+    for (const fn of Object.values(actions) as Array<ReturnType<typeof vi.fn>>) fn.mockReset();
   });
 
   it("renders the permission message for a denied snapshot load", async () => {
     actions.getContractScenarioSnapshot.mockResolvedValue({ refused: true, diagnostic: forbidden });
     render(<ContractSimulatorWorkspace contractId="c1" />);
     expect(await screen.findByText(permissionText)).toBeTruthy();
+  });
+
+  it("renders the plan message for a tier-refused snapshot load", async () => {
+    actions.getContractScenarioSnapshot.mockResolvedValue({
+      refused: true,
+      diagnostic: {
+        severity: "error",
+        code: "CONTRACT_SIMULATOR_TIER_REQUIRED",
+        message: "English fallback",
+        message_key: "msp/contracts:contractSimulator.errors.tierRequired",
+      },
+    });
+    render(<ContractSimulatorWorkspace contractId="c1" />);
+    expect(await screen.findByText(en.contractSimulator.errors.tierRequired)).toBeTruthy();
   });
 
   it("renders the permission message for a denied draft scenario", async () => {
@@ -126,6 +140,7 @@ describe("contract simulator access denial", () => {
   });
 
   it("shows the generic failure, never the raw message, when actions throw", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     actions.getContractScenarioSnapshot.mockRejectedValue(new Error(RAW));
     actions.getContractDraftSimulationScenario.mockRejectedValue(new Error(RAW));
     actions.runContractSimulation.mockRejectedValue(new Error(RAW));
@@ -152,5 +167,8 @@ describe("contract simulator access denial", () => {
       await waitFor(() => expect(screen.getByTestId("prefill-error").textContent).toBe(genericText));
     }
     expect(document.body.textContent).not.toContain(RAW);
+    // The raw error stays available to developers in the browser console.
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("failed"), expect.objectContaining({ message: RAW }));
+    consoleError.mockRestore();
   });
 });
