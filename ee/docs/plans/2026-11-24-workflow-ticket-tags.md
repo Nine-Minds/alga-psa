@@ -64,7 +64,7 @@ Two small actions over one pure helper is the general mechanism; `update_fields`
 **`shared/workflow/runtime/actions/businessOperations/tags.ts` (new)** — `registerTagActions(registry)`
 registering `tags.add` and `tags.remove` at version 1 with picker metadata (`category: 'Tags'`), Zod inputs,
 and a handler that opens the tenant transaction and calls the helper. Entity existence is checked before
-writing (`tickets`, `clients`, `contacts`, `project_tasks`, `documents`, `knowledge_base_articles`,
+writing (`tickets`, `clients`, `contacts`, `project_tasks`, `documents`, `kb_articles`,
 `opportunities` — one small map), so a bad `entity_id` fails the action with `NOT_FOUND` instead of
 creating orphan mappings. Each handler also calls `requirePermission(ctx, tx, { resource, action: 'update' })`
 on that same transaction, next to the existence check and before any write; a missing permission fails the

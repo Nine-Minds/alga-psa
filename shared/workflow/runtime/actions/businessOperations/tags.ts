@@ -28,7 +28,7 @@ const TAGGED_ENTITY_TABLES: Record<TaggedEntityType, { table: string; idColumn: 
   contact: { table: 'contacts', idColumn: 'contact_name_id', permissionResource: 'contact' },
   project_task: { table: 'project_tasks', idColumn: 'task_id', permissionResource: 'project_task' },
   document: { table: 'documents', idColumn: 'document_id', permissionResource: 'document' },
-  knowledge_base_article: { table: 'knowledge_base_articles', idColumn: 'article_id', permissionResource: 'document' },
+  knowledge_base_article: { table: 'kb_articles', idColumn: 'article_id', permissionResource: 'document' },
   opportunity: { table: 'opportunities', idColumn: 'opportunity_id', permissionResource: 'opportunities' },
 };
 

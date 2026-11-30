@@ -156,6 +156,17 @@ describe('tag workflow actions (DB-backed)', () => {
     expect(await mappings(ghost)).toHaveLength(0);
   });
 
+  it.each(['ticket', 'client', 'contact', 'project_task', 'document', 'knowledge_base_article', 'opportunity'])(
+    'tags.add and tags.remove resolve %s to a real table: an unknown id fails NOT_FOUND',
+    async (entityType) => {
+      const ghost = uuidv4();
+      await expect(invoke('tags.add', { entity_type: entityType, entity_id: ghost, tags: ['ghost'] }))
+        .rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(invoke('tags.remove', { entity_type: entityType, entity_id: ghost, tags: ['ghost'] }))
+        .rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+  );
+
   it('tags.remove detaches one of two tags, ignores unmapped tags, and keeps the definition', async () => {
     const ticketId = await makeTicket();
     const a = `a-${uuidv4().slice(0, 8)}`;
