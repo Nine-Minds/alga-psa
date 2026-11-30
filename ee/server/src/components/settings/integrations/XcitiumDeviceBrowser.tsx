@@ -131,7 +131,9 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
               setMessage(t('integrations.rmm.xcitium.synced', { defaultValue: '{{devices}}; {{contacts}}.',
                 devices: t('integrations.rmm.xcitium.devicesImported', { count: result.data.imported, defaultValue: '{{count}} devices imported', defaultValue_one: '{{count}} device imported' }),
                 contacts: t('integrations.rmm.xcitium.contactsAssigned', { count: result.data.assigned, defaultValue: '{{count}} contacts assigned', defaultValue_one: '{{count}} contact assigned' }),
-              }));
+              }) + (result.data.softwareFailed > 0 ? ` ${label('softwareFailed',
+                'Software inventory could not be refreshed for {{count}} devices; existing software was kept.',
+                { count: result.data.softwareFailed, defaultValue_one: 'Software inventory could not be refreshed for {{count}} device; existing software was kept.' })}` : ''));
               await load();
               await onImported();
             } catch { setError(label('importFailed', 'Could not complete the import or refresh the result. Refresh the list before retrying.')); }

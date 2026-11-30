@@ -3660,6 +3660,8 @@
           "help": "Importing an existing device refreshes its asset. Contact assignments follow the company’s owner-matching setting; you can manage assignments from View asset.",
           "close": "Close",
           "importFailed": "Could not complete the import or refresh the result. Refresh the list before retrying.",
+          "softwareFailed_one": "Software inventory could not be refreshed for {{count}} device; existing software was kept.",
+          "softwareFailed_other": "Software inventory could not be refreshed for {{count}} devices; existing software was kept.",
           "importing": "Importing…",
           "importSelected": "Import selected ({{count}})",
           "loadFailed": "Unable to load devices. Try refreshing the list.",

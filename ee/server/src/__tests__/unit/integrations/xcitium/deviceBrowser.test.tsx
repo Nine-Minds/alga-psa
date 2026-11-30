@@ -29,9 +29,17 @@ const inventory = { clientId: 'client-a', devices: [device, { ...device, id: 11,
 const open = (props = {}) => render(<XcitiumDeviceBrowser mapping={mapping} onClose={vi.fn()} onImported={h.imported} {...props} />);
 beforeEach(() => {
   vi.clearAllMocks(); h.list.mockResolvedValue({ success: true, data: inventory });
-  h.import.mockResolvedValue({ success: true, data: { imported: 1, assigned: 0 } }); h.imported.mockResolvedValue(undefined);
+  h.import.mockResolvedValue({ success: true, data: { imported: 1, assigned: 0, softwareFailed: 0 } }); h.imported.mockResolvedValue(undefined);
 });
 describe('Xcitium device browser', () => {
+  it('appends a software failure note to a successful device import', async () => {
+    h.import.mockResolvedValue({ success: true, data: { imported: 1, assigned: 0, softwareFailed: 1 } });
+    open(); await screen.findByText('WORKSTATION');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select WORKSTATION' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import selected (1)' }));
+    await screen.findByText('1 device imported; 0 contacts assigned. Software inventory could not be refreshed for 1 device; existing software was kept.');
+    await waitFor(() => expect(h.imported).toHaveBeenCalled());
+  });
   it('lists the company inventory without importing until devices are selected', async () => {
     open();
     await screen.findByText('WORKSTATION');

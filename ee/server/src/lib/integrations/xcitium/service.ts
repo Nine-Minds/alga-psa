@@ -2,6 +2,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
+import { getOpenAssetAssignment } from '@alga-psa/shared/models/assetAssignmentModel';
 import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
 import { mapXcitiumDevice, getXcitiumOsName } from './mappers';
 import { assertXcitiumPreviewEnabled, XCITIUM_TOKEN_SECRET, XcitiumError } from './contracts';
@@ -90,7 +91,7 @@ export async function syncXcitiumDeviceBatch(
   if (options.expectedClientId !== undefined && mapping.client_id !== options.expectedClientId) {
     throw new XcitiumError('The company mapping changed. Reload the device list before importing.');
   }
-  if (scheduled && !mapping.auto_sync_assets) return { imported: 0, assigned: 0 };
+  if (scheduled && !mapping.auto_sync_assets) return { imported: 0, assigned: 0, softwareFailed: 0 };
   // The documented API still reads company inventory. Restrict writes to the
   // explicitly selected identity; this is not an upstream permission boundary.
   const inventory = await client.listDevices(Number(mapping.external_organization_id));
@@ -110,11 +111,17 @@ export async function syncXcitiumDeviceBatch(
   // Fetch and validate complete inventories before opening the write transaction.
   // Bounded workers avoid flooding the API when importing a large selection.
   const software = new Map<number, Awaited<ReturnType<XcitiumApiClient['getSoftwareInventory']>>>();
+  let softwareFailed = 0;
   let nextDevice = 0;
   await Promise.all(Array.from({ length: Math.min(4, devices.length) }, async () => {
     while (nextDevice < devices.length) {
       const device = devices[nextDevice++];
-      if (!device.is_deleted) software.set(device.id, await client.getSoftwareInventory({ id: device.id, uuid: device.uuid! }));
+      if (device.is_deleted) continue;
+      try {
+        software.set(device.id, await client.getSoftwareInventory({ id: device.id, uuid: device.uuid! }));
+      } catch {
+        softwareFailed++;
+      }
     }
   }));
   return knex.transaction(async trx => {
@@ -122,7 +129,7 @@ export async function syncXcitiumDeviceBatch(
     const current = await scoped.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();
     if (!current || current.client_id !== mapping.client_id) throw new XcitiumError('The company mapping changed. Please retry the sync.');
-    if (scheduled && !current.auto_sync_assets) return { imported: 0, assigned: 0 };
+    if (scheduled && !current.auto_sync_assets) return { imported: 0, assigned: 0, softwareFailed: 0 };
     let imported = 0;
     let assigned = 0;
     for (const device of devices) {
@@ -132,13 +139,16 @@ export async function syncXcitiumDeviceBatch(
       if (options.expectedClientId !== undefined && existing && existing.client_id !== current.client_id) {
         throw new XcitiumError('A selected device belongs to another Alga client. Review its asset mapping before importing.');
       }
-      // Public v1 has neither serial nor location; preserve technician-entered
-      // values because shared ingestion treats omitted values as empty strings.
+      // Ingestion clears absent serial/location values, so preserve local fallbacks.
       if (existing) {
-        snapshot.serialNumber = existing.serial_number;
+        snapshot.serialNumber ??= existing.serial_number;
         snapshot.location = existing.location;
         if (snapshot.assetType === 'unknown') snapshot.assetType = existing.asset_type;
       }
+      const trackAssignment = Boolean(snapshot.extension?.currentUser) && !device.is_deleted
+        && current.contact_assignment_mode === 'auto';
+      const previousAssignment = trackAssignment && existing?.asset_id
+        ? await getOpenAssetAssignment(trx, tenant, existing.asset_id) : null;
       const result = await ingestNormalizedRmmDeviceSnapshot({
         tenant, knex: trx, resolvedClientId: current.client_id,
         snapshot,
@@ -149,8 +159,13 @@ export async function syncXcitiumDeviceBatch(
         await syncAssetSoftwareList(trx, tenant, result.assetId, inventory);
       }
       if (result.action === 'created' || result.action === 'updated') imported++;
+      if (trackAssignment && result.assetId && (result.action === 'created' || result.action === 'updated')) {
+        // Shared ingestion owns signed-in-user assignment; only observe its result.
+        const assignment = await getOpenAssetAssignment(trx, tenant, result.assetId);
+        if (assignment?.source === 'rmm' && assignment.contact_name_id !== previousAssignment?.contact_name_id) assigned++;
+      }
       if (result.assetId && (!existing || existing.client_id === current.client_id)
-        && !device.is_deleted && device.owner?.email && current.contact_assignment_mode === 'auto') {
+        && !snapshot.extension?.currentUser && !device.is_deleted && device.owner?.email && current.contact_assignment_mode === 'auto') {
         // Reuse the assignment guards (manual ownership and shared workspaces
         // win). This identity is used ONLY for assignment, never current_user.
         const assignment = await applyRmmSignedInUserAssignment(trx, {
@@ -165,7 +180,7 @@ export async function syncXcitiumDeviceBatch(
       .update({ last_synced_at: trx.fn.now(), updated_at: trx.fn.now() });
     await scoped.table('rmm_integrations').where({ integration_id: integration.integration_id })
       .update({ last_sync_at: trx.fn.now(), sync_status: 'completed', sync_error: null, updated_at: trx.fn.now() });
-    return { imported, assigned };
+    return { imported, assigned, softwareFailed };
   });
 }
 
