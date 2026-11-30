@@ -13,6 +13,7 @@ import { SharedNumberingService } from '@alga-psa/shared/services/numberingServi
 import { applyBoardDefaultWatchers } from '@alga-psa/shared/lib/tickets/boardDefaultWatchers';
 import { TicketWatcherService } from '@alga-psa/shared/services/tickets/ticketWatcherService';
 import { prepareTicketCreateFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { recordBoardFieldFallback } from '@alga-psa/shared/lib/tickets/boardFieldFallbackTrace';
 
 export interface CreateHuntressTicketParams {
   clientId: string;
@@ -103,6 +104,23 @@ export async function createHuntressTicket(
     .returning(['ticket_id', 'ticket_number']);
 
   await TicketWatcherService.seedFromAttributes(trx, tenantId, ticket.ticket_id);
+
+  // R6/D7: this creator inserts its own row, so the fall-back's trace is written here — through the
+  // same function the create funnel uses. A Huntress setting that names a priority of the other
+  // family, or a category of another board, is what an admin needs to see on the ticket.
+  await recordBoardFieldFallback(trx, tenantId, {
+    ticketId: ticket.ticket_id,
+    configured: {
+      priority_id: params.priorityId ?? null,
+      category_id: params.categoryId ?? null,
+      subcategory_id: params.subcategoryId ?? null,
+    },
+    used: {
+      priority_id: fields.priority_id,
+      category_id: fields.category_id,
+      subcategory_id: fields.subcategory_id,
+    },
+  });
 
   if (params.assetId) {
     // asset_associations.created_by is NOT NULL with an FK to users, so a

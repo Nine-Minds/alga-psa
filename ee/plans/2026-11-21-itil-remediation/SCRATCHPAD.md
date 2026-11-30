@@ -1131,8 +1131,9 @@ through `tenantScopedTable(...)`" was right in substance — the real count is 1
 
 Each of the 63 is now on the read allow-list with its reason, in five groups: the rules and the
 seeding (6 files), category/priority CRUD and the REST surfaces over it (6), mapping lookups
-narrowed by board through the shared rule (4), one-row label lookups (8), and display joins that
-label a row already chosen (26); plus the cross-board feeds that go through
+narrowed by board through the shared rule (4), one-row label lookups (8, later 9 with
+`shared/lib/tickets/boardFieldFallbackTrace.ts`, which names a priority or category the rules
+already decided on), and display joins that label a row already chosen (26); plus the cross-board feeds that go through
 `listCategoriesForBoard` / `standardCategoryFilterOptions`, the onboarding wizard and the CSV
 import that create the rows, and the project-task priorities (`item_type = 'project_task'`, a
 different family). The list is checked both ways: an entry whose file no longer reads the tables is
@@ -4605,11 +4606,16 @@ The entry is written where the fall-back is **decided**, not per caller:
 `TicketModel.applyBoardFieldRules` now returns the adjustments it made under the fall-back policy
 (`describeBoardFieldFallback`, which snapshots both names so the line still reads after a rename),
 and `createTicket` writes one `TICKET_BOARD_FIELD_ADJUSTED` activity row after the insert, with the
-source matching how the ticket arrived (inbound email, workflow, client portal, API, system). Every
-automated create path — inbound email, the webhook, RMM, Huntress, telephony, renewals, workflow
-`tickets.create`, the AMP applier — gets it from that one place. A field the caller left empty is
-not recorded: only a value that was configured can have been repaired. The write never fails the
-create.
+source matching how the ticket arrived (inbound email, workflow, client portal, API, system). A
+field the caller left empty is not recorded: only a value that was configured can have been
+repaired. The write never fails the create.
+
+> Corrected by the round below: this paragraph claimed that *every* automated create path got the
+> entry from that one place. The paths that reach the funnel with their configured values do —
+> inbound email, the webhook, telephony, renewals, workflow `tickets.create`, the AMP applier — but
+> the RMM and Huntress creators insert their own row and never reach it, and the ticket-only
+> service-request provider pre-resolved the priority, so the funnel saw a value that already fitted.
+> They are covered as of the next round; the decision and the write now live in their own module.
 
 `createTicketFromEmail` lost its own pre-resolution (it would have hidden the adjustment from the
 funnel) and now reads `priority_id` back from the created row for its own CREATED entry, which is
@@ -4919,3 +4925,58 @@ they cover is the migration's own bookkeeping, not Citus.
 Checks: `itilCategoriesPerBoardMigration.integration.test.ts` 36/36 on this slot's Postgres.
 
 The painters were made to write each rose in the book again when the first page tore out. 🌹🔁📓
+
+## Round of 2026-11-30: the three paths the trace did not reach (mc15)
+
+Items 2 and 3 of the note.
+
+**What was true before this round.** `TICKET_BOARD_FIELD_ADJUSTED` was written by
+`TicketModel.createTicket` from what `applyBoardFieldRules` had changed, so a path only got the entry
+if it handed the funnel the values it had been configured with. Checked, caller by caller:
+
+| path | reaches the funnel with the configured values? |
+| --- | --- |
+| inbound email (`createTicketFromEmail`), inbound webhook (`inboundActions`), workflow `tickets.create`, telephony `autoTicketFromCall`, renewals (`renewalTicket`), AMP applier (`entityAppliers`) | yes — they pass the configured priority/category straight in, nothing pre-resolved |
+| `shared/rmm/alerts/ticketCreator.ts` | no — resolves the priority with `policy: 'fallback'` and inserts the row itself |
+| `ee/server/src/lib/integrations/huntress/incidents/ticketCreator.ts` | no — resolves priority, category and subcategory itself and inserts the row itself |
+| `server/.../builtins/ticketOnlyExecutionProvider.ts` | partly — the category reached the funnel, the priority was pre-resolved, so a swapped priority left no entry |
+
+**One decision, one writer.** `shared/lib/tickets/boardFieldFallbackTrace.ts` now owns both halves:
+`describeBoardFieldFallback(conn, tenant, configured, used)` decides what counts, and
+`recordBoardFieldFallback(trx, tenant, trace)` writes the one entry and never fails the create. The
+funnel captures the configured values before the rules resolve them in place and calls it after the
+insert (`applyBoardFieldRules` no longer returns anything); the two direct writers call the same
+function with what they were configured with and what their row holds. The service request keeps its
+pre-resolve purely as the "no priority available" failure and now hands the funnel the **configured**
+priority and Impact/Urgency, so the funnel applies the same rule once more and reports it — no third
+copy of the decision.
+
+**A translation is not a repair (item 3).** The old rule compared ids, so a standard category held
+for another ITIL board — which R2 moves to this board's own copy of the same standard row — was
+reported as an adjustment and the timeline read "category: Hardware → Hardware". The ticket has the
+category that was configured. The rule is now: a configured category is recorded only when the row
+came back **without** one (`used` is null). That is exact rather than a name comparison, because the
+only way `prepareTicketCreateFields` returns a different non-null category id is R2's translation —
+including the journal-identity case, where the configured row no longer exists at all. A dropped
+category and a swapped priority are recorded as before.
+
+Allow-list: the new module reads `priorities` and `categories` by id to name them, which is the
+guard's existing "reads one named row to label it; the choice itself was made through the rules"
+reason.
+
+Tests (`itilCreateWriters.integration.test.ts`, 28/28): T328 an RMM alert whose rule names a
+wrong-family priority, on an ITIL board and on a board with the tenant's own priorities, plus a rule
+that fits (no entry); T329 a Huntress incident with a wrong-family priority *and* a category of
+another board in one entry, plus an incident naming the other ITIL board's copy (no entry, it was
+translated); T330 a ticket-only service request with a wrong-family priority, plus one that fits;
+T331 the translation half at the funnel — a create that also swaps the priority records only the
+priority, and a translation on its own records nothing.
+
+Also checked: `itilSecondBoardSurfaces` 44/44, `ticketCreatedEventCoverage` 20/20,
+`ticketOnlyProviderSavepoint` 3/3, `serviceRequestTicketOnlyProviderValidation` 7/7, the EE
+`huntressIncidentProcessor` + `rmmAlertPipeline` 34/34, shared `lib/tickets`+`models`+`rmm` 243/243,
+`itilCreateWritersContract` + `itilBoardFieldRulesGuard` 50/50 (the create-call pin follows the
+one-line call), `guard:ticket-board-field-rules` OK, `shared` typecheck clean.
+
+The Guardian's ledger now also records the spectacles handed out at the side gates — and no longer
+claims he swapped a pair for the very same pair. 👓📖🚪

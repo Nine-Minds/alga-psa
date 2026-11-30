@@ -2908,6 +2908,42 @@
     "description": "A fall-back create whose configured priority is of the other family on an ITIL board, and on a board with the tenant's own priorities, writes one TICKET_BOARD_FIELD_ADJUSTED activity entry naming both values; a configured category of another board is recorded as dropped; a create whose values fit, and a create that configured nothing, write no entry"
   },
   {
+    "id": "T328",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "An RMM alert whose rule names a priority of the other family carries one TICKET_BOARD_FIELD_ADJUSTED entry naming what was configured and what was used, on an ITIL board and on a board with the tenant's own priorities; a rule whose priority fits carries none"
+  },
+  {
+    "id": "T329",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A Huntress incident with a priority of the other family and a category of another board carries both in one entry; an incident naming another ITIL board's copy of a standard category carries none, because the category was translated, not repaired"
+  },
+  {
+    "id": "T330",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A ticket-only service request whose configured priority is of the other family carries the entry naming the configured and the used priority; one whose priority fits stores it and carries none"
+  },
+  {
+    "id": "T331",
+    "commitGroup": "writers-create",
+    "featureIds": [
+      "F156"
+    ],
+    "implemented": true,
+    "description": "A standard category of another ITIL board, translated to this board's copy, is not reported as an adjustment: a create that also swaps the priority records only the priority, and a create that translates nothing else records no entry"
+  },
+  {
     "id": "T319",
     "commitGroup": "category-schema",
     "featureIds": [

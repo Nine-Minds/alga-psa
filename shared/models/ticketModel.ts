@@ -41,14 +41,12 @@ import {
   prepareTicketFieldPatch,
   type BoardFieldPolicy,
 } from '../lib/tickets/boardFieldRules';
-import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
 import {
-  TICKET_ACTIVITY_ACTOR,
-  TICKET_ACTIVITY_ENTITY,
-  TICKET_ACTIVITY_EVENT,
-  TICKET_ACTIVITY_SOURCE,
-  writeTicketActivity,
-} from '../lib/ticketActivity';
+  recordBoardFieldFallback,
+  type BoardFieldSelection,
+} from '../lib/tickets/boardFieldFallbackTrace';
+import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
+import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
 const TICKET_ORIGINS = {
@@ -59,18 +57,6 @@ const TICKET_ORIGINS = {
   RECURRING: 'recurring',
 } as const;
 
-/**
- * One board-owned field an automated create could not keep (R6/D7): what was configured and what
- * the ticket was saved with. Names are snapshots, so the entry still reads after a rename.
- */
-export interface BoardFieldAdjustment {
-  field: 'priority_id' | 'category_id' | 'subcategory_id';
-  configuredId: string | null;
-  configuredName: string | null;
-  usedId: string | null;
-  usedName: string | null;
-}
-
 /** The activity source that matches how the ticket arrived. */
 function ticketActivitySourceForOrigin(origin?: string | null, source?: string | null): string {
   if (origin === TICKET_ORIGINS.INBOUND_EMAIL || source === 'email') return TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL;
@@ -78,68 +64,6 @@ function ticketActivitySourceForOrigin(origin?: string | null, source?: string |
   if (origin === TICKET_ORIGINS.CLIENT_PORTAL) return TICKET_ACTIVITY_SOURCE.CLIENT_PORTAL;
   if (origin === TICKET_ORIGINS.API) return TICKET_ACTIVITY_SOURCE.API;
   return TICKET_ACTIVITY_SOURCE.SYSTEM;
-}
-
-async function priorityNameFor(
-  trx: Knex.Transaction,
-  tenant: string,
-  priorityId: string | null
-): Promise<string | null> {
-  if (!priorityId) return null;
-  const row = await tenantDb(trx, tenant).table('priorities')
-    .where({ priority_id: priorityId })
-    .first('priority_name');
-  return (row?.priority_name as string | undefined) ?? null;
-}
-
-async function categoryNameFor(
-  trx: Knex.Transaction,
-  tenant: string,
-  categoryId: string | null
-): Promise<string | null> {
-  if (!categoryId) return null;
-  const row = await tenantDb(trx, tenant).table('categories')
-    .where({ category_id: categoryId })
-    .first('category_name');
-  return (row?.category_name as string | undefined) ?? null;
-}
-
-/** Which configured board-owned fields the fall-back changed, with both values named. */
-async function describeBoardFieldFallback(
-  trx: Knex.Transaction,
-  tenant: string,
-  input: CreateTicketInput,
-  prepared: { priority_id: string | null; category_id: string | null; subcategory_id: string | null }
-): Promise<BoardFieldAdjustment[]> {
-  const adjustments: BoardFieldAdjustment[] = [];
-  const same = (left: unknown, right: unknown) => (left ?? null) === (right ?? null);
-
-  // Only a value the caller actually configured can have been repaired: a field left empty, which
-  // the board's default then filled, is not something an admin got wrong.
-  if (input.priority_id && !same(input.priority_id, prepared.priority_id)) {
-    adjustments.push({
-      field: 'priority_id',
-      configuredId: input.priority_id ?? null,
-      configuredName: await priorityNameFor(trx, tenant, input.priority_id ?? null),
-      usedId: prepared.priority_id,
-      usedName: await priorityNameFor(trx, tenant, prepared.priority_id),
-    });
-  }
-
-  for (const field of ['category_id', 'subcategory_id'] as const) {
-    const configured = (input[field] ?? null) as string | null;
-    const used = prepared[field];
-    if (!configured || same(configured, used)) continue;
-    adjustments.push({
-      field,
-      configuredId: configured,
-      configuredName: await categoryNameFor(trx, tenant, configured),
-      usedId: used,
-      usedName: await categoryNameFor(trx, tenant, used),
-    });
-  }
-
-  return adjustments;
 }
 
 // =============================================================================
@@ -1062,14 +986,17 @@ export class TicketModel {
    * priority on an ITIL board; a value that still does not fit is refused with a field error or
    * repaired, depending on the policy the caller passed (R6). A create without a board has no
    * board rule to apply.
+   *
+   * What the fall-back changed is written down by `recordBoardFieldFallback` after the row exists;
+   * the caller keeps the values it configured, because this one resolves them in place.
    */
   static async applyBoardFieldRules(
     input: CreateTicketInput,
     tenant: string,
     trx: Knex.Transaction,
     policy: BoardFieldPolicy
-  ): Promise<BoardFieldAdjustment[]> {
-    if (!input.board_id) return [];
+  ): Promise<void> {
+    if (!input.board_id) return;
 
     const prepared = await prepareTicketCreateFields(trx, tenant, {
       boardId: input.board_id,
@@ -1084,19 +1011,11 @@ export class TicketModel {
     const [problem] = prepared.problems;
     if (problem) throw new BoardFieldRuleError(problem);
 
-    // R6/D7, the trace half: with the fall-back policy a configured value is silently repaired or
-    // dropped. What was configured and what was used is recorded here, where the fall-back is
-    // decided, so every automated create path gets the same entry from the same code.
-    const adjustments = policy === 'fallback'
-      ? await describeBoardFieldFallback(trx, tenant, input, prepared)
-      : [];
-
     input.priority_id = prepared.priority_id ?? undefined;
     input.category_id = prepared.category_id ?? undefined;
     input.subcategory_id = prepared.subcategory_id ?? undefined;
     input.itil_impact = prepared.itil_impact ?? undefined;
     input.itil_urgency = prepared.itil_urgency ?? undefined;
-    return adjustments;
   }
 
   /**
@@ -1232,12 +1151,15 @@ export class TicketModel {
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
     // whether a value that does not fit the board is refused (a person or API caller sees the
     // error) or repaired (nobody would).
-    const boardFieldAdjustments = await this.applyBoardFieldRules(
-      cleanedInput,
-      tenant,
-      trx,
-      validationOptions.boardFieldPolicy ?? 'refuse'
-    );
+    const boardFieldPolicy = validationOptions.boardFieldPolicy ?? 'refuse';
+    // What the caller asked for, before the rules resolve the fields in place: the fall-back's
+    // trace is written from this and the row, once the row exists.
+    const configuredBoardFields: BoardFieldSelection = {
+      priority_id: cleanedInput.priority_id ?? null,
+      category_id: cleanedInput.category_id ?? null,
+      subcategory_id: cleanedInput.subcategory_id ?? null,
+    };
+    await this.applyBoardFieldRules(cleanedInput, tenant, trx, boardFieldPolicy);
 
     // Perform business rule validation
     const businessRuleValidation = await this.validateBusinessRules(
@@ -1365,25 +1287,21 @@ export class TicketModel {
     }
 
     // The fall-back's trace (R6/D7): one activity entry naming each configured board-owned field
-    // that did not fit and the value the ticket was saved with. Never fails the create.
-    if (boardFieldAdjustments.length > 0) {
-      try {
-        await writeTicketActivity(trx, {
-          tenant,
-          ticketId,
-          eventType: TICKET_ACTIVITY_EVENT.BOARD_FIELD_ADJUSTED,
-          entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-          entityId: ticketId,
-          actor: userId
-            ? { actorType: TICKET_ACTIVITY_ACTOR.USER, userId }
-            : { actorType: TICKET_ACTIVITY_ACTOR.SYSTEM },
-          source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
-          occurredAt: enteredAt,
-          details: { adjustments: boardFieldAdjustments },
-        });
-      } catch (error) {
-        console.error('Failed to record the board field fall-back on the ticket:', error);
-      }
+    // that did not fit and the value the ticket was saved with. The same function the writers that
+    // insert their own row call, so there is one opinion about what an adjustment is.
+    if (boardFieldPolicy === 'fallback') {
+      await recordBoardFieldFallback(trx, tenant, {
+        ticketId,
+        configured: configuredBoardFields,
+        used: {
+          priority_id: dbData.priority_id ?? null,
+          category_id: dbData.category_id ?? null,
+          subcategory_id: dbData.subcategory_id ?? null,
+        },
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
     }
 
     // A ticket a seat technician raises for their own client starts with client IT. Nothing is written for any other creator.

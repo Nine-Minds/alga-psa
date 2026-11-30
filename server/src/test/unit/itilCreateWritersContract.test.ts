@@ -28,8 +28,8 @@ describe('ITIL create writers wiring', () => {
   it('T136: the rule runs inside the create funnel, before the row is assembled', () => {
     const model = source('shared/models/ticketModel.ts');
     expect(model).toContain('static async applyBoardFieldRules(');
-    expect(model).toContain('await this.applyBoardFieldRules(\n      cleanedInput,\n      tenant,\n      trx,');
-    expect(model).toContain("validationOptions.boardFieldPolicy ?? 'refuse'");
+    expect(model).toContain('await this.applyBoardFieldRules(cleanedInput, tenant, trx, boardFieldPolicy)');
+    expect(model).toContain("const boardFieldPolicy = validationOptions.boardFieldPolicy ?? 'refuse';");
     // The rules are applied before the insert row is built, so the stored values are the resolved
     // ones and not the submitted ones.
     expect(model.indexOf('await this.applyBoardFieldRules(')).toBeLessThan(

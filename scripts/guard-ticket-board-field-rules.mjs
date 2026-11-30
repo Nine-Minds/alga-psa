@@ -51,6 +51,7 @@ const READ_ALLOW_LIST = new Map([
   ['shared/lib/ticketQuery/ticketQuerySchema.ts', 'standard-aware category predicates shared by lists, saved views, checklist rules, Ghost Usage and KB filters (R9)'],
   // The rules themselves, and the seeding that creates the rows they describe.
   ['shared/lib/tickets/boardFieldRules.ts', 'the rules'],
+  ['shared/lib/tickets/boardFieldFallbackTrace.ts', LABEL_LOOKUP],
   ['shared/lib/tickets/boardCreateCore.ts', 'the one board create: owns a board’s default priority (R7) and asks the rules for the rest'],
   ['packages/tickets/src/services/itilStandardsService.ts', 'seeds the standard priorities and each ITIL board’s category set'],
   ['packages/tickets/src/services/boardLifecycle.ts', 'board create/update/delete: owns a board’s default priority and its category set'],

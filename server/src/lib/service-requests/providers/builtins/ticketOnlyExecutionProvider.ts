@@ -288,6 +288,12 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
         // tenant's own priorities neither value is stored. Nobody watches a service request being
         // executed, so a configured priority that does not fit the board falls back to the board's
         // default (R7) rather than failing the request.
+        //
+        // This resolve answers one question: has the board any priority at all? The create funnel is
+        // handed what the definition CONFIGURED (below), not what came back here, so it applies the
+        // same rule once and records the fall-back's trace on the ticket (R6/D7). Handing it the
+        // resolved value would show it a priority that already fits, and a swapped priority — the
+        // thing an admin needs to see — would leave no entry.
         const resolvedPriority = await resolveTicketPriorityFields(trx, context.tenant, {
           boardId,
           priorityId: configuredPriorityId ?? null,
@@ -322,22 +328,25 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
             description,
             board_id: boardId,
             status_id: statusId,
-            priority_id: priorityId,
+            // The configured values, so the funnel resolves them and reports what it changed; the
+            // board's default stands in only where the definition named no priority.
+            priority_id: configuredPriorityId ?? priorityId,
             category_id: configuredCategoryId,
             subcategory_id: configuredSubcategoryId,
             assigned_to: configuredAssignedTo,
             client_id: context.clientId,
             contact_id: context.contactId ?? undefined,
-            itil_impact: resolvedPriority.itil_impact ?? undefined,
-            itil_urgency: resolvedPriority.itil_urgency ?? undefined,
+            itil_impact: configuredItilImpact ?? undefined,
+            itil_urgency: configuredItilUrgency ?? undefined,
             entered_by: context.requesterUserId,
             source: 'client_portal',
             ticket_origin: 'client_portal',
           },
           context.tenant,
           trx,
-          // R6: nobody watches a service request execute, so a configured category that is not the
-          // board's is dropped rather than failing the request (the priority is already resolved).
+          // R6: nobody watches a service request execute, so a configured priority that does not fit
+          // the board falls back to its default and a category that is not the board's is dropped,
+          // rather than failing the request. Both are recorded on the ticket by the funnel.
           { boardFieldPolicy: 'fallback' },
           ticketCreatedPublishedByCaller('published on the owning transaction after the savepoint succeeds'),
           undefined,

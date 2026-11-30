@@ -84,6 +84,8 @@
     "./lib/itil/priorityMatrix.js": "./dist/lib/itil/priorityMatrix.js",
     "./lib/tickets/boardCreateCore": "./dist/lib/tickets/boardCreateCore.js",
     "./lib/tickets/boardCreateCore.js": "./dist/lib/tickets/boardCreateCore.js",
+    "./lib/tickets/boardFieldFallbackTrace": "./dist/lib/tickets/boardFieldFallbackTrace.js",
+    "./lib/tickets/boardFieldFallbackTrace.js": "./dist/lib/tickets/boardFieldFallbackTrace.js",
     "./lib/tickets/boardFieldRules": "./dist/lib/tickets/boardFieldRules.js",
     "./lib/tickets/boardFieldRules.js": "./dist/lib/tickets/boardFieldRules.js",
     "./lib/tickets/boardPriorityOptions": "./dist/lib/tickets/boardPriorityOptions.js",

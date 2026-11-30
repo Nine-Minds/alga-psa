@@ -34,6 +34,14 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+// The service-request provider publishes TICKET_CREATED itself; the bus is not what is under test.
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/event-bus/publishers')>()),
+  publishEvent: vi.fn(async () => undefined),
+  publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+}));
+
 import { tenantDb } from '@alga-psa/db';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -127,6 +135,10 @@ describe('ITIL create writers (integration)', () => {
     await tt('ticket_watchers').del();
     // The fall-back's trace references its ticket (F156).
     await tt('ticket_audit_logs').del();
+    // A service request's submission points at the ticket it created.
+    await tt('service_request_submissions').del();
+    await tt('service_request_definition_versions').del();
+    await tt('service_request_definitions').del();
     await tt('asset_associations').del();
     await tt('next_number').del();
     await cleanupItilSecondBoardFixture(db, fixture.tenantId);
@@ -221,6 +233,194 @@ describe('ITIL create writers (integration)', () => {
         policy: 'fallback',
       });
       expect(await adjustments(kept.ticket_id)).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    /** The adjustments of one ticket, with the entry asserted to exist at all. */
+    async function recordedAdjustments(ticketId: string) {
+      const rows = await adjustments(ticketId);
+      expect(rows, 'the fall-back must be recorded on the ticket').toHaveLength(1);
+      const details = typeof rows[0].details === 'string' ? JSON.parse(rows[0].details) : rows[0].details;
+      return details.adjustments as Array<Record<string, unknown>>;
+    }
+
+    it('T331: a standard category translated to this board’s copy is not reported as an adjustment', async () => {
+      await withFixture();
+      const standardId = firstStandardId();
+
+      // R2 moved the category to this board's copy of the same standard row and the priority to the
+      // board's default. The ticket has the category that was configured, so only the priority is
+      // reported — "Hardware → Hardware" says nothing.
+      const translated = await createThroughModel({
+        boardId: fixture.boards.itilTwo,
+        priorityId: fixture.ownPriorityIds[0],
+        categoryId: standardCategoryOnBoard(fixture.boards.itilOne, standardId),
+        policy: 'fallback',
+      });
+      expect(await storedTicket(translated.ticket_id)).toMatchObject({
+        category_id: standardCategoryOnBoard(fixture.boards.itilTwo, standardId),
+      });
+      const recorded = await recordedAdjustments(translated.ticket_id);
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]).toMatchObject({ field: 'priority_id' });
+
+      // A translation on its own leaves no entry at all.
+      const only = await createThroughModel({
+        boardId: fixture.boards.itilTwo,
+        priorityId: fixture.itilPriorityIds[2],
+        categoryId: standardCategoryOnBoard(fixture.boards.itilOne, standardId),
+        policy: 'fallback',
+      });
+      expect(await adjustments(only.ticket_id)).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('T328: an RMM alert whose rule names a wrong-family priority carries the entry on either kind of board', async () => {
+      await withFixture();
+      const { createTicketForAlert } = await import('../../../../shared/rmm/alerts/ticketCreator');
+      const alert = (boardId: string, priorityOverride: string) => ({
+        event: {
+          tenantId: fixture.tenantId,
+          integrationId: randomUUID(),
+          provider: 'ninjaone',
+          kind: 'alert',
+          externalAlertId: `alert-${randomUUID()}`,
+          severity: 'critical',
+          occurredAt: new Date().toISOString(),
+          raw: {},
+        } as any,
+        actions: { boardId, priorityOverride } as any,
+        clientId: fixture.clientId,
+      });
+
+      // An ITIL board, with a rule naming one of the tenant's own priorities.
+      const onItil = await db.transaction((trx) =>
+        createTicketForAlert(trx, alert(fixture.boards.itilTwo, fixture.ownPriorityIds[1]))
+      );
+      const itilRecorded = await recordedAdjustments(onItil.ticket_id);
+      expect(itilRecorded).toHaveLength(1);
+      expect(itilRecorded[0]).toMatchObject({
+        field: 'priority_id',
+        configuredId: fixture.ownPriorityIds[1],
+        usedId: fixture.itilPriorityIds[3],
+      });
+      expect(itilRecorded[0].configuredName).toBeTruthy();
+      expect(itilRecorded[0].usedName).toBeTruthy();
+
+      // A board with the tenant's own priorities, with a rule naming an ITIL one.
+      const onOwn = await db.transaction((trx) =>
+        createTicketForAlert(trx, alert(fixture.boards.own, fixture.itilPriorityIds[1]))
+      );
+      const ownRecorded = await recordedAdjustments(onOwn.ticket_id);
+      expect(ownRecorded[0]).toMatchObject({
+        field: 'priority_id',
+        configuredId: fixture.itilPriorityIds[1],
+      });
+      expect(fixture.ownPriorityIds).toContain(ownRecorded[0].usedId);
+
+      // A rule whose priority fits says nothing.
+      const fits = await db.transaction((trx) =>
+        createTicketForAlert(trx, alert(fixture.boards.itilTwo, fixture.itilPriorityIds[1]))
+      );
+      expect(await adjustments(fits.ticket_id)).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('T329: a Huntress incident carries its wrong-family priority and its foreign category in one entry', async () => {
+      await withFixture();
+      const { createHuntressTicket } = await import(
+        '../../../../ee/server/src/lib/integrations/huntress/incidents/ticketCreator'
+      );
+      const incident = (overrides: Record<string, unknown>) => ({
+        clientId: fixture.clientId,
+        boardId: fixture.boards.itilTwo,
+        title: 'Huntress incident probe',
+        body: 'body',
+        note: 'internal note',
+        sourceReference: `incident-${randomUUID()}`,
+        ...overrides,
+      });
+
+      const adjusted = await db.transaction((trx) =>
+        createHuntressTicket(trx, fixture.tenantId, incident({
+          priorityId: fixture.ownPriorityIds[0],
+          categoryId: fixture.ownCategory.parentId,
+        }) as any)
+      );
+      const recorded = await recordedAdjustments(adjusted.ticket_id);
+      expect(recorded).toHaveLength(2);
+      expect(recorded.find((entry) => entry.field === 'priority_id')).toMatchObject({
+        configuredId: fixture.ownPriorityIds[0],
+        usedId: fixture.itilPriorityIds[3],
+      });
+      expect(recorded.find((entry) => entry.field === 'category_id')).toMatchObject({
+        configuredId: fixture.ownCategory.parentId,
+        usedId: null,
+      });
+
+      // A setting naming the other ITIL board's copy of a standard category is translated, not
+      // repaired, and a setting that fits says nothing.
+      const translated = await db.transaction((trx) =>
+        createHuntressTicket(trx, fixture.tenantId, incident({
+          priorityId: fixture.itilPriorityIds[1],
+          categoryId: standardCategoryOnBoard(fixture.boards.itilOne, firstStandardId()),
+        }) as any)
+      );
+      expect(await adjustments(translated.ticket_id)).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('T330: a service request whose configured priority is of the other family carries the entry', async () => {
+      await withFixture();
+      const { ticketOnlyExecutionProvider } = await import(
+        '../../lib/service-requests/providers/builtins/ticketOnlyExecutionProvider'
+      );
+
+      const execute = async (priorityId: string) => {
+        const definitionId = randomUUID();
+        const versionId = randomUUID();
+        const submissionId = randomUUID();
+        await tt('service_request_definitions').insert({
+          tenant: fixture.tenantId, definition_id: definitionId, name: 'Request',
+        });
+        await tt('service_request_definition_versions').insert({
+          tenant: fixture.tenantId, version_id: versionId, definition_id: definitionId, version_number: 1,
+          name: 'Request', form_schema_snapshot: {}, execution_provider: 'ticket-only',
+          form_behavior_provider: 'basic', visibility_provider: 'all-authenticated-client-users',
+        });
+        await tt('service_request_submissions').insert({
+          tenant: fixture.tenantId, submission_id: submissionId, definition_id: definitionId,
+          definition_version_id: versionId, client_id: fixture.clientId, requester_user_id: fixture.userId,
+          request_name: 'Request', submitted_payload: {},
+        });
+        const result = await ticketOnlyExecutionProvider.execute({
+          knex: db,
+          tenant: fixture.tenantId,
+          definitionId,
+          definitionVersionId: versionId,
+          submissionId,
+          requesterUserId: fixture.userId,
+          clientId: fixture.clientId,
+          contactId: null,
+          payload: {},
+          config: {
+            boardId: fixture.boards.itilTwo,
+            statusId: fixture.statuses.itilTwo,
+            priorityId,
+          },
+        } as any);
+        expect(result.status).toBe('succeeded');
+        return result.createdTicketId as string;
+      };
+
+      const adjustedTicketId = await execute(fixture.ownPriorityIds[0]);
+      const recorded = await recordedAdjustments(adjustedTicketId);
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]).toMatchObject({
+        field: 'priority_id',
+        configuredId: fixture.ownPriorityIds[0],
+        usedId: fixture.itilPriorityIds[3],
+      });
+
+      const fittingTicketId = await execute(fixture.itilPriorityIds[1]);
+      expect(await storedTicket(fittingTicketId)).toMatchObject({ priority_id: fixture.itilPriorityIds[1] });
+      expect(await adjustments(fittingTicketId)).toEqual([]);
     }, HOOK_TIMEOUT);
   });
 

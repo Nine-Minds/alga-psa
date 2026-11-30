@@ -10,6 +10,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { TicketModel } from '../../models/ticketModel';
 import { resolveTicketPriorityFields } from '../../lib/tickets/boardFieldRules';
+import { recordBoardFieldFallback } from '../../lib/tickets/boardFieldFallbackTrace';
 import { SharedNumberingService } from '../../services/numberingService';
 import { applyBoardDefaultWatchers } from '../../lib/tickets/boardDefaultWatchers';
 import { TicketWatcherService } from '../../services/tickets/ticketWatcherService';
@@ -150,6 +151,16 @@ export async function createTicketForAlert(
     .returning(['ticket_id', 'ticket_number']);
 
   await TicketWatcherService.seedFromAttributes(trx, tenantId, ticket.ticket_id);
+
+  // R6/D7: this creator inserts its own row, so the fall-back's trace is written here — through the
+  // same function the create funnel uses. A rule that names a priority of the other family is what
+  // an admin most needs to see on the ticket, because the alert arrives with the board's default
+  // instead of the severity that was configured.
+  await recordBoardFieldFallback(trx, tenantId, {
+    ticketId: ticket.ticket_id,
+    configured: { priority_id: configuredPriorityId },
+    used: { priority_id: priorityId ?? null },
+  });
 
   if (params.assetId) {
     await associateAssetWithTicket(trx, tenantId, params.assetId, ticket.ticket_id, now);
