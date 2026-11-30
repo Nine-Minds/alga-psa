@@ -170,7 +170,7 @@ export async function releaseSeatTicketOnMove(
   // and pays no statement here (the verdict is cached per tenant).
   if (!await isCapabilityServed('co-managed-seat', tenant)) return settled;
 
-  const ticket = await sponsor.table('tickets').where('ticket_id', ticketId).forUpdate().first('client_id', 'board_id', 'assigned_to', 'updated_by');
+  const ticket = await sponsor.table('tickets').where('ticket_id', ticketId).forUpdate().first('client_id', 'board_id', 'assigned_to');
   if (!ticket) return settled;
   const arrangement = await liveSeatArrangement(sponsor, ticket.client_id, true);
   const shared = arrangement && ticket.board_id && await sponsor.table('co_managed_seat_board_scopes')
@@ -193,11 +193,8 @@ export async function releaseSeatTicketOnMove(
     // Additional agents are keyed to the primary assignee, so they go with it, as on any unassignment.
     const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, null);
     // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, notifications) are not reachable from here
-    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, updated_at: new Date() });
+    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, assigned_team_id: null, updated_at: new Date() });
     await finalizeResources();
-    const { dropTicketTeamOnUnassignment } = await import('@alga-psa/shared/services/tickets/teamAssignmentCore');
-    // The placement writer already stamped the initiating actor in this transaction.
-    await dropTicketTeamOnUnassignment(trx, tenant, ticket.updated_by ?? null, ticketId, ticket.assigned_to, null);
     settled.assigneeCleared = true;
   }
 
