@@ -18,7 +18,7 @@ const addUserRolesMock = vi.fn(async (_trx: unknown, tenant: string, userId: str
 );
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  ...((await importOriginal()) as typeof import('@alga-psa/db')),
   addUserRoles: (...args: Parameters<typeof addUserRolesMock>) => addUserRolesMock(...args),
 }));
 

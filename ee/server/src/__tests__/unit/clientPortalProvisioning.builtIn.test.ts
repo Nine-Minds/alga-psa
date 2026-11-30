@@ -30,7 +30,7 @@ const portalRoleFixture = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  ...((await importOriginal()) as typeof import('@alga-psa/db')),
   assertClientPortalContactAvailable: vi.fn(async () => undefined),
   addUserRoles: vi.fn(async (_trx: unknown, tenant: string, userId: string, roleIds: string[]) => {
     const rows = roleIds.map((roleId) => ({ tenant, user_id: userId, role_id: roleId }));
