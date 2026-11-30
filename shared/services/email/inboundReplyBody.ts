@@ -46,13 +46,27 @@ export function replyBodyForComment(
 }
 
 /**
- * Did the parse find nothing but a sign-off above the Alga boundary? The images left in such a
- * reply's HTML belong to that signature — a logo, a tracking pixel, an image Outlook re-attached
- * from the quoted thread — so they are not a reply of their own (alga-2026-0003353).
+ * The parse's own judgements, wherever the caller's shape carries them. The in-app processor
+ * passes the parse result itself; the v2 workflow's `email.parseBody` node hands on a projection
+ * that also copies them into `metadata.parser.heuristics`, and a workflow suspended before this
+ * fix shipped resumes with only that copy. Reading one place left the workflow gate blind
+ * (alga-2026-0003353).
+ */
+function appliedHeuristicsOf(parsedEmail: any): string[] {
+  const direct = parsedEmail?.appliedHeuristics;
+  if (Array.isArray(direct)) return direct;
+  const viaMetadata = parsedEmail?.metadata?.parser?.heuristics;
+  return Array.isArray(viaMetadata) ? viaMetadata : [];
+}
+
+/**
+ * Did the parse find nothing but a sign-off above the Alga boundary, with every image inside
+ * that sign-off? Those images belong to the signature — a logo, a tracking pixel, an image
+ * Outlook re-attached from the quoted thread — so they are not a reply of their own. A
+ * screenshot above the sign-off does not set this flag (alga-2026-0003353).
  */
 function isSignatureOnlyAlgaReply(parsedEmail: any): boolean {
-  const heuristics = parsedEmail?.appliedHeuristics;
-  return Array.isArray(heuristics) && heuristics.includes('empty-alga-reply-signature-only');
+  return appliedHeuristicsOf(parsedEmail).includes('empty-alga-reply-signature-only');
 }
 
 export function hasSubstantiveReplyContent(

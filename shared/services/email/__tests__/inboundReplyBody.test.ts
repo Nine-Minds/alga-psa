@@ -94,6 +94,71 @@ describe('inbound reply body', () => {
     expect(substantiveReplyBody(parsed, body)).toEqual({});
   });
 
+  it('ignores the sign-off and logo of the notification being quoted', async () => {
+    // An old-layout notification quoted in plain divs is not cut on the HTML side, so the
+    // rendition still holds the quoted message's own "Thanks," and its images. Only what sits
+    // above our marker can be the reply, and here that is a sign-off and a logo.
+    const body = {
+      text: `Thanks,\nJane\n\n${TOKEN}\n--- Please reply above this line ---\nOld notification`,
+      html: '<div>Thanks,</div><div>Jane</div><div><img src="cid:logo"></div>'
+        + `<div style="display:none">${TOKEN}</div><p>--- Please reply above this line ---</p>`
+        + '<p>Old notification</p><div>Thanks,</div><div><img src="cid:quoted-agent-shot"></div>',
+    };
+    const parsed = parseEmailReply(body);
+
+    expect(parsed.sanitizedText).toBe('');
+    expect(parsed.appliedHeuristics).toContain('empty-alga-reply-signature-only');
+    expect(hasSubstantiveReplyContent(parsed, body)).toBe(false);
+  });
+
+  it.each([
+    ['Thanks,\nJane Client\nAcme Corp', '<div>Thanks,</div><div>Jane Client</div><div>Acme Corp</div>'],
+    ['Sent from my iPhone', '<div>Sent from my iPhone</div>'],
+  ])('keeps a screenshot the customer put above their sign-off %j', async (signOff, signOffHtml) => {
+    // Outlook and iOS leave an inline image out of the text alternative altogether, so the text
+    // side reads as an empty Alga reply even though the image *is* the reply. Suppressing media
+    // whenever a sign-off was stripped dropped those replies outright: no comment, no response
+    // state, and no attachment processing, so the photo was never stored (alga-2026-0003353).
+    const body = {
+      text: `${signOff}\n\n${TOKEN}\n--- Please reply above this line ---\nOld notification`,
+      html: `<div><img src="cid:shot1"></div>${signOffHtml}`
+        + '<div data-alga-reply-boundary="true">--- Please reply above this line ---</div>'
+        + `<div style="display:none">${TOKEN}</div><p>Old notification</p>`,
+    };
+    const parsed = parseEmailReply(body);
+
+    expect(parsed.sanitizedText).toBe('');
+    expect(parsed.appliedHeuristics).toContain('empty-alga-reply');
+    expect(parsed.appliedHeuristics).not.toContain('empty-alga-reply-signature-only');
+    expect(hasSubstantiveReplyContent(parsed, body)).toBe(true);
+    const stored = await storedBody(body);
+    expect(stored).toContain('cid:shot1');
+    expect(stored).not.toContain('Old notification');
+  });
+
+  it('reads the empty-reply judgement from the shape the v2 workflow node produces', () => {
+    // `email.parseBody` hands `create_comment_from_parsed_email` its own projection of the
+    // parse, which copies the heuristics into `metadata.parser.heuristics`. Reading only the
+    // top-level field left the workflow gate blind, so the blank sign-off-and-logo comment was
+    // still written on that path (alga-2026-0003353).
+    const body = {
+      text: `Thanks,\nJane\n\n${TOKEN}\n--- Please reply above this line ---\nOld notification`,
+      html: '<div>Thanks,</div><div>Jane</div><div><img src="cid:logo"></div>'
+        + '<div data-alga-reply-boundary="true">--- Please reply above this line ---</div>'
+        + `<div style="display:none">${TOKEN}</div><p>Old notification</p>`,
+    };
+    const parsed = parseEmailReply(body);
+    const nodeShape = {
+      sanitizedText: parsed.sanitizedText,
+      sanitizedHtml: parsed.sanitizedHtml,
+      confidence: parsed.confidence,
+      metadata: { parser: { heuristics: parsed.appliedHeuristics } },
+    };
+
+    expect(hasSubstantiveReplyContent(nodeShape, body)).toBe(false);
+    expect(substantiveReplyBody(nodeShape, body)).toEqual({});
+  });
+
   it('still keeps an inline screenshot when no sign-off was stripped', async () => {
     const body = {
       text: `${TOKEN}\n--- Please reply above this line ---\nOld notification`,

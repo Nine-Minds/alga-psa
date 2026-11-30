@@ -17,6 +17,13 @@ type ParsedBody = {
   sanitizedText: string;
   sanitizedHtml?: string;
   confidence: string;
+  /**
+   * The parser's own judgements, alongside their copy in `metadata.parser.heuristics`. The
+   * comment gate this node feeds (`create_comment_from_parsed_email`) reads them to tell a
+   * signature's logo from a screenshot that is itself the reply, and it only ever sees this
+   * object — burying them in metadata left the gate blind on the v2 path (alga-2026-0003353).
+   */
+  appliedHeuristics?: string[];
   metadata: Record<string, unknown>;
 };
 
@@ -62,6 +69,7 @@ export async function parseEmailBodyWithFallback(
       sanitizedText,
       sanitizedHtml,
       confidence: parsed.confidence || 'low',
+      ...(parsed.appliedHeuristics ? { appliedHeuristics: parsed.appliedHeuristics } : {}),
       metadata
     };
   } catch (error) {

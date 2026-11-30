@@ -58,6 +58,9 @@ describe('parseEmailBodyWithFallback body ownership', () => {
     expect(result.sanitizedText).toBe('Thursday afternoon works for us.');
     expect(result.sanitizedHtml).toBeUndefined();
     expect((result.metadata.parser as any).heuristics).toContain('html-trim-rejected');
+    // The comment gate downstream reads the judgements off this object, so they travel on it
+    // and not in metadata alone: burying them left that gate blind (alga-2026-0003353).
+    expect(result.appliedHeuristics).toContain('html-trim-rejected');
   });
 
   it('still falls back to the raw body when the parser is unavailable', async () => {

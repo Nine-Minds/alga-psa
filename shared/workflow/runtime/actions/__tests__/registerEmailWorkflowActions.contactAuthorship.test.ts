@@ -705,6 +705,47 @@ describe('registerEmailWorkflowActionsV2 contact authorship', () => {
       expect(result.comment_id).toBeUndefined();
     });
 
+    it('writes no comment for the shape email.parseBody actually produces', async () => {
+      // The v2 definition feeds this action the `email.parseBody` node's own projection of the
+      // parse, not the parse result. Asserting on the parse result alone hid the fact that the
+      // gate never received the parser's judgements, so the blank sign-off-and-logo comment was
+      // still written on the workflow path (alga-2026-0003353).
+      const { parseEmailReply } = await import('../../../../lib/email/replyParser');
+      const { parseEmailBodyWithFallback } = await import('../../nodes/utils/emailNodes');
+      const body = {
+        text: 'Thanks,\nJane\n\n[ALGA-REPLY-TOKEN inline-logo-token]\n'
+          + '--- Please reply above this line ---\nOld notification',
+        html: '<div>Thanks,</div><div>Jane</div><div><img src="cid:logo"></div>'
+          + '<div data-alga-reply-boundary="true">--- Please reply above this line ---</div><p>Old notification</p>',
+      };
+      const nodeOutput = await parseEmailBodyWithFallback(
+        async (actionId: string) => {
+          expect(actionId).toBe('parse_email_reply');
+          return { success: true, parsed: parseEmailReply(body) };
+        },
+        body,
+      );
+
+      expect(nodeOutput.appliedHeuristics).toContain('empty-alga-reply-signature-only');
+
+      // The engine validates every action input, so the judgements have to survive that too.
+      const { registerEmailWorkflowActionsV2 } = await import('../registerEmailWorkflowActions');
+      registerEmailWorkflowActionsV2();
+      const action = registeredActions.find((entry) => entry.id === 'create_comment_from_parsed_email');
+      const parsedInput = action!.inputSchema.parse({
+        ticketId: 'ticket-own-reply',
+        emailData: { ...emailData, body },
+        parsedEmail: nodeOutput,
+      });
+      expect(parsedInput.parsedEmail.appliedHeuristics).toContain('empty-alga-reply-signature-only');
+
+      const result = await action!.handler(parsedInput, { tenantId: 'tenant-1' });
+      action!.outputSchema!.parse(result);
+
+      expect(createCommentFromEmailMock).not.toHaveBeenCalled();
+      expect(result.comment_id).toBeUndefined();
+    });
+
     it.each([false, true])('creates a comment for an attachment-only reply (Alga token: %j)', async (withToken) => {
       const { parseEmailReply } = await import('../../../../lib/email/replyParser');
       const body = {
