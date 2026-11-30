@@ -196,16 +196,16 @@ export default function BillingOverview() {
     });
   }, []);
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const requestsAutopayTab = searchParams?.get('cardSetup') || tabParam === 'payment-methods';
     const targetTab = requestsAutopayTab
       ? (!autopaySettingsLoaded || autopayEnabled ? 'payment-methods' : DEFAULT_BILLING_TAB)
       : tabParam && (BILLING_TAB_IDS as readonly string[]).includes(tabParam) ? tabParam : DEFAULT_BILLING_TAB;
-    if (targetTab !== currentTab) {
-      setCurrentTab(targetTab);
-    }
-  }, [tabParam, currentTab, searchParams, autopayEnabled, autopaySettingsLoaded]);
+    setCurrentTab((tab) => (tab === targetTab ? tab : targetTab));
+  }, [tabParam, searchParams, autopayEnabled, autopaySettingsLoaded]);
 
   // Credit held in the MSP's accounting system: invoices can show open here
   // until the bookkeeper applies that credit, so tell the customer.

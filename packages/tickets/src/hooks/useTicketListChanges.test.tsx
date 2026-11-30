@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const providers: Array<{ handlers: Map<string, (value?: any) => void>; provider: any; token: () => Promise<string>; websocketProvider: any; ydoc: any }> = [];
+const providers: Array<{ handlers: Map<string, (value?: any) => void>; provider: any; token: () => Promise<string>; websocketProvider: any; ydoc: any; destroy: ReturnType<typeof vi.fn> }> = [];
 const createYjsProvider = vi.fn((_room: string, options: any) => {
   const handlers = new Map<string, (value?: any) => void>();
   const websocketHandlers = new Map<string, Set<(value?: any) => void>>();
@@ -27,8 +27,9 @@ const createYjsProvider = vi.fn((_room: string, options: any) => {
     removeAllListeners: vi.fn(), destroy: vi.fn(),
   };
   const ydoc = { destroy: vi.fn() };
-  providers.push({ handlers, provider, token: options.token, websocketProvider, ydoc });
-  return { provider, ydoc };
+  const destroy = vi.fn();
+  providers.push({ handlers, provider, token: options.token, websocketProvider, ydoc, destroy });
+  return { provider, ydoc, destroy };
 });
 vi.mock('@alga-psa/ui/editor', () => ({ createYjsProvider }));
 
@@ -178,9 +179,7 @@ describe('useTicketListChanges', () => {
     providers[0].handlers.get('authenticationFailed')?.();
     unmount();
     expect(providers[0].provider.removeAllListeners).toHaveBeenCalled();
-    expect(providers[0].provider.destroy).toHaveBeenCalled();
-    expect(providers[0].websocketProvider.destroy).toHaveBeenCalled();
-    expect(providers[0].ydoc.destroy).toHaveBeenCalled();
+    expect(providers[0].destroy).toHaveBeenCalledTimes(1);
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(providers[0].provider.connect).not.toHaveBeenCalled();
     expect(createYjsProvider).toHaveBeenCalledTimes(1);

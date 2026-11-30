@@ -69,18 +69,17 @@ function NotificationsSettingsContent() {
   const [currentView, setCurrentView] = useState<NotificationView>(initialView);
   const [currentTab, setCurrentTab] = useState<string>(getInitialTab(initialView));
 
-  // Sync state when URL changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // view and tab first and the router reports the new URL later, so this must not
+  // run on those changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const newView = getInitialView();
     const newTab = getInitialTab(newView);
 
-    if (newView !== currentView) {
-      setCurrentView(newView);
-      setCurrentTab(newTab);
-    } else if (newTab !== currentTab) {
-      setCurrentTab(newTab);
-    }
-  }, [viewParam, tabParam, currentView, currentTab, isAlgaDesk]);
+    setCurrentView((view) => (view === newView ? view : newView));
+    setCurrentTab((tab) => (tab === newTab ? tab : newTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers read only these values
+  }, [viewParam, tabParam, isAlgaDesk]);
 
   // Update URL helper
   const updateURL = useCallback((view: NotificationView, tabId: string) => {
