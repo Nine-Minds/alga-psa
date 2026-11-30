@@ -208,6 +208,31 @@ describe('inboundEmbeddedImageUrlRewrite', () => {
       expect(JSON.parse(stored)).toHaveLength(2);
     });
 
+    it('does not append the quoted thread’s images to a body stored from parsed HTML', async () => {
+      // "ok, thanks" to a notification that carried an inline image: our own outbound mail
+      // inlines images as `cid:`, and Outlook re-attaches them on reply, so the mapping list
+      // holds the agent's image while the parsed reply holds no `cid:` at all. Appending there
+      // filed the agent's screenshot under the customer's comment (alga-2026-0003353).
+      const parsedHtml = '<p>ok, thanks</p>';
+      const original = JSON.stringify(await blocksFromEmailBody({ html: parsedHtml, text: 'ok, thanks' }));
+      db.comments.set('comment-1', original);
+      db.tickets.set('ticket-1', JSON.stringify({ description: original }));
+
+      await applyEmbeddedImageUrlMappingsToStoredBodies({
+        tenantId: 'tenant-1',
+        html: parsedHtml,
+        text: 'ok, thanks',
+        mappings: CID_MAPPINGS,
+        targets: [
+          { kind: 'comment', id: 'comment-1', originalContent: original },
+          { kind: 'ticket-description', id: 'ticket-1', originalContent: original },
+        ],
+      });
+
+      expect(db.comments.get('comment-1')).toBe(original);
+      expect(JSON.parse(db.tickets.get('ticket-1')!).description).toBe(original);
+    });
+
     it('appends once, and never to content a human has edited', async () => {
       const original = await textOnlyBody();
       const args = {

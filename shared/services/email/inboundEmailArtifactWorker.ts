@@ -34,6 +34,7 @@ import {
 } from './processInboundEmailArtifacts';
 import { applyEmbeddedImageUrlMappingsToStoredBodies } from './inboundEmbeddedImageUrlRewrite';
 import { ORIGINAL_EMAIL_ATTACHMENT_ID } from './inboundEmailArtifactHelpers';
+import { replyBodyForComment } from './inboundReplyBody';
 
 const TERMINAL_ARTIFACT_STATUSES = new Set(['succeeded', 'skipped', 'terminal_failed']);
 
@@ -209,12 +210,20 @@ export async function processInboundArtifactJob(
           : []),
       ];
       if (targets.length > 0) {
+        // The commit phase stored the parsed reply, not the raw body, and from this same
+        // staged MIME (inboundEmailCoreProcessor → processInboundEmailInApp). Reproduce it:
+        // the rewrite needs it to recognize its own content, and handing over the raw body
+        // instead would rewrite the comment back into the quoted history the parser removed.
+        // A parse or render that no longer matches simply leaves `originalContent` unequal, so
+        // the stored body is only ever patched in place — as it was before (alga-2026-0003353).
+        const storedBody = await storedReplyBody(parsed.emailData.body);
+        const originalContent = await renderStoredBody(storedBody);
         await applyEmbeddedImageUrlMappingsToStoredBodies({
           tenantId: inbox.tenant,
-          html: parsed.emailData.body?.html,
-          text: parsed.emailData.body?.text,
+          html: storedBody.html,
+          text: storedBody.text,
           mappings: artifactsResult.embeddedImageUrlMappings,
-          targets,
+          targets: targets.map((target) => ({ ...target, ...(originalContent ? { originalContent } : {}) })),
         });
       }
     }
@@ -244,6 +253,38 @@ export async function processInboundArtifactJob(
   );
   if (failure.terminal) return { disposition: 'ack', outcome: 'terminal_failed', reason: 'max_attempts_exhausted' };
   return { disposition: 'retry', error: mirror?.error_message ?? processError ?? 'artifact_failed' };
+}
+
+/**
+ * The body the commit phase stored for this message: the reply parser's result, with the raw
+ * body as the fallback the in-app processor uses when parsing throws.
+ */
+async function storedReplyBody(
+  body: { text?: string; html?: string } | undefined
+): Promise<{ text?: string; html?: string }> {
+  let parsedEmail: any = null;
+  try {
+    const { parseEmailReply } = await import('../../lib/email/replyParser');
+    parsedEmail = parseEmailReply({ text: body?.text || '', html: body?.html || undefined });
+  } catch (error) {
+    console.warn('inboundEmailArtifactWorker: reply parse failed (using raw body)', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return replyBodyForComment(parsedEmail, body);
+}
+
+/** The stored body as serialized blocks, or undefined when it cannot be reproduced. */
+async function renderStoredBody(body: { text?: string; html?: string }): Promise<string | undefined> {
+  try {
+    const { blocksFromEmailBody } = await import('./inboundEmbeddedImageUrlRewrite');
+    return JSON.stringify(await blocksFromEmailBody(body));
+  } catch (error) {
+    console.warn('inboundEmailArtifactWorker: stored body render failed (patching in place)', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
 }
 
 function boundedBackoffMs(attemptCount: number): number {

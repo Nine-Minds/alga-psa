@@ -209,8 +209,10 @@ function ticketDescriptionAccessor(ticketId: string): BodyAccessor {
  * this pipeline wrote, or still contains an unresolved `cid:` that matches a
  * mapping. Edited content is patched in place; it is never replaced wholesale
  * and no second image block is appended once the served URL is present. A
- * pipeline-authored body with no `cid:` at all (the parser rejected its HTML
- * trim, so the comment came from plain text) gets the images appended.
+ * pipeline-authored body stored without any HTML (the parser rejected its own
+ * HTML trim, so the comment came from plain text) gets the images appended;
+ * one stored from parsed HTML does not, because its unresolved mappings came
+ * from the quoted thread rather than from the reply.
  * Best-effort: a failure on one target is logged and does not affect others or
  * the caller's disposition.
  */
@@ -252,9 +254,13 @@ export async function applyEmbeddedImageUrlMappingsToStoredBodies(
           next = wholesaleContent;
         } else {
           next = rewriteEmbeddedImageSourcesInContent(current, mappings);
-          if (pipelineAuthored && next === current) {
-            // Nothing to resolve in place: the body was stored from plain text (a rejected
-            // HTML trim), so the inline images need appending rather than rewriting.
+          if (pipelineAuthored && !args.html && next === current) {
+            // The parse handed back no HTML at all (its safety net rejected its own trim), so
+            // the body was stored from plain text and holds no `cid:` to resolve: the inline
+            // images need appending. A body that *does* have parsed HTML was stored as the
+            // parser rendered it, and anything unresolved there belongs to the quoted thread
+            // the trim removed — appending it would file the agent's own image under the
+            // customer's reply (alga-2026-0003353).
             next = appendEmbeddedImageBlocks(current, mappings);
           }
         }
