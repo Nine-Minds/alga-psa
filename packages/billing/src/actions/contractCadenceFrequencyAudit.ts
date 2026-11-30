@@ -2,6 +2,7 @@
 
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth/withAuth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertMspContractBillingPermission, ContractScopeError } from '../lib/billing/contractAuthorization';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -11,6 +12,7 @@ import {
 import {
   countClientCadenceFrequencyMismatches,
   listClientCadenceFrequencyMismatches,
+  type ClientCadenceFrequencyMismatchFilter,
 } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
@@ -80,10 +82,18 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
   }
   const { knex } = await createTenantKnex();
 
-  const scope = {
+  // `billing:read` says the caller may read billing, not WHOSE. A user narrowed
+  // by a bundle's client rules (portfolio, selected clients) must not learn
+  // other clients' names, contracts, rates or mismatch totals here, so the same
+  // compiled client predicate goes onto the paged read AND the count — it is
+  // part of the query, not a post-filter. A caller nothing narrows pays only
+  // the one cached tenant probe.
+  const clientNarrowing = await (await createClientScopeContext(knex, tenant, user)).narrowing('client', 'cli');
+  const scope: ClientCadenceFrequencyMismatchFilter = {
     tenant,
     contractId: filter?.contractId,
     clientId: filter?.clientId,
+    narrow: clientNarrowing.narrowed ? (query) => { clientNarrowing.apply(query); } : undefined,
   };
   const limit = Math.min(
     Math.max(1, Number.isFinite(filter?.limit) ? Math.floor(filter!.limit!) : DEFAULT_MISMATCH_LIMIT),

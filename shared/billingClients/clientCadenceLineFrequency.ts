@@ -196,6 +196,15 @@ export type ClientCadenceFrequencyMismatchFilter = {
   tenant: string;
   contractId?: string;
   clientId?: string;
+  /**
+   * The caller's client read authorization, ANDed onto the owning client
+   * (`clients as cli`) before the rows are paged or counted. A caller whose
+   * bundle rules narrow them to a portfolio or a selected set of clients must
+   * not learn other clients' names, contracts, rates or mismatch totals from
+   * this audit, so both queries carry the same predicate. A caller nothing
+   * narrows passes a no-op.
+   */
+  narrow?: (query: Knex.QueryBuilder) => void;
 };
 
 /**
@@ -216,6 +225,9 @@ function clientCadenceFrequencyMismatchQuery(
   query.whereRaw(`${canonicalCadenceSql('cl.billing_frequency')} <> ${canonicalCadenceSql('cli.billing_cycle')}`);
   if (params.contractId) query.where('cl.contract_id', params.contractId);
   if (params.clientId) query.where('ct.owner_client_id', params.clientId);
+  // Authorization narrows what the caller may read; a requested filter only
+  // narrows further, so it can never widen past this predicate.
+  params.narrow?.(query);
   return query;
 }
 

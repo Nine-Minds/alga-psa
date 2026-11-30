@@ -91,4 +91,19 @@ describe('client-cadence frequency mismatch audit queries', () => {
     expect(calls[0].counted).toBe(true);
     expect(calls[0].limited).toBeNull();
   });
+
+  // The caller's client read authorization goes INTO both statements. Narrowing
+  // the rows after the query would still ship an out-of-scope total, and a
+  // paged read would page over clients the caller may not see.
+  it('carries the caller authorization into the list and the count', async () => {
+    const narrowed: unknown[] = [];
+    const narrow = (query: unknown) => { narrowed.push(query); };
+
+    calls.length = 0;
+    await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5, narrow });
+    await countClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', narrow });
+
+    expect(narrowed).toHaveLength(2);
+    expect(calls).toHaveLength(2);
+  });
 });

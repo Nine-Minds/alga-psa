@@ -7,11 +7,16 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   count: vi.fn(),
   values: vi.fn(),
+  narrowing: vi.fn(),
+  applyNarrowing: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(mocks.user, { tenant: 'tenant-1' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.permission }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ narrowing: mocks.narrowing, permits: async () => true }),
+}));
 vi.mock('@alga-psa/db', () => ({ createTenantKnex: mocks.knex }));
 vi.mock('@alga-psa/shared/billingClients/clientCadenceLineFrequency', () => ({
   listClientCadenceFrequencyMismatches: mocks.list,
@@ -33,6 +38,8 @@ describe('contract frequency audit authorization', () => {
     mocks.list.mockResolvedValue([]);
     mocks.count.mockResolvedValue(0);
     mocks.values.mockResolvedValue(new Map());
+    mocks.applyNarrowing.mockImplementation((query: any) => query);
+    mocks.narrowing.mockResolvedValue({ narrowed: false, apply: mocks.applyNarrowing });
   });
 
   it.each([undefined, { clientId: 'other-client' }, { contractId: 'other-contract' }])(
@@ -62,11 +69,34 @@ describe('contract frequency audit authorization', () => {
   it('scopes both queries to the authenticated tenant and pages the rows', async () => {
     await listContractCadenceFrequencyMismatches({ clientId: 'client-1', contractId: 'contract-1', limit: 1000, offset: 5 });
     expect(mocks.list).toHaveBeenCalledWith({}, {
-      tenant: 'tenant-1', clientId: 'client-1', contractId: 'contract-1', limit: 100, offset: 5,
+      tenant: 'tenant-1', clientId: 'client-1', contractId: 'contract-1', limit: 100, offset: 5, narrow: undefined,
     });
     expect(mocks.count).toHaveBeenCalledWith({}, {
-      tenant: 'tenant-1', clientId: 'client-1', contractId: 'contract-1',
+      tenant: 'tenant-1', clientId: 'client-1', contractId: 'contract-1', narrow: undefined,
     });
+  });
+
+  it('narrows a client-restricted MSP user, on the owning client and on both queries', async () => {
+    // `billing:read` says this user may read billing, not whose. An MSP user a
+    // bundle narrows to a portfolio (or a selected set of clients) must not get
+    // other clients' names, contracts, rates — or their mismatch count.
+    mocks.narrowing.mockResolvedValue({ narrowed: true, apply: mocks.applyNarrowing });
+    await listContractCadenceFrequencyMismatches();
+
+    expect(mocks.narrowing).toHaveBeenCalledWith('client', 'cli');
+    const [, listScope] = mocks.list.mock.calls[0];
+    const [, countScope] = mocks.count.mock.calls[0];
+    expect(typeof listScope.narrow).toBe('function');
+    expect(typeof countScope.narrow).toBe('function');
+
+    // The predicate lands on the query the caller builds, not on the rows after
+    // the fact: paging and counting both run narrowed.
+    const listQuery = { id: 'list' };
+    const countQuery = { id: 'count' };
+    listScope.narrow(listQuery);
+    countScope.narrow(countQuery);
+    expect(mocks.applyNarrowing).toHaveBeenCalledWith(listQuery);
+    expect(mocks.applyNarrowing).toHaveBeenCalledWith(countQuery);
   });
 });
 
