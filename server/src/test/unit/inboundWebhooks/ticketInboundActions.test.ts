@@ -17,7 +17,7 @@ vi.mock('@alga-psa/db', () => ({
   // resolving no row means "ticket did not exist", so no transition events are published.
   tenantDb: vi.fn(() => {
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'where']) builder[method] = () => builder;
+    for (const method of ['select', 'where', 'forUpdate']) builder[method] = () => builder;
     builder.first = async () => undefined;
     return { table: () => builder, unscoped: () => builder };
   }),

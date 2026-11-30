@@ -27,6 +27,7 @@ function table(name: string, committedRead = false) {
   const query: any = {
     select: () => query, where: () => query, whereIn: () => query,
     andWhere: () => query, whereNotNull: () => query,
+    forUpdate: () => query,
     first: async () => rows()[0],
     update: (data: Record<string, any>) => {
       if (!name.startsWith('tickets')) throw new Error(`Unexpected write: ${name}`);
