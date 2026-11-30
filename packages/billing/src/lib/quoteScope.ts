@@ -113,7 +113,7 @@ export async function assertQuoteLocationsOwnedByClient(
 
   const missing = ids.filter((locationId) => !found.includes(locationId));
   if (missing.length > 0) {
-    throw new QuoteScopeError(`location_id does not belong to this quote's client: ${missing.join(', ')}`);
+    throw new QuoteScopeError(`location_id does not belong to this quote's client: ${missing.join(', ')}. Clear or change the location on the line items that use it, then save again.`);
   }
 }
 
@@ -140,7 +140,7 @@ export async function assertQuoteReferencesOwnedByClient(
     }
     const row = await db.table(table).where(idColumn, id).first<{ client_id: string | null } | undefined>('client_id');
     if (!row || row.client_id !== clientId) {
-      throw new QuoteScopeError(`${field} does not belong to this quote's client`);
+      throw new QuoteScopeError(`${field} does not belong to this quote's client. Clear or change the ${field === 'contact_id' ? 'contact' : 'opportunity'}, then save again.`);
     }
   }
 }

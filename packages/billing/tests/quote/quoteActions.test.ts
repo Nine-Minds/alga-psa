@@ -96,6 +96,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
 // A tenant with no published bundle assignment or scope resolver: the create check takes its neutral fast path.
 vi.mock('@alga-psa/authorization/subject/tenantScope', () => ({
   probeTenantAuthorizationScope: async () => ({ publishedAssignments: false, resolverSubjects: false }),
+  peekTenantAuthorizationScope: () => ({ publishedAssignments: false, resolverSubjects: false }),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({

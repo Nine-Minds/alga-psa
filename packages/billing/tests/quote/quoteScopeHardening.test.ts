@@ -509,6 +509,18 @@ describe('F3: reparenting a quote is judged on the candidate record', () => {
     expect(state.db.tables.quotes[0].client_id).toBe(CLIENT_A);
   });
 
+  it('tells the user what to clear when a reparent is rejected (readable message reaches the action result)', async () => {
+    state.rules = [scopeRule(CLIENT_A, CLIENT_B)];
+    state.db.tables.quotes[0].contact_id = CONTACT_A;
+    const contactFailure = await updateQuote(QUOTE_ID, { client_id: CLIENT_B });
+    expect(JSON.stringify(contactFailure)).toContain('Clear or change the contact, then save again.');
+
+    state.db.tables.quotes[0].contact_id = null;
+    state.db.tables.quote_items.push(itemRow({ location_id: LOC_A }));
+    const locationFailure = await updateQuote(QUOTE_ID, { client_id: CLIENT_B });
+    expect(JSON.stringify(locationFailure)).toContain('Clear or change the location on the line items that use it, then save again.');
+  });
+
   it('rejects an authorized reparent that leaves a stale opportunity', async () => {
     state.rules = [scopeRule(CLIENT_A, CLIENT_B)];
     const OPPORTUNITY_A = 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3';

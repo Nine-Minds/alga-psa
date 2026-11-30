@@ -16,7 +16,9 @@ describe('billing quote authorization kernel contracts', () => {
     expect(source).toContain("action: 'approve'");
     expect(source).toContain("code: 'billing_not_self_approver_denied'");
     expect(source).toContain('bundleProvider: new BundleAuthorizationKernelProvider({');
-    expect(source).toContain('return await resolveBundleNarrowingRulesForEvaluation(knex, input);');
+    expect(source).toContain('resolveRules: async (input) => resolveBundleNarrowingRulesForEvaluation(knex, input),');
+    // fail closed: a resolver failure must propagate, never read as "no narrowing rules"
+    expect(source).not.toMatch(/resolveBundleNarrowingRulesForEvaluation\(knex, input\);\s*\}\s*catch/);
     expect(source).toContain('const mutationDecision = await authorizationKernel.authorizeMutation(mutationInput);');
   });
 
