@@ -24,7 +24,12 @@ function expectTeamContract(body: any, description: string, method: string) {
     expect(text).toMatch(/preserv/i);
     expect(text).toMatch(/active.*members.*additional agents/i);
     expect(text).toMatch(/without a lead.*400/i);
-    if (method === 'put') expect(text).toMatch(/null clears the team/i);
+    if (method === 'put') {
+      expect(text).toMatch(/null(?: assigned_team_id)? clears the team while (?:keeping|retaining) the assignee and (?:additional agents|resources)/i);
+    }
+  }
+  if (method === 'put') {
+    expect(description).toMatch(/setting assigned_to to null without supplying a team also removes the team and all additional agents/i);
   }
 }
 
