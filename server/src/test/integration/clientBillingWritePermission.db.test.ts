@@ -211,6 +211,23 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(after.auto_invoice).toBe(true);
   });
 
+  it('import dialog rows that do not map auto_invoice update an auto-invoiced client without billing:update', async () => {
+    const { importClientsFromCSV } = await import('../../../../packages/clients/src/actions/clientActions');
+    const { buildClientImportRow } = await import('../../../../packages/clients/src/lib/clientCsvFields');
+    const f = await importFixture('dialog');
+    await db('clients').where({ tenant, client_id: f.a.id }).update({ auto_invoice: true });
+
+    actor.user = f.importer;
+    // Exactly what ClientsImportDialog sends for a CSV with only client_name and notes columns.
+    const results = await importClientsFromCSV([
+      buildClientImportRow({ client_name: f.a.name, notes: 'dialog note' }),
+    ], true);
+    expect(results[0].success, results[0].message).toBe(true);
+    const after = await row(f.a.id);
+    expect(after.notes).toBe('dialog note');
+    expect(after.auto_invoice).toBe(true);
+  });
+
   it('Xero CSV import refuses a billing_email change without billing:update, still updates the later row, and allows it with', async () => {
     const { XeroCsvClientSyncService } = await import('../../../../packages/integrations/src/services/xeroCsvClientSyncService');
     const { runWithTenant } = await import('@alga-psa/db');
