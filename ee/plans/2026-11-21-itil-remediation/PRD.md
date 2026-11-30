@@ -251,7 +251,9 @@ these rows. Three rules follow from that (F157):
   the middle can therefore leave neither a change `down()` cannot see nor a journal row for a
   change that never happened. `replace` pairs already journalled are loaded per tenant, so a re-run
   of a half-finished step records nothing twice; the `insert` id is minted before the insert for the
-  same reason.
+  same reason. The memory of a pair journalled by **this** attempt belongs to that attempt alone: an
+  attempt the lock bound cuts short rolls its journal row back, so the attempt that replaces it
+  writes the row again.
 
 ### Reversal
 
@@ -496,6 +498,19 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   with the F111 work.
 
 ### Review corrections to the implemented rules
+
+- **A retried swap is journalled, and the fall-back's trace reaches every create path
+  (2026-11-30 review, F036/F037/F156, T326–T331).** The category migration's per-attempt journal
+  memory is described in "How it writes" above. The fall-back's activity entry is now decided and
+  written by one module (`shared/lib/tickets/boardFieldFallbackTrace.ts`) that the create funnel and
+  the two writers inserting their own ticket row (RMM alerts, Huntress incidents) all call; the
+  ticket-only service-request provider hands the funnel the configured priority instead of a
+  pre-resolved one and keeps its own "no priority available" failure. The other automated paths
+  (inbound email, the inbound webhook, telephony, renewals, workflow `tickets.create`, the AMP
+  applier) already reach the funnel with the values they were configured with. A category R2
+  translates to this board's copy of the same standard row is not an adjustment — the ticket holds
+  the category that was configured — so only a configured category the ticket was saved **without**
+  is recorded, beside a swapped priority.
 
 - **Saved priority reported, single-category delete keeps its identity (2026-11-28 review,
   F147/F148, T307/T308).** Workflow `tickets.create` runs with the fall-back policy, so the

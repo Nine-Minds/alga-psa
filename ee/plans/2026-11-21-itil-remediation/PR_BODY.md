@@ -58,7 +58,10 @@ policy to an existing board.
   holding a priority of the other family produces tickets with the board's default priority instead
   of refusing the email, the defaults row is badged in settings until an admin picks a fitting
   priority, and the ticket's activity carries one entry naming what was configured and what was
-  used. The same entry now comes from every automated create path.
+  used. One shared module decides what counts as an adjustment and writes that entry, so the same
+  line appears whether the ticket came through the create funnel (inbound email, the webhook,
+  telephony, renewals, workflow create, a service request, the migration applier) or through a
+  writer that inserts its own row (RMM alerts, Huntress incidents).
 - **A tenant that renamed a standard category gets the stock copy beside its renamed one** on an
   ITIL board. That is accepted as it is: the renamed row keeps its board, its children and its
   tickets, and the board also owns the standard row it was missing.
@@ -67,7 +70,47 @@ policy to an existing board.
 
 ## Testing
 
-Current round: two suites that the lanes of the rounds before could not see, both this branch's own
+Current round: a retried swap in the category migration that could move references without
+journalling them, the three automated create paths the fall-back's trace did not reach, and a
+translation that was reported as a repair.
+
+- **A swap the retry had to redo is journalled.** Each row swap of the category migration runs in
+  its own short transaction under a 2s `lock_timeout` and is retried on that error, but the set that
+  remembers which pairs had already been journalled was shared by every attempt. An attempt that
+  wrote the journal row and then lost the row to the lock bound rolled the journal row back while
+  still remembering it, so the retry skipped the insert and committed a swap `down()` could not see.
+  The set now belongs to one attempt, for the column sites and the JSON sites alike. Two new cases
+  fail the first attempt with that exact error after its journal insert — a trigger counted by a
+  sequence, so the counter survives the rollback — and assert that exactly one journal row exists
+  for the pair and that `down()` puts the reference back; both fail on the code without the fix.
+- **The fall-back's trace reaches the writers that insert their own row.** The entry naming a
+  configured priority or category that did not fit the board was written by the create funnel from
+  what it had changed, so an RMM alert or a Huntress incident whose configured priority is of the
+  other family left no trace at all, and a service request's swapped priority was hidden because the
+  provider resolved it before the funnel saw it. One shared module now decides what counts and
+  writes the entry; the funnel and both direct writers call it, and the service request hands the
+  funnel its configured priority while keeping its own "no priority available" failure. The other
+  automated paths were checked caller by caller and already reach the funnel with what they were
+  configured with.
+- **A translation is not a repair.** A standard category held for another ITIL board is moved to
+  this board's own copy of the same standard row; comparing ids reported that as an adjustment and
+  the line read "category: Hardware → Hardware". A configured category is now recorded only when
+  the ticket was saved without one. A dropped category and a swapped priority read as before.
+- **Two manifest counts.** Registering the migration's journal table adds one name to the tenant
+  table manifest; main had meanwhile moved both hard-coded counts for a table of its own, so the
+  branch's own entry was missing from them after the merge. Counts bumped, no product code touched.
+
+Suites run this round: `itilCategoriesPerBoardMigration` **36/36** (34 existing plus the two retry
+cases), `itilCreateWriters` **28/28** (24 existing plus the four new trace cases),
+`itilSecondBoardSurfaces` **44/44**, `ticketCreatedEventCoverage` **20/20**,
+`ticketOnlyProviderSavepoint` **3/3**, `serviceRequestTicketOnlyProviderValidation` **7/7**, the
+enterprise `huntressIncidentProcessor` + `rmmAlertPipeline` **34/34**, `shared` `lib/tickets` +
+`models` + `rmm` **243/243**, `itilCreateWritersContract` + `itilBoardFieldRulesGuard` **50/50**,
+`tenantTableManifest` goldens **10/10** in both packages, `guard:ticket-board-field-rules` OK,
+`npm run lint:migrations` **0 violations, 0 stale annotations**, `shared` typecheck clean. Each new
+case was also run against the code without its fix and fails there.
+
+Previous round: two suites that the lanes of the rounds before could not see, both this branch's own
 breakage, both fixed where the breakage belongs. No product behaviour changed.
 
 - **The connectionless migration fixture speaks the lock clauses.** Wrapping the category
@@ -85,11 +128,11 @@ breakage, both fixed where the breakage belongs. No product behaviour changed.
   because it starts the clock it just created, the committed snapshot on the second, and a replay
   that leaves the stored row and its single start/pause audit pair untouched.
 
-Suites run this round: `itilCategoryCompatibility` **6/6**, every other consumer of the fixture
+Suites run that round: `itilCategoryCompatibility` **6/6**, every other consumer of the fixture
 (**22** server files / **259** tests, including all of `server/src/test/unit/sla`, plus the `shared`,
 `documents`, `inventory` and `co-managed` cases) and `ee/server` `src/__tests__/unit/sla` **10/10**.
 
-Previous round: how the category migration writes, a board left without its standard set, the
+Earlier round: how the category migration writes, a board left without its standard set, the
 published board API text, and half an assessment on a template.
 
 - **The category migration writes row by row.** Every change runs in its own short transaction
