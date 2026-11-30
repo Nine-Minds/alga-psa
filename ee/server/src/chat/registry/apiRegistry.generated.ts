@@ -41482,7 +41482,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/boards",
     "displayName": "Create Board",
     "summary": "Create a new ticket board",
-    "description": "Creates a new board. After creating a board, create at least one status for it via POST /api/v1/statuses so tickets can be assigned to the board.",
+    "description": "Creates a new board, ready for tickets: it is given ticket statuses (the set sent in ticket_statuses, a copy of copy_ticket_statuses_from_board_id, or the standard set when neither is given) and a default priority of its own kind, so no follow-up call is needed. category_type and priority_type must match; a mixed pair is refused with 400. An ITIL board also gets its own copy of the standard ITIL categories, the tenant's ITIL priorities and the ITIL Standard SLA policy.",
     "tags": [
       "Boards"
     ],
@@ -41605,7 +41605,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/boards/{id}",
     "displayName": "Update Board",
     "summary": "Update a board",
-    "description": "Updates an existing board. All fields are optional — only send the fields you want to change.",
+    "description": "Updates an existing board. All fields are optional — only send the fields you want to change. Changing category_type or priority_type switches the board type: both move together (a mixed pair is refused with 400), switching to itil gives the tenant the ITIL priorities and the board its own copy of the standard ITIL categories, switching to custom is refused with 400 unless the tenant has priorities of its own, and the board's default priority is re-picked to fit its new kind. No ticket, template, schedule or SLA assignment is changed by a switch.",
     "tags": [
       "Boards"
     ],
@@ -41703,7 +41703,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/boards/{id}",
     "displayName": "Delete board",
     "summary": "Delete board",
-    "description": "Deletes a board by its UUID. This will fail if the board has associated tickets. Deleting the last ITIL board releases the ITIL categories and priorities it held and retires the auto-created ITIL Standard SLA policy when nothing else points at it.",
+    "description": "Deletes a board by its UUID, with the board's own ticket statuses, categories, auto-close and notification rules and client-portal visibility assignments. A category a ticket on another board still holds is kept, without a board, so that ticket keeps its value. Returns 409 while anything still depends on the board: it is the default board, it is the target of inbound email routing, it has a dedicated outbound sender route, a ticket template, a live recurring schedule, a checklist apply rule or a canned response targets it, it takes part in a live co-managed relationship, or tickets are still on it. The tenant's ITIL priorities and the ITIL Standard SLA policy are left in place even when the last ITIL board goes — over the API they are never removed, because deleting them cannot be confirmed in a request; retire them in settings.",
     "tags": [
       "Boards"
     ],

@@ -79055,10 +79055,13 @@ paths:
     post:
       summary: Create board
       description: "Creates a new ticket board, with the same result as creating one
-        in settings: its ticket statuses, and on an ITIL board its own copy of
-        the standard categories, a default ITIL priority and the ITIL Standard
-        SLA policy. category_type and priority_type must match; a mixed pair is
-        refused with 400."
+        in settings: ticket statuses (the set sent in ticket_statuses, a copy of
+        copy_ticket_statuses_from_board_id, or the standard set when neither is
+        given), a default priority of the board's own kind, and on an ITIL board
+        its own copy of the standard ITIL categories, the tenant's ITIL
+        priorities and the ITIL Standard SLA policy. category_type and
+        priority_type must match: a mixed pair is refused with 400, as is a
+        default_priority_id of the other kind."
       tags:
         - Boards
       security:
@@ -79291,8 +79294,14 @@ paths:
       description: "Updates an existing board. All fields are optional — only send the
         fields you want to change. Changing category_type or priority_type
         switches the board type: both columns move together (a mixed pair is
-        refused with 400), an ITIL board is given its own standard categories,
-        and no ticket, template, schedule or SLA assignment is changed."
+        refused with 400), switching to itil gives the tenant the ITIL
+        priorities and the board its own copy of the standard ITIL categories,
+        switching to custom is refused with 400 unless the tenant has priorities
+        of its own, and either way the board's default priority is re-picked to
+        fit its new kind. No ticket, template, schedule or SLA assignment is
+        changed by a switch. A default_priority_id of the other kind is refused
+        with 400; a board whose stored default already mismatches still saves
+        its other fields."
       tags:
         - Boards
       security:
@@ -79418,10 +79427,19 @@ paths:
                   - error
     delete:
       summary: Delete board
-      description: Deletes a board by its UUID. This will fail if the board has
-        associated tickets. Deleting the last ITIL board releases the ITIL
-        categories and priorities it held and retires the auto-created ITIL
-        Standard SLA policy when nothing else points at it.
+      description: "Deletes a board by its UUID, with the board's own ticket statuses,
+        categories, auto-close and notification rules and client-portal
+        visibility assignments. A category a ticket on another board still holds
+        is kept, without a board, so that ticket keeps its value. Returns 409
+        while anything still depends on the board: it is the default board, it
+        is the target of inbound email routing, it has a dedicated outbound
+        sender route, a ticket template, a live recurring schedule, a checklist
+        apply rule or a canned response targets it, it takes part in a live
+        co-managed relationship, or tickets are still on it. The tenant's ITIL
+        priorities and the ITIL Standard SLA policy are left in place even when
+        the last ITIL board goes — over the API they are never removed, because
+        deleting them cannot be confirmed in a request; retire them in
+        settings."
       tags:
         - Boards
       security:
@@ -79520,6 +79538,15 @@ paths:
                   - error
         "404":
           description: Board not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Something still depends on the board: the default board, inbound
+            email routing, an outbound sender route, a template, a live
+            schedule, a checklist apply rule, a canned response, a live
+            co-managed relationship, or tickets still on it."
           content:
             application/json:
               schema:

@@ -4742,3 +4742,42 @@ branch fails it); `itilBoardFieldRulesGuard` 38/38 including the four new fixtur
 isolated `amp_*_test` database; not run this round — see the round summary.
 
 The Scarecrow looked for a brain in the two places it could not be and found it in the third. 🧠🌾
+
+## Round of 2026-11-30: what the published API says about a board (mc15)
+
+Item 8, second bullet. The three descriptions were checked against the code, not re-worded.
+
+What was untrue:
+
+- **Delete** said "This will fail if the board has associated tickets", which is one of eight
+  blockers (`deleteBoardCore`: the default board, inbound email routing, a dedicated sender route,
+  a template, a live recurring schedule, a checklist apply rule, a canned response, a live
+  co-managed relationship, then tickets), and promised that deleting the last ITIL board "releases
+  the ITIL categories and priorities it held and retires the auto-created ITIL Standard SLA policy"
+  — which REST never does: `BoardService.delete` passes `cleanupItil: false` with
+  `confirmLastItilBoard: true`, so step 8b is skipped and both survive. The board's own categories
+  do go with it, except one a ticket on another board still holds. All of that is now in the text.
+- **The 409 was undocumented.** Every blocker above becomes a `ConflictError` in
+  `BoardService.delete` (create and update refusals are `ValidationError` → 400, `not_found` →
+  404), and the delete response list had 200/401/404 only. A 409 entry is there now, following the
+  shape the other routes use.
+- **Update** omitted what a switch does besides moving the two columns: switching to ITIL seeds the
+  tenant's ITIL priorities and the board's own categories, switching to custom is refused when the
+  tenant has no priorities of its own (`NO_OWN_PRIORITIES_MESSAGE`), and either way the board's
+  default priority is re-picked to fit the new kind.
+- **Create** was right about the result; it now also names where the statuses come from
+  (`ticket_statuses`, `copy_ticket_statuses_from_board_id`, or the standard set) and that a
+  `default_priority_id` of the other kind is refused.
+
+The MCP and chat registries do not read the OpenAPI text for these two routes: they take it from
+the hand-maintained override file `ee/docs/api-registry/lookups.json`, which still told callers
+"After creating a board, create at least one status for it via POST /api/v1/statuses so tickets can
+be assigned to the board" — behaviour this card removed when the one create began seeding statuses.
+Both overrides (create, update) are corrected there; the delete text flows from the route file.
+
+Artifacts regenerated, not hand-edited: `generate:openapi` (ce + ee) and `mcp:registry:generate`.
+`generate:pseudo-locales` also rewrote five keys this card added in earlier rounds (`xx`/`yy`), whose
+committed values came from a different character mapping than the generator now produces; those are
+regenerated too, so `artifacts:check` has nothing left to report.
+
+The White Rabbit's proclamation finally matched what the court actually did with the tarts. 🐇📜

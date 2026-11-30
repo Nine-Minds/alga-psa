@@ -460,7 +460,7 @@
     "watchListUpdateFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ẇȧŧƈħ ŀīşŧ⟧",
     "loadAllContactsFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ȧŀŀ ƈȯƞŧȧƈŧş⟧",
     "contactUpdated": "⟦Ƈȯƞŧȧƈŧ ŭƥḓȧŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
-    "itilAssessmentUpdateFailed": "⟦Ƒȧīŀḗḓ ŧǿ ŭƥḓȧŧḗ ĪŦĪĿ īḿƥȧƈŧ ȧƞḓ ŭřɠḗƞƈẏ⟧",
+    "itilAssessmentUpdateFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ĪŦĪĿ īḿƥȧƈŧ ȧƞḓ ŭřɠḗƞƈẏ⟧",
     "itilAssessmentUpdated": "⟦ĪŦĪĿ īḿƥȧƈŧ ȧƞḓ ŭřɠḗƞƈẏ ŭƥḓȧŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
     "itilImpactUpdated": "⟦ĪŦĪĿ īḿƥȧƈŧ ŭƥḓȧŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
     "itilUrgencyUpdated": "⟦ĪŦĪĿ ŭřɠḗƞƈẏ ŭƥḓȧŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
@@ -3281,7 +3281,7 @@
     },
     "events": {
       "created": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħḗ ŧīƈķḗŧ⟧",
-      "boardFieldAdjusted": "⟦{{actor}} şȧṽḗḓ ŧħīş ŧīƈķḗŧ ŵīŧħ ŧħḗ ƀǿȧřḓ’ş ǿŵƞ ṽȧŀŭḗş⟧",
+      "boardFieldAdjusted": "⟦{{actor}} şȧṽḗḓ ŧħīş ŧīƈķḗŧ ẇīŧħ ŧħḗ ƀȯȧřḓ’ş ȯẇƞ ṽȧŀŭḗş⟧",
       "createdFromTemplateNamed": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ŧḗḿƥŀȧŧḗ \"{{templateName}}\"⟧",
       "createdFromTemplate": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ƒřȯḿ ȧ ŧḗḿƥŀȧŧḗ⟧",
       "duplicatedFromNumber": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħīş ŧīƈķḗŧ ȧş ȧ ḓŭƥŀīƈȧŧḗ ȯƒ #{{ticketNumber}}⟧",
@@ -3351,7 +3351,7 @@
         "documentRemoved": "⟦Ḓȯƈŭḿḗƞŧ řḗḿȯṽḗḓ⟧",
         "inboundEmail": "⟦Īƞƀȯŭƞḓ ḗḿȧīŀ⟧",
         "createdFromTemplate": "⟦Ƈřḗȧŧḗḓ ƒřȯḿ ŧḗḿƥŀȧŧḗ⟧",
-        "boardFieldAdjusted": "⟦Ɓǿȧřḓ ṽȧŀŭḗş ȧƥƥŀīḗḓ⟧",
+        "boardFieldAdjusted": "⟦Ɓȯȧřḓ ṽȧŀŭḗş ȧƥƥŀīḗḓ⟧",
         "duplicatedFrom": "⟦Ḓŭƥŀīƈȧŧḗḓ ƒřȯḿ⟧",
         "duplicatedTo": "⟦Ḓŭƥŀīƈȧŧḗḓ ŧȯ⟧",
         "bundleReopened": "⟦Ɓŭƞḓŀḗ řḗȯƥḗƞḗḓ⟧",
@@ -3403,8 +3403,8 @@
       "noMatches": "⟦Ƞȯ ḗƞŧřīḗş ḿȧŧƈħ ŧħḗ ƈŭřřḗƞŧ ƒīŀŧḗřş.⟧"
     },
     "boardFieldAdjusted": {
-      "none": "⟦ƞǿƞḗ⟧",
-      "unknownValue": "⟦ȧ ṽȧŀŭḗ ŧħȧŧ ƞǿ ŀǿƞɠḗř ḗẋīşŧş⟧"
+      "none": "⟦ƞȯƞḗ⟧",
+      "unknownValue": "⟦ȧ ṽȧŀŭḗ ŧħȧŧ ƞȯ ŀȯƞɠḗř ḗẋīşŧş⟧"
     }
   },
   "bundle": {
