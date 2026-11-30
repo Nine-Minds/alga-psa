@@ -41,11 +41,21 @@ describe('getTicketFormData', () => {
   });
 
   it('loads only the prefilled client by id', async () => {
-    getClientByIdMock.mockResolvedValue({ client_id: 'c1', client_name: 'Acme', client_type: 'company' });
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'c1',
+      client_name: 'Acme',
+      client_type: 'company',
+      properties: { primary_contact_id: 'contact-1' },
+    });
     const result: any = await (getTicketFormData as any)('c1');
     expect(getAllClientsMock).not.toHaveBeenCalled();
     expect(getClientByIdMock).toHaveBeenCalledWith('c1');
-    expect(result.selectedClient).toEqual({ client_id: 'c1', client_name: 'Acme', client_type: 'company' });
+    expect(result.selectedClient).toEqual({
+      client_id: 'c1',
+      client_name: 'Acme',
+      client_type: 'company',
+      default_contact_id: 'contact-1',
+    });
   });
 
   it('starts on the only client the picker would offer', async () => {
