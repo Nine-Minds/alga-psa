@@ -48,4 +48,13 @@ describe('profile tab eligibility', () => {
     expect(isAvatarUploadEligible(null)).toBe(true);
     expect(isAvatarUploadEligible(undefined)).toBe(true);
   });
+
+  it('hides Calendar in CE and opens it in EE for an ordinary user, through the shared calendar helper', () => {
+    const ce = { surfaceKind: null, isCalendarTabAvailable: false };
+    expect(getEligibleProfileTabIds(ce)).not.toContain('calendar');
+    expect(resolveEligibleProfileTab('calendar', ce)).toBe('profile');
+    expect(getEligibleProfileTabIds(ordinary)).toContain('calendar');
+    expect(resolveEligibleProfileTab('calendar', ordinary)).toBe('calendar');
+    expect(resolveEligibleProfileTab('Single Sign-On', ce)).toBe('single-sign-on');
+  });
 });
