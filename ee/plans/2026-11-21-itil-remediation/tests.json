@@ -2790,5 +2790,14 @@
     "featureIds": ["F104", "F149"],
     "implemented": true,
     "description": "The real `updateBoardCore` and `summariseBoardTypeSwitch` refuse an unknown board id and another tenant's board as a not-found refusal, and refuse deactivating a board a live co-managed relationship depends on as a plain refusal; the REST board service answers the first with 404 and the second \u2014 like a payload its writable projection rejects \u2014 with 400, each carrying the lifecycle's own message, while a fault still propagates untouched."
+  },
+  {
+    "id": "T310",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F150"
+    ],
+    "implemented": true,
+    "description": "On an ITIL board, a patch naming only the category moves it and clears a stored subcategory of the old category, clearing the category takes the subcategory with it, a subcategory that still fits survives, and a patch naming both halves that do not fit is still refused — at the rule level, through TicketModel.updateTicket (the workflow tickets.update_fields and inbound webhook update path) and through the real REST TicketService.update"
   }
 ]

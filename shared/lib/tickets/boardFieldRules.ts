@@ -957,6 +957,10 @@ export interface TicketFieldPatchState extends TicketBoardFieldState {
  *
  * A category the patch itself names and that does not belong to the board is refused (or dropped,
  * with `policy: 'fallback'`): that one the caller chose.
+ *
+ * A patch that changes the category and does not name a subcategory clears a stored subcategory
+ * that is not a child of the new category: the caller did not choose that subcategory, so the
+ * write is not refused for it. A patch that names both and they do not fit is still refused.
  */
 export async function prepareTicketFieldPatch<T extends TicketFieldPatchState>(
   conn: Knex | Knex.Transaction,
@@ -1012,11 +1016,20 @@ export async function prepareTicketFieldPatch<T extends TicketFieldPatchState>(
       effective('category_id'),
       effective('subcategory_id')
     );
-    const categoryProblems = await findBoardFieldProblems(conn, tenant, {
+    let subcategoryId = translated.subcategoryId;
+    let categoryProblems = await findBoardFieldProblems(conn, tenant, {
       boardId,
       categoryId: translated.categoryId,
-      subcategoryId: translated.subcategoryId,
+      subcategoryId,
     });
+
+    // A subcategory the patch did not name is not the caller's choice either: a patch that moves
+    // the category clears a stored subcategory that no longer fits it, under every policy, the
+    // same way a board move clears a category the patch did not name (F089).
+    if (subcategoryId && !supplied(patch, 'subcategory_id') && categoryProblems.some((problem) => problem.field === 'subcategory_id')) {
+      subcategoryId = null;
+      categoryProblems = categoryProblems.filter((problem) => problem.field !== 'subcategory_id');
+    }
 
     const keep = categoryProblems.length === 0;
     // A move the patch did not pair with a category leaves the old board's category behind: it is
@@ -1025,7 +1038,7 @@ export async function prepareTicketFieldPatch<T extends TicketFieldPatchState>(
       problems.push(...categoryProblems);
     } else {
       const nextCategoryId = keep ? translated.categoryId : null;
-      const nextSubcategoryId = keep ? translated.subcategoryId : null;
+      const nextSubcategoryId = keep ? subcategoryId : null;
       if (!same(nextCategoryId, current.category_id) || 'category_id' in patch) {
         patch.category_id = nextCategoryId;
       }

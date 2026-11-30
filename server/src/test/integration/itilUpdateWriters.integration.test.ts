@@ -212,6 +212,53 @@ describe('ITIL update writers (integration)', () => {
       expect(problems.map((problem) => problem.field)).toEqual(['subcategory_id']);
     }, HOOK_TIMEOUT);
 
+    it('T310: a patch that moves only the category clears a stored subcategory that no longer fits', async () => {
+      await withFixture();
+      const { parentStandardId, childStandardId } = await standardParentAndChild();
+      const board = fixture.boards.itilTwo;
+      const otherParentStandardId = Object.keys(fixture.itilCategoryIdsByBoard[board]).find(
+        (standardId) => standardId !== parentStandardId && standardId !== childStandardId
+      )!;
+      const ticketId = await insertTicket({
+        boardId: board,
+        categoryId: standardCategoryOnBoard(board, parentStandardId),
+        subcategoryId: standardCategoryOnBoard(board, childStandardId),
+      });
+
+      // The shape every ticket form and REST caller sends when only the category changes: the
+      // subcategory is not named, so the caller did not choose it. It is cleared, not refused.
+      const patch: Record<string, unknown> = { category_id: standardCategoryOnBoard(board, otherParentStandardId) };
+      expect(await prepareTicketFieldPatch(db, fixture.tenantId, await current(ticketId), patch as any)).toEqual([]);
+      expect(patch).toEqual({
+        category_id: standardCategoryOnBoard(board, otherParentStandardId),
+        subcategory_id: null,
+      });
+
+      // Clearing the category takes the stored subcategory with it.
+      const cleared: Record<string, unknown> = { category_id: null };
+      expect(await prepareTicketFieldPatch(db, fixture.tenantId, await current(ticketId), cleared as any)).toEqual([]);
+      expect(cleared).toEqual({ category_id: null, subcategory_id: null });
+
+      // A subcategory that still fits the new category survives: only a value that cannot stand is
+      // dropped.
+      const keepsFitting: Record<string, unknown> = { category_id: standardCategoryOnBoard(board, parentStandardId) };
+      expect(
+        await prepareTicketFieldPatch(db, fixture.tenantId, await current(ticketId), keepsFitting as any)
+      ).toEqual([]);
+      expect(keepsFitting).toEqual({ category_id: standardCategoryOnBoard(board, parentStandardId) });
+
+      // And a patch that names both halves and they do not fit is still refused (T157).
+      const named: Record<string, unknown> = {
+        category_id: standardCategoryOnBoard(board, otherParentStandardId),
+        subcategory_id: standardCategoryOnBoard(board, childStandardId),
+      };
+      expect(
+        (await prepareTicketFieldPatch(db, fixture.tenantId, await current(ticketId), named as any)).map(
+          (problem) => problem.field
+        )
+      ).toEqual(['subcategory_id']);
+    }, HOOK_TIMEOUT);
+
     it('T158: a priority on its own clears Impact and Urgency on an assessed ITIL ticket (D5)', async () => {
       await withFixture();
       const ticketId = await insertTicket({
@@ -456,6 +503,27 @@ describe('ITIL update writers (integration)', () => {
         itil_impact: null,
         itil_urgency: null,
         priority_id: fixture.itilPriorityIds[2],
+      });
+    }, HOOK_TIMEOUT);
+
+    it('T310: a category on its own saves and clears a subcategory the patch did not name', async () => {
+      await withFixture();
+      const { parentStandardId, childStandardId } = await standardParentAndChild();
+      const board = fixture.boards.itilTwo;
+      const otherParentStandardId = Object.keys(fixture.itilCategoryIdsByBoard[board]).find(
+        (standardId) => standardId !== parentStandardId && standardId !== childStandardId
+      )!;
+      const ticketId = await insertTicket({
+        boardId: board,
+        categoryId: standardCategoryOnBoard(board, parentStandardId),
+        subcategoryId: standardCategoryOnBoard(board, childStandardId),
+      });
+
+      // The shape a workflow `tickets.update_fields` step and an inbound webhook update send.
+      await modelUpdate(ticketId, { category_id: standardCategoryOnBoard(board, otherParentStandardId) });
+      expect(await storedTicket(ticketId)).toMatchObject({
+        category_id: standardCategoryOnBoard(board, otherParentStandardId),
+        subcategory_id: null,
       });
     }, HOOK_TIMEOUT);
 

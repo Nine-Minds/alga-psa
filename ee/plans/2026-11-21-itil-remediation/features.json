@@ -1307,5 +1307,14 @@
     "prdRefs": ["Problem 4"],
     "implemented": true,
     "description": "A board refusal keeps its own status on every transport: the one lifecycle reports a board this tenant does not have, and a refused board shape, as coded refusals (`boardNotFoundError`, `BoardLifecycleError`), and the REST board service answers 404 for the first and 400 for the rest \u2014 never a 500 that hides the reason the settings screen shows."
+  },
+  {
+    "id": "F150",
+    "commitGroup": "writers-update",
+    "prdRefs": [
+      "Rules"
+    ],
+    "implemented": true,
+    "description": "A patch that changes a ticket's category and does not name a subcategory clears a stored subcategory that is not a child of the new category, under every policy — the caller did not choose that subcategory, the same principle the board move already follows for a category the patch did not name. A patch that names both and they do not fit is still refused."
   }
 ]

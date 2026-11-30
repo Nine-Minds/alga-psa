@@ -4420,3 +4420,37 @@ DELETE FROM knex_migrations WHERE name = '20261124120200_drop_board_itil_display
 
 The Queen's gardeners painted the two white roses red again, since the croquet game is still being
 played on the old lawn for a while yet. 🌹🃏
+
+## Round of 2026-11-30: a category on its own kept a subcategory nobody chose (mc15)
+
+Item 2 of the note. `prepareTicketFieldPatch` took the stored `subcategory_id` whenever the patch
+did not name one, handed the pair to `findBoardFieldProblems` and refused the write with
+"Subcategory … does not belong to the selected category". So changing only a ticket's category was
+impossible on any ticket that had a subcategory — on every surface, because they all share the
+rule.
+
+The fix is in the rule: a subcategory the patch did not name is not the caller's choice, so a
+category change clears it when it no longer fits, under both policies. A patch that names both
+halves and they do not fit is refused exactly as before. This is the principle the board move
+already followed for a category the patch did not name (F089).
+
+Proved three ways, each driving a real surface:
+
+- `itilUpdateWriters` T310 at the rule level (move, clear, a subcategory that still fits survives,
+  and the named mismatched pair still refused) and through `TicketModel.updateTicket`, which is the
+  workflow `tickets.update_fields` and inbound-webhook update path — 21/21.
+- `itilRestTicketUpdate.integration.test.ts`, a new suite that drives the real
+  `TicketService.update` (`PUT /api/v1/tickets/{id}`) — 1/1. Reverting only
+  `shared/lib/tickets/boardFieldRules.ts` makes it fail with the ValidationError from
+  `TicketService.ts:2324`, so the case holds the defect down.
+
+The drawer path of item 3 is covered with that item.
+
+```
+cd server && TEST_DB_NAME=test_db_mc15 DB_PORT=5432 DB_HOST=localhost npx vitest run \
+  --config vitest.config.ts src/test/integration/itilUpdateWriters.integration.test.ts \
+  src/test/integration/itilRestTicketUpdate.integration.test.ts
+```
+
+The Cheshire Cat changed which tree it sat in and no longer insisted on keeping the old branch under
+its paws. 🐈🌳
