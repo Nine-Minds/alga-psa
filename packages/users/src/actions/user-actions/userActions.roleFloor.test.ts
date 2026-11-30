@@ -47,9 +47,11 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
   withTransaction: withTransactionMock,
   withAdminTransaction: vi.fn(),
+  recordTicketAssigneeChange: vi.fn(),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
     unscoped: (t: string, _reason?: string) => conn(t),
+    tenantJoin: (query: any) => query,
   }),
   assertUserRoleFloor: (...args: any[]) => assertUserRoleFloorMock(...args),
   isUserRoleFloorRejected: (result: any) => result?.ok === false,
@@ -60,6 +62,10 @@ vi.mock('@alga-psa/db', () => ({
   assertSeatTechnicianWrite: async () => undefined,
   isSeatTechnicianGuardError: () => false,
 }));
+
+vi.mock('../../../../db/src/lib/tenantDb', () => ({ tenantDb: (conn: any) => ({ table: conn }) }));
+vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
 
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn() }));
 vi.mock('@alga-psa/db/models/user', () => ({
@@ -379,5 +385,72 @@ describe('deactivateUserWithDisposition', () => {
       messageKey: 'msp/settings:errors.roles.lastMspAdmin',
     });
     expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('deactivation ticket disposition through the resource and team cores', () => {
+  it.each(['unassign', 'archive', 'reassign'] as const)('%s preserves the ticket assignment invariant', async action => {
+    const rows: Record<string, any[]> = {
+      users: [INTERNAL_TARGET, { user_id: 'next-1', user_type: 'internal', is_inactive: false }],
+      tickets: [{ ticket_id: 'ticket-1', board_id: 'board-1', assigned_to: 'target-1', assigned_team_id: 'team-1' }],
+      ticket_resources: [
+        { ticket_id: 'ticket-1', assigned_to: 'target-1', additional_user_id: 'member-1', role: 'team_member' },
+        { ticket_id: 'ticket-1', assigned_to: 'target-1', additional_user_id: 'support-1', role: 'support' },
+      ],
+      statuses: [{ status_id: 'closed-1', board_id: 'board-1', status_type: 'ticket', is_closed: true }],
+      project_tasks: [], project_status_mappings: [], boards: [],
+    };
+    const beforeResources = structuredClone(rows.ticket_resources);
+    // Real helpers run against an immediate resource FK double: a raw principal
+    // mutation fails if the old principal still has resources attached.
+    const trx: any = (tableName: string) => {
+      const table = tableName.split(' as ')[0];
+      let selected = rows[table] ?? [];
+      const builder: any = {
+        where(criteria: any, value?: any) {
+          const entries = typeof criteria === 'string' ? [[criteria, value]] : Object.entries(criteria);
+          selected = selected.filter(row => entries.every(([key, val]) => row[String(key).split('.').pop()!] === val));
+          return builder;
+        },
+        andWhere: (key: string, value: any) => builder.where(key, value),
+        whereExists: () => builder, whereRaw: () => builder, orderBy: () => builder,
+        select: () => builder,
+        first: async () => selected[0] ? { ...selected[0] } : undefined,
+        then: (resolve: any) => Promise.resolve(selected.map(row => ({ ...row }))).then(resolve),
+        delete: async () => { rows[table] = rows[table].filter(row => !selected.includes(row)); },
+        insert: async (data: any[]) => { rows[table].push(...data); },
+        update: async (data: any) => {
+          if (table === 'tickets' && 'assigned_to' in data) {
+            for (const ticket of selected) {
+              if (ticket.assigned_to !== data.assigned_to && rows.ticket_resources.some(resource => resource.ticket_id === ticket.ticket_id)) {
+                throw new Error('ticket_resources composite foreign key violation');
+              }
+            }
+          }
+          selected.forEach(row => Object.assign(row, data));
+          return selected.length;
+        },
+      };
+      return builder;
+    };
+    trx.raw = () => 'status-clock';
+    withTransactionMock.mockImplementation(async (_db: any, work: any) => work(trx));
+    const { deactivateUserWithDisposition } = await import('./userActions');
+    const result = await deactivateUserWithDisposition('target-1', {
+      tickets: action === 'reassign' ? { action, assigneeId: 'next-1' } : { action },
+      projectTasks: { action: 'unassign' },
+    });
+    expect(result).toMatchObject({ success: true });
+    if (action === 'reassign') {
+      expect(rows.tickets[0]).toMatchObject({ assigned_to: 'next-1', assigned_team_id: 'team-1' });
+      expect(rows.ticket_resources).toEqual(beforeResources.map(row => ({ ...row, assigned_to: 'next-1' })));
+    } else {
+      expect(rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null, updated_by: 'actor-1' });
+      expect(rows.ticket_resources).toEqual([]);
+    }
+    if (action === 'archive') expect(rows.tickets[0]).toMatchObject({ status_id: 'closed-1', is_closed: true });
+    expect(rows.users[0].is_inactive).toBe(true);
+    expect(publishWorkflowEventMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ eventType: 'USER_UPDATED' }));
   });
 });

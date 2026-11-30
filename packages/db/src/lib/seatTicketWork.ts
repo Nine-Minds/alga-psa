@@ -170,7 +170,7 @@ export async function releaseSeatTicketOnMove(
   // and pays no statement here (the verdict is cached per tenant).
   if (!await isCapabilityServed('co-managed-seat', tenant)) return settled;
 
-  const ticket = await sponsor.table('tickets').where('ticket_id', ticketId).forUpdate().first('client_id', 'board_id', 'assigned_to');
+  const ticket = await sponsor.table('tickets').where('ticket_id', ticketId).forUpdate().first('client_id', 'board_id', 'assigned_to', 'updated_by');
   if (!ticket) return settled;
   const arrangement = await liveSeatArrangement(sponsor, ticket.client_id, true);
   const shared = arrangement && ticket.board_id && await sponsor.table('co_managed_seat_board_scopes')
@@ -196,7 +196,8 @@ export async function releaseSeatTicketOnMove(
     await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, updated_at: new Date() });
     await finalizeResources();
     const { dropTicketTeamOnUnassignment } = await import('@alga-psa/shared/services/tickets/teamAssignmentCore');
-    await dropTicketTeamOnUnassignment(trx, tenant, null, ticketId, ticket.assigned_to, null);
+    // The placement writer already stamped the initiating actor in this transaction.
+    await dropTicketTeamOnUnassignment(trx, tenant, ticket.updated_by ?? null, ticketId, ticket.assigned_to, null);
     settled.assigneeCleared = true;
   }
 

@@ -203,7 +203,7 @@ describe.each(['ordinary', 'inbound'])('%s team updates through the core', surfa
     state.rows.co_managed_seat_assignments = [{ user_id: explicit, arrangement_id: id(80), state: 'active' }];
     vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
     await update(surface, { client_id: id(81) });
-    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null, updated_by: surface === 'ordinary' ? actor : null });
     expect(state.rows.ticket_resources).toEqual([]);
     if (surface === 'ordinary') expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
     else expect(publishTicketTransitionsAfterCommit).toHaveBeenCalledTimes(1);

@@ -226,7 +226,7 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
     state.rows.co_managed_seat_assignments = [{ user_id: principal, arrangement_id: id(80), state: 'active' }];
     vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
     await update(surface, placement === 'board' ? { board_id: id(81), status_id: openStatus } : { client_id: id(82) });
-    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null, updated_by: actor });
     expect(state.rows.ticket_resources.filter(row => row.ticket_id === master)).toEqual([]);
     const assigned = state.events.filter(event => event.eventType === 'TICKET_ASSIGNED' && event.payload.ticketId === master);
     expect(assigned).toHaveLength(0);

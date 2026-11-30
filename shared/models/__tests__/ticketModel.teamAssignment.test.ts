@@ -3,7 +3,7 @@ import { TicketModel } from '../ticketModel';
 import { removeTeamFromTicketCore } from '../../services/tickets/teamAssignmentCore';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
-import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
+import { createTenantKnex, prepareTicketAssigneeChange, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { handCoManagedSeatTicketToClientIt, handCoManagedSeatTicketToMsp } from '../../../packages/co-managed/src/seatTicketHandoff';
 import { endCoManagedSeatArrangement } from '../../../packages/co-managed/src/seatArrangementEnd';
 import { releaseCoManagedSeatAllocation } from '@alga-psa/licensing';
@@ -22,6 +22,8 @@ vi.mock('../../../packages/co-managed/src/seatArrangement', () => ({
 
 vi.mock('@alga-psa/db', async () => ({
   ...await import('../../../packages/db/src/lib/seatTicketWork'),
+  createTenantKnex: vi.fn(),
+  prepareTicketAssigneeChange: vi.fn((...args: any[]) => import('../../../packages/db/src/lib/seatTicketWork').then(module => module.prepareTicketAssigneeChange(...args as [any, string, string]))),
   withTransaction: (db: any, work: any) => db.transaction(work),
   tenantDb: (conn: any) => ({ table: conn, tenantJoin: (query: any) => query }),
   recordTicketAssigneeChange: vi.fn(),
@@ -389,10 +391,11 @@ describe('team creation followed by co-managed seat handoff', () => {
     const publishTicketUpdated = vi.fn();
     const validateStatus = vi.spyOn(TicketModel, 'validateStatusBelongsToBoard').mockResolvedValue({ valid: true });
     try {
-      const patch = placement === 'board' ? { board_id: id(50), status_id: id(51) } : { client_id: id(50) };
+      const patch = { updated_by: lead, ...(placement === 'board' ? { board_id: id(50), status_id: id(51) } : { client_id: id(50) }) };
       await trx.transaction((conn: any) => TicketModel.updateTicket(request.ticketId, patch, request.sponsorTenant, conn, {}, { publishTicketUpdated } as any));
       expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
       expect(rows.ticket_resources).toEqual([]);
+      expect(rows.tickets.find(row => row.ticket_id === request.ticketId)?.updated_by).toBe(lead);
       expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ changes: expect.objectContaining({ assigned_to: { old: explicit, new: null }, assigned_team_id: { old: teamId, new: null } }) }));
     } finally { validateStatus.mockRestore(); }
   });
@@ -403,5 +406,27 @@ describe('team creation followed by co-managed seat handoff', () => {
     await expect(handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit })).rejects.toThrow('Lifecycle refused');
     expect(rows).toEqual(before);
     expect(announceCoManagedSeatHandoff).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Microsoft Teams ticket reassignment', () => {
+  it.each([explicit, member])('re-keys team and support resources when assigning %s', async nextAssignee => {
+    const { updateTeamsTicketAssignee } = await import('../../../ee/packages/microsoft-teams/src/lib/teams/teamsPsaData');
+    const { trx, rows } = fixture();
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(90), role: 'support' });
+    const before = structuredClone(rows.ticket_resources);
+    vi.mocked(createTenantKnex).mockResolvedValue({ knex: trx } as any);
+    vi.mocked(recordTicketAssigneeChange).mockClear();
+
+    await trx.transaction(() => updateTeamsTicketAssignee({
+      ticketId, tenantId: id(20), assigneeId: nextAssignee, actorUserId: lead,
+    }));
+
+    expect(rows.tickets[0]).toMatchObject({ assigned_to: nextAssignee, assigned_team_id: teamId, updated_by: lead });
+    expect(rows.ticket_resources).toEqual(before.filter(row => row.additional_user_id !== nextAssignee)
+      .map(row => ({ ...row, assigned_to: nextAssignee })));
+    expect(prepareTicketAssigneeChange).toHaveBeenCalledExactlyOnceWith(trx, id(20), ticketId);
   });
 });
