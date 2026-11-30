@@ -7,7 +7,10 @@ import { createInstance } from 'i18next';
 // and unrelated effects are doubled; the database suite covers FK/rollback behavior.
 const state = vi.hoisted(() => ({
   rows: {} as Record<string, any[]>,
-  hooks: [] as Array<() => Promise<unknown>>,
+  committedRows: {} as Record<string, any[]>,
+  beforeCommitRows: {} as Record<string, any[]>,
+  assignmentReads: [] as Array<{ ticket: any; resources: any[] }>,
+  failCommit: false,
   writes: [] as string[],
   events: [] as any[],
   eventsBeforeCommit: [] as any[],
@@ -63,26 +66,33 @@ function trx(table: string): any {
 }
 trx.fn = { now: () => new Date() };
 
-vi.mock('@alga-psa/db', () => ({
-  tenantDb: (conn: any) => ({ table: conn, tenantJoin: (query: any) => query }),
-  createTenantKnex: async () => ({ knex: trx }),
-  withTransaction: async (_db: unknown, callback: (conn: any) => Promise<unknown>) => {
-    const before = structuredClone(state.rows);
-    try {
-      const result = await callback(trx);
-      state.eventsBeforeCommit = [...state.events];
-      for (const hook of state.hooks.splice(0)) await hook();
-      return result;
-    } catch (error) {
-      state.rows = before;
-      state.hooks = [];
-      throw error;
-    }
-  },
-  registerAfterCommit: (_trx: unknown, hook: () => Promise<unknown>) => state.hooks.push(hook),
-  recordTicketAssigneeChange: vi.fn(), recordSeatTicketCreated: vi.fn(),
-  releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
-}));
+vi.mock('@alga-psa/db', async () => {
+  const { registerAfterCommit, flushAfterCommitHooks, settleSavepointHooks } = await import('../../../db/src/lib/afterCommit');
+  return {
+    tenantDb: (conn: any) => ({ table: conn, tenantJoin: (query: any) => query }),
+    createTenantKnex: async () => ({ knex: trx }),
+    withTransaction: async (_db: unknown, callback: (conn: any) => Promise<unknown>) => {
+      const before = structuredClone(state.rows);
+      state.committedRows = structuredClone(before);
+      try {
+        const result = await callback(trx);
+        state.eventsBeforeCommit = [...state.events];
+        state.beforeCommitRows = structuredClone(state.rows);
+        if (state.failCommit) throw new Error('Commit failed');
+        state.committedRows = structuredClone(state.rows);
+        await flushAfterCommitHooks(trx);
+        return result;
+      } catch (error) {
+        state.rows = before;
+        settleSavepointHooks(trx);
+        throw error;
+      }
+    },
+    registerAfterCommit,
+    recordTicketAssigneeChange: vi.fn(), recordSeatTicketCreated: vi.fn(),
+    releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
+  };
+});
 vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
 vi.mock('../../../db/src/lib/tenantDb', () => ({ tenantDb: (conn: any) => ({ table: conn }) }));
 vi.mock('@alga-psa/auth', async () => {
@@ -126,7 +136,16 @@ vi.mock('@alga-psa/shared/inboundWebhooks/externalEntityMappings', () => ({
   lookupAlgaEntityByExternalId: async () => ({ algaEntityId: ticketId }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
-  publishWorkflowEvent: async (event: any) => { state.events.push(event); },
+  publishWorkflowEvent: async (event: any) => {
+    state.events.push(event);
+    if (event.eventType === 'TICKET_ASSIGNED') {
+      // Model an immediate consumer querying through a separate connection.
+      state.assignmentReads.push(structuredClone({
+        ticket: state.committedRows.tickets?.find(row => row.ticket_id === event.payload.ticketId),
+        resources: state.committedRows.ticket_resources?.filter(row => row.ticket_id === event.payload.ticketId) ?? [],
+      }));
+    }
+  },
   publishEvent: vi.fn(), publishStoredWorkflowEvent: vi.fn(), publishBuiltWorkflowPayload: vi.fn(),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -143,7 +162,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.mocked(releaseSeatTicketOnMove).mockImplementation(async () => ({ assigneeCleared: false }));
-  state.events = []; state.eventsBeforeCommit = []; state.hooks = []; state.writes = [];
+  state.events = []; state.eventsBeforeCommit = []; state.writes = [];
+  state.committedRows = {}; state.beforeCommitRows = {}; state.assignmentReads = []; state.failCommit = false;
   state.locale = 'en';
   state.rows = {
     tickets: [{ ticket_id: ticketId, tenant, title: 'Before', assigned_to: null, assigned_team_id: null,
@@ -242,6 +262,55 @@ describe.each(['ordinary', 'inbound'])('%s team updates through the core', surfa
     expect(state.rows.tickets[0]).toMatchObject({ assigned_to: explicit, assigned_team_id: teamId });
     expect(state.rows.ticket_resources).toHaveLength(3);
     expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('ordinary assignment publication after commit', () => {
+  it.each([
+    { previous: null, supplied: undefined, principal: lead },
+    { previous: explicit, supplied: undefined, principal: explicit },
+    { previous: nonmember, supplied: explicit, principal: explicit },
+  ])('immediate consumers see final routing and resources ($previous -> $principal)', async ({ previous, supplied, principal }) => {
+    Object.assign(state.rows.tickets[0], { master_ticket_id: null, assigned_to: previous });
+    expect(await update('ordinary', {
+      assigned_team_id: teamId,
+      ...(supplied ? { assigned_to: supplied } : {}),
+    })).toBe('success');
+
+    expect(state.eventsBeforeCommit).toEqual([]);
+    expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({
+        ticketId, userId: principal, assignedByUserId: actor, assignedTeamId: teamId,
+        newAssigneeId: principal,
+        changes: previous === principal ? {} : { assigned_to: { old: previous, new: principal } },
+      }) }),
+    ]);
+    expect(state.assignmentReads).toEqual([{
+      ticket: expect.objectContaining({ assigned_to: principal, assigned_team_id: teamId }),
+      resources: [lead, member, otherMember].filter(userId => userId !== principal).map(additional_user_id =>
+        expect.objectContaining({ additional_user_id, assigned_to: principal, role: 'team_member' })),
+    }]);
+  });
+
+  it('publishes nothing when commit fails after resolving the team and queuing its event', async () => {
+    state.rows.tickets[0].master_ticket_id = null;
+    const before = structuredClone(state.rows);
+    state.failCommit = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(update('ordinary')).rejects.toThrow('Commit failed');
+    expect(state.beforeCommitRows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: teamId });
+    expect(state.beforeCommitRows.ticket_resources).toHaveLength(2);
+    expect(state.rows).toEqual(before);
+    expect(state.committedRows).toEqual(before);
+    expect(state.events).toEqual([]);
+    expect(state.assignmentReads).toEqual([]);
+
+    // A later successful transaction must not flush the rolled-back event.
+    state.failCommit = false;
+    expect(await update('ordinary')).toBe('success');
+    expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+    expect(state.assignmentReads).toHaveLength(1);
   });
 });
 

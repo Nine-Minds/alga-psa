@@ -2086,18 +2086,20 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         (updatedTicket.assigned_team_id && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id)
       )) {
         // Ticket was assigned - userId should be the user being assigned, not the one making the update
-        await publishWorkflowEvent({
+        const newAssigneeId = updatedTicket.assigned_to;
+        // Subscribers read routing/resources on a separate connection.
+        registerAfterCommit(trx, () => publishWorkflowEvent({
           eventType: 'TICKET_ASSIGNED',
           payload: buildTicketAssignedPayload({
             ticketId: id,
-            userId: updatedTicket.assigned_to, // Legacy: assigned user
+            userId: newAssigneeId, // Legacy: assigned user
             assignedByUserId: user.user_id,
             assignedTeamId: updatedTicket.assigned_team_id !== currentTicket.assigned_team_id
               ? updatedTicket.assigned_team_id ?? undefined
               : undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
-            newAssigneeId: updatedTicket.assigned_to,
+            newAssigneeId,
             newAssigneeType: 'user',
             assignedAt: occurredAt,
             changes: structuredChanges,
@@ -2106,7 +2108,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Assigned',
-        });
+        }), `TICKET_ASSIGNED ticket=${id}`);
 
         // Track ticket assignment analytics
         captureAnalytics('ticket_assigned', {
