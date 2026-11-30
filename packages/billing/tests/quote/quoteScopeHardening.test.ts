@@ -164,6 +164,7 @@ import {
   getQuote,
   listQuoteVersions,
   markQuoteAccepted,
+  reorderQuoteItems,
   saveQuoteAsTemplate,
   updateQuote,
   updateQuoteItem,
@@ -364,6 +365,14 @@ describe('F5: actions that return a whole quote project its lines under the same
     expect(Array.isArray(versions)).toBe(true);
     expect(versions).toHaveLength(2);
     expectCostHidden(versions.find((version: any) => version.quote_id === QUOTE_ID));
+  });
+
+  it('reorderQuoteItems (called by the editor after every save) does not expose line cost', async () => {
+    const reordered: any = await reorderQuoteItems(QUOTE_ID, [ITEM_ID]);
+    expect(isActionFailure(reordered)).toBe(false);
+    expect(reordered).toHaveLength(1);
+    expect(reordered[0]).not.toHaveProperty('cost');
+    expect(reordered[0].unit_price).toBe(50000);
   });
 
   it('markQuoteAccepted does not expose the accepted quote\'s line cost', async () => {

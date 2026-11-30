@@ -1400,14 +1400,19 @@ export const reorderQuoteItems = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
+  const { decision } = await assertQuoteReadAllowedForMutationWithDecision(
     knex,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.reorder(knex, tenant, quoteId, orderedQuoteItemIds);
+  // The editor calls this after every save and rebuilds its lines from the answer, so it is a read of the lines.
+  const reordered = await QuoteItem.reorder(knex, tenant, quoteId, orderedQuoteItemIds);
+  const projected = reordered.map((item) => projectQuoteItemRecord(item, decision.redactedFields));
+  return projected.some((item) => item === null)
+    ? quoteReadSuppressedError()
+    : (projected as IQuoteItem[]);
   });
 });
 
