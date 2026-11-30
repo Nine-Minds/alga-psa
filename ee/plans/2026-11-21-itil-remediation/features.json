@@ -1325,5 +1325,14 @@
     ],
     "implemented": true,
     "description": "Impact and Urgency leave the ticket screen as one write, whichever host rendered it: the batch save inside TicketDetails writes the pair in a single statement instead of one call per half, so a host that passes no onBatchTicketUpdate (every drawer) can set an assessment on a ticket that has none. A single half from an interactive picker is still refused by the rule (R4)."
+  },
+  {
+    "id": "F152",
+    "commitGroup": "writers-update",
+    "prdRefs": [
+      "Rules"
+    ],
+    "implemented": true,
+    "description": "An inbound webhook update runs with the fall-back policy, the way the webhook create does (R6/D7): a board-owned field that does not fit is repaired or dropped and the rest of the update — title, status, assignment — still saves, because nobody is there to read a field error. Both webhook update actions (updateTicketByExternalId, changeTicketStatusByExternalId) ask for it. A refused board-owned field in a workflow action reads as a validation error naming the field instead of collapsing to INTERNAL_ERROR."
   }
 ]

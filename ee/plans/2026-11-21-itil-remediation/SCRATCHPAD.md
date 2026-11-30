@@ -4487,3 +4487,31 @@ halves, then the settled priority on screen. Reverting only `TicketDetails.tsx` 
 
 The Mad Hatter poured the tea and the milk into the cup in one go, since pouring the tea alone had
 been getting the cup taken away. 🫖🎩
+
+## Round of 2026-11-30: the webhook update refused where the create fell back (mc15)
+
+Item 4 of the note. `packages/tickets/src/actions/inboundActions.ts` ran the create with
+`boardFieldPolicy: 'fallback'` and the update with the default, so a webhook update carrying a
+priority of the other family or a category of another board lost the whole update — the title and
+the status it carried with it — and nobody was there to read the field error (R6/D7). Both webhook
+update actions now ask for the fall-back: `updateTicketByExternalId` and
+`changeTicketStatusByExternalId`, the second of which moves boards and could be refused on the
+destination's priority family.
+
+The workflow half of the item: a refused board-owned field reached a workflow author as
+`INTERNAL_ERROR`, because `rethrowAsStandardError` matched no pattern in the rule's message.
+`shared/workflow/runtime/actions/businessOperations/shared.ts` now recognises the refusal by its
+code (one module instance is not guaranteed, so not `instanceof`) and reports
+`ValidationError` / `VALIDATION_ERROR` with `details.field`, the way a server action reports it
+through `ticketActionErrorFrom`. Every business-operation action gets that for free, so
+`tickets.update_fields` — which keeps the refusing policy, as the author can read the error — names
+the field it refused.
+
+Checks: `itilUpdateWriters` 24/24 (three new webhook cases: a wrong-family priority repaired to one
+that fits, a foreign category dropped, a board move that keeps the status), the surfaces suite 44/44
+with its "Inbound webhook update" probe rewritten to the fall-back (and the interactive refusal
+kept beside it), `ticketInboundActions` 6/6 with both call sites pinned to the policy, and the new
+`shared.boardFieldRefusal` 2/2.
+
+The Scarecrow stopped being sent home for having one straw out of place — they just tuck the straw
+back in and let him walk on. 🌾🧠

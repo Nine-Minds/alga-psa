@@ -2808,5 +2808,23 @@
     ],
     "implemented": true,
     "description": "Rendering TicketDetails as a drawer host does (no onBatchTicketUpdate) and saving Impact and Urgency together makes exactly one ticket write carrying both halves, and the screen then shows the assessment and the matrix priority the server settled"
+  },
+  {
+    "id": "T312",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F152"
+    ],
+    "implemented": true,
+    "description": "A webhook update of a ticket on the second ITIL board that carries a priority of the tenant's own family, one that carries a category of another board, and one that moves the board, each save the title and status they carry: the priority becomes one that fits the board, the foreign category is dropped. The two webhook actions are pinned to ask for the fall-back policy."
+  },
+  {
+    "id": "T313",
+    "commitGroup": "writers-update",
+    "featureIds": [
+      "F152"
+    ],
+    "implemented": true,
+    "description": "rethrowAsStandardError maps a refused board-owned field to a ValidationError whose details name the field (priority_id, category_id), while an unrelated fault still reads as INTERNAL_ERROR"
   }
 ]

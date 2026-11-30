@@ -5,6 +5,7 @@ import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
 import { v4 as uuidv4 } from 'uuid';
 import type { ActionContext } from '../../registries/actionRegistry';
 import { coManagedWorkflowTicketSeam } from '../../../../lib/coManagedDelivery';
+import { isBoardFieldRuleError } from '../../../../lib/tickets/boardFieldRules';
 
 export type TenantTxContext = {
   tenantId: string;
@@ -68,6 +69,17 @@ export function rethrowAsStandardError(ctx: ActionContext, error: unknown): neve
   const message = error instanceof Error ? error.message : String(error);
 
   throwIfLifecycleRefusal(ctx, error);
+  // R6: a board-owned field the rules refused. The workflow author picked that priority or
+  // category, so it reads as a validation error naming the field — the way a server action reports
+  // it — instead of collapsing to INTERNAL_ERROR below.
+  if (isBoardFieldRuleError(error)) {
+    throwActionError(ctx, {
+      category: 'ValidationError',
+      code: 'VALIDATION_ERROR',
+      message,
+      details: { field: error.field },
+    });
+  }
   if (error instanceof z.ZodError) {
     throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message });
   }

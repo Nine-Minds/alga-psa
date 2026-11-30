@@ -229,7 +229,17 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
       }
 
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
-      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx);
+      // R6, the same answer the create gives: nobody is there to read a field error on a webhook,
+      // and a refusal would lose the whole update, title and status included. A priority that does
+      // not fit the board becomes the board's default (R7) and a category that is not the board's
+      // is dropped, after a standard category held for another ITIL board is translated (R2).
+      const updated = await TicketModel.updateTicket(
+        lookup.algaEntityId,
+        updateInput,
+        ctx.tenant,
+        trx,
+        { boardFieldPolicy: 'fallback' },
+      );
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: ctx.tenant,
         before: transitionBefore,
@@ -367,7 +377,17 @@ const changeTicketStatusByExternalIdAction: InboundActionDefinition<ChangeTicket
       assignIfPresent(updateInput, 'board_id', mappedValues.board_id);
 
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
-      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx);
+      // R6, the same answer the create gives: nobody is there to read a field error on a webhook,
+      // and a refusal would lose the whole update, title and status included. A priority that does
+      // not fit the board becomes the board's default (R7) and a category that is not the board's
+      // is dropped, after a standard category held for another ITIL board is translated (R2).
+      const updated = await TicketModel.updateTicket(
+        lookup.algaEntityId,
+        updateInput,
+        ctx.tenant,
+        trx,
+        { boardFieldPolicy: 'fallback' },
+      );
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: ctx.tenant,
         before: transitionBefore,

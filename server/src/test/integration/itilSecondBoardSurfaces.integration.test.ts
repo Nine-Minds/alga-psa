@@ -740,15 +740,29 @@ const SURFACES: Surface[] = [
     claims: ['Inbound webhook update'],
     probe: async (db, fixture) => {
       // A webhook update that names a priority of the tenant's own family for a ticket on the
-      // second ITIL board is refused: the caller sees the error (R6).
+      // second ITIL board: nobody is there to read a field error, so the rule repairs the priority
+      // (the board's default, R7) and the rest of the update still saves (R6/D7).
+      const patch: Record<string, unknown> = { priority_id: fixture.ownPriorityIds[0] };
       const problems = await prepareTicketFieldPatch(
+        db,
+        fixture.tenantId,
+        { board_id: fixture.boards.itilTwo, priority_id: fixture.itilPriorityIds[3] },
+        patch,
+        'fallback'
+      );
+      expect(problems).toEqual([]);
+      expect(patch.priority_id).not.toBe(fixture.ownPriorityIds[0]);
+      expect(Object.values(fixture.itilPriorityIds)).toContain(patch.priority_id);
+
+      // Interactively the same pair is still refused, naming the board.
+      const refused = await prepareTicketFieldPatch(
         db,
         fixture.tenantId,
         { board_id: fixture.boards.itilTwo, priority_id: fixture.itilPriorityIds[3] },
         { priority_id: fixture.ownPriorityIds[0] }
       );
-      expect(problems.map((problem) => problem.field)).toEqual(['priority_id']);
-      expect(problems[0].message).toContain('ITIL Two');
+      expect(refused.map((problem) => problem.field)).toEqual(['priority_id']);
+      expect(refused[0].message).toContain('ITIL Two');
     },
   },
   {

@@ -545,6 +545,83 @@ describe('ITIL update writers (integration)', () => {
     }, HOOK_TIMEOUT);
   });
 
+  describe('the inbound webhook update (F152)', () => {
+    /** What `updateTicketByExternalId` and `changeTicketStatusByExternalId` now ask for (R6). */
+    async function webhookUpdate(ticketId: string, patch: Record<string, unknown>) {
+      return db.transaction((trx) =>
+        TicketModel.updateTicket(
+          ticketId,
+          patch as any,
+          fixture.tenantId,
+          trx,
+          { boardFieldPolicy: 'fallback' },
+          undefined,
+          undefined,
+          fixture.userId
+        )
+      );
+    }
+
+    it('T312: a wrong-family priority is repaired and the rest of the update still saves', async () => {
+      await withFixture();
+      const ticketId = await insertTicket({ boardId: fixture.boards.itilTwo });
+
+      await webhookUpdate(ticketId, {
+        title: 'Raised by the monitoring webhook',
+        status_id: fixture.statuses.itilTwo,
+        priority_id: fixture.ownPriorityIds[0],
+      });
+
+      const stored = await storedTicket(ticketId);
+      expect(stored).toMatchObject({
+        title: 'Raised by the monitoring webhook',
+        status_id: fixture.statuses.itilTwo,
+      });
+      // The board's own default, not the tenant's own priority the webhook carried (R7).
+      expect(stored.priority_id).not.toBe(fixture.ownPriorityIds[0]);
+      const priority = await tt('priorities')
+        .where({ priority_id: stored.priority_id })
+        .first('is_from_itil_standard');
+      expect(priority.is_from_itil_standard).toBe(true);
+    }, HOOK_TIMEOUT);
+
+    it('T312: a category of another board is dropped and the rest of the update still saves', async () => {
+      await withFixture();
+      const ticketId = await insertTicket({ boardId: fixture.boards.itilTwo });
+
+      await webhookUpdate(ticketId, {
+        title: 'Still saved',
+        status_id: fixture.statuses.itilTwo,
+        category_id: fixture.ownCategory.parentId,
+      });
+
+      expect(await storedTicket(ticketId)).toMatchObject({
+        title: 'Still saved',
+        status_id: fixture.statuses.itilTwo,
+        category_id: null,
+      });
+    }, HOOK_TIMEOUT);
+
+    it('T312: a board move whose status fits keeps the ticket, with a priority that fits', async () => {
+      await withFixture();
+      const ticketId = await insertTicket({ boardId: fixture.boards.itilTwo });
+
+      // `changeTicketStatusByExternalId` moving a ticket to a board of the other family: the
+      // refusal used to lose the status change as well.
+      await webhookUpdate(ticketId, {
+        board_id: fixture.boards.own,
+        status_id: fixture.statuses.own,
+      });
+
+      const stored = await storedTicket(ticketId);
+      expect(stored).toMatchObject({ board_id: fixture.boards.own, status_id: fixture.statuses.own });
+      const priority = await tt('priorities')
+        .where({ priority_id: stored.priority_id })
+        .first('is_from_itil_standard');
+      expect(priority.is_from_itil_standard).toBe(false);
+    }, HOOK_TIMEOUT);
+  });
+
   describe('the Activities inline priority picker (F086)', () => {
     it('T161: both action variants refuse a priority that does not fit the ticket’s board', async () => {
       await withFixture();
