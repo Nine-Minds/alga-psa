@@ -88,6 +88,7 @@ const makeKnex = (rows: {
   client_contracts?: KnexRow;
   contract_templates?: KnexRow;
   service_catalog_mode_defaults?: Array<{ service_id: string; rate: number }>;
+  contract_line_prepaid_blocks?: Array<Record<string, unknown>>;
 }) => {
   const builderFor = (table: string) => {
     const builder: any = {};
@@ -110,6 +111,9 @@ const makeKnex = (rows: {
       return builder;
     });
     builder.select = vi.fn(async () => {
+      if (table === 'contract_line_prepaid_blocks') {
+        return rows.contract_line_prepaid_blocks ?? [];
+      }
       if (table !== 'service_catalog_mode_defaults') {
         return [];
       }
@@ -660,7 +664,7 @@ describe('getDraftContractForResume action', () => {
 });
 
 describe('getDraftContractForResume: per-line fixed pricing and fidelity', () => {
-  const draftKnex = () =>
+  const draftKnex = (prepaidBlocks?: Array<Record<string, unknown>>) =>
     makeKnex({
       contracts: {
         contract_id: 'contract-1',
@@ -680,6 +684,7 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
         po_amount: null,
         template_contract_id: null,
       },
+      contract_line_prepaid_blocks: prepaidBlocks,
     });
 
   const member = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -689,8 +694,12 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
     ...extra,
   });
 
-  const arrange = (lines: any[], membersByLine: Record<string, any[]>) => {
-    createTenantKnex.mockResolvedValue({ knex: draftKnex() });
+  const arrange = (
+    lines: any[],
+    membersByLine: Record<string, any[]>,
+    prepaidBlocks?: Array<Record<string, unknown>>,
+  ) => {
+    createTenantKnex.mockResolvedValue({ knex: draftKnex(prepaidBlocks) });
     fetchDetailedContractLines.mockResolvedValue(lines);
     getContractLineServicesWithConfigurations.mockImplementation(async (lineId: string) => membersByLine[lineId] ?? []);
   };
@@ -790,7 +799,11 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
     expect(result.fixed_lines).toBeUndefined();
   });
 
-  it('6: hourly lines differing in billing_frequency are refused; equal ones merge and resume', async () => {
+  // Hourly frequency used to be flattened onto one contract-wide field, so two
+  // hourly lines on different frequencies could not round-trip and the draft
+  // was refused. Each resumed service now carries its own line's frequency and
+  // cadence owner, so the mixed draft resumes as what it is.
+  it('6: hourly lines keep their own billing_frequency through resume; equal ones still merge', async () => {
     const hourly = (id: string) => [
       { service: { service_id: id, service_name: `H ${id}`, item_kind: 'service' }, configuration: {}, typeConfig: { hourly_rate: 12500, minimum_billable_time: 15, round_up_to_nearest: 15 }, bucketConfig: null },
     ];
@@ -801,8 +814,13 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
       ],
       { h1: hourly('a'), h2: hourly('b') },
     );
-    const refused = await resume();
-    expect(refused.messageKey).toBe('msp/contracts:errors.wizard.resumeUnsupportedShape');
+    const mixed = await resume();
+    expect(mixed.messageKey).toBeUndefined();
+    // Not collapsed onto whichever line was read last: each keeps its own.
+    expect(mixed.hourly_services.map((s: any) => [s.service_id, s.billing_frequency])).toEqual([
+      ['a', 'monthly'], ['b', 'quarterly'],
+    ]);
+    expect(mixed.hourly_billing_frequency).toBeUndefined();
 
     arrange(
       [
@@ -814,6 +832,44 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
     const merged = await resume();
     expect(merged.messageKey).toBeUndefined();
     expect(merged.hourly_services.map((s: any) => s.service_id)).toEqual(['a', 'b']);
+  });
+
+  /**
+   * A mixed draft settles on one contract-wide cadence owner ('client' as soon
+   * as any line follows the client's schedule). Rebuilding a prepaid block from
+   * that answer moved a contract-anniversary block onto the client's schedule —
+   * an anchor change at the same frequency, which the monthly-total guard
+   * cannot see. The block carries its own schedule through resume instead.
+   */
+  it('9: a contract-anniversary prepaid block beside a client-cadence fixed line keeps its own schedule', async () => {
+    const blockRow = {
+      contract_line_id: 'pb1', issue_mode: 'cadence', rollover_periods: 0,
+      block_minutes: 600, block_price: 150000, sold_as_service_id: null, expiry_months: null,
+      trigger_on_exhaustion: false, trigger_threshold_percent: null,
+      trigger_on_expiry: false, trigger_on_renewal: false, replenishment_tier: null,
+    };
+    arrange(
+      [
+        { contract_line_id: 'f1', contract_line_name: 'Core', contract_line_type: 'Fixed', billing_frequency: 'monthly', cadence_owner: 'client', rate: 90000 },
+        { contract_line_id: 'pb1', contract_line_name: 'Prepaid Block', contract_line_type: 'Hourly', billing_frequency: 'monthly', cadence_owner: 'contract' },
+      ],
+      {
+        f1: [member('s1')],
+        pb1: [{ service: { service_id: 'hs', service_name: 'H hs', item_kind: 'service' }, configuration: {}, typeConfig: { hourly_rate: 12500 }, bucketConfig: null }],
+      },
+      [blockRow],
+    );
+    const result = await resume();
+
+    expect(result.messageKey).toBeUndefined();
+    // The contract-wide answer still follows the client, because the fixed line does.
+    expect(result.cadence_owner).toBe('client');
+    // The block does not: its own values come back so the save rebuilds it as stored.
+    expect(result.prepaid_block_lines).toEqual([
+      expect.objectContaining({ cadence_owner: 'contract', billing_frequency: 'monthly' }),
+    ]);
+    // And it is not resumed as a plain hourly line, which would double-bill it.
+    expect(result.hourly_services ?? []).toEqual([]);
   });
 
   it('7: an advance fixed line plus stored-arrears hourly line resumes with advance billing_timing', async () => {

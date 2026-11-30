@@ -199,6 +199,61 @@ describe('contractRecurringShape', () => {
   });
 });
 
+/**
+ * A prepaid block carries its block fee on its own schedule. Resuming a draft
+ * that mixes schedules used to settle on one contract-wide cadence owner and
+ * rebuild the block from it, moving a contract-anniversary block onto the
+ * client's — an anchor change at the SAME frequency, which the monthly-total
+ * guard cannot see. The block is on the fidelity check now.
+ */
+describe('prepaid block schedules', () => {
+  const storedBlock = (over: Partial<StoredRecurringLine> = {}): StoredRecurringLine => ({
+    contract_line_id: 'PB',
+    contract_line_name: 'Prepaid Block',
+    contract_line_type: 'Hourly',
+    billing_frequency: 'monthly',
+    billing_timing: 'arrears',
+    cadence_owner: 'contract',
+    is_prepaid_block: true,
+    members: [member('svc-block', { resolved_rate: 12000 })],
+    ...over,
+  });
+  const wizardWithBlock = (over: Record<string, unknown> = {}) => recurringShapeFromWizard({
+    ...base,
+    fixed_lines: [wizardLine('A', { base_rate: 90000, services: [svc('svc-1')] })],
+    prepaid_block_lines: [{
+      name: 'Prepaid Block',
+      cadence_owner: 'contract',
+      billing_frequency: 'monthly',
+      services: [{ service_id: 'svc-block' }],
+      ...over,
+    }],
+  } as never);
+  const storedMixed = (block: StoredRecurringLine) => recurringShapeFromStoredLines(
+    [storedFixed('A', { custom_rate: 90000, members: [member('svc-1')] }), block],
+    ctx,
+  );
+
+  it('round-trips a contract-cadence block beside a client-cadence fixed line', () => {
+    expect(diffRecurringShapes(storedMixed(storedBlock()), wizardWithBlock())).toEqual([]);
+  });
+
+  it('refuses a resume that would move the block onto the client schedule', () => {
+    expect(diffRecurringShapes(storedMixed(storedBlock()), wizardWithBlock({ cadence_owner: 'client' }))
+      .map((d) => d.message)).toContain('Prepaid Block: cadence owner would change from contract to client');
+  });
+
+  it('refuses a resume that would re-anchor its frequency', () => {
+    expect(diffRecurringShapes(storedMixed(storedBlock()), wizardWithBlock({ billing_frequency: 'quarterly' }))
+      .map((d) => d.message)).toContain('Prepaid Block: billing frequency would change from monthly to quarterly');
+  });
+
+  it('never projects the block as the hourly members it is not', () => {
+    const shape = recurringShapeFromStoredLines([storedBlock()], ctx);
+    expect(shape.map((entry) => entry.kind)).toEqual(['prepaid']);
+  });
+});
+
 it('round-trips mixed quote cadences for fixed, hourly and usage lines', () => {
   const stored = recurringShapeFromStoredLines([
     storedFixed('monthly', { custom_rate: 90000, members: [member('svc-1')] }),

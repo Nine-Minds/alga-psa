@@ -17,7 +17,7 @@ import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/c
 
 type Scalar = string | number | boolean | null;
 
-export type RecurringShapeEntryKind = 'fixed' | 'product' | 'hourly' | 'usage';
+export type RecurringShapeEntryKind = 'fixed' | 'product' | 'hourly' | 'usage' | 'prepaid';
 
 export interface RecurringShapeEntry {
   kind: RecurringShapeEntryKind;
@@ -68,6 +68,13 @@ export interface StoredRecurringLine {
   enable_proration?: boolean | null;
   /** `contract_lines.custom_rate` — the line's bundle base rate. */
   custom_rate?: number | null;
+  /**
+   * An Hourly line that carries a prepaid block. Its members are the block's
+   * covered services, which the wizard keeps in its own `prepaid_block_lines`
+   * entry, so it is projected as a `prepaid` entry rather than as the hourly
+   * members it is not.
+   */
+  is_prepaid_block?: boolean;
   members: StoredRecurringMember[];
 }
 
@@ -100,6 +107,12 @@ export interface WizardRecurringInput {
     bucket_overlay?: ContractDraftBucketOverlayInput | null;
   }>;
   usage_billing_frequency?: string | null;
+  prepaid_block_lines?: Array<{
+    name?: string;
+    cadence_owner?: 'client' | 'contract';
+    billing_frequency?: string;
+    services: Array<{ service_id: string }>;
+  }>;
 }
 
 /* -------------------------------- helpers -------------------------------- */
@@ -135,6 +148,27 @@ interface FixedMemberKeyInput {
 
 const fixedMemberKey = (m: FixedMemberKeyInput): string =>
   `${m.service_id}|${m.basis}|${m.quantity}|${m.unit_rate ?? ''}|${m.bucket}`;
+
+/**
+ * The schedule a prepaid block line bills its block fee on. Only the anchor is
+ * compared: the block's minutes, price and rates round-trip through the
+ * wizard's own `prepaid_block_lines` entry, while the cadence owner and
+ * frequency decide WHEN it is charged, and a change there is invisible to the
+ * monthly-total guard when the frequency stays the same.
+ */
+function prepaidEntry(input: {
+  label: string;
+  frequency: string;
+  cadenceOwner: string;
+  serviceIds: readonly string[];
+}): RecurringShapeEntry {
+  return {
+    kind: 'prepaid',
+    label: input.label,
+    identity: `prepaid:${[...input.serviceIds].sort().join(',')}`,
+    attrs: { frequency: input.frequency, cadence_owner: input.cadenceOwner },
+  };
+}
 
 function fixedEntry(input: {
   label: string;
@@ -182,6 +216,16 @@ export function recurringShapeFromStoredLines(
     const owner = normOwner(line.cadence_owner);
     const location = line.location_id ?? null;
     const lineLabel = line.contract_line_name || line.contract_line_id;
+
+    if (line.is_prepaid_block) {
+      shape.push(prepaidEntry({
+        label: lineLabel,
+        frequency,
+        cadenceOwner: owner,
+        serviceIds: line.members.map((m) => m.service_id),
+      }));
+      continue;
+    }
 
     if (line.contract_line_type === 'Fixed') {
       // Product members always surface as product entries (that is where the wizard keeps them),
@@ -317,6 +361,16 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       },
     });
   }
+
+  (data.prepaid_block_lines ?? []).forEach((block, index) => {
+    if ((block.services ?? []).length === 0) return;
+    shape.push(prepaidEntry({
+      label: block.name || `Prepaid Block ${index + 1}`,
+      frequency: block.billing_frequency ?? data.hourly_billing_frequency ?? contractFrequency,
+      cadenceOwner: normOwner(block.cadence_owner ?? owner),
+      serviceIds: block.services.map((s) => s.service_id),
+    }));
+  });
 
   for (const u of data.usage_services ?? []) {
     shape.push({

@@ -15,9 +15,13 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain("const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')");
     expect(source).toContain('clientBillingCycle,');
     expect(source).toContain('billing_frequency: fixedLinePolicy.billingFrequency ?? \'monthly\'');
-    expect(source).toContain('billing_frequency: groupPolicy.billingFrequency ?? \'monthly\'');
-    expect(source).toContain('billing_frequency: arrearsOnlyLinePolicy.billingFrequency ?? \'monthly\'');
-    expect(source).toContain('billing_frequency: groupPolicy.billingFrequency ?? \'monthly\'');
+    // Product, hourly, usage and prepaid-block lines each resolve their OWN
+    // group policy: the contract-wide answer is only the fallback. A prepaid
+    // block written from the contract-wide policy moved onto the client's
+    // schedule whenever another line followed it.
+    expect(source.match(/billing_frequency: groupPolicy\.billingFrequency \?\? 'monthly'/g)?.length).toBe(4);
+    expect(source).toContain('cadenceOwner: entry.cadence_owner ?? arrearsOnlyLinePolicy.cadenceOwner,');
+    expect(source).toContain('billingFrequency: entry.billing_frequency ?? arrearsOnlyLinePolicy.billingFrequency,');
     // The contract header records the cadence that bills, so a template default
     // never lands as a frequency no screen offers and the engine ignores.
     expect(source).toContain('billing_frequency: headerBillingFrequency,');

@@ -410,6 +410,15 @@ export type ClientPrepaidBlockLineInput = {
   name?: string;
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: PrepaidBlockConfigInput;
+  /**
+   * The block line's OWN schedule, carried per line like every other line's.
+   * Resume round-trips the stored values here so re-saving a mixed draft cannot
+   * move a contract-anniversary block onto the client's schedule just because
+   * another line follows it — a same-frequency anchor change the monthly-total
+   * guard cannot see. Absent means "whatever the contract-wide answer is".
+   */
+  cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
 };
 
 /** Template-wizard Prepaid Block line; template rates are optional and currency-neutral. */
@@ -2359,13 +2368,25 @@ async function runClientContractWizardSave(
     // no pools, every covered service has an hourly rate > 0) and syncs its issuances; the contract
     // currency is already pinned on the contract row, so prices are interpreted in that currency.
     for (const [blockIndex, entry] of prepaidBlockLineInputs.entries()) {
+      // Per line, like every other line group: the entry's own schedule wins and
+      // the contract-wide answer is only the fallback. A resumed draft carries
+      // the stored values here, so re-saving cannot move a contract-anniversary
+      // block onto the client's schedule because some other line follows it.
+      const groupPolicy = resolveRecurringAuthoringPolicy({
+        lineType: 'Hourly',
+        cadenceOwner: entry.cadence_owner ?? arrearsOnlyLinePolicy.cadenceOwner,
+        billingFrequency: entry.billing_frequency ?? arrearsOnlyLinePolicy.billingFrequency,
+        billingTiming: arrearsOnlyLinePolicy.billingTiming,
+        enableProration: arrearsOnlyLinePolicy.enableProration,
+        clientBillingCycle,
+      });
       const blockLine = await ContractLine.create(trx, {
         contract_line_name:
           entry.name?.trim() ||
           (prepaidBlockLineInputs.length > 1
             ? `${submission.contract_name} - Prepaid Block ${blockIndex + 1}`
             : `${submission.contract_name} - Prepaid Block`),
-        billing_frequency: arrearsOnlyLinePolicy.billingFrequency ?? 'monthly',
+        billing_frequency: groupPolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Hourly',
@@ -2375,8 +2396,8 @@ async function runClientContractWizardSave(
         display_order: nextDisplayOrder,
         custom_rate: null,
         // Line stays arrears; the block fee goes in advance via its prepaid_block charge stream.
-        billing_timing: arrearsOnlyLinePolicy.billingTiming,
-        cadence_owner: arrearsOnlyLinePolicy.cadenceOwner,
+        billing_timing: groupPolicy.billingTiming,
+        cadence_owner: groupPolicy.cadenceOwner,
         is_template: false,
       } as any);
       const blockLineId = blockLine.contract_line_id!;
@@ -3321,6 +3342,10 @@ export const getDraftContractForResume = withAuth(async (
     if (prepaidConfig) {
       prepaidBlockLines.push({
         name: line.contract_line_name,
+        // Its own schedule, not the contract-wide one the rest of the draft
+        // settled on: the save rebuilds this line from these two values.
+        cadence_owner: line.cadence_owner ?? undefined,
+        billing_frequency: line.billing_frequency ?? undefined,
         services: servicesWithConfig.map(({ service, configuration, typeConfig }) => ({
           service_id: service.service_id,
           service_name: service.service_name,
@@ -3344,6 +3369,24 @@ export const getDraftContractForResume = withAuth(async (
           trigger_on_renewal: Boolean(prepaidConfig.trigger_on_renewal),
           replenishment_tier: prepaidConfig.replenishment_tier,
         },
+      });
+      // Still on the fidelity check, as a `prepaid` entry: the wizard holds the
+      // block's config faithfully, but if a resume/save round trip would move
+      // the block's own schedule the draft is refused rather than re-anchored.
+      storedLines.push({
+        contract_line_id: line.contract_line_id,
+        contract_line_name: line.contract_line_name,
+        contract_line_type: line.contract_line_type,
+        billing_frequency: line.billing_frequency,
+        billing_timing: line.billing_timing,
+        cadence_owner: line.cadence_owner,
+        is_prepaid_block: true,
+        members: servicesWithConfig.map(({ service }) => ({
+          service_id: service.service_id,
+          service_name: service.service_name,
+          quantity: null,
+          custom_rate: null,
+        })),
       });
       continue;
     }
