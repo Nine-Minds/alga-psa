@@ -349,24 +349,41 @@ const Contract = {
         )
         .orderBy('cc.created_at', 'desc');
 
-      // How many lines bill on the contract's OWN schedule. With none, every
-      // line follows the owning client's billing cycle and the contract-level
-      // billing_frequency is a value the engine never reads — the list has to
-      // show the same cadence the contract's header does. Grouped on its own
-      // rather than as a SELECT-list EXISTS, which Citus refuses on a
-      // distributed table.
+      // What each listed contract actually bills on: client-cadence lines
+      // follow the owning client's billing cycle, contract-cadence lines their
+      // own frequency, and the contract-level billing_frequency is a value the
+      // engine never reads — the list has to show the same cadence the
+      // contract's header does. Grouped on its own rather than as a SELECT-list
+      // EXISTS, which Citus refuses on a distributed table.
       const listedContractIds = [...new Set((rows as Array<{ contract_id: string }>).map((row) => row.contract_id))];
-      const contractCadenceCounts = listedContractIds.length === 0
+      const lineCadenceRows = listedContractIds.length === 0
         ? []
         : (await db.table('contract_lines')
           .whereIn('contract_id', listedContractIds)
-          .where('cadence_owner', 'contract')
-          .groupBy('contract_id')
-          .select('contract_id')
-          .count({ total: 'contract_line_id' })) as Array<{ contract_id: string; total: number | string }>;
-      const contractCadenceLineCounts = new Map(
-        contractCadenceCounts.map((row) => [row.contract_id, Number(row.total ?? 0)]),
-      );
+          .groupBy('contract_id', 'cadence_owner', 'billing_frequency')
+          .select('contract_id', 'cadence_owner', 'billing_frequency')
+          .count({ total: 'contract_line_id' })) as Array<{
+            contract_id: string;
+            cadence_owner: string | null;
+            billing_frequency: string | null;
+            total: number | string;
+          }>;
+      const contractCadenceLineCounts = new Map<string, number>();
+      const clientCadenceLineCounts = new Map<string, number>();
+      const contractCadenceFrequencies = new Map<string, string[]>();
+      for (const row of lineCadenceRows) {
+        const total = Number(row.total ?? 0);
+        if ((row.cadence_owner ?? 'client') === 'contract') {
+          contractCadenceLineCounts.set(row.contract_id, (contractCadenceLineCounts.get(row.contract_id) ?? 0) + total);
+          if (row.billing_frequency) {
+            const frequencies = contractCadenceFrequencies.get(row.contract_id) ?? [];
+            if (!frequencies.includes(row.billing_frequency)) frequencies.push(row.billing_frequency);
+            contractCadenceFrequencies.set(row.contract_id, frequencies);
+          }
+        } else {
+          clientCadenceLineCounts.set(row.contract_id, (clientCadenceLineCounts.get(row.contract_id) ?? 0) + total);
+        }
+      }
 
       const tenantToday = await getTenantLocalToday(knexOrTrx, tenant);
       return rows.map((row: any) => {
@@ -384,6 +401,8 @@ const Contract = {
           assignment_status: assignmentStatus,
           contract_header_status: row.contract_header_status ?? row.status,
           contract_cadence_line_count: contractCadenceLineCounts.get(row.contract_id) ?? 0,
+          client_cadence_line_count: clientCadenceLineCounts.get(row.contract_id) ?? 0,
+          contract_cadence_billing_frequencies: contractCadenceFrequencies.get(row.contract_id) ?? [],
         };
       });
     } catch (error) {

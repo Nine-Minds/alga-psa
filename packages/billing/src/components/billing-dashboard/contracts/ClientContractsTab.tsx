@@ -50,6 +50,7 @@ import {
 import { toast } from 'react-hot-toast';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 
 interface ClientContractsTabProps {
@@ -382,13 +383,31 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       headerClassName: 'min-w-[9rem]',
       cellClassName: 'min-w-[9rem] max-w-none whitespace-nowrap',
       // The cadence the engine bills this contract on, which is what the
-      // contract's own header shows: with no line on the contract's own
-      // schedule every line follows the owning client's billing cycle, and the
-      // stored contract frequency is never read.
-      render: (value: string | null, record) =>
-        (record.contract_cadence_line_count ?? 0) === 0 && record.owner_client_billing_cycle
-          ? formatClientBillingCycleLabel(record.owner_client_billing_cycle)
-          : formatBillingFrequency(value ?? record.billing_frequency),
+      // contract's own header shows: client-cadence lines follow the owning
+      // client's billing cycle, contract-cadence lines their own frequency, and
+      // the stored contract frequency is never read. Lines on more than one
+      // cadence say "Mixed" rather than naming one of them.
+      render: (value: string | null, record) => {
+        const cadence = resolveEffectiveContractCadence({
+          contractCadenceFrequencies: record.contract_cadence_billing_frequencies ?? [],
+          hasClientCadenceLines: (record.client_cadence_line_count ?? 0) > 0,
+          clientBillingCycle: record.owner_client_billing_cycle,
+        });
+        if (cadence.status === 'mixed') {
+          return t('clientContracts.values.mixedFrequency', { defaultValue: 'Mixed' });
+        }
+        if (cadence.status === 'single') {
+          return cadence.fromClientCycle
+            ? formatClientBillingCycleLabel(cadence.cadence)
+            : formatBillingFrequency(cadence.cadence);
+        }
+        // No lines yet: whatever is added follows the client's schedule by
+        // default, so the cell keeps naming that cycle.
+        if ((record.contract_cadence_line_count ?? 0) === 0 && record.owner_client_billing_cycle) {
+          return formatClientBillingCycleLabel(record.owner_client_billing_cycle);
+        }
+        return formatBillingFrequency(value ?? record.billing_frequency);
+      },
     },
     {
       title: t('clientContracts.columns.poIndicator', { defaultValue: 'PO' }),

@@ -325,7 +325,8 @@
       "terminated": "〖Ŧḗřḿīƞȧŧḗḓ ····〗"
     },
     "values": {
-      "ongoing": "〖Ȯƞɠȯīƞɠ ···〗"
+      "ongoing": "〖Ȯƞɠȯīƞɠ ···〗",
+      "mixedFrequency": "〖Ḿīẋḗḓ ··〗"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "〖Ƞḗẋŧ 90 ḓȧẏş ·····〗"
       },
       "windowPlaceholder": "〖Şḗŀḗƈŧ řḗƞḗẇȧŀ ẇīƞḓȯẇ ·········〗"
+    },
+    "values": {
+      "mixedFrequency": "〖Ḿīẋḗḓ ··〗"
     }
   },
   "templatesTab": {
@@ -3200,7 +3204,10 @@
     "draftKeepOwnFrequency": "〖Ķḗḗƥ {{frequency}} ƀīŀŀīƞɠ ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ ·······················〗",
     "draftFrequencyUnanswered": "〖Ƈħȯȯşḗ ẇħȧŧ ŧħḗ {{frequency}} ŀīƞḗş ƀīŀŀ ȯƞ ŧħḗ {{cycle}} ƈŀīḗƞŧ ƀīŀŀīƞɠ şƈħḗḓŭŀḗ. ·································〗",
     "draftClientFallback": "〖ŧħīş ƈŀīḗƞŧ ·····〗",
-    "followsClientScheduleUnknownCycle": "〖Ŀīƞḗş ƒȯŀŀȯẇ ŧħḗ ƈŀīḗƞŧ'ş ƀīŀŀīƞɠ şƈħḗḓŭŀḗ. ··················〗"
+    "followsClientScheduleUnknownCycle": "〖Ŀīƞḗş ƒȯŀŀȯẇ ŧħḗ ƈŀīḗƞŧ'ş ƀīŀŀīƞɠ şƈħḗḓŭŀḗ. ··················〗",
+    "selectFrequencyPlaceholder": "〖Şḗŀḗƈŧ ƀīŀŀīƞɠ ƒřḗʠŭḗƞƈẏ ··········〗",
+    "contractCadenceFrequencyRequired": "〖Ƈħȯȯşḗ ŧħḗ ƒřḗʠŭḗƞƈẏ ŧħīş ŀīƞḗ ƀīŀŀş ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ. ····························〗",
+    "contractCadenceFrequencyUnsupported": "〖Ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ ƈȧƞƞȯŧ ƀīŀŀ {{frequency}}. Ƈħȯȯşḗ ȧ şŭƥƥȯřŧḗḓ ƒřḗʠŭḗƞƈẏ ƀḗƒȯřḗ şȧṽīƞɠ, ȯř şḗŧ Ƈȧḓḗƞƈḗ Ȯẇƞḗř ƀȧƈķ ŧȯ ŧħḗ ƈŀīḗƞŧ'ş şƈħḗḓŭŀḗ. ····························································〗"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "〖Ɓīŀŀ ƀŭƞḓŀḗ {{rate}} {{frequency}} ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ’ş ȯẇƞ şƈħḗḓŭŀḗ ··························〗",

@@ -55,7 +55,10 @@ vi.mock('@alga-psa/ui/lib', () => ({
 import { DivergentPresetFrequencyChoice } from '../src/components/billing-dashboard/contracts/DivergentPresetFrequencyChoice';
 
 import { ClientCadenceFrequencyNotice } from '../src/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice';
-import { ContractLineFrequencyResolution } from '../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution';
+import {
+  ContractLineFrequencyResolution,
+  contractLineFrequencyNeedsSupportedChoice,
+} from '../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution';
 import { resolveRecurringAuthoringPolicy } from '../../../shared/billingClients/recurringAuthoringPolicy';
 import { projectFixedLinesForSubmission } from '../src/lib/contractWizardFixedLines';
 import { DraftFrequencyChoice } from '../src/components/billing-dashboard/contracts/wizard-steps/DraftFrequencyChoice';
@@ -182,6 +185,74 @@ describe('ContractLineFrequencyResolution', () => {
       />,
     );
     expect(screen.queryByTestId('contract-line-frequency-resolution-radio-line-1')).toBeNull();
+  });
+
+  /**
+   * A weekly client's lines store 'weekly'. Moving one to Contract anniversary
+   * kept that value: the materializer makes no periods for it, the sync retires
+   * the client-cadence ones, and the engine refuses the charge. So the select
+   * holds nothing and the editor asks for a supported frequency.
+   */
+  describe('moved onto a contract schedule that cannot bill the stored frequency', () => {
+    it.each(['weekly', 'bi-weekly'])('holds no %s value and says why', (frequency) => {
+      const { container } = render(
+        <ContractLineFrequencyResolution
+          {...baseProps}
+          cadenceOwner="contract"
+          clientBillingCycle={frequency}
+          storedBillingFrequency={frequency}
+        />,
+      );
+      expect(screen.getByTestId('contract-line-frequency-line-1').getAttribute('data-value')).toBe('');
+      expect(
+        container.querySelector('[data-automation-id="contract-line-frequency-required-line-1"]')?.textContent,
+      ).toContain("The contract's own schedule cannot bill");
+    });
+
+    it('blocks the save until a supported frequency is chosen', () => {
+      expect(contractLineFrequencyNeedsSupportedChoice({
+        cadenceOwner: 'contract',
+        billingFrequency: 'weekly',
+      })).toBe(true);
+      expect(contractLineFrequencyNeedsSupportedChoice({
+        cadenceOwner: 'contract',
+        billingFrequency: 'quarterly',
+      })).toBe(false);
+      // The same line left on the client's schedule saves as it always did.
+      expect(contractLineFrequencyNeedsSupportedChoice({
+        cadenceOwner: 'client',
+        billingFrequency: 'weekly',
+      })).toBe(false);
+    });
+
+    it('asks for a frequency when the line carries none at all', () => {
+      const { container } = render(
+        <ContractLineFrequencyResolution
+          {...baseProps}
+          cadenceOwner="contract"
+          storedBillingFrequency={null}
+        />,
+      );
+      expect(
+        container.querySelector('[data-automation-id="contract-line-frequency-required-line-1"]')?.textContent,
+      ).toContain('Choose the frequency this line bills');
+      expect(contractLineFrequencyNeedsSupportedChoice({ cadenceOwner: 'contract' })).toBe(true);
+    });
+
+    it('clears the block once a supported frequency is picked', () => {
+      const onChange = vi.fn();
+      render(
+        <ContractLineFrequencyResolution
+          {...baseProps}
+          onChange={onChange}
+          cadenceOwner="contract"
+          clientBillingCycle="weekly"
+          storedBillingFrequency="weekly"
+        />,
+      );
+      fireEvent.click(screen.getByText('Quarterly'));
+      expect(onChange).toHaveBeenCalledWith({ billing_frequency: 'quarterly' });
+    });
   });
 });
 

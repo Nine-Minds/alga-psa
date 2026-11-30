@@ -736,6 +736,13 @@ export interface IContractSummary {
    * value the engine never reads.
    */
   contractCadenceLineCount: number;
+  /**
+   * Distinct `billing_frequency` of the lines billing on the contract's own
+   * schedule. With `contractCadenceLineCount` and the owner's cycle this is what
+   * the header's Billing Frequency stat is derived from: `contracts
+   * .billing_frequency` is not the cadence anything is billed on.
+   */
+  contractCadenceBillingFrequencies: string[];
   totalClientAssignments: number;
   activeClientCount: number;
   poRequiredCount: number;
@@ -755,6 +762,7 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
 
     let lineCountRaw: string | undefined;
     let contractCadenceLineCountRaw: string | undefined;
+    let contractCadenceBillingFrequencies: string[] = [];
     if (templateRecord) {
       const templateLineCount = await tenantScopedTable(knex, tenant, 'contract_template_lines')
         .where({ template_id: contractId })
@@ -766,6 +774,11 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
         .count('* as count')
         .first() as { count: string } | undefined;
       contractCadenceLineCountRaw = templateContractCadenceCount?.count;
+      contractCadenceBillingFrequencies = await tenantScopedTable(knex, tenant, 'contract_template_lines')
+        .where({ template_id: contractId, cadence_owner: 'contract' })
+        .whereNotNull('billing_frequency')
+        .distinct()
+        .pluck('billing_frequency') as string[];
     } else {
       const result = await tenantScopedTable(knex, tenant, 'contract_lines')
         .where({ contract_id: contractId })
@@ -777,6 +790,11 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
         .count('* as count')
         .first() as { count: string } | undefined;
       contractCadenceLineCountRaw = contractCadenceCount?.count;
+      contractCadenceBillingFrequencies = await tenantScopedTable(knex, tenant, 'contract_lines')
+        .where({ contract_id: contractId, cadence_owner: 'contract' })
+        .whereNotNull('billing_frequency')
+        .distinct()
+        .pluck('billing_frequency') as string[];
     }
 
     const assignmentColumns = [
@@ -842,6 +860,7 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
     return {
       contractLineCount: Number(lineCountRaw ?? 0),
       contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0),
+      contractCadenceBillingFrequencies,
       totalClientAssignments: totalAssignments,
       activeClientCount: activeAssignments,
       poRequiredCount: poRequiredAssignments,

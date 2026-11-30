@@ -84,6 +84,58 @@ export function effectiveBillingCadence(
   return canonicalCadenceName(line.billing_frequency);
 }
 
+/**
+ * What a CONTRACT bills on, for the header stat and the contract list.
+ *
+ * `contracts.billing_frequency` is not that: the engine schedules per line, so a
+ * contract whose only line is a quarterly contract-cadence line bills quarterly
+ * however the header row was stored (quick add records the client's cycle there
+ * because it authors client-cadence lines by default). Readers therefore derive
+ * the cadence from the lines' EFFECTIVE schedules — the client's cycle for
+ * client-cadence lines, the line's own frequency for contract-cadence ones — and
+ * say so only when the lines agree.
+ */
+export type EffectiveContractCadence =
+  /** Every line bills on the same cadence. */
+  | { status: 'single'; cadence: string; fromClientCycle: boolean }
+  /** Lines bill on more than one cadence; no single frequency describes the contract. */
+  | { status: 'mixed' }
+  /** Nothing to derive from (no lines, or client-cadence lines with no known cycle). */
+  | { status: 'unknown' };
+
+export function resolveEffectiveContractCadence(input: {
+  /** `billing_frequency` of each line billing on the contract's own schedule. */
+  contractCadenceFrequencies: readonly (string | null | undefined)[];
+  /** Whether any line follows the client's billing schedule. */
+  hasClientCadenceLines: boolean;
+  clientBillingCycle: string | null | undefined;
+}): EffectiveContractCadence {
+  const clientCycle = canonicalCadenceName(input.clientBillingCycle);
+  // Client-cadence lines bill on a cycle we cannot name here, so no cadence
+  // derived from the rest of the lines describes the whole contract.
+  if (input.hasClientCadenceLines && clientCycle === null) {
+    return { status: 'unknown' };
+  }
+
+  const cadences = new Set<string>();
+  for (const frequency of input.contractCadenceFrequencies) {
+    const canonical = canonicalCadenceName(frequency);
+    if (canonical !== null) cadences.add(canonical);
+  }
+  if (input.hasClientCadenceLines && clientCycle !== null) {
+    cadences.add(clientCycle);
+  }
+
+  if (cadences.size === 0) return { status: 'unknown' };
+  if (cadences.size > 1) return { status: 'mixed' };
+  const [cadence] = [...cadences];
+  return {
+    status: 'single',
+    cadence,
+    fromClientCycle: input.hasClientCadenceLines && cadence === clientCycle,
+  };
+}
+
 const formatEnglishList = (values: readonly string[]): string => {
   if (values.length <= 1) return values[0] ?? '';
   if (values.length === 2) return `${values[0]} and ${values[1]}`;

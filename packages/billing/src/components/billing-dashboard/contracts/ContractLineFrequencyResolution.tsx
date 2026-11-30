@@ -8,6 +8,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   cadenceNamesMatch,
   canonicalCadenceName,
+  isSupportedContractCadenceFrequency,
   resolveClientCadenceFrequencyIntent,
   SUPPORTED_CONTRACT_CADENCE_FREQUENCIES,
 } from '@shared/billingClients/clientCadenceFrequencyRule';
@@ -16,6 +17,19 @@ import {
   useFormatClientBillingCycle,
   useFormatClientBillingCycleLabel,
 } from './ClientCadenceFrequencyNotice';
+
+/**
+ * True when a line-editor draft asks for the contract's own schedule at a
+ * frequency that schedule cannot materialize. The editor blocks the save on it
+ * so the user resolves it here rather than committing a line with no service
+ * periods (the server refuses the same combination).
+ */
+export function contractLineFrequencyNeedsSupportedChoice(input: {
+  cadenceOwner: 'client' | 'contract';
+  billingFrequency?: string | null;
+}): boolean {
+  return input.cadenceOwner === 'contract' && !isSupportedContractCadenceFrequency(input.billingFrequency);
+}
 
 export interface ContractLineFrequencyResolutionProps {
   lineId: string;
@@ -62,6 +76,11 @@ export function ContractLineFrequencyResolution({
 
   if (cadenceOwner === 'contract') {
     const selected = canonicalCadenceName(resolvedDraft);
+    // Contract cadence materializes periods only for the frequencies it
+    // supports. A weekly/bi-weekly line moved here keeps that stored value, so
+    // the select must not pretend to hold it: it shows nothing and the save is
+    // blocked until the user picks a frequency the schedule can actually bill.
+    const supported = isSupportedContractCadenceFrequency(selected);
     return (
       <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-select-${lineId}`}>
         <Label className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -69,18 +88,38 @@ export function ContractLineFrequencyResolution({
         </Label>
         <CustomSelect
           id={`contract-line-frequency-${lineId}`}
-          value={selected ?? ''}
+          value={supported && selected ? selected : ''}
+          placeholder={t('clientCadenceFrequency.selectFrequencyPlaceholder', {
+            defaultValue: 'Select billing frequency',
+          })}
           onValueChange={(value) => onChange({ billing_frequency: value })}
           options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => ({
             value: frequency,
             label: formatCycleLabel(frequency),
           }))}
         />
-        <p className="text-xs text-[rgb(var(--color-text-500))]">
-          {t('clientCadenceFrequency.contractCadenceFrequencyHint', {
-            defaultValue: "The line bills on the contract's own schedule at this frequency.",
-          })}
-        </p>
+        {supported ? (
+          <p className="text-xs text-[rgb(var(--color-text-500))]">
+            {t('clientCadenceFrequency.contractCadenceFrequencyHint', {
+              defaultValue: "The line bills on the contract's own schedule at this frequency.",
+            })}
+          </p>
+        ) : (
+          <p
+            className="text-xs text-[rgb(var(--color-text-700))]"
+            data-automation-id={`contract-line-frequency-required-${lineId}`}
+          >
+            {selected
+              ? t('clientCadenceFrequency.contractCadenceFrequencyUnsupported', {
+                  defaultValue:
+                    "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule.",
+                  frequency: formatCycle(selected),
+                })
+              : t('clientCadenceFrequency.contractCadenceFrequencyRequired', {
+                  defaultValue: "Choose the frequency this line bills on the contract's own schedule.",
+                })}
+          </p>
+        )}
       </div>
     );
   }

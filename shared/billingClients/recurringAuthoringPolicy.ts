@@ -7,6 +7,7 @@ import {
 import {
   canonicalCadenceName,
   ClientCadenceFrequencyNotAllowedError,
+  isSupportedContractCadenceFrequency,
 } from './clientCadenceFrequencyRule';
 import {
   ContractLineTimingNotAllowedError,
@@ -107,17 +108,43 @@ function resolveAuthoringBillingFrequency(
   const authored = explicit ?? contractWide ?? fallback;
 
   const clientCycle = canonicalCadenceName(input.clientBillingCycle);
-  // Contract cadence honours the authored frequency (the supported-frequency
-  // rule in recurringAuthoringValidation still applies); with no known client
-  // cycle there is nothing to normalize against.
-  if (cadenceOwner !== 'client' || clientCycle === null) {
-    return authored;
-  }
-
   const storedFrequency = canonicalCadenceName(fallback);
   const requestedFrequency = canonicalCadenceName(explicit ?? contractWide);
   const requestsFrequencyChange =
     requestedFrequency !== null && (storedFrequency === null || requestedFrequency !== storedFrequency);
+  const requestedCadenceOwner = input.cadenceOwner ?? null;
+  const storedCadenceOwner = input.fallbackCadenceOwner ?? null;
+  const requestsCadenceOwnerChange =
+    requestedCadenceOwner !== null && requestedCadenceOwner !== storedCadenceOwner;
+
+  // Contract cadence honours the authored frequency, but only the ones it can
+  // actually materialize: anything else creates no service periods while the
+  // line's client-cadence periods are retired, and the engine refuses the
+  // charge. A request that authors the frequency, or moves the line onto the
+  // contract's own schedule, must therefore state a supported one. An untouched
+  // legacy row passes through, same as the client-cadence rule below. With no
+  // known client cycle (templates, presets) the per-path supported-frequency
+  // validation still applies and names the line type instead.
+  if (cadenceOwner !== 'client') {
+    const effectiveFrequency = canonicalCadenceName(authored);
+    if (
+      clientCycle !== null
+      && (requestsFrequencyChange || requestsCadenceOwnerChange)
+      && effectiveFrequency !== null
+      && !isSupportedContractCadenceFrequency(effectiveFrequency)
+    ) {
+      throw new ClientCadenceFrequencyNotAllowedError({
+        authoredFrequency: effectiveFrequency,
+        clientBillingCycle: clientCycle,
+      });
+    }
+    return authored;
+  }
+  // With no known client cycle there is nothing to normalize against.
+  if (clientCycle === null) {
+    return authored;
+  }
+
   if (requestsFrequencyChange) {
     if (requestedFrequency !== clientCycle) {
       throw new ClientCadenceFrequencyNotAllowedError({
@@ -128,10 +155,6 @@ function resolveAuthoringBillingFrequency(
     return clientCycle;
   }
 
-  const requestedCadenceOwner = input.cadenceOwner ?? null;
-  const storedCadenceOwner = input.fallbackCadenceOwner ?? null;
-  const requestsCadenceOwnerChange =
-    requestedCadenceOwner !== null && requestedCadenceOwner !== storedCadenceOwner;
   if (requestsCadenceOwnerChange && storedFrequency !== null && storedFrequency !== clientCycle) {
     // Moving a divergent line onto the client schedule would silently start
     // billing its rate every client period. Make the user choose.

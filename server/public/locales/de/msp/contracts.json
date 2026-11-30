@@ -325,7 +325,8 @@
       "terminated": "Beendet"
     },
     "values": {
-      "ongoing": "Laufend"
+      "ongoing": "Laufend",
+      "mixedFrequency": "Gemischt"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "Nächste 90 Tage"
       },
       "windowPlaceholder": "Verlängerungszeitraum auswählen"
+    },
+    "values": {
+      "mixedFrequency": "Gemischt"
     }
   },
   "templatesTab": {
@@ -3200,7 +3204,10 @@
     "draftKeepOwnFrequency": "{{frequency}} Abrechnung nach dem eigenen Vertragsplan beibehalten",
     "draftFrequencyUnanswered": "Wählen Sie, was die {{frequency}} Positionen im Kundenabrechnungsplan ({{cycle}}) abrechnen.",
     "draftClientFallback": "dieser Kunde",
-    "followsClientScheduleUnknownCycle": "Positionen folgen dem Kundenabrechnungsplan."
+    "followsClientScheduleUnknownCycle": "Positionen folgen dem Kundenabrechnungsplan.",
+    "selectFrequencyPlaceholder": "Abrechnungsfrequenz auswählen",
+    "contractCadenceFrequencyRequired": "Wählen Sie die Frequenz, mit der diese Position im eigenen Plan des Vertrags abgerechnet wird.",
+    "contractCadenceFrequencyUnsupported": "Der eigene Plan des Vertrags kann {{frequency}} nicht abrechnen. Wählen Sie vor dem Speichern eine unterstützte Frequenz oder setzen Sie den Taktgeber zurück auf den Plan des Kunden."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Paketpreis {{rate}} {{frequency}} nach dem eigenen Vertragsplan abrechnen",

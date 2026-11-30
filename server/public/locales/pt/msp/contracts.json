@@ -325,7 +325,8 @@
       "terminated": "Terminado"
     },
     "values": {
-      "ongoing": "Em andamento"
+      "ongoing": "Em andamento",
+      "mixedFrequency": "Mista"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "Próximos 90 dias"
       },
       "windowPlaceholder": "Selecione a janela de renovação"
+    },
+    "values": {
+      "mixedFrequency": "Mista"
     }
   },
   "templatesTab": {
@@ -3200,7 +3204,10 @@
     "draftKeepOwnFrequency": "Manter o faturamento {{frequency}} no calendário próprio do contrato",
     "draftFrequencyUnanswered": "Escolha o que as linhas {{frequency}} faturam no calendário de faturamento do cliente ({{cycle}}).",
     "draftClientFallback": "este cliente",
-    "followsClientScheduleUnknownCycle": "As linhas seguem o cronograma de faturamento do cliente."
+    "followsClientScheduleUnknownCycle": "As linhas seguem o cronograma de faturamento do cliente.",
+    "selectFrequencyPlaceholder": "Selecione a frequência de faturação",
+    "contractCadenceFrequencyRequired": "Escolha a frequência com que esta linha é faturada no calendário próprio do contrato.",
+    "contractCadenceFrequencyUnsupported": "O calendário próprio do contrato não pode faturar {{frequency}}. Escolha uma frequência suportada antes de guardar ou volte a definir o Responsável pela cadência para o calendário do cliente."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Faturar o pacote de {{rate}} {{frequency}} segundo o calendário do contrato",

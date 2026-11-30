@@ -43,7 +43,10 @@ import { AlertCircle } from 'lucide-react';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { AddContractLinesDialog } from './AddContractLinesDialog';
-import { ContractLineFrequencyResolution } from './ContractLineFrequencyResolution';
+import {
+  ContractLineFrequencyResolution,
+  contractLineFrequencyNeedsSupportedChoice,
+} from './ContractLineFrequencyResolution';
 import { useFormatClientBillingCycle } from './ClientCadenceFrequencyNotice';
 import { CreateCustomContractLineDialog } from './CreateCustomContractLineDialog';
 import { BucketPoolEditor } from './BucketPoolEditor';
@@ -434,6 +437,23 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   }, [contractLines, pendingLocationIds]);
 
   const shouldRenderGrouped = distinctLocationCount >= 2;
+
+  /**
+   * The open edit asks for the contract's own schedule at a frequency that
+   * schedule cannot materialize (a weekly/bi-weekly client-cadence line moved to
+   * Contract anniversary keeps its stored value). Saving it would retire the
+   * line's client-cadence periods and create none, so the Save button waits for
+   * an explicit supported frequency; the server refuses the same combination.
+   */
+  const frequencyChoiceRequired = useMemo(() => {
+    if (pricingOnly || !editingLineId) return false;
+    const editedLine = contractLines.find((line) => line.contract_line_id === editingLineId);
+    if (!editedLine) return false;
+    return contractLineFrequencyNeedsSupportedChoice({
+      cadenceOwner: (editLineData.cadence_owner || editedLine.cadence_owner || 'client') as 'client' | 'contract',
+      billingFrequency: editLineData.billing_frequency ?? editedLine.billing_frequency,
+    });
+  }, [pricingOnly, editingLineId, contractLines, editLineData.cadence_owner, editLineData.billing_frequency]);
 
   /** Build dropdown options from active client locations. */
   const locationSelectOptions = useMemo(() => {
@@ -931,6 +951,12 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
   const handleSaveContractLine = async (contractLineId: string) => {
     if (requiresEffectiveBoundary && !effectiveBoundary) return;
+    if (frequencyChoiceRequired) {
+      setError(t('clientCadenceFrequency.contractCadenceFrequencyRequired', {
+        defaultValue: "Choose the frequency this line bills on the contract's own schedule.",
+      }));
+      return;
+    }
     if (!editLineVersion) {
       setError(t('contractLines.errors.failedToUpdate', { defaultValue: 'Failed to update contract line' }));
       return;
@@ -1690,7 +1716,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     size="sm"
                                     onClick={() => handleSaveContractLine(line.contract_line_id)}
                                     className="gap-2"
-                                    disabled={isSavingLine || (requiresEffectiveBoundary && !effectiveBoundary)}
+                                    disabled={isSavingLine || frequencyChoiceRequired || (requiresEffectiveBoundary && !effectiveBoundary)}
                                   >
                                     {isSavingLine ? (
                                       <>

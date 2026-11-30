@@ -325,7 +325,8 @@
       "terminated": "Avslutat"
     },
     "values": {
-      "ongoing": "Pågående"
+      "ongoing": "Pågående",
+      "mixedFrequency": "Blandad"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "Nästa 90 dagar"
       },
       "windowPlaceholder": "Välj förnyelseintervall"
+    },
+    "values": {
+      "mixedFrequency": "Blandad"
     }
   },
   "templatesTab": {
@@ -3200,7 +3204,10 @@
     "draftKeepOwnFrequency": "Behåll {{frequency}} fakturering enligt avtalets eget schema",
     "draftFrequencyUnanswered": "Välj vad {{frequency}}-raderna ska fakturera på kundens faktureringsschema ({{cycle}}).",
     "draftClientFallback": "denna kund",
-    "followsClientScheduleUnknownCycle": "Raderna följer kundens faktureringsschema."
+    "followsClientScheduleUnknownCycle": "Raderna följer kundens faktureringsschema.",
+    "selectFrequencyPlaceholder": "Välj faktureringsfrekvens",
+    "contractCadenceFrequencyRequired": "Välj den frekvens som den här raden faktureras med på avtalets eget schema.",
+    "contractCadenceFrequencyUnsupported": "Avtalets eget schema kan inte fakturera {{frequency}}. Välj en frekvens som stöds innan du sparar, eller ställ tillbaka Kadensägare på kundens schema."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fakturera paketet på {{rate}} {{frequency}} enligt avtalets eget schema",

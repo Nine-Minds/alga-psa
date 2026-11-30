@@ -325,7 +325,8 @@
       "terminated": "Zakończona"
     },
     "values": {
-      "ongoing": "Ciągła"
+      "ongoing": "Ciągła",
+      "mixedFrequency": "Mieszana"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "Następne 90 dni"
       },
       "windowPlaceholder": "Wybierz okno odnowienia"
+    },
+    "values": {
+      "mixedFrequency": "Mieszana"
     }
   },
   "templatesTab": {
@@ -3212,7 +3216,10 @@
     "draftKeepOwnFrequency": "Zachowaj rozliczanie {{frequency}} według własnego harmonogramu umowy",
     "draftFrequencyUnanswered": "Wybierz, co rozliczają pozycje {{frequency}} w harmonogramie rozliczeń klienta ({{cycle}}).",
     "draftClientFallback": "ten klient",
-    "followsClientScheduleUnknownCycle": "Pozycje są zgodne z harmonogramem rozliczeń klienta."
+    "followsClientScheduleUnknownCycle": "Pozycje są zgodne z harmonogramem rozliczeń klienta.",
+    "selectFrequencyPlaceholder": "Wybierz częstotliwość rozliczeń",
+    "contractCadenceFrequencyRequired": "Wybierz częstotliwość, z jaką ta pozycja jest rozliczana we własnym harmonogramie umowy.",
+    "contractCadenceFrequencyUnsupported": "Własny harmonogram umowy nie może rozliczać {{frequency}}. Wybierz obsługiwaną częstotliwość przed zapisaniem albo przywróć Właściciela cyklu do harmonogramu klienta."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Nalicz opłatę za pakiet {{rate}} {{frequency}} według harmonogramu umowy",

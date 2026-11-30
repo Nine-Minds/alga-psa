@@ -5,6 +5,7 @@ import {
   isClientCadenceFrequencyNotAllowedError,
   resolveClientCadenceFrequencyIntent,
   resolveCopiedClientCadenceFrequency,
+  resolveEffectiveContractCadence,
 } from '../../../shared/billingClients/clientCadenceFrequencyRule';
 import { resolveConvertedRecurringLineCadence } from '../../../shared/billingClients/convertedRecurringLineCadence';
 import { resolveRecurringAuthoringPolicy } from '../../../shared/billingClients/recurringAuthoringPolicy';
@@ -150,6 +151,79 @@ describe('client-cadence billing frequency', () => {
         clientBillingCycle: 'semi-annually',
       }).billingFrequency).toBe('semi-annually');
     });
+
+    /**
+     * Contract cadence materializes periods only for the frequencies it
+     * supports. A weekly client's lines now store 'weekly', so moving one to
+     * Contract anniversary with that value retired its client-cadence periods
+     * and created none — the engine then refused the charge too.
+     */
+    describe('a frequency the contract schedule cannot materialize', () => {
+      it.each(['weekly', 'bi-weekly'])('refuses a %s line moved onto the contract schedule', (frequency) => {
+        expect(() => resolveRecurringAuthoringPolicy({
+          lineType: 'Fixed',
+          cadenceOwner: 'contract',
+          fallbackCadenceOwner: 'client',
+          fallbackBillingFrequency: frequency,
+          clientBillingCycle: frequency,
+        })).toThrow(ClientCadenceFrequencyNotAllowedError);
+      });
+
+      it('names the supported frequencies and the way out', () => {
+        try {
+          resolveRecurringAuthoringPolicy({
+            lineType: 'Fixed',
+            cadenceOwner: 'contract',
+            fallbackCadenceOwner: 'client',
+            fallbackBillingFrequency: 'weekly',
+            clientBillingCycle: 'weekly',
+          });
+          throw new Error('expected a refusal');
+        } catch (error) {
+          expect(isClientCadenceFrequencyNotAllowedError(error)).toBe(true);
+          const refusal = error as ClientCadenceFrequencyNotAllowedError;
+          expect(refusal.authoredFrequency).toBe('weekly');
+          expect(refusal.clientBillingCycle).toBe('weekly');
+          // No choice to offer: contract cadence cannot schedule it at all.
+          expect(refusal.contractCadenceSupported).toBe(false);
+          expect(refusal.choiceRequired).toBe(false);
+          expect(refusal.statusCode).toBe(400);
+          expect(refusal.message).toContain('monthly, quarterly, semi-annually, and annual');
+        }
+      });
+
+      it('accepts the move once a supported frequency is stated', () => {
+        expect(resolveRecurringAuthoringPolicy({
+          lineType: 'Fixed',
+          cadenceOwner: 'contract',
+          fallbackCadenceOwner: 'client',
+          billingFrequency: 'quarterly',
+          fallbackBillingFrequency: 'weekly',
+          clientBillingCycle: 'weekly',
+        }).billingFrequency).toBe('quarterly');
+      });
+
+      it('refuses an unsupported frequency authored on a new contract-cadence line', () => {
+        expect(() => resolveRecurringAuthoringPolicy({
+          lineType: 'Fixed',
+          cadenceOwner: 'contract',
+          billingFrequency: 'weekly',
+          clientBillingCycle: 'monthly',
+        })).toThrow(ClientCadenceFrequencyNotAllowedError);
+      });
+
+      it('leaves an untouched legacy contract-cadence row alone', () => {
+        // Renaming or re-rating one of these must not be blocked, and the
+        // stored frequency must not be rewritten behind the user's back.
+        expect(resolveRecurringAuthoringPolicy({
+          lineType: 'Fixed',
+          cadenceOwner: 'contract',
+          fallbackCadenceOwner: 'contract',
+          fallbackBillingFrequency: 'weekly',
+          clientBillingCycle: 'monthly',
+        }).billingFrequency).toBe('weekly');
+      });
+    });
   });
 
   describe('resolveClientCadenceFrequencyIntent', () => {
@@ -285,6 +359,70 @@ describe('client-cadence billing frequency', () => {
       lineType: 'Fixed', cadenceOwner: 'client', fallbackCadenceOwner: 'client',
       fallbackBillingFrequency: 'semi_annually', billingFrequency, clientBillingCycle: 'monthly',
     }).billingFrequency).toBe('semi_annually');
+  });
+
+  /**
+   * Quick add records the client's cycle on `contracts.billing_frequency`
+   * because it authors client-cadence lines by default, so a quarterly 900.00
+   * preset taken onto the contract's own schedule left the header and the
+   * contract list advertising Monthly. The cadence comes from the lines.
+   */
+  describe('resolveEffectiveContractCadence', () => {
+    it('states the contract-cadence frequency when that is the only line', () => {
+      expect(resolveEffectiveContractCadence({
+        contractCadenceFrequencies: ['quarterly'],
+        hasClientCadenceLines: false,
+        clientBillingCycle: 'monthly',
+      })).toEqual({ status: 'single', cadence: 'quarterly', fromClientCycle: false });
+    });
+
+    it("states the client's cycle when every line follows it", () => {
+      expect(resolveEffectiveContractCadence({
+        contractCadenceFrequencies: [],
+        hasClientCadenceLines: true,
+        clientBillingCycle: 'bi-weekly',
+      })).toEqual({ status: 'single', cadence: 'bi-weekly', fromClientCycle: true });
+    });
+
+    it('says mixed when a contract-cadence line disagrees with the client cycle', () => {
+      expect(resolveEffectiveContractCadence({
+        contractCadenceFrequencies: ['quarterly'],
+        hasClientCadenceLines: true,
+        clientBillingCycle: 'monthly',
+      })).toEqual({ status: 'mixed' });
+    });
+
+    it('says mixed when two contract-cadence lines disagree', () => {
+      expect(resolveEffectiveContractCadence({
+        contractCadenceFrequencies: ['quarterly', 'annually'],
+        hasClientCadenceLines: false,
+        clientBillingCycle: 'monthly',
+      })).toEqual({ status: 'mixed' });
+    });
+
+    it('agrees across spellings rather than calling them mixed', () => {
+      expect(resolveEffectiveContractCadence({
+        contractCadenceFrequencies: ['semi_annually'],
+        hasClientCadenceLines: true,
+        clientBillingCycle: 'semi-annually',
+      })).toEqual({ status: 'single', cadence: 'semi-annually', fromClientCycle: true });
+    });
+
+    it('is unknown with no lines, so the reader keeps its stored fallback', () => {
+      expect(resolveEffectiveContractCadence({
+        contractCadenceFrequencies: [],
+        hasClientCadenceLines: false,
+        clientBillingCycle: 'monthly',
+      })).toEqual({ status: 'unknown' });
+    });
+
+    it('is unknown while the client-cadence lines have no known cycle', () => {
+      expect(resolveEffectiveContractCadence({
+        contractCadenceFrequencies: ['quarterly'],
+        hasClientCadenceLines: true,
+        clientBillingCycle: null,
+      })).toEqual({ status: 'unknown' });
+    });
   });
 
   describe('normalizeToMonthlyCents', () => {

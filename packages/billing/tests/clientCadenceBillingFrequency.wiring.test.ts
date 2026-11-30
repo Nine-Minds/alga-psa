@@ -217,14 +217,20 @@ describe('client-cadence frequency: every write path is wired', () => {
   });
 
   // The contract list and the contract header answer "what is this billed on"
-  // with the same value, from the same rule: no line on the contract's own
-  // schedule means the owning client's cycle.
+  // with the same value, from the same rule: the lines' effective schedules,
+  // never the stored contract frequency.
   it('the contract list states the cycle the header states', () => {
     const model = read('../src/models/contract.ts');
     expect(model).toContain("'owner.billing_cycle as owner_client_billing_cycle'");
     expect(model).toContain('contract_cadence_line_count: contractCadenceLineCounts.get(row.contract_id) ?? 0');
+    expect(model).toContain('client_cadence_line_count: clientCadenceLineCounts.get(row.contract_id) ?? 0');
+    expect(model).toContain('contract_cadence_billing_frequencies: contractCadenceFrequencies.get(row.contract_id) ?? []');
     const tab = read('../src/components/billing-dashboard/contracts/ClientContractsTab.tsx');
-    expect(tab).toContain('formatClientBillingCycleLabel(record.owner_client_billing_cycle)');
+    expect(tab).toContain('resolveEffectiveContractCadence({');
+    expect(tab).toContain('formatClientBillingCycleLabel(cadence.cadence)');
+    expect(tab).toContain("hasClientCadenceLines: (record.client_cadence_line_count ?? 0) > 0");
+    expect(tab).toContain("t('clientContracts.values.mixedFrequency'");
+    // An empty contract still names the cycle its first line will bill on.
     expect(tab).toContain("(record.contract_cadence_line_count ?? 0) === 0 && record.owner_client_billing_cycle");
   });
 });
@@ -279,7 +285,14 @@ describe('client-cadence frequency: the authoring screens', () => {
     );
     expect(detail).toContain('headerFrequencyFollowsClient ? (\n                          <ClientCadenceFrequencyNotice');
     expect(detail).toContain('pointerTarget="contract-lines-tab"');
-    expect(detail).toContain('billedClientBillingCycle={headerFrequencyFollowsClient ? contractClientBillingCycle : null}');
+    // The stat is derived from the lines' effective schedules: a contract whose
+    // only line is a quarterly contract-cadence line never reads the monthly
+    // header row quick add stored.
+    expect(detail).toContain('resolveEffectiveContractCadence({');
+    expect(detail).toContain('contractCadenceFrequencies: summary.contractCadenceBillingFrequencies ?? []');
+    expect(detail).toContain('hasClientCadenceLines: summary.contractLineCount - summary.contractCadenceLineCount > 0');
+    expect(detail).toContain('billedCadenceMixed={headerBilledCadence.status === \'mixed\'}');
+    expect(detail).toContain("headerBilledCadence.status === 'unknown' && headerFrequencyFollowsClient");
     // Saving the card never rewrites a frequency the user did not edit: with
     // the select hidden, a name or description save leaves the stored value.
     expect(detail).toContain(
@@ -289,9 +302,12 @@ describe('client-cadence frequency: the authoring screens', () => {
     // A client cycle is read from the cycle namespace, which carries the
     // spellings (bi-weekly, semi-annually) the line-frequency enum does not.
     expect(header).toContain('formatClientBillingCycleLabel(billedClientBillingCycle)');
+    expect(header).toContain('formatBillingFrequency(billedLineFrequency)');
+    expect(header).toContain("t('contractHeader.values.mixedFrequency'");
     const actions = read('../src/actions/contractActions.ts');
     expect(actions).toContain("cadence_owner: 'contract'");
     expect(actions).toContain('contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0)');
+    expect(actions).toContain('contractCadenceBillingFrequencies,');
   });
 
   it('mounts the mismatch inventory on the reachable client-contracts dashboard tab', () => {
@@ -344,6 +360,23 @@ describe('client-cadence frequency: the authoring screens', () => {
     const resolution = read('../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution.tsx');
     expect(resolution).toContain('Billed once per {{cycle}} client billing period.');
     expect(resolution).toContain('Confirm the rate is per {{cycle}} client billing period');
+  });
+
+  // Contract cadence schedules only the frequencies it supports. Saving a
+  // weekly/bi-weekly line onto it retired the client-cadence periods and
+  // created none, so the editor and the server both require a supported one.
+  it('the line editor cannot save a cadence the contract schedule cannot bill', () => {
+    const source = read('../src/components/billing-dashboard/contracts/ContractLines.tsx');
+    expect(source).toContain('contractLineFrequencyNeedsSupportedChoice({');
+    expect(source).toContain('if (frequencyChoiceRequired) {');
+    expect(source).toContain('disabled={isSavingLine || frequencyChoiceRequired ||');
+    const policy = read('../../../shared/billingClients/recurringAuthoringPolicy.ts');
+    expect(policy).toContain('!isSupportedContractCadenceFrequency(effectiveFrequency)');
+    expect(policy).toContain('(requestsFrequencyChange || requestsCadenceOwnerChange)');
+    // The same typed refusal the rest of the card uses, so every surface (action
+    // error, REST 400, dialog) already names the cycle and the supported options.
+    const update = read('../src/lib/billing/contractLineUpdate.ts');
+    expect(update).toContain('isClientCadenceFrequencyNotAllowedError(error)');
   });
 
   it('changing a client billing cycle states the non-scaling per-period effect', () => {

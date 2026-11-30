@@ -325,7 +325,8 @@
       "terminated": "Rescindido"
     },
     "values": {
-      "ongoing": "En curso"
+      "ongoing": "En curso",
+      "mixedFrequency": "Mixta"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "Próximos 90 días"
       },
       "windowPlaceholder": "Seleccione la ventana de renovación"
+    },
+    "values": {
+      "mixedFrequency": "Mixta"
     }
   },
   "templatesTab": {
@@ -3200,7 +3204,10 @@
     "draftKeepOwnFrequency": "Mantener la facturación {{frequency}} según el calendario propio del contrato",
     "draftFrequencyUnanswered": "Elija qué facturan las líneas {{frequency}} en el calendario de facturación del cliente ({{cycle}}).",
     "draftClientFallback": "este cliente",
-    "followsClientScheduleUnknownCycle": "Las líneas siguen el plan de facturación del cliente."
+    "followsClientScheduleUnknownCycle": "Las líneas siguen el plan de facturación del cliente.",
+    "selectFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
+    "contractCadenceFrequencyRequired": "Elija la frecuencia con la que esta línea se factura en el calendario propio del contrato.",
+    "contractCadenceFrequencyUnsupported": "El calendario propio del contrato no puede facturar {{frequency}}. Elija una frecuencia admitida antes de guardar o devuelva el Responsable de cadencia al calendario del cliente."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturar el paquete de {{rate}} {{frequency}} según el calendario propio del contrato",

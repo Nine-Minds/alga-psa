@@ -51,6 +51,7 @@ import { fetchInvoicesByContract } from '@alga-psa/billing/actions/invoiceQuerie
 import { getInvoiceTemplates } from '@alga-psa/billing/actions/invoiceTemplates';
 
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
 import { ClientCadenceFrequencyNotice } from './ClientCadenceFrequencyNotice';
 import { AssignmentBillingProfileField } from './AssignmentBillingProfileField';
@@ -356,6 +357,22 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // rewrite the stored frequency of a contract that has them.
   const headerFrequencyFollowsClient =
     contractClientBillingCycle !== null && summary !== null && summary.contractCadenceLineCount === 0;
+  // What the contract actually bills on, derived from the lines' effective
+  // schedules rather than the stored header value: a contract whose only line
+  // is a quarterly contract-cadence line bills quarterly even though quick add
+  // recorded the client's monthly cycle on the header. Mixed schedules say so
+  // instead of naming one of them.
+  const headerBilledCadence = useMemo(
+    () =>
+      summary === null
+        ? ({ status: 'unknown' } as const)
+        : resolveEffectiveContractCadence({
+            contractCadenceFrequencies: summary.contractCadenceBillingFrequencies ?? [],
+            hasClientCadenceLines: summary.contractLineCount - summary.contractCadenceLineCount > 0,
+            clientBillingCycle: contractClientBillingCycle,
+          }),
+    [summary, contractClientBillingCycle],
+  );
   const isSystemManagedDefault = contract?.is_system_managed_default === true;
   const primaryAssignmentUsesTenantRenewalDefaults =
     primaryAssignment?.use_tenant_renewal_defaults !== false;
@@ -1450,7 +1467,21 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
           contract={contract}
           summary={summary}
           liveStatus={primaryAssignmentStatus}
-          billedClientBillingCycle={headerFrequencyFollowsClient ? contractClientBillingCycle : null}
+          billedClientBillingCycle={
+            headerBilledCadence.status === 'single' && headerBilledCadence.fromClientCycle
+              ? headerBilledCadence.cadence
+              // No lines yet: whatever is added follows the client's schedule by
+              // default, so the stat keeps naming that cycle.
+              : headerBilledCadence.status === 'unknown' && headerFrequencyFollowsClient
+                ? contractClientBillingCycle
+                : null
+          }
+          billedLineFrequency={
+            headerBilledCadence.status === 'single' && !headerBilledCadence.fromClientCycle
+              ? headerBilledCadence.cadence
+              : null
+          }
+          billedCadenceMixed={headerBilledCadence.status === 'mixed'}
         />
         {sourceQuote ? (
           <div>

@@ -325,7 +325,8 @@
       "terminated": "Terminated"
     },
     "values": {
-      "ongoing": "Ongoing"
+      "ongoing": "Ongoing",
+      "mixedFrequency": "Mixed"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "Next 90 days"
       },
       "windowPlaceholder": "Select renewal window"
+    },
+    "values": {
+      "mixedFrequency": "Mixed"
     }
   },
   "templatesTab": {
@@ -3200,7 +3204,10 @@
     "draftKeepOwnFrequency": "Keep {{frequency}} billing on the contract's own schedule",
     "draftFrequencyUnanswered": "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule.",
     "draftClientFallback": "this client",
-    "followsClientScheduleUnknownCycle": "Lines follow the client's billing schedule."
+    "followsClientScheduleUnknownCycle": "Lines follow the client's billing schedule.",
+    "selectFrequencyPlaceholder": "Select billing frequency",
+    "contractCadenceFrequencyRequired": "Choose the frequency this line bills on the contract's own schedule.",
+    "contractCadenceFrequencyUnsupported": "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Bill bundle {{rate}} {{frequency}} on the contract’s own schedule",

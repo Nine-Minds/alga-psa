@@ -52,6 +52,14 @@ export interface IContractWithClient extends IContract {
    * value the engine never reads.
    */
   contract_cadence_line_count?: number;
+  /** Lines following the owning client's billing schedule. */
+  client_cadence_line_count?: number;
+  /**
+   * Distinct `billing_frequency` of the lines billing on the contract's own
+   * schedule. With the two counts and the owner's cycle this is what the list's
+   * Billing Frequency column is derived from.
+   */
+  contract_cadence_billing_frequencies?: string[];
   client_contract_id?: string;
   assignment_status?: ClientContractDerivedStatus;
   contract_header_status?: ContractStatus;

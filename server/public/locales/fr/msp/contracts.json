@@ -325,7 +325,8 @@
       "terminated": "Résilié"
     },
     "values": {
-      "ongoing": "En cours"
+      "ongoing": "En cours",
+      "mixedFrequency": "Mixte"
     }
   },
   "contractOverview": {
@@ -1307,6 +1308,9 @@
         "next90": "90 prochains jours"
       },
       "windowPlaceholder": "Sélectionnez la fenêtre de renouvellement"
+    },
+    "values": {
+      "mixedFrequency": "Mixte"
     }
   },
   "templatesTab": {
@@ -3200,7 +3204,10 @@
     "draftKeepOwnFrequency": "Conserver la facturation {{frequency}} selon le calendrier propre au contrat",
     "draftFrequencyUnanswered": "Choisissez ce que les lignes {{frequency}} facturent sur le calendrier de facturation du client ({{cycle}}).",
     "draftClientFallback": "ce client",
-    "followsClientScheduleUnknownCycle": "Les lignes suivent le calendrier de facturation du client."
+    "followsClientScheduleUnknownCycle": "Les lignes suivent le calendrier de facturation du client.",
+    "selectFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
+    "contractCadenceFrequencyRequired": "Choisissez la fréquence à laquelle cette ligne est facturée sur le calendrier propre au contrat.",
+    "contractCadenceFrequencyUnsupported": "Le calendrier propre au contrat ne peut pas facturer {{frequency}}. Choisissez une fréquence prise en charge avant d'enregistrer, ou remettez le Responsable de cadence sur le calendrier du client."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturer le forfait de {{rate}} {{frequency}} selon le calendrier propre au contrat",
