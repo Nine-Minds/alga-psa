@@ -14,9 +14,10 @@ import {
   parseEmailReplyBody,
   createClientFromEmail,
   getClientByIdForEmail,
-  createOrFindContact,
   saveEmailClientAssociation
 } from '../../actions/emailWorkflowActions';
+import { findOrCreateContactAs } from '../../../models/contactCreateCommand';
+import { loadContactCreateActor, withTenantTransaction } from './businessOperations/shared';
 import { countNonInlineAttachments } from '../../../services/email/countNonInlineAttachments';
 import { extractEmailDomain } from '../../../lib/email/addressUtils';
 import { hasSubstantiveReplyContent, substantiveReplyBody } from '../../../services/email/inboundReplyBody';
@@ -1029,13 +1030,35 @@ export function registerEmailWorkflowActionsV2(): void {
     ui: { label: 'Create or Find Contact', category: 'Email' },
     handler: async (input, ctx) => {
       try {
-        const contact = await createOrFindContact({
-          email: input.email,
-          name: input.name,
-          client_id: input.client_id,
-          phone: input.phone,
-          title: input.title
-        }, ctx.tenantId ?? '');
+        // The run's actor (the workflow's publisher or author, a real user even for an event-triggered run such as
+        // inbound email) finds or creates through the one create command: RBAC, record-create scope on the client,
+        // scope-projected duplicate check, and the single contact.created (flushed by withTenantTransaction).
+        const { contact: found, isNew } = await withTenantTransaction(ctx, async (tx) => {
+          const actor = await loadContactCreateActor(ctx, tx);
+          return findOrCreateContactAs(tx.trx, {
+            tenant: tx.tenantId,
+            actor,
+            input: {
+              full_name: input.name || input.email.trim().toLowerCase(),
+              email: input.email,
+              client_id: input.client_id,
+              phone_numbers: input.phone?.trim()
+                ? [{ phone_number: input.phone.trim(), canonical_type: 'work' as const, is_default: true, display_order: 0 }]
+                : [],
+              role: input.title,
+            },
+          });
+        });
+        const contact = {
+          id: found.contact_name_id,
+          name: found.full_name,
+          email: found.email || input.email.trim().toLowerCase(),
+          client_id: found.client_id || input.client_id,
+          phone: found.default_phone_number || found.phone_numbers?.find((p) => p.is_default)?.phone_number || undefined,
+          title: found.role || (isNew ? input.title : undefined),
+          created_at: found.created_at ? new Date(found.created_at).toISOString() : new Date().toISOString(),
+          is_new: isNew
+        };
         return { success: true, contact };
       } catch (error) {
         return { success: false, message: error instanceof Error ? error.message : String(error) };

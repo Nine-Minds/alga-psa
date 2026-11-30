@@ -4,6 +4,7 @@ import { admitWrite, tenantDb, withTransaction } from '@alga-psa/db';
 import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
 import { v4 as uuidv4 } from 'uuid';
 import type { ActionContext } from '../../registries/actionRegistry';
+import type { ContactCreateActor } from '../../../../models/contactCreateCommand';
 import { coManagedWorkflowTicketSeam } from '../../../../lib/coManagedDelivery';
 
 export type TenantTxContext = {
@@ -331,6 +332,21 @@ export async function withTenantTransaction<T>(
     }
     return await fn({ tenantId, actorUserId: run.actorUserId, workflowId: run.workflowId, lineage: run.lineage, trx });
   });
+}
+
+/**
+ * The run's actor as the contact create command reads it. The run actor is always a user row (resolveRunContext);
+ * the command resolves roles, bundles and scope from the ids itself.
+ */
+export async function loadContactCreateActor(ctx: any, tx: TenantTxContext): Promise<ContactCreateActor> {
+  const row = await tenantDb(tx.trx, tx.tenantId)
+    .table('users')
+    .where({ user_id: tx.actorUserId })
+    .first<{ user_id: string; user_type: ContactCreateActor['user_type'] }>('user_id', 'user_type');
+  if (!row) {
+    throwActionError(ctx, { category: 'ActionError', code: 'INTERNAL_ERROR', message: 'Workflow actor user not found' });
+  }
+  return { user_id: row.user_id, user_type: row.user_type, tenant: tx.tenantId } as ContactCreateActor;
 }
 
 export const uuidSchema = z.string().guid();

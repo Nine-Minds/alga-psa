@@ -39,13 +39,13 @@
     "id": "F007",
     "description": "Route REST contact create, ticket CSV import contact creation, and workflow contacts.create and contacts.duplicate with a user actor through the command.",
     "prdRefs": ["Design / Contact create command"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
     "description": "Update the contact writer ledger contract so actor-initiated create paths must reach the command and only the named system writers insert directly.",
     "prdRefs": ["Design / Contact create command"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
