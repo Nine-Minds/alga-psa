@@ -673,6 +673,7 @@
           "label": "Prioridade padrão",
           "placeholder": "Selecione a prioridade padrão",
           "help": "Novos tickets neste quadro usarão esta prioridade por padrão",
+          "mismatch": "A prioridade padrão salva não é uma das oferecidas por este painel, por isso é ignorada. Escolha uma prioridade para este painel.",
           "none": "Nenhum"
         },
         "slaPolicy": {

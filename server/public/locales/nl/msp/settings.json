@@ -673,6 +673,7 @@
           "label": "Standaardprioriteit",
           "placeholder": "Selecteer standaardprioriteit",
           "help": "Nieuwe tickets op dit bord gebruiken standaard deze prioriteit",
+          "mismatch": "De opgeslagen standaardprioriteit is geen prioriteit die dit bord aanbiedt en wordt daarom genegeerd. Kies een prioriteit voor dit bord.",
           "none": "Geen"
         },
         "slaPolicy": {

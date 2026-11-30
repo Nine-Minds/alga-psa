@@ -2826,5 +2826,23 @@
     ],
     "implemented": true,
     "description": "rethrowAsStandardError maps a refused board-owned field to a ValidationError whose details name the field (priority_id, category_id), while an unrelated fault still reads as INTERNAL_ERROR"
+  },
+  {
+    "id": "T314",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F153"
+    ],
+    "implemented": true,
+    "description": "Renaming a board whose stored default priority is of the other family succeeds and leaves the stored default untouched, with the value re-sent and with it left out, while changing it to another value of the wrong family is still refused; the REST projection carries the stored value to the lifecycle unchanged"
+  },
+  {
+    "id": "T315",
+    "commitGroup": "board-lifecycle",
+    "featureIds": [
+      "F153"
+    ],
+    "implemented": true,
+    "description": "The board editor of a board whose stored default priority is of the other family shows the mismatch warning, and the save it sends carries the stored default unchanged and neither category_type nor priority_type"
   }
 ]

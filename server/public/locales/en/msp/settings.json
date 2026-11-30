@@ -673,6 +673,7 @@
           "label": "Default Priority",
           "placeholder": "Select default priority",
           "help": "New tickets on this board will use this priority by default",
+          "mismatch": "The saved default priority is not one this board offers, so it is ignored. Choose a priority for this board.",
           "none": "None"
         },
         "slaPolicy": {

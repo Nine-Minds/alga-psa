@@ -673,6 +673,7 @@
           "label": "Priorità predefinita",
           "placeholder": "Selezionare la priorità predefinita",
           "help": "I nuovi ticket su questa bacheca utilizzeranno questa priorità per impostazione predefinita",
+          "mismatch": "La priorità predefinita salvata non è tra quelle offerte da questa bacheca, quindi viene ignorata. Scelga una priorità per questa bacheca.",
           "none": "Nessuna"
         },
         "slaPolicy": {

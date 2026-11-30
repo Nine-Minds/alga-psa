@@ -4515,3 +4515,37 @@ kept beside it), `ticketInboundActions` 6/6 with both call sites pinned to the p
 
 The Scarecrow stopped being sent home for having one straw out of place — they just tuck the straw
 back in and let him walk on. 🌾🧠
+
+## Round of 2026-11-30: a board editor that refused every save (mc15)
+
+Item 5 of the note. `BoardsSettings` re-sends every field it holds on each save of an existing
+board, including `default_priority_id`, and `updateBoardCore` checked any supplied default against
+the board's kind, changed or not. A board whose stored default is of the other family — boards like
+that exist — could therefore not be renamed, re-ordered or re-described at all. The effect at
+~790 that clears a mismatched default skips existing boards, so nothing cleared it either.
+
+Server (`packages/tickets/src/services/boardLifecycle.ts`): the default priority is checked when the
+write changes it, or when the write changes the board's priority kind. An unchanged stored value
+does not block a save of another field — the rule tickets already follow (R5/D3). Changing it to
+another value of the wrong family is refused exactly as before.
+
+Editor (`packages/tickets/src/components/settings/BoardsSettings.tsx`):
+
+- a warning line under the default-priority picker (`board-default-priority-mismatch-warning`,
+  `ticketing.boards.fields.defaultPriority.mismatch`, 11 locales, nl using the glossary's "bord")
+  when the board's stored default is of the other family or no longer exists, the way a stored
+  inbound default that does not fit its board is badged. Without it the picker just looks empty,
+  because it lists only the board's family.
+- an ordinary save of an existing board no longer sends `category_type` or `priority_type` at all.
+  The type switch is the only path that changes them, so an editor opened before another admin
+  switched the board cannot switch it back by saving a rename. Creation still derives both from the
+  ITIL toggle, which is the only place that toggle renders.
+
+Checks: `itilBoardLifecycle` 14/14 with the new T314 (reverting only `boardLifecycle.ts` fails it
+with the board rule's own message), `BoardsSettings.boardTypeSwitch` 8/8 with the new T315
+(reverting only `BoardsSettings.tsx` fails it), `boardService.writable` 10/10 with the REST
+projection case, `itilBoardLifecycleContract` and `itilBoardTypeSwitchContract` unchanged, i18n
+audit and parity green.
+
+The Tin Man was finally allowed through the gate without being sent back for the dent he came with.
+🪓🚪

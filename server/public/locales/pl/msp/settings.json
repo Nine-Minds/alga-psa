@@ -673,6 +673,7 @@
           "label": "Domyślny priorytet",
           "placeholder": "Wybierz domyślny priorytet",
           "help": "Nowe zgłoszenia na tej tablicy będą domyślnie korzystać z tego priorytetu",
+          "mismatch": "Zapisany priorytet domyślny nie należy do priorytetów tej tablicy, więc jest ignorowany. Wybierz priorytet dla tej tablicy.",
           "none": "Brak"
         },
         "slaPolicy": {

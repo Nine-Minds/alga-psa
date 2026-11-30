@@ -673,6 +673,7 @@
           "label": "Prioridad predeterminada",
           "placeholder": "Seleccione la prioridad predeterminada",
           "help": "Los nuevos tickets en este tablero utilizarán esta prioridad de forma predeterminada",
+          "mismatch": "La prioridad predeterminada guardada no es una de las que ofrece este tablero, por lo que se ignora. Elija una prioridad para este tablero.",
           "none": "Ninguna"
         },
         "slaPolicy": {

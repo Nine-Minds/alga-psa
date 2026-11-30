@@ -673,6 +673,7 @@
           "label": "Priorité par défaut",
           "placeholder": "Sélectionner la priorité par défaut",
           "help": "Les nouveaux tickets de ce tableau utiliseront cette priorité par défaut",
+          "mismatch": "La priorité par défaut enregistrée ne fait pas partie de celles proposées par ce tableau ; elle est donc ignorée. Choisissez une priorité pour ce tableau.",
           "none": "Aucune"
         },
         "slaPolicy": {

@@ -349,17 +349,25 @@ export async function updateBoardCore(
   // of the kinds.
   const nextCategoryKind = boardFieldKind(boardData.category_type ?? currentBoard.category_type);
   const nextPriorityKind = boardFieldKind(boardData.priority_type ?? currentBoard.priority_type);
+  const touchesPriorityKind =
+    boardData.priority_type !== undefined
+    && boardFieldKind(boardData.priority_type) !== boardFieldKind(currentBoard.priority_type);
   const touchesKind =
     (boardData.category_type !== undefined
       && boardFieldKind(boardData.category_type) !== boardFieldKind(currentBoard.category_type))
-    || (boardData.priority_type !== undefined
-      && boardFieldKind(boardData.priority_type) !== boardFieldKind(currentBoard.priority_type));
+    || touchesPriorityKind;
   if (touchesKind && nextCategoryKind !== nextPriorityKind) {
     throw new BoardLifecycleError(MIXED_BOARD_KINDS_MESSAGE);
   }
 
-  // F106: a supplied default priority has to fit the kind the board will have.
-  if (boardData.default_priority_id) {
+  // F106, under R5: a default priority is checked when the write changes it, or when the write
+  // changes the board's priority kind. A board whose stored default is of the other family —
+  // history leaves such boards behind — still saves a change to any other field, the same rule
+  // tickets follow (D3). The editor badges that default so an admin can see it and pick another.
+  const changesDefaultPriority =
+    boardData.default_priority_id !== undefined
+    && (boardData.default_priority_id || null) !== (currentBoard.default_priority_id || null);
+  if (boardData.default_priority_id && (changesDefaultPriority || touchesPriorityKind)) {
     await assertDefaultPriorityFitsKind(trx, tenant, boardData.default_priority_id, nextPriorityKind);
   }
 

@@ -802,6 +802,18 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     }
   }, [editingBoard, formData.default_priority_id, formData.is_itil_compliant, priorities]);
 
+  /**
+   * The board's stored default priority is of the other family (or gone): such boards exist, and
+   * the picker filters to the family, so without this the field looks empty for no reason. Only
+   * for an existing board and only while the admin has not picked another value.
+   */
+  const storedDefaultPriorityMismatch = useMemo(() => {
+    const stored = editingBoard?.default_priority_id;
+    if (!stored || formData.default_priority_id !== stored) return false;
+    const match = priorities.find((priority) => priority.priority_id === stored);
+    return !match || !priorityFitsBoardKind(match, formData.priority_type);
+  }, [editingBoard, formData.default_priority_id, formData.priority_type, priorities]);
+
   const fetchBoards = async () => {
     try {
       const allBoards = await getAllBoards(true);
@@ -1207,9 +1219,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         return;
       }
 
-      // For new boards, set category_type and priority_type based on ITIL compliance
-      const categoryType = editingBoard ? formData.category_type : (formData.is_itil_compliant ? 'itil' : 'custom');
-      const priorityType = editingBoard ? formData.priority_type : (formData.is_itil_compliant ? 'itil' : 'custom');
+      // For new boards, set category_type and priority_type based on ITIL compliance. An existing
+      // board's kinds are changed only by the type switch (F119), so an ordinary save does not
+      // carry them: an editor opened before another admin switched the type cannot switch it back.
+      const categoryType = formData.is_itil_compliant ? 'itil' : 'custom';
+      const priorityType = formData.is_itil_compliant ? 'itil' : 'custom';
       const isCreatingBoard = !editingBoard;
       const shouldPersistManagedStatuses = isCreatingBoard && shouldManageTicketStatuses;
       const normalizedTicketStatuses = normalizeManagedTicketStatuses(formData.ticket_statuses);
@@ -1276,8 +1290,6 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           display_order: formData.display_order,
           is_inactive: formData.is_inactive,
           is_default: formData.is_default,
-          category_type: categoryType,
-          priority_type: priorityType,
           default_assigned_to: formData.default_assigned_to || null,
           default_assigned_team_id: formData.default_assigned_team_id || null,
           default_priority_id: formData.default_priority_id || null,
@@ -2991,6 +3003,14 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               <p className="text-xs text-muted-foreground mt-1">
                 {t('ticketing.boards.fields.defaultPriority.help')}
               </p>
+              {/* A board whose stored default is of the other family still saves every other edit
+                  (R5/D3), so the admin is told why the picker looks empty and can choose one that
+                  fits — the way a stored inbound default that no longer fits its board is badged. */}
+              {storedDefaultPriorityMismatch && (
+                <p id="board-default-priority-mismatch-warning" className="text-xs text-warning mt-1">
+                  {t('ticketing.boards.fields.defaultPriority.mismatch')}
+                </p>
+              )}
             </div>
 
             {!editingBoard && (

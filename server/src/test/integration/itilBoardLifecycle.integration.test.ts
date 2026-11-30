@@ -332,6 +332,41 @@ describe('ITIL board lifecycle (integration)', () => {
       );
       expect(fitting.default_priority_id).toBe(fixture.itilPriorityIds[2]);
     }, HOOK_TIMEOUT);
+
+    it('T314: a board whose stored default is of the other family still saves a rename', async () => {
+      await withFixture();
+      // The shape history leaves behind, and the editor re-sends every field it holds, so the
+      // unchanged stored default arrives with the rename.
+      await tt('boards')
+        .where({ board_id: fixture.boards.itilTwo })
+        .update({ default_priority_id: fixture.ownPriorityIds[0] });
+
+      const renamed = await db.transaction((trx) =>
+        updateBoardCore(trx, fixture.tenantId, actor(), fixture.boards.itilTwo, {
+          board_name: 'ITIL Two (renamed)',
+          default_priority_id: fixture.ownPriorityIds[0],
+        } as never)
+      );
+      expect(renamed.board_name).toBe('ITIL Two (renamed)');
+      // Untouched: nothing rewrites the board silently (D3).
+      expect(
+        (await tt('boards').where({ board_id: fixture.boards.itilTwo }).first('default_priority_id'))
+          .default_priority_id
+      ).toBe(fixture.ownPriorityIds[0]);
+
+      // A save that leaves it out saves too.
+      await db.transaction((trx) =>
+        updateBoardCore(trx, fixture.tenantId, actor(), fixture.boards.itilTwo, { description: 'edited' } as never)
+      );
+
+      // Changing it to another value of the wrong family is still refused.
+      const refusal = await db.transaction((trx) =>
+        updateBoardCore(trx, fixture.tenantId, actor(), fixture.boards.itilTwo, {
+          default_priority_id: fixture.ownPriorityIds[1],
+        } as never)
+      ).catch((error) => error);
+      expect(isBoardLifecycleError(refusal)).toBe(true);
+    }, HOOK_TIMEOUT);
   });
 
   describe('delete (F112)', () => {

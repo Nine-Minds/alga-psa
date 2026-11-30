@@ -673,6 +673,7 @@
           "label": "Standardprioritet",
           "placeholder": "Välj standardprioritet",
           "help": "Nya ärenden på tavlan får som standard denna prioritet",
+          "mismatch": "Den sparade standardprioriteten är inte en som den här tavlan erbjuder och ignoreras därför. Välj en prioritet för den här tavlan.",
           "none": "Ingen"
         },
         "slaPolicy": {

@@ -84,6 +84,18 @@ describe('BoardService writable projection', () => {
     );
   });
 
+  it('T314: an update carries a stored default priority to the lifecycle unchanged', async () => {
+    const { svc } = harness();
+    // `PUT /api/v1/boards/{id}` renaming a board whose stored default is of the other family: the
+    // projection passes the value through, so the lifecycle sees "unchanged" and does not re-check
+    // it (R5/D3). The rule itself is covered by the board lifecycle integration suite.
+    await svc.update('b1', { board_name: 'Renamed', default_priority_id: 'priority-own-1' }, ctx);
+    expect(lifecycle.updateBoardCore).toHaveBeenCalledWith({ trx: true }, 't1', { userId: 'u1' }, 'b1', {
+      board_name: 'Renamed',
+      default_priority_id: 'priority-own-1',
+    });
+  });
+
   it('answers a refused board shape with a validation error, not a server fault', async () => {
     const { svc } = harness();
     const refusal = Object.assign(new Error('mixed kinds'), { code: 'BOARD_LIFECYCLE_REFUSED' });

@@ -673,6 +673,7 @@
           "label": "Standardpriorität",
           "placeholder": "Standardpriorität auswählen",
           "help": "Neue Tickets in diesem Board verwenden standardmäßig diese Priorität",
+          "mismatch": "Die gespeicherte Standardpriorität gehört nicht zu den Prioritäten dieses Boards und wird daher ignoriert. Wählen Sie eine Priorität für dieses Board.",
           "none": "Keine"
         },
         "slaPolicy": {

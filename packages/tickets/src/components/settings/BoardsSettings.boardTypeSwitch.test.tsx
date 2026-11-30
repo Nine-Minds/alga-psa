@@ -517,6 +517,53 @@ describe('BoardsSettings board type switch', () => {
     await waitFor(() => expect(getBoardTypeSwitchSummaryMock).toHaveBeenCalledWith('board-mixed', 'itil'));
   });
 
+  it('T315: a board whose stored default priority is of the other family saves, badged, without its kinds', async () => {
+    // The shape history leaves behind: an ITIL board holding one of the tenant's own priorities.
+    getAllBoardsMock.mockResolvedValue([
+      {
+        board_id: 'board-itil',
+        board_name: 'Standard board',
+        display_order: 10,
+        is_inactive: false,
+        category_type: 'itil',
+        priority_type: 'itil',
+        default_priority_id: 'priority-own-1',
+      },
+    ]);
+    getAllPrioritiesMock.mockResolvedValue([
+      { priority_id: 'priority-own-1', priority_name: 'Own Low', item_type: 'ticket', order_number: 1, is_from_itil_standard: false },
+      { priority_id: 'priority-itil-3', priority_name: 'P3 - Medium', item_type: 'ticket', order_number: 3, is_from_itil_standard: true, itil_priority_level: 3 },
+    ]);
+    updateBoardMock.mockResolvedValue({ board_id: 'board-itil', board_name: 'Standard board renamed' });
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'status-open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+    ]);
+
+    await openEditor('board-itil');
+    await waitFor(() => expect(screen.getByTestId('save-board-button')).toBeEnabled());
+
+    // The admin is told why the picker looks empty, instead of a save that keeps being refused.
+    expandSection('statuses');
+    await waitFor(() =>
+      expect(document.getElementById('board-default-priority-mismatch-warning')).toBeTruthy()
+    );
+
+    const nameField = document.getElementById('board_name') as HTMLInputElement;
+    fireEvent.change(nameField, { target: { value: 'Standard board renamed' } });
+    fireEvent.click(screen.getByTestId('save-board-button'));
+
+    await waitFor(() => expect(updateBoardMock).toHaveBeenCalled());
+    const [boardId, payload] = updateBoardMock.mock.calls[0] as [string, Record<string, unknown>];
+    expect(boardId).toBe('board-itil');
+    expect(payload.board_name).toBe('Standard board renamed');
+    // The stored default travels unchanged, so the server does not re-check it (R5/D3) …
+    expect(payload.default_priority_id).toBe('priority-own-1');
+    // … and an ordinary save carries neither kind, so an editor opened before another admin
+    // switched the type cannot switch it back by saving a rename.
+    expect(payload).not.toHaveProperty('category_type');
+    expect(payload).not.toHaveProperty('priority_type');
+  });
+
   it('T243: after a switch the editor holds the board as it now is, with nothing unsaved', async () => {
     await openEditor('board-own');
     // Nothing is unsaved on open.
