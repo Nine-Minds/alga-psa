@@ -10,9 +10,10 @@ describe('manual portal creation missing-role translation', () => {
   it('maps the action code to settings copy instead of the raw-English catch-all', () => {
     expect(source).toContain("useTranslation('msp/settings')");
     expect(source).toContain("PORTAL_ROLE_NOT_CONFIGURED: 'users.messages.error.portalRoleNotConfigured'");
-    const genericCodes = source.match(/const GENERIC_PORTAL_INVITE_ERROR_CODES[\s\S]*?new Set\(\[([\s\S]*?)\]\)/)?.[1];
-    expect(genericCodes).toBeDefined();
-    expect(genericCodes).not.toContain('PORTAL_ROLE_NOT_CONFIGURED');
+    const translator = source.match(/const translatePortalInvitationError[\s\S]*?=> \{([\s\S]*?)\n  \};/)?.[1];
+    expect(translator).toBeDefined();
+    // Known portal codes go straight to translated copy before the raw fallback.
+    expect(translator).toMatch(/^\s*if \(result\.errorCode\) \{\s*const key = PORTAL_INVITE_ERROR_KEYS\[result\.errorCode\];\s*if \(key\) \{\s*return t\(key, \{ defaultValue: result\.error \?\? undefined \}\);\s*\}\s*\}\s*return result\.error \|\| t\(defaultKey\);\s*$/);
   });
 
   it('provides the missing-role message in every supported settings locale', () => {
