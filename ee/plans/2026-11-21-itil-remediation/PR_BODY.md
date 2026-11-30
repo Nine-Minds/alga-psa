@@ -46,9 +46,71 @@ test differs from the plan as written are listed under "Deviations for the opera
 No migration in this branch changes a ticket's priority, Impact or Urgency, and none assigns an SLA
 policy to an existing board.
 
+## Deploy notes
+
+- **The two board display columns are dropped in a later release, not this one.**
+  `boards.display_itil_impact` and `display_itil_urgency` are no longer read or written by this
+  version, but the version in production still selects and inserts them. Migrations run before
+  traffic moves, so dropping them here would break ticket forms and board create between the
+  migration and the cutover, and again after a rollback. The drop ships on its own once this
+  version has taken traffic.
+- **Inbound email keeps its fall-back, and now says so on the ticket.** An inbound-defaults row
+  holding a priority of the other family produces tickets with the board's default priority instead
+  of refusing the email, the defaults row is badged in settings until an admin picks a fitting
+  priority, and the ticket's activity carries one entry naming what was configured and what was
+  used. The same entry now comes from every automated create path.
+- **A tenant that renamed a standard category gets the stock copy beside its renamed one** on an
+  ITIL board. That is accepted as it is: the renamed row keeps its board, its children and its
+  tickets, and the board also owns the standard row it was missing.
+- **Rollback is forward-fix.** The category migration's `down()` is for use before this version has
+  taken traffic; once tickets hold the new per-board category copies, recover by rolling forward.
+
 ## Testing
 
-Current round: a REST board refusal keeps its own status.
+Current round: the deferred column drop, four defects and the Redis/SLA behaviour of an outage.
+
+- **The column drop is out of this release** (deploy note above). `itilCleanupContract` T232 now
+  asserts that no migration on the branch touches the columns and that no code reads or writes
+  them; `itilBoardLifecycle` T232 proves on a live database that a payload still carrying them
+  saves with the values ignored.
+- **A category change no longer refuses because of the stored subcategory.** A patch that names a
+  category and no subcategory clears a stored subcategory that no longer fits, under every policy;
+  a patch that names both and they do not fit is refused as before. Proved at the rule level,
+  through `TicketModel.updateTicket` (the workflow `tickets.update_fields` and inbound-webhook
+  path) and through the real REST `TicketService.update` in a new suite.
+- **Impact and Urgency can be set from the drawers.** Every host of the ticket screen now writes
+  the pair in one statement, so an unassessed ITIL ticket can be assessed from a drawer; a single
+  half from an interactive picker is still refused, which is correct.
+- **An inbound webhook update falls back like its create.** A webhook update carrying a priority of
+  the wrong family or a category of another board saves its title and status with the field
+  repaired or dropped, and a refused board-owned field in a workflow action now reads as a
+  validation error naming the field instead of an internal error.
+- **A board whose stored default priority is of the other family saves again.** The default is
+  checked when the write changes it or changes the board's priority kind; the editor badges the
+  mismatch, and an ordinary save of an existing board no longer carries the board's kinds, so the
+  type switch stays the only path that changes them.
+- **While Redis is down**: a failed connect attempt is answered from a short cool-down instead of
+  every caller starting its own cycle, a subscriber registered during the outage ends up fully
+  registered once Redis returns, and a failed post-commit SLA stage publish no longer skips the
+  SLA backend actions — the clock is told and the publish failure still reaches delivery recovery.
+- Suites run this round: `itilUpdateWriters` **24/24**, the new `itilRestTicketUpdate` **1/1**
+  (reverting only the shared rule fails it), `itilCreateWriters` **24/24**,
+  `itilSecondBoardSurfaces` **44/44**, `itilImpactUrgency` and `itilBoardLifecycle` (**94/94** for
+  the four together), `TicketDetails.itilAssessmentSave` **5/5** and the whole
+  `packages/tickets/src/components/ticket/__tests__` lane **36 files / 235 tests**,
+  `BoardsSettings.boardTypeSwitch` **8/8**, `boardService.writable` **10/10**,
+  `ticketInboundActions` **6/6**, the new `shared.boardFieldRefusal` **2/2**, the whole
+  `packages/event-bus` lane **17 files / 44 tests** (including the new `connectionCooldown` suite),
+  `server/src/test/unit/sla` **119/119**, the ITIL contract suites (`itilCreateWritersContract`,
+  `itilUpdateWritersContract`, `itilImpactUrgencyContract`, `itilInboundDefaultsPriority`,
+  `itilBoardFieldRulesGuard`, `itilSlaContract`, `itilCleanupContract`) and
+  `guard:ticket-board-field-rules`. `npm run lint:migrations` **0 violations**, the i18n checks
+  (missing keys, glossary audit for 8 locales, template parity for 8 locales) pass, and `shared`
+  and `packages/tickets` typecheck clean.
+- Browser coverage, plainly: the REST-created ticket's SLA clocks were proven in an implementation
+  round on an isolated event bus, not by a browser check.
+
+Earlier round: a REST board refusal keeps its own status.
 
 - **A board refusal is no longer a 500.** `updateBoardCore` reported a board the tenant does not
   have, and the two co-managed deactivation refusals, as plain `Error`s, and the REST board service

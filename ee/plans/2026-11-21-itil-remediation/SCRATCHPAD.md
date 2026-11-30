@@ -4631,3 +4631,28 @@ the new row references.
 
 The Wizard still let every traveller through the gate, but the Guardian finally wrote in the ledger
 which pair of spectacles he had handed out instead of the ones they asked for. 👓📖
+
+## Round of 2026-11-30: what this round did not reach (mc15)
+
+Items 0 and 1–7a of the operator's note of 2026-11-30 are done and committed (item 0's merge of
+current `origin/main` was made on the host as `177d5da31a`; the after-merge checks relevant to the
+files this round touched were run: `lint:migrations` 0 violations, the i18n checks, the board-field
+guard, the ITIL suites named in each section above). Open, in the note's own order:
+
+- **Item 7b — the category migration's JSON writes.** Not started. Three changes are asked for:
+  each changed JSON row written in its own short transaction that locks the row, reads it again and
+  applies the swap to what it just read (so an admin's save in the gap is not overwritten); the
+  `replace` journal row written *before* the swap it describes, without duplicating on a re-run
+  (today `migrateTenant` step 4 journals after `repointBoardReferences` has finished a whole
+  board); and a check of this migration's DDL against the repository's convention for lock
+  timeouts on `categories` and `tickets`. The eight `repoint*` helpers in
+  `server/migrations/20261124120000_itil_categories_per_board.cjs` and the journal call in step 4
+  are where this lands, with the two stop/re-run tests the note names.
+- **Item 8 — the lower-priority list.** Not started: the ITIL board without its standard set (the
+  AMP import's board creators and the window between the migration and the cutover), the published
+  API text for board create/update/delete and the undocumented 409, and the half pair of Impact and
+  Urgency a ticket template can still be saved with.
+
+Item 7c and 7d needed no code and are in the PR body's deploy notes, with 7a's release-note line
+and item 1's; item 9's Testing section lists what ran this round and says plainly that the
+REST-created ticket's SLA clocks were proven on an isolated event bus, not by a browser check.
