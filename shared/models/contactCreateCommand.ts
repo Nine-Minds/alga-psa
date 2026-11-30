@@ -84,7 +84,7 @@ export async function assertContactCreateAllowed(
 ): Promise<void> {
   if (authorizeActor) {
     await authorizeActor(trx);
-  } else if (!(await hasPermission(actor, 'contact', 'create', trx))) {
+  } else if (!(await hasPermission(await rbacSubjectOf(trx, tenant, actor), 'contact', 'create', trx))) {
     throw new Error('Permission denied: Cannot create contacts');
   }
 
@@ -94,6 +94,25 @@ export async function assertContactCreateAllowed(
     resourceType: 'contact',
     record: { clientId: clientId ?? null },
   }, 'contact');
+}
+
+/**
+ * The actor as RBAC reads it, in the command's tenant. The tenant scopes the role lookup, so callers without an
+ * ambient tenant context (REST services, the migration applier, workflow workers) resolve roles in the tenant they
+ * write to. A subject that carries only ids (a REST context without the loaded user) gets its `user_type` from its
+ * row here, as the scope resolver already does for roles; an unknown user keeps none and is refused.
+ */
+async function rbacSubjectOf(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: ContactCreateActor,
+): Promise<ContactCreateActor & { tenant: string }> {
+  if (actor.user_type) return { ...actor, tenant };
+  const row = await tenantDb(trx, tenant)
+    .table('users')
+    .where('user_id', actor.user_id)
+    .first<{ user_type: ContactCreateActor['user_type'] } | undefined>('user_type');
+  return { ...actor, tenant, user_type: row?.user_type as ContactCreateActor['user_type'] };
 }
 
 type EmailHolder = { contact_name_id: string; client_id: string | null };
@@ -176,7 +195,11 @@ async function insertContact(
   queueCreatedEvent = true,
   allowMissingEmail = false,
 ): Promise<IContact> {
-  const created = await ContactModel.createContact(input, tenant, trx, { allowMissingEmail });
+  // The model's options are passed only for the one caller that relaxes the email rule; every other create
+  // reaches the model exactly as before.
+  const created = allowMissingEmail
+    ? await ContactModel.createContact(input, tenant, trx, { allowMissingEmail: true })
+    : await ContactModel.createContact(input, tenant, trx);
   if (queueCreatedEvent) queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
   return created;
 }
