@@ -248,7 +248,8 @@
       "save": "No se pudo guardar la cotización",
       "saveFailed": "Error al guardar la cotización",
       "workflowAction": "No se pudo {{action}}",
-      "removeItem": "No se pudo eliminar el elemento de la cotización"
+      "removeItem": "No se pudo eliminar el elemento de la cotización",
+      "clientChangeFailedLocationsCleared": "No se cambió el cliente. Se borraron las ubicaciones de las partidas y la cotización sigue con su cliente anterior; corrija el problema y guarde de nuevo para completar el cambio."
     },
     "loading": "Cargando formulario de cotización...",
     "notices": {

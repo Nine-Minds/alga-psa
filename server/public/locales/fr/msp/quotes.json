@@ -248,7 +248,8 @@
       "save": "Échec de l'enregistrement du devis",
       "saveFailed": "Échec de l'enregistrement du devis",
       "workflowAction": "Échec de {{action}}",
-      "removeItem": "Impossible de supprimer l'élément du devis"
+      "removeItem": "Impossible de supprimer l'élément du devis",
+      "clientChangeFailedLocationsCleared": "Le client n'a pas été modifié. Les emplacements des lignes ont été effacés et le devis reste associé à son client précédent ; corrigez le problème et enregistrez à nouveau pour terminer le changement."
     },
     "loading": "Chargement du formulaire de devis...",
     "notices": {

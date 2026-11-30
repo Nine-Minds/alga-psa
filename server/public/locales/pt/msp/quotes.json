@@ -248,7 +248,8 @@
       "save": "Falha ao salvar cotação",
       "saveFailed": "Falha ao salvar cotação",
       "workflowAction": "Falha ao {{action}}",
-      "removeItem": "Falha ao remover o item da cotação"
+      "removeItem": "Falha ao remover o item da cotação",
+      "clientChangeFailedLocationsCleared": "O cliente não foi alterado. Os locais dos itens foram limpos e a cotação continua com o cliente anterior; corrija o problema e salve novamente para concluir a alteração."
     },
     "loading": "Carregando formulário de cotação...",
     "notices": {

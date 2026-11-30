@@ -248,7 +248,8 @@
       "save": "Impossibile salvare il preventivo",
       "saveFailed": "Salvataggio del preventivo non riuscito",
       "workflowAction": "Impossibile {{action}}",
-      "removeItem": "Impossibile rimuovere la voce dal preventivo"
+      "removeItem": "Impossibile rimuovere la voce dal preventivo",
+      "clientChangeFailedLocationsCleared": "Il cliente non è stato modificato. Le sedi delle righe sono state cancellate e il preventivo è ancora associato al cliente precedente; risolvi il problema e salva di nuovo per completare la modifica."
     },
     "loading": "Caricamento modulo preventivo...",
     "notices": {

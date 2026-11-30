@@ -248,7 +248,8 @@
       "save": "Failed to save quote",
       "saveFailed": "Quote save failed",
       "workflowAction": "Failed to {{action}}",
-      "removeItem": "Failed to remove quote item"
+      "removeItem": "Failed to remove quote item",
+      "clientChangeFailedLocationsCleared": "The client was not changed. The line items' locations were cleared and the quote is still on its previous client; fix the problem and save again to finish the change."
     },
     "loading": "Loading quote form...",
     "notices": {

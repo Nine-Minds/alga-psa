@@ -248,7 +248,8 @@
       "save": "Det gick inte att spara offerten",
       "saveFailed": "Det gick inte att spara offerten",
       "workflowAction": "Det gick inte att {{action}}",
-      "removeItem": "Det gick inte att ta bort offertraden"
+      "removeItem": "Det gick inte att ta bort offertraden",
+      "clientChangeFailedLocationsCleared": "Kunden ändrades inte. Radernas platser har rensats och offerten tillhör fortfarande den tidigare kunden; åtgärda problemet och spara igen för att slutföra ändringen."
     },
     "loading": "Läser in offertformulär…",
     "notices": {
