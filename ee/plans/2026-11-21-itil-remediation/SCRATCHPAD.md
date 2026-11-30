@@ -4858,3 +4858,31 @@ including all of `src/test/unit/sla`, `shared`, `documents`, `inventory`, `co-ma
 
 The White Rabbit's watch has no mainspring in Wonderland, so nobody there can be late — and the Tin
 Man's clock was wound before the messenger ever set out. 🐇⏱️
+
+## Round of 2026-11-30: the remap probe met a knex double that could not say "not null" (mc15)
+
+`server/src/test/unit/workflow/assetMaintenance.test.ts` failed two of its rejection rows on this
+branch (`rejects ticket creation with an unknown category` and `… with an category on another
+board`): both expect `VALIDATION_ERROR` and both got `INTERNAL_ERROR`. The suite stands up its own
+`@alga-psa/db` double — a small query object with `where/forUpdate/limit/select/first/insert/
+update/onConflict/ignore/returning/then` — and `translateStandardCategoryForBoard`
+(`shared/lib/tickets/boardFieldRules.ts`) asks `itil_category_remap` for a journaled standard
+identity with `.whereNotNull('standard_category_id')`. The double had no such method, so a
+`TypeError` left the handler and the action's error mapping collapsed it to `INTERNAL_ERROR` —
+exactly the collapse F152/T313 exists to prevent, arriving from a call the refusal suite does not
+reach. The third row (`subcategory whose parent is missing`) never got that far: its category is on
+the selected board, so the translation returns before the probe.
+
+The probe stays. A category id that no longer exists is precisely when the journal is worth
+reading: board deletion records a standard copy's identity before removing the row, and the
+category migration clears the flag and link on custom and boardless rows while settings keep their
+ids. Skipping the lookup for an id that no table holds would silence D9's translation for the very
+callers it was written for. So the double learned `whereNotNull` (a list of columns that must be
+present, applied beside the equality conditions), and the suite gained the positive case that was
+missing: the action is handed another ITIL board's copy of a standard category and then an id that
+only the journal still knows, and both create the ticket with the selected board's own copy; a
+journal row whose `standard_category_id` is null translates nothing, so the board check refuses as
+before. 51/51.
+
+The Cheshire Cat may vanish and leave only his grin, and the grin is still enough to tell you which
+cat it was. 😼🗂️
