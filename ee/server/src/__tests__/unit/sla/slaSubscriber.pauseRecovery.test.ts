@@ -166,17 +166,39 @@ describe('T278: committed creation pause survives publication recovery', () => {
       const committed = await readTicket();
       expect(committed.sla_policy_id).toBe(policyId);
       expect(committed.sla_paused_at).toBeTruthy();
-      expect(start).not.toHaveBeenCalled();
-      expect(signal).not.toHaveBeenCalled();
-
-      await __testHooks.handleTicketCreatedEvent(event);
-      expect(start).toHaveBeenCalledOnce();
+      // The SLA is committed, so the adapter starts it and signals the pause even though the stage
+      // event could not be published (F155); the publish failure is raised afterwards, so delivery
+      // recovery still redelivers the event below.
+      expect(calls).toEqual(['start', 'pause']);
       expect(start).toHaveBeenCalledWith('slaTicketWorkflow', expect.objectContaining({
         workflowId: `sla-ticket-${tenant}-${ticketId}`,
       }));
-      expect(getHandle).toHaveBeenCalledWith(`sla-ticket-${tenant}-${ticketId}`);
       expect(signal).toHaveBeenCalledExactlyOnceWith('pause', { reason });
-      expect(calls).toEqual(['start', 'pause']);
+
+      await __testHooks.handleTicketCreatedEvent(event);
+      // The redelivery repeats the same start and the same pause for the same ticket. A real
+      // Temporal server answers the repeated start with WorkflowExecutionAlreadyStartedError, which
+      // TemporalSlaBackend.startSlaTracking treats as started, so nothing runs twice; the committed
+      // pause timestamp and its single audit entry below are untouched either way.
+      expect(calls).toEqual(['start', 'pause', 'start', 'pause']);
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(start.mock.calls[1][0]).toBe(start.mock.calls[0][0]);
+      expect(start.mock.calls[1][1].workflowId).toBe(start.mock.calls[0][1].workflowId);
+      // The failed delivery starts the clock it just created, so it carries no recovery timing; the
+      // redelivery rebuilds it from the committed snapshot, keeping the pause timestamp and the
+      // deadlines that transaction wrote rather than a fresh clock.
+      expect(start.mock.calls[0][1].args[0].recoveryTiming).toBeUndefined();
+      expect(start.mock.calls[1][1].args[0].recoveryTiming).toEqual({
+        startedAt: new Date(committed.sla_started_at).toISOString(),
+        responseDeadline: new Date(committed.sla_response_due_at).toISOString(),
+        resolutionDeadline: new Date(committed.sla_resolution_due_at).toISOString(),
+        totalPauseMinutes: 0,
+        pausedAt: new Date(committed.sla_paused_at).toISOString(),
+        responseCompleted: false,
+      });
+      expect(getHandle).toHaveBeenCalledWith(`sla-ticket-${tenant}-${ticketId}`);
+      expect(signal).toHaveBeenCalledTimes(2);
+      expect(signal.mock.calls[1]).toEqual(signal.mock.calls[0]);
       expect(mocks.publish).toHaveBeenCalledTimes(2);
       expect(mocks.publish.mock.calls[1]).toEqual(mocks.publish.mock.calls[0]);
       expect(await readTicket()).toEqual(committed);
@@ -201,7 +223,10 @@ describe('T278: committed creation pause survives publication recovery', () => {
       const provenance = { workflowRunId: randomUUID(), workflowLineage: [randomUUID(), randomUUID()] };
       const workflowEvent = { ...event, payload: { ...event.payload, ...provenance } };
       await expect(__testHooks.handleTicketCreatedEvent(workflowEvent)).rejects.toThrow('stage publication unavailable');
-      expect(start).not.toHaveBeenCalled();
+      // The committed SLA is started despite the failed publish (F155); the pause and resume below
+      // then move the stored deadlines, and the redelivery has to start from those, not from this
+      // first dispatch's clock.
+      expect(start).toHaveBeenCalledOnce();
       const firstPublication = mocks.publish.mock.calls[0][0];
 
       vi.setSystemTime(new Date('2026-04-28T22:10:00Z'));
@@ -228,7 +253,9 @@ describe('T278: committed creation pause survives publication recovery', () => {
       await __testHooks.handleTicketCreatedEvent(workflowEvent);
       expect(await readTicket()).toEqual(committed);
       expect(await fixture.db('sla_audit_log').where({ tenant, ticket_id: ticketId })).toEqual(audit);
-      expect(start).toHaveBeenCalledTimes(state === 'resolved' ? 0 : 1);
+      // One start from the failed delivery, plus the recovery's own start unless the ticket is
+      // resolved by then — a resolved timer is never restarted.
+      expect(start).toHaveBeenCalledTimes(state === 'resolved' ? 1 : 2);
       expect(signal).toHaveBeenCalledTimes(state === 'paused' ? 1 : 0);
       if (state === 'paused') expect(signal).toHaveBeenCalledWith('pause', { reason: 'status_pause' });
       expect(mocks.publish.mock.calls[1][0]).toMatchObject({
@@ -242,7 +269,8 @@ describe('T278: committed creation pause survives publication recovery', () => {
       });
 
       if (state !== 'resolved') {
-        const input = start.mock.calls[0][1].args[0];
+        // The recovery's start, not the failed delivery's.
+        const input = start.mock.calls.at(-1)![1].args[0];
         expect(input.recoveryTiming).toEqual({
           startedAt: '2026-04-28T22:00:00.000Z',
           responseDeadline: '2026-04-28T23:10:00.000Z',
@@ -322,8 +350,10 @@ describe('T278: committed creation pause survives publication recovery', () => {
       await fixture.db('sla_policy_targets').where({ tenant, sla_policy_id: policyId })
         .update({ response_time_minutes: 5, resolution_time_minutes: 30 });
       await __testHooks.handleTicketCreatedEvent(event);
-      expect(start).toHaveBeenCalledOnce();
-      await slaTicketWorkflow(start.mock.calls[0][1].args[0]);
+      // The failed delivery started the committed SLA (F155); the recovery starts from the stored
+      // snapshot, and its input is the one the worker replays.
+      expect(start).toHaveBeenCalledTimes(2);
+      await slaTicketWorkflow(start.mock.calls.at(-1)![1].args[0]);
       expect(mocks.notifications.filter(n => n.phase === 'response')).toEqual([]);
       expect(mocks.escalations.filter(n => n.phase === 'response')).toEqual([]);
       expect(mocks.handlers.get('getState')!()).toMatchObject({
@@ -367,7 +397,9 @@ describe('T278: committed creation pause survives publication recovery', () => {
       .update({ response_time_minutes: 15, resolution_time_minutes: 30 });
     vi.setSystemTime(new Date('2026-05-04T08:30:00Z'));
     await __testHooks.handleTicketCreatedEvent(event);
-    const input = start.mock.calls[0][1].args[0];
+    // The recovery's start, three days after the failed delivery's own start (F155).
+    expect(start).toHaveBeenCalledTimes(2);
+    const input = start.mock.calls.at(-1)![1].args[0];
     expect(input.policyTargets[0]).toMatchObject({ response_time_minutes: 60, resolution_time_minutes: 120 });
     await slaTicketWorkflow(input);
     expect(mocks.handlers.get('getState')!()).toMatchObject({

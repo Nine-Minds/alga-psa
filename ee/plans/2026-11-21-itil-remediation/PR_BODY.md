@@ -67,7 +67,29 @@ policy to an existing board.
 
 ## Testing
 
-Current round: how the category migration writes, a board left without its standard set, the
+Current round: two suites that the lanes of the rounds before could not see, both this branch's own
+breakage, both fixed where the breakage belongs. No product behaviour changed.
+
+- **The connectionless migration fixture speaks the lock clauses.** Wrapping the category
+  migration's writes in a short transaction gave it two statements with no SQLite equivalent
+  (`SET LOCAL lock_timeout`, and the re-read's `FOR UPDATE`), and the compatibility suite runs the
+  real migration functions through that fixture. A migration must not know a test's engine, so the
+  fixture answers a `SET` as a no-op and drops a trailing row-lock clause from the read it
+  decorates, which still returns the same row; what those clauses guarantee stays covered by the
+  migration's PostgreSQL suite, including its concurrent-save trigger.
+- **The enterprise SLA recovery suite asserts the current publish contract.** When a post-commit
+  stage publish fails, the committed SLA now gets its timer and the failure is raised afterwards;
+  the community suites were updated with that change, the enterprise one is outside their config
+  and was not. It now requires the failing delivery to start the clock and signal the pause, and
+  pins what the redelivery adds: the same workflow id, no recovery timing on the first start
+  because it starts the clock it just created, the committed snapshot on the second, and a replay
+  that leaves the stored row and its single start/pause audit pair untouched.
+
+Suites run this round: `itilCategoryCompatibility` **6/6**, every other consumer of the fixture
+(**22** server files / **259** tests, including all of `server/src/test/unit/sla`, plus the `shared`,
+`documents`, `inventory` and `co-managed` cases) and `ee/server` `src/__tests__/unit/sla` **10/10**.
+
+Previous round: how the category migration writes, a board left without its standard set, the
 published board API text, and half an assessment on a template.
 
 - **The category migration writes row by row.** Every change runs in its own short transaction
@@ -102,7 +124,7 @@ published board API text, and half an assessment on a template.
   instead of every occurrence failing later; both halves or neither saves, a stored pair survives a
   refused update, and a board with the tenant's own priorities is unaffected.
 
-Suites run this round: `itilCategoriesPerBoardMigration` **34/34** (31 existing plus the three new
+Suites run that round: `itilCategoriesPerBoardMigration` **34/34** (31 existing plus the three new
 cases), `itilBoardLifecycle` **15/15**, `priorityBoardType` **13/13**, `itilBoardFieldRulesGuard`
 **38/38**, and `guard:ticket-board-field-rules` OK. `npm run lint:migrations` reports **0
 violations, 0 stale annotations**; `npm run artifacts:check` reports **clean (0 drifted files)**.

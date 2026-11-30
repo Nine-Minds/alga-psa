@@ -4812,3 +4812,49 @@ Checks: `priorityBoardType.integration` 13/13 with the new T325, which drives th
 
 Tweedledum and Tweedledee were finally stopped at the door together, instead of one of them being
 sent in to fail at the party. 👬🚪
+
+## Round of 2026-11-30: two suites the earlier rounds could not see (mc15)
+
+Both failures were this branch's own, and both were invisible from the lane the round that caused
+them ran.
+
+**`migrations/__tests__/itilCategoryCompatibility.test.ts`** (T256, T263) aborted on
+`SET LOCAL lock_timeout = '2s' - near "SET": syntax error`. The lock-timeout round
+(`077e28da8f`) wrapped every row write and both `categories` DDL statements of the category
+migration in `withShortTransaction`, and that suite runs the migration's real
+`migrateTenant`/`revertTenant` through the connectionless SQLite fixture, which hands SQL to
+`node:sqlite` after rewriting only `$n`, the three casts and `now()`. `SET LOCAL` is not the only
+clause of that round with no SQLite equivalent: `swapJson`'s re-read uses `forUpdate()`.
+
+The fixture is where this belongs, not the migration — a migration must not know a test's engine.
+A single in-memory connection has nothing to contend with, so both clauses are meaningless there:
+`itilSqliteKnex` now answers any `SET …` as a no-op and strips a trailing row-lock clause
+(`FOR UPDATE`/`NO KEY UPDATE`/`SHARE`/`KEY SHARE`, with `OF`/`NOWAIT`/`SKIP LOCKED`) from the read
+it decorates, which still returns the same row. What those clauses actually guarantee stays covered
+by `itilCategoriesPerBoardMigration.integration.test.ts` on Postgres, including its concurrent-save
+trigger. All 23 consumers of the fixture were re-run.
+
+**`ee/server/src/__tests__/unit/sla/slaSubscriber.pauseRecovery.test.ts`** (T278) still asserted the
+contract F155 replaced. `0ba1d7c237` stopped the subscriber from skipping the SLA backend actions
+when the post-commit stage publish fails — the committed SLA gets its timer, the publish error is
+raised afterwards — and updated the two CE suites in the same commit; `ee/server` is outside
+`server/vitest.config.ts`'s include globs, so the round's `server/src/test/unit/sla` run never
+loaded this one.
+
+Updated, not loosened. The failing delivery now has to start the clock and signal the pause
+(`calls` is `['start', 'pause']` before the redelivery, and `['start', 'pause', 'start', 'pause']`
+after), and what the redelivery adds is pinned where it is worth pinning: the two starts carry the
+same workflow name and id, the first carries no `recoveryTiming` because it starts the clock it
+just created, and the second carries the committed snapshot — `sla_started_at`, both due times,
+`totalPauseMinutes` 0 and the `sla_paused_at` the first transaction wrote. The committed row and
+the single `sla_started`/`sla_paused` audit pair are unchanged by the replay, which is what T278 is
+about. The three recovery tests that read the worker's input now read the *last* start call rather
+than index 0, since index 0 is the failed delivery's fresh start; a resolved ticket still gains no
+second start.
+
+Checks: the compatibility suite 6/6, every other fixture consumer (server 22 files / 259 tests
+including all of `src/test/unit/sla`, `shared`, `documents`, `inventory`, `co-managed`) and
+`ee/server` `src/__tests__/unit/sla` 10/10.
+
+The White Rabbit's watch has no mainspring in Wonderland, so nobody there can be late — and the Tin
+Man's clock was wound before the messenger ever set out. 🐇⏱️
