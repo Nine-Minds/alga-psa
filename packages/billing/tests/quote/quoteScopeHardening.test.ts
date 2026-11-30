@@ -296,6 +296,29 @@ describe('F5: a redaction of quote_items.cost reaches nested lines', () => {
     expect(updated.description).toBe('Firewall appliance v2');
   });
 
+  it('a cost-hidden editor that writes back what it was shown (cost: null) keeps the stored cost', async () => {
+    // QuoteForm sends `cost: item.cost ?? null` for every line; for this user `cost` was never in the read.
+    const updated: any = await updateQuoteItem(ITEM_ID, {
+      description: 'Firewall appliance',
+      quantity: 2,
+      unit_price: 50000,
+      cost: null,
+      cost_currency: null,
+    } as any);
+    expect(isActionFailure(updated)).toBe(false);
+    expect(updated.quantity).toBe(2);
+    const row = state.db.tables.quote_items.find((r: FakeRow) => r.quote_item_id === ITEM_ID);
+    expect(row?.quantity).toBe(2);
+    expect(row?.cost).toBe(30000);
+  });
+
+  it('a user who can read cost can still change or clear it', async () => {
+    state.rules = [];
+    const updated: any = await updateQuoteItem(ITEM_ID, { cost: null } as any);
+    expect(isActionFailure(updated)).toBe(false);
+    expect(state.db.tables.quote_items.find((r: FakeRow) => r.quote_item_id === ITEM_ID)?.cost).toBeNull();
+  });
+
   it('updateQuote and createQuote responses do not expose quote_items[n].cost', async () => {
     const updated: any = await updateQuote(QUOTE_ID, { title: 'Renamed' });
     expect(updated.title).toBe('Renamed');

@@ -468,6 +468,29 @@ function projectQuoteItemRecord<T extends object>(item: T, redactedFields: reado
     .project(item as Record<string, any>, QUOTE_LINE_RECORD_SOURCE) as T | null;
 }
 
+/**
+ * A caller never overwrites what its policy hides from it. Reads drop redacted fields (for example
+ * `quote_items.cost`), so an editor that writes back what it was shown would otherwise null the stored value.
+ * A patch key the stored row has but its projection lacks is dropped, leaving the stored value in place. The
+ * same policy decides both, so a write can never reach further than the read.
+ */
+function omitUnreadablePatchFields<P extends object>(
+  patch: P,
+  stored: object | undefined,
+  projected: object | null | undefined
+): P {
+  if (!stored || !projected) {
+    return patch;
+  }
+  const writable: Record<string, unknown> = { ...(patch as Record<string, unknown>) };
+  for (const key of Object.keys(writable)) {
+    if (Object.hasOwn(stored, key) && !Object.hasOwn(projected, key)) {
+      delete writable[key];
+    }
+  }
+  return writable as P;
+}
+
 const quoteReadSuppressedError = (): ActionPermissionError =>
   permissionError('Permission denied: Cannot read quotes', 'msp/quotes:errors.permissions.read');
 
@@ -1002,17 +1025,20 @@ export const updateQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const { quote: storedQuote, subject, authorizationKernel } = await assertQuoteReadAllowedForMutationWithDecision(
+  const { quote: storedQuote, decision: readDecision, subject, authorizationKernel } = await assertQuoteReadAllowedForMutationWithDecision(
     knex,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  const parsedInput = normalizeQuoteDates(updateQuoteSchema.parse({
+  const requestedInput = normalizeQuoteDates(updateQuoteSchema.parse({
     ...input,
     updated_by: input.updated_by ?? getActorUserId(user),
   }));
+  const parsedInput = readDecision.redactedFields?.length
+    ? omitUnreadablePatchFields(requestedInput, storedQuote, projectQuoteRecord(storedQuote, readDecision.redactedFields))
+    : requestedInput;
 
   // The stored row was authorized above; a patch that moves the quote to another client, or re-points its contact
   // or opportunity, creates a different record. That candidate is judged too, and everything hanging off the quote
@@ -1315,15 +1341,19 @@ export const updateQuoteItem = withAuth(async (
   if (typeof parsedInput.quote_id === 'string' && parsedInput.quote_id !== quoteItem.quote_id) {
     throw new Error('Quote item updates cannot move items across quotes.');
   }
-  const { decision } = await assertQuoteReadAllowedForMutationWithDecision(
+  const { quote: parentQuote, decision } = await assertQuoteReadAllowedForMutationWithDecision(
     knex,
     tenant,
     user as BillingAuthUser,
     quoteItem.quote_id,
     'Permission denied: Cannot update quote'
   );
+  const storedItem = parentQuote.quote_items?.find((item) => item.quote_item_id === quoteItemId);
+  const writableInput = decision.redactedFields?.length && storedItem
+    ? omitUnreadablePatchFields(parsedInput, storedItem, projectQuoteItemRecord(storedItem, decision.redactedFields))
+    : parsedInput;
 
-  const updatedItem = await QuoteItem.update(knex, tenant, quoteItemId, parsedInput);
+  const updatedItem = await QuoteItem.update(knex, tenant, quoteItemId, writableInput);
   return projectQuoteItemRecord(updatedItem, decision.redactedFields) ?? quoteReadSuppressedError();
   });
 });
