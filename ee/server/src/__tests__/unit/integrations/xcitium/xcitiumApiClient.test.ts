@@ -149,3 +149,8 @@ describe('Xcitium remote link generation', () => {
     await expect(makeClient().getRemoteControlUrl(1, selection)).rejects.toThrow();
   });
 });
+
+it('retains the readable OS name separately from its numeric build', async () => {
+  request.mockResolvedValue(inventory([{ ...device, os_name: 'Microsoft Windows 11 Pro (x64)', os_version: '10.0.26200' }]));
+  expect((await makeClient().listDevices(1))[0]).toMatchObject({ os_name: 'Microsoft Windows 11 Pro (x64)', os_version: '10.0.26200' });
+});

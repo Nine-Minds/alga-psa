@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapXcitiumDevice } from '../../../../lib/integrations/xcitium/mappers';
+import { mapXcitiumDevice, getXcitiumOsName } from '../../../../lib/integrations/xcitium/mappers';
 import { mapXcitiumAlertBatch, mapXcitiumAlertObservation } from '../../../../lib/integrations/xcitium/alertAdapter';
 
 describe('Xcitium inventory normalization', () => {
@@ -54,5 +54,20 @@ describe('Xcitium internal alert adapter (no live transport)', () => {
   });
   it('never synthesizes closure from an empty response', () => {
     expect(mapXcitiumAlertBatch({ complete: true, observations: [] }, context)).toEqual([]);
+  });
+});
+
+describe('Xcitium OS labels', () => {
+  const base = { id: 1, name: 'SYNTHETIC-PC', company: { id: 1 } };
+  it('uses the readable name for display and server classification, keeping the build separately', () => {
+    const device = { ...base, os_name: 'Microsoft Windows Server 2022 Standard (x64)', os_version: '10.0.20348' };
+    expect(getXcitiumOsName(device)).toBe(device.os_name);
+    const snapshot = mapXcitiumDevice(device, 'integration');
+    expect(snapshot.assetType).toBe('server');
+    expect(snapshot.extension).toMatchObject({ osType: device.os_name, osVersion: '10.0.20348' });
+  });
+  it('does not present a numeric build as an OS name', () => {
+    expect(getXcitiumOsName({ ...base, os_version: '10.0.19045' })).toBeUndefined();
+    expect(getXcitiumOsName({ ...base, os_version: 'Windows 10' })).toBe('Windows 10');
   });
 });

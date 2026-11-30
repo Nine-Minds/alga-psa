@@ -64,7 +64,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
     return matches && (filter === 'all' || (filter === 'imported' ? Boolean(device.assetId) : !device.assetId));
   });
   const columns: ColumnDefinition<Device>[] = [
-    { title: '', dataIndex: 'id', sortable: false, render: (_value, device) => <Checkbox id={`xcitium-select-device-${device.id}`}
+    { id: 'selection', title: '', dataIndex: 'id', width: '48px', sortable: false, render: (_value, device) => <Checkbox id={`xcitium-select-device-${device.id}`}
       aria-label={label('select', 'Select {{name}}', { name: device.name })} checked={selected.has(device.id)}
       disabled={!canImport || !selectable(device) || (!selected.has(device.id) && selected.size >= XCITIUM_IMPORT_BATCH_LIMIT)}
       onChange={event => setSelected(previous => {
@@ -76,7 +76,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
       <span className="font-medium">{device.name}</span>
       {!device.uuid && <div className="text-xs text-muted-foreground">{label('identityMissing', 'Device identity unavailable')}</div>}
     </div> },
-    { title: label('os', 'Operating system'), dataIndex: 'os' },
+    { title: label('os', 'Operating system'), dataIndex: 'os', render: value => value || label('unknown', 'Unknown') },
     { title: label('status', 'Status'), dataIndex: 'online', render: (_value, device) => device.deleted ? label('deleted', 'Deleted')
       : device.online === null ? label('unknown', 'Unknown') : device.online ? label('online', 'Online') : label('offline', 'Offline') },
     { title: label('owner', 'Enrollment owner'), dataIndex: 'ownerEmail' },

@@ -1,6 +1,6 @@
 import axios, { type AxiosInstance } from 'axios';
 import { z } from 'zod';
-import { xcitiumDeviceSelectionSchema, type XcitiumDeviceSelection } from './deviceIdentity';
+import { xcitiumDeviceSelectionSchema, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
 import { companySchema, deviceSchema, xcitiumId, XcitiumError, validateXcitiumToken, type XcitiumDevice } from './contracts';
 
 // Enrollment tokens stay inside this client and are never returned as inventory.
@@ -29,15 +29,78 @@ export function normalizeXcitiumUrl(value: string): string {
  */
 export class XcitiumApiClient {
   private readonly http: AxiosInstance;
+  private readonly inventoryHttp: AxiosInstance;
   constructor(input: { instanceUrl: string; token: string }) {
     const token = validateXcitiumToken(input.token);
+    const origin = normalizeXcitiumUrl(input.instanceUrl);
     this.http = axios.create({
-      baseURL: `${normalizeXcitiumUrl(input.instanceUrl)}/api/rest/v1`,
+      baseURL: `${origin}/api/rest/v1`,
       // Without the AJAX header this legacy endpoint silently ignores search
       // and pagination and returns an unfiltered default page.
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'x-auth-type': '2', 'x-auth-token': token },
       timeout: 30_000, maxRedirects: 0, maxContentLength: 10 * 1024 * 1024,
     });
+    // Vendor-documented regional gateways. Never forward credentials to a
+    // caller-provided gateway or follow redirects between regions.
+    this.inventoryHttp = axios.create({
+      baseURL: `https://${new URL(origin).hostname.endsWith('.itsm-us1.comodo.com')
+        ? 'api-gw.itsm-us1.comodo.com' : 'api-gw.cmdm.comodo.com'}/api/v2/itsm`,
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest',
+        Authorization: `CONESSO ${token}`, 'User-Agent': 'AlgaPSA/1.0' },
+      timeout: 30_000, maxRedirects: 0, maxContentLength: 10 * 1024 * 1024,
+    });
+  }
+
+  /** Called only after the company inventory validates this selected identity.
+   * Undefined means unsupported OS; an empty array means verified empty inventory.
+   */
+  async getSoftwareInventory(selection: XcitiumDeviceSelection): Promise<Array<{ name: string; version?: string | null; publisher?: string | null }> | undefined> {
+    const selected = xcitiumDeviceSelectionSchema.parse(selection);
+    const read = async (url: string, data?: unknown) => {
+      try {
+        return (await this.inventoryHttp.request({ method: data ? 'POST' : 'GET', url, data })).data;
+      } catch {
+        throw new XcitiumError('Unable to read Xcitium software inventory. Check the token’s access to the regional v2 API. Existing inventory was preserved.');
+      }
+    };
+    const summary = z.object({ $I: z.object({ id: xcitiumId, uuid: xcitiumUuid.optional(),
+      'uuid ': xcitiumUuid.optional(), os: z.object({ type: z.number().int() }) }) }).safeParse(
+      await read(`/devices/${selected.id}/summary`),
+    );
+    // The live API spells this field "uuid " (with a trailing space).
+    if (!summary.success || summary.data.$I.id !== selected.id
+      || (summary.data.$I.uuid ?? summary.data.$I['uuid ']) !== selected.uuid
+      || (summary.data.$I.uuid && summary.data.$I['uuid '] && summary.data.$I.uuid !== summary.data.$I['uuid '])) {
+      throw new XcitiumError('Xcitium software inventory device identity could not be verified. Existing inventory was preserved.');
+    }
+    // Windows is the verified inventory transport; do not clear other platforms.
+    if (summary.data.$I.os.type !== 3) return undefined;
+    const rows: Array<{ name: string; version?: string | null; publisher?: string | null }> = [];
+    const seen = new Set<number>();
+    let total: number | undefined;
+    for (let offset = 0; offset < 20_000; offset += 200) {
+      const parsed = z.object({ $I: z.object({
+        pagination: z.object({ count: z.number().int().nonnegative().max(20_000),
+          limit: z.literal(200), offset: z.number().int().nonnegative() }),
+        data: z.array(z.object({ id: z.number().int().safe(), name: z.string().trim().min(1).max(1024),
+          vendor: z.string().max(1024).nullish(), version: z.string().max(1024).nullish() })).max(200),
+      }) }).safeParse(await read(`/devices/windows/list-software-inventory/${selected.id}`,
+        { $S: { pagination: { limit: 200, offset } } }));
+      if (!parsed.success) throw new XcitiumError('Xcitium returned invalid software inventory. Existing inventory was preserved.');
+      const { pagination, data } = parsed.data.$I;
+      total ??= pagination.count;
+      if (pagination.count !== total || pagination.offset !== offset
+        || data.length !== Math.min(200, Math.max(0, total - offset))) {
+        throw new XcitiumError('Xcitium returned incomplete or changing software inventory. Existing inventory was preserved.');
+      }
+      for (const item of data) {
+        if (seen.has(item.id)) throw new XcitiumError('Xcitium repeated a software entry. Existing inventory was preserved.');
+        seen.add(item.id);
+        rows.push({ name: item.name, version: item.version, publisher: item.vendor });
+      }
+      if (rows.length === total) return rows;
+    }
+    throw new XcitiumError('Xcitium software inventory exceeded the supported limit. Existing inventory was preserved.');
   }
 
   private async read(path: '/company' | '/device/load' | '/web-rtc/remote-control', params?: Record<string, number>, data?: unknown): Promise<unknown> {

@@ -2,7 +2,8 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
-import { mapXcitiumDevice } from './mappers';
+import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
+import { mapXcitiumDevice, getXcitiumOsName } from './mappers';
 import { assertXcitiumPreviewEnabled, XCITIUM_TOKEN_SECRET, XcitiumError } from './contracts';
 import { XcitiumApiClient } from './xcitiumApiClient';
 import { xcitiumDeviceSelectionSchema, xcitiumDeviceSelectionsSchema, XCITIUM_IMPORT_BATCH_LIMIT, xcitiumUuid, type XcitiumDeviceSelection } from './deviceIdentity';
@@ -65,7 +66,7 @@ export async function listXcitiumCompanyDevices(tenant: string, mappingId: strin
       const asset = assetsById.get(String(device.id));
       return {
         id: device.id, uuid: device.uuid ?? null, name: device.friendly_name || device.name,
-        os: device.os_version ?? '', online: device.is_online ?? null,
+        os: getXcitiumOsName(device) ?? '', online: device.is_online ?? null,
         ownerEmail: device.owner?.email ?? '', deleted: Boolean(device.is_deleted),
         assetId: asset?.asset_id ?? null, differentClient: Boolean(asset && asset.client_id !== mapping.client_id),
       };
@@ -106,6 +107,16 @@ export async function syncXcitiumDeviceBatch(
     }
     return device;
   });
+  // Fetch and validate complete inventories before opening the write transaction.
+  // Bounded workers avoid flooding the API when importing a large selection.
+  const software = new Map<number, Awaited<ReturnType<XcitiumApiClient['getSoftwareInventory']>>>();
+  let nextDevice = 0;
+  await Promise.all(Array.from({ length: Math.min(4, devices.length) }, async () => {
+    while (nextDevice < devices.length) {
+      const device = devices[nextDevice++];
+      if (!device.is_deleted) software.set(device.id, await client.getSoftwareInventory({ id: device.id, uuid: device.uuid! }));
+    }
+  }));
   return knex.transaction(async trx => {
     const scoped = tenantDb(trx, tenant);
     const current = await scoped.table('rmm_organization_mappings')
@@ -133,6 +144,10 @@ export async function syncXcitiumDeviceBatch(
         snapshot,
       });
       if (result.action === 'failed') throw new XcitiumError('A device could not be imported. The company sync was rolled back.');
+      const inventory = software.get(device.id);
+      if (result.assetId && inventory !== undefined && (result.action === 'created' || result.action === 'updated')) {
+        await syncAssetSoftwareList(trx, tenant, result.assetId, inventory);
+      }
       if (result.action === 'created' || result.action === 'updated') imported++;
       if (result.assetId && (!existing || existing.client_id === current.client_id)
         && !device.is_deleted && device.owner?.email && current.contact_assignment_mode === 'auto') {
