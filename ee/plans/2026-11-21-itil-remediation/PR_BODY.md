@@ -67,7 +67,50 @@ policy to an existing board.
 
 ## Testing
 
-Current round: the deferred column drop, four defects and the Redis/SLA behaviour of an outage.
+Current round: how the category migration writes, a board left without its standard set, the
+published board API text, and half an assessment on a template.
+
+- **The category migration writes row by row.** Every change runs in its own short transaction
+  under a 2s `lock_timeout` (retried), which is the convention this repository already follows for
+  `categories` and `tickets`, and now also for this migration's DDL. A stored JSON site is scanned
+  without locks, then each candidate row is locked and read again so the swap applies to what was
+  just read — a save that lands in the gap is kept, proved with a trigger that edits the second
+  saved view while the first is being written. The journal row goes in ahead of the change it
+  describes and commits with it: a hand-written journal row whose swap never happened is completed
+  by a re-run without being journalled twice, and a run stopped mid-re-point is completed by a
+  re-run whose `down()` then reverts the swaps of both runs.
+- **An ITIL board can no longer be left without its standard set with no way back.** The migration
+  seeds every existing ITIL board and every board created afterwards is seeded, but a board the
+  previous version creates between the migration and the cutover was missed and nothing would ever
+  repair it. The board update now runs the same idempotent ensure, so saving the board gives it its
+  own copies, children under its own parents, matching the other ITIL board's standard rows, and
+  saving again writes nothing further. The AMP workspace import cannot produce such a board — no
+  import field maps to a board's kind — and a test pins that, together with no imported category
+  carrying a standard link and no imported priority carrying the standard flag.
+- **The guard sees one more call form.** The AMP ticket projection writes `board_id`, `priority_id`
+  and `category_id` with the table name and the row in variables, which the guard could not read.
+  It now resolves one hop by name; across the whole repository that found exactly that writer and
+  no false positive, and it is allow-listed with its reason (routing it through the rules would
+  drop every imported category under the fall-back policy). Four fixtures cover the new forms.
+- **The published board API says what the code does.** Delete named one of eight blockers and
+  promised an ITIL cleanup the API deliberately never performs, update omitted everything a type
+  switch does beyond moving two columns, create's registry entry still told callers to create a
+  status afterwards, and the 409 every delete blocker returns was undocumented. Corrected in the
+  route file and in the registry override file and regenerated; `artifacts:check` is clean.
+- **A ticket template may not keep half an assessment.** On a board that prices its priorities from
+  Impact × Urgency, saving a template with only one half is refused where the admin reads it,
+  instead of every occurrence failing later; both halves or neither saves, a stored pair survives a
+  refused update, and a board with the tenant's own priorities is unaffected.
+
+Suites run this round: `itilCategoriesPerBoardMigration` **34/34** (31 existing plus the three new
+cases), `itilBoardLifecycle` **15/15**, `priorityBoardType` **13/13**, `itilBoardFieldRulesGuard`
+**38/38**, and `guard:ticket-board-field-rules` OK. `npm run lint:migrations` reports **0
+violations, 0 stale annotations**; `npm run artifacts:check` reports **clean (0 drifted files)**.
+Each new case was also run against the code without its fix and fails there. `ampWorkspace.db.test`
+holds the new AMP board assertion but needs an isolated `amp_*_test` database, which this round did
+not provision; it is named in the round summary.
+
+Earlier rounds: the deferred column drop, four defects and the Redis/SLA behaviour of an outage.
 
 - **The column drop is out of this release** (deploy note above). `itilCleanupContract` T232 now
   asserts that no migration on the branch touches the columns and that no code reads or writes

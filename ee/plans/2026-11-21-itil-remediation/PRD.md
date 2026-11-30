@@ -182,9 +182,27 @@ shared create with the ITIL setup and the status helpers. Who calls what:
   statuses and the default priority a board made in settings has — the direct insert it replaced
   had no default priority at all.
 
-Nothing else creates a board. `TicketModel.findOrCreateBoard` and the `createBoardFromEmail` chain
-(the server action, the `EmailService` method and the workflow action) had no callers — by name or
-by import — and are deleted.
+`TicketModel.findOrCreateBoard` and the `createBoardFromEmail` chain (the server action, the
+`EmailService` method and the workflow action) had no callers — by name or by import — and are
+deleted.
+
+One exception, by design: the AMP workspace import creates boards of its own
+(`AmpWorkspaceImportService`'s "Imported workspace", and the generic `work_boards` projection in
+`workspaceAppliers.ts`). It is a create-only projection of a package that brings its own statuses,
+priorities and categories, so going through the one create would fabricate catalog rows the package
+owns. It cannot produce an ITIL board: no AMP field maps to `category_type` or `priority_type`
+(neither the spec's `work_boards` fields nor `WORKSPACE_MAPPING`), so both boards take the column
+default `custom`, imported priorities carry no standard flag and imported categories arrive without
+a board. T322 pins that, so an AMP field that changed it would fail there — and would then have to
+go through the one create, which seeds the set.
+
+**An ITIL board that is missing its standard set** (F158). The migration gives every ITIL board its
+set and every board created afterwards is seeded, but the migration runs before the new image serves
+traffic: a board the previous version creates in that window gets no per-board set, and until now
+nothing would ever give it one. The seeding is therefore reached from a third place in the same
+module — `updateBoardCore` runs the same idempotent ensure for a board that is and stays ITIL — so
+saving the board repairs it. The residual gap is honest: a board nobody saves or switches keeps an
+empty category list, which is exactly the symptom that makes an admin open it.
 
 ### Category migration
 
@@ -382,6 +400,28 @@ Where the built thing differs from this plan as written, or goes beyond it. Ever
   those paths use, which is what T240 drives.
 
 ### Added beyond the feature list
+
+- **F157, T319–T321: how the category migration writes.** Short transactions under a 2s
+  `lock_timeout`, a locked re-read of every stored JSON site before it is written, and the journal
+  row ahead of the change it describes. Described under "Category migration"; it changes nothing
+  about what the migration produces.
+
+- **F158, T322–T324: the per-board seeding reaches a board the deploy window missed**, the AMP
+  import's boards are pinned as non-ITIL, and the guard now sees a ticket write whose table name
+  and payload reach the call through variables (the AMP ticket projection, which stays a projection
+  and is allow-listed with that reason). Described under "Board lifecycle: one create".
+
+- **F159, T325: half an Impact/Urgency pair is refused when a ticket template is saved**, on a
+  board that prices its priorities from the pair, with the shared rule's own message. Before this,
+  such a template saved cleanly and every occurrence it generated failed later.
+
+- **The published API text for board create, update and delete** described behaviour the code does
+  not have (one of eight delete blockers; an ITIL cleanup the API deliberately never performs; a
+  type switch reduced to "both columns move together"; and, in the registry override file, an
+  instruction to create a status after creating a board, which the one create has done since F109).
+  The 409 every delete blocker returns was undocumented. Corrected in the two sources the artifacts
+  are generated from — `server/src/lib/api/openapi/routes/boards.ts` and
+  `ee/docs/api-registry/lookups.json` — and regenerated.
 
 - **Event connection recovery (F145, T255).** The slot log also records exhausted Redis
   connection attempts followed by repeated consumer-loop failures. `getClient()` cached the
