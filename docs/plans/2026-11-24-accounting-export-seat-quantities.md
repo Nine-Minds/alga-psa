@@ -205,18 +205,32 @@ HEAD. No app browser, database, container, shared infrastructure or CI polling w
 used. The implementation diff and documentation whitespace checks passed.
 
 Validation ran from `server` using `SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run
---config vitest.config.ts` with these explicit file filters:
+--config vitest.config.ts` with these explicit file filters (shown at their
+current paths):
 
 - `../packages/billing/tests/accountingExportLineQuantity.test.ts`
 - `../packages/billing/tests/accounting/accountingExportChargeExpansion.seatQuantities.test.ts`
 - `../packages/billing/tests/accounting/accountingExportChargeExpansion.delegatedTax.test.ts`
 - `../packages/billing/tests/accounting/quickBooksDesktopAdapter.test.ts`
 - `../packages/billing/tests/accounting/accountingCsv.test.ts`
-- `../packages/billing/src/adapters/accounting/delegatedFixedPlanTaxExport.test.ts`
+- `src/test/unit/accounting/delegatedFixedPlanTaxExport.test.ts`
 - `../packages/billing/src/adapters/accounting/exportCurrencyScaling.test.ts`
-- `../packages/integrations/src/lib/xero/__tests__/xeroInvoiceMapping.test.ts`
+- `src/test/unit/accounting/xeroInvoiceMapping.test.ts`
 - `../packages/integrations/src/lib/xero/xeroClientService.currency.test.ts`
 - `src/test/unit/accounting/xeroClientService.spec.ts`
 - `../packages/core/src/lib/formatters.test.ts`
 - `../packages/billing/tests/accountingCsvAdapterDates.test.ts`
 - `../packages/billing/tests/accountingExportAdapters.servicePeriods.wiring.test.ts`
+
+CI dependency repair: the cross-package export/emulator suites and their helper
+now live in `server/src/test/unit/accounting`, where the existing server Vitest
+include discovers them. This keeps test consumers above billing, integrations
+and the emulators in the Nx dependency graph, removing the reverse imports
+that broke the circular-dependency check and EE build task scheduling. Test
+assertions and production export behavior are unchanged.
+
+Focused CI verification passed: `scripts/check-circular-deps.mjs` against a
+fresh Nx project graph reports only the three existing baselined cycles, and
+`nx build-deps server --output-style=static` succeeds with the EE workflow
+environment. Nx cache and workspace data were directed into this worktree.
+No test suites or full Next.js build were run in this CI-fix round.

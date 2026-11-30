@@ -1,8 +1,8 @@
 import { expect } from 'vitest';
 import axios from 'axios';
 import { EmulatorHost, type EmulatorPackage } from '@alga-psa/emulator-host';
-import qbo from '../../../../emulators/qbo/src/index';
-import xero from '../../../../emulators/xero/src/index';
+import qbo from '../../../../../packages/emulators/qbo/src/index';
+import xero from '../../../../../packages/emulators/xero/src/index';
 import { XeroClientService, type XeroInvoicePayload } from '@alga-psa/integrations/lib/xero/xeroClientService';
 
 /** Real vendor HTTP surfaces; all state and synthetic credentials die with the host. */

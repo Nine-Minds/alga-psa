@@ -32,10 +32,10 @@ vi.mock('axios', () => {
   return { default: axios, ...axios };
 });
 
-import { XeroClientService, type XeroInvoicePayload } from '../xeroClientService';
+import { XeroClientService, type XeroInvoicePayload } from '../../../../../packages/integrations/src/lib/xero/xeroClientService';
 import { currencyFractionDigits, minorUnitsToUnitPriceText } from '@alga-psa/core';
-import { reconcileExportLineQuantity } from '../../../../../billing/src/adapters/accounting/exportLineQuantity';
-import { XeroEmulatorCore } from '../../../../../emulators/xero/src/core';
+import { reconcileExportLineQuantity } from '../../../../../packages/billing/src/adapters/accounting/exportLineQuantity';
+import { XeroEmulatorCore } from '../../../../../packages/emulators/xero/src/core';
 
 const TENANT = 'tenant-1';
 const FUTURE = new Date(Date.now() + 60 * 60 * 1000).toISOString();

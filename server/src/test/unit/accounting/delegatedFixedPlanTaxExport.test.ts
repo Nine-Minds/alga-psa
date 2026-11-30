@@ -71,7 +71,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   withTransaction: vi.fn(async (knex: any, cb: (trx: any) => Promise<unknown>) => cb(knex))
 }));
 
-vi.mock('../../services/accountingMappingResolver', () => ({
+vi.mock('../../../../../packages/billing/src/services/accountingMappingResolver', () => ({
   AccountingMappingResolver: class {
     resolveServiceMapping = vi.fn(async ({ serviceId }: { serviceId: string }) => ({
       external_entity_id: `item-${serviceId}`,
@@ -86,7 +86,7 @@ vi.mock('../../services/accountingMappingResolver', () => ({
   }
 }));
 
-vi.mock('../../services/accountingSync/accountingSyncSettings', () => ({
+vi.mock('../../../../../packages/billing/src/services/accountingSync/accountingSyncSettings', () => ({
   getAccountingSyncSettings: vi.fn(async () => ({
     defaultExpenseAccountRef: null,
     autoProvisionCustomers: false,
@@ -200,7 +200,7 @@ beforeEach(() => {
 
 describe('Xero export of a fixed-plan invoice with delegated tax', () => {
   it('sends net-only child lines while tax is pending in Xero', async () => {
-    const { XeroAdapter } = await import('./xeroAdapter');
+    const { XeroAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/xeroAdapter');
     const adapter = new XeroAdapter();
     const lines = seedFixedPlanInvoice('xero', 'pending_external', 0, [0, 0, 0]);
 
@@ -219,7 +219,7 @@ describe('Xero export of a fixed-plan invoice with delegated tax', () => {
   });
 
   it('sends each allocation its share of the imported tax once tax is external', async () => {
-    const { XeroAdapter } = await import('./xeroAdapter');
+    const { XeroAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/xeroAdapter');
     const adapter = new XeroAdapter();
     // Shares written by distributeExternalTaxToFixedDetails for an odd total.
     const lines = seedFixedPlanInvoice('xero', 'external', 2_501, [672, 914, 915]);
@@ -236,7 +236,7 @@ describe('Xero export of a fixed-plan invoice with delegated tax', () => {
 
 describe('QuickBooks Online export of a fixed-plan invoice with delegated tax', () => {
   it('omits the tax total while tax is pending in QuickBooks', async () => {
-    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QuickBooksOnlineAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/quickBooksOnlineAdapter');
     const adapter = new QuickBooksOnlineAdapter();
     const lines = seedFixedPlanInvoice('quickbooks_online', 'pending_external', 0, [0, 0, 0]);
 
@@ -250,7 +250,7 @@ describe('QuickBooks Online export of a fixed-plan invoice with delegated tax', 
   });
 
   it('reports the imported tax total as the sum of the allocation shares', async () => {
-    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QuickBooksOnlineAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/quickBooksOnlineAdapter');
     const adapter = new QuickBooksOnlineAdapter();
     const lines = seedFixedPlanInvoice('quickbooks_online', 'external', 2_501, [672, 914, 915]);
 
@@ -262,7 +262,7 @@ describe('QuickBooks Online export of a fixed-plan invoice with delegated tax', 
   });
 
   it('refuses the export when the allocations disagree with the parent', async () => {
-    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QuickBooksOnlineAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/quickBooksOnlineAdapter');
     const adapter = new QuickBooksOnlineAdapter();
     // The pre-fix state: parent zeroed for pending external tax, allocations
     // still carrying the billing engine's 10% GST.
@@ -314,8 +314,8 @@ describe('fixed-plan seat presentation across API adapters', () => {
     const allocation = currency === 'BHD' ? 5596 : 5599;
     const { lines, net, total } = seedSeatInvoice(adapterType, currency, seats, allocation);
     const scale = 10 ** currencyFractionDigits(currency);
-    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
-    const { XeroAdapter } = await import('./xeroAdapter');
+    const { QuickBooksOnlineAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/quickBooksOnlineAdapter');
+    const { XeroAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/xeroAdapter');
     const adapter = adapterType === 'xero' ? new XeroAdapter() : new QuickBooksOnlineAdapter();
     const result = await adapter.transform(context(adapterType, lines, false));
     const invoice = JSON.parse(JSON.stringify((result.documents[0].payload as any).invoice));
@@ -363,8 +363,8 @@ describe.each(['qbo', 'xero'] as const)('%s fixed-plan seats over emulator HTTP'
       // Use a real seeded contact; all pricing data still comes through shared
       // expansion and the actual adapter, never a handwritten invoice payload.
       harness.rows.tenant_external_entity_mappings[0].external_entity_id = emulator.contactId;
-      const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
-      const { XeroAdapter } = await import('./xeroAdapter');
+      const { QuickBooksOnlineAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/quickBooksOnlineAdapter');
+      const { XeroAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/xeroAdapter');
       const adapter = provider === 'qbo' ? new QuickBooksOnlineAdapter() : new XeroAdapter();
       const result = await adapter.transform(context(adapterType, lines, false));
       const invoice = (result.documents[0].payload as any).invoice;
@@ -453,7 +453,7 @@ describe('QBO serialized unit-price precision', () => {
     const emulator = await startSeatExportEmulator('qbo', harness.secrets);
     try {
       harness.rows.tenant_external_entity_mappings[0].external_entity_id = emulator.contactId;
-      const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+      const { QuickBooksOnlineAdapter } = await import('../../../../../packages/billing/src/adapters/accounting/quickBooksOnlineAdapter');
       const result = await new QuickBooksOnlineAdapter().transform(context('quickbooks_online', lines, false));
       const invoice = (result.documents[0].payload as any).invoice;
       const scale = 10 ** currencyFractionDigits(currency);
