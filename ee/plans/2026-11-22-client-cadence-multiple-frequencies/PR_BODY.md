@@ -114,26 +114,25 @@ agreed with each full monthly charge. Earlier headless browser evidence showed
 900.00 in successive monthly previews. No new browser walkthrough, database,
 container, production query, full-suite run or CI polling was performed this round.
 
-## Git review scope
+## Main integration and focused revalidation
 
-The file tree was previously reconciled with main at
-`7ead18eb06fd7e4704e5caece1798688af21dcc7`, but ancestry was not recorded.
-An ordinary content commit alone does not repair the three-dot diff. See
-[the exact host handoff](INTEGRATION.md) for omitted main files, ancestry repair,
-verification and commit messages. Approval of committed scope remains contingent
-on completing those Git operations. The staging attempt was denied access to the
-worktree's parent `index.lock`; no commit or ancestry repair could run in the sandbox.
-Mission Control must complete the host handoff. Nothing has been pushed or merged
-into main.
+The host preserved all 68 main-owned documents in `f569cd1bda` and started a normal
+merge of `7ead18eb06`. All 13 conflict files now contain the inspected, previously
+reconciled implementations, preserving main's per-line pricing, atomic Quick Add
+and shared quote builder alongside the cadence policy. The automatic merge's
+duplicate simulator test block was removed. Runtime source otherwise matches the
+reviewed pre-merge HEAD.
 
+Fresh focused validation: **182 tests passed across 14 suites** (134 billing,
+19 shared quote-builder, 29 simulator); billing and tooling TypeScript passed.
+All 68 main documents are preserved byte-for-byte. The prospective merge delta
+against pinned main is 232 paths; engine, migrations and the three deferred
+client-cycle writers match main. Existing reproduction and browser evidence is
+reused. See [the current normal-merge record](INTEGRATION.md) for completion and
+post-commit ancestry/scope checks. No push, production access or new external
+resources were made in this round.
 
-Rechecked on 2026-11-25 at `8e5b4a3cbd`: fetching main succeeded and confirmed
-`7ead18eb06`; all 68 omitted main files match that commit byte-for-byte. The
-three-dot diff remains 1,060 paths until the host records ancestry. The reviewed
-tip-to-main delta is 231 paths after excluding those omissions (232 with the
-integration record). Engine code, migrations and the deferred client-cycle writers
-match main. Staging was again denied at the parent worktree's `index.lock`, so
-this round cannot claim the blocking scope finding is resolved. The handoff now
-pins the current HEAD, explicitly stages the preserved files and integration
-record, and checks the final three-dot path set after the ancestry merge. No
-runtime code changed, and existing test/browser evidence was reused.
+The sandbox denied the single staging attempt at the parent worktree's
+`index.lock`; commit was not reached and no retry was made. All conflict contents
+are resolved, but Mission Control must stage them and finish the existing normal
+merge. Actual post-commit three-dot verification remains pending that host commit.
