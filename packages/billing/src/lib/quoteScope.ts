@@ -51,13 +51,9 @@ export function createQuoteScopeKernel(knex: Knex | Knex.Transaction): QuoteKern
   return createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider({ mutationGuards: [] }),
     bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(knex, input);
-        } catch {
-          return [];
-        }
-      },
+      // Fail closed: if the narrowing rules cannot be resolved the error propagates and the write is refused,
+      // rather than treating a client-limited user as unrestricted.
+      resolveRules: async (input) => resolveBundleNarrowingRulesForEvaluation(knex, input),
     }),
     rbacEvaluator: async () => true,
   });

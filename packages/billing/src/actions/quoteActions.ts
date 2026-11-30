@@ -367,13 +367,8 @@ function createQuoteAuthorizationKernel(knex: Knex | Knex.Transaction, includeAp
         : [],
     }),
     bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(knex, input);
-        } catch {
-          return [];
-        }
-      },
+      // Fail closed: unresolved narrowing rules must not read as "no restriction" (this kernel also gates writes).
+      resolveRules: async (input) => resolveBundleNarrowingRulesForEvaluation(knex, input),
     }),
     rbacEvaluator: async () => true,
   });

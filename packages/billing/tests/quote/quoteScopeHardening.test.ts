@@ -27,6 +27,7 @@ const ITEM_ID = '55555555-5555-4555-8555-555555555555';
 const state = vi.hoisted(() => ({
   db: null as any,
   rules: [] as any[],
+  rulesError: null as Error | null,
   numbering: { issued: 0 },
   user: null as any,
 }));
@@ -46,7 +47,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 
 // The bundle-rule source and the tenant/subject lookups of the create check: the kernel itself is real.
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => state.rules,
+  resolveBundleNarrowingRulesForEvaluation: async () => {
+    if (state.rulesError) throw state.rulesError;
+    return state.rules;
+  },
 }));
 vi.mock('@alga-psa/authorization/subject/tenantScope', () => ({
   probeTenantAuthorizationScope: async () => ({ publishedAssignments: state.rules.length > 0, resolverSubjects: false }),
@@ -248,6 +252,7 @@ const draftItem = (extra: FakeRow = {}) => ({
 
 beforeEach(() => {
   state.rules = [];
+  state.rulesError = null;
   state.numbering.issued = 0;
   state.user = { user_id: USER_ID, id: USER_ID, tenant: TENANT_ID, user_type: 'internal', roles: [], clientId: null };
   seed();
@@ -515,6 +520,30 @@ describe('F3: reparenting a quote is judged on the candidate record', () => {
     expect(isActionFailure(result)).toBe(true);
     expect(JSON.stringify(result)).toContain("opportunity_id does not belong to this quote's client");
     expect(state.db.tables.quotes[0].client_id).toBe(CLIENT_A);
+  });
+
+  it('fails closed when the narrowing rules cannot be resolved: the reparent is refused and the quote is unchanged', async () => {
+    state.rules = [scopeRule(CLIENT_A)]; // a published assignment exists, so the rules are resolved...
+    state.rulesError = new Error('bundle rule store unavailable'); // ...and resolution fails
+
+    const outcome: any = await updateQuote(QUOTE_ID, { client_id: CLIENT_B }).then((value) => value, (error) => error);
+
+    const refused = outcome instanceof Error || isActionFailure(outcome);
+    expect(refused).toBe(true);
+    expect(state.db.tables.quotes[0].client_id).toBe(CLIENT_A);
+  });
+
+  it('authorizeQuoteWrite rejects when the narrowing rules cannot be resolved', async () => {
+    state.rules = [scopeRule(CLIENT_A)]; // a published assignment exists, so the rules are resolved...
+    state.rulesError = new Error('bundle rule store unavailable'); // ...and resolution fails
+    const { authorizeQuoteWrite } = await import('../../src/lib/quoteScope');
+
+    await expect(
+      authorizeQuoteWrite(state.db, {
+        subject: { tenant: TENANT_ID, userId: USER_ID, userType: 'internal', roleIds: [], teamIds: [], managedUserIds: [], clientId: null, portfolioClientIds: [] } as any,
+        candidate: { quote_id: QUOTE_ID, client_id: CLIENT_B, created_by: USER_ID },
+      })
+    ).rejects.toThrow('bundle rule store unavailable');
   });
 
   it('allows an authorized reparent once the dependent references are valid for the destination client', async () => {

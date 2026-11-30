@@ -16,7 +16,7 @@ const CONTACT_A = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 const CONTACT_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
 const QUOTE_ID = '33333333-3333-4333-8333-333333333333';
 
-const state = vi.hoisted(() => ({ db: null as any, rules: [] as any[], numbering: { issued: 0 } }));
+const state = vi.hoisted(() => ({ db: null as any, rules: [] as any[], rulesError: null as Error | null, numbering: { issued: 0 } }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -25,7 +25,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 }));
 
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => state.rules,
+  resolveBundleNarrowingRulesForEvaluation: async () => {
+    if (state.rulesError) throw state.rulesError;
+    return state.rules;
+  },
 }));
 vi.mock('@alga-psa/authorization/subject/tenantScope', () => ({
   probeTenantAuthorizationScope: async () => ({ publishedAssignments: state.rules.length > 0, resolverSubjects: false }),
@@ -101,6 +104,7 @@ let service: QuoteService;
 beforeEach(() => {
   vi.clearAllMocks();
   state.rules = [];
+  state.rulesError = null;
   state.numbering.issued = 0;
   state.db = createFakeQuoteDb({
     quotes: [{ tenant: TENANT_ID, quote_id: QUOTE_ID, client_id: CLIENT_A, contact_id: null, opportunity_id: null, title: 'Stored' }],
@@ -172,6 +176,17 @@ describe('REST update runs the shared reparent guard (F3)', () => {
     expect(quoteModel.update).not.toHaveBeenCalled();
     expect(state.db.tables.quotes[0].client_id).toBe(CLIENT_A);
     expect((await handleApiError(failure)).status).toBe(403);
+  });
+
+  it('fails closed when the narrowing rules cannot be resolved: the client change is rejected and the row is unchanged', async () => {
+    state.rules = [scopeRule(CLIENT_A)]; // a published assignment exists, so the rules are resolved...
+    state.rulesError = new Error('bundle rule store unavailable'); // ...and resolution fails
+
+    const failure = await service.update(QUOTE_ID, { client_id: CLIENT_B } as any, context).then(() => null, (error) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(quoteModel.update).not.toHaveBeenCalled();
+    expect(state.db.tables.quotes[0].client_id).toBe(CLIENT_A);
   });
 
   it('rejects an authorized reparent that leaves a stale contact (400), without writing', async () => {
