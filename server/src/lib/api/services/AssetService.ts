@@ -405,7 +405,8 @@ export class AssetService extends BaseService<any> {
     assetId: string,
   ): Promise<void> {
     const record = await this.loadAuthorizationRecord(trx, context.tenant, assetId, true);
-    const allowed = record && await authorizeApiResource({
+    // Like the ticket and document checks below, a write with no loaded principal is refused rather than crashing.
+    const allowed = record && context.user && await authorizeApiResource({
       knex: trx,
       tenant: context.tenant,
       user: context.user,
