@@ -2978,6 +2978,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "available-unused"
           },
           {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the closed context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "available-unused"
+          },
+          {
             "path": "ticket.changes",
             "type": "string",
             "description": "Rendered HTML change list; assembled (from payload.changes) but not referenced by ticket-closed.",
@@ -3360,6 +3367,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Ticket description body; assembled into the comment context but not referenced by this template.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "available-unused"
           },
           {
@@ -4182,6 +4196,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "available-unused"
           },
           {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "available-unused"
+          },
+          {
             "path": "ticket.requesterEmail",
             "type": "string",
             "description": "Requester email in isolation; assembled but unused.",
@@ -4846,6 +4867,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "available-unused"
           },
           {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the updated context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "available-unused"
+          },
+          {
             "path": "ticket.requesterEmail",
             "type": "string",
             "description": "Requester email in isolation; assembled but unused.",
@@ -5011,6 +5039,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Ticket description body; assembled but not referenced.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the updated context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "available-unused"
           },
           {
@@ -5243,6 +5278,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "available-unused"
           },
           {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "available-unused"
+          },
+          {
             "path": "ticket.requesterEmail",
             "type": "string",
             "description": "Requester email in isolation; assembled but unused.",
@@ -5455,6 +5497,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Ticket description body; assembled into the closed context but not referenced by this template.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the closed context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "available-unused"
           },
           {
