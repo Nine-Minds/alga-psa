@@ -553,8 +553,11 @@ All three merges are committed as real two-parent merges: `06127ad4bf`
 `4074d85bf4`). Main's per-line pricing, atomic Quick Add and the shared
 quote-to-contract builder survive alongside the cadence policy.
 
-The third merge was conflict-free, and the branch is level with
-`origin/main`. Of main's 223 changed paths the only ones this card also touches
+The third merge was conflict-free, and it took the branch level with
+`4074d85bf4`. Main has since gained eight commits (SCIM provisioning and
+co-managed sign-in, up to `72be48524a`); they touch no file this branch
+touches, so no fourth merge was taken. Of main's 223 changed paths the only
+ones this card also touches
 are the eight generated OpenAPI and MCP/chat registry artifacts; those were
 regenerated, and the generators' output is byte-identical to the auto-merge.
 None of main's 94 new commits adds a writer of `billing_frequency` or
