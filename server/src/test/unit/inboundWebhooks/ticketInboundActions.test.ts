@@ -124,7 +124,9 @@ describe('ticket inbound webhook actions', () => {
       }),
       'tenant-a',
       'trx',
-      {},
+      // D7: a webhook never loses a ticket, so the create funnel repairs a priority or category
+      // that does not fit the mapped board instead of refusing it.
+      { boardFieldPolicy: 'fallback' },
       expect.objectContaining({ publisher: expect.anything() }),
       undefined,
       undefined,
@@ -209,6 +211,8 @@ describe('ticket inbound webhook actions', () => {
       'alert-42',
       { knex: 'trx' },
     );
+    // R6: the fall-back policy, the same one the webhook create uses. A board-owned field that does
+    // not fit is repaired or dropped; the update is never lost for it (T312).
     expect(mocks.updateTicket).toHaveBeenCalledWith(
       'ticket-1',
       {
@@ -218,6 +222,7 @@ describe('ticket inbound webhook actions', () => {
       },
       'tenant-a',
       'trx',
+      { boardFieldPolicy: 'fallback' },
     );
   });
 
@@ -349,6 +354,7 @@ describe('ticket inbound webhook actions', () => {
       },
       'tenant-a',
       'trx',
+      { boardFieldPolicy: 'fallback' },
     );
 
     mocks.updateTicket.mockRejectedValueOnce(new Error('Invalid status for board'));

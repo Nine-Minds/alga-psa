@@ -590,6 +590,7 @@
         "empty": "Este tablero ya tiene todas las categorías estándar."
       },
       "errors": {
+        "import": "No se pudieron importar las categorías. Inténtelo de nuevo.",
         "missingParents": "No se pueden importar subcategorías sin sus categorías padre. Selecciona también: {{parents}}",
         "duplicate": "La categoría ya existe en este tablero",
         "create": "No se pudo crear la categoría. Inténtelo de nuevo.",

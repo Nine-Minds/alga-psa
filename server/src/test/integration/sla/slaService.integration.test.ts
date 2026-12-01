@@ -722,11 +722,13 @@ describe('SLA Service Integration Tests', () => {
           expect(result.success).toBe(true);
           expect(result.sla_policy_id).toBe(slaPolicyId);
           expect(result.sla_started_at).toEqual(createdAt);
+          // Opening is inclusive: the delayed timer starts at 09:00:00, not
+          // 09:01 (the stored '09:00:00' used to lose its opening minute).
           expect(result.sla_response_due_at!.toISOString()).toBe(shouldDelay
-            ? '2026-07-14T09:31:00.000Z'
+            ? '2026-07-14T09:30:00.000Z'
             : '2026-07-13T10:30:00.000Z');
           expect(result.sla_resolution_due_at!.toISOString()).toBe(shouldDelay
-            ? '2026-07-14T11:01:00.000Z'
+            ? '2026-07-14T11:00:00.000Z'
             : '2026-07-13T12:00:00.000Z');
           const savedTicket = await tenantTable(db, tenantId, 'tickets').where({ ticket_id: ticketId }).first();
           expect(savedTicket.sla_policy_id).toBe(slaPolicyId);

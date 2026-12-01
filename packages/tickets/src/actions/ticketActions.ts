@@ -74,7 +74,12 @@ import {
 } from '@alga-psa/event-bus/events';
 
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
-import { findPriorityBoardTypeProblem, findTicketUpdatePriorityBoardTypeProblem, PriorityBoardTypeError } from '../lib/ticketFieldReferences';
+import {
+  findPriorityBoardTypeProblem,
+  PriorityBoardTypeError,
+  resolveTicketPriorityFieldsOrThrow,
+  prepareTicketFieldPatchOrThrow,
+} from '../lib/ticketFieldReferences';
 import { TicketModel, CreateTicketInput } from '@alga-psa/shared/models/ticketModel';
 import { resolveAssetBillingProfileIdForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import {
@@ -91,7 +96,6 @@ import {
 import { TicketModelEventPublisher } from '@alga-psa/shared/services/tickets/ticketModelEventPublisher';
 import { createTicketWithSideEffects } from '@alga-psa/shared/services/tickets/createTicketWithSideEffects';
 import { TicketModelAnalyticsTracker } from '../lib/adapters/TicketModelAnalyticsTracker';
-import { calculateItilPriority } from '@alga-psa/tickets/lib/itilUtils';
 import { enforceTicketCloseRules, TicketCloseValidationError, type CloseRuleFailure } from '../lib/validateTicketClosure';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -149,11 +153,6 @@ import { createTicketRichTextParagraph } from '../lib/ticketRichText';
 import { assertAllowedTicketUpdateOptions } from '../lib/ticketUpdateAuthorization';
 import { revertBundlePropagationForChild } from './ticketBundleUtils';
 import {
-  buildTicketResolutionSlaStageCompletionEvent,
-  buildTicketResolutionSlaStageEnteredEvent,
-  publishWorkflowTicketSlaStageEvent,
-} from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
-import {
   parseTicketStatusFilterValue,
   shouldApplyOpenOnlyStatusFilter,
 } from '../lib/ticketStatusFilter';
@@ -161,18 +160,22 @@ import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErr
 import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
 import { addTicketResourceCore, publishTicketResourceEvent } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import { assertBoardAcceptsTickets } from './ticketBoardGuards';
+import { getSlaCancellationHook, registerSlaCancellationHook } from '../lib/slaIntegrationHooks';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
-// SLA cancellation is injected by the composition layer to avoid tickets→sla cross-package violation
-let _cancelSlaFn: ((tenantId: string, ticketId: string) => Promise<void>) | null = null;
-
+// SLA cancellation is injected by the composition layer to avoid tickets→sla cross-package
+// violation. The hook is held on `globalThis` (see `lib/slaIntegrationHooks`): this module is
+// bundled separately for startup code and for server actions, so a module variable registered in
+// one would be invisible in the other (F122).
 export async function registerSlaCancellation(fn: (tenantId: string, ticketId: string) => Promise<void>): Promise<void> {
-  _cancelSlaFn = fn;
+  registerSlaCancellationHook(fn);
 }
 
 // Reported as a bare string rather than returned as a payload, so withAuth's
 // boundary never sees the messageKey. Localize before flattening.
 async function ticketBulkFailureMessage(error: unknown, fallback: string): Promise<string> {
-  const expected = ticketActionErrorFrom(error);
+  // A bulk step can rethrow the field error an inner action already returned (a refused priority
+  // or category), so an action-error shape is reported as itself rather than as the fallback.
+  const expected = isTicketActionError(error) ? error : ticketActionErrorFrom(error);
   if (expected) {
     const candidate = (await localizeActionError(expected)) as unknown as {
       actionError?: unknown;
@@ -549,29 +552,9 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
                 throw new Error('Created ticket could not be reloaded after insert.');
             }
 
-            const enteredSlaEvent = buildTicketResolutionSlaStageEnteredEvent({
-              tenantId: tenant,
-              ticketId: ticketResult.ticket_id,
-              itilPriorityLevel: fullTicket.itil_priority_level,
-              enteredAt: fullTicket.entered_at,
-            });
-            if (enteredSlaEvent) {
-              registerAfterCommit(trx, () =>
-                publishWorkflowEvent({
-                  eventType: enteredSlaEvent.eventType,
-                  payload: enteredSlaEvent.payload,
-                  ctx: {
-                    tenantId: tenant,
-                    actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-                    occurredAt: (fullTicket.entered_at instanceof Date
-                      ? fullTicket.entered_at.toISOString()
-                      : fullTicket.entered_at) || new Date().toISOString(),
-                  },
-                  idempotencyKey: enteredSlaEvent.idempotencyKey,
-                }),
-                `${enteredSlaEvent.eventType} ticket=${ticketResult.ticket_id}`
-              );
-            }
+            // TICKET_SLA_STAGE_ENTERED belongs to the moment the SLA starts: the ticket has no
+            // policy and no due time yet here, and the TICKET_CREATED subscriber publishes it
+            // with the ones it stamps (F129).
 
             return convertDates(fullTicket);
         });
@@ -650,33 +633,19 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       const itil_impact = data.get('itil_impact');
       const itil_urgency = data.get('itil_urgency');
 
-      // For ITIL boards, calculate priority and map to standard_priorities record
-      let finalPriorityId = data.get('priority_id') as string;
-
-      if (itil_impact && itil_urgency) {
-        // Calculate ITIL priority level
-        const priorityLevel = calculateItilPriority(parseInt(itil_impact as string), parseInt(itil_urgency as string));
-
-        // Map priority level to ITIL priority name pattern
-        const priorityNamePattern = `P${priorityLevel} -%`;
-
-        // Get the corresponding ITIL priority record from tenant's priorities table
-        const itilPriorityRecord = await tenantScopedTable(trx, 'priorities', tenant)
-          .where('is_from_itil_standard', true)
-          .where('priority_name', 'like', priorityNamePattern)
-          .where('item_type', 'ticket')
-          .first();
-
-        if (itilPriorityRecord) {
-          finalPriorityId = itilPriorityRecord.priority_id;
-        }
-      }
-
+      // R3/R4: one rule decides the priority, Impact and Urgency. Impact × Urgency picks the
+      // priority only on a board that uses ITIL priorities, and is found by `itil_priority_level`
+      // (D8) rather than by a `P{n} -` name; on a board with the tenant's own priorities neither
+      // value is stored. MSP create is interactive, so a value that does not fit is refused (R6).
       const addBoardId = data.get('board_id') as string;
-      if (addBoardId && finalPriorityId) {
-        const priorityProblem = await findPriorityBoardTypeProblem(trx, tenant, addBoardId, finalPriorityId);
-        if (priorityProblem) throw new PriorityBoardTypeError(priorityProblem);
-      }
+      const resolvedPriority = await resolveTicketPriorityFieldsOrThrow(trx, tenant, {
+        boardId: addBoardId || null,
+        priorityId: (data.get('priority_id') as string) || null,
+        itilImpact: itil_impact === null || itil_impact === '' ? null : parseInt(itil_impact as string, 10),
+        itilUrgency: itil_urgency === null || itil_urgency === '' ? null : parseInt(itil_urgency as string, 10),
+        policy: 'refuse',
+      });
+      const finalPriorityId = resolvedPriority.priority_id as string;
 
       // Convert FormData to CreateTicketInput format
       const createTicketInput: CreateTicketInput = {
@@ -705,9 +674,9 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         category_id: category_id === '' ? undefined : (category_id as string),
         subcategory_id: subcategory_id === '' ? undefined : (subcategory_id as string),
         priority_id: finalPriorityId, // Always use priority_id (mapped from ITIL if needed)
-        // ITIL-specific fields (kept for UI display)
-        itil_impact: itil_impact ? parseInt(itil_impact as string) : undefined,
-        itil_urgency: itil_urgency ? parseInt(itil_urgency as string) : undefined,
+        // ITIL-specific fields (kept for UI display), as the one rule resolved them.
+        itil_impact: resolvedPriority.itil_impact ?? undefined,
+        itil_urgency: resolvedPriority.itil_urgency ?? undefined,
         due_date: due_date === '' ? undefined : (due_date as string),
         entered_by: user.user_id,
         source: 'web_app',
@@ -960,29 +929,8 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         });
       }
 
-      const enteredSlaEvent = buildTicketResolutionSlaStageEnteredEvent({
-        tenantId: tenant,
-        ticketId: ticketResult.ticket_id,
-        itilPriorityLevel: fullTicket.itil_priority_level,
-        enteredAt: fullTicket.entered_at,
-      });
-      if (enteredSlaEvent) {
-        registerAfterCommit(trx, () =>
-          publishWorkflowEvent({
-            eventType: enteredSlaEvent.eventType,
-            payload: enteredSlaEvent.payload,
-            ctx: {
-              tenantId: tenant,
-              actor: { actorType: 'USER' as const, actorUserId: user.user_id },
-              occurredAt: (fullTicket.entered_at instanceof Date
-                ? fullTicket.entered_at.toISOString()
-                : fullTicket.entered_at) || new Date().toISOString(),
-            },
-            idempotencyKey: enteredSlaEvent.idempotencyKey,
-          }),
-          `${enteredSlaEvent.eventType} ticket=${ticketResult.ticket_id}`
-        );
-      }
+      // TICKET_SLA_STAGE_ENTERED is published by the TICKET_CREATED subscriber, where the SLA is
+      // started and its due times are known (F129).
 
       // Server-specific: Revalidate cache paths
       revalidatePath('/msp/tickets');
@@ -1278,6 +1226,18 @@ export const duplicateTicketBatch = withAuth(async (
             entered_by: user.user_id,
           });
 
+          // A copy carries the source's priority, Impact and Urgency, so the three have to agree on
+          // the copy's board: Impact × Urgency decides the priority on an ITIL board and neither is
+          // stored elsewhere (R4). Duplicate is interactive, so a source that cannot be copied
+          // coherently is refused rather than silently re-prioritised (R6).
+          const copyPriority = await resolveTicketPriorityFieldsOrThrow(trx, tenant, {
+            boardId: source.board_id ?? null,
+            priorityId: source.priority_id ?? null,
+            itilImpact: source.itil_impact ?? null,
+            itilUrgency: source.itil_urgency ?? null,
+            policy: 'refuse',
+          });
+
           // LEVERAGE: pattern ticket-create-composition — single Duplicate still composes creation by hand in addTicket; moving it onto createTicketWithSideEffects removes this second composition (batch-duplicate plan, R1)
           const createdTicket = await createTicketWithSideEffects(trx, tenant, {
             actor: { type: 'user', userId: user.user_id },
@@ -1289,9 +1249,9 @@ export const duplicateTicketBatch = withAuth(async (
               location_id: source.location_id ?? undefined,
               category_id: source.category_id ?? undefined,
               subcategory_id: source.subcategory_id ?? undefined,
-              priority_id: source.priority_id ?? undefined,
-              itil_impact: source.itil_impact ?? undefined,
-              itil_urgency: source.itil_urgency ?? undefined,
+              priority_id: copyPriority.priority_id ?? undefined,
+              itil_impact: copyPriority.itil_impact ?? undefined,
+              itil_urgency: copyPriority.itil_urgency ?? undefined,
               assigned_to: source.assigned_to ?? undefined,
               description: draft.description,
               source: 'web_app',
@@ -1599,36 +1559,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         updateData.due_date = null;
       }
 
-      // Handle ITIL priority calculation if impact or urgency is being updated
-      if (('itil_impact' in updateData || 'itil_urgency' in updateData)) {
-        const newImpact = 'itil_impact' in updateData ? updateData.itil_impact : currentTicket.itil_impact;
-        const newUrgency = 'itil_urgency' in updateData ? updateData.itil_urgency : currentTicket.itil_urgency;
-
-        if (newImpact && newUrgency) {
-          // Calculate ITIL priority level
-          const priorityLevel = calculateItilPriority(newImpact, newUrgency);
-
-          // Map priority level to ITIL priority name pattern
-          const priorityNamePattern = `P${priorityLevel} -%`;
-
-          // Get the corresponding ITIL priority record from tenant's priorities table
-          const itilPriorityRecord = await tenantScopedTable(trx, 'priorities', tenant)
-            .where('is_from_itil_standard', true)
-            .where('priority_name', 'like', priorityNamePattern)
-            .where('item_type', 'ticket')
-            .first();
-
-          if (itilPriorityRecord) {
-            updateData.priority_id = itilPriorityRecord.priority_id;
-            updateData.itil_priority_level = priorityLevel;
-          }
-        }
-      }
-
-      // The priority family must match the board's priority_type. Checked only when this patch changes
-      // the priority or board, so an unrelated update still works on legacy mismatched tickets.
-      const priorityProblem = await findTicketUpdatePriorityBoardTypeProblem(trx, tenant, currentTicket, updateData);
-      if (priorityProblem) throw new PriorityBoardTypeError(priorityProblem);
+      // R2/R4/R5/R6 in one place: Impact × Urgency decides the priority on a board that uses ITIL
+      // priorities (found by level, D8), a direct priority change clears a stored assessment (D5),
+      // one value without the other is refused, the priority's family must fit the board, and the
+      // category must be the board's — another ITIL board's copy of a standard category is
+      // translated to this board's. Runs only when the patch touches one of those fields or the
+      // board, so an unrelated edit still saves on a legacy ticket whose stored values already
+      // mismatch (D3).
+      await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
 
       // Validate location belongs to the client if provided
       if ('location_id' in updateData && updateData.location_id) {
@@ -2024,17 +1962,6 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           toState: updatedTicket.status_id,
         });
 
-        const slaCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
-          tenantId: tenant,
-          ticketId: id,
-          itilPriorityLevel: currentTicket.itil_priority_level,
-          enteredAt: currentTicket.entered_at,
-          closedAt: occurredAt,
-        });
-        if (slaCompletionEvent) {
-          await publishWorkflowTicketSlaStageEvent(slaCompletionEvent, workflowCtx);
-        }
-
         // Track ticket resolved analytics
         captureAnalytics('ticket_resolved', {
           time_to_resolution: currentTicket.entered_at ?
@@ -2204,6 +2131,8 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
         't.*',
         's.name as status_name',
         'p.priority_name',
+        // D8: the ticket's ITIL level is its priority's level, not the stored ticket column.
+        'p.itil_priority_level as priority_itil_level',
         'c.board_name',
         'cat.category_name',
         'co.client_name as client_name',
@@ -2371,6 +2300,7 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
           client_name,
           entered_by_name,
           assigned_to_name,
+          priority_itil_level,
           ...rest
         } = ticket;
 
@@ -2391,7 +2321,7 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
           // Convert null ITIL fields to undefined for proper type compatibility
           itil_impact: rest.itil_impact === null || rest.itil_impact === undefined ? undefined : rest.itil_impact,
           itil_urgency: rest.itil_urgency === null || rest.itil_urgency === undefined ? undefined : rest.itil_urgency,
-          itil_priority_level: rest.itil_priority_level === null || rest.itil_priority_level === undefined ? undefined : rest.itil_priority_level,
+          itil_priority_level: priority_itil_level === null || priority_itil_level === undefined ? undefined : priority_itil_level,
           // Convert null optional fields to undefined for proper type compatibility
           estimated_hours: rest.estimated_hours === null || rest.estimated_hours === undefined ? undefined : rest.estimated_hours,
           due_date: rest.due_date === null || rest.due_date === undefined ? undefined : rest.due_date
@@ -2512,8 +2442,9 @@ export const deleteTicket = withAuth(async (
 
     if (result.deleted) {
       try {
-        if (_cancelSlaFn) {
-          await _cancelSlaFn(tenant, ticketId);
+        const cancelSla = getSlaCancellationHook();
+        if (cancelSla) {
+          await cancelSla(tenant, ticketId);
         }
       } catch (error) {
         console.warn('[deleteTicket] Failed to cancel SLA backend workflow:', error);
@@ -2569,8 +2500,9 @@ export const deleteTickets = withAuth(async (user, { tenant }, ticketIds: string
 
       if (result.deleted) {
         try {
-          if (_cancelSlaFn) {
-            await _cancelSlaFn(tenant, ticketId);
+          const cancelSla = getSlaCancellationHook();
+          if (cancelSla) {
+            await cancelSla(tenant, ticketId);
           }
         } catch (error) {
           console.warn('[deleteTickets] Failed to cancel SLA backend workflow:', error);
@@ -2669,17 +2601,22 @@ export const moveTicketsToBoard = withAuth(async (
         throw new Error('Ticket not found');
       }
 
+      // The category is not cleared here: the shared patch rule decides it. A move between two
+      // ITIL boards keeps the category by meaning (the destination board's copy of the same
+      // standard category, R2/F089); any other move clears it, because it belonged to the board
+      // the ticket is leaving. A ticket whose priority does not fit the destination is refused and
+      // reported for that ticket alone (R6).
       const updateData: Partial<ITicket> = {
         board_id: destinationBoardId,
         status_id: resolvedStatusId,
       };
 
-      if (currentTicket.board_id !== destinationBoardId) {
-        updateData.category_id = null;
-        updateData.subcategory_id = null;
+      // A refusal comes back as a returned field error, not a throw: report it for this ticket
+      // instead of counting it as moved (R6).
+      const result = await updateTicketWithCache(ticketId, updateData, options);
+      if (isTicketActionError(result)) {
+        throw result;
       }
-
-      await updateTicketWithCache(ticketId, updateData, options);
 
       movedIds.push(ticketId);
     } catch (error: unknown) {
@@ -3161,6 +3098,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
       const ticketQuery = tenantFacade.table<TicketQueryResult>('tickets as t')
       .select(
         't.*',
+        'p.itil_priority_level as itil_priority_level',
         's.name as status_name',
         's.is_closed',
         'ch.board_name as board_name',
@@ -3173,6 +3111,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
         'tt.name as created_from_template_name'
       );
       tenantFacade.tenantJoin(ticketQuery, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
+      tenantFacade.tenantJoin(ticketQuery, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'boards as ch', 't.board_id', 'ch.board_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'users as u_assignee', 't.assigned_to', 'u_assignee.user_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'users as u_creator', 't.entered_by', 'u_creator.user_id', { type: 'left' });

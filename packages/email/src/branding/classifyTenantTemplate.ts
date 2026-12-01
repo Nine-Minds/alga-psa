@@ -6,6 +6,7 @@ import {
 } from './applyEmailPalette';
 import { removeBrandLogo, stripBrandAttribution } from './brandAssets';
 import { normalizeChangesBox } from './changesBox';
+import { normalizeDescriptionVariable } from './descriptionBox';
 import { stripGradientFallback } from './gradientFallback';
 import { stripOrphanedBrandFooter } from './orphanedSlogan';
 import { STOCK_EMAIL_PALETTE } from './stockPalette';
@@ -72,10 +73,11 @@ function equalsBrandedStock(
  * is ours too: rows written before the layout carried it must still read as
  * branded against the corrected system templates. So is the stock "Changes Made"
  * box, which moved from pre-rendered HTML to a template loop (see changesBox.ts),
- * and the orphaned slogan (or empty coloured band) an older attribution strip
- * left in the footer of rows it wrote (see orphanedSlogan.ts), which must still
- * read as ours so the next apply rewrites that footer rather than freezing it as
- * a hand edit.
+ * the rendition the stock Description box names, which moved from the text one to
+ * the HTML one (see descriptionBox.ts), and the orphaned slogan (or empty coloured
+ * band) an older attribution strip left in the footer of rows it wrote (see
+ * orphanedSlogan.ts), which must still read as ours so the next apply rewrites
+ * that footer rather than freezing it as a hand edit.
  *
  * Only the footers we have shipped are ours to normalize away, though: a footer
  * row a tenant reworded around the attribution has to survive this pass, or it
@@ -95,9 +97,9 @@ function equalsBrandedStock(
  * what keeps it.
  */
 const withoutBrandAssets = (html: string): string =>
-  normalizeChangesBox(stripGradientFallback(stripOrphanedBrandFooter(
+  normalizeDescriptionVariable(normalizeChangesBox(stripGradientFallback(stripOrphanedBrandFooter(
     stripBrandAttribution(removeBrandLogo(html), { footerRow: 'shipped-slogan' }),
-  )));
+  ))));
 
 /**
  * Decides whether a tenant row is untouched, something the branding tool wrote,

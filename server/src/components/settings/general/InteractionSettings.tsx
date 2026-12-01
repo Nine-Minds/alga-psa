@@ -58,10 +58,11 @@ const InteractionSettings = (): React.JSX.Element => {
       currentSearchParams.delete('section');
     }
 
-    // Keep existing tab parameter
-    const newUrl = currentSearchParams.toString()
-      ? `/msp/settings?${currentSearchParams.toString()}`
-      : '/msp/settings?tab=interactions';
+    // Stay on this route's path: server actions post to the current URL.
+    const query = currentSearchParams.toString();
+    const newUrl = query
+      ? `${window.location.pathname}?${query}`
+      : window.location.pathname;
 
     window.history.pushState({}, '', newUrl);
   };
