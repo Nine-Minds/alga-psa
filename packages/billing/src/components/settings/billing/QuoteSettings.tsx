@@ -14,7 +14,7 @@ import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 const QuoteSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
   // One read for the whole General tab; on its own, this card still loads for itself.
-  const { load: loadBillingSettings, applySaved, version } = useDefaultBillingSettings();
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [days, setDays] = React.useState(String(DEFAULT_QUOTE_VALIDITY_DAYS));
   const [loadError, setLoadError] = React.useState(false);
   const valid = /^\d+$/.test(days) && Number(days) >= MIN_QUOTE_VALIDITY_DAYS && Number(days) <= MAX_QUOTE_VALIDITY_DAYS;
@@ -42,7 +42,7 @@ const QuoteSettings = (): React.JSX.Element => {
       }
     };
     void loadSettings();
-  }, [loadBillingSettings, version]);
+  }, [loadBillingSettings]);
 
   const save = async () => {
     if (!valid) return;

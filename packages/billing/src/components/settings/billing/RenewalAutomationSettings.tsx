@@ -43,7 +43,7 @@ type StatusOption = {
 const RenewalAutomationSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
   // One read for the whole General tab; on its own, this card still loads for itself.
-  const { load: loadBillingSettings, applySaved, version } = useDefaultBillingSettings();
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [settings, setSettings] = React.useState<BillingSettings>(DEFAULT_SETTINGS);
   const [boardOptions, setBoardOptions] = React.useState<BoardOption[]>([]);
   const [statusOptions, setStatusOptions] = React.useState<StatusOption[]>([]);
@@ -94,7 +94,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
     return () => {
       active = false;
     };
-  }, [loadBillingSettings, version]);
+  }, [loadBillingSettings]);
 
   // The board options: this card's own, loaded once. Listing `t` here (which
   // some i18n setups re-create every render) is what made this card load the

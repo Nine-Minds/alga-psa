@@ -23,7 +23,7 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
   const { t: tBilling } = useTranslation('features/billing');
   // One read for the whole General tab; on its own, this card still loads for itself.
-  const { load: loadBillingSettings, applySaved, version } = useDefaultBillingSettings();
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [terms, setTerms] = React.useState<PaymentTerms>(DEFAULT_PAYMENT_TERMS);
   const [loadError, setLoadError] = React.useState(false);
 
@@ -50,10 +50,10 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
     return () => {
       cancelled = true;
     };
-    // Load once (and again only when a sibling card saves): `t` identity may
-    // change per render and must not re-trigger the load.
+    // Load once: `t` identity may change per render and must not re-trigger the
+    // load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadBillingSettings, version]);
+  }, [loadBillingSettings]);
 
   const save = async () => {
     try {

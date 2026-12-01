@@ -15,11 +15,11 @@ interface DefaultBillingSettingsShare {
   load: () => Promise<DefaultBillingSettingsResult>;
   /**
    * What a card just saved, folded into the shared snapshot so the next card to
-   * read it does not see the value it replaced.
+   * read it does not see the value it replaced. Deliberately not a signal for
+   * the cards already on screen to re-read: each card used to load once, on
+   * mount, and a re-read would throw away a neighbour's half-typed edit.
    */
   applySaved: (patch: Partial<BillingSettings>) => void;
-  /** Bumped by `applySaved`; cards list it in their load effect to pick the new snapshot up. */
-  version: number;
 }
 
 const DefaultBillingSettingsContext = React.createContext<DefaultBillingSettingsShare | null>(null);
@@ -43,14 +43,19 @@ function isSettingsFailure(result: DefaultBillingSettingsResult): boolean {
  * the read is shared.
  */
 export const DefaultBillingSettingsProvider = ({ children }: { children: React.ReactNode }): React.JSX.Element => {
-  const [version, setVersion] = React.useState(0);
   const snapshotRef = React.useRef<Promise<DefaultBillingSettingsResult> | null>(null);
 
   const remember = React.useCallback((pending: Promise<DefaultBillingSettingsResult>) => {
     snapshotRef.current = pending;
-    // A rejection is delivered to every card that reads the snapshot; this only
-    // marks it handled so a tab with no reader cannot raise an unhandled one.
-    void pending.catch(() => undefined);
+    // A rejection is delivered to every card reading this snapshot, which each
+    // handles as it did when it made the call itself. It is dropped from the
+    // cache, though: a read that failed once (a dropped connection, a restart)
+    // must not be the answer the rest of the tab lives with, so the next card
+    // to ask tries again. Catching here also keeps a tab with no reader from
+    // raising an unhandled rejection.
+    void pending.catch(() => {
+      if (snapshotRef.current === pending) snapshotRef.current = null;
+    });
     return pending;
   }, []);
 
@@ -59,16 +64,19 @@ export const DefaultBillingSettingsProvider = ({ children }: { children: React.R
   ), [remember]);
 
   const applySaved = React.useCallback((patch: Partial<BillingSettings>) => {
-    const current = snapshotRef.current ?? remember(getDefaultBillingSettings());
+    const current = snapshotRef.current;
+    // Nothing read yet (or the read failed): there is no snapshot to correct,
+    // and inventing one from a patch would hand the next card a settings object
+    // with only the saved keys in it.
+    if (!current) return;
     remember(current.then((result) => (
       isSettingsFailure(result) ? result : { ...(result as BillingSettings), ...patch }
     )));
-    setVersion((previous) => previous + 1);
   }, [remember]);
 
   const share = React.useMemo<DefaultBillingSettingsShare>(
-    () => ({ load, applySaved, version }),
-    [load, applySaved, version]
+    () => ({ load, applySaved }),
+    [load, applySaved]
   );
 
   return (
@@ -81,7 +89,6 @@ export const DefaultBillingSettingsProvider = ({ children }: { children: React.R
 const STANDALONE: DefaultBillingSettingsShare = {
   load: () => getDefaultBillingSettings(),
   applySaved: () => undefined,
-  version: 0,
 };
 
 /**

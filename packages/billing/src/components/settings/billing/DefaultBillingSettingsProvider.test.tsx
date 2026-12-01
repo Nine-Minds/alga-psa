@@ -10,7 +10,10 @@
  * dependency).
  *
  * The provider reads it once for the tab; the cards keep their own saves, and
- * what one saves is what the next card to read the snapshot sees.
+ * what one saves is what the next card to read the snapshot sees. What a save
+ * must *not* do is make the cards already on screen re-read: each of them used
+ * to load once, on mount, and re-loading would wipe a neighbour's half-typed
+ * edit.
  */
 
 import React from 'react';
@@ -84,26 +87,31 @@ const { default: QuoteSettings } = await import('./QuoteSettings');
 
 /**
  * A ninth reader, consuming the shared settings exactly as every card does, so
- * the test can watch what a sibling card's save leaves behind.
+ * the test can watch what the shared snapshot holds — including when it is
+ * mounted after a sibling card has saved.
  */
 function SiblingProbe() {
-  const { load, version } = useDefaultBillingSettings();
+  const { load } = useDefaultBillingSettings();
   const [terms, setTerms] = React.useState<string>('');
   React.useEffect(() => {
     void load().then((settings: any) => setTerms(settings?.defaultPaymentTerms ?? 'unset'));
-  }, [load, version]);
+  }, [load]);
   return <span data-testid="sibling-terms">{terms}</span>;
 }
 
-function renderGeneralTab() {
-  return render(
+function generalTab({ withProbe = true }: { withProbe?: boolean } = {}) {
+  return (
     <DefaultBillingSettingsProvider>
       <DefaultCurrencySettings />
       <DefaultPaymentTermsSettings />
       <QuoteSettings />
-      <SiblingProbe />
-    </DefaultBillingSettingsProvider>,
+      {withProbe ? <SiblingProbe /> : null}
+    </DefaultBillingSettingsProvider>
   );
+}
+
+function renderGeneralTab(options?: { withProbe?: boolean }) {
+  return render(generalTab(options));
 }
 
 describe('Billing → General shared settings load', () => {
@@ -129,7 +137,31 @@ describe('Billing → General shared settings load', () => {
     expect(getDefaultBillingSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('reflects one card\u2019s save in the others without another read', async () => {
+  it('hands the saved value to the next card to read the snapshot', async () => {
+    getDefaultBillingSettings.mockResolvedValue({
+      defaultCurrencyCode: 'USD',
+      defaultPaymentTerms: 'net_7',
+      defaultQuoteValidityDays: 15,
+    });
+    updateDefaultBillingSettings.mockResolvedValue({ success: true });
+
+    // The late reader stands in for any card that reads the snapshot after the
+    // save \u2014 it must never be handed the value the save replaced.
+    const { rerender } = renderGeneralTab({ withProbe: false });
+    await waitFor(() =>
+      expect((screen.getByTestId('default-payment-terms-select') as HTMLSelectElement).value).toBe('net_7'));
+
+    await userEvent.selectOptions(screen.getByTestId('default-payment-terms-select'), 'net_14');
+    await userEvent.click(screen.getByTestId('save-default-payment-terms'));
+    await waitFor(() => expect(updateDefaultBillingSettings).toHaveBeenCalledWith({ defaultPaymentTerms: 'net_14' }));
+
+    rerender(generalTab());
+
+    await waitFor(() => expect(screen.getByTestId('sibling-terms').textContent).toBe('net_14'));
+    expect(getDefaultBillingSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a sibling\u2019s unsaved edit alone when one card saves', async () => {
     getDefaultBillingSettings.mockResolvedValue({
       defaultCurrencyCode: 'USD',
       defaultPaymentTerms: 'net_7',
@@ -140,12 +172,31 @@ describe('Billing → General shared settings load', () => {
     renderGeneralTab();
     await waitFor(() => expect(screen.getByTestId('sibling-terms').textContent).toBe('net_7'));
 
+    // Half-finished work in one card\u2026
+    const validityDays = screen.getByTestId('default-quote-validity-days') as HTMLInputElement;
+    await userEvent.clear(validityDays);
+    await userEvent.type(validityDays, '45');
+
+    // \u2026while another card saves.
     await userEvent.selectOptions(screen.getByTestId('default-payment-terms-select'), 'net_14');
     await userEvent.click(screen.getByTestId('save-default-payment-terms'));
+    await waitFor(() => expect(updateDefaultBillingSettings).toHaveBeenCalledWith({ defaultPaymentTerms: 'net_14' }));
 
-    await waitFor(() => expect(screen.getByTestId('sibling-terms').textContent).toBe('net_14'));
-    expect(updateDefaultBillingSettings).toHaveBeenCalledWith({ defaultPaymentTerms: 'net_14' });
+    expect((screen.getByTestId('default-quote-validity-days') as HTMLInputElement).value).toBe('45');
     expect(getDefaultBillingSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the next card retry a read that failed', async () => {
+    getDefaultBillingSettings.mockRejectedValueOnce(new Error('connection lost'));
+    getDefaultBillingSettings.mockResolvedValue({ defaultPaymentTerms: 'net_30' });
+
+    const { rerender } = renderGeneralTab({ withProbe: false });
+    await waitFor(() => expect(getDefaultBillingSettings).toHaveBeenCalledTimes(1));
+
+    // A read that failed once must not become the answer the whole tab lives
+    // with: the next card to ask goes to the server again.
+    rerender(generalTab());
+    await waitFor(() => expect(screen.getByTestId('sibling-terms').textContent).toBe('net_30'));
   });
 
   it('leaves a card rendered on its own to load for itself', async () => {

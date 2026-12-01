@@ -12,7 +12,7 @@ import { useDefaultBillingSettings } from "./DefaultBillingSettingsProvider";
 const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
   // One read for the whole General tab; on its own, this card still loads for itself.
-  const { load: loadBillingSettings, applySaved, version } = useDefaultBillingSettings();
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [settings, setSettings] = React.useState<BillingSettings>({
     zeroDollarInvoiceHandling: 'normal',
     suppressZeroDollarInvoices: false
@@ -29,7 +29,7 @@ const ZeroDollarInvoiceSettings = (): React.JSX.Element => {
     };
 
     loadSettings();
-  }, [loadBillingSettings, version]);
+  }, [loadBillingSettings]);
 
   const handleHandlingChange = async (value: string) => {
     try {

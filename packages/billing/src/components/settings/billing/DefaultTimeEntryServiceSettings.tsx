@@ -21,7 +21,7 @@ import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
   // One read for the whole General tab; on its own, this card still loads for itself.
-  const { load: loadBillingSettings, applySaved, version } = useDefaultBillingSettings();
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [serviceId, setServiceId] = React.useState<string>('');
   const [options, setOptions] = React.useState<Array<{ value: string; label: string }>>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -56,7 +56,7 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
     return () => {
       cancelled = true;
     };
-  }, [loadBillingSettings, version]);
+  }, [loadBillingSettings]);
 
   // The service options: this card's own, loaded once.
   React.useEffect(() => {
