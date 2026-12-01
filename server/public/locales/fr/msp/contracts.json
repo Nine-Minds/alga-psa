@@ -1256,7 +1256,8 @@
       "description": "Contrats à renouvellement automatique dont la durée est déjà terminée. Ils ne sont ni renouvelés ni refacturés rétroactivement de façon automatique : créez un brouillon de renouvellement, ajustez ses dates et activez-le, ou confirmez le non-renouvellement.",
       "title": "Contrats à renouvellement automatique expirés",
       "lookback": "Durées terminées au cours des {{days}} derniers jours.",
-      "truncated": "Seuls les {{shown}} plus récents sont affichés."
+      "truncated": "Seuls les {{shown}} plus récents sont affichés.",
+      "loadMore": "Suivant"
     },
     "loading": "Chargement des contrats clients...",
     "po": {

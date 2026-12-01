@@ -81,7 +81,7 @@ it('renders overdue auto-renewals, opens a created draft, and retains a re-dated
 });
 it('loads the remaining eligible lapsed rows and exposes their draft action', async () => {
   render(<ClientContractsTab />);
-  fireEvent.click(await screen.findByText('common:actions.next'));
+  fireEvent.click(await screen.findByText('Next'));
   await waitFor(() => expect(mocks.more).toHaveBeenCalledWith(1));
   const table = screen.getByTestId('client-contract-lapsed-auto-renewals-table');
   expect(within(table).getByText('older-lapse')).toBeTruthy();

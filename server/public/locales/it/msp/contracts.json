@@ -1256,7 +1256,8 @@
       "description": "Contratti con rinnovo automatico la cui durata è già terminata. Non vengono rinnovati né fatturati retroattivamente in automatico: crea una bozza di rinnovo, modifica le date e attivala, oppure conferma il mancato rinnovo.",
       "title": "Contratti con rinnovo automatico scaduti",
       "lookback": "Durate terminate negli ultimi {{days}} giorni.",
-      "truncated": "Sono elencati solo i {{shown}} più recenti."
+      "truncated": "Sono elencati solo i {{shown}} più recenti.",
+      "loadMore": "Avanti"
     },
     "loading": "Caricamento contratti cliente...",
     "po": {

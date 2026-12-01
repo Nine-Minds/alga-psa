@@ -1256,7 +1256,8 @@
       "description": "Contratos con renovación automática cuyo plazo ya terminó. No se renuevan ni se facturan con efecto retroactivo de forma automática: cree un borrador de renovación, ajuste sus fechas y actívelo, o confirme la no renovación.",
       "title": "Contratos con renovación automática vencidos",
       "lookback": "Plazos que terminaron en los últimos {{days}} días.",
-      "truncated": "Solo se muestran los {{shown}} más recientes."
+      "truncated": "Solo se muestran los {{shown}} más recientes.",
+      "loadMore": "Siguiente"
     },
     "loading": "Cargando contratos del cliente...",
     "po": {

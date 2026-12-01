@@ -1256,7 +1256,8 @@
       "description": "Avtal med automatisk förnyelse vars avtalstid redan har löpt ut. De förnyas inte och efterfaktureras inte automatiskt: skapa ett förnyelseutkast, justera datumen och aktivera det, eller bekräfta att avtalet inte förnyas.",
       "title": "Förfallna avtal med automatisk förnyelse",
       "lookback": "Avtalstider som löpte ut under de senaste {{days}} dagarna.",
-      "truncated": "Endast de {{shown}} senaste visas."
+      "truncated": "Endast de {{shown}} senaste visas.",
+      "loadMore": "Nästa"
     },
     "loading": "Läser in kundavtal…",
     "po": {

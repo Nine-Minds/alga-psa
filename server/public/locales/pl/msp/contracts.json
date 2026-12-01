@@ -1256,7 +1256,8 @@
       "description": "Umowy z automatycznym odnowieniem, których okres już się zakończył. Nie są odnawiane ani rozliczane wstecz automatycznie: utwórz wersję roboczą odnowienia, dostosuj jej daty i aktywuj ją albo potwierdź brak odnowienia.",
       "title": "Wygasłe umowy z automatycznym odnowieniem",
       "lookback": "Okresy zakończone w ciągu ostatnich {{days}} dni.",
-      "truncated": "Wyświetlane są tylko {{shown}} najnowsze."
+      "truncated": "Wyświetlane są tylko {{shown}} najnowsze.",
+      "loadMore": "Dalej"
     },
     "loading": "Ładowanie umów klienta...",
     "po": {

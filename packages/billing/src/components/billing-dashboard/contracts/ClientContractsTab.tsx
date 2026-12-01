@@ -1274,7 +1274,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   />
                   {lapsedAutoRenewBounds.truncated && (
                     <Button id="load-more-lapsed-renewals" disabled={loadingLapsed} onClick={loadMoreLapsed}>
-                      {t('common:actions.next')}
+                      {t('clientContracts.lapsed.loadMore', { defaultValue: 'Next' })}
                     </Button>
                   )}
                 </section>

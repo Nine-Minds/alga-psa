@@ -1256,7 +1256,8 @@
       "description": "Contracten met automatische verlenging waarvan de looptijd al is afgelopen. Ze worden niet automatisch verlengd of met terugwerkende kracht gefactureerd: maak een verlengingsconcept, pas de datums aan en activeer het, of bevestig de niet-verlenging.",
       "title": "Verlopen contracten met automatische verlenging",
       "lookback": "Looptijden die in de afgelopen {{days}} dagen zijn afgelopen.",
-      "truncated": "Alleen de {{shown}} meest recente worden weergegeven."
+      "truncated": "Alleen de {{shown}} meest recente worden weergegeven.",
+      "loadMore": "Volgende"
     },
     "loading": "Klantcontracten laden...",
     "po": {

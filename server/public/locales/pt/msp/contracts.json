@@ -1256,7 +1256,8 @@
       "description": "Contratos com renovação automática cujo prazo já terminou. Não são renovados nem faturados retroativamente de forma automática: crie um rascunho de renovação, ajuste as datas e ative-o, ou confirme a não renovação.",
       "title": "Contratos com renovação automática expirados",
       "lookback": "Prazos que terminaram nos últimos {{days}} dias.",
-      "truncated": "Apenas os {{shown}} mais recentes são listados."
+      "truncated": "Apenas os {{shown}} mais recentes são listados.",
+      "loadMore": "Próximo"
     },
     "loading": "Carregando contratos de cliente...",
     "po": {

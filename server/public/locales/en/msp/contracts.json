@@ -1256,7 +1256,8 @@
       "description": "Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.",
       "title": "Lapsed auto-renew contracts",
       "lookback": "Terms that ended in the last {{days}} days.",
-      "truncated": "Only the most recent {{shown}} are listed."
+      "truncated": "Only the most recent {{shown}} are listed.",
+      "loadMore": "Next"
     },
     "loading": "Loading client contracts...",
     "po": {

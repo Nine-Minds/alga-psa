@@ -1256,7 +1256,8 @@
       "description": "Verträge mit automatischer Verlängerung, deren Laufzeit bereits endete. Sie werden nicht automatisch verlängert oder nachberechnet: Erstellen Sie einen Verlängerungsentwurf, passen Sie dessen Daten an und aktivieren Sie ihn, oder bestätigen Sie die Nichtverlängerung.",
       "title": "Abgelaufene Verträge mit automatischer Verlängerung",
       "lookback": "Laufzeiten, die in den letzten {{days}} Tagen endeten.",
-      "truncated": "Es werden nur die letzten {{shown}} angezeigt."
+      "truncated": "Es werden nur die letzten {{shown}} angezeigt.",
+      "loadMore": "Weiter"
     },
     "loading": "Kundenverträge werden geladen...",
     "po": {
