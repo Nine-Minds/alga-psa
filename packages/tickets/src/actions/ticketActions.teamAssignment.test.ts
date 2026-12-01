@@ -188,7 +188,7 @@ async function update(surface: string, patch: Record<string, any> = { assigned_t
   if (surface === 'ordinary') return updateTicket(ticketId, patch);
   return ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!.handle({
     tenant, webhookSlug: 'team-lock', deliveryId: id(20), headers: {}, rawBody: {}, idempotencyKey: null,
-  }, { external_id: 'external', ...patch });
+  }, { external_id: 'external', ...patch } as any);
 }
 
 describe('ordinary team assignment with real close rules', () => {

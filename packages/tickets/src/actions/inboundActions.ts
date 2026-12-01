@@ -248,14 +248,17 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
       await tenantDb(trx, ctx.tenant).table('tickets')
         .where({ ticket_id: lookup.algaEntityId }).forUpdate().first('ticket_id');
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
-      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx, {},
-        new WorkflowEventPublisher({ transaction: trx }));
+      // No TICKET_UPDATED: a delivery repeating stored values must not mail the
+      // client, the resources or the watchers, as it never did.
+      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx);
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: ctx.tenant,
         before: transitionBefore,
-        publishAssignment: true,
-        // The model's TICKET_UPDATED already notifies the principal/resources.
-        assignmentPayloadExtras: { suppressInternalNotifications: true },
+        // Applying a team owes its lead and members the one internal
+        // announcement of that routing; the client and the watchers stay silent.
+        ...(updateInput.assigned_team_id
+          ? { publishAssignment: true, assignmentPayloadExtras: { suppressContactNotifications: true } }
+          : {}),
         correlationId: ctx.deliveryId,
       });
       return updated;

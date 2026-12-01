@@ -225,6 +225,26 @@ describe('ticket closed details and team assignment email delivery', () => {
     expect(state.sends.filter(send => send.to === 'lead@example.com')).toHaveLength(1);
   });
 
+  // The surfaces that only announce the team they applied (REST update, inbound
+  // webhook update) rely on this: staff keep their mail, the client gets none.
+  it('sends the staff copies and no client copy when the assignment suppresses contacts', async () => {
+    state.team = { team_name: 'Support' };
+    state.assignee = { assigned_to: 'lead', assigned_to_name: 'Team Lead', assigned_to_email: 'lead@example.com' };
+    await handleTicketAssigned({
+      id: 'suppressed-team-assignment',
+      eventType: 'TICKET_ASSIGNED',
+      payload: {
+        ...buildTicketAssignedPayload({
+          ticketId: 'ticket-master', userId: 'lead', assignedByUserId: 'creator', assignedTeamId: 'team',
+          suppressContactNotifications: true,
+        }),
+        tenantId: TENANT,
+      },
+    });
+    expect(state.sends.filter(send => send.to === 'requester@example.com')).toEqual([]);
+    expect(state.sends.filter(send => send.to === 'lead@example.com')).toHaveLength(1);
+  });
+
   it('formats master, child and internal sends for each actual recipient without exposing materials to clients', async () => {
     state.locales = {
       'requester@example.com': 'de',

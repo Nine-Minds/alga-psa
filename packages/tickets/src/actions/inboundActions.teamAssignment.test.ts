@@ -43,7 +43,6 @@ vi.mock('@shared/lib/tickets/ticketLifecycleEvents', () => ({
 vi.mock('@alga-psa/shared/workflow/adapters/workflowEventPublisher', () => ({ WorkflowEventPublisher: class {} }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: state.publish }));
 
-import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import { ticketInboundActions } from './inboundActions';
 const ctx = { tenant: 'tenant', webhookSlug: 'team-rule', deliveryId: 'delivery', headers: {}, rawBody: {}, idempotencyKey: null };
 
@@ -56,15 +55,27 @@ beforeEach(() => {
 });
 
 describe('inbound team assignment refusals', () => {
-  it.each([{ assigned_team_id: 'team' }, { assigned_to: 'lead' }])('wires update and assignment publication in the transaction (%j)', async fields => {
+  it('announces an applied team without addressing the client', async () => {
     state.update.mockResolvedValueOnce({ ticket_id: 'ticket', assigned_to: 'lead', assigned_team_id: 'team' });
     const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
-    expect(await action.handle(ctx, { external_id: 'external', ...fields } as any)).toMatchObject({ success: true });
-    expect(state.update).toHaveBeenCalledExactlyOnceWith('ticket', fields, 'tenant', expect.anything(), {}, expect.any(WorkflowEventPublisher));
+    expect(await action.handle(ctx, { external_id: 'external', assigned_team_id: 'team' } as any)).toMatchObject({ success: true });
+    // No publisher: this action never published TICKET_UPDATED, so a delivery
+    // repeating stored values cannot mail the client, the resources or the watchers.
+    expect(state.update).toHaveBeenCalledExactlyOnceWith('ticket', { assigned_team_id: 'team' }, 'tenant', expect.anything());
     expect(state.transitions).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
       publishAssignment: true,
-      assignmentPayloadExtras: { suppressInternalNotifications: true },
+      assignmentPayloadExtras: { suppressContactNotifications: true },
     }));
+  });
+
+  it('publishes no assignment of its own when a delivery applies no team', async () => {
+    state.update.mockResolvedValueOnce({ ticket_id: 'ticket', assigned_to: 'lead', assigned_team_id: null });
+    const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
+    expect(await action.handle(ctx, { external_id: 'external', assigned_to: 'lead' } as any)).toMatchObject({ success: true });
+    expect(state.update).toHaveBeenCalledExactlyOnceWith('ticket', { assigned_to: 'lead' }, 'tenant', expect.anything());
+    const [, params] = state.transitions.mock.calls[0];
+    expect(params).not.toHaveProperty('publishAssignment');
+    expect(params).not.toHaveProperty('assignmentPayloadExtras');
   });
 
   it.each(['createTicket', 'updateTicketByExternalId'])('%s reports the readable reason after transaction rollback', async name => {
@@ -106,7 +117,7 @@ describe('inbound assignment transition snapshots', () => {
     });
 
     const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
-    expect(await action.handle(ctx, { external_id: 'external', title: 'New title' })).toMatchObject({ success: true });
+    expect(await action.handle(ctx, { external_id: 'external', title: 'New title' } as any)).toMatchObject({ success: true });
     expect(state.row).toMatchObject({ title: 'New title', assigned_to: 'lead', assigned_team_id: 'team' });
     expect(state.publish).not.toHaveBeenCalled();
     expect(state.lock).toHaveBeenCalledTimes(1);
@@ -120,10 +131,23 @@ describe('inbound assignment transition snapshots', () => {
       return { ...state.row };
     });
     const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
-    expect(await action.handle(ctx, { external_id: 'external', assigned_team_id: 'team' })).toMatchObject({ success: true });
+    expect(await action.handle(ctx, { external_id: 'external', assigned_team_id: 'team' } as any)).toMatchObject({ success: true });
     expect(state.publish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       eventType: 'TICKET_ASSIGNED',
-      payload: expect.objectContaining({ userId: 'lead', assignedTeamId: 'team', suppressInternalNotifications: true }),
+      payload: expect.objectContaining({ userId: 'lead', assignedTeamId: 'team', suppressContactNotifications: true }),
     }));
+  });
+
+  it('publishes nothing for a delivery that repeats the stored routing', async () => {
+    state.row.assigned_to = 'lead';
+    state.row.assigned_team_id = 'team';
+    state.update.mockImplementation(async (_id, patch) => {
+      Object.assign(state.row, patch);
+      return { ...state.row };
+    });
+    const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
+    expect(await action.handle(ctx, { external_id: 'external', assigned_to: 'lead', assigned_team_id: 'team' } as any))
+      .toMatchObject({ success: true });
+    expect(state.publish).not.toHaveBeenCalled();
   });
 });

@@ -2626,10 +2626,15 @@ export class TicketService extends BaseService<ITicket> {
       // Transition events (TICKET_STATUS_CHANGED etc.), published after commit.
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: context.tenant,
-        publishAssignment: true,
-        // TICKET_UPDATED below notifies the final principal and all resources.
-        // Retain the assignment event without notifying those staff twice.
-        assignmentPayloadExtras: { suppressContactNotifications, suppressInternalNotifications: true },
+        // Only a request that applies a team announces the assignment, so an
+        // ordinary reassignment publishes what it always published. TICKET_UPDATED
+        // below is still the one message the client and the staff receive.
+        ...(nextTeamId
+          ? {
+            publishAssignment: true,
+            assignmentPayloadExtras: { suppressContactNotifications: true, suppressInternalNotifications: true },
+          }
+          : {}),
         before: {
           ticketId: id,
           statusId: currentTicket.status_id,

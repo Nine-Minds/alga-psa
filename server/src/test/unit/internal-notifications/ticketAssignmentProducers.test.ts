@@ -113,7 +113,8 @@ vi.mock('@alga-psa/shared/models/ticketModel', () => ({
       const changes = Object.fromEntries(['assigned_to', 'assigned_team_id', 'title']
         .filter(key => before[key] !== state.ticket[key])
         .map(key => [key, { old: before[key], new: state.ticket[key] }]));
-      await publisher.publishTicketUpdated({ tenantId: tenant, ticketId: state.ticket.ticket_id, changes });
+      // The inbound webhook action hands the model no publisher, as on main.
+      if (publisher) await publisher.publishTicketUpdated({ tenantId: tenant, ticketId: state.ticket.ticket_id, changes });
       return { ...state.ticket };
     },
   },
@@ -202,44 +203,66 @@ it('publishes no REST assignment/update notification when later transaction work
   expect(state.ticket).toMatchObject({ assigned_to: null, assigned_team_id: null });
 });
 
+// REST publishes the TICKET_UPDATED it has always published. The webhook action
+// publishes nothing of its own, as on main, beyond announcing a team it applies.
+const restSurface = (surface: string) => surface === 'REST';
+
 describe.each(['REST', 'webhook'])('%s assignment event delivery', surface => {
   it.each([false, true])('notifies each final staff recipient once (mixed update: %s)', async mixed => {
     await update(surface, { assigned_team_id: 'team', ...(mixed ? { title: 'Changed title' } : {}) });
-    expect(state.events.map(event => event.eventType).sort()).toEqual(['TICKET_ASSIGNED', 'TICKET_UPDATED']);
-    expect(state.events.find(event => event.eventType === 'TICKET_ASSIGNED')?.payload).toMatchObject({
-      assignedTeamId: 'team', userId: 'lead', suppressInternalNotifications: true,
+    expect(state.events.map(event => event.eventType).sort())
+      .toEqual(restSurface(surface) ? ['TICKET_ASSIGNED', 'TICKET_UPDATED'] : ['TICKET_ASSIGNED']);
+    const assignment = state.events.find(event => event.eventType === 'TICKET_ASSIGNED')!;
+    expect(assignment.payload).toMatchObject({
+      assignedTeamId: 'team', userId: 'lead', suppressContactNotifications: true,
     });
+    // REST's own TICKET_UPDATED tells the staff; the webhook owes them this event.
+    expect(assignment.payload.suppressInternalNotifications).toBe(restSurface(surface) ? true : undefined);
     await deliver();
     const notifications = state.notify.mock.calls.map((call: any) => call[1]);
-    expect(notifications.map(n => n.user_id).sort()).toEqual(['lead', 'member', 'support']);
-    expect(notifications.every(n => n.template_name === 'ticket-reassigned')).toBe(true);
+    // The webhook's own event tells the lead and the team's members, nobody else.
+    expect(notifications.map(n => n.user_id).sort()).toEqual(restSurface(surface) ? ['lead', 'member', 'support'] : ['lead', 'member']);
+    expect(notifications.map(n => n.template_name).sort()).toEqual(restSurface(surface)
+      ? ['ticket-reassigned', 'ticket-reassigned', 'ticket-reassigned']
+      : ['ticket-assigned', 'ticket-team-assigned']);
   });
 
-  it('preserves individual reassignment semantics on a team-owned ticket', async () => {
+  it('publishes no assignment for an individual reassignment on a team-owned ticket', async () => {
     Object.assign(state.ticket, { assigned_team_id: 'team', assigned_to: 'previous-user' });
     await update(surface, { assigned_to: 'lead' });
-    const assignment = state.events.find(event => event.eventType === 'TICKET_ASSIGNED')!;
-    expect(assignment.payload).toMatchObject({ previousAssigneeId: 'previous-user', newAssigneeId: 'lead' });
-    expect(readAssignedTeamId(assignment.payload)).toBeUndefined();
+    expect(state.events.map(event => event.eventType)).toEqual(restSurface(surface) ? ['TICKET_UPDATED'] : []);
+    expect(state.ticket).toMatchObject({ assigned_to: 'lead', assigned_team_id: 'team' });
     await deliver();
-    expect(state.notify.mock.calls.map((call: any) => call[1].user_id).sort()).toEqual(['lead', 'member', 'support']);
+    expect(state.notify.mock.calls.map((call: any) => call[1].user_id).sort())
+      .toEqual(restSurface(surface) ? ['lead', 'member', 'support'] : []);
   });
 
   it('announces a team switch with an unchanged principal and delivers once', async () => {
     Object.assign(state.ticket, { assigned_team_id: 'previous-team', assigned_to: 'lead' });
     await update(surface, { assigned_team_id: 'team' });
-    expect(state.events.map(event => event.eventType).sort()).toEqual(['TICKET_ASSIGNED', 'TICKET_UPDATED']);
+    expect(state.events.map(event => event.eventType).sort())
+      .toEqual(restSurface(surface) ? ['TICKET_ASSIGNED', 'TICKET_UPDATED'] : ['TICKET_ASSIGNED']);
     expect(readAssignedTeamId(state.events.find(event => event.eventType === 'TICKET_ASSIGNED')!.payload)).toBe('team');
     await deliver();
-    expect(state.notify.mock.calls.map((call: any) => call[1].user_id).sort()).toEqual(['lead', 'member', 'support']);
+    expect(state.notify.mock.calls.map((call: any) => call[1].user_id).sort())
+      .toEqual(restSurface(surface) ? ['lead', 'member', 'support'] : ['lead', 'member']);
   });
 
-  it('notifies staff on an ordinary update with no assignment event', async () => {
+  it('publishes an ordinary update without any assignment event', async () => {
     Object.assign(state.ticket, { assigned_team_id: 'team', assigned_to: 'lead' });
     await update(surface, { title: 'Changed title' });
-    expect(state.events.map(event => event.eventType)).toEqual(['TICKET_UPDATED']);
+    expect(state.events.map(event => event.eventType)).toEqual(restSurface(surface) ? ['TICKET_UPDATED'] : []);
     await deliver();
-    expect(state.notify).toHaveBeenCalledTimes(3);
+    expect(state.notify).toHaveBeenCalledTimes(restSurface(surface) ? 3 : 0);
+  });
+
+  it('publishes nothing when a delivery repeats the stored routing', async () => {
+    Object.assign(state.ticket, { assigned_team_id: 'team', assigned_to: 'lead' });
+    state.events = [];
+    await update(surface, { assigned_to: 'lead', assigned_team_id: 'team' });
+    expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toEqual([]);
+    await deliver();
+    expect(state.notify.mock.calls.map((call: any) => call[1].template_name)).not.toContain('ticket-assigned');
   });
 });
 

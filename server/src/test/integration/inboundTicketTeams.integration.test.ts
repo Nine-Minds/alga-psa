@@ -131,8 +131,13 @@ describe('inbound and composed ticket team writes with the real TicketModel', ()
       // Inbound create has the same event policy as a manually assigned user:
       // one TICKET_CREATED per ticket, no separate TICKET_ASSIGNED.
       expect(runtime.published.filter(event => event.eventType === 'TICKET_CREATED')).toHaveLength(2);
-      expect(runtime.published.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
-      expect(runtime.published.filter(event => event.eventType === 'TICKET_UPDATED')).toHaveLength(1);
+      // The applied team is announced to its lead and members; the client is not
+      // addressed, and this action publishes no TICKET_UPDATED, as it never did.
+      const assignments = runtime.published.filter(event => event.eventType === 'TICKET_ASSIGNED');
+      expect(assignments).toHaveLength(1);
+      expect(assignments[0].payload).toMatchObject({ suppressContactNotifications: true });
+      expect(assignments[0].payload.suppressInternalNotifications).toBeUndefined();
+      expect(runtime.published.filter(event => event.eventType === 'TICKET_UPDATED')).toHaveLength(0);
     } finally { lookup.mockRestore(); }
   });
 
@@ -152,8 +157,10 @@ describe('inbound and composed ticket team writes with the real TicketModel', ()
         .toMatchObject({ assigned_to: nextAssignee, assigned_team_id: teamId });
       expect(await table('ticket_resources').where({ ticket_id: created.entityId }))
         .toEqual(promoteMember ? [] : [expect.objectContaining({ assigned_to: nextAssignee, additional_user_id: member, role: 'team_member' })]);
-      expect(runtime.published.filter(event => event.eventType === 'TICKET_UPDATED')).toHaveLength(1);
-      expect(runtime.published.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
+      // A delivery that applies no team publishes what it published before the
+      // team rule: nothing of its own.
+      expect(runtime.published.filter(event => event.eventType === 'TICKET_UPDATED')).toHaveLength(0);
+      expect(runtime.published.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
     } finally { lookup.mockRestore(); }
   });
 
