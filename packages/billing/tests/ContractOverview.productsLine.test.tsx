@@ -175,6 +175,25 @@ describe('contract overview products lines', () => {
     expect(document.body.textContent).not.toContain('not billable seats');
   });
 
+  it('prints a bundle line at the valued rate, so the header cannot disagree with the total', async () => {
+    // The valuation is the rate the engine bills this period: a 500.00 line
+    // under an active 900.00 pricing schedule is 900.00 in the contract's
+    // monthly value, and the line header beside it must say the same.
+    const card = await renderExpanded(
+      [
+        line({
+          contract_line_name: 'Scheduled Bundle',
+          base_rate: 50000,
+          recurring_amount: 90000,
+          services: [service({ service_id: 'svc-bundle', item_kind: 'service', pricing_basis: 'bundle', quantity: 1 })],
+        }),
+      ],
+      'Scheduled Bundle',
+    );
+    expect(card.textContent).toContain('AUD 900.00');
+    expect(card.textContent).not.toContain('AUD 500.00');
+  });
+
   it('leaves a genuine bundle line unchanged: its own rate and the allocation caption', async () => {
     const card = await renderExpanded(
       [

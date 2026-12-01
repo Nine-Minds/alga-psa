@@ -31,13 +31,16 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
 
-// Resume reads the owning client's billing cycle through the client read scope
-// (a client outside the caller's scope reads as not found). The narrowing
-// itself belongs to the authorization package's own tests; here it is a
-// pass-through so the fake knex answers the query.
+// Resume reads the draft client's record (the recurring baseline values the
+// draft against its billing cycle), so it checks the actor's client scope and
+// reads through the client read scope. The narrowing itself belongs to the
+// authorization package's own tests; here it is a pass-through so the fake
+// knex answers the query.
+const clientScopePermits = vi.fn(async () => true);
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
-    narrowing: async () => ({ apply: () => undefined }),
+    narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }),
+    permits: (...args: any[]) => (clientScopePermits as any)(...args),
   }),
 }));
 
@@ -907,5 +910,17 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
     expect(result.billing_timing).toBe('arrears');
     expect(result.product_billing_timing).toBe('advance');
     expect(result.product_services.map((s: any) => s.service_id)).toEqual(['prod']);
+  });
+
+  it('9: refuses a draft whose client the actor\'s bundle rules hide', async () => {
+    arrange(
+      [{ contract_line_id: 'f1', contract_line_name: 'F1', contract_line_type: 'Fixed', billing_frequency: 'monthly', rate: 10000 }],
+      { f1: [member('s1')] },
+    );
+    clientScopePermits.mockImplementationOnce(async () => false);
+    const result = await resume();
+    expect(result.messageKey).toBe('msp/contracts:errors.wizard.permissions.resumeContracts');
+    expect(result.fixed_lines).toBeUndefined();
+    expect(clientScopePermits).toHaveBeenCalledWith('client', 'client-1');
   });
 });

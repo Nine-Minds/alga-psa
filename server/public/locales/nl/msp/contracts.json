@@ -2590,7 +2590,9 @@
       "removed": "Verwijderd uit het huidige contract"
     },
     "diagnostics": {
-      "title": "Simulatienotities"
+      "title": "Simulatienotities",
+      "scheduleWithoutFixedFee": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. Een prijsschema vervangt een vast bedrag, en deze lijn heeft er geen: de services worden per eenheid gefactureerd of zijn afzonderlijk geprijsde producten.",
+      "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd."
     },
     "emptyScenario": {
       "description": "Dit contract heeft geen contractregels. Voeg eerst contractregels toe en kom dan terug om te simuleren.",

@@ -115,12 +115,18 @@ const ContractLineCard: React.FC<{
   reportPeriodCountLabel,
   onStartLegacyTransition,
 }) => {
-  // The line's own rate is the amount for a bundle. A line billing product
-  // members is quantity x rate: the server resolves that with the shared
-  // valuation, and the line rate (a historical 0.00 placeholder) is never
-  // printed in its place -- no amount beats a wrong A$0.00.
+  // The server resolves every Fixed line's amount with the shared valuation —
+  // the rate the engine would bill this period, including an active pricing
+  // schedule — so a line header can never disagree with the contract's monthly
+  // value beside it (a 500.00 line under a 900.00 schedule printed 500.00). The
+  // line's own rate is the fallback for a template, which has no contract rows
+  // to value. A line billing product members is quantity x rate: its line rate
+  // (a historical 0.00 placeholder) is never printed in place of an unresolved
+  // amount -- no amount beats a wrong A$0.00.
   const hasProductMembers = line.services.some((service) => service.item_kind === 'product');
-  const headerAmountCents = hasProductMembers ? (line.recurring_amount ?? null) : line.base_rate;
+  const headerAmountCents = hasProductMembers
+    ? (line.recurring_amount ?? null)
+    : (line.recurring_amount ?? line.base_rate);
   // A client-cadence line bills once per CLIENT billing period; the engine never
   // reads its stored frequency, so the row states the cycle it is billed on.
   const billedFrequency =

@@ -158,7 +158,10 @@ describe('client-cadence frequency: every write path is wired', () => {
     const source = read('../../../shared/billingClients/contractMonthlyValue.ts');
     expect(source).toContain("cln.cadence_owner");
     expect(source).toContain("owner_client_billing_cycle: 'cl_owner.billing_cycle'");
-    expect(source).toContain('normalizeToMonthlyCents(linePeriodCents(line), effectiveFrequency(line))');
+    expect(source).toContain('normalizeToMonthlyCents(periodGross, effectiveFrequency(line))');
+    // The stored frequency is never what a line is normalized by: a
+    // client-cadence line bills once per client period whatever it says.
+    expect(source).not.toMatch(/normalizeToMonthlyCents\([^)]*\.billing_frequency/);
   });
 
   // Behaviour: server/src/test/unit/billing/bucketUsageService.periods.test.ts

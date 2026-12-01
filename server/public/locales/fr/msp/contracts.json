@@ -2590,7 +2590,9 @@
       "removed": "Retiré du contrat actuel"
     },
     "diagnostics": {
-      "title": "Notes de simulation"
+      "title": "Notes de simulation",
+      "scheduleWithoutFixedFee": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. Un calendrier tarifaire remplace un forfait, et cette ligne n'en a aucun : ses services sont facturés à l'unité ou sont des produits tarifés individuellement.",
+      "scheduleWithoutService": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. La ligne n'a aucun service sur lequel facturer le forfait, donc rien n'est facturé à ce tarif."
     },
     "emptyScenario": {
       "description": "Ce contrat ne comporte aucune ligne de contrat. Ajoutez d'abord des lignes de contrat, puis revenez pour simuler.",
