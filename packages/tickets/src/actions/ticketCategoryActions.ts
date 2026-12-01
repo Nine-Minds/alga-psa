@@ -7,7 +7,7 @@ import { ITicketCategory, DeletionDependency, DeletionValidationResult } from '@
 import type { Knex } from 'knex';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { attachRetainedCategoryFilterIds, findCategoryParentBoardProblem, listCategoriesForBoard, retainStandardCategoryIdentities } from '@alga-psa/shared/lib/tickets/boardFieldRules';
-import { evaluateBoardMutationPolicy, BOARD_PERMISSION_DENIED } from '@alga-psa/auth/boardPolicy';
+import { evaluateBoardMutationPolicy, BOARD_PERMISSION_DENIED, type BoardMutationAction } from '@alga-psa/auth/boardPolicy';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -107,6 +107,20 @@ function tenantScopedTable<Row extends object = Record<string, unknown>>(
   tenant: string
 ): Knex.QueryBuilder<Row, Row[]> {
   return tenantDb(conn, tenant).table<Row>(table);
+}
+
+/**
+ * The permission half of the board policy, named for what it is: the policy takes its checker as a
+ * value (`evaluateBoardMutationPolicy(user, action, hasPermission)`), so without a name here the
+ * check is invisible to a reader — and to the permission-coverage contract — at the call site.
+ * Same wrapper, same reason, as `checkBoardMutationPermission` in `board-actions/boardActions.ts`.
+ */
+async function checkCategoryBoardPermission(
+  user: { user_type?: string } & Record<string, any>,
+  action: BoardMutationAction,
+  trx?: Knex | Knex.Transaction
+) {
+  return evaluateBoardMutationPolicy(user, action, hasPermission, trx);
 }
 
 /** Whether a board owns the standard ITIL set, so its categories are not the admin's to edit. */
@@ -234,7 +248,7 @@ export const createTicketCategory = withAuth(async (user, { tenant }, categoryNa
       // A category is board configuration: it needs ticket-settings authority (and an MSP principal)
       // for the target board, before anything is read or written. A co-managed seat role does not
       // hold ticket_settings, so a stock seat is refused here however the form was reached.
-      const decision = await evaluateBoardMutationPolicy(user, 'update', hasPermission, trx);
+      const decision = await checkCategoryBoardPermission(user, 'update', trx);
       if (decision.allowed === false) {
         throw new Error(BOARD_PERMISSION_DENIED.update.message);
       }

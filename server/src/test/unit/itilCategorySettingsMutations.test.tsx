@@ -28,7 +28,12 @@ vi.mock('@alga-psa/auth', async () => ({
   hasPermission: async () => permitted,
 }));
 vi.mock('@alga-psa/auth/getCurrentUser', () => ({
-  getCurrentUserWithRevocationCheck: async () => ({ user_id: userId, tenant }),
+  getCurrentUserWithRevocationCheck: async () => ({ user_id: userId, tenant, user_type: 'internal' }),
+}));
+// Category reads are board-scoped for restricted callers only; a plain MSP caller is unrestricted.
+vi.mock('@alga-psa/shared/lib/boardOptionAccess', () => ({
+  readableBoardIdsForOptions: vi.fn().mockResolvedValue(null),
+  mayReadBoardOptions: vi.fn().mockResolvedValue(true),
 }));
 vi.mock('@alga-psa/db', async original => ({ ...await original<any>(),
   createTenantKnex: async () => ({ knex: fixture.db }),

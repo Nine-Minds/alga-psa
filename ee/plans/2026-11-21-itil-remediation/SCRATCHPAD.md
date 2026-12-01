@@ -4980,3 +4980,91 @@ one-line call), `guard:ticket-board-field-rules` OK, `shared` typecheck clean.
 
 The Guardian's ledger now also records the spectacles handed out at the side gates — and no longer
 claims he swapped a pair for the very same pair. 👓📖🚪
+
+## Round of 2026-12-01: main came in again, and three fixtures had to learn its new seams (mc15)
+
+The note of 2026-12-01, whose whole scope is "bring main in and keep the branch green".
+
+**The merge.** `origin/main` (119 commits past the previous merge) was merged into the branch as a
+merge commit; the host had already run it in this worktree before the round started, so it was not
+redone. Three files conflicted, all three in `packages/tickets`, and all three from main's
+co-managed seat-authorization work (`alga-2026-0003427`):
+
+| file | main's commits | main's hunks | how it was resolved |
+| --- | --- | --- | --- |
+| `actions/board-actions/boardActions.ts` | `ec5761ba84`, `ccb5081e4d` | `getAllBoards` answers a resolver-governed subject from its ticket read scope; new `getBoardsForOperation`, with its own `ticket:<operation>` check | both kept verbatim next to the card's lifecycle extraction (`createBoardCore`/`updateBoardCore`/`deleteBoardCore` and the named `checkBoardMutationPermission`); the two listings are reads, so no rule of this card applies to them |
+| `actions/optimizedTicketActions.ts` | `ec5761ba84`, `e966a84ce2`, `6ed8d9ba0f` | `onDestinationBoards` on the ticket screen's statuses/boards, `markAssignableAgents`, `projectTicketWatchList`, and `onReadableBoards` on the form-options statuses/boards/categories | main's narrowing wraps the query, the card's R9 de-duplication stays on its result: `onReadableBoards(tenantScopedTable(trx,'categories',tenant))…then(rows => standardCategoryFilterOptions(await attachRetainedCategoryFilterIds(...)))`. Boards a seat may not read drop out first, then one entry per standard category survives for the boards that are left |
+| `actions/ticketCategoryActions.ts` | `ec5761ba84` | `narrowCategoriesToReadableBoards` on `getTicketCategories`/`getAllCategories`, `mayReadBoardOptions` on `getTicketCategoriesByBoard`, and the board-mutation policy on `createTicketCategory` | all kept, with the card's rules after them: the loaders still attach retained filter identities, `getTicketCategoriesByBoard` still answers from `listCategoriesForBoard` (board_id, not the flag), and `createTicketCategory` keeps `assertBoardAcceptsNewCategory` and the parent-board check |
+
+Nothing merged out: `git diff 3ce68f293f..HEAD` on the three files shows only main's additions, and
+`git diff 8ad93b24c2..HEAD` only the card's.
+
+**Files that merged clean and still had to be read.** `ticketActions.ts`,
+`ticketImportActions.ts`, `QuickAddTicket.tsx`, `TicketInfo.tsx`, `BentoHero.tsx`,
+`entityAppliers.ts`, `emailWorkflowActions.ts`, the workflow `businessOperations/shared.ts` and
+`tickets.ts`, and `readCoveragePinned.ts`. Main touched all of them, none of its hunks reads or
+writes `priorities` or `categories` except the label lookups in `tickets.ts`
+(`lookup('priorities', …)`, `lookup('categories', …)`), which it put behind its new field
+allow-list and which the guard already allows as label reads. The card's own lines are all still
+there: `isBoardFieldRuleError` in `rethrowAsStandardError`, `['board_id']` on `tickets.create`'s
+priority picker, `boardFieldPolicy: 'fallback'` and the `createdTicket.priority_id` response, and
+the two `activityStatusActions` read-coverage entries. Main replaced the `registry.register` +
+`requirePermission` shape around the ticket actions with `registerAuthorizedTicketAction`, which is
+main's change as main wrote it; the card has no code in that shape.
+
+**Three of the card's suites broke on main's new reads, and one pin did.** All four are fixtures or
+static contracts, no product rule changed:
+
+- `itilCategoryOwnership`, `itilReviewCategoryMutations`, `itilCategorySettingsMutations`. The
+  connectionless SQLite fixture has no `user_roles`, so `readableBoardIdsForOptions` threw inside
+  the loaders ("no such table: user_roles" → the screen's "could not fetch categories"), and the
+  mocked user had no `user_type`, so main's board policy refused every create as
+  `errors.settings.updateDenied`. Both are seams, mocked the way main's own
+  `statusActions.portalSelectable.test.ts` mocks them: `@alga-psa/shared/lib/boardOptionAccess`
+  answers `null`/`true` ("a plain MSP caller is unrestricted") and the fixture's user is
+  `user_type: 'internal'`, which is what an MSP admin is on these screens.
+- `permissionCoverage.contract.test.ts` reported `createTicketCategory` as an action that touches
+  tenant data and reaches no permission check. True as written: the merge replaced the card's
+  `hasPermission(user,'ticket_settings','update',trx)` with main's
+  `evaluateBoardMutationPolicy(user,'update',hasPermission,trx)`, which is the stronger check
+  (principal *and* permission) but passes its checker as a value, so the analyzer sees no call. The
+  card already met this exact problem in `boardActions.ts` and solved it there with a named
+  wrapper; `ticketCategoryActions.ts` now has the same one, `checkCategoryBoardPermission`, and
+  calls main's policy through it. No behaviour change, no new pin.
+
+**Checks run after the merge** (all on this slot):
+
+```
+npm run guard:ticket-board-field-rules          OK
+npm run lint:migrations                         0 violations, 10 annotations honoured, 2 files
+npm run artifacts:check                         clean (0 drifted, OpenAPI additive) — CE 1262 / EE 1306 routes, CE 895 / EE 894 registry entries, 106 pseudo-locale files
+npm run test:i18n                               OK
+packages/tickets  npx tsc --noEmit              clean
+shared            npx tsc --noEmit              clean
+```
+
+| suite | result |
+| --- | --- |
+| `server` ITIL unit suites (25 files) | 200/200 |
+| `itilSecondBoardSurfaces` | 44/44, no expected-fail rows |
+| `itilCreateWriters` / `itilUpdateWriters` | 28/28 / 24/24 |
+| `itilImpactUrgency` / `itilBoardTypeSwitch` / `itilSlaPolicy` | 12/12 / 12/12 / 9/9 |
+| `itilCategoriesPerBoardMigration` | 36/36 (needs `TEST_DB_PORT=5432` on this slot; the default 5472 of `.env.localtest` has nothing listening, and the suite skips rather than fails) |
+| the three conflicted files' suites (`board-actions/**`, `optimizedTicketActions.*`, `ticketCategoryActions.copy`) | 16 files, 150/150 |
+| `permissionCoverage` + `readAuthorizationCoverage` contracts | 13/13 |
+| tenant table manifest goldens (`packages/db`, `ee/temporal-workflows`) | 29/29 + 10/10 — main added no tenant table, so the counts stand |
+
+Migration order after the merge: main's `20261124090000_repair_contact_client_admin_flag_role_writers`
+sorts before this card's two, and its `20261128120000_add_ticket_external_ref_lookup_index`,
+`20261128120000_amp_workspace_import`, `20261128120100_validate_amp_workspace_constraints` and
+`20261130120000_widen_ticket_audit_logs_entity_id` after them; nothing collides and the card's two
+still sort after everything that existed when they were written.
+
+Slot: the card's database had the card's two migrations but not main's new ones, so
+`npm run migrate:ee` ran them there (batch 64, 6 migrations, the contact-flag repair reporting
+"1 tenant(s) scanned, 0 cleared, 0 set"), and `npx nx build-deps server` rebuilt the 67 package
+targets — main's `packages/authorization` gained an `./operationScope` export whose `dist` did not
+exist in this worktree yet.
+
+The Red Queen's garden was re-measured after the hedges moved again, and the only thing the painters
+had to redo was the label on one gate. 🌹📏🚪

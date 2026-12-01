@@ -787,6 +787,24 @@ used `t('common.loading', …)` with an inline English default, a key that resol
 `BoardsSettings.tsx`'s namespaces. It is now `ticketing.boards.dialog.changeBoardTypeLoading` in
 every locale, and `itilBoardTypeSwitchContract.test.ts` pins it with the dialog's other strings.
 
+Main's co-managed seat authorization later added two reads and one gate to the category surface,
+and the card's fixtures and one static contract had to follow them. None of it changes a rule:
+
+- **The connectionless SQLite fixtures** (`itilCategoryOwnership`, `itilReviewCategoryMutations`,
+  `itilCategorySettingsMutations`) now mock `@alga-psa/shared/lib/boardOptionAccess` to
+  `null`/`true` and give their user `user_type: 'internal'`. Main narrows the category loaders to
+  the boards a resolver-governed caller may read (a read of `user_roles` the fixture has no table
+  for) and gates `createTicketCategory` on an MSP principal. Both are seams, mocked exactly as
+  main's own `statusActions.portalSelectable.test.ts` mocks them — "a plain MSP caller is
+  unrestricted", which is what these suites' admin is.
+- **`checkCategoryBoardPermission` in `ticketCategoryActions.ts`.** Main's
+  `evaluateBoardMutationPolicy(user, 'update', hasPermission, trx)` replaced the card's direct
+  `hasPermission` call on category create. It is the stronger check — principal *and*
+  `ticket_settings:update` — but it takes its checker as a value, so the permission-coverage
+  contract could no longer see a check and reported the action. The policy call now goes through a
+  named wrapper, the same one-line pattern and the same reason as `checkBoardMutationPermission`
+  in `board-actions/boardActions.ts`; no pinned entry was added.
+
 Two graph gates from main — `.github/workflows/circular-deps.yml` and
 `tools/nx-tests/nxWorkspace.test.ts` — rejected where four of the card's new test files sat, not
 what they assert. Nx reads test imports as project edges, so a fixture in the `server` app that a

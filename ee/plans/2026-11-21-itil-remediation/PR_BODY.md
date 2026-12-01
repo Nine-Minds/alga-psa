@@ -70,7 +70,43 @@ policy to an existing board.
 
 ## Testing
 
-Current round: a retried swap in the category migration that could move references without
+Current round: current `main` merged in, and the four checks that broke on what it added.
+
+- **The merge.** A merge commit, no rebase. Three files conflicted, all in `packages/tickets` and
+  all from main's co-managed seat authorization: `board-actions/boardActions.ts`,
+  `optimizedTicketActions.ts` and `ticketCategoryActions.ts`. Each was resolved to keep both sides:
+  main's board-read narrowing and its new per-operation board listing stand as main wrote them, and
+  every priority, category and board write in those files still goes through the shared rules — the
+  ticket form's category list is narrowed to the readable boards first and de-duplicated per
+  standard category afterwards, and the category create keeps the board-ownership and parent-board
+  checks behind main's policy. Files that merged clean were read too; main added no new read or
+  write of `priorities`/`categories` beyond the label lookups the guard already allows.
+- **Three fixtures learned main's new seams.** The connectionless SQLite fixtures of the category
+  suites have no `user_roles` table and their user had no `user_type`, so main's read narrowing
+  threw inside the loaders and its board policy refused every create. They now mock the
+  board-option-access seam and present an internal user, the way main's own status-action test
+  does.
+- **One static contract saw no check where there is a stronger one.** The merge replaced the
+  branch's direct permission call on category create with main's board policy, which takes its
+  checker as a value; the permission-coverage contract reads calls by name and reported the action.
+  The policy call now goes through a named wrapper, the same pattern this branch already uses for
+  the board actions. No behaviour change and no new pinned entry.
+- **Generated artifacts regenerated, not hand-merged.** OpenAPI (CE 1262 / EE 1306 routes), the
+  chat/MCP registries and the pseudo-locales come out identical to what is committed, and the
+  tenant table manifest goldens still hold — main added no tenant table. The branch's two
+  migrations still sort after everything that existed when they were written, and `lint:migrations`
+  reports 0 violations with every annotation honoured.
+
+Checks run this round: `guard:ticket-board-field-rules` OK, `npm run lint:migrations` **0
+violations**, `npm run artifacts:check` **clean**, `npm run test:i18n` OK, `packages/tickets` and
+`shared` typechecks clean; `server` ITIL unit suites **200/200** (25 files),
+`itilSecondBoardSurfaces` **44/44** with no expected-fail rows, `itilCreateWriters` **28/28**,
+`itilUpdateWriters` **24/24**, `itilImpactUrgency` **12/12**, `itilBoardTypeSwitch` **12/12**,
+`itilSlaPolicy` **9/9**, `itilCategoriesPerBoardMigration` **36/36**, the three conflicted files'
+own suites **150/150** (16 files, `optimizedTicketActions`' included), the permission- and
+read-coverage contracts **13/13**, and the tenant table manifest goldens **29/29** + **10/10**.
+
+Previous round: a retried swap in the category migration that could move references without
 journalling them, the three automated create paths the fall-back's trace did not reach, and a
 translation that was reported as a repair.
 
@@ -100,7 +136,7 @@ translation that was reported as a repair.
   table manifest; main had meanwhile moved both hard-coded counts for a table of its own, so the
   branch's own entry was missing from them after the merge. Counts bumped, no product code touched.
 
-Suites run this round: `itilCategoriesPerBoardMigration` **36/36** (34 existing plus the two retry
+Suites run that round: `itilCategoriesPerBoardMigration` **36/36** (34 existing plus the two retry
 cases), `itilCreateWriters` **28/28** (24 existing plus the four new trace cases),
 `itilSecondBoardSurfaces` **44/44**, `ticketCreatedEventCoverage` **20/20**,
 `ticketOnlyProviderSavepoint` **3/3**, `serviceRequestTicketOnlyProviderValidation` **7/7**, the
