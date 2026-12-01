@@ -1,0 +1,210 @@
+import { createServer, type Server } from 'node:http';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  MSPMANAGER_PULL_FEEDS,
+  mspManagerAuthFromEnv,
+  pullMspManagerFeeds,
+} from '../src/mspmanagerPull';
+
+const API_KEY = 'test-key-not-a-real-credential';
+
+interface RequestLog {
+  method: string;
+  url: string;
+  apiKey: string | undefined;
+  authorization: string | undefined;
+}
+
+let server: Server;
+let baseUrl: string;
+let workDir: string;
+let requests: RequestLog[] = [];
+/** Records per feed the stub serves; `TicketsNotes` spans several pages. */
+const feedSizes: Record<string, number> = Object.fromEntries(
+  MSPMANAGER_PULL_FEEDS.map((feed) => [feed, 2])
+);
+feedSizes.TicketsNotes = 71;
+/** Feeds the stub answers with an @odata.nextLink instead of bare pages. */
+const nextLinkFeeds = new Set<string>(['TicketsResponses']);
+
+beforeAll(async () => {
+  workDir = await mkdtemp(join(tmpdir(), 'mspm-pull-test-'));
+  server = createServer((request, response) => {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    requests.push({
+      method: request.method ?? '',
+      url: request.url ?? '',
+      apiKey: firstHeader(request.headers['x-api-key']),
+      authorization: firstHeader(request.headers.authorization),
+    });
+
+    const feed = url.pathname.replace(/^\/odata\//, '');
+    const total = feedSizes[feed];
+    if (total === undefined) {
+      response.writeHead(404, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: 'unknown feed' }));
+      return;
+    }
+    const top = Number(url.searchParams.get('$top') ?? '30');
+    const skip = Number(url.searchParams.get('$skip') ?? '0');
+    const value = Array.from({ length: Math.max(0, Math.min(top, total - skip)) }, (_, index) => ({
+      Id: `${feed}-${skip + index + 1}`,
+    }));
+    const nextSkip = skip + value.length;
+    const payload: Record<string, unknown> = { value };
+    if (nextLinkFeeds.has(feed) && nextSkip < total) {
+      payload['@odata.nextLink'] = `${feed}?$top=${top}&$skip=${nextSkip}`;
+    }
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(payload));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('stub server has no port');
+  baseUrl = `http://127.0.0.1:${address.port}/odata`;
+});
+
+afterEach(() => {
+  requests = [];
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await rm(workDir, { recursive: true, force: true });
+});
+
+function firstHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+async function pull(name: string, pageSize?: number) {
+  const outDir = join(workDir, name);
+  const result = await pullMspManagerFeeds({
+    outDir,
+    baseUrl,
+    pageSize,
+    auth: { kind: 'apiKey', apiKey: API_KEY },
+  });
+  return { outDir, result };
+}
+
+describe('mspmanager pull', () => {
+  it('writes one file per feed the connector reads', async () => {
+    const { outDir, result } = await pull('all-feeds');
+    expect(result.feeds.map((entry) => entry.feed)).toEqual([...MSPMANAGER_PULL_FEEDS]);
+    const files = (await readdir(outDir)).sort();
+    expect(files).toEqual([...MSPMANAGER_PULL_FEEDS].map((feed) => `${feed}.json`).sort());
+
+    const customers = JSON.parse(await readFile(join(outDir, 'Customers.json'), 'utf8')) as {
+      value: unknown[];
+    };
+    expect(customers.value).toHaveLength(2);
+  });
+
+  it('pages a long feed to completion with $skip', async () => {
+    const { outDir, result } = await pull('paged', 10);
+    const notes = result.feeds.find((entry) => entry.feed === 'TicketsNotes');
+    // 71 records at 10 per page: seven full pages plus a short one that ends it.
+    expect(notes).toMatchObject({ records: 71, pages: 8 });
+
+    const written = JSON.parse(await readFile(join(outDir, 'TicketsNotes.json'), 'utf8')) as {
+      value: Array<{ Id: string }>;
+    };
+    expect(written.value).toHaveLength(71);
+    // Every record arrives exactly once, in order.
+    expect(written.value.map((row) => row.Id)).toEqual(
+      Array.from({ length: 71 }, (_, index) => `TicketsNotes-${index + 1}`)
+    );
+  });
+
+  it('follows @odata.nextLink when the service sends one', async () => {
+    feedSizes.TicketsResponses = 25;
+    try {
+      const { result } = await pull('next-link', 10);
+      const responses = result.feeds.find((entry) => entry.feed === 'TicketsResponses');
+      expect(responses).toMatchObject({ records: 25, pages: 3 });
+      const followed = requests.filter((entry) => entry.url.includes('TicketsResponses'));
+      expect(followed).toHaveLength(3);
+    } finally {
+      feedSizes.TicketsResponses = 2;
+    }
+  });
+
+  it('issues read-only GETs and nothing else', async () => {
+    await pull('read-only');
+    expect(requests.length).toBeGreaterThan(0);
+    expect([...new Set(requests.map((entry) => entry.method))]).toEqual(['GET']);
+  });
+
+  it('sends the credential as a header and never in the URL', async () => {
+    await pull('headers');
+    for (const entry of requests) {
+      expect(entry.apiKey).toBe(API_KEY);
+      expect(entry.authorization).toBe(`Bearer ${API_KEY}`);
+      expect(entry.url).not.toContain(API_KEY);
+    }
+  });
+
+  it('never persists the credential in the dump directory', async () => {
+    const { outDir } = await pull('no-secrets');
+    for (const file of await readdir(outDir)) {
+      const contents = await readFile(join(outDir, file), 'utf8');
+      expect(contents).not.toContain(API_KEY);
+      expect(contents.toLowerCase()).not.toContain('authorization');
+      expect(contents.toLowerCase()).not.toContain('api-key');
+    }
+  });
+
+  it('stops with a readable message when the account cannot read the API', async () => {
+    const outDir = join(workDir, 'forbidden');
+    await expect(
+      pullMspManagerFeeds({
+        outDir,
+        baseUrl,
+        auth: { kind: 'apiKey', apiKey: API_KEY },
+        fetchImpl: (async () =>
+          new Response('{}', { status: 403, statusText: 'Forbidden' })) as unknown as typeof fetch,
+      })
+    ).rejects.toThrow(/Read data via Public API/);
+  });
+
+  it('refuses a response that is not an OData payload', async () => {
+    await expect(
+      pullMspManagerFeeds({
+        outDir: join(workDir, 'not-odata'),
+        baseUrl,
+        auth: { kind: 'apiKey', apiKey: API_KEY },
+        fetchImpl: (async () =>
+          new Response(JSON.stringify({ items: [] }), { status: 200 })) as unknown as typeof fetch,
+      })
+    ).rejects.toThrow(/did not return an OData "value" array/);
+  });
+
+  it('rejects a non-positive page size rather than looping', async () => {
+    await expect(
+      pullMspManagerFeeds({
+        outDir: join(workDir, 'bad-page-size'),
+        baseUrl,
+        pageSize: 0,
+        auth: { kind: 'apiKey', apiKey: API_KEY },
+      })
+    ).rejects.toThrow(/positive whole number/);
+  });
+});
+
+describe('mspmanager credentials from the environment', () => {
+  it('prefers an API key, accepts Basic, and reports neither', () => {
+    expect(mspManagerAuthFromEnv({ MSPMANAGER_API_KEY: ' k ' })).toEqual({ kind: 'apiKey', apiKey: 'k' });
+    expect(
+      mspManagerAuthFromEnv({ MSPMANAGER_USERNAME: 'u', MSPMANAGER_PASSWORD: 'p' })
+    ).toEqual({ kind: 'basic', username: 'u', password: 'p' });
+    expect(
+      mspManagerAuthFromEnv({ MSPMANAGER_API_KEY: 'k', MSPMANAGER_USERNAME: 'u', MSPMANAGER_PASSWORD: 'p' })
+    ).toEqual({ kind: 'apiKey', apiKey: 'k' });
+    expect(mspManagerAuthFromEnv({ MSPMANAGER_USERNAME: 'u' })).toBeNull();
+    expect(mspManagerAuthFromEnv({})).toBeNull();
+  });
+});

@@ -9,6 +9,7 @@ alga-migrate inspect <package.amp>         Print manifest, tables, row counts
 alga-migrate csv <convert-config.json>     Convert CSV/XLSX files into a package
 alga-migrate package check <package.amp>   Validate and summarize
 alga-migrate package sample <out.amp>      Write the canonical sample package
+alga-migrate mspmanager pull <out-dir>     Download N-able MSP Manager feeds
 ```
 
 ## Exit codes
@@ -67,3 +68,39 @@ producer, source system, per-table row counts, and all diagnostics.
 Writes the canonical dependency-complete sample package (one record per
 entity group plus auxiliary rows). Useful for exercising pipelines and as a
 producer reference.
+
+## mspmanager pull
+
+Downloads the eight N-able MSP Manager feeds the `mspmanager-odata` connector
+reads (`Customers`, `Locations`, `Contacts`, `AssetsView`, `TicketsView`,
+`TicketsNotes`, `TicketsResponses`, `Users`) into `<out-dir>` as one
+`<Feed>.json` per feed, then prints per-feed record and page counts as JSON.
+Hand the directory to the connector to produce a package.
+
+This is the only part of the migration tooling that makes a network request,
+and it is deliberately not in the connector: a connector is pure and must
+never hold a credential. Three properties it keeps:
+
+- **Read-only.** Every request is a `GET`. There is no code path that can
+  issue `PUT`, `POST`, `PATCH` or `DELETE`, even though the API has write
+  endpoints.
+- **Complete.** Paging follows `@odata.nextLink`, and `$skip` when the service
+  sends none, until a short page ends the feed — a dump is never a silent
+  first page.
+- **Credentials stay in memory.** They are sent as a request header only, and
+  never written to the dump directory, to any file, or to any output line.
+
+| Option | Meaning |
+| --- | --- |
+| `--base-url <url>` | OData service root (default `https://api.mspmanager.com/odata`) |
+| `--page-size <n>` | Records per request (default 30, the largest `$top` the API documents) |
+
+Credentials come from `MSPMANAGER_API_KEY`, or `MSPMANAGER_USERNAME` with
+`MSPMANAGER_PASSWORD` (the Basic route N-able documents for Excel and Power
+BI), and are prompted for with echo suppressed when neither is set. The
+account's role needs the **Read data via Public API** permission; a 401 or 403
+says so rather than failing silently.
+
+```bash
+MSPMANAGER_API_KEY=… npx alga-migrate mspmanager pull ./mspm-dump
+```

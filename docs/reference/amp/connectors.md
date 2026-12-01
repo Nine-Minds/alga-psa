@@ -108,6 +108,50 @@ Statuses, priorities, and boards travel as names and are resolved by the
 operator during AlgaPSA preflight, never guessed by the connector. Time
 entries, agreements, invoices, and attachments are declared omissions.
 
+### `mspmanager-odata`
+
+Converts a directory of saved N-able MSP Manager feeds (`Customers`,
+`Locations`, `Contacts`, `AssetsView`, `TicketsView`, `TicketsNotes`,
+`TicketsResponses`, `Users`) into one package. The feed and column tables are
+in `packages/migration-connectors/src/mspmanager/README.md`.
+
+The source is MSP Manager's Public API: OData v4 at `api.mspmanager.com/odata`,
+whose shape is published at `$metadata` and `swagger/v1/swagger.json`. The
+account needs a role with the **Read data via Public API** permission.
+
+Each feed is read as `<Feed>.json` (the OData envelope, or a bare array), or as
+`<Feed>.csv` / `<Feed>.xlsx` for the Excel and Power BI route N-able documents;
+file names and spreadsheet headers are matched case-insensitively. Downloading
+is a separate step — `alga-migrate mspmanager pull` (see [cli.md](cli.md)) —
+because a connector is pure and never holds credentials or touches the network.
+
+Notable mapping decisions:
+
+- `TicketsView`, not the plain `Tickets` entity: only the view carries
+  `CustomerId`.
+- `TicketCustomStatusName` wins over `TicketStatusName`, so a tenant that
+  renamed its statuses keeps the name its techs recognise.
+- `TicketNumber` travels as `source_ticket_number`; AlgaPSA keeps its own
+  `ticket_number` and records the old one beside it.
+- A note or response whose `FromAddress` matches an exported contact is
+  attributed to that contact; otherwise its author's name is carried as text
+  from the `Users` feed. No Alga user is ever created or guessed.
+- `IsPrivate` makes a note internal. A response is what the customer was sent,
+  so it is always client-visible.
+- Rich-text bodies are reduced to plain text with one diagnostic per feed
+  saying formatting was not carried.
+
+Declared omissions: time entries, attachments (the schema lists only a file
+name, size and type — never the bytes), technician users, knowledge base items
+(some are passwords or credentials, which the connector never reads), service
+items, bills, invoices, projects, and queues with their assigned technicians.
+
+**Verified against the public schema and fixtures only.** The mapping was built
+from `$metadata` and the OpenAPI document, and is exercised by anonymized
+fixtures; a run against a real MSP Manager account is still owed, and the
+descriptor's `sourceSystemVersions` should be narrowed to the account's
+version once one has been done.
+
 ## The Alga export producer
 
 `writeAlgaExport(path, records, sourceInstanceId)` packages already-extracted
