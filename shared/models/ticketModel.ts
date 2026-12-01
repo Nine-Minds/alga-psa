@@ -11,6 +11,7 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
   nativeThreadAudience,
@@ -377,6 +378,36 @@ export interface CreateCommentInput {
   collaboration_audience?: NativeCommentAudience;
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
   audience_author?: ContentAudienceReader | null;
+  /**
+   * Marks the comment as an imported historical record: it is stored with the
+   * source timestamp instead of now, it never moves the ticket's response
+   * state (so no SLA first response), and an author who is neither an Alga
+   * user nor a contact keeps their source name through `attribution`.
+   *
+   * Invariants (shared with the REST historical path through
+   * `historicalCommentViolation`): the stamp is a real instant, not in the
+   * future, not before the ticket's `entered_at`, and not before the parent
+   * comment's `created_at`.
+   */
+  historical?: HistoricalCommentInput;
+  /**
+   * Retained attribution for an author with no Alga identity: the owner-local
+   * `collaboration_actor_references` row plus its name snapshot, rendered as
+   * "Name (Organization)". Requires `author_type: 'internal'` with no
+   * `author_id` and no `contact_id`, as the comments collaboration-actor
+   * CHECK does.
+   */
+  retained_attribution?: RetainedCommentAttribution;
+}
+
+export interface HistoricalCommentInput {
+  created_at: string;
+}
+
+export interface RetainedCommentAttribution {
+  actor_reference_id: string;
+  actor_display_name: string;
+  actor_organization_name: string;
 }
 
 export interface CreateCommentOutput {
@@ -709,6 +740,13 @@ export const HISTORICAL_TICKET_ERROR_PREFIX = 'Invalid historical ticket';
 
 function historicalTicketError(field: 'entered_at' | 'closed_at' | 'closed_by' | 'historical', message: string): Error {
   return new Error(`${HISTORICAL_TICKET_ERROR_PREFIX} [${field}]: ${message}`);
+}
+
+/** Same contract for the comment side, so an importer can retry without the backdate. */
+export const HISTORICAL_COMMENT_ERROR_PREFIX = 'Invalid historical comment';
+
+function historicalCommentError(violation: HistoricalCommentViolation): Error {
+  return new Error(`${HISTORICAL_COMMENT_ERROR_PREFIX} [${violation.field}]: ${violation.message}`);
 }
 
 /**
@@ -1823,6 +1861,20 @@ export class TicketModel {
     // Set only for a labelled (co-managed) thread; stays undefined for every native comment.
     let labelledAudience: string | undefined;
     const now = new Date();
+    // An imported comment is stored with the stamp it had in the source
+    // system. The ticket bound is checked here; the parent bound is checked
+    // once the parent row is loaded below.
+    const historical = input.historical;
+    if (historical) {
+      const violation = historicalCommentViolation(historical.created_at, {
+        ticketEnteredAt: ticket.entered_at,
+        now,
+      });
+      if (violation) {
+        throw historicalCommentError(violation);
+      }
+    }
+    const stamp = historical ? new Date(historical.created_at) : now;
 
     // Map legacy/alias author types to current enum: internal | client | unknown
     // Map to DB enum/text values that align with comment_author_type_new
@@ -1848,6 +1900,7 @@ export class TicketModel {
           ticket_id: 'parent.ticket_id',
           thread_id: 'parent.thread_id',
           deleted_at: 'parent.deleted_at',
+          parent_created_at: 'parent.created_at',
           thread_is_internal: 'thread.is_internal',
           thread_audience: 'thread.collaboration_audience',
         })
@@ -1855,6 +1908,7 @@ export class TicketModel {
         | {
             ticket_id: string;
             deleted_at?: Date | string | null;
+            parent_created_at?: Date | string | null;
             thread_id: string;
             thread_is_internal?: boolean | null;
             thread_audience?: string | null;
@@ -1871,6 +1925,16 @@ export class TicketModel {
 
       if (parent.deleted_at) {
         throw new Error('Cannot reply to a deleted comment');
+      }
+
+      if (historical) {
+        const violation = historicalCommentViolation(historical.created_at, {
+          parentCreatedAt: parent.parent_created_at,
+          now,
+        });
+        if (violation) {
+          throw historicalCommentError(violation);
+        }
       }
 
       // D1 (alga-2026-0002798): a client/contact author can never create an
@@ -1916,6 +1980,17 @@ export class TicketModel {
       ? { ...(validatedData.metadata ?? {}), email_recipients: emailRecipients }
       : validatedData.metadata;
 
+    // A source author with no Alga identity keeps their name through the
+    // owner-local collaboration reference; the CHECK requires author_type
+    // 'internal' with no user_id and no contact_id, so a caller that names
+    // either one is refused here rather than at the constraint.
+    const attribution = input.retained_attribution;
+    if (attribution && (dbAuthorType !== 'internal' || validatedData.author_id || validatedData.contact_id)) {
+      throw new Error(
+        'TicketModel.createComment: retained_attribution requires author_type "internal" with no author_id and no contact_id'
+      );
+    }
+
     const baseCommentData: any = {
       comment_id: commentId,
       tenant,
@@ -1930,8 +2005,9 @@ export class TicketModel {
       metadata: commentMetadata ? JSON.stringify(commentMetadata) : null,
       thread_id: threadId,
       parent_comment_id: parentCommentId,
-      created_at: now,
-      updated_at: now
+      created_at: stamp,
+      updated_at: stamp,
+      ...(attribution ?? {}),
     };
 
     if (!parentCommentId) {
@@ -1944,8 +2020,8 @@ export class TicketModel {
         is_internal: commentIsInternal,
         ...threadAudience,
         reply_count: 0,
-        last_activity_at: now,
-        created_at: now,
+        last_activity_at: stamp,
+        created_at: stamp,
         created_by: validatedData.author_id || null,
       });
     }
@@ -1958,11 +2034,16 @@ export class TicketModel {
         .where({ thread_id: threadId })
         .update({
           reply_count: trx.raw('reply_count + 1'),
-          last_activity_at: now,
+          // A historical reply must not move a newer thread's activity backwards.
+          last_activity_at: historical
+            ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp.toISOString()])
+            : stamp,
         });
     }
 
-    if (validatedData.author_type === 'contact') {
+    // An imported comment is not a live client reply: it never changes the
+    // response state, so it can never start or satisfy an SLA clock.
+    if (validatedData.author_type === 'contact' && !historical) {
       await applyCommentResponseState(trx, {
         tenant,
         ticketId: validatedData.ticket_id,
@@ -2057,7 +2138,7 @@ export class TicketModel {
       content: validatedData.content,
       author_type: validatedData.author_type || 'system',
       is_internal: commentIsInternal,
-      created_at: now.toISOString()
+      created_at: stamp.toISOString()
     };
   }
 
