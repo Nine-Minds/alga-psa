@@ -72,6 +72,22 @@ export interface UseListViewsOptions<TLive, F> {
   ownsUrl?: boolean;
   /** Hold off first-load resolution until the list can apply a view (e.g. options loaded). */
   ready?: boolean;
+  /**
+   * The list's views, already loaded by the page's server component. Given one,
+   * the hook skips its mount load — and, with `initialAppliedView`, its
+   * first-load resolution: the server has already resolved `?view=` / the
+   * personal default and rendered the list through it, so re-resolving here
+   * would only re-apply (and refetch) what is on screen. Every later refresh,
+   * apply, save and delete is unchanged. A list that passes nothing behaves
+   * exactly as it did before.
+   */
+  initialCollection?: ListViewCollection<F> | null;
+  /**
+   * The view the server applied, or null when it resolved none (the baseline).
+   * Seeds the active view and its applied settings — the dirty flag included —
+   * without calling `onApply`.
+   */
+  initialAppliedView?: ListViewSummary<F> | null;
 }
 
 export interface ListViewsController<F = Record<string, unknown>> {
@@ -133,14 +149,21 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   urlHasExplicitState = false,
   ownsUrl = false,
   ready = true,
+  initialCollection,
+  initialAppliedView,
 }: UseListViewsOptions<TLive, F>): ListViewsController<F> {
   const { t } = useTranslation('common');
-  const [collection, setCollection] = useState<ListViewCollection<F> | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const seededCollection = initialCollection ?? null;
+  const [collection, setCollection] = useState<ListViewCollection<F> | null>(seededCollection);
+  const [isLoading, setIsLoading] = useState(!seededCollection);
   const [isSaving, setIsSaving] = useState(false);
-  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const [activeViewId, setActiveViewId] = useState<string | null>(initialAppliedView?.view_id ?? null);
   /** The settings actually applied (post-sanitize) — what the dirty check compares against. */
-  const [appliedSettings, setAppliedSettings] = useState<ListViewSettings<F> | null>(null);
+  const [appliedSettings, setAppliedSettings] = useState<ListViewSettings<F> | null>(
+    // Sanitized the same way applySummary does, so a seeded view's dirty flag
+    // means what it means after any other apply. Pure: nothing is fetched.
+    () => (initialAppliedView ? adapter.sanitize(initialAppliedView.settings).settings : null)
+  );
 
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -148,7 +171,11 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   onApplyRef.current = onApply;
   const adapterRef = useRef(adapter);
   adapterRef.current = adapter;
-  const resolvedInitialRef = useRef(false);
+  // The server resolved the opening view (and the list was rendered through it),
+  // so first-load resolution has nothing left to decide.
+  const resolvedInitialRef = useRef(Boolean(seededCollection) && initialAppliedView !== undefined);
+  /** The seeded collection stands in for the mount load. */
+  const skipMountLoadRef = useRef(Boolean(seededCollection));
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
@@ -187,6 +214,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   }, []);
 
   useEffect(() => {
+    if (skipMountLoadRef.current) return;
     void refresh();
   }, [refresh]);
 

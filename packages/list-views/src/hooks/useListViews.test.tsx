@@ -96,7 +96,12 @@ function setUrl(search: string) {
   window.history.replaceState(null, '', `/msp/contacts${search}`);
 }
 
-function renderListViews(options: { urlHasExplicitState?: boolean } = {}) {
+function renderListViews(options: {
+  urlHasExplicitState?: boolean;
+  initialCollection?: ListViewCollection<Filters> | null;
+  initialAppliedView?: ListViewSummary<Filters> | null;
+  initialLive?: Live;
+} = {}) {
   const onApply = vi.fn();
   const hook = renderHook(
     ({ live }: { live: Live }) => useListViews<Live, Filters>({
@@ -104,8 +109,10 @@ function renderListViews(options: { urlHasExplicitState?: boolean } = {}) {
       live,
       onApply,
       urlHasExplicitState: options.urlHasExplicitState,
+      initialCollection: options.initialCollection,
+      initialAppliedView: options.initialAppliedView,
     }),
-    { initialProps: { live: { status: 'active', tags: [] } as Live } },
+    { initialProps: { live: options.initialLive ?? ({ status: 'active', tags: [] } as Live) } },
   );
   return { ...hook, onApply };
 }
@@ -232,6 +239,102 @@ describe('useListViews', () => {
     });
     expect(result.current.activeView?.view_id).toBe(created.view_id);
     expect(result.current.isDirty).toBe(false);
+  });
+});
+
+/**
+ * A page whose server component has already loaded the list's views and
+ * resolved the one to open with (the MSP ticket list): the hook must spend no
+ * server action on mount and must not re-apply what is already on screen — the
+ * apply is what used to cost that list a second full row fetch.
+ */
+describe('useListViews seeded by the server', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setUrl('');
+  });
+
+  it('skips the mount load and opens on the applied view without re-applying it', async () => {
+    const { result, onApply } = renderListViews({
+      initialCollection: collection({ defaultViewId: VIEW_A }),
+      initialAppliedView: collection().views[0],
+      // What the server already rendered the list with.
+      initialLive: { status: 'inactive', tags: ['vip'] },
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(actions.listListViews).not.toHaveBeenCalled();
+    expect(actions.getListView).not.toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled();
+    expect(result.current.activeView?.view_id).toBe(VIEW_A);
+    expect(result.current.views).toHaveLength(2);
+    expect(result.current.defaultViewId).toBe(VIEW_A);
+    // Seeded from the sanitized settings, so drift is measured from what the
+    // server applied rather than from nothing.
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('flags drift from a seeded view and discards back to it', async () => {
+    const { result, onApply, rerender } = renderListViews({
+      initialCollection: collection(),
+      initialAppliedView: collection().views[0],
+      initialLive: { status: 'inactive', tags: ['vip'] },
+    });
+
+    rerender({ live: { status: 'active', tags: ['vip'] } });
+    expect(result.current.isDirty).toBe(true);
+
+    act(() => result.current.discardChanges());
+    expect(onApply).toHaveBeenCalledWith({ status: 'inactive', tags: ['vip'] }, { viewId: VIEW_A });
+  });
+
+  it('still refreshes from the server after a save', async () => {
+    const created = view('44444444-4444-4444-8444-444444444444', { filters: { status: 'all', tags: [] } }, { name: 'All contacts' });
+    actions.createListView.mockResolvedValue(created);
+    actions.listListViews.mockResolvedValue(collection({ views: [...collection().views, created] }));
+
+    const { result } = renderListViews({
+      initialCollection: collection(),
+      initialAppliedView: null,
+      initialLive: { status: 'all', tags: [] },
+    });
+
+    await act(async () => {
+      await result.current.saveAsNew({ name: 'All contacts', visibility: 'private' });
+    });
+
+    expect(actions.listListViews).toHaveBeenCalledTimes(1);
+    expect(result.current.views).toHaveLength(3);
+    expect(result.current.activeView?.view_id).toBe(created.view_id);
+  });
+
+  it('still refreshes from the server after a delete', async () => {
+    actions.deleteListView.mockResolvedValue({ deleted: true });
+    actions.listListViews.mockResolvedValue(collection({ views: [collection().views[1]] }));
+
+    const { result, onApply } = renderListViews({
+      initialCollection: collection(),
+      initialAppliedView: collection().views[0],
+      initialLive: { status: 'inactive', tags: ['vip'] },
+    });
+
+    await act(async () => {
+      await result.current.deleteView(VIEW_A);
+    });
+
+    expect(actions.listListViews).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledWith({ status: 'active', tags: [] }, { viewId: null });
+    expect(result.current.views).toHaveLength(1);
+  });
+
+  it('leaves resolution to the hook when the server passes a collection but no verdict', async () => {
+    setUrl(`?view=${VIEW_B}`);
+
+    const { result, onApply } = renderListViews({ initialCollection: collection() });
+
+    await waitFor(() => expect(result.current.activeView?.view_id).toBe(VIEW_B));
+    expect(actions.listListViews).not.toHaveBeenCalled();
+    expect(onApply).toHaveBeenCalledTimes(1);
   });
 });
 
