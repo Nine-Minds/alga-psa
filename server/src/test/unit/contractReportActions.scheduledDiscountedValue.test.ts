@@ -558,6 +558,31 @@ describe('contract reports value a contract at the engine rate', () => {
     expect(values.get(CONTRACT_ID)?.linePeriodCentsByLine.get('line-1')).toBe(fixedFee + 10000);
   });
 
+  // pg hands DATE columns back as local-midnight Dates. East of UTC an instant
+  // read of one lands a day early, which is why the engine's loader normalizes
+  // them; the valuation reads the same column and must match.
+  it.each(['America/New_York', 'Asia/Tokyo'])('keeps a pg DATE schedule boundary on its stored day in %s', async (timezone) => {
+    const original = process.env.TZ;
+    process.env.TZ = timezone;
+    try {
+      // The valued June period is [2026-06-01, 2026-07-01): an end date of
+      // June 2 still covers it, June 1 does not. Read as an instant east of
+      // UTC, June 2 becomes June 1 and the rate disappears a day early.
+      for (const [endDay, expected] of [['2026-06-02', 90000], ['2026-06-01', 50000]] as const) {
+        expect(await reportedMonthlyRecurring({
+          lines: [bundleLine()],
+          schedules: [schedule({
+            effective_date: new Date('2026-01-01T00:00:00'),
+            end_date: new Date(`${endDay}T00:00:00`),
+          })],
+        })).toBe(expected);
+      }
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
+  });
+
   it.each(['America/New_York', 'Asia/Tokyo'])('reconstructs UTC coverage in %s, including reference anchors', async (timezone) => {
     const original = process.env.TZ;
     process.env.TZ = timezone;

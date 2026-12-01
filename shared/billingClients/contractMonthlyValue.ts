@@ -3,6 +3,7 @@ import { allocateByLargestRemainder, evaluateContractInvoiceAdjustments, type Au
 import { loadContractValuationPeriods, valuationDateOnly, valuationDay, type ValuationAssignment } from './contractValuationPeriods';
 import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './invoiceProfileScope';
 import { tenantDb } from '@alga-psa/db';
+import { toCalendarDateString } from '@alga-psa/core';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
   resolveMemberRate,
@@ -279,7 +280,14 @@ async function computeContractValuations(
     )) as Array<PricingScheduleRateRow & { contract_id: string }>;
   for (const row of scheduleRows) {
     const contractSchedules = schedulesByContract.get(row.contract_id) ?? [];
-    contractSchedules.push(row);
+    // pg DATE values are local-midnight Dates; preserve their stored day
+    // before the shared selector interprets them as instants, exactly as the
+    // engine's loader does (`loadFixedLineRateInputs`).
+    contractSchedules.push({
+      ...row,
+      effective_date: toCalendarDateString(row.effective_date)!,
+      end_date: toCalendarDateString(row.end_date),
+    });
     schedulesByContract.set(row.contract_id, contractSchedules);
   }
 
