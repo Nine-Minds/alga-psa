@@ -24,7 +24,7 @@ import {
 } from './helpers/slaCorrectionFixture';
 
 const require = createRequire(import.meta.url);
-const operationIdMigration = require('../../../../migrations/20261201120100_add_sla_audit_log_operation_id.cjs');
+const operationIdMigration = require('../../../../migrations/20261201000100_add_sla_audit_log_operation_id.cjs');
 
 const HOOK_TIMEOUT = 240_000;
 const DUE_AT = '2026-11-20T10:00:00.000Z';

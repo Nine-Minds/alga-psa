@@ -5,7 +5,7 @@
  * specific ticket. Real database, real RBAC rows, real authorization kernel and bundle service: nothing is mocked.
  *
  * The tenant is provisioned the way the reconciliation migration provisions an existing tenant
- * (`reconcileAllTenants`, the one call `20261201120000_add_ticket_correct_sla_permission.cjs` makes).
+ * (`reconcileAllTenants`, the one call `20261201000000_add_ticket_correct_sla_permission.cjs` makes).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Knex } from 'knex';

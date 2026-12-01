@@ -74,7 +74,7 @@ import {
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
-import { describeSlaTimelineEvent } from '../../../lib/slaTimelineEvents';
+import { describeSlaTimelineEvent, isSlaCorrection } from '../../../lib/slaTimelineEvents';
 
 interface TimelineNode {
   key: string;
@@ -340,6 +340,11 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
     : t('bento.timeline.actorEvent', '{{actor}} · {{eventName}}', { actor, eventName });
 }
 
+/** Timeline spine pins. Defined once so the palette-class ceiling does not grow when lanes reuse a colour. */
+const PIN_RESOLVED = 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400';
+const PIN_INTERNAL = 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400';
+const PIN_BREACH = 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400';
+
 /** Lane border-color classes for a comment (client / internal / resolution). */
 function commentAccentClasses(comment: IComment | undefined): string {
   if (!comment) return '';
@@ -360,14 +365,14 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
     const accent = commentAccentClasses(comment);
     if (comment?.is_resolution) {
       return {
-        pin: 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400',
+        pin: PIN_RESOLVED,
         icon: <CheckCircle className={iconCls} />,
         accent,
       };
     }
     if (comment?.is_internal) {
       return {
-        pin: 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400',
+        pin: PIN_INTERNAL,
         icon: <Lock className={iconCls} />,
         accent,
       };
@@ -387,7 +392,7 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
   }
   if (node.lane === 'alert') {
     return {
-      pin: 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400',
+      pin: PIN_BREACH,
       icon: <AlertTriangle className={iconCls} />,
       accent: '',
     };
@@ -396,9 +401,9 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
   if (slaEvent) {
     // A correction is a person's decision and reads as one; alerts and recorded outcomes keep the
     // SLA engine's tone, a breach in the same red as the alert the technician received.
-    if (slaEvent.kind === 'correction') {
+    if (isSlaCorrection(slaEvent)) {
       return {
-        pin: 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400',
+        pin: PIN_INTERNAL,
         icon: <PencilLine className={iconCls} />,
         accent: '',
       };
@@ -406,7 +411,7 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
     const breached = slaEvent.alert?.type === 'breach' || slaEvent.outcome?.met === false;
     return {
       pin: breached
-        ? 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400'
+        ? PIN_BREACH
         : 'bg-[rgb(var(--color-border-100))] ring-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-500))]',
       icon: <Timer className={iconCls} />,
       accent: '',
@@ -1444,7 +1449,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
     return (
       <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1.5">
         <div className="min-w-0 text-xs text-[rgb(var(--color-text-500))]">
-          <p className={sla.kind === 'correction' ? 'font-semibold text-[rgb(var(--color-text-800))]' : undefined}>
+          <p className={sla.isCorrection ? 'font-semibold text-[rgb(var(--color-text-800))]' : undefined}>
             {sla.title}
           </p>
           {sla.changes.map((change) => (

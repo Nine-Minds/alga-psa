@@ -25,6 +25,8 @@ export interface SlaTimelineChange {
 
 export interface SlaTimelineDescription {
   kind: TicketTimelineSlaEvent['kind'];
+  /** A person corrected the record (rather than the SLA engine reporting an alert or outcome). */
+  isCorrection: boolean;
   /** One-line statement of what happened. */
   title: string;
   /** Who did it: the correcting user, or the SLA engine for alerts and recorded outcomes. */
@@ -38,6 +40,11 @@ export interface SlaTimelineDescription {
 }
 
 const CORRECTION_FIELDS = ['met', 'at', 'due_at'] as const;
+
+/** Whether this SLA event is a correction (kept out of the components so their data-source seam stays kind-agnostic). */
+export function isSlaCorrection(event: TicketTimelineSlaEvent): boolean {
+  return event.kind === 'correction';
+}
 
 function phaseLabel(phase: TicketTimelineSlaEvent['phase'], t: SlaTimelineTranslator): string {
   if (phase === 'response') return t('slaHistory.phase.response', 'Response SLA');
@@ -91,6 +98,7 @@ export function describeSlaTimelineEvent(
       });
     return {
       kind: 'correction',
+      isCorrection: true,
       title: t('slaHistory.correction.title', '{{actor}} corrected the {{phase}}', { actor, phase }),
       actor,
       actorIsUser: true,
@@ -109,7 +117,7 @@ export function describeSlaTimelineEvent(
     } else {
       title = t('slaHistory.alert.generic', '{{phase}} alert sent', { phase });
     }
-    return { kind: 'alert', title, actor: engine, actorIsUser: false, changes: [], reason: null };
+    return { kind: 'alert', isCorrection: false, title, actor: engine, actorIsUser: false, changes: [], reason: null };
   }
 
   const met = event.outcome?.met ?? null;
@@ -117,5 +125,5 @@ export function describeSlaTimelineEvent(
   if (met === true) title = t('slaHistory.outcome.met', '{{phase}} recorded as met', { phase });
   else if (met === false) title = t('slaHistory.outcome.breached', '{{phase}} recorded as breached', { phase });
   else title = t('slaHistory.outcome.recorded', '{{phase}} outcome recorded', { phase });
-  return { kind: 'outcome', title, actor: engine, actorIsUser: false, changes: [], reason: null };
+  return { kind: 'outcome', isCorrection: false, title, actor: engine, actorIsUser: false, changes: [], reason: null };
 }

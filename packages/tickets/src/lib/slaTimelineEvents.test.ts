@@ -34,7 +34,7 @@ const correction: TicketTimelineSlaEvent = {
 describe('describeSlaTimelineEvent', () => {
   it('describes a breach alert and a threshold warning as SLA monitoring events', () => {
     expect(describeSlaTimelineEvent(breachAlert, t, formatInstant)).toEqual({
-      kind: 'alert', title: 'Resolution SLA breach alert sent', actor: 'SLA monitoring', actorIsUser: false,
+      kind: 'alert', isCorrection: false, title: 'Resolution SLA breach alert sent', actor: 'SLA monitoring', actorIsUser: false,
       changes: [], reason: null,
     });
     expect(describeSlaTimelineEvent(
@@ -55,6 +55,7 @@ describe('describeSlaTimelineEvent', () => {
   it('describes a correction with its actor, reason and the before → after of each changed value', () => {
     expect(describeSlaTimelineEvent(correction, t, formatInstant)).toEqual({
       kind: 'correction',
+      isCorrection: true,
       title: 'Sam Manager corrected the Resolution SLA',
       actor: 'Sam Manager',
       actorIsUser: true,

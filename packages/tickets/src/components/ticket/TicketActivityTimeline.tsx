@@ -420,7 +420,7 @@ export function formatEntries(
       return {
         key: `sla-${entry.sortId}`,
         occurredAt: entry.occurredAt,
-        icon: sla.kind === 'correction' ? <PencilLine className="h-4 w-4" /> : <Timer className="h-4 w-4" />,
+        icon: sla.isCorrection ? <PencilLine className="h-4 w-4" /> : <Timer className="h-4 w-4" />,
         title: sla.title,
         subtitle: subtitle || undefined,
         source: sla.actorIsUser ? 'ui' : 'system',
