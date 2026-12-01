@@ -156,7 +156,9 @@ it.each([
 ])('preserves %s client block validity and rollover boundaries', (cycle, next, rollover) => {
   const scenario = {
     invoice_schedule: { billing_cycle: cycle, anchor: {
-      day_of_month: null, month_of_year: null, day_of_week: 1, reference_date: '2026-11-02',
+      // UTC midnight, the shape the schedule loader normalizes a stored reference
+      // date to; a date-only string parses as LOCAL midnight and is rejected.
+      day_of_month: null, month_of_year: null, day_of_week: 1, reference_date: '2026-11-02T00:00:00Z',
     } },
   } as any;
   const rule = cadenceRuleForLine(scenario, { cadence_owner: 'client', billing_frequency: 'quarterly' } as any);
