@@ -10,6 +10,12 @@ interface TicketSearchRow {
   title: string | null;
   client_id: string | null;
   client_name: string | null;
+  /**
+   * The ticket's number in the system it came from, when one is recorded as an
+   * origin external link (an AMP import, a mirrored issue). Indexed so a tech
+   * or client quoting the old number still finds the ticket.
+   */
+  origin_external_id?: string | null;
   entered_at?: Date | string | null;
   updated_at?: Date | string | null;
 }
@@ -26,16 +32,19 @@ function toSourceUpdatedAt(row: TicketSearchRow): Date {
 
 function toSearchDoc(tenant: string, row: TicketSearchRow): SearchDoc {
   const identifier = row.ticket_number ?? undefined;
+  const originIdentifier = row.origin_external_id?.trim() || undefined;
 
   return {
     tenant,
     objectType: 'ticket',
     objectId: row.ticket_id,
     title: row.title ?? identifier ?? row.ticket_id,
-    subtitle: compactJoin([row.client_name, identifier]),
+    subtitle: compactJoin([row.client_name, identifier, originIdentifier]),
     // LEVERAGE: pattern record-links — URL comes from the shared recordPath resolver (@alga-psa/types), not an inline template.
     url: recordPath('ticket', row.ticket_id),
-    metadata: identifier ? { identifier } : undefined,
+    metadata: identifier || originIdentifier
+      ? { ...(identifier ? { identifier } : {}), ...(originIdentifier ? { originIdentifier } : {}) }
+      : undefined,
     acl: {
       requiredPermission: 'ticket:read',
       clientScopeId: row.client_id ?? undefined,
@@ -47,6 +56,15 @@ function toSearchDoc(tenant: string, row: TicketSearchRow): SearchDoc {
 function baseTicketQuery(knex: Knex, tenant: string) {
   const query = createTenantScopedIndexerQuery<TicketSearchRow>(knex, 'tickets as t', 't', tenant);
   tenantJoinIndexerTable(knex, tenant, query, 'clients as c', 'c.client_id', 't.client_id', { type: 'left' });
+  // One generic join, no special case per source: any origin link carries the
+  // id the ticket had in the system it came from. At most one row per ticket
+  // (external_entity_links_origin_unique).
+  tenantJoinIndexerTable(knex, tenant, query, 'external_entity_links as oel', 'oel.entity_id', 't.ticket_id', {
+    type: 'left',
+    on: (join) => {
+      join.andOnVal('oel.entity_type', 'ticket').andOnVal('oel.relationship', 'origin');
+    },
+  });
 
   return query
     .select(
@@ -57,6 +75,7 @@ function baseTicketQuery(knex: Knex, tenant: string) {
       't.updated_at',
       't.client_id',
       'c.client_name',
+      'oel.external_id as origin_external_id',
     );
 }
 

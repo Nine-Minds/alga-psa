@@ -31,6 +31,13 @@ export const BUILT_IN_EXTERNAL_SYSTEM_KEY_PATTERN = /^[a-z0-9_]+$/;
 export const CUSTOM_EXTERNAL_SYSTEM_KEY_PREFIX = 'custom:';
 export const CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN = /^custom:[a-z0-9_]+$/;
 
+/**
+ * Built-in system an importer records a migrated record's original identity
+ * under: `realm` is the source system (the manifest's `source_system`) and
+ * `external_id` is the number the source PSA showed a human.
+ */
+export const PSA_IMPORT_EXTERNAL_SYSTEM_KEY = 'psa_import';
+
 export interface ExternalSystemActor {
   id?: string | null;
   handle?: string | null;
@@ -108,6 +115,15 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     key: 'hudu',
     label: 'Hudu',
     icon: 'BookOpen',
+    originCategory: 'other',
+  },
+  {
+    // No urlTemplate: a migrated ticket's old number is a label, not a
+    // reachable address — the source PSA is usually switched off by then.
+    key: PSA_IMPORT_EXTERNAL_SYSTEM_KEY,
+    label: 'Previous PSA',
+    icon: 'ArrowLeftRight',
+    realmLabel: 'Source system',
     originCategory: 'other',
   },
   {
