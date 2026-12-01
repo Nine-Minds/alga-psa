@@ -114,15 +114,26 @@ const getDisplayText = (columnDef: ColumnDefinition<any> | undefined, cellValue:
   return String(cellValue);
 };
 
+// ISO timestamps/dates and plain M/D/YYYY — the shapes this table's date
+// columns actually render.
+const DATE_LIKE_VALUE = /^\d{4}-\d{2}-\d{2}([T ]|$)|^\d{1,2}\/\d{1,2}\/\d{4}$/;
+
 // Custom case-insensitive sorting function for all columns
 const caseInsensitiveSort: SortingFn<any> = (rowA, rowB, columnId) => {
   const a = rowA.getValue(columnId);
   const b = rowB.getValue(columnId);
 
-  // Try to parse as dates - if both are valid dates, compare as timestamps
+  // Try to parse as dates - if both are valid dates, compare as timestamps.
+  // Strings only qualify when they actually look like a date: V8 half-parses
+  // plenty of ordinary text ('FTS-00049' becomes the year 2049, 'FTS-00050'
+  // the year 1950), which gave text columns an order nobody asked for.
   const parseDate = (val: unknown): Date | null => {
-    if (val instanceof Date) return val;
-    if (typeof val === 'string' || typeof val === 'number') {
+    if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+    if (typeof val === 'number') {
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof val === 'string' && DATE_LIKE_VALUE.test(val.trim())) {
       const d = new Date(val);
       return isNaN(d.getTime()) ? null : d;
     }
