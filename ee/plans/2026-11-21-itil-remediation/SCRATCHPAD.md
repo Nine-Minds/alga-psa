@@ -5166,3 +5166,28 @@ shared  npx tsc --noEmit                                                 clean
 
 Two gardeners had been sent to look at the same gate, and one of them was being asked about a gate
 nobody had mentioned; now one goes, once, and only when there is something to measure. 🌹🚪📏
+
+### Same round: the Huntress poller test still broke a ticket with a bad category
+
+`workspace / Enterprise integration execution complete` went red on the same push (green on main),
+with four failures in `ee/server/src/__tests__/integration/huntressEmulatorPoller.integration.test.ts`.
+Both causes are this card's product behaviour, not a product defect:
+
+* "advances the cursor only past successes" made one incident fail on purpose by configuring a
+  category id that is in no `categories` row, so the mapped-org ticket insert broke on
+  `tickets_tenant_category_id_foreign`. `createHuntressTicket` now prepares its board-owned fields
+  with `policy: 'fallback'` (R6 — an incident never loses its ticket), so that category is dropped
+  and the incident succeeds. No configured priority or category can fail an automated insert any
+  more, which is the point of R6; the test now fails that one insert with a `BEFORE INSERT` trigger
+  on the broken incident's title, the pattern `mcpAgentSeatAdmission.integration.test.ts` already
+  uses in this lane, dropped in a `finally`.
+* the other three failed in `resetBoth`: `delete from tickets` hit
+  `ticket_audit_logs_ticket_fkey`, because the dropped category made the creator write the
+  fall-back's activity entry (R6/D7). The reset and the `afterAll` sweep now clear
+  `ticket_audit_logs` before the tickets, which any suite that creates automated tickets needs.
+
+Verified with the lane's own runner configuration against a local disposable database:
+`ee/server vitest --config vitest.integration.config.ts huntressEmulatorPoller` → 7/7.
+
+The painters had been failing one gate by giving it a colour that does not exist; the garden now
+mixes the missing colour itself, so the gate had to be shut by hand instead. 🎨🚪🐛
