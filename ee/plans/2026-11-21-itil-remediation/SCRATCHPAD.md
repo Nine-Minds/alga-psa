@@ -5107,3 +5107,62 @@ server  itilPriorityPickersContract     8/8
 
 The signpost pointed over the fence at the tickets garden; it now points at the shared crossroads,
 where every picker reads the same word. 🪧🌿💚
+
+## Round of 2026-12-01: the board row was read twice on every ticket write (mc15)
+
+A CI-fix round, scope "make the red check green": `hot-path-budget` failed, and it was this card's.
+`server/src/test/contract/hotPathQueryBudget.db.test.ts` runs the canonical 18-step scenario and
+compares each step's statement and lock count against the committed
+`hotPathQueryBudget.json`. Two of its six tests failed; the first assertion to trip named
+`seat-flag-off/ticket.open` (committed 29, measured 28), and the month-end test's diff listed the
+three steps that moved on CI: `ticket.open` 29 → 28, `ticket.update` 16 → 17, `ticket.boardMove`
+31 → 33.
+
+**What the numbers were saying.** One step got cheaper and two got dearer, and the two dear ones
+were a duplicate read, not new work:
+
+* `resolveTicketPriorityFields` loads the board (R3 needs its `priority_type`) and then hands the
+  candidate priority to `resolvePlainPriority` → `findBoardFieldProblems`, which loaded *the same
+  board row again* on the same transaction. Every priority-touching write paid two reads of one
+  row (`ticket.update` +1, `ticket.boardMove` +1).
+* `findBoardFieldProblems` read the board unconditionally, even for a candidate that names neither
+  a priority nor a category — the shape `prepareTicketFieldPatch` passes in its category branch
+  when a board move does not name a category. The row was read and never looked at
+  (`ticket.boardMove` +1).
+* `ticket.open` lost a statement for the right reason: `getConsolidatedTicketData` used to read
+  `boards.category_type` and then branch between two category queries; it now calls
+  `listCategoriesForBoard` (R2 — a board's categories are the rows it owns, ITIL or not), which is
+  one query with no board read at all.
+
+**The fix.** In `shared/lib/tickets/boardFieldRules.ts`, `findBoardFieldProblems` reads the board
+lazily, at most once, and only when a priority or category is actually compared against it; it also
+takes an optional already-loaded board row, which `resolvePlainPriority` now passes (it holds the
+row). No rule, message, or refusal changed — the board row is only ever used to describe a
+mismatch. `prepareTicketCreateFields` gets the same saving for free on a create with no category.
+With that, `ticket.update` is back to main's 16 and `ticket.boardMove` to main's 31, so the only
+budget line this card moves is the improvement: `ticket.open` 29 → 28 (and `totals.statements`
+503 → 502, plus the two `neutrality` posture entries, which the runner requires to equal the
+baseline). No feature or test changed state, so `features.json` and `tests.json` stand.
+
+**Gotcha for the next person who runs this locally.** The job runs with no `.env`, so it measures
+the CE edge (`"edge": "ce"` in the snapshot). A worktree's `server/.env` sets
+`NEXT_PUBLIC_EDITION=enterprise`, and `writeTicketActivity` adds
+`SELECT record_co_managed_trial_ticket_work(...)` for an enterprise UI write — exactly one extra
+statement on the five steps that write a ticket activity (`ticket.update`, `ticket.boardMove`,
+`comment.add`, `comment.edit`, `comment.scheduledEnqueue`). Measuring locally without
+`NEXT_PUBLIC_EDITION=` therefore reads five false increases. `HOT_PATH_BUDGET_TRACE=1` prints each
+step's SQL, which is how the duplicate board read was spotted.
+
+### Verification for this round
+
+```
+NEXT_PUBLIC_EDITION= TEST_DB_TEMPLATE_CLONE=0 npm run budget:hot-path    6/6 (the job's own step)
+server  itil{BoardFieldRulesGuard,Update/CreateWritersContract,CategoryOwnership,
+        ReviewLocalizedErrors,InboundDefaultsPriority} + shared rules units   98/98
+server  itilBoardFieldRules.integration                                  27/27
+npm run guard:ticket-board-field-rules                                   OK
+shared  npx tsc --noEmit                                                 clean
+```
+
+Two gardeners had been sent to look at the same gate, and one of them was being asked about a gate
+nobody had mentioned; now one goes, once, and only when there is something to measure. 🌹🚪📏

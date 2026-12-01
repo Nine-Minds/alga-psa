@@ -400,15 +400,29 @@ export interface BoardFieldCandidate {
 /**
  * Checks a board/priority/category triple. Every problem is field-level and names the value and
  * the board, so a refusing caller can show it against the field the user picked.
+ *
+ * `loadedBoard` is the board row a caller already holds (see {@link resolvePlainPriority}); pass it
+ * and the board is not read a second time on the same write. Without it the row is read at most
+ * once, and only when a priority or a category is actually checked — a candidate with neither has
+ * nothing to compare against the board.
  */
 export async function findBoardFieldProblems(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  candidate: BoardFieldCandidate
+  candidate: BoardFieldCandidate,
+  loadedBoard?: BoardFieldBoard | null
 ): Promise<BoardFieldProblem[]> {
   const problems: BoardFieldProblem[] = [];
   const boardId = candidate.boardId ?? null;
-  const board = boardId ? await loadBoard(conn, tenant, boardId) : null;
+  let board = loadedBoard ?? null;
+  let boardRead = loadedBoard !== undefined;
+  const boardRow = async (): Promise<BoardFieldBoard | null> => {
+    if (!boardRead) {
+      board = boardId ? await loadBoard(conn, tenant, boardId) : null;
+      boardRead = true;
+    }
+    return board;
+  };
 
   if (candidate.priorityId) {
     const priority = await loadPriority(conn, tenant, candidate.priorityId);
@@ -425,9 +439,12 @@ export async function findBoardFieldProblems(
         messageKey: 'features/tickets:errors.boardFields.notTicketPriority',
         messageParams: { priority: priority.priority_name },
       });
-    } else if (board) {
-      const mismatch = describePriorityBoardKindMismatch(board, priority, candidate.schedule);
-      if (mismatch) problems.push({ field: 'priority_id', ...mismatch });
+    } else {
+      const priorityBoard = await boardRow();
+      if (priorityBoard) {
+        const mismatch = describePriorityBoardKindMismatch(priorityBoard, priority, candidate.schedule);
+        if (mismatch) problems.push({ field: 'priority_id', ...mismatch });
+      }
     }
   }
 
@@ -448,7 +465,7 @@ export async function findBoardFieldProblems(
         messageKey: 'features/tickets:errors.boardFields.categoryMissing',
       });
     } else {
-      const boardProblem = describeCategoryBoardProblem(category, board, boardId);
+      const boardProblem = describeCategoryBoardProblem(category, await boardRow(), boardId);
       if (boardProblem) problems.push(boardProblem);
       else if (category.parent_category) {
         problems.push({
@@ -476,7 +493,7 @@ export async function findBoardFieldProblems(
           messageParams: { subcategory: sub.category_name },
         });
       } else {
-        const boardProblem = describeCategoryBoardProblem(sub, board, boardId);
+        const boardProblem = describeCategoryBoardProblem(sub, await boardRow(), boardId);
         if (boardProblem) problems.push({ ...boardProblem, field: 'subcategory_id' });
       }
     }
@@ -825,10 +842,13 @@ async function resolvePlainPriority(
   if (!board) return { priority_id: candidatePriorityId, problems: [] };
 
   if (candidatePriorityId) {
-    const problems = await findBoardFieldProblems(conn, tenant, {
-      boardId: board.board_id,
-      priorityId: candidatePriorityId,
-    });
+    // The board row is already in hand, so the check does not read it again (one board read per write).
+    const problems = await findBoardFieldProblems(
+      conn,
+      tenant,
+      { boardId: board.board_id, priorityId: candidatePriorityId },
+      board
+    );
     if (problems.length === 0) return { priority_id: candidatePriorityId, problems: [] };
     if (policy === 'refuse') return { priority_id: candidatePriorityId, problems };
   } else if (policy === 'refuse') {
