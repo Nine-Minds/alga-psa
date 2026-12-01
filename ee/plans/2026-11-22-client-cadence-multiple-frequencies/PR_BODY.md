@@ -90,9 +90,19 @@ contract-anniversary schedules are unchanged. There is no data migration.
   follows it), and the block was rebuilt from that answer — moving a
   contract-anniversary block onto the client's schedule at the same frequency,
   which the monthly-total guard cannot see. The block now carries its own
-  `cadence_owner` and `billing_frequency` through resume, is resolved per line on
-  save like every other line group, and is on the round-trip fidelity check as a
-  `prepaid` entry, so a resume that would re-anchor it is refused instead.
+  `cadence_owner` and `billing_frequency` through resume, through the editable
+  wizard draft and back out in the submission, is resolved per line on save like
+  every other line group, and is on the round-trip fidelity check as a `prepaid`
+  entry, so a resume that would re-anchor it is refused instead. The wizard total
+  and the draft projection read that per-block schedule too, so a quarterly
+  contract-anniversary block in a client-cadence draft is no longer previewed or
+  simulated as a monthly client-cadence one.
+- **The simulator names a billed period in the user's language.** A recurring
+  charge's quantity is its service period, and the projection assembled it as
+  English prose server-side; the presentation layer then recognised a complete
+  period label only by finding "month" in it, so a weekly or bi-weekly client
+  read "1 1 week" in a translated screen. The period now travels as structure
+  (unit plus count) and the quantity column renders it through locale keys.
 
 ## Deployment and API compatibility
 
@@ -173,7 +183,27 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest review-correction round: the four reported findings (unauthorized audit
+Latest review-correction round: the three reported findings are fixed and
+covered — the resumed prepaid block's own schedule dropped by the wizard's
+draft/submission conversion, the draft projection supplying the contract-wide
+schedule for a block instead of the block's own, and the new weekly period
+labels arriving malformed ("1 1 week") and in English inside a translated
+screen. **169 tests passed across 24 focused suites**: the prepaid draft
+helpers, the new wizard resume round trip (editable state, submission and the
+per-entry save policy), the resume action suite, the recurring-shape
+projection, the wizard review total, and all 19 EE contract-simulator suites
+including the new period-quantity suite (label assembly plus the quantity
+column rendered in English and German). Translations validate across all ten
+locales with the untranslated-UI audit and the 38 glossary/template-parity
+tests green; the four new `quantityPeriod` keys are translated in all eight
+languages and the pseudo-locales are regenerated. Billing TypeScript compiles.
+One pre-existing local-only failure was removed on the way: the weekly and
+bi-weekly client-cadence window assignments used a date-only anchor reference
+date, which `parseISO` reads as local midnight, so they only passed under
+`TZ=UTC`; the fixture now uses the UTC-midnight shape the loader produces. No
+DB-backed suite, browser check, production query or CI poll was run this round.
+
+Prior review-correction round: the four reported findings (unauthorized audit
 scope, the obsolete document-assist frequency, the unpreflighted contract-cadence
 preset, and the prepaid block re-anchored on resume) are fixed and covered, and
 the reported red assertions are reconciled with the implementation they describe.
