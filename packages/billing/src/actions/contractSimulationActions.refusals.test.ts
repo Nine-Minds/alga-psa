@@ -348,7 +348,12 @@ describe("contractSimulationActions horizon bounds", () => {
   beforeEach(() => {
     process.env.EDITION = "ee";
     Object.values(simulator).forEach((fn) => fn.mockReset());
+    // An authorized caller, so these cases reach the bounds check rather than
+    // the access guard (and don't depend on what earlier blocks left behind).
+    guards.hasPermission.mockReset().mockResolvedValue(true);
+    guards.resolveTenantTier.mockReset().mockResolvedValue("pro");
     guards.createTenantKnex.mockClear();
+    guards.currentUser = { user_id: "u", user_type: "internal" };
   });
 
   const horizonRefusal = {
