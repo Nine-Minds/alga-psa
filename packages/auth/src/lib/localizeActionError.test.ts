@@ -77,11 +77,33 @@ describe('localizeActionError', () => {
       '[msp/contract-lines] errors.line.clientCadenceFrequencyNotAllowed'
         + ' {"count":2,"cycle":"[features/billing] enums.billingFrequency.monthly"}',
     );
-    // The un-translated params survive on the payload so the rewrite stays idempotent.
+    // The resolved scalars replace the nested shape: a screen that re-translates
+    // this payload interpolates them, and a nested object would render as
+    // "[object Object]" there.
     expect(localized.messageParams).toEqual({
       count: 2,
-      cycle: { messageKey: 'features/billing:enums.billingFrequency.monthly', defaultValue: 'monthly' },
+      cycle: '[features/billing] enums.billingFrequency.monthly',
     });
+  });
+
+  it('hands the browser scalars a re-translating screen can interpolate', async () => {
+    // ContractLines re-runs `t(messageKey, { ...messageParams })` on the returned
+    // payload. Every value it gets must be interpolable on its own.
+    const payload = actionError(
+      'A quarterly line cannot bill on a monthly schedule',
+      'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed',
+      {
+        frequency: { messageKey: 'features/billing:enums.billingFrequency.quarterly', defaultValue: 'quarterly' },
+        cycle: { messageKey: 'features/billing:enums.billingFrequency.monthly', defaultValue: 'monthly' },
+      },
+    ) as unknown;
+
+    const localized = (await localizeActionError(payload)) as Record<string, unknown>;
+
+    for (const value of Object.values(localized.messageParams as Record<string, unknown>)) {
+      expect(typeof value === 'string' || typeof value === 'number').toBe(true);
+    }
+    expect(JSON.stringify(localized.messageParams)).not.toContain('messageKey');
   });
 
   it('translates a keyed permission error', async () => {
@@ -197,4 +219,15 @@ it('translates cadence interpolation with real German resources and stays idempo
   expect(localized.actionError).toContain('Vierteljährlich');
   expect(localized.actionError).not.toMatch(/monthly|quarterly/);
   expect(await localizeActionError(localized)).toEqual(localized);
+
+  // What the browser then does with it: ContractLines re-translates the payload
+  // with its own i18next instance. The params it is handed must interpolate,
+  // not stringify as "[object Object]".
+  const browserT = i18n.getFixedT('de', 'msp/contract-lines');
+  const reRendered = browserT(key.slice(key.lastIndexOf(':') + 1), {
+    ...(localized.messageParams as Record<string, string | number>),
+    defaultValue: localized.actionError,
+  });
+  expect(reRendered).not.toContain('[object Object]');
+  expect(reRendered).toBe(localized.actionError);
 });
