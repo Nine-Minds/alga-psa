@@ -38,16 +38,34 @@ export type SupportedContractCadenceFrequency = (typeof SUPPORTED_CONTRACT_CADEN
 const SUPPORTED_CONTRACT_CADENCE_FREQUENCY_SET = new Set<string>(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES);
 
 /**
+ * Live spellings of one cadence. `contract_lines.billing_frequency` is free
+ * text and the product bills several spellings of the same word: the
+ * contract-cadence materializer schedules `annual` and `semiannually` next to
+ * `annually` and `semi-annually` (contractCadenceServicePeriodMaterialization
+ * `normalizeCadenceFrequency`, and the same list in contractCadenceCoverageAudit),
+ * and `bi_weekly` is read as `bi-weekly` by `canonicalRecurringFrequency`.
+ * Folding them here is what keeps this rule agreeing with the engine: without
+ * it an `annual` contract-cadence line the engine does bill looked unsupported,
+ * and an `annual` line on an `annually` client looked like a mismatch.
+ */
+const CADENCE_SPELLING_ALIASES: Record<string, string> = {
+  annual: 'annually',
+  semiannually: 'semi-annually',
+  semi_annually: 'semi-annually',
+  bi_weekly: 'bi-weekly',
+};
+
+/**
  * Canonical cadence spelling shared by `clients.billing_cycle` and
- * `contract_lines.billing_frequency`. `semi_annually` folds into
- * `semi-annually`; anything unknown is returned trimmed and lower-cased so two
+ * `contract_lines.billing_frequency`. The alias spellings above fold into the
+ * canonical one; anything unknown is returned trimmed and lower-cased so two
  * unknown spellings of the same word still compare equal.
  */
 export function canonicalCadenceName(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null;
   const normalized = value.trim().toLowerCase();
   if (!normalized) return null;
-  return normalized === 'semi_annually' ? 'semi-annually' : normalized;
+  return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
 }
 
 /** True when a line frequency and a client billing cycle name the same cadence. */
@@ -147,13 +165,18 @@ const supportedFrequenciesInEnglish = (): string =>
     SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => (frequency === 'annually' ? 'annual' : frequency)),
   );
 
+// Both sentences name the frequency with a definite article rather than "a",
+// because the word substituted in is a cadence name — and the translated
+// surfaces interpolate a localized label ("Annually", "Halbjährlich"), where no
+// indefinite article fits every value. "the annually frequency" reads the same
+// in every locale's copy of the sentence.
 export function clientCadenceFrequencyNotAllowedMessage(
   authoredFrequency: string,
   clientBillingCycle: string,
 ): string {
   return (
     `This line invoices on the client billing schedule (${clientBillingCycle}), so its rate is charged once per ` +
-    `${clientBillingCycle} period and a ${authoredFrequency} frequency would be ignored. ` +
+    `${clientBillingCycle} period and the ${authoredFrequency} frequency would be ignored. ` +
     `Either price the line per ${clientBillingCycle} period, or switch it to the contract's own schedule to bill ${authoredFrequency}.`
   );
 }
@@ -163,7 +186,7 @@ export function unsupportedContractCadenceFrequencyMessage(
   clientBillingCycle: string,
 ): string {
   return (
-    `A ${authoredFrequency} frequency cannot be billed here: the client's billing schedule is ${clientBillingCycle}, ` +
+    `The ${authoredFrequency} frequency cannot be billed here: the client's billing schedule is ${clientBillingCycle}, ` +
     `and the contract's own schedule supports ${supportedFrequenciesInEnglish()} billing frequencies only. ` +
     `Price the line per ${clientBillingCycle} period, or change the client's billing schedule.`
   );

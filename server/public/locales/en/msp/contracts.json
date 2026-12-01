@@ -3203,8 +3203,8 @@
     "contractCadenceLockedByHistory": "This line has already been invoiced, so it cannot move to the contract's own schedule — that would change how its future periods bill.",
     "confirmPerClientPeriod": "Confirm the rate is per {{cycle}} client billing period",
     "intent": {
-      "choiceRequired": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and a {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
-      "unsupported": "A {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client's billing schedule."
+      "choiceRequired": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
+      "unsupported": "The {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client's billing schedule."
     },
     "contractCadenceFrequencyHint": "The line bills on the contract's own schedule at this frequency.",
     "draftFrequencyPrompt": "This draft was saved with {{frequency}} lines, but {{client}} bills {{cycle}}. Choose what these lines bill before finishing.",

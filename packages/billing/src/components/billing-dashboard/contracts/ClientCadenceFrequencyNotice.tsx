@@ -99,14 +99,14 @@ export function useClientCadenceFrequencyIntentMessage(): (
     return intent.status === 'unsupported'
       ? t('clientCadenceFrequency.intent.unsupported', {
           defaultValue:
-            'A {{frequency}} frequency cannot be billed here: the client\'s billing schedule is {{cycle}}, and the contract\'s own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client\'s billing schedule.',
+            'The {{frequency}} frequency cannot be billed here: the client\'s billing schedule is {{cycle}}, and the contract\'s own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client\'s billing schedule.',
           frequency,
           cycle,
           supported,
         })
       : t('clientCadenceFrequency.intent.choiceRequired', {
           defaultValue:
-            'This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and a {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract\'s own schedule to bill {{frequency}}.',
+            'This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract\'s own schedule to bill {{frequency}}.',
           frequency,
           cycle,
         });

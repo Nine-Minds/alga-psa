@@ -75,6 +75,39 @@ describe('client-cadence billing frequency', () => {
       }).billingFrequency).toBe('quarterly');
     });
 
+    // The contract-cadence materializer schedules several spellings of the same
+    // word ('annual' beside 'annually', 'semiannually' beside 'semi-annually'),
+    // and the wizard submits the short ones. Refusing them would break
+    // contract-anniversary cadence, which this card leaves alone.
+    describe('live cadence spellings the engine does bill', () => {
+      it.each(['annual', 'semiannually'])('accepts %s under contract cadence', (frequency) => {
+        expect(resolveRecurringAuthoringPolicy({
+          lineType: 'Fixed',
+          cadenceOwner: 'contract',
+          billingFrequency: frequency,
+          clientBillingCycle: 'monthly',
+        }).billingFrequency).toBe(frequency);
+      });
+
+      it('reads an annual line on an annually client as agreeing, not divergent', () => {
+        expect(resolveRecurringAuthoringPolicy({
+          lineType: 'Fixed',
+          cadenceOwner: 'client',
+          billingFrequency: 'annual',
+          clientBillingCycle: 'annually',
+        }).billingFrequency).toBe('annually');
+      });
+
+      it('still refuses a spelling contract cadence cannot schedule', () => {
+        expect(() => resolveRecurringAuthoringPolicy({
+          lineType: 'Fixed',
+          cadenceOwner: 'contract',
+          billingFrequency: 'weekly',
+          clientBillingCycle: 'monthly',
+        })).toThrow(ClientCadenceFrequencyNotAllowedError);
+      });
+    });
+
     it('passes a stored frequency through when there is no client cycle (templates)', () => {
       expect(resolveRecurringAuthoringPolicy({
         lineType: 'Fixed',

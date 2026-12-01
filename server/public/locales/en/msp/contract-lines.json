@@ -823,8 +823,8 @@
       "missingField": "Missing required contract line field.",
       "missingFieldNamed": "Missing required contract line field: {{field}}.",
       "advanceTimingNotAllowed": "Advance billing is only available for fixed contract lines. Hourly and usage lines always bill in arrears, after the work happens.",
-      "clientCadenceFrequencyNotAllowed": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and a {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
-      "clientCadenceFrequencyUnsupported": "A {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change the client's billing schedule.",
+      "clientCadenceFrequencyNotAllowed": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
+      "clientCadenceFrequencyUnsupported": "The {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change the client's billing schedule.",
       "versionConflict": "This contract line was changed by someone else since you started editing. Reload it and re-apply your edit."
     },
     "templateLine": {
