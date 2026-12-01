@@ -18,7 +18,12 @@ contract-anniversary schedules are unchanged. There is no data migration.
   a resumed quarterly line states quarterly there instead of an empty "same as
   contract", and choosing Monthly is what gets billed. A resumed Hourly or Usage
   line whose stored frequency is not the client's cycle also reaches the draft
-  frequency question, which both answers now settle.
+  frequency question, which both answers now settle. A Prepaid Block entry
+  belongs to that family and carries its own frequency, which the save reads
+  before the group field, and its editor has no frequency field — so that one
+  control reads and writes the block entries too: a resumed quarterly
+  contract-cadence block states quarterly, and picking Monthly stores monthly
+  instead of being discarded.
 - **Contract cadence can only be chosen at a frequency it can schedule.** It
   materializes service periods for monthly, quarterly, semi-annual and annual
   only, so moving a weekly or bi-weekly line onto it used to retire that line's
@@ -90,10 +95,12 @@ contract-anniversary schedules are unchanged. There is no data migration.
   bundle narrows to a portfolio or a selected set of clients never receives
   another client's name, contract, rate or mismatch count from it. Dormant
   configuration is kept apart from current billing: the engine bills only through
-  an active client assignment, and deactivating one leaves the contract and its
-  lines active, so a listed line is checked against the shared live-line
-  definition (assignment, header and line active, timing set). A dormant row
-  stays visible, says what it *would* bill, and asserts no amount.
+  an active client assignment whose dates cover the invoice window, and neither
+  deactivating an assignment nor dating one in the future touches the contract or
+  line flags, so a listed line is checked against the shared live-line definition
+  (assignment, header and line active, timing set) *and* the assignment/line date
+  window. A dormant row — inactive, or starting next year, or ended — stays
+  visible, says what it *would* bill, and asserts no amount.
 - Portal labels, contract reports, the simulator and the **EE document-assist
   context** use the effective cadence. The LLM context stated the stored
   `contracts.billing_frequency`, so a quarterly contract-cadence line could read
@@ -229,7 +236,38 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest review-correction round: the three reported findings are fixed and no
+Latest review-correction round: the two reported findings are fixed and nothing
+else changed. (1) The Hourly step's Alternate Billing Frequency control is
+offered when Prepaid Block lines exist, but it wrote only the group field and the
+Hourly services, while the save resolves each block entry against its OWN
+frequency first — so a quarterly contract-cadence block read "same as contract"
+there and still saved quarterly when Monthly was picked. The control now reads
+and writes the block entries as well, through the same shared helper the Hourly
+and Usage lines use. (2) The mismatch audit judged "billing today" from the
+active flags alone, so an active assignment starting in 2030 (or one that ended)
+was reported as charging its full amount; the shared live-line check is now
+ANDed with the assignment and line date window the engine loads a line through
+(`whereRecurringLineWindowCovers`: `cc.start_date <= today`,
+`cc.end_date >= today`, the authored line bounds narrowing it, the line end
+half-open). The mismatch row itself is unchanged and still listed, with no
+asserted amount and the dormant wording, whose copy now names the date case in
+all nine locales. **324 tests across 32 focused suites** — the prepaid resume and
+alternate-frequency suites (each with a new case that fails without the fix), the
+audit query, authorization and UI suites, the shared live-line predicate suite
+(real compiled SQL), the cadence wiring guards, the prepaid draft/panel/dialog
+and cadence-field suites, the wizard resume, submission and review-total suites,
+the preset frequency suites and the contract-line window suite. The non-DB suites
+of the whole `packages/billing` (565 files, 3839 tests), of `shared` (261 files,
+2239 tests) and the five EE simulator suites touched by this branch (67 tests)
+also pass; that sweep found one stale wiring assertion from an earlier round of
+this branch (`contractLineMappingRecurringTiming`, where `billing_frequency`
+joined the stored-fallback read) and it is corrected here. Billing and shared
+TypeScript compile, all five i18n gates pass with the pseudo-locales
+regenerated, and `git diff --check` is clean. No guarded DB suite, browser flow,
+artifact regeneration, production query, container, full-repository run or CI
+polling this round.
+
+The round before it: the three reported findings are fixed and no
 other behavior changed. (1) The derived billed cadence counted inactive lines,
 so an active monthly line beside a disabled quarterly one displayed "Mixed" on
 the contract header and in the client-contracts list, and the document-assist
