@@ -19,6 +19,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
+import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
 
 interface UsageBasedServicesStepProps {
@@ -137,6 +138,14 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
     if (!cents) return `${currencySymbol}0.00`;
     return `${currencySymbol}${(cents / 100).toFixed(2)}`;
   };
+
+  // The frequency lives on each line, and a resumed line's own value is what the
+  // save writes, so the group control reads and writes those lines.
+  const alternateBillingFrequency = alternateLineFrequency({
+    groupFrequency: data.usage_billing_frequency,
+    contractFrequency: data.billing_frequency,
+    lines: data.usage_services ?? [],
+  });
 
   return (
     <div className="space-y-6">
@@ -391,8 +400,14 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
       {(data.usage_services?.length ?? 0) > 0 && (data.cadence_owner ?? 'client') !== 'client' && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={data.billing_frequency}
-          value={data.usage_billing_frequency}
-          onChange={(value) => updateData({ usage_billing_frequency: value })}
+          value={alternateBillingFrequency}
+          onChange={(value) => updateData({
+            usage_billing_frequency: value,
+            // Written onto each line too: a resumed line's own frequency takes
+            // precedence when the contract is saved, so leaving it would keep
+            // billing the stored frequency while this control said otherwise.
+            usage_services: applyAlternateLineFrequency(data.usage_services ?? [], value),
+          })}
           label={t('wizardUsage.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
         />
       )}

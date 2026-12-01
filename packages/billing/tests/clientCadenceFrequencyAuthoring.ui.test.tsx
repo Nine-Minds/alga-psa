@@ -65,7 +65,7 @@ import {
 import { resolveRecurringAuthoringPolicy } from '../../../shared/billingClients/recurringAuthoringPolicy';
 import { projectFixedLinesForSubmission } from '../src/lib/contractWizardFixedLines';
 import { DraftFrequencyChoice } from '../src/components/billing-dashboard/contracts/wizard-steps/DraftFrequencyChoice';
-import { draftClientCadenceFrequencyDivergence, keepDraftLineFrequenciesOnContractCadence } from '../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency';
+import { clearDraftLineFrequencies, draftClientCadenceFrequencyDivergence, keepDraftLineFrequenciesOnContractCadence } from '../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency';
 
 describe('ClientCadenceFrequencyNotice', () => {
   it('names the client cycle instead of offering a frequency', () => {
@@ -318,6 +318,33 @@ describe('resumed draft whose line frequencies are not the client cycle', () => 
       authoredFrequencies: ['quarterly', 'annually'],
       contractCadenceSupported: true,
     });
+  });
+
+  // Hourly and Usage services carry their line's own stored frequency — the one
+  // the submission writes — so a resumed divergent one has to reach the choice
+  // too, and both answers have to reach it back.
+  it('asks about a resumed Hourly or Usage line frequency, and both answers settle it', () => {
+    const draft = {
+      cadence_owner: 'client' as const,
+      client_billing_cycle: 'monthly',
+      hourly_services: [{ cadence_owner: 'client' as const, billing_frequency: 'quarterly' }],
+      usage_services: [{ cadence_owner: 'client' as const, billing_frequency: 'annually' }],
+    };
+    expect(draftClientCadenceFrequencyDivergence(draft)).toEqual({
+      clientCycle: 'monthly',
+      authoredFrequencies: ['quarterly', 'annually'],
+      contractCadenceSupported: true,
+    });
+
+    const kept = { ...draft, ...keepDraftLineFrequenciesOnContractCadence(draft) };
+    expect(kept.hourly_services).toEqual([{ cadence_owner: 'contract', billing_frequency: 'quarterly' }]);
+    expect(kept.usage_services).toEqual([{ cadence_owner: 'contract', billing_frequency: 'annually' }]);
+    expect(draftClientCadenceFrequencyDivergence(kept)).toBeNull();
+
+    const cleared = { ...draft, ...clearDraftLineFrequencies(draft) };
+    expect(cleared.hourly_services).toEqual([{ cadence_owner: 'client', billing_frequency: undefined }]);
+    expect(cleared.usage_services).toEqual([{ cadence_owner: 'client', billing_frequency: undefined }]);
+    expect(draftClientCadenceFrequencyDivergence(cleared)).toBeNull();
   });
 
   it('reports a weekly draft as unschedulable on the contract cadence', () => {

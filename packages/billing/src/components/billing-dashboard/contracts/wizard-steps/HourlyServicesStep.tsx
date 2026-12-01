@@ -16,6 +16,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
+import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
 
@@ -127,9 +128,16 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
   };
 
   const formatBillingFrequency = useFormatBillingFrequency();
+  // The frequency lives on each line, and a resumed line's own value is what the
+  // save writes, so the group control reads and writes those lines.
+  const alternateBillingFrequency = alternateLineFrequency({
+    groupFrequency: data.hourly_billing_frequency,
+    contractFrequency: data.billing_frequency,
+    lines: data.hourly_services,
+  });
   const hasAlternateBillingFrequency =
-    data.hourly_billing_frequency !== undefined &&
-    data.hourly_billing_frequency !== data.billing_frequency;
+    alternateBillingFrequency !== undefined &&
+    alternateBillingFrequency !== data.billing_frequency;
 
   return (
     <div className="space-y-6">
@@ -391,8 +399,14 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         && (data.cadence_owner ?? 'client') !== 'client' && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={data.billing_frequency}
-          value={data.hourly_billing_frequency}
-          onChange={(value) => updateData({ hourly_billing_frequency: value })}
+          value={alternateBillingFrequency}
+          onChange={(value) => updateData({
+            hourly_billing_frequency: value,
+            // Written onto each line too: a resumed line's own frequency takes
+            // precedence when the contract is saved, so leaving it would keep
+            // billing the stored frequency while this control said otherwise.
+            hourly_services: applyAlternateLineFrequency(data.hourly_services, value),
+          })}
           label={t('wizardHourly.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
         />
       )}
@@ -426,14 +440,14 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                   })}
                 </p>
               )}
-              {hasAlternateBillingFrequency && data.hourly_billing_frequency && (
+              {hasAlternateBillingFrequency && alternateBillingFrequency && (
                 <p>
                   <strong>
                     {t('wizardHourly.summary.labels.alternateFrequency', {
                       defaultValue: 'Alternate Billing Frequency:',
                     })}
                   </strong>{' '}
-                  {formatBillingFrequency(data.hourly_billing_frequency)}
+                  {formatBillingFrequency(alternateBillingFrequency)}
                 </p>
               )}
             </div>
