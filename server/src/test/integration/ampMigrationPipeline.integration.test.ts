@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 
 import { tenantDb } from '@alga-psa/db';
+import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/responseState';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { convertSpreadsheets, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
@@ -1975,6 +1976,55 @@ describe('AMP migration pipeline integration', () => {
       // The only ticket activity an import writes is the close-rule bypass on a
       // gated board; this board has no gates, so there is none at all.
       expect(await tenantTable(fixture.tenantId, 'ticket_audit_logs').select('event_type')).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('stays as silent for a client comment it could not date', async () => {
+      const fixture = await createFixture();
+      // Response-state tracking is on for this tenant, so the silence below is
+      // the import's doing and not a disabled feature.
+      expect(await isResponseStateTrackingEnabled(fixture.tenantId, db)).toBe(true);
+
+      // The ticket's own date is impossible, so it falls back to the import
+      // time — which makes every source comment date earlier than the ticket
+      // and pushes the comments onto their fallback too.
+      const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const { migrationJobId, result } = await applyHistory(
+        fixture,
+        'undated-client-comments',
+        historyRows({ title: 'Undated history', created_at: future }, [
+          // Carries no date at all, as a generic CSV comments sheet may not.
+          { body: 'From the requester, undated', author_package_record_id: 'contact-jane' },
+          // Carries a date the model refuses once the ticket has fallen back.
+          {
+            body: 'From the requester, dated before the ticket',
+            author_package_record_id: 'contact-jane',
+            created_at: '2024-01-01T09:00:00Z',
+          },
+        ])
+      );
+      expect(result).toMatchObject({ failed: 0 });
+
+      const ticket = await tenantTable(fixture.tenantId, 'tickets').where({ title: 'Undated history' }).first();
+      // A live client comment flips the ticket to awaiting-response and
+      // publishes TICKET_RESPONSE_STATE_CHANGED; an imported one never does,
+      // whatever date it ended up with.
+      expect(ticket.response_state).toBeNull();
+
+      const comments = await tenantTable(fixture.tenantId, 'comments').select(
+        'author_type',
+        'comment_publication_payload',
+        'scheduled_publish_event_id'
+      );
+      expect(comments).toHaveLength(2);
+      expect(comments.map((row: any) => row.author_type)).toEqual(['client', 'client']);
+      expect(comments.every((row: any) => row.comment_publication_payload === null)).toBe(true);
+      expect(comments.every((row: any) => row.scheduled_publish_event_id === null)).toBe(true);
+
+      // Only the comment with an unusable stamp is reported; the undated one
+      // had nothing to carry.
+      const warnings = await outcomeWarnings(fixture.tenantId, migrationJobId, 'ticket_comments');
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatch(/Source comment date could not be carried/);
     }, HOOK_TIMEOUT);
 
     it('re-running a carried-history import changes nothing', async () => {

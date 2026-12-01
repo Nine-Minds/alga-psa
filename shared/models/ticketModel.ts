@@ -379,10 +379,18 @@ export interface CreateCommentInput {
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
   audience_author?: ContentAudienceReader | null;
   /**
-   * Marks the comment as an imported historical record: it is stored with the
-   * source timestamp instead of now, it never moves the ticket's response
-   * state (so no SLA first response), and an author who is neither an Alga
-   * user nor a contact keeps their source name through `attribution`.
+   * Marks the comment as an imported record, whatever stamp it ends up with:
+   * it never moves the ticket's response state, so an import can neither start
+   * nor satisfy an SLA first-response clock and never publishes
+   * TICKET_RESPONSE_STATE_CHANGED. Silence is a property of the import, not of
+   * the date: a source comment whose stamp is unusable (so `historical` is
+   * dropped) and a source that carries no dates at all are just as silent.
+   */
+  imported?: boolean;
+  /**
+   * Stores the comment with its source timestamp instead of now. An author who
+   * is neither an Alga user nor a contact keeps their source name through
+   * `retained_attribution`. Implies `imported`.
    *
    * Invariants (shared with the REST historical path through
    * `historicalCommentViolation`): the stamp is a real instant, not in the
@@ -1865,6 +1873,10 @@ export class TicketModel {
     // system. The ticket bound is checked here; the parent bound is checked
     // once the parent row is loaded below.
     const historical = input.historical;
+    // Imported either way: an importer that could not carry a date (or whose
+    // source has none) still gets the import's silence, not a live reply's
+    // side effects.
+    const imported = input.imported === true || Boolean(historical);
     if (historical) {
       const violation = historicalCommentViolation(historical.created_at, {
         ticketEnteredAt: ticket.entered_at,
@@ -2043,7 +2055,7 @@ export class TicketModel {
 
     // An imported comment is not a live client reply: it never changes the
     // response state, so it can never start or satisfy an SLA clock.
-    if (validatedData.author_type === 'contact' && !historical) {
+    if (validatedData.author_type === 'contact' && !imported) {
       await applyCommentResponseState(trx, {
         tenant,
         ticketId: validatedData.ticket_id,

@@ -510,10 +510,15 @@ export class TicketCommentMigrationApplier implements EntityApplier {
       is_internal: record.is_internal === 1,
       author_type: contactId ? ('contact' as const) : attribution ? ('internal' as const) : ('system' as const),
       contact_id: contactId ?? undefined,
+      // Silence belongs to the import, not to the stamp: a package with no
+      // comment dates, and the fallback below when a date cannot be carried,
+      // must be as quiet as a backdated one.
+      imported: true as const,
       ...(attribution ? { retained_attribution: attribution } : {}),
     };
     // No eventPublisher: an imported comment is silent — no
-    // TICKET_COMMENT_ADDED, no notifications, no SLA first response.
+    // TICKET_COMMENT_ADDED, no notifications, no SLA first response, and no
+    // response-state change (so no TICKET_RESPONSE_STATE_CHANGED webhook).
     const create = (createdAtIso?: string) =>
       TicketModel.createComment(
         { ...commentInput, ...(createdAtIso ? { historical: { created_at: createdAtIso } } : {}) },

@@ -221,4 +221,30 @@ describe('TicketModel.createComment contact authorship', () => {
 
     expect(ticketUpdates).toHaveLength(0);
   });
+
+  it('an imported contact comment never mutates response_state, with or without a source date', async () => {
+    // Silence belongs to the import, not to the date it managed to keep: an
+    // importer whose source carries no comment dates — or whose date the model
+    // refused — must not flip the ticket to awaiting-response or publish
+    // TICKET_RESPONSE_STATE_CHANGED for historical traffic.
+    for (const historical of [undefined, { created_at: '2024-02-10T15:04:05.000Z' }]) {
+      const { trx, ticketUpdates } = createTrxHarness();
+
+      await TicketModel.createComment(
+        {
+          ticket_id: ticketId,
+          content: 'Imported client reply',
+          author_type: 'contact',
+          contact_id: contactId,
+          is_internal: false,
+          imported: true,
+          ...(historical ? { historical } : {}),
+        },
+        tenant,
+        trx
+      );
+
+      expect(ticketUpdates).toHaveLength(0);
+    }
+  });
 });
