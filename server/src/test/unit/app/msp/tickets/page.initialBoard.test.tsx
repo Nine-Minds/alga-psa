@@ -29,6 +29,12 @@ const getConsolidatedTicketListDataMock = vi.fn();
 const getTicketingDisplaySettingsMock = vi.fn();
 const getTeamsMock = vi.fn();
 const findBoardByIdMock = vi.fn();
+const getBoardListStatsMock = vi.fn();
+const getBoardIdentitiesMock = vi.fn();
+const listTicketFilterLocationsMock = vi.fn();
+const listListViewsMock = vi.fn();
+const getAllTagsMock = vi.fn();
+const checkTagPermissionsMock = vi.fn();
 
 function MspTicketsPageClientMock() {
   return null;
@@ -54,6 +60,21 @@ vi.mock('@alga-psa/tickets/actions/ticketDisplaySettings', () => ({
 
 vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
   findBoardById: findBoardByIdMock,
+  getBoardListStats: getBoardListStatsMock,
+  getBoardIdentities: getBoardIdentitiesMock,
+}));
+
+vi.mock('@alga-psa/tickets/actions/clientLookupActions', () => ({
+  listTicketFilterLocations: listTicketFilterLocationsMock,
+}));
+
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({
+  listListViews: listListViewsMock,
+}));
+
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({
+  getAllTags: getAllTagsMock,
+  checkTagPermissions: checkTagPermissionsMock,
 }));
 
 vi.mock('@alga-psa/teams/actions', () => ({
@@ -103,6 +124,14 @@ describe('MSP tickets page initial board resolution', () => {
     });
     getTicketingDisplaySettingsMock.mockResolvedValue({ responseStateTrackingEnabled: true });
     getTeamsMock.mockResolvedValue([]);
+    // The toolbar/header lookups the page now makes on the server instead of
+    // leaving them to the browser. None of them influences board resolution.
+    getBoardListStatsMock.mockResolvedValue({});
+    getBoardIdentitiesMock.mockResolvedValue([]);
+    listTicketFilterLocationsMock.mockResolvedValue([]);
+    listListViewsMock.mockResolvedValue({ views: [], defaultViewId: null, canShare: false });
+    getAllTagsMock.mockResolvedValue([]);
+    checkTagPermissionsMock.mockResolvedValue({ canAddExisting: true });
   });
 
   it('seeds the remembered board into the first paint and the first fetch', async () => {
