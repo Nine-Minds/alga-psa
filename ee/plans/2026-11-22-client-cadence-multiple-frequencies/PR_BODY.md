@@ -12,7 +12,13 @@ contract-anniversary schedules are unchanged. There is no data migration.
   previews show the effective cycle and explain how to use the contract's own
   schedule for another frequency. Frequency overrides apply only to contract
   cadence. The line editor supports selecting that frequency and resolving a
-  flagged legacy mismatch.
+  flagged legacy mismatch. The Hourly and Usage steps hold one Alternate Billing
+  Frequency control for a family whose frequency is stored per line, and the save
+  writes the line's own value, so that control now reads and writes those lines:
+  a resumed quarterly line states quarterly there instead of an empty "same as
+  contract", and choosing Monthly is what gets billed. A resumed Hourly or Usage
+  line whose stored frequency is not the client's cycle also reaches the draft
+  frequency question, which both answers now settle.
 - **Contract cadence can only be chosen at a frequency it can schedule.** It
   materializes service periods for monthly, quarterly, semi-annual and annual
   only, so moving a weekly or bi-weekly line onto it used to retire that line's
@@ -82,7 +88,12 @@ contract-anniversary schedules are unchanged. There is no data migration.
   The audit is authorized per client, not just per tenant: the caller's client
   read scope is compiled into both the paged read and the total, so an MSP user a
   bundle narrows to a portfolio or a selected set of clients never receives
-  another client's name, contract, rate or mismatch count from it.
+  another client's name, contract, rate or mismatch count from it. Dormant
+  configuration is kept apart from current billing: the engine bills only through
+  an active client assignment, and deactivating one leaves the contract and its
+  lines active, so a listed line is checked against the shared live-line
+  definition (assignment, header and line active, timing set). A dormant row
+  stays visible, says what it *would* bill, and asserts no amount.
 - Portal labels, contract reports, the simulator and the **EE document-assist
   context** use the effective cadence. The LLM context stated the stored
   `contracts.billing_frequency`, so a quarterly contract-cadence line could read
