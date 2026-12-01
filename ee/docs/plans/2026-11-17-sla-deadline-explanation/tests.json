@@ -1,0 +1,26 @@
+[
+  {
+    "id": "T001",
+    "featureIds": [
+      "F001"
+    ],
+    "description": "Create a ticket, change its policy schedule later, and verify the view still shows the recorded clock inputs and deadline.",
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "featureIds": [
+      "F002"
+    ],
+    "description": "Exercise a met response and paused resolution on the same ticket and verify each phase shows the right evidence and timezone.",
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "featureIds": [
+      "F003"
+    ],
+    "description": "Open a legacy ticket missing its historical schedule and verify the missing detail is identified. Reject an unauthorized or cross-tenant read against migrated data.",
+    "implemented": false
+  }
+]
