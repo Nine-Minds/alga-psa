@@ -142,6 +142,7 @@
       },
       "required": "Wymagane",
       "itilCreateDisabled": "Tablica ITIL — tworzenie wyłączone",
+      "itilCategoryCreateDisabled": "Tablica ITIL — tworzenie wyłączone",
       "needsInterpretation": "Wymaga interpretacji",
       "createNew": "Utwórz nowy element",
       "mapToExisting": "Zmapuj na istniejący element",
@@ -461,6 +462,8 @@
     "watchListUpdateFailed": "Nie udało się zaktualizować listy obserwowanych",
     "loadAllContactsFailed": "Nie udało się załadować wszystkich kontaktów",
     "contactUpdated": "Pomyślnie zaktualizowano kontakt",
+    "itilAssessmentUpdateFailed": "Nie udało się zaktualizować wpływu i pilności ITIL",
+    "itilAssessmentUpdated": "Pomyślnie zaktualizowano wpływ i pilność ITIL",
     "itilImpactUpdated": "Pomyślnie zaktualizowano wpływ ITIL",
     "itilUrgencyUpdated": "Pomyślnie zaktualizowano pilność ITIL",
     "itilImpactUpdateFailed": "Nie udało się zaktualizować wpływu ITIL",
@@ -1304,7 +1307,9 @@
       "3": "Średnia\nPilność (3)",
       "4": "Średnio-niska\nPilność (4)",
       "5": "Niska\nPilność (5)"
-    }
+    },
+    "notAssessed": "Nieoceniony",
+    "priorityLabel": "Priorytet:"
   },
   "info": {
     "saveTitle": "Zapisz tytuł",
@@ -1514,6 +1519,8 @@
       "copyEmpty": "Brak kategorii na tej tablicy.",
       "copying": "Kopiowanie…",
       "copyBoardTypeMismatch": "Kategorie zgłoszeń można kopiować tylko między tablicami tego samego typu kategorii.",
+      "standardBadge": "Standardowa",
+      "itilBoardNotice": "Ta tablica korzysta ze standardowych kategorii ITIL. Nie można ich zmieniać nazw, przenosić ani usuwać, a do tej tablicy nie można dodać innej kategorii.",
       "copyConflicts_one": "{{count}} pominięta kategoria ma inną kategorię nadrzędną na tablicy docelowej.",
       "copyConflicts_other": "{{count}} pominięte kategorie mają inną kategorię nadrzędną na tablicy docelowej.",
       "copyConflicts_few": "{{count}} pominięte kategorie mają inną kategorię nadrzędną na tablicy docelowej.",
@@ -1879,7 +1886,9 @@
       "conflict": "Ta zmiana zgłoszenia koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
       "valueNotAllowed": "Jedna z wartości zgłoszenia jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "priorityItilBoardCustom": "Priorytet „{{priority}}” jest priorytetem ITIL, ale tablica „{{board}}” używa priorytetów niestandardowych.",
-      "priorityCustomBoardItil": "Priorytet „{{priority}}” jest priorytetem niestandardowym, ale tablica „{{board}}” używa priorytetów ITIL."
+      "priorityCustomBoardItil": "Priorytet „{{priority}}” jest priorytetem niestandardowym, ale tablica „{{board}}” używa priorytetów ITIL.",
+      "impactUrgencyTogether": "Wpływ i pilność trzeba ustawić razem na tablicy, która używa priorytetów ITIL.",
+      "itilPriorityMissingForAssessment": "Tablica „{{board}}” używa priorytetów ITIL, ale żaden nie odpowiada temu wpływowi i tej pilności."
     },
     "board": {
       "invalidReference": "Wybrana tablica, status lub reguła jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
@@ -1895,7 +1904,12 @@
       "notificationEmailIsUser": "Reguła powiadomień {{rule}}: {{address}} to adres e-mail użytkownika Alga. Wybierz zamiast tego użytkownika.",
       "notificationEmailIsContact": "Reguła powiadomień {{rule}}: {{address}} należy do kontaktu lub lokalizacji klienta i nie może być odbiorcą.",
       "notificationEmailClientDomain": "Reguła powiadomień {{rule}}: {{address}} należy do domeny e-mail klienta i nie może być odbiorcą.",
-      "notificationEmailInboundMailbox": "Reguła powiadomień {{rule}}: {{address}} to połączona skrzynka odbiorcza i nie może być odbiorcą."
+      "notificationEmailInboundMailbox": "Reguła powiadomień {{rule}}: {{address}} to połączona skrzynka odbiorcza i nie może być odbiorcą.",
+      "defaultPriorityMissing": "Wybrany domyślny priorytet już nie istnieje.",
+      "defaultPriorityNotTicket": "Priorytet „{{priority}}” nie jest priorytetem zgłoszenia.",
+      "defaultPriorityRequiresItil": "Priorytet „{{priority}}” nie jest priorytetem ITIL i nie może być domyślny dla tej tablicy.",
+      "defaultPriorityRequiresCustom": "Priorytet „{{priority}}” jest priorytetem ITIL i nie może być domyślny dla tablicy z własnymi priorytetami.",
+      "itilPriorityNameCollision": "Nie można dodać priorytetu ITIL „{{priority}}”, ponieważ priorytet o tej nazwie już istnieje. Zmień nazwę istniejącego priorytetu i spróbuj ponownie."
     },
     "material": {
       "invalidValue": "Jedna z wybranych wartości materiału jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
@@ -1930,7 +1944,10 @@
       "missingFieldNamed": "Brakuje wymaganego pola kategorii: {{field}}.",
       "referenceInvalid": "Wybrana tablica lub kategoria nadrzędna nie jest już prawidłowa. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Kategoria o tych ustawieniach już istnieje.",
-      "invalidValue": "Jedna z wartości kategorii jest nieprawidłowa. Odśwież stronę i spróbuj ponownie."
+      "invalidValue": "Jedna z wartości kategorii jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
+      "standardLocked": "Standardowej kategorii ITIL nie można zmienić, dopóki jej tablica korzysta ze standardowych kategorii ITIL.",
+      "itilBoardOwnsItsSet": "Ta tablica korzysta ze standardowych kategorii ITIL; dodaj kategorię do tablicy z własnymi kategoriami.",
+      "deleteDenied": "Odmowa dostępu: nie można usuwać kategorii zgłoszeń"
     },
     "import": {
       "invalidValue": "Jedna z zaimportowanych wartości zgłoszenia jest nieprawidłowa. Odśwież dane referencyjne i spróbuj ponownie.",
@@ -1938,7 +1955,9 @@
       "referenceMissing": "Nie znaleziono powiązanego klienta, kontaktu, tablicy, statusu, priorytetu, kategorii, zespołu lub użytkownika. Odśwież dane referencyjne i spróbuj ponownie.",
       "missingValue": "Brakuje wymaganej wartości importu.",
       "missingValueNamed": "Brakuje wymaganej wartości importu: {{field}}.",
-      "invalidForField": "Jedna z zaimportowanych wartości jest nieprawidłowa dla tego pola."
+      "invalidForField": "Jedna z zaimportowanych wartości jest nieprawidłowa dla tego pola.",
+      "boardFieldRow": "Wiersz {{row}}: nie można zaimportować „{{title}}” — {{reason}}",
+      "noBoardPriorityRow": "Wiersz {{row}}: nie można zaimportować „{{title}}” — żaden priorytet nie pasuje do tablicy docelowej"
     },
     "checklist": {
       "invalidReference": "Wybrany element listy kontrolnej, szablon lub reguła jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
@@ -1979,6 +1998,18 @@
       "actorNotAllowedMsp": "Nie możesz przekazać tego zgłoszenia do MSP.",
       "unavailableMsp": "Przekazywanie zgłoszeń do MSP jest niedostępne.",
       "unexpected": "Nie udało się przekazać tego zgłoszenia. Odśwież listę, aby zobaczyć jego stan, i spróbuj ponownie."
+    },
+    "boardFields": {
+      "priorityMissing": "Wybrany priorytet już nie istnieje",
+      "notTicketPriority": "Priorytet „{{priority}}” nie jest priorytetem zgłoszenia",
+      "subcategoryNeedsCategory": "Podkategoria wymaga kategorii",
+      "categoryMissing": "Wybrana kategoria już nie istnieje",
+      "categoryIsChild": "Kategoria „{{category}}” jest podkategorią",
+      "subcategoryMissing": "Wybrana podkategoria już nie istnieje",
+      "subcategoryWrongParent": "Podkategoria „{{subcategory}}” nie należy do wybranej kategorii",
+      "categoryBoardless": "Kategoria „{{category}}” nie należy do żadnej tablicy",
+      "categoryWrongBoard": "Kategoria „{{category}}” nie należy do tablicy „{{board}}”",
+      "categoryWrongSelectedBoard": "Kategoria „{{category}}” nie należy do wybranej tablicy"
     }
   },
   "ticketSection": {
@@ -3372,6 +3403,7 @@
     },
     "events": {
       "created": "{{actor}}: utworzono zgłoszenie",
+      "boardFieldAdjusted": "{{actor}} zapisał to zgłoszenie z własnymi wartościami tablicy",
       "createdFromTemplateNamed": "{{actor}}: utworzono to zgłoszenie z szablonu „{{templateName}}”",
       "createdFromTemplate": "{{actor}}: utworzono to zgłoszenie z szablonu",
       "duplicatedFromNumber": "{{actor}}: utworzono to zgłoszenie jako duplikat zgłoszenia #{{ticketNumber}}",
@@ -3441,6 +3473,7 @@
         "documentRemoved": "Usunięto dokument",
         "inboundEmail": "Przychodząca wiadomość e-mail",
         "createdFromTemplate": "Utworzono z szablonu",
+        "boardFieldAdjusted": "Zastosowano wartości tablicy",
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",
@@ -3490,6 +3523,10 @@
     "empty": {
       "noActivity": "Brak aktywności. Nowe zdarzenia będą pojawiać się tutaj wraz ze zmianami w zgłoszeniu.",
       "noMatches": "Brak wpisów pasujących do bieżących filtrów."
+    },
+    "boardFieldAdjusted": {
+      "none": "brak",
+      "unknownValue": "wartość, która już nie istnieje"
     }
   },
   "bundle": {

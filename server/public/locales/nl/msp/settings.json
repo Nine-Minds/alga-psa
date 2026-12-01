@@ -640,7 +640,8 @@
         "down": "Omlaag",
         "remove": "Verwijderen",
         "addStatus": "Status toevoegen",
-        "back": "Terug naar Borden"
+        "back": "Terug naar Borden",
+        "changeBoardType": "Bordtype wijzigen"
       },
       "fields": {
         "boardName": {
@@ -673,6 +674,7 @@
           "label": "Standaardprioriteit",
           "placeholder": "Selecteer standaardprioriteit",
           "help": "Nieuwe tickets op dit bord gebruiken standaard deze prioriteit",
+          "mismatch": "De opgeslagen standaardprioriteit is geen prioriteit die dit bord aanbiedt en wordt daarom genegeerd. Kies een prioriteit voor dit bord.",
           "none": "Geen"
         },
         "slaPolicy": {
@@ -729,6 +731,12 @@
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
           "help": "Nieuwe tickets die via het klantportaal worden ingediend, komen op dit bord terecht. Slechts één bord kan het standaardbord zijn."
+        },
+        "boardType": {
+          "label": "Bordtype",
+          "itil": "Standaard ITIL-categorieën en -prioriteiten",
+          "custom": "Eigen categorieën en prioriteiten van deze werkruimte",
+          "mixed": "Categorieën: {{categories}}. Prioriteiten: {{priorities}}."
         }
       },
       "dialog": {
@@ -752,7 +760,20 @@
         "importNewName": "Importeren met een andere naam:",
         "importWithOrder": "Importeren met volgorde {{order}}",
         "importWithResolutions": "Importeren met oplossingen",
-        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:"
+        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:",
+        "changeBoardTypeTitle": "Bordtype wijzigen",
+        "changeBoardTypeConfirm": "Bordtype wijzigen",
+        "changeBoardTypeLoading": "Controleren wat er op dit bord staat…",
+        "changeBoardTypeToItil": "Bord “{{board}}” gaat de standaard ITIL-categorieën en -prioriteiten gebruiken.",
+        "changeBoardTypeToCustom": "Bord “{{board}}” gaat de eigen categorieën en prioriteiten van deze werkruimte gebruiken.",
+        "changeBoardTypeKeeps": "Er wordt niets op het bord overschreven. Deze behouden een prioriteit die het bord niet meer aanbiedt en vragen aandacht:",
+        "changeBoardTypeTickets": "{{count}} openstaande tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} standaardwaarden voor inkomende e-mail",
+        "changeBoardTypeTemplates": "{{count}} ticketsjablonen",
+        "changeBoardTypeSchedules": "{{count}} terugkerende planningen",
+        "changeBoardTypeSlaNone": "Dit bord heeft geen SLA-beleid, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaNoTargets": "Beleid “{{policy}}” heeft geen doelen voor de prioriteiten die dit bord gaat gebruiken, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaOk": "Beleid “{{policy}}” blijft aan dit bord toegewezen."
       },
       "importTable": {
         "active": "Actief"
@@ -804,7 +825,10 @@
           "created": "Bord succesvol aangemaakt",
           "updated": "Bord succesvol bijgewerkt",
           "deleted": "Bord succesvol verwijderd",
-          "imported": "Borden succesvol geïmporteerd"
+          "imported": "Borden succesvol geïmporteerd",
+          "deletedWithCategories": "Bord verwijderd. Verwijderde categorieën: {{deletedCount}}. Behouden categorieën voor tickets op andere borden: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Verwijderde ITIL-prioriteiten: {{count}}.",
+          "itilPrioritiesRetained": "Sommige ITIL-prioriteiten zijn behouden omdat ze nog in gebruik zijn."
         },
         "error": {
           "fetchFailed": "Kan borden niet laden",
@@ -984,6 +1008,9 @@
         "cannedResponses_other": "standaardantwoorden van het bord",
         "cannedResponses_few": "standaardantwoorden van het bord",
         "cannedResponses_many": "standaardantwoorden van het bord"
+      },
+      "errors": {
+        "noCustomPriorities": "Deze organisatie heeft geen eigen ticketprioriteiten. Daarom kan een bord niet van ITIL-prioriteiten worden omgeschakeld. Maak eerst een prioriteit aan."
       }
     },
     "priorities": {

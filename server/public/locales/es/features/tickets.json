@@ -142,6 +142,7 @@
       },
       "required": "Obligatorio",
       "itilCreateDisabled": "Tablero ITIL — creación deshabilitada",
+      "itilCategoryCreateDisabled": "Tablero ITIL — creación deshabilitada",
       "needsInterpretation": "Requiere interpretación",
       "createNew": "Crear nuevo",
       "mapToExisting": "Asociar con existente",
@@ -459,6 +460,8 @@
     "watchListUpdateFailed": "Error al actualizar la lista de seguimiento",
     "loadAllContactsFailed": "Error al cargar todos los contactos",
     "contactUpdated": "Contacto actualizado correctamente",
+    "itilAssessmentUpdateFailed": "No se pudo actualizar el impacto y la urgencia ITIL",
+    "itilAssessmentUpdated": "Impacto y urgencia ITIL actualizados correctamente",
     "itilImpactUpdated": "Impacto ITIL actualizado correctamente",
     "itilUrgencyUpdated": "Urgencia ITIL actualizada correctamente",
     "itilImpactUpdateFailed": "Error al actualizar el impacto ITIL",
@@ -1294,7 +1297,9 @@
       "3": "Media\nUrgencia (3)",
       "4": "Media-Baja\nUrgencia (4)",
       "5": "Baja\nUrgencia (5)"
-    }
+    },
+    "notAssessed": "Sin evaluar",
+    "priorityLabel": "Prioridad:"
   },
   "info": {
     "saveTitle": "Guardar título",
@@ -1504,6 +1509,8 @@
       "copyEmpty": "No hay categorías en este tablero.",
       "copying": "Copiando…",
       "copyBoardTypeMismatch": "Las categorías de tickets solo se pueden copiar entre tableros del mismo tipo de categoría.",
+      "standardBadge": "Estándar",
+      "itilBoardNotice": "Este tablero usa las categorías estándar de ITIL. No se pueden renombrar, mover ni eliminar, y no se puede agregar ninguna otra categoría a este tablero.",
       "copyConflicts_one": "{{count}} categoría omitida tiene una categoría superior distinta en el tablero de destino.",
       "copyConflicts_other": "{{count}} categorías omitidas tienen una categoría superior distinta en el tablero de destino.",
       "copyConflicts_few": "{{count}} categorías omitidas tienen una categoría superior distinta en el tablero de destino.",
@@ -1869,7 +1876,9 @@
       "conflict": "Este cambio del ticket entra en conflicto con un registro existente. Actualice la página e inténtelo de nuevo.",
       "valueNotAllowed": "Uno de los valores del ticket no está permitido. Revise el formulario e inténtelo de nuevo.",
       "priorityItilBoardCustom": "La prioridad ‘{{priority}}’ es una prioridad ITIL, pero el tablero ‘{{board}}’ usa prioridades personalizadas.",
-      "priorityCustomBoardItil": "La prioridad ‘{{priority}}’ es una prioridad personalizada, pero el tablero ‘{{board}}’ usa prioridades ITIL."
+      "priorityCustomBoardItil": "La prioridad ‘{{priority}}’ es una prioridad personalizada, pero el tablero ‘{{board}}’ usa prioridades ITIL.",
+      "impactUrgencyTogether": "El impacto y la urgencia se deben establecer juntos en un tablero que usa prioridades ITIL.",
+      "itilPriorityMissingForAssessment": "El tablero ‘{{board}}’ usa prioridades ITIL, pero ninguna coincide con este impacto y esta urgencia."
     },
     "board": {
       "invalidReference": "El tablero, el estado o la regla seleccionados no son válidos. Actualice la página e inténtelo de nuevo.",
@@ -1885,7 +1894,12 @@
       "notificationEmailIsUser": "Regla de notificación {{rule}}: {{address}} es la dirección de correo de un usuario de Alga. Elige al usuario en su lugar.",
       "notificationEmailIsContact": "Regla de notificación {{rule}}: {{address}} pertenece a un contacto o ubicación de un cliente y no puede ser destinatario.",
       "notificationEmailClientDomain": "Regla de notificación {{rule}}: {{address}} pertenece al dominio de correo de un cliente y no puede ser destinatario.",
-      "notificationEmailInboundMailbox": "Regla de notificación {{rule}}: {{address}} es un buzón de entrada conectado y no puede ser destinatario."
+      "notificationEmailInboundMailbox": "Regla de notificación {{rule}}: {{address}} es un buzón de entrada conectado y no puede ser destinatario.",
+      "defaultPriorityMissing": "La prioridad predeterminada seleccionada ya no existe.",
+      "defaultPriorityNotTicket": "La prioridad «{{priority}}» no es una prioridad de ticket.",
+      "defaultPriorityRequiresItil": "La prioridad «{{priority}}» no es una prioridad ITIL y no puede ser la predeterminada de este tablero.",
+      "defaultPriorityRequiresCustom": "La prioridad «{{priority}}» es una prioridad ITIL y no puede ser la predeterminada de un tablero con prioridades personalizadas.",
+      "itilPriorityNameCollision": "No se puede añadir la prioridad ITIL «{{priority}}» porque ya existe una prioridad con ese nombre. Cambie el nombre de la prioridad existente e inténtelo de nuevo."
     },
     "material": {
       "invalidValue": "Uno de los valores de material seleccionados no es válido. Actualice la página e inténtelo de nuevo.",
@@ -1920,7 +1934,10 @@
       "missingFieldNamed": "Falta un campo obligatorio de la categoría: {{field}}.",
       "referenceInvalid": "El tablero o la categoría principal seleccionados ya no son válidos. Actualice la página e inténtelo de nuevo.",
       "duplicate": "Ya existe una categoría con esta configuración.",
-      "invalidValue": "Uno de los valores de la categoría no es válido. Actualice la página e inténtelo de nuevo."
+      "invalidValue": "Uno de los valores de la categoría no es válido. Actualice la página e inténtelo de nuevo.",
+      "standardLocked": "Una categoría estándar de ITIL no se puede cambiar mientras su tablero use las categorías estándar de ITIL.",
+      "itilBoardOwnsItsSet": "Este tablero usa las categorías estándar de ITIL; agregue la categoría a un tablero con sus propias categorías.",
+      "deleteDenied": "Permiso denegado: no se pueden eliminar categorías de tickets"
     },
     "import": {
       "invalidValue": "Uno de los valores de ticket importados no es válido. Actualice los datos de referencia e inténtelo de nuevo.",
@@ -1928,7 +1945,9 @@
       "referenceMissing": "No se encontró un cliente, contacto, tablero, estado, prioridad, categoría, equipo o usuario referenciado. Actualice los datos de referencia e inténtelo de nuevo.",
       "missingValue": "Falta un valor de importación obligatorio.",
       "missingValueNamed": "Falta un valor de importación obligatorio: {{field}}.",
-      "invalidForField": "Uno de los valores importados no es válido para este campo."
+      "invalidForField": "Uno de los valores importados no es válido para este campo.",
+      "boardFieldRow": "Fila {{row}}: No se puede importar «{{title}}» — {{reason}}",
+      "noBoardPriorityRow": "Fila {{row}}: No se puede importar «{{title}}» — ninguna prioridad corresponde al tablero de destino"
     },
     "checklist": {
       "invalidReference": "El elemento de lista de verificación, la plantilla o la regla seleccionados no son válidos. Actualice la página e inténtelo de nuevo.",
@@ -1969,6 +1988,18 @@
       "actorNotAllowedMsp": "No puede pasar este ticket al MSP.",
       "unavailableMsp": "Pasar tickets al MSP no está disponible.",
       "unexpected": "No se pudo pasar este ticket. Actualice la lista para ver su estado e inténtelo de nuevo."
+    },
+    "boardFields": {
+      "priorityMissing": "La prioridad seleccionada ya no existe",
+      "notTicketPriority": "La prioridad «{{priority}}» no es una prioridad de ticket",
+      "subcategoryNeedsCategory": "Una subcategoría requiere una categoría",
+      "categoryMissing": "La categoría seleccionada ya no existe",
+      "categoryIsChild": "La categoría «{{category}}» es una subcategoría",
+      "subcategoryMissing": "La subcategoría seleccionada ya no existe",
+      "subcategoryWrongParent": "La subcategoría «{{subcategory}}» no pertenece a la categoría seleccionada",
+      "categoryBoardless": "La categoría «{{category}}» no pertenece a ningún tablero",
+      "categoryWrongBoard": "La categoría «{{category}}» no pertenece al tablero «{{board}}»",
+      "categoryWrongSelectedBoard": "La categoría «{{category}}» no pertenece al tablero seleccionado"
     }
   },
   "ticketSection": {
@@ -3350,6 +3381,7 @@
     },
     "events": {
       "created": "{{actor}} creó el ticket",
+      "boardFieldAdjusted": "{{actor}} guardó este ticket con los valores propios del tablero",
       "createdFromTemplateNamed": "{{actor}} creó este ticket a partir de la plantilla \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} creó este ticket a partir de una plantilla",
       "duplicatedFromNumber": "{{actor}} creó este ticket como duplicado del #{{ticketNumber}}",
@@ -3419,6 +3451,7 @@
         "documentRemoved": "Documento quitado",
         "inboundEmail": "Correo electrónico entrante",
         "createdFromTemplate": "Creado a partir de una plantilla",
+        "boardFieldAdjusted": "Valores del tablero aplicados",
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado como",
         "bundleReopened": "Agrupación reabierta",
@@ -3468,6 +3501,10 @@
     "empty": {
       "noActivity": "Aún no hay actividad. Los nuevos eventos aparecerán aquí a medida que cambie el ticket.",
       "noMatches": "Ninguna entrada coincide con los filtros actuales."
+    },
+    "boardFieldAdjusted": {
+      "none": "ninguno",
+      "unknownValue": "un valor que ya no existe"
     }
   },
   "bundle": {

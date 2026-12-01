@@ -110,6 +110,7 @@
       },
       "required": "Verplicht",
       "itilCreateDisabled": "ITIL-bord — aanmaken uitgeschakeld",
+      "itilCategoryCreateDisabled": "ITIL-bord — aanmaken uitgeschakeld",
       "needsInterpretation": "Interpretatie nodig",
       "createNew": "Nieuw aanmaken",
       "mapToExisting": "Toewijzen aan bestaand item",
@@ -459,6 +460,8 @@
     "watchListUpdateFailed": "Kan de volglijst niet bijwerken",
     "loadAllContactsFailed": "Kan niet alle contacten laden",
     "contactUpdated": "Contact succesvol bijgewerkt",
+    "itilAssessmentUpdateFailed": "Bijwerken van ITIL-impact en -urgentie is mislukt",
+    "itilAssessmentUpdated": "ITIL-impact en -urgentie succesvol bijgewerkt",
     "itilImpactUpdated": "ITIL-impact succesvol bijgewerkt",
     "itilUrgencyUpdated": "ITIL-urgentie succesvol bijgewerkt",
     "itilImpactUpdateFailed": "Kan ITIL-impact niet bijwerken",
@@ -1294,7 +1297,9 @@
       "3": "Gemiddelde\nurgentie (3)",
       "4": "Laag-midden\nurgentie (4)",
       "5": "Lage\nurgentie (5)"
-    }
+    },
+    "notAssessed": "Niet beoordeeld",
+    "priorityLabel": "Prioriteit:"
   },
   "info": {
     "saveTitle": "Titel opslaan",
@@ -1504,6 +1509,8 @@
       "copyEmpty": "Geen categorieën op dit bord.",
       "copying": "Kopiëren…",
       "copyBoardTypeMismatch": "Ticketcategorieën kunnen alleen worden gekopieerd tussen borden met hetzelfde categorietype.",
+      "standardBadge": "Standaard",
+      "itilBoardNotice": "Dit bord gebruikt de standaard ITIL-categorieën. Ze kunnen niet worden hernoemd, verplaatst of verwijderd en er kan geen andere categorie aan dit bord worden toegevoegd.",
       "copyConflicts_one": "{{count}} overgeslagen categorie heeft een andere bovenliggende categorie op het doelbord.",
       "copyConflicts_other": "{{count}} overgeslagen categorieën hebben een andere bovenliggende categorie op het doelbord.",
       "copyConflicts_few": "{{count}} overgeslagen categorieën hebben een andere bovenliggende categorie op het doelbord.",
@@ -1869,7 +1876,9 @@
       "conflict": "Deze ticketwijziging is in conflict met een bestaand record. Vernieuw de pagina en probeer het opnieuw.",
       "valueNotAllowed": "Een van de ticketwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "priorityItilBoardCustom": "Prioriteit ‘{{priority}}’ is een ITIL-prioriteit, maar bord ‘{{board}}’ gebruikt aangepaste prioriteiten.",
-      "priorityCustomBoardItil": "Prioriteit ‘{{priority}}’ is een aangepaste prioriteit, maar bord ‘{{board}}’ gebruikt ITIL-prioriteiten."
+      "priorityCustomBoardItil": "Prioriteit ‘{{priority}}’ is een aangepaste prioriteit, maar bord ‘{{board}}’ gebruikt ITIL-prioriteiten.",
+      "impactUrgencyTogether": "Impact en urgentie moeten samen worden ingesteld op een bord dat ITIL-prioriteiten gebruikt.",
+      "itilPriorityMissingForAssessment": "Bord ‘{{board}}’ gebruikt ITIL-prioriteiten, maar geen enkele past bij deze impact en urgentie."
     },
     "board": {
       "invalidReference": "Het geselecteerde bord, de status of de regel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -1885,7 +1894,12 @@
       "notificationEmailIsUser": "Meldingsregel {{rule}}: {{address}} is het e-mailadres van een Alga-gebruiker. Kies in plaats daarvan de gebruiker.",
       "notificationEmailIsContact": "Meldingsregel {{rule}}: {{address}} hoort bij een klantcontact of locatie en kan geen ontvanger zijn.",
       "notificationEmailClientDomain": "Meldingsregel {{rule}}: {{address}} staat op het e-maildomein van een klant en kan geen ontvanger zijn.",
-      "notificationEmailInboundMailbox": "Meldingsregel {{rule}}: {{address}} is een gekoppelde inkomende mailbox en kan geen ontvanger zijn."
+      "notificationEmailInboundMailbox": "Meldingsregel {{rule}}: {{address}} is een gekoppelde inkomende mailbox en kan geen ontvanger zijn.",
+      "defaultPriorityMissing": "De geselecteerde standaardprioriteit bestaat niet meer.",
+      "defaultPriorityNotTicket": "Prioriteit “{{priority}}” is geen ticketprioriteit.",
+      "defaultPriorityRequiresItil": "Prioriteit “{{priority}}” is geen ITIL-prioriteit en kan niet de standaardprioriteit voor dit bord zijn.",
+      "defaultPriorityRequiresCustom": "Prioriteit “{{priority}}” is een ITIL-prioriteit en kan niet de standaardprioriteit zijn voor een bord met eigen prioriteiten.",
+      "itilPriorityNameCollision": "De ITIL-prioriteit “{{priority}}” kan niet worden toegevoegd omdat er al een prioriteit met die naam bestaat. Wijzig de naam van de bestaande prioriteit en probeer het opnieuw."
     },
     "material": {
       "invalidValue": "Een van de geselecteerde materiaalwaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -1920,7 +1934,10 @@
       "missingFieldNamed": "Er ontbreekt een verplicht categorieveld: {{field}}.",
       "referenceInvalid": "Het geselecteerde bord of de bovenliggende categorie is niet langer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "Er bestaat al een categorie met deze instellingen.",
-      "invalidValue": "Een van de categoriewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw."
+      "invalidValue": "Een van de categoriewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
+      "standardLocked": "Een standaard ITIL-categorie kan niet worden gewijzigd zolang het bord de standaard ITIL-categorieën gebruikt.",
+      "itilBoardOwnsItsSet": "Dit bord gebruikt de standaard ITIL-categorieën; voeg de categorie toe aan een bord met eigen categorieën.",
+      "deleteDenied": "Toegang geweigerd: ticketcategorieën kunnen niet worden verwijderd"
     },
     "import": {
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",
@@ -1928,7 +1945,9 @@
       "referenceMissing": "Een gerefereerde klant, contactpersoon, bord, status, prioriteit, categorie, team of gebruiker is niet gevonden. Vernieuw de referentiegegevens en probeer het opnieuw.",
       "missingValue": "Er ontbreekt een verplichte importwaarde.",
       "missingValueNamed": "Er ontbreekt een verplichte importwaarde: {{field}}.",
-      "invalidForField": "Een van de geïmporteerde waarden is ongeldig voor dit veld."
+      "invalidForField": "Een van de geïmporteerde waarden is ongeldig voor dit veld.",
+      "boardFieldRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — {{reason}}",
+      "noBoardPriorityRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — geen prioriteit past bij het doelbord"
     },
     "checklist": {
       "invalidReference": "Het geselecteerde checklistitem, de sjabloon of de regel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -1969,6 +1988,18 @@
       "actorNotAllowedMsp": "U kunt dit ticket niet aan de MSP overdragen.",
       "unavailableMsp": "Tickets overdragen aan de MSP is niet beschikbaar.",
       "unexpected": "Dit ticket kon niet worden overgedragen. Vernieuw de lijst om te zien hoe het ervoor staat en probeer het opnieuw."
+    },
+    "boardFields": {
+      "priorityMissing": "De geselecteerde prioriteit bestaat niet meer",
+      "notTicketPriority": "Prioriteit ‘{{priority}}’ is geen ticketprioriteit",
+      "subcategoryNeedsCategory": "Een subcategorie vereist een categorie",
+      "categoryMissing": "De geselecteerde categorie bestaat niet meer",
+      "categoryIsChild": "Categorie ‘{{category}}’ is een subcategorie",
+      "subcategoryMissing": "De geselecteerde subcategorie bestaat niet meer",
+      "subcategoryWrongParent": "Subcategorie ‘{{subcategory}}’ hoort niet bij de geselecteerde categorie",
+      "categoryBoardless": "Categorie ‘{{category}}’ hoort bij geen enkel bord",
+      "categoryWrongBoard": "Categorie ‘{{category}}’ hoort niet bij bord ‘{{board}}’",
+      "categoryWrongSelectedBoard": "Categorie ‘{{category}}’ hoort niet bij het geselecteerde bord"
     }
   },
   "ticketSection": {
@@ -3350,6 +3381,7 @@
     },
     "events": {
       "created": "{{actor}} heeft het ticket aangemaakt",
+      "boardFieldAdjusted": "{{actor}} heeft dit ticket opgeslagen met de eigen waarden van het bord",
       "createdFromTemplateNamed": "{{actor}} heeft dit ticket aangemaakt op basis van het sjabloon \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} heeft dit ticket aangemaakt op basis van een sjabloon",
       "duplicatedFromNumber": "{{actor}} heeft dit ticket aangemaakt als duplicaat van #{{ticketNumber}}",
@@ -3419,6 +3451,7 @@
         "documentRemoved": "Document verwijderd",
         "inboundEmail": "Binnenkomende e-mail",
         "createdFromTemplate": "Aangemaakt op basis van sjabloon",
+        "boardFieldAdjusted": "Bordwaarden toegepast",
         "duplicatedFrom": "Gedupliceerd vanuit",
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",
@@ -3468,6 +3501,10 @@
     "empty": {
       "noActivity": "Nog geen activiteit. Nieuwe gebeurtenissen verschijnen hier wanneer het ticket verandert.",
       "noMatches": "Er zijn geen items die overeenkomen met de huidige filters."
+    },
+    "boardFieldAdjusted": {
+      "none": "geen",
+      "unknownValue": "een waarde die niet meer bestaat"
     }
   },
   "bundle": {

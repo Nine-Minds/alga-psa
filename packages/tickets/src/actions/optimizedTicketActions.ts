@@ -9,6 +9,8 @@ import {
 } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { keepThisClientsSeatTechnicians, resolveTicketSeatContext } from '@alga-psa/shared/lib/humanWork/ticketSeatContext';
 import { resolveSeatEffortSummary } from '@alga-psa/shared/lib/humanWork/seatEffortSummary';
+import { attachRetainedCategoryFilterIds, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { attachThreadAudiences } from './comment-actions/commentAudienceRead';
 import {
   isClientUserType,
@@ -71,7 +73,7 @@ import {
 import { Knex } from 'knex';
 import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
 import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
-import { findTicketUpdatePriorityBoardTypeProblem, PriorityBoardTypeError } from '../lib/ticketFieldReferences';
+import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
@@ -88,7 +90,6 @@ import {
   ticketListFiltersSchema
 } from '../schemas/ticket.schema';
 import { Temporal } from '@js-temporal/polyfill';
-import { calculateItilPriority } from '@alga-psa/tickets/lib/itilUtils';
 import { withAuth } from '@alga-psa/auth';
 import { getContactAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { CLIENT_BILLING_PERMISSION, omitClientBillingColumns } from '@alga-psa/auth/lib/clientBillingProjection';
@@ -149,7 +150,6 @@ import {
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractActiveWatcherContactIds } from '@alga-psa/authorization/portal/visibility';
 import { buildTicketCommunicationWorkflowEvents, publishTicketCommunicationWorkflowEvent } from '../lib/workflowTicketCommunicationEvents';
-import { buildTicketResolutionSlaStageCompletionEvent, publishWorkflowTicketSlaStageEvent } from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
 import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
   propagateBundleMasterStatus,
@@ -712,26 +712,15 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       // Categories for the ticket's current board. This must match
       // getTicketCategoriesByBoard so the hydrated dropdown doesn't briefly
       // show tenant-wide categories before the client-side board fetch returns.
+      // Both go through the shared rule (R2): a board's categories are the rows
+      // it owns, ITIL board or not.
       (async () => {
         if (!ticket.board_id) {
           return tenantScopedTable(trx, 'categories', tenant)
             .orderBy('category_name', 'asc');
         }
 
-        const ticketBoard = await tenantScopedTable(trx, 'boards', tenant)
-          .where({ board_id: ticket.board_id })
-          .select('category_type')
-          .first();
-
-        if (ticketBoard?.category_type === 'itil') {
-          return tenantScopedTable(trx, 'categories', tenant)
-            .where('is_from_itil_standard', true)
-            .orderBy('category_name', 'asc');
-        }
-
-        return tenantScopedTable(trx, 'categories', tenant)
-          .where({ board_id: ticket.board_id })
-          .orderBy('category_name', 'asc');
+        return listCategoriesForBoard(trx, tenant, ticket.board_id);
       })()
     ]);
 
@@ -2000,7 +1989,9 @@ function buildTicketListItemsQuery(
       't.entered_at', 't.updated_at', 't.closed_at', 't.due_date',
       't.is_closed', 't.attributes',
       't.master_ticket_id', 't.tenant',
-      't.itil_impact', 't.itil_urgency', 't.itil_priority_level',
+      't.itil_impact', 't.itil_urgency',
+      // D8: the ticket's ITIL level is its priority's level, not a stored ticket column.
+      'p.itil_priority_level as itil_priority_level',
       't.response_state', 't.ticket_origin',
       't.sla_policy_id', 't.sla_started_at',
       't.sla_response_due_at', 't.sla_response_at', 't.sla_response_met',
@@ -2793,10 +2784,16 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       onReadableBoards(tenantScopedTable(trx, 'boards', tenant), 'board_id')
         .orderBy('board_name', 'asc'),
 
-      // Fetch only tenant-specific categories (includes ITIL ones copied to tenant)
+      // Every category of the boards the caller may read: this list is rendered on the all-boards
+      // tab and on a single board's tab alike. R9 keeps one entry per standard category, whichever
+      // board's copy it is, and the aliases let a stored filter holding another board's copy be
+      // translated rather than dropped.
       onReadableBoards(tenantScopedTable(trx, 'categories', tenant))
         .orderBy('display_order', 'asc')
-        .orderBy('category_name', 'asc'),
+        .orderBy('category_name', 'asc')
+        .then(async (rows) => standardCategoryFilterOptions(
+          await attachRetainedCategoryFilterIds(trx, tenant, rows as ITicketCategory[])
+        )),
       
       // Assignee and user options are internal staff only: a portal (client) user is never a valid assignee,
       // for any client, whoever is asking. A seat technician is offered the people projection instead of the
@@ -2892,7 +2889,12 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         priorityOptions,
         boardOptions,
         agentOptions,
-        categories,
+        categories: categories.categories,
+        categoryAliases: categories.aliases,
+        // Keep historical selections as ids: the SQL predicate matches both their exact row
+        // (if retained as a custom category) and the surviving standard copies. They are not
+        // label aliases and must not turn a custom category into a standard display row.
+        retainedCategoryIds: Object.keys(categories.retainedAliases),
       users: safeUsers,
         contactTagDefinitions,
         clientTagDefinitions,
@@ -3080,31 +3082,12 @@ export async function updateTicketInTransaction(
       updateData.subcategory_id = null;
     }
 
-    // Handle ITIL priority calculation if impact or urgency is being updated
-    if (('itil_impact' in updateData || 'itil_urgency' in updateData)) {
-      const newImpact = 'itil_impact' in updateData ? updateData.itil_impact : currentTicket.itil_impact;
-      const newUrgency = 'itil_urgency' in updateData ? updateData.itil_urgency : currentTicket.itil_urgency;
-
-      if (newImpact && newUrgency) {
-        // Calculate ITIL priority level
-        const priorityLevel = calculateItilPriority(newImpact, newUrgency);
-
-        // Map priority level to ITIL priority name pattern
-        const priorityNamePattern = `P${priorityLevel} -%`;
-
-        // Get the corresponding ITIL priority record from tenant's priorities table
-        const itilPriorityRecord = await tenantScopedTable(trx, 'priorities', tenant)
-          .where('is_from_itil_standard', true)
-          .where('priority_name', 'like', priorityNamePattern)
-          .where('item_type', 'ticket')
-          .first();
-
-        if (itilPriorityRecord) {
-          updateData.priority_id = itilPriorityRecord.priority_id;
-          updateData.itil_priority_level = priorityLevel;
-        }
-      }
-    }
+    // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
+    // board that uses ITIL priorities (by level, D8), a direct priority change clears a stored
+    // assessment (D5), one value without the other is refused, the family must fit the board, and
+    // the category must be the board's own copy. Runs only when the patch touches one of those
+    // fields or the board (D3).
+    await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
 
     // Check if we're updating the assigned_to field
     const isChangingAssignment = 'assigned_to' in updateData &&
@@ -3113,10 +3096,6 @@ export async function updateTicketInTransaction(
       'board_id' in updateData &&
       !!updateData.board_id &&
       updateData.board_id !== currentTicket.board_id;
-
-    // Priority family must match the board's priority_type; only checked when the patch changes either.
-    const priorityProblem = await findTicketUpdatePriorityBoardTypeProblem(trx, tenant, currentTicket, updateData);
-    if (priorityProblem) throw new PriorityBoardTypeError(priorityProblem);
 
     if (isBoardChange && !updateData.status_id) {
       throw new Error('Changing the board requires selecting a status for the destination board');
@@ -3513,19 +3492,6 @@ export async function updateTicketInTransaction(
         `TICKET_CLOSED ticket=${id}`
       );
 
-      const slaCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
-        tenantId: tenant,
-        ticketId: id,
-        itilPriorityLevel: currentTicket.itil_priority_level,
-        enteredAt: currentTicket.entered_at,
-        closedAt: occurredAt,
-      });
-      if (slaCompletionEvent) {
-        registerAfterCommit(trx, () =>
-          publishWorkflowTicketSlaStageEvent(slaCompletionEvent, workflowCtx),
-          `${slaCompletionEvent.eventType} ticket=${id}`
-        );
-      }
     } else if (updateData.assigned_to && updateData.assigned_to !== currentTicket.assigned_to) {
       // Ticket was assigned - userId should be the user being assigned, not the one making the update
       const newAssigneeId = updateData.assigned_to;

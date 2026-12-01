@@ -601,6 +601,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'tickets',
   'contact_locations',
   'client_locations',
+  'itil_category_remap',
   'categories',
   'boards',
   'statuses',

@@ -110,6 +110,7 @@
       },
       "required": "Erforderlich",
       "itilCreateDisabled": "ITIL-Board — Erstellen deaktiviert",
+      "itilCategoryCreateDisabled": "ITIL-Board — Erstellen deaktiviert",
       "needsInterpretation": "Interpretation erforderlich",
       "createNew": "Neu erstellen",
       "mapToExisting": "Vorhandenem Eintrag zuordnen",
@@ -427,6 +428,8 @@
     "watchListUpdateFailed": "Beobachtungsliste konnte nicht aktualisiert werden",
     "loadAllContactsFailed": "Alle Kontakte konnten nicht geladen werden",
     "contactUpdated": "Kontakt erfolgreich aktualisiert",
+    "itilAssessmentUpdateFailed": "ITIL-Auswirkung und -Dringlichkeit konnten nicht aktualisiert werden",
+    "itilAssessmentUpdated": "ITIL-Auswirkung und -Dringlichkeit erfolgreich aktualisiert",
     "itilImpactUpdated": "ITIL-Auswirkung erfolgreich aktualisiert",
     "itilUrgencyUpdated": "ITIL-Dringlichkeit erfolgreich aktualisiert",
     "itilImpactUpdateFailed": "ITIL-Auswirkung konnte nicht aktualisiert werden",
@@ -1182,7 +1185,9 @@
       "3": "Mittlere\nDringlichkeit (3)",
       "4": "Mittel-niedrige\nDringlichkeit (4)",
       "5": "Geringe\nDringlichkeit (5)"
-    }
+    },
+    "notAssessed": "Nicht bewertet",
+    "priorityLabel": "Priorität:"
   },
   "info": {
     "saveTitle": "Titel speichern",
@@ -1392,6 +1397,8 @@
       "copyEmpty": "Keine Kategorien auf diesem Board.",
       "copying": "Wird kopiert…",
       "copyBoardTypeMismatch": "Ticketkategorien können nur zwischen Boards mit demselben Kategorietyp kopiert werden.",
+      "standardBadge": "Standard",
+      "itilBoardNotice": "Dieses Board verwendet die Standard-ITIL-Kategorien. Sie können nicht umbenannt, verschoben oder gelöscht werden, und diesem Board kann keine weitere Kategorie hinzugefügt werden.",
       "copyConflicts_one": "{{count}} übersprungene Kategorie hat auf dem Zielboard eine andere übergeordnete Kategorie.",
       "copyConflicts_other": "{{count}} übersprungene Kategorien haben auf dem Zielboard eine andere übergeordnete Kategorie."
     },
@@ -1731,7 +1738,9 @@
       "conflict": "Diese Ticketänderung steht im Konflikt mit einem vorhandenen Datensatz. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "valueNotAllowed": "Einer der Ticketwerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "priorityItilBoardCustom": "Die Priorität ‚{{priority}}‘ ist eine ITIL-Priorität, aber das Board ‚{{board}}‘ verwendet benutzerdefinierte Prioritäten.",
-      "priorityCustomBoardItil": "Die Priorität ‚{{priority}}‘ ist eine benutzerdefinierte Priorität, aber das Board ‚{{board}}‘ verwendet ITIL-Prioritäten."
+      "priorityCustomBoardItil": "Die Priorität ‚{{priority}}‘ ist eine benutzerdefinierte Priorität, aber das Board ‚{{board}}‘ verwendet ITIL-Prioritäten.",
+      "impactUrgencyTogether": "Auswirkung und Dringlichkeit müssen auf einem Board mit ITIL-Prioritäten gemeinsam gesetzt werden.",
+      "itilPriorityMissingForAssessment": "Das Board ‚{{board}}‘ verwendet ITIL-Prioritäten, aber keine passt zu dieser Auswirkung und Dringlichkeit."
     },
     "board": {
       "invalidReference": "Das ausgewählte Board, der Status oder die Regel ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1747,7 +1756,12 @@
       "notificationEmailIsUser": "Benachrichtigungsregel {{rule}}: {{address}} ist die E-Mail-Adresse eines Alga-Benutzers. Wählen Sie stattdessen den Benutzer aus.",
       "notificationEmailIsContact": "Benachrichtigungsregel {{rule}}: {{address}} gehört zu einem Kundenkontakt oder Standort und kann kein Empfänger sein.",
       "notificationEmailClientDomain": "Benachrichtigungsregel {{rule}}: {{address}} befindet sich auf der E-Mail-Domain eines Kunden und kann kein Empfänger sein.",
-      "notificationEmailInboundMailbox": "Benachrichtigungsregel {{rule}}: {{address}} ist ein verbundenes Eingangspostfach und kann kein Empfänger sein."
+      "notificationEmailInboundMailbox": "Benachrichtigungsregel {{rule}}: {{address}} ist ein verbundenes Eingangspostfach und kann kein Empfänger sein.",
+      "defaultPriorityMissing": "Die ausgewählte Standardpriorität existiert nicht mehr.",
+      "defaultPriorityNotTicket": "Die Priorität „{{priority}}“ ist keine Ticketpriorität.",
+      "defaultPriorityRequiresItil": "Die Priorität „{{priority}}“ ist keine ITIL-Priorität und kann nicht als Standard für dieses Board verwendet werden.",
+      "defaultPriorityRequiresCustom": "Die Priorität „{{priority}}“ ist eine ITIL-Priorität und kann nicht als Standard für ein Board mit eigenen Prioritäten verwendet werden.",
+      "itilPriorityNameCollision": "Die ITIL-Priorität „{{priority}}“ kann nicht hinzugefügt werden, da bereits eine Priorität diesen Namen verwendet. Benennen Sie die vorhandene Priorität um und versuchen Sie es erneut."
     },
     "material": {
       "invalidValue": "Einer der ausgewählten Materialwerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1782,7 +1796,10 @@
       "missingFieldNamed": "Erforderliches Kategoriefeld fehlt: {{field}}.",
       "referenceInvalid": "Das ausgewählte Board oder die übergeordnete Kategorie ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "duplicate": "Eine Kategorie mit diesen Einstellungen existiert bereits.",
-      "invalidValue": "Einer der Kategoriewerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+      "invalidValue": "Einer der Kategoriewerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "standardLocked": "Eine Standard-ITIL-Kategorie kann nicht geändert werden, solange ihr Board die Standard-ITIL-Kategorien verwendet.",
+      "itilBoardOwnsItsSet": "Dieses Board verwendet die Standard-ITIL-Kategorien; fügen Sie die Kategorie stattdessen einem Board mit eigenen Kategorien hinzu.",
+      "deleteDenied": "Zugriff verweigert: Ticketkategorien können nicht gelöscht werden"
     },
     "import": {
       "invalidValue": "Einer der importierten Ticketwerte ist ungültig. Bitte aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
@@ -1790,7 +1807,9 @@
       "referenceMissing": "Ein referenzierter Kunde, Kontakt, ein Board, Status, eine Priorität, Kategorie, ein Team oder Benutzer wurde nicht gefunden. Aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
       "missingValue": "Erforderlicher Importwert fehlt.",
       "missingValueNamed": "Erforderlicher Importwert fehlt: {{field}}.",
-      "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig."
+      "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig.",
+      "boardFieldRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — {{reason}}",
+      "noBoardPriorityRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — keine Priorität passt zum Zielboard"
     },
     "checklist": {
       "invalidReference": "Das ausgewählte Checklistenelement, die Vorlage oder die Regel ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1831,6 +1850,18 @@
       "actorNotAllowedMsp": "Sie können dieses Ticket nicht an den MSP übergeben.",
       "unavailableMsp": "Das Übergeben von Tickets an den MSP ist nicht verfügbar.",
       "unexpected": "Dieses Ticket konnte nicht übergeben werden. Aktualisieren Sie die Liste, um den Stand zu sehen, und versuchen Sie es erneut."
+    },
+    "boardFields": {
+      "priorityMissing": "Die ausgewählte Priorität existiert nicht mehr",
+      "notTicketPriority": "Die Priorität „{{priority}}“ ist keine Ticketpriorität",
+      "subcategoryNeedsCategory": "Eine Unterkategorie erfordert eine Kategorie",
+      "categoryMissing": "Die ausgewählte Kategorie existiert nicht mehr",
+      "categoryIsChild": "Die Kategorie „{{category}}“ ist eine Unterkategorie",
+      "subcategoryMissing": "Die ausgewählte Unterkategorie existiert nicht mehr",
+      "subcategoryWrongParent": "Die Unterkategorie „{{subcategory}}“ gehört nicht zur ausgewählten Kategorie",
+      "categoryBoardless": "Die Kategorie „{{category}}“ gehört zu keinem Board",
+      "categoryWrongBoard": "Die Kategorie „{{category}}“ gehört nicht zum Board „{{board}}“",
+      "categoryWrongSelectedBoard": "Die Kategorie „{{category}}“ gehört nicht zum ausgewählten Board"
     }
   },
   "ticketSection": {
@@ -3204,6 +3235,7 @@
     },
     "events": {
       "created": "{{actor}} hat das Ticket erstellt",
+      "boardFieldAdjusted": "{{actor}} hat dieses Ticket mit den eigenen Werten des Boards gespeichert",
       "createdFromTemplateNamed": "{{actor}} hat dieses Ticket aus der Vorlage „{{templateName}}“ erstellt",
       "createdFromTemplate": "{{actor}} hat dieses Ticket aus einer Vorlage erstellt",
       "duplicatedFromNumber": "{{actor}} hat dieses Ticket als Duplikat von #{{ticketNumber}} erstellt",
@@ -3273,6 +3305,7 @@
         "documentRemoved": "Dokument entfernt",
         "inboundEmail": "Eingehende E-Mail",
         "createdFromTemplate": "Aus Vorlage erstellt",
+        "boardFieldAdjusted": "Board-Werte angewendet",
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
@@ -3322,6 +3355,10 @@
     "empty": {
       "noActivity": "Noch keine Aktivitäten. Neue Ereignisse erscheinen hier, wenn sich das Ticket ändert.",
       "noMatches": "Keine Einträge entsprechen den aktuellen Filtern."
+    },
+    "boardFieldAdjusted": {
+      "none": "keiner",
+      "unknownValue": "ein Wert, der nicht mehr existiert"
     }
   },
   "bundle": {

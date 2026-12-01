@@ -8,6 +8,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import { ITicketListFilters, ITicketListItem, ITicketCategory, IBoard, IStatus } from '@alga-psa/types';
+import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
@@ -76,6 +77,10 @@ export default function PrefillFromTicketDialog({
 
   // Filter state
   const [categories, setCategories] = useState<ITicketCategory[]>([]);
+  // R9: every id de-duplicated out of the list above, mapped to the representative that stands for
+  // the same standard category, so a ticket on another ITIL board still matches the filter.
+  const [categoryAliases, setCategoryAliases] = useState<Record<string, string>>({});
+  const [retainedCategoryAliases, setRetainedCategoryAliases] = useState<Record<string, string>>({});
   const [boards, setBoards] = useState<IBoard[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedUser, setSelectedUser] = useState('');
@@ -132,8 +137,16 @@ export default function PrefillFromTicketDialog({
           if (isReturnedActionError(fetchedCategories)) {
             handleError(getErrorMessage(fetchedCategories));
             setCategories([]);
+            setCategoryAliases({});
+            setRetainedCategoryAliases({});
           } else {
-            setCategories(fetchedCategories || []);
+            // R9/D10: this filter spans boards, and every ITIL board owns its own copy of each
+            // standard category (D9), so "Hardware" is listed once and the aliases keep a ticket
+            // holding another board's copy matching it.
+            const deduped = standardCategoryFilterOptions(fetchedCategories || []);
+            setCategories(deduped.categories);
+            setCategoryAliases(deduped.aliases);
+            setRetainedCategoryAliases(deduped.retainedAliases);
           }
           setBoards(fetchedBoards || []);
           const fetchedStatuses: IStatus[] = statuses || [];
@@ -200,7 +213,8 @@ export default function PrefillFromTicketDialog({
         `.toLowerCase();
         const matchesSearch = searchTerms.length === 0 || searchTerms.every(term => searchableText.includes(term));
         const matchesCategory = selectedCategories.length === 0 ||
-          (ticket.category_id && selectedCategories.includes(ticket.category_id));
+          [ticket.category_id, ticket.subcategory_id].some(categoryId =>
+            matchesStandardCategoryFilter(categoryId, selectedCategories, categoryAliases, retainedCategoryAliases));
         const matchesUser = !selectedUser || ticket.assigned_to === selectedUser;
         const matchesBoard = !selectedBoard || selectedBoard === 'all' || ticket.board_id === selectedBoard;
         const matchesPriority = !selectedPriority || selectedPriority === 'all' || ticket.priority_id === selectedPriority;
@@ -214,7 +228,7 @@ export default function PrefillFromTicketDialog({
         status: ticket.status_name || undefined
       }))
       .filter(option => option.value);
-  }, [tickets, searchValue, selectedCategories, selectedUser, selectedBoard, selectedPriority, selectedTicketStatus, users]);
+  }, [tickets, searchValue, selectedCategories, categoryAliases, retainedCategoryAliases, selectedUser, selectedBoard, selectedPriority, selectedTicketStatus, users]);
 
   const handleConfirm = async () => {
     if (!selectedTicketId) return;
