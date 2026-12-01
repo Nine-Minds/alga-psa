@@ -511,6 +511,30 @@ describe('status-after-posting: comment + status in one transaction', () => {
     expect(ticketUpdates).toEqual([]);
   });
 
+  it('refuses a status rider from a client-portal principal, with no writes', async () => {
+    // The picker is an MSP composer control, but the action is directly
+    // invocable: a portal contact who may comment must not reach a board
+    // status through it (the portal's own action refuses statuses that are
+    // not portal-selectable, and updateTicketWithCache refuses portal
+    // sessions outright).
+    const { addTicketCommentInTransaction } = await import('./optimizedTicketActions');
+    const trx = buildTrx({});
+    const portalUser = { ...currentUser, user_type: 'client', contact_id: 'contact-1' };
+
+    await expect(
+      addTicketCommentInTransaction(trx, portalUser, 'tenant-1', {
+        ticketId: 'ticket-1',
+        content: '[{"type":"paragraph","content":"Reply"}]',
+        isInternal: false,
+        isResolution: false,
+        statusAfterPosting: { statusId: 'status-open-2' },
+      }),
+    ).rejects.toThrow(/Permission denied/);
+
+    expect(ticketUpdates).toEqual([]);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+  });
+
   it('is a no-op when the chosen status matches the one the ticket is already on', async () => {
     const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
 

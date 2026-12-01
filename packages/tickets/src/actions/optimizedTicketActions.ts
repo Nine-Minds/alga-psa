@@ -3807,6 +3807,19 @@ export async function addTicketCommentInTransaction(
     throw new Error('A status change cannot be scheduled together with the comment');
   }
 
+  // Carrying a status is an MSP ticket write, not part of commenting: the
+  // composer's "status after posting" picker exists only on the MSP screens,
+  // and the sibling write surfaces refuse a portal session outright
+  // (updateTicketWithCache above, updateTicket in ticketActions). Server
+  // actions are directly invocable, so the refusal has to live here too -
+  // otherwise a portal principal who may comment on a ticket could move it to
+  // any status on its board, including the ones the portal's own action
+  // refuses as not portal-selectable. The refusal is raised before any write,
+  // so nothing - comment included - is left behind.
+  if (statusAfterPosting && !isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Permission denied: operation not available in client portal');
+  }
+
   // comments.author_type is internal|client|unknown: a service user is MSP-side so it is stored
   // as 'internal' (kind is recovered from users.user_type); Comment.insert enforces the
   // internal-only visibility rule for non-interactive authors.
