@@ -496,10 +496,10 @@ describe('status-after-posting: comment + status in one transaction', () => {
     );
     // An internal note sends the customer no comment email, so nothing carries
     // their copy: the ticked checkbox is the whole reason, and absolute.
-    const updatedPayload = publishWorkflowEventMock.mock.calls
-      .map(([call]: [any]) => call)
-      .find((call: any) => call.eventType === 'TICKET_UPDATED').payload;
-    expect(updatedPayload).not.toHaveProperty('contactNotificationCarriedByComment');
+    const updatedEvent = publishWorkflowEventMock.mock.calls
+      .map((call: any[]) => call[0])
+      .find((event: any) => event?.eventType === 'TICKET_UPDATED');
+    expect(updatedEvent.payload).not.toHaveProperty('contactNotificationCarriedByComment');
   });
 
   it('refuses a status change scheduled together with the comment, with no writes', async () => {
