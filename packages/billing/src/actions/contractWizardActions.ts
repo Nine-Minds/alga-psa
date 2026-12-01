@@ -3107,12 +3107,11 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   const lines = await fetchTemplateLineViews(knex, tenant, templateId, currencyCode, amounts);
 
   // What a client-cadence line will actually bill per period. The step shows it
-  // instead of a frequency the engine ignores, and asks when they differ.
-  const clientBillingCycle = clientId
-    ? ((await tenantDb(knex, tenant).table('clients')
-        .where({ client_id: clientId })
-        .first('billing_cycle')) as { billing_cycle?: string | null } | undefined)?.billing_cycle ?? null
-    : null;
+  // instead of a frequency the engine ignores, and asks when they differ. The
+  // client id comes from the caller, so the cycle is read through the client
+  // read scope: a client outside this user's scope reads as no cycle instead of
+  // handing over its billing schedule.
+  const clientBillingCycle = await readScopedClientBillingCycle(knex, tenant, user, clientId);
 
   return {
     template_id: templateId,

@@ -67,6 +67,17 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(actions).toContain("createClientScopeContext(knex, tenant, user)).narrowing('client', 'c')");
   });
 
+  it('the template step learns the client cycle through the same scoped read', () => {
+    const actions = read('../src/actions/contractWizardActions.ts');
+    // `getContractTemplateLinesForClientWizard` takes the client id from the
+    // caller, so an unscoped read would hand any client's billing schedule to a
+    // user restricted to other clients. (The static guarantee that this action
+    // reaches an authorization entry point is the read-coverage contract.)
+    expect(actions).toContain(
+      'const clientBillingCycle = await readScopedClientBillingCycle(knex, tenant, user, clientId);',
+    );
+  });
+
   it('the central line update resolves the frequency against the owning client cycle', () => {
     const source = read('../src/lib/billing/contractLineUpdate.ts');
     expect(source).toContain('getOwnerClientBillingCycleForContract');
