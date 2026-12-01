@@ -273,8 +273,32 @@ function resolveTicketNotificationSuppression(input: TicketNotificationSuppressi
   return { suppressContactNotifications, suppressInternalNotifications };
 }
 
+/** The team rule's refusals, as the API reports them: a missing lead is the caller's input, not a fault. */
+function mapTicketTeamAssignmentError(error: unknown): unknown {
+  if (!(error instanceof TeamAssignmentError)) {
+    return error;
+  }
+
+  switch (error.kind) {
+    case 'ticket_not_found':
+      return new NotFoundError('Ticket not found');
+    case 'team_not_found':
+      return new NotFoundError('Team not found');
+    case 'team_lead_missing':
+      return new ValidationError('The selected team does not have a team lead');
+    default:
+      return error;
+  }
+}
+
 /** Exported for the writers-create tests: the model's refusals must answer 400, not 500. */
 export function throwTicketModelCreateApiError(error: unknown): never {
+  // The team rule runs inside the create funnel, so a create refuses for it too.
+  const teamRefusal = mapTicketTeamAssignmentError(error);
+  if (teamRefusal !== error) {
+    throw teamRefusal;
+  }
+
   if (!(error instanceof Error)) {
     throw error;
   }
@@ -1457,7 +1481,7 @@ export class TicketService extends BaseService<ITicket> {
           data.team_id
         );
       } catch (error) {
-        throw this.mapTeamAssignmentError(error);
+        throw mapTicketTeamAssignmentError(error);
       }
 
       const updated = await tenantScopedTable(trx, 'tickets', context.tenant)
@@ -1495,7 +1519,7 @@ export class TicketService extends BaseService<ITicket> {
       try {
         await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options);
       } catch (error) {
-        throw this.mapTeamAssignmentError(error);
+        throw mapTicketTeamAssignmentError(error);
       }
 
       const updated = await tenantScopedTable(trx, 'tickets', context.tenant)
@@ -1504,23 +1528,6 @@ export class TicketService extends BaseService<ITicket> {
 
       return this.withDescriptionHtml(updated as ITicket);
     });
-  }
-
-  private mapTeamAssignmentError(error: unknown): unknown {
-    if (!(error instanceof TeamAssignmentError)) {
-      return error;
-    }
-
-    switch (error.kind) {
-      case 'ticket_not_found':
-        return new NotFoundError('Ticket not found');
-      case 'team_not_found':
-        return new NotFoundError('Team not found');
-      case 'team_lead_missing':
-        return new ValidationError('The selected team does not have a team lead');
-      default:
-        return error;
-    }
   }
 
   private async buildTicketAgentsResponse(
@@ -2055,7 +2062,7 @@ export class TicketService extends BaseService<ITicket> {
           analyticsTracker,
           context.userId,
           3 // max retries
-        ).catch((error) => throwTicketModelCreateApiError(this.mapTeamAssignmentError(error)));
+        ).catch(throwTicketModelCreateApiError);
 
         // Handle tags if provided (API service specific functionality)
         if (data.tags && data.tags.length > 0) {
@@ -2513,7 +2520,7 @@ export class TicketService extends BaseService<ITicket> {
         await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
           currentTeamId: currentTicket.assigned_team_id ?? null,
           nextTeamId,
-        }).catch((error) => { throw this.mapTeamAssignmentError(error); });
+        }).catch((error) => { throw mapTicketTeamAssignmentError(error); });
       }
       if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
         Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
