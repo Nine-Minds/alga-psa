@@ -17,6 +17,11 @@ import {
   cadencePrepaidBlocksMonthlyCents,
   prepaidLineDraftsToSubmission,
 } from '../src/components/billing-dashboard/contracts/prepaidBlockConfigDraft';
+import {
+  clearDraftLineFrequencies,
+  draftClientCadenceFrequencyDivergence,
+  keepDraftLineFrequenciesOnContractCadence,
+} from '../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency';
 
 const blockConfig = {
   issue_mode: 'cadence' as const,
@@ -134,5 +139,85 @@ describe('wizard resume of a Prepaid Block line', () => {
         clientBillingCycle: 'monthly',
       }),
     ).toBe(90000);
+  });
+});
+
+/**
+ * A Prepaid Block line stored on the client's schedule at a frequency the client
+ * does not bill on is the same legacy mismatch the fixed lines have, and the
+ * block editor has no cadence or frequency control at all. Without the block in
+ * the wizard's divergence prompt the draft was refused on save with nothing the
+ * user could act on.
+ */
+describe('resumed draft with a legacy divergent Prepaid Block line', () => {
+  const legacyDivergentDraft = () => {
+    const draft = resumedMixedDraft() as any;
+    draft.prepaid_block_lines[0].cadence_owner = 'client';
+    draft.prepaid_block_lines[0].billing_frequency = 'quarterly';
+    return buildInitialContractWizardData(draft);
+  };
+
+  const savedBlockSchedules = (data: { prepaid_block_drafts?: any[] }) => {
+    const parsed = prepaidLineDraftsToSubmission(data.prepaid_block_drafts);
+    if (!('lines' in parsed)) throw new Error('block draft did not parse');
+    return parsed.lines.map((entry) => savedBlockSchedule(entry));
+  };
+
+  it('is refused on save, which is why the wizard has to ask', () => {
+    const parsed = prepaidLineDraftsToSubmission(legacyDivergentDraft().prepaid_block_drafts);
+    expect('lines' in parsed).toBe(true);
+    if (!('lines' in parsed)) return;
+    expect(() => savedBlockSchedule(parsed.lines[0])).toThrowError(
+      /quarterly/,
+    );
+  });
+
+  it('asks about the block, offering both answers', () => {
+    expect(draftClientCadenceFrequencyDivergence(legacyDivergentDraft())).toEqual({
+      clientCycle: 'monthly',
+      authoredFrequencies: ['quarterly'],
+      contractCadenceSupported: true,
+    });
+  });
+
+  it("keeps the block's quarterly fee on the contract's own schedule when asked", () => {
+    const data = legacyDivergentDraft();
+    const resolved = { ...data, ...keepDraftLineFrequenciesOnContractCadence(data) };
+
+    expect(resolved.prepaid_block_drafts?.[0]).toMatchObject({
+      cadence_owner: 'contract',
+      billing_frequency: 'quarterly',
+    });
+    expect(savedBlockSchedules(resolved)).toEqual([
+      expect.objectContaining({ cadenceOwner: 'contract', billingFrequency: 'quarterly' }),
+    ]);
+    expect(draftClientCadenceFrequencyDivergence(resolved)).toBeNull();
+  });
+
+  it('bills the block fee every client period when that is the answer', () => {
+    const data = legacyDivergentDraft();
+    const resolved = { ...data, ...clearDraftLineFrequencies(data) };
+
+    expect(resolved.prepaid_block_drafts?.[0]).toMatchObject({ cadence_owner: 'client' });
+    expect(resolved.prepaid_block_drafts?.[0].billing_frequency).toBeUndefined();
+    expect(savedBlockSchedules(resolved)).toEqual([
+      expect.objectContaining({ cadenceOwner: 'client', billingFrequency: 'monthly' }),
+    ]);
+    expect(draftClientCadenceFrequencyDivergence(resolved)).toBeNull();
+  });
+
+  it('leaves a block already on the contract cadence out of the question', () => {
+    // The stored owner is decisive: the contract's own schedule honours the
+    // frequency, so there is nothing to ask and nothing to rewrite.
+    const data = buildInitialContractWizardData((() => {
+      const draft = resumedMixedDraft() as any;
+      draft.prepaid_block_lines[0].billing_frequency = 'quarterly';
+      return draft;
+    })());
+
+    expect(draftClientCadenceFrequencyDivergence(data)).toBeNull();
+    expect(savedBlockSchedules(data)).toEqual([
+      expect.objectContaining({ cadenceOwner: 'contract', billingFrequency: 'quarterly' }),
+    ]);
   });
 });

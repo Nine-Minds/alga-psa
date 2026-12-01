@@ -38,7 +38,11 @@ import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa
 
 import { ClientCadenceFrequencyNotice } from '../ClientCadenceFrequencyNotice';
 import { DraftFrequencyChoice } from './DraftFrequencyChoice';
-import { draftClientCadenceFrequencyDivergence, keepDraftLineFrequenciesOnContractCadence } from './draftLineFrequency';
+import {
+  clearDraftLineFrequencies,
+  draftClientCadenceFrequencyDivergence,
+  keepDraftLineFrequenciesOnContractCadence,
+} from './draftLineFrequency';
 import { templatePickerLabel } from './templatePickerOption';
 
 type TemplateOption = {
@@ -181,13 +185,7 @@ export function ContractBasicsStep({
 
   // Dropping the authored frequencies leaves the submission with nothing to
   // request, so each line is written with the cycle the engine bills on.
-  const clearedLineFrequencies: Partial<ContractWizardData> = {
-    hourly_billing_frequency: undefined,
-    usage_billing_frequency: undefined,
-    fixed_lines: (data.fixed_lines ?? []).map((line) =>
-      line.cadence_owner === 'contract' || line.billing_frequency === undefined ? line : { ...line, billing_frequency: undefined },
-    ),
-  };
+  const clearedLineFrequencies: Partial<ContractWizardData> = clearDraftLineFrequencies(data);
   const draftFrequencyDivergence = draftClientCadenceFrequencyDivergence(data);
 
   const selectedTemplate = selectedTemplateId
