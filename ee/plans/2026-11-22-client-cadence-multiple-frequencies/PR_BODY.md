@@ -168,6 +168,18 @@ a monthly-labelled 900.00 line on a quarterly client changes from 900.00 to 300.
 in monthly valuation. The diff in `contractMonthlyValue.ts` changes normalization
 frequency only; pricing-schedule and discount rate resolution belong to another card.
 
+**The short cadence spellings the engine bills are read as the cadence they
+name.** `contract_lines.billing_frequency` is free text and the product stores
+several spellings of one word: the contract-cadence materializer schedules
+`annual` and `semiannually` beside `annually` and `semi-annually`, and the
+wizard submits the short ones. The shared rule's `canonicalCadenceName` now
+folds them, so contract-anniversary cadence keeps working exactly as before
+(this card's Boundaries leave it alone) and an `annual` line on an `annually`
+client is no longer read as a mismatch. One consequence in reports: a
+**contract**-cadence line stored `annual` or `semiannually` was normalized to
+monthly — its full yearly amount counted as one month's revenue — and is now
+divided by 12 or 6, matching the single invoice the engine raises per period.
+
 **Bucket periods of a preserved mismatch follow the client's cycle.** When no
 materialized service period matches, the bucket service derived the usage window —
 and the period it looks back to for rollover — from the line's stored frequency. For
@@ -285,7 +297,47 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest round: the reporting revenue test this branch adds
+Latest round: the two suites this branch had turned red, both now green on a
+freshly migrated database (**35 tests**, up one from the 34 the base passed).
+
+- `server/src/test/integration/contractWizard.integration.test.ts` (PR-gating,
+  in `tier1.manifest.json`) submitted `cadence_owner: 'contract'` with
+  `billing_frequency: 'annual'` for a monthly client and was refused — by a
+  message that listed "annual" among the frequencies it supports. The canonical
+  set is `annually` and `canonicalCadenceName` folded only `semi_annually`, so
+  the live short spelling never canonicalized. It now folds the spellings the
+  engine itself bills (`annual`, `semiannually`, plus `bi_weekly`, which
+  `canonicalRecurringFrequency` already read that way), restoring
+  contract-anniversary cadence untouched. 25/25, and four fast-lane cases pin
+  the spellings, the no-longer-false mismatch, and the still-refused `weekly`.
+- `server/src/test/infrastructure/billing/invoices/contractRecurringValueReporting.test.ts`
+  — the canonical valuation suite — asserted that a quarterly 30000 bundle line
+  normalizes to 10000 a month, on a fixture that omits `cadence_owner` and so
+  takes the column default `client`. That is the valuation this card changes.
+  The existing case now states the contract cadence it was really about (and
+  still asserts 10000), and a new case covers the client-cadence line the card
+  is for: 30000 every month on a monthly client, explicitly not a third of it.
+  10/10.
+
+Copy: both refusal sentences named the frequency with an indefinite article
+("A annual frequency…", "a annually frequency…") while interpolating a
+localized cadence label, where no single article fits. English now uses the
+definite article in the two shared strings, the two `msp/contracts` keys, the
+two `msp/contract-lines` keys and the component defaults; the other eight
+locales already phrase it without one. Pseudo-locales regenerated;
+`validate-translations` (10 locales), `audit-all` (8 locales) and the 81
+glossary/audit/parity tests pass, and `artifact-drift` reports only these four
+regenerated pseudo-locale files.
+
+Also re-run for this round: 32 cadence and frequency suites in
+`packages/billing` (329 tests), the shared cadence and quote-to-contract suites
+(80 tests), the server policy and REST cadence unit suites (50 tests), the
+reporting revenue and auth localization suites, the clients recurring-compat
+suite, and the card's own reproduction `billingFrequencyClientCadence.db.test.ts`
+(5/5, unchanged numbers). `shared`, `packages/billing` and `server` TypeScript
+compile clean.
+
+Round before: the reporting revenue test this branch adds
 (`packages/reporting/src/lib/reports/definitions/contracts/monthlyRevenue.test.ts`)
 imported `node:sqlite` statically, which the affected-typecheck lane fails
 (TS2307) because the repo pins `@types/node@20`, with no typings for that
@@ -295,7 +347,7 @@ does — behind a local handle type. Test-only; no product behaviour changed.
 `nx run @alga-psa/reporting:typecheck` is clean and the reporting suite passes
 (21 files, 180 tests).
 
-Round before: the branch did not compile in `sebastian-ee`, the one project
+Round before that: the branch did not compile in `sebastian-ee`, the one project
 typechecked with `strictNullChecks` off, which the affected-typecheck lane
 covers. Both errors came from widening `ActionMessageParams` to carry a
 `{ messageKey, defaultValue }` label, and no product behaviour changed.
