@@ -6,7 +6,7 @@ import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '@ee/lib/testing/db-test-utils';
 import { SCIM_USER_SCHEMA } from '@ee/lib/scim/protocol';
 import { generateScimToken } from '@ee/lib/scim/credentials';
-import { handleScimPatch, handleScimPost, handleScimPut } from '@ee/lib/scim/handler';
+import { handleScimGet, handleScimPatch, handleScimPost, handleScimPut } from '@ee/lib/scim/handler';
 import { ScimProvisioningService } from '@ee/lib/scim/service';
 
 const { getAdminConnectionMock } = vi.hoisted(() => ({ getAdminConnectionMock: vi.fn() }));
@@ -108,6 +108,43 @@ describe('SCIM provisioning database lifecycle', () => {
 
   const activePatch = [{ op: 'replace' as const, path: 'active', value: true }];
 
+  it('discovers active as required through the authenticated SCIM handler', async () => {
+    const fixture = await reactivationFixture();
+    try {
+      getAdminConnectionMock.mockResolvedValue(fixture.trx);
+      const response = await handleScimGet(new Request('https://example.test/api/scim/v2/test/Schemas', {
+        headers: { authorization: `Bearer ${fixture.token}`, 'content-type': 'application/scim+json' },
+      }), { connectionId: fixture.connection.connection_id, scimPath: ['Schemas'] });
+
+      expect(response.status).toBe(200);
+      const schema = await response.json();
+      const user = schema.Resources.find((resource: { id: string }) => resource.id === SCIM_USER_SCHEMA);
+      expect(user.attributes.find((attribute: { name: string }) => attribute.name === 'active'))
+        .toMatchObject({ type: 'boolean', required: true, mutability: 'readWrite' });
+    } finally { await fixture.trx.rollback(); }
+  });
+
+  it.each(['POST', 'PUT'] as const)('%s with explicit active reaches normal lifecycle handling for a linked identity', async (method) => {
+    const fixture = await reactivationFixture();
+    try {
+      getAdminConnectionMock.mockResolvedValue(fixture.trx);
+      const path = method === 'POST' ? ['Users'] : ['Users', fixture.linkId];
+      const url = `https://example.test/api/scim/v2/test/${path.join('/')}`;
+      const handler = method === 'POST' ? handleScimPost : handleScimPut;
+      const response = await handler(new Request(url, {
+        method,
+        headers: { authorization: `Bearer ${fixture.token}`, 'content-type': 'application/scim+json' },
+        body: JSON.stringify({ schemas: [SCIM_USER_SCHEMA], externalId: fixture.externalId,
+          userName: fixture.email, emails: [{ value: fixture.email, primary: true }], active: true }),
+      }), { connectionId: fixture.connection.connection_id, scimPath: path });
+
+      expect(response.status).toBe(method === 'POST' ? 201 : 200);
+      expect(await response.json()).toMatchObject({ id: fixture.linkId, active: true });
+      expect(await tenantDb(fixture.trx, fixture.tenant).table('users').where({ user_id: fixture.userId })
+        .first('is_inactive')).toMatchObject({ is_inactive: false });
+    } finally { await fixture.trx.rollback(); }
+  });
+
   it('POST rejects omitted active for a new identity before provisioning', async () => {
     const fixture = await reactivationFixture();
     const newEmail = `scim-omitted-active-${randomUUID()}@example.test`;
@@ -115,6 +152,7 @@ describe('SCIM provisioning database lifecycle', () => {
       schemas: [SCIM_USER_SCHEMA],
       externalId: `entra-${randomUUID()}`,
       userName: newEmail,
+      emails: [{ value: newEmail, primary: true }],
     };
     try {
       getAdminConnectionMock.mockResolvedValue(fixture.trx);
@@ -144,7 +182,7 @@ describe('SCIM provisioning database lifecycle', () => {
         method: 'POST',
         headers: { authorization: `Bearer ${fixture.token}`, 'content-type': 'application/scim+json' },
         body: JSON.stringify({ schemas: [SCIM_USER_SCHEMA], externalId: fixture.externalId,
-          userName: fixture.email, active: undefined }),
+          userName: fixture.email, emails: [{ value: fixture.email, primary: true }] }),
       }), { connectionId: fixture.connection.connection_id, scimPath: ['Users'] });
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({ scimType: 'invalidValue' });
@@ -166,7 +204,8 @@ describe('SCIM provisioning database lifecycle', () => {
       const response = await handleScimPut(new Request(`https://example.test/api/scim/v2/test/Users/${fixture.linkId}`, {
         method: 'PUT',
         headers: { authorization: `Bearer ${fixture.token}`, 'content-type': 'application/scim+json' },
-        body: JSON.stringify({ schemas: [SCIM_USER_SCHEMA], externalId: fixture.externalId, userName: fixture.email }),
+        body: JSON.stringify({ schemas: [SCIM_USER_SCHEMA], externalId: fixture.externalId,
+          userName: fixture.email, emails: [{ value: fixture.email, primary: true }] }),
       }), { connectionId: fixture.connection.connection_id, scimPath: ['Users', fixture.linkId] });
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({ scimType: 'invalidValue' });
