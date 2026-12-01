@@ -286,6 +286,8 @@ export default function TicketingDashboardContainer({
   const lastAppliedSearchRef = useRef<string>('');
   // The initial-load `where` check runs once per mount; StrictMode re-runs effects.
   const initialWhereCheckedRef = useRef(false);
+  // Likewise for naming the server-applied view in the address bar.
+  const appliedViewUrlWrittenRef = useRef(false);
   // `t` may change identity per render; the mount effect must not re-run for it.
   const tRef = useRef(t);
   tRef.current = t;
@@ -381,6 +383,13 @@ export default function TicketingDashboardContainer({
   // first paint (server/src/app/msp/tickets/page.tsx), so this screen never has
   // to re-write the URL a beat after rendering. This hook only records where the
   // user went next.
+  //
+  // Not `skipServerFetch`, even though nothing here reads the value: that option
+  // also silences savePreference, which is the one thing this hook is here for.
+  // The server's value stands in for the mount read instead — and when the URL
+  // names a board the server deliberately does not read the preference at all
+  // (the URL wins outright, so the read would be wasted), which leaves this hook
+  // one getUserPreference on those arrivals and none on the rest.
   const { setValue: setStoredActiveBoard } = useUserPreference<string>(
     TICKETS_LAST_ACTIVE_BOARD_SETTING,
     {
@@ -898,6 +907,24 @@ export default function TicketingDashboardContainer({
         window.history.replaceState(null, '', `${window.location.pathname}${rewrittenSearch}${window.location.hash}`);
         lastAppliedSearchRef.current = rewrittenSearch;
       }
+    }
+
+    // The opening named view was resolved and applied on the server, so the
+    // apply that used to write the address bar never runs. The URL still has to
+    // say what is on screen: a back step inside the list rebuilds its state
+    // straight out of it (syncFromUrl above), and a copied link has to open the
+    // same list for the next person. One replaceState — the same single write
+    // the apply made, filters and `view=` together — so no fetch and no extra
+    // history entry.
+    if (initialAppliedListView && !appliedViewUrlWrittenRef.current) {
+      appliedViewUrlWrittenRef.current = true;
+      updateURLWithFilters(
+        activeFiltersRef.current,
+        initialPage,
+        initialPageSize,
+        'replace',
+        initialAppliedListView.view_id,
+      );
     }
 
     const handlePopState = () => {

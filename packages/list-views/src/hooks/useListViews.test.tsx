@@ -327,6 +327,37 @@ describe('useListViews seeded by the server', () => {
     expect(result.current.views).toHaveLength(1);
   });
 
+  it('drops references the server could not check and says what it skipped', async () => {
+    // VIEW_B names a tag that no longer exists. The server has no way to know
+    // that — the live universes are only known here — so arriving on it must
+    // still produce the apply the picker would have: the toast, and the view
+    // without the dead reference.
+    const { result, onApply } = renderListViews({
+      initialCollection: collection(),
+      initialAppliedView: collection().views[1],
+      initialLive: { status: 'all', tags: ['vip', 'retired-tag'] },
+    });
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    expect(onApply).toHaveBeenCalledWith({ status: 'all', tags: ['vip'] }, { viewId: VIEW_B });
+    expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('no longer exist'));
+    expect(actions.listListViews).not.toHaveBeenCalled();
+    expect(result.current.activeView?.view_id).toBe(VIEW_B);
+  });
+
+  it('leaves a seeded view whose references all resolve exactly as it arrived', async () => {
+    const { onApply } = renderListViews({
+      initialCollection: collection(),
+      initialAppliedView: collection().views[0],
+      initialLive: { status: 'inactive', tags: ['vip'] },
+    });
+
+    await waitFor(() => expect(actions.listListViews).not.toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onApply).not.toHaveBeenCalled();
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
   it('leaves resolution to the hook when the server passes a collection but no verdict', async () => {
     setUrl(`?view=${VIEW_B}`);
 

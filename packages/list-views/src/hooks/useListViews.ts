@@ -85,7 +85,8 @@ export interface UseListViewsOptions<TLive, F> {
   /**
    * The view the server applied, or null when it resolved none (the baseline).
    * Seeds the active view and its applied settings — the dirty flag included —
-   * without calling `onApply`.
+   * without calling `onApply`. It is still checked against the list's live ids
+   * once they are known here, which the server could not do.
    */
   initialAppliedView?: ListViewSummary<F> | null;
 }
@@ -176,6 +177,14 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   const resolvedInitialRef = useRef(Boolean(seededCollection) && initialAppliedView !== undefined);
   /** The seeded collection stands in for the mount load. */
   const skipMountLoadRef = useRef(Boolean(seededCollection));
+  /**
+   * A server-applied view, until it has been held against the list's live ids.
+   * The page could not do that — which boards, statuses, categories, tags,
+   * assignees and teams still exist is only known here, once the list's options
+   * are loaded — so the one thing a browser apply does that a server resolution
+   * cannot is still owed on arrival.
+   */
+  const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(initialAppliedView ?? null);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
@@ -276,6 +285,20 @@ export function useListViews<TLive, F = Record<string, unknown>>({
       if (fallback) applySummary(fallback);
     }
   }, [collection, ready, applySummary, t]);
+
+  // A view the server applied still has to be sanitized against the live ids,
+  // because a saved view can name a category, status, board, tag, assignee or
+  // team that has since gone away. Nothing to drop (the ordinary case) and this
+  // costs nothing; something to drop and the view is applied here properly —
+  // the user is told what was skipped and the list stops showing a filter that
+  // can no longer match, exactly as applying the view in the picker does.
+  useEffect(() => {
+    const seeded = seededViewToCheckRef.current;
+    if (!seeded || !ready) return;
+    seededViewToCheckRef.current = null;
+    if (adapterRef.current.sanitize(seeded.settings).dropped.length === 0) return;
+    applySummary(seeded);
+  }, [ready, applySummary]);
 
   const views = useMemo(() => collection?.views ?? [], [collection]);
   const activeView = useMemo(

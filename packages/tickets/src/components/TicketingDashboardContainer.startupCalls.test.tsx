@@ -181,6 +181,51 @@ describe('ticket list startup server actions', () => {
     expect(fetchTicketsWithPagination).not.toHaveBeenCalled();
   });
 
+  it('names the server-applied view in the address bar', async () => {
+    render(
+      <TicketingDashboardContainer
+        consolidatedData={consolidatedData}
+        currentUser={currentUser}
+        initialFilters={INITIAL_FILTERS}
+        initialPageSize={25}
+        initialListViewCollection={collection()}
+        initialAppliedListView={view()}
+        initialPageSizePreference={25}
+      />,
+    );
+
+    await waitFor(() => expect(dashboardProps).not.toBeNull());
+    // The apply used to write this URL. A back step inside the list rebuilds its
+    // state from the address bar, and a copied link has to open the same list,
+    // so arriving on a view the server resolved still has to say so — without
+    // costing a fetch.
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get('view')).toBe(VIEW_ID);
+      expect(params.get('pageSize')).toBe('25');
+    });
+    expect(fetchTicketsWithPagination).not.toHaveBeenCalled();
+  });
+
+  it('leaves the address bar alone when the server resolved no view', async () => {
+    render(
+      <TicketingDashboardContainer
+        consolidatedData={consolidatedData}
+        currentUser={currentUser}
+        initialFilters={INITIAL_FILTERS}
+        initialPageSize={10}
+        initialListViewCollection={{ views: [], defaultViewId: null, canShare: false }}
+        initialAppliedListView={null}
+        initialPageSizePreference={10}
+      />,
+    );
+
+    await waitFor(() => expect(dashboardProps).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(window.location.search).toBe('');
+  });
+
   it('still loads the views and the preferences when the server supplies neither', async () => {
     render(
       <TicketingDashboardContainer

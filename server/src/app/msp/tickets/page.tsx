@@ -12,6 +12,7 @@ import {
   getBoardListStats,
 } from '@alga-psa/tickets/actions/board-actions/boardActions';
 import { listTicketFilterLocations } from '@alga-psa/tickets/actions/clientLookupActions';
+import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import { listListViews } from '@alga-psa/list-views/actions/listViewActions';
 import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views/lib/registry';
 import type { TicketListViewFilters } from '@alga-psa/list-views/lib/definitions/tickets';
@@ -327,7 +328,9 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
         }),
         // No universes to validate against before the list's options are
         // loaded: unknown means "cannot validate", never "drop" — the same
-        // compromise the board's stored view is read under below.
+        // compromise the board's stored view is read under below. The list
+        // finishes the job on arrival: useListViews holds a seeded view against
+        // the live ids, and drops (and reports) anything that no longer exists.
         {},
         // Pseudo-filters, not ids: they must survive validation untouched.
         [TICKET_STATUS_FILTER_OPEN, 'all'],
@@ -492,15 +495,29 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       .catch(() => null);
     const ticketTagPermissions = await checkTagPermissions('ticket').catch(() => null);
 
-    // Presentation gates, read off the permissions already fetched above rather
-    // than as two more round trips. Every action behind them keeps its own
+    // Presentation gates on the `View ▾` defaults items and the row menu's
+    // template items. One batched check instead of the two the browser made
+    // (`canManageTicketViewDefaults` plus a four-action `ticket_template`
+    // batch), and deliberately this check rather than a lookup in the flat
+    // `userPermissions` list above: hasPermission/checkMultiplePermissions
+    // answer for the portal the caller is in, which a flattened list of every
+    // role's permissions cannot. Every action behind these keeps its own
     // server-side check — these only decide what is offered.
-    const canManageViewDefaults = userPermissions.includes('ticket_settings:update');
+    const gateChecks = await checkCurrentUserPermissions([
+      { resource: 'ticket_settings', action: 'update' },
+      { resource: 'ticket_template', action: 'read' },
+      { resource: 'ticket_template', action: 'create' },
+      { resource: 'ticket_template', action: 'update' },
+      { resource: 'ticket_template', action: 'delete' },
+    ]).catch(() => [] as Array<{ resource: string; action: string; granted: boolean }>);
+    const isGranted = (resource: string, action: string) =>
+      gateChecks.some(check => check.resource === resource && check.action === action && check.granted);
+    const canManageViewDefaults = isGranted('ticket_settings', 'update');
     const templatePermissions = {
-      read: userPermissions.includes('ticket_template:read'),
-      create: userPermissions.includes('ticket_template:create'),
-      update: userPermissions.includes('ticket_template:update'),
-      delete: userPermissions.includes('ticket_template:delete'),
+      read: isGranted('ticket_template', 'read'),
+      create: isGranted('ticket_template', 'create'),
+      update: isGranted('ticket_template', 'update'),
+      delete: isGranted('ticket_template', 'delete'),
       loaded: true,
     };
 
