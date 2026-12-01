@@ -218,6 +218,10 @@ vi.mock('../../../actions/comment-actions/commentActions', () => ({
   findCommentById: vi.fn(),
 }));
 
+vi.mock('../../../actions/ticketResourceActions', () => ({
+  getTicketResources: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
   findUserById: vi.fn().mockResolvedValue(null),
   getCurrentUser: vi.fn().mockResolvedValue(null),

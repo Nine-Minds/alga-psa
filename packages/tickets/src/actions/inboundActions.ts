@@ -1,3 +1,4 @@
+import { TeamAssignmentError } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import {
   captureTicketTransitionSnapshot,
   contactSuppressedTicketCreation,
@@ -84,6 +85,23 @@ function validationFailure(
   };
 }
 
+function reportTeamAssignmentFailure<T extends Record<string, unknown>>(
+  handle: InboundActionDefinition<T>['handle'],
+): InboundActionDefinition<T>['handle'] {
+  return async (ctx, mappedValues) => {
+    try {
+      return await handle(ctx, mappedValues);
+    } catch (error) {
+      if (error instanceof TeamAssignmentError) {
+        return validationFailure(error.message,
+          typeof mappedValues.external_id === 'string' ? mappedValues.external_id : undefined,
+          { reason: error.kind });
+      }
+      throw error;
+    }
+  };
+}
+
 const createTicketAction: InboundActionDefinition<CreateTicketMappedValues> = {
   name: 'createTicket',
   entityType: 'ticket',
@@ -107,7 +125,7 @@ const createTicketAction: InboundActionDefinition<CreateTicketMappedValues> = {
     { name: 'external_id', type: 'string', required: false, description: 'External ticket identifier to map' },
     { name: 'attributes', type: 'json', required: false, description: 'Additional ticket attributes' },
   ],
-  async handle(ctx, mappedValues) {
+  handle: reportTeamAssignmentFailure<CreateTicketMappedValues>(async (ctx, mappedValues) => {
     const { knex } = await createTenantKnex(ctx.tenant);
     const ticket = await withTransaction(knex, async (trx) => {
       const input: CreateTicketInput = {
@@ -168,7 +186,7 @@ const createTicketAction: InboundActionDefinition<CreateTicketMappedValues> = {
         ticket_number: ticket.ticket_number,
       },
     };
-  },
+  }),
 };
 
 const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExternalIdMappedValues> = {
@@ -192,7 +210,7 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
     { name: 'due_date', type: 'string', required: false, description: 'Due date' },
     { name: 'attributes', type: 'json', required: false, description: 'Additional ticket attributes to merge' },
   ],
-  async handle(ctx, mappedValues) {
+  handle: reportTeamAssignmentFailure<UpdateTicketByExternalIdMappedValues>(async (ctx, mappedValues) => {
     const { knex } = await createTenantKnex(ctx.tenant);
     const updatedTicket = await withTransaction(knex, async (trx) => {
       const lookup = await lookupAlgaEntityByExternalId(
@@ -228,7 +246,14 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
         };
       }
 
+      // Keep the transition snapshot and model update under the same ticket lock.
+      // Otherwise a concurrent assignment can be announced again by this action.
+      await tenantDb(trx, ctx.tenant).table('tickets')
+        .where({ ticket_id: lookup.algaEntityId }).forUpdate().first('ticket_id');
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
+      // No TICKET_UPDATED: a delivery repeating stored values must not mail the
+      // client, the resources or the watchers, as it never did.
+      //
       // R6, the same answer the create gives: nobody is there to read a field error on a webhook,
       // and a refusal would lose the whole update, title and status included. A priority that does
       // not fit the board becomes the board's default (R7) and a category that is not the board's
@@ -243,6 +268,11 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: ctx.tenant,
         before: transitionBefore,
+        // Applying a team owes its lead and members the one internal
+        // announcement of that routing; the client and the watchers stay silent.
+        ...(updateInput.assigned_team_id
+          ? { publishAssignment: true, assignmentPayloadExtras: { suppressContactNotifications: true } }
+          : {}),
         correlationId: ctx.deliveryId,
       });
       return updated;
@@ -267,7 +297,7 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
         updated_fields: Object.keys(mappedValues).filter((field) => field !== 'external_id'),
       },
     };
-  },
+  }),
 };
 
 const addTicketCommentByExternalIdAction: InboundActionDefinition<AddTicketCommentByExternalIdMappedValues> = {
