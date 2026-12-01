@@ -1,6 +1,6 @@
 # Normal merge resolution: cadence and main
 
-Both merges are **committed**. This record supersedes the earlier "awaiting a host
+All merges are **committed**. This record supersedes the earlier "awaiting a host
 commit" handoff.
 
 ## Recorded ancestry
@@ -8,6 +8,8 @@ commit" handoff.
 ```text
 06127ad4bf  f569cd1bda  7ead18eb06   # normal merge of pinned main (2026-11-25)
 012e32ba7f  06127ad4bf  6c7799c049   # merge of the then-current origin/main
+9955675204  a7d82d2f49  4074d85bf4   # third merge (see below)
+d0d1bd284e  23fac2f3a3  402bad55ed   # fourth merge (see below)
 ```
 
 Both are real two-parent merges: `git merge-base --is-ancestor` holds for
@@ -73,10 +75,40 @@ the only meaningful correctness check for generated files. `alga-openapi.json`
 /`.yaml` stay byte-identical to the `.ce` pair, as before (CE 888 paths /1262
 routes, EE 925/1306).
 
+## Fourth merge: `402bad55ed`
+
+`origin/main` had advanced another 161 commits (454 changed paths) — tickets,
+ITIL priority matrix and SLA work. `git merge-tree --write-tree --name-only`
+reported no conflicted path before the merge was taken, and the merge itself
+was clean: `d0d1bd284e`, parents `23fac2f3a3` and `402bad55ed`.
+`HEAD..origin/main` is empty again.
+
+Checked rather than inferred from the clean merge:
+
+- The intersection with this card's changed files is the same eight generated
+  artifacts plus `server/src/test/unit/product/support/readCoveragePinned.ts`,
+  where the two sides edit disjoint regions (this card removed a
+  `getContractTemplateLinesForClientWizard` pin, main removed a
+  `boardActions.updateBoard` pin and added two activity-priority pins).
+  `readAuthorizationCoverage.contract.test.ts` passes on the merged list
+  (5/5), which is the only check that tells whether that resolution is right.
+- The eight generated artifacts were re-derived again: `npm run
+  generate:openapi` and `npm run mcp:registry:generate` leave `git status`
+  clean, so the auto-merge equals the generator output (CE 1262 routes / 895
+  registry entries, EE 1306 / 894; plain `alga-openapi.{json,yaml}` still
+  byte-identical to the `.ce` pair).
+- None of main's new commits adds a writer of `billing_frequency` or
+  `cadence_owner` — the grep covers every file type, not only `.ts`/`.tsx` —
+  so the authoring policy still covers every door.
+- The branch's own diff against main lists the identical 253 paths before and
+  after the merge: nothing of main's leaked in, nothing of the card's dropped.
+- `packages/billing` typechecks (`tsc --noEmit`, plus the tooling-test
+  project) against the merged tree.
+
 ## Scope
 
-`git diff origin/main...HEAD --stat` lists this card's files only — 252 paths
-against the new merge base `4074d85bf4`, with no main-owned file among them.
+`git diff origin/main...HEAD --stat` lists this card's files only — 253 paths
+against the merge base `402bad55ed`, with no main-owned file among them.
 Engine source,
 migrations, the REST client update, account mapping and client merge remain
 identical to main. `contractMonthlyValue.ts` still changes only cadence

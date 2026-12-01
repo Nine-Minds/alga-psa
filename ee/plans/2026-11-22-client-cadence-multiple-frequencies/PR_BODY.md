@@ -599,20 +599,24 @@ container, production query, full-suite run or CI polling was performed this rou
 
 ## Main integration
 
-All three merges are committed as real two-parent merges: `06127ad4bf`
+All four merges are committed as real two-parent merges: `06127ad4bf`
 (`f569cd1bda` + pinned main `7ead18eb06`), `012e32ba7f`
-(`06127ad4bf` + `6c7799c049`) and `9955675204` (`a7d82d2f49` +
-`4074d85bf4`). Main's per-line pricing, atomic Quick Add and the shared
-quote-to-contract builder survive alongside the cadence policy.
+(`06127ad4bf` + `6c7799c049`), `9955675204` (`a7d82d2f49` +
+`4074d85bf4`) and `d0d1bd284e` (`23fac2f3a3` + `402bad55ed`). Main's per-line
+pricing, atomic Quick Add and the shared quote-to-contract builder survive
+alongside the cadence policy.
 
-The third merge was conflict-free, and it took the branch level with
-`4074d85bf4`. Main has since gained eight commits (SCIM provisioning and
-co-managed sign-in, up to `72be48524a`); they touch no file this branch
-touches, so no fourth merge was taken. Of main's 223 changed paths the only
-ones this card also touches
-are the eight generated OpenAPI and MCP/chat registry artifacts; those were
-regenerated, and the generators' output is byte-identical to the auto-merge.
-None of main's 94 new commits adds a writer of `billing_frequency` or
-`cadence_owner`, so the policy still covers every authoring door. See
-[the merge record](INTEGRATION.md) for the ancestry and scope checks. No push,
-production access or new external resources in this round.
+The fourth merge takes the branch level with `402bad55ed`, 161 commits past
+the previous base. Git reported no conflicted path, and the branch's own
+diff against main is the same 253 files before and after it — no main-owned
+file leaked in and none of this card's files was dropped. Main's new work is
+tickets, ITIL priority and SLA; of its 454 changed paths the only ones this
+card also touches are the eight generated OpenAPI and MCP/chat registry
+artifacts plus the read-coverage pin list. The generators were re-run and
+produce output byte-identical to the auto-merge (CE 1262 routes / 895 registry
+entries, EE 1306 / 894), and `readAuthorizationCoverage.contract` passes on
+the merged pin list. None of main's new commits adds a writer of
+`billing_frequency` or `cadence_owner`, so the policy still covers every
+authoring door. See [the merge record](INTEGRATION.md) for the ancestry and
+scope checks. No push, production access or new external resources in this
+round.
