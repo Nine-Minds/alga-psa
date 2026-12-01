@@ -20,17 +20,21 @@ describe('resolution comment close contract', () => {
     expect(layout).toContain('onAddNewComment={props.onAddNewComment}');
   });
 
+  // The grid composer's close-status select was folded into the single
+  // "status after posting" picker, which carries the closed statuses too
+  // (each option declares is_closed, and a closed pick drives the same
+  // resolution-close path).
   it('T050: closed statuses are threaded into the grid composer select', () => {
     const details = read('../TicketDetails.tsx');
     const layout = read('./TicketBentoLayout.tsx');
     const tile = read('./BentoTimelineTile.tsx');
 
-    expect(details).toContain('closedStatusOptions={closedStatusOptions}');
-    expect(layout).toContain('closedStatusOptions?: { value: string; label: string }[]');
-    expect(layout).toContain('closedStatusOptions={props.closedStatusOptions}');
-    expect(tile).toContain('closedStatusOptions = []');
-    expect(tile).toContain('id={`${id}-composer-close-status-select`}');
-    expect(tile).toContain('...closedStatusOptions');
+    expect(details).toContain('statusAfterPostingOptions={statusAfterPostingOptions}');
+    expect(layout).toContain('statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[]');
+    expect(layout).toContain('statusAfterPostingOptions={props.statusAfterPostingOptions}');
+    expect(tile).toContain('statusAfterPostingOptions = []');
+    expect(tile).toContain('id={`${id}-composer-status-after-posting-select`}');
+    expect(tile).toContain('...statusAfterPostingOptions');
   });
 
   it('T051/T052/T053: resolution close uses the shared ticket status update path and forwards suppression', () => {
@@ -41,15 +45,20 @@ describe('resolution comment close contract', () => {
     expect(details).toContain("await handleSelectChange('status_id', closeStatusId)");
     expect(details).toContain('await handleBatchSaveChanges({ status_id: closeStatusId }, options)');
     expect(tile).toContain('const success = await onAddNewComment(');
-    expect(tile).toContain('closeStatusId && notificationSuppression.suppressContactNotifications');
-    expect(tile).toContain('? notificationSuppression');
+    // A closed pick always shows the suppression control, so its value is what
+    // the send forwards (an unticked box forwards {false,false}, which the
+    // close path reads the same way it read `undefined`).
+    expect(tile).toContain('const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;');
+    expect(tile).toContain('isClosedStatusAfterPostingSelected || composerVisibility === \'internal\'');
   });
 
   it('T054: entry resolution composer exposes and forwards the same suppression control', () => {
     const conversation = read('../TicketConversation.tsx');
 
     expect(conversation).toContain('TicketNotificationSuppressionControl');
-    expect(conversation).toContain('idPrefix={`${compId}-resolution-notification-suppression`}');
+    // The control is no longer resolution-only (an internal note paired with a
+    // status shows it too), so its ids follow the picker it governs.
+    expect(conversation).toContain('idPrefix={`${compId}-status-after-posting-suppression`}');
     expect(conversation).toContain('const suppressionOptions =');
     expect(conversation).toContain('suppressionOptions');
     expect(conversation).toContain('setNotificationSuppression(defaultNotificationSuppression())');

@@ -174,7 +174,33 @@ vi.mock('../TicketConversation', () => ({
 }));
 
 vi.mock('../TicketNotificationSuppressionControl', () => ({
-  default: () => null,
+  // Rendered as a marker so a test can count the controls on screen and read
+  // which picker each one is bound to.
+  default: ({ idPrefix }: { idPrefix: string }) => (
+    <div data-testid="suppression-control" data-id-prefix={idPrefix} />
+  ),
+}));
+
+// Co-managed audiences: `null` (the default here) is the legacy lane composer
+// every other case in this file exercises.
+const audienceState = vi.hoisted(() => ({ audiences: null as readonly string[] | null }));
+
+vi.mock('../CommentAudienceControl', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../CommentAudienceControl')>()),
+  useComposerAudiences: () => audienceState.audiences,
+  useDefaultComposerAudience: () => null,
+  CommentAudienceSelect: ({ id, audiences, value, onChange }: {
+    id: string;
+    audiences: readonly string[];
+    value: string | null;
+    onChange: (audience: string) => void;
+  }) => (
+    <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
+      {audiences.map((audience) => (
+        <option key={audience} value={audience}>{audience}</option>
+      ))}
+    </select>
+  ),
 }));
 
 vi.mock('../useTicketRichTextUploadSession', () => ({
@@ -221,15 +247,79 @@ const SELECT_ID = 'ticket-timeline-composer-status-after-posting-select';
 
 describe('BentoTimelineTile status-after-posting picker', () => {
   beforeEach(() => {
+    audienceState.audiences = null;
     vi.clearAllMocks();
   });
 
-  it('lists only the open statuses, not the closed one (that stays on "Close status" above)', () => {
+  // A `shared_it` message is written to the co-managed shared thread, not this
+  // ticket's own comment seam, so no status can ride with it. Picking a status
+  // narrows the audience to the native ones, exactly as resolution does.
+  it('narrows the audience choice to the native ones once a status is picked', () => {
+    audienceState.audiences = ['requester', 'organization_private', 'shared_it'];
+    renderTimeline();
+
+    const audienceOptions = () => Array.from(
+      (document.getElementById('ticket-timeline-composer-audience') as HTMLSelectElement).options
+    ).map((option) => option.value);
+    expect(audienceOptions()).toContain('shared_it');
+
+    fireEvent.change(document.getElementById(SELECT_ID) as HTMLSelectElement, {
+      target: { value: 'status-in-progress' },
+    });
+
+    expect(audienceOptions()).not.toContain('shared_it');
+    expect(audienceOptions()).toEqual(expect.arrayContaining(['requester', 'organization_private']));
+  });
+
+  // One picker for the whole composer, exactly like the conversation view: the
+  // closed statuses live on it too, and there is no separate "Close status".
+  it('lists the open and the closed statuses on a single picker', () => {
     renderTimeline();
     const select = document.getElementById(SELECT_ID) as HTMLSelectElement;
     const optionValues = Array.from(select.options).map((option) => option.value);
-    expect(optionValues).toContain('status-in-progress');
-    expect(optionValues).not.toContain('status-closed');
+    expect(optionValues).toEqual(
+      expect.arrayContaining(['status-in-progress', 'status-closed'])
+    );
+    expect(document.getElementById('ticket-timeline-composer-close-status-select')).toBeNull();
+  });
+
+  it('auto-enables the resolution toggle on a closed pick and clears it when resolution goes back off', () => {
+    renderTimeline();
+    const select = document.getElementById(SELECT_ID) as HTMLSelectElement;
+    const resolutionToggle = document.getElementById('ticket-timeline-composer-resolution-toggle')!;
+    expect(resolutionToggle.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.change(select, { target: { value: 'status-closed' } });
+    expect(resolutionToggle.getAttribute('aria-checked')).toBe('true');
+    expect(select.value).toBe('status-closed');
+
+    fireEvent.click(resolutionToggle);
+    expect(resolutionToggle.getAttribute('aria-checked')).toBe('false');
+    expect(select.value).not.toBe('status-closed');
+  });
+
+  // One suppression control, bound to the one picker: never a second copy of
+  // the same checkbox, and never shown for a public comment + open status
+  // (that status change is force-suppressed for the customer server-side).
+  it('shows exactly one suppression control, and only for a closed pick or an internal note', () => {
+    renderTimeline();
+    const select = document.getElementById(SELECT_ID) as HTMLSelectElement;
+    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(0);
+
+    fireEvent.change(select, { target: { value: 'status-in-progress' } });
+    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(0);
+
+    fireEvent.change(select, { target: { value: 'status-closed' } });
+    const closedControls = screen.queryAllByTestId('suppression-control');
+    expect(closedControls).toHaveLength(1);
+    expect(closedControls[0].getAttribute('data-id-prefix')).toBe(
+      'ticket-timeline-composer-status-after-posting-suppression'
+    );
+
+    // Internal lane + an open status: the checkbox governs the status email.
+    fireEvent.click(document.getElementById('ticket-timeline-composer-lane-internal')!);
+    fireEvent.change(select, { target: { value: 'status-in-progress' } });
+    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(1);
   });
 
   it('passes the chosen open status through onAddNewComment on send', async () => {
@@ -264,10 +354,16 @@ describe('BentoTimelineTile status-after-posting picker', () => {
     expect(select().value).not.toBe('status-in-progress');
   });
 
-  it('is disabled while the Schedule toggle is on', () => {
+  it('is disabled while the Schedule toggle is on, and drops a pick made before it', () => {
     renderTimeline();
-    fireEvent.click(screen.getByRole('switch', { name: 'Schedule' }));
     const select = document.getElementById(SELECT_ID) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'status-in-progress' } });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Schedule' }));
+
     expect(select.disabled).toBe(true);
+    // A scheduled comment publishes later, so the status cannot ride with it;
+    // the pick is dropped rather than left greyed out and silently ignored.
+    expect(select.value).not.toBe('status-in-progress');
   });
 });

@@ -125,7 +125,6 @@ interface TicketConversationProps {
   isSubmitting?: boolean; // Flag to indicate if a submission is in progress
   overrides?: Record<string, { note?: string; updated_at?: string }>; // Optional local overrides by comment_id
   externalComments?: Array<IComment & { child_ticket_id?: string; child_ticket_number?: string; child_ticket_title?: string; child_client_name?: string }>;
-  closedStatusOptions?: { value: string; label: string }[];
   /**
    * Every status of the ticket's board (open and closed), minus the current
    * one. Backs the "status after posting" picker shown to MSP agents on every
@@ -187,7 +186,6 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   isSubmitting: isSubmittingFromParent = false,
   overrides = {},
   externalComments = [],
-  closedStatusOptions = [],
   statusAfterPostingOptions = [],
   onClipboardImageUploaded,
   uploadTicketAttachmentAction,
@@ -228,8 +226,17 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const defaultAudience = useDefaultComposerAudience();
   const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
   const [isResolutionToggle, setIsResolutionToggle] = useState(false);
-  // A resolution closes the ticket through the native path, so it never offers `shared_it`.
-  const offeredAudiences = configuredAudiences == null ? [] : isResolutionToggle ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
+  // "Status after posting": any status of the board, open or closed. Picking a
+  // closed one takes over the resolution-close path (auto-enables the
+  // resolution toggle); picking an open one is independent of resolution.
+  const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
+  // A resolution closes the ticket through the native path, so it never offers
+  // `shared_it` — and neither does a comment that carries a status change: a
+  // `shared_it` message is written to the shared thread rather than this
+  // ticket's own comment seam, which is the only path the paired status write
+  // travels on.
+  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingId !== NO_STATUS_CHANGE;
+  const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
   const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
   const audienceMissing = useAudienceComposer && chosenAudience == null;
   const handleAudienceChange = (next: ComposerAudience) => {
@@ -256,18 +263,15 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     try { return zonedWallTimeToUtc(dateToWallTimeString(scheduledPublishAt), getUserTimeZone()); } catch { return null; }
   }, [isScheduleToggle, scheduledPublishAt]);
   const scheduleIsValid = !isScheduleToggle || Boolean(scheduledInstant && scheduledInstant.getTime() > Date.now());
-  // "Status after posting": any status of the board, open or closed. Picking a
-  // closed one takes over the resolution-close path (auto-enables the
-  // resolution toggle); picking an open one is independent of resolution.
-  const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
     defaultNotificationSuppression
   );
-  const selectedStatusAfterPostingOption = statusAfterPostingOptions.find(
-    (option) => option.value === statusAfterPostingId
+  const isClosedStatusValue = useCallback(
+    (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
+    [statusAfterPostingOptions]
   );
-  const isClosedStatusAfterPostingSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
+  const isClosedStatusAfterPostingSelected = isClosedStatusValue(statusAfterPostingId);
   // The suppression control only ever applies to the status-change half of the
   // submit: a closed pick (today's resolution-close behaviour) or an internal
   // note paired with any status. A public comment paired with an open status
@@ -276,17 +280,26 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     statusAfterPostingId !== NO_STATUS_CHANGE && (isClosedStatusAfterPostingSelected || isInternalToggle);
   const handleStatusAfterPostingChange = (value: string) => {
     setStatusAfterPostingId(value);
-    const option = statusAfterPostingOptions.find((candidate) => candidate.value === value);
-    if (option?.is_closed) {
+    if (isClosedStatusValue(value)) {
       setIsResolutionToggle(true);
     }
   };
-  const handleResolutionToggleChange = (checked: boolean) => {
+  // Turning resolution off while a closed status is selected leaves that
+  // selection meaningless (closed statuses only ever reach the server through
+  // the resolution-close path), so it resets with the toggle — wherever the
+  // toggle is flipped from, including a composer tab change.
+  const applyResolutionToggle = useCallback((checked: boolean) => {
     setIsResolutionToggle(checked);
-    // Turning resolution off while a closed status is selected leaves that
-    // selection meaningless (closed statuses only ever reach the server
-    // through the resolution-close path), so it resets with the toggle.
-    if (!checked && isClosedStatusAfterPostingSelected) {
+    if (!checked) {
+      setStatusAfterPostingId((current) => (isClosedStatusValue(current) ? NO_STATUS_CHANGE : current));
+    }
+  }, [isClosedStatusValue]);
+  const handleScheduleToggleChange = (checked: boolean) => {
+    setIsScheduleToggle(checked);
+    // A scheduled comment publishes later, so the status cannot ride with it;
+    // the picker is disabled while scheduling and any pick is dropped here
+    // rather than silently ignored at submit time.
+    if (checked) {
       setStatusAfterPostingId(NO_STATUS_CHANGE);
     }
   };
@@ -395,7 +408,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     } else if (!hideInternalTab) {
       setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
     }
-    setIsResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+    applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
     setEditorPlacement(placement);
     setShowEditor(true);
   };
@@ -502,10 +515,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       if (!hideInternalTab && !useAudienceComposer) {
         setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
       }
-      setIsResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+      applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
     }
     previousComposerTab.current = activeTab;
-  }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer]);
+  }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer, applyResolutionToggle]);
 
   // Reset the status-after-posting selection when the editor closes. Unlike
   // the old close-status select, this is no longer tied to the resolution
@@ -930,7 +943,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               <Switch
                 id={`${compId}-schedule-toggle`}
                 checked={isScheduleToggle}
-                onCheckedChange={setIsScheduleToggle}
+                onCheckedChange={handleScheduleToggleChange}
               />
               <Label htmlFor={`${compId}-schedule-toggle`}>
                 {t('conversation.schedule', 'Schedule')}
@@ -941,7 +954,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             <Switch
               id={`${compId}-resolution-toggle`}
               checked={isResolutionToggle}
-              onCheckedChange={handleResolutionToggleChange}
+              onCheckedChange={applyResolutionToggle}
             />
             <Label htmlFor={`${id}-resolution-toggle`}>
               {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
@@ -971,7 +984,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               </div>
               {showStatusAfterPostingSuppression && (
                 <TicketNotificationSuppressionControl
-                  idPrefix={`${compId}-resolution-notification-suppression`}
+                  idPrefix={`${compId}-status-after-posting-suppression`}
                   value={notificationSuppression}
                   onChange={setNotificationSuppression}
                   disabled={statusAfterPostingId === NO_STATUS_CHANGE}

@@ -159,8 +159,7 @@ export interface TicketBentoLayoutProps {
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
   ) => Promise<boolean>;
-  closedStatusOptions?: { value: string; label: string }[];
-  /** Open statuses of the ticket's board, minus the current one. Backs the composer's "status after posting" picker. */
+  /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
   // Comment affordances on timeline nodes (reactions, edit, delete).
   currentUser?: { id: string; name: string; email?: string } | null;
@@ -1159,7 +1158,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             isSubmitting={props.isSubmitting}
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
-            closedStatusOptions={props.closedStatusOptions}
             statusAfterPostingOptions={props.statusAfterPostingOptions}
             onAddReplyComment={props.onAddReplyComment}
             currentUser={props.currentUser}

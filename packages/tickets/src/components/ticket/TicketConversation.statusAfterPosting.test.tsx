@@ -124,6 +124,28 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionPermissionError: () => false,
 }));
 
+// Co-managed audiences: `null` (the default here) is the legacy Internal-toggle
+// composer every other case in this file exercises.
+const audienceState = vi.hoisted(() => ({ audiences: null as readonly string[] | null }));
+
+vi.mock('./CommentAudienceControl', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./CommentAudienceControl')>()),
+  useComposerAudiences: () => audienceState.audiences,
+  useDefaultComposerAudience: () => null,
+  CommentAudienceSelect: ({ id, audiences, value, onChange }: {
+    id: string;
+    audiences: readonly string[];
+    value: string | null;
+    onChange: (audience: string) => void;
+  }) => (
+    <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
+      {audiences.map((audience) => (
+        <option key={audience} value={audience}>{audience}</option>
+      ))}
+    </select>
+  ),
+}));
+
 vi.mock('../../actions/comment-actions/clipboardImageDraftActions', () => ({
   deleteDraftClipboardImages: vi.fn(),
 }));
@@ -189,9 +211,11 @@ function renderConversation(overrides: Partial<TicketConversationProps> = {}) {
 const SELECT_ID = '#ticket-conversation-status-after-posting-select';
 const RESOLUTION_TOGGLE_ID = '#ticket-conversation-resolution-toggle';
 const SCHEDULE_TOGGLE_ID = '#ticket-conversation-schedule-toggle';
+const SUPPRESSION_TESTID = 'ticket-conversation-status-after-posting-suppression-control';
 
 describe('TicketConversation status-after-posting picker', () => {
   beforeEach(() => {
+    audienceState.audiences = null;
     localStorageState.clear();
     Object.defineProperty(window, 'localStorage', {
       value: localStorageMock,
@@ -288,14 +312,93 @@ describe('TicketConversation status-after-posting picker', () => {
     expect(select.value).not.toBe('status-closed');
   });
 
-  it('is disabled while the Schedule toggle is on', () => {
+  it('is disabled while the Schedule toggle is on, and drops a pick made before it', () => {
     const { container } = renderConversation();
     fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select, { target: { value: 'status-waiting' } });
+    expect(select.value).toBe('status-waiting');
 
     const scheduleToggle = container.querySelector<HTMLInputElement>(SCHEDULE_TOGGLE_ID)!;
     fireEvent.click(scheduleToggle);
 
-    const select = container.querySelector<HTMLSelectElement>(SELECT_ID)!;
     expect(select.disabled).toBe(true);
+    // A scheduled comment publishes later, so the status cannot ride with it:
+    // the pick is dropped, never left greyed out and silently ignored at submit.
+    expect(select.value).not.toBe('status-waiting');
+  });
+
+  // The composer tab effect flips the resolution toggle off on its own; a
+  // closed pick (which only reaches the server through the resolution-close
+  // path) must not survive that, or the submit would drop it silently.
+  it('clears a closed pick when a composer tab change turns resolution off', () => {
+    const { container, rerender } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = () => container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select(), { target: { value: 'status-closed' } });
+    expect(select().value).toBe('status-closed');
+
+    rerender(<TicketConversation {...defaultProps} activeTab="internal" />);
+
+    expect(container.querySelector<HTMLInputElement>(RESOLUTION_TOGGLE_ID)!.checked).toBe(false);
+    expect(select().value).not.toBe('status-closed');
+  });
+
+  it('keeps an open pick across a composer tab change', () => {
+    const { container, rerender } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = () => container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select(), { target: { value: 'status-waiting' } });
+
+    rerender(<TicketConversation {...defaultProps} activeTab="internal" />);
+
+    expect(select().value).toBe('status-waiting');
+  });
+
+  it('shows one "Don\'t notify the customer" control, only for a closed pick or an internal note', () => {
+    const { container } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    const controls = () => container.querySelectorAll(`[data-testid="${SUPPRESSION_TESTID}"]`);
+    expect(controls()).toHaveLength(0);
+
+    // Public comment + open status: the comment email is the customer's one
+    // email for the action, so there is nothing for a checkbox to govern.
+    fireEvent.change(select, { target: { value: 'status-waiting' } });
+    expect(controls()).toHaveLength(0);
+
+    fireEvent.change(select, { target: { value: 'status-closed' } });
+    expect(controls()).toHaveLength(1);
+
+    // Internal note + open status: no comment email goes out, so the checkbox
+    // governs the status-change email as it does from the ticket info panel.
+    fireEvent.change(select, { target: { value: 'status-waiting' } });
+    fireEvent.click(container.querySelector<HTMLInputElement>('#ticket-conversation-internal-toggle')!);
+    expect(controls()).toHaveLength(1);
+  });
+
+  // A `shared_it` message is written to the co-managed shared thread, not this
+  // ticket's own comment seam, so no status can ride with it. Picking a status
+  // narrows the audience to the native ones, exactly as resolution does.
+  it('narrows the audience choice to the native ones once a status is picked', () => {
+    audienceState.audiences = ['requester', 'organization_private', 'shared_it'];
+    const { container } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const audienceOptions = () => Array.from(
+      container.querySelector<HTMLSelectElement>('#ticket-conversation-audience-select')!.options
+    ).map((option) => option.value);
+    expect(audienceOptions()).toContain('shared_it');
+
+    fireEvent.change(container.querySelector<HTMLSelectElement>(SELECT_ID)!, {
+      target: { value: 'status-waiting' },
+    });
+
+    expect(audienceOptions()).not.toContain('shared_it');
+    expect(audienceOptions()).toEqual(expect.arrayContaining(['requester', 'organization_private']));
   });
 });
