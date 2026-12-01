@@ -852,7 +852,7 @@ export const completeThreecxPendingContact = withAuth(async (
   { tenant },
   input: { pendingId: string; firstName: string; lastName: string; email: string; number: string; clientId: string | null },
 ): Promise<ThreecxMutationResult> =>
-  runThreecxAdminMutation(user, tenant, (ee) => ee.completeThreecxPendingContact(tenant, input), 'completeThreecxPendingContact'));
+  runThreecxAdminMutation(user, tenant, (ee) => ee.completeThreecxPendingContact(tenant, user as Parameters<typeof ee.completeThreecxPendingContact>[1], input), 'completeThreecxPendingContact'));
 
 export const dismissThreecxPendingContact = withAuth(async (
   user,

@@ -1,235 +1,189 @@
 /**
- * Pricing-schedule scope inside the simulator. DB-free: ScenarioChargeSource is
- * a pure adapter over a ContractScenario.
- *
- * The rule under test is the engine's (billingEngine.ts and the shared
- * selectActivePricingSchedule): a schedule scoped to a line prices THAT line
- * only and wins over contract-wide rows; a contract-wide row prices every fixed
- * line; newest effective date first; a null rate on the winning row blocks
- * older rows.
+ * A pricing schedule carries a line scope (contract_pricing_schedules.
+ * contract_line_id), and the engine honours it: a line-scoped row reprices its
+ * own line only and wins there over a whole-contract row. The simulator reads
+ * the same scenario schedules through the same shared selector, so a scoped
+ * schedule must not reprice a sibling line — otherwise "Simulate contract"
+ * projects a contract with lines of 500 and 300 and a 900 schedule on one line
+ * as 1,800 a period while billing invoices 1,200. No database access.
  */
-import { describe, expect, it } from "vitest";
-import type {
-  ContractScenario,
-  ScenarioLine,
-  ScenarioPricingSchedule,
-} from "@alga-psa/types";
-import type { ResolvedBillingTiming } from "@alga-psa/billing/lib/billing/domain";
-import {
-  ScenarioChargeSource,
-  createScenarioRunState,
-} from "@ee/lib/billing/simulator/scenarioChargeSource";
 
-const TENANT = "11111111-1111-1111-1111-111111111111";
+import { describe, expect, it } from 'vitest';
+import { ScenarioChargeSource } from '@ee/lib/billing/simulator/scenarioChargeSource';
+import type { ScenarioPricingSchedule } from '@alga-psa/types';
 
-function fixedService(serviceId: string, baseRate: number | null) {
-  return {
-    service_id: serviceId,
-    service_name: `Service ${serviceId}`,
-    quantity: 1,
-    custom_rate: null,
-    default_rate: baseRate,
-    tax_rate_id: null,
-    item_kind: "service" as const,
-    is_license: false,
-    configuration: {
-      configuration_type: "Fixed" as const,
-      base_rate: baseRate,
-      base_rate_basis: "share" as const,
-    },
-  };
-}
+const timing = {
+  servicePeriodStart: '2026-11-01',
+  servicePeriodEnd: '2026-11-30',
+  servicePeriodStartExclusive: '2026-11-01',
+  servicePeriodEndExclusive: '2026-12-01',
+} as any;
 
-function fixedLine(
-  key: string,
-  customRate: number | null,
-  services: ScenarioLine["services"],
-): ScenarioLine {
+function fixedLine(key: string, assignmentRate: number) {
   return {
     key,
-    origin_contract_line_id: key,
-    contract_line_name: `Line ${key}`,
-    contract_line_type: "Fixed",
-    billing_frequency: "monthly",
-    billing_timing: "advance",
-    cadence_owner: "contract",
-    custom_rate: customRate,
+    contract_line_type: 'Fixed',
+    billing_frequency: 'monthly',
+    custom_rate: assignmentRate,
     enable_proration: false,
-    location_id: null,
     enable_overtime: false,
-    overtime_threshold: null,
-    overtime_rate: null,
-    services,
-  };
-}
-
-function scenarioWith(
-  lines: ScenarioLine[],
-  schedules: ScenarioPricingSchedule[],
-): ContractScenario {
-  return {
-    scenario_id: "scenario-1",
-    name: "Scope scenario",
-    contract_id: "contract-1",
-    is_system_managed_default: false,
-    client_binding: {
-      kind: "client",
-      client_id: "client-1",
-      client_name: "Acme",
-    },
-    invoice_schedule: {
-      billing_cycle: "monthly",
-      anchor: {
-        day_of_month: 1,
-        month_of_year: null,
-        day_of_week: null,
-        reference_date: null,
+    services: [
+      {
+        service_id: `svc-${key}`,
+        service_name: 'Managed bundle',
+        item_kind: 'service',
+        default_rate: assignmentRate,
+        quantity: 1,
+        configuration: { configuration_type: 'Fixed', base_rate: assignmentRate },
       },
-    },
-    billing_frequency: "monthly",
-    contract_start_date: "2026-11-01T00:00:00Z",
-    contract_end_date: null,
-    currency_code: "USD",
-    lines,
-    pricing_schedules: schedules,
-    assumptions: {},
-    horizon: { start_date: "2026-11-01T00:00:00Z", period_count: 3 },
-  };
+    ],
+  } as any;
 }
 
-function timingFor(start: string, endExclusive: string): ResolvedBillingTiming {
-  return {
-    duePosition: "advance",
-    servicePeriodStart: start,
-    servicePeriodEnd: endExclusive,
-    servicePeriodStartExclusive: start,
-    servicePeriodEndExclusive: endExclusive,
-    coverageRatio: 1,
-  };
-}
+const periodTiming = (start: string, endExclusive: string) => ({
+  servicePeriodStart: start,
+  servicePeriodEnd: endExclusive,
+  servicePeriodStartExclusive: start,
+  servicePeriodEndExclusive: endExclusive,
+}) as any;
 
-const TAX_PORTS = {
-  getTaxInfoFromService: () => ({ taxRegion: null, taxRateId: null }),
-} as never;
-
-/** The effective rate the simulator would price `line` at for one period. */
-async function simulatedFixedFacts(
-  scenario: ContractScenario,
-  line: ScenarioLine,
-  timing: ResolvedBillingTiming,
+async function resolveRate(
+  line: ReturnType<typeof fixedLine>,
+  pricingSchedules: ScenarioPricingSchedule[],
+  period: any = timing,
 ) {
   const source = new ScenarioChargeSource({
-    scenario,
+    scenario: { pricing_schedules: pricingSchedules, assumptions: {} } as any,
     line,
-    lineFacts: {
-      tenantId: TENANT,
-      clientId: "client-1",
-      clientContractId: scenario.contract_id,
-      clientContractLineId: line.key,
-      contractLineId: line.key,
-      contractName: scenario.name,
-      contractLineName: line.contract_line_name,
-      contractLineType: line.contract_line_type,
-      billingTiming: line.billing_timing,
-      currencyCode: scenario.currency_code,
-      customRate: line.custom_rate,
-      endDate: null,
-      enableProration: line.enable_proration,
-    },
-    client: { client_id: "client-1" },
+    lineFacts: {} as any,
+    client: { client_id: 'client-1' },
     billingPeriod: {
-      tenant: TENANT,
-      startDate: timing.servicePeriodStartExclusive,
-      endDate: timing.servicePeriodEndExclusive,
-    },
-    timings: { line: timing },
-    periodIndex: 0,
-    taxPorts: TAX_PORTS,
-    currencyCode: scenario.currency_code,
-    lineCycle: "monthly",
+      startDate: period.servicePeriodStartExclusive,
+      endDate: period.servicePeriodEndExclusive,
+    } as any,
+    timings: {},
+    periodIndex: 1,
+    taxPorts: {} as any,
+    currencyCode: 'USD',
+    lineCycle: 'monthly',
     diagnostics: [],
-    run: createScenarioRunState(),
+    run: { poolStates: new Map(), prepaidLedgers: new Map() },
   });
-  const supplied = await source.fixed(timing);
-  return supplied!.facts;
+  const charge = await source.fixed(period);
+  return {
+    effectiveCustomRate: charge!.facts.effectiveCustomRate,
+    customRateSource: charge!.facts.customRateSource,
+  };
 }
 
-describe("simulator pricing-schedule scope", () => {
-  const scopedLine = fixedLine("line-scoped", 50000, [
-    fixedService("svc-1", 50000),
-  ]);
-  const otherLine = fixedLine("line-other", 10000, [
-    fixedService("svc-2", 10000),
-  ]);
-  // A contract-wide 200.00 and, overlapping it, a 900.00 scoped to the first
-  // line — the shape the operator's contract carries.
-  const schedules: ScenarioPricingSchedule[] = [
-    {
-      effective_date: "2026-11-01T00:00:00Z",
-      end_date: null,
-      custom_rate: 90000,
-      contract_line_key: "line-scoped",
-    },
-    {
-      effective_date: "2026-11-23T00:00:00Z",
-      end_date: "2027-01-01T00:00:00Z",
-      custom_rate: 20000,
-      contract_line_key: null,
-    },
+const schedule = (
+  overrides: Partial<ScenarioPricingSchedule> = {},
+): ScenarioPricingSchedule => ({
+  effective_date: '2026-06-01T00:00:00Z',
+  end_date: null,
+  custom_rate: 90_000,
+  contract_line_key: null,
+  ...overrides,
+});
+
+describe('contract simulator: pricing schedule line scope', () => {
+  it('reprices only the scoped line, leaving its sibling on the assignment rate', async () => {
+    const schedules = [schedule({ contract_line_key: 'line-a' })];
+
+    await expect(resolveRate(fixedLine('line-a', 50_000), schedules)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+    await expect(resolveRate(fixedLine('line-b', 30_000), schedules)).resolves.toEqual({
+      effectiveCustomRate: 30_000,
+      customRateSource: 'assignment',
+    });
+  });
+
+  it('keeps a whole-contract schedule applying to every fixed line', async () => {
+    const schedules = [schedule()];
+
+    await expect(resolveRate(fixedLine('line-a', 50_000), schedules)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+    await expect(resolveRate(fixedLine('line-b', 30_000), schedules)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+  });
+
+  it('prefers the line-scoped rate over a whole-contract rate on the same period', async () => {
+    const schedules = [
+      schedule({ custom_rate: 90_000 }),
+      schedule({ contract_line_key: 'line-a', custom_rate: 70_000 }),
+    ];
+
+    await expect(resolveRate(fixedLine('line-a', 50_000), schedules)).resolves.toEqual({
+      effectiveCustomRate: 70_000,
+      customRateSource: 'pricing_schedule',
+    });
+    await expect(resolveRate(fixedLine('line-b', 30_000), schedules)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+  });
+
+  it('treats a schedule with no scope field (a scenario saved before line scope) as whole-contract', async () => {
+    const legacy = [
+      { effective_date: '2026-06-01T00:00:00Z', end_date: null, custom_rate: 90_000 },
+    ] as ScenarioPricingSchedule[];
+
+    await expect(resolveRate(fixedLine('line-a', 50_000), legacy)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
+    });
+  });
+
+  // Scope outranks the effective date, so the operator's shape — one scoped row
+  // plus a later whole-contract row — keeps each line on its own rate.
+  const mixedScopes = [
+    schedule({ contract_line_key: 'line-a', custom_rate: 90_000 }),
+    schedule({ effective_date: '2026-11-23T00:00:00Z', end_date: '2027-01-01T00:00:00Z', custom_rate: 20_000 }),
   ];
-  const scenario = scenarioWith([scopedLine, otherLine], schedules);
-  const november = timingFor("2026-11-01", "2026-12-01");
-  const january = timingFor("2027-01-01", "2027-02-01");
 
-  it("prices a scoped schedule on its own line only, even against a newer contract-wide row", async () => {
-    const scoped = await simulatedFixedFacts(scenario, scopedLine, november);
-    const other = await simulatedFixedFacts(scenario, otherLine, november);
-
-    expect(scoped).toMatchObject({
-      effectiveCustomRate: 90000,
-      customRateSource: "pricing_schedule",
+  it('keeps the scoped rate against a NEWER whole-contract row', async () => {
+    await expect(resolveRate(fixedLine('line-a', 50_000), mixedScopes)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
     });
-    // Before the scope was carried, the newer contract-wide 200.00 won here too.
-    expect(other).toMatchObject({
-      effectiveCustomRate: 20000,
-      customRateSource: "pricing_schedule",
+    await expect(resolveRate(fixedLine('line-b', 30_000), mixedScopes)).resolves.toEqual({
+      effectiveCustomRate: 20_000,
+      customRateSource: 'pricing_schedule',
     });
   });
 
-  it("drops back to each line's own rate once the schedules no longer overlap", async () => {
-    // The contract-wide row ended 2027-01-01; the scoped row never ends.
-    const scoped = await simulatedFixedFacts(scenario, scopedLine, january);
-    const other = await simulatedFixedFacts(scenario, otherLine, january);
+  it('drops a line back to its own rate once a schedule window closes', async () => {
+    const january = periodTiming('2027-01-01', '2027-02-01');
 
-    expect(scoped).toMatchObject({
-      effectiveCustomRate: 90000,
-      customRateSource: "pricing_schedule",
+    await expect(resolveRate(fixedLine('line-a', 50_000), mixedScopes, january)).resolves.toEqual({
+      effectiveCustomRate: 90_000,
+      customRateSource: 'pricing_schedule',
     });
-    expect(other).toMatchObject({
-      effectiveCustomRate: 10000,
-      customRateSource: "assignment",
+    await expect(resolveRate(fixedLine('line-b', 30_000), mixedScopes, january)).resolves.toEqual({
+      effectiveCustomRate: 30_000,
+      customRateSource: 'assignment',
     });
   });
 
-  it("lets a null-rate scoped row block an older scoped row on that line only", async () => {
-    const blocked = scenarioWith([scopedLine, otherLine], [
-      ...schedules,
-      {
-        effective_date: "2026-11-10T00:00:00Z",
-        end_date: null,
-        custom_rate: null,
-        contract_line_key: "line-scoped",
-      },
-    ]);
+  it('lets a null-rate scoped row block an older scoped row on that line alone', async () => {
+    const blocked = [
+      ...mixedScopes,
+      schedule({ effective_date: '2026-11-10T00:00:00Z', custom_rate: null, contract_line_key: 'line-a' }),
+    ];
 
-    expect(await simulatedFixedFacts(blocked, scopedLine, november)).toMatchObject({
-      effectiveCustomRate: 50000,
-      customRateSource: "assignment",
+    await expect(resolveRate(fixedLine('line-a', 50_000), blocked)).resolves.toEqual({
+      effectiveCustomRate: 50_000,
+      customRateSource: 'assignment',
     });
-    // The other line still takes the contract-wide rate.
-    expect(await simulatedFixedFacts(blocked, otherLine, november)).toMatchObject({
-      effectiveCustomRate: 20000,
-      customRateSource: "pricing_schedule",
+    await expect(resolveRate(fixedLine('line-b', 30_000), blocked)).resolves.toEqual({
+      effectiveCustomRate: 20_000,
+      customRateSource: 'pricing_schedule',
     });
   });
 });

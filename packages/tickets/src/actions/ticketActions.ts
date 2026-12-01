@@ -1,6 +1,8 @@
 'use server';
 
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
+import { projectTicketWatchListForCaller } from '../lib/watchListProjection';
+import { assertAssigneesInActorProjection } from '@alga-psa/authorization/recordCreateAuthorization';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
   assertActorMayAssign,
@@ -717,6 +719,8 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       // is the QuickAddTicket path used by the asset header, the asset list,
       // service history and maintenance — `createTicketFromAsset` and the REST
       // create read the same rule from ticketAssetLinkModel.
+      // Remember what the caller sent before the inherited value fills it: only a supplied profile needs billing authority.
+      const suppliedBillingProfileId = createTicketInput.billing_profile_id;
       const billingProfileSourceAssetId = assetIdForBillingProfileInheritance(linkedAssetIds);
       if (billingProfileSourceAssetId && createTicketInput.client_id && !createTicketInput.billing_profile_id) {
         createTicketInput.billing_profile_id =
@@ -774,6 +778,11 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
 
       // Watchers go into `attributes.watch_list`, so they are written by the same insert as the ticket.
       if (extras.watcherIds.length > 0) {
+        // A selected watcher must be someone the caller may name for this ticket: for a seat technician, the people
+        // its projection lists (the same set the picker offers), never any internal user whose id it supplies.
+        await assertAssigneesInActorProjection(trx, {
+          tenant, user, assigneeIds: extras.watcherIds, kinds: ['msp_staff', 'client_technician'],
+        }, 'watchers');
         const attributes: Record<string, unknown> = { ...(createTicketInput.attributes ?? {}) };
         const watcherRows = await tenantScopedTable(trx, 'users', tenant)
           .whereIn('user_id', extras.watcherIds)
@@ -814,6 +823,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         assigned_to: createTicketInput.assigned_to,
         assigned_team_id: createTicketInput.assigned_team_id,
         entered_by: user.user_id,
+        billing_profile_id: suppliedBillingProfileId,
       });
 
       await assertActorMayAssign(trx, tenant, user, [createTicketInput.assigned_to]);
@@ -977,7 +987,9 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       // Server-specific: Revalidate cache paths
       revalidatePath('/msp/tickets');
 
-      return convertDates(fullTicket);
+      // The stored watch list (board defaults included) keeps every recipient's email for notification delivery.
+      // What leaves this action is the row as the caller may read it.
+      return convertDates(await projectTicketWatchListForCaller(trx, tenant, user, fullTicket));
     });
   } catch (error) {
     const expected = ticketActionErrorFrom(error);
@@ -1558,7 +1570,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
 
       // A subject scoped to a client and boards (a co-managed seat technician) may only edit a ticket they can work,
       // and only so that it stays where they can work it.
-      await assertTicketUpdateAllowed(trx, tenant, user, currentTicket, validatedData);
+      // The billing profile is judged as it will be stored: a falsey value clears it (null), exactly as the
+      // normalisation below writes it, so an empty or undefined key cannot slip past the billing gate.
+      await assertTicketUpdateAllowed(
+        trx, tenant, user, currentTicket,
+        'billing_profile_id' in validatedData
+          ? { ...validatedData, billing_profile_id: validatedData.billing_profile_id || null }
+          : validatedData,
+      );
 
       // Clean up the data before update
       const updateData = { ...validatedData };
@@ -2259,6 +2278,7 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
     if (validatedFilters.tags && validatedFilters.tags.length > 0) {
       const idsByText = await resolveTicketTagIdsByText(trx, tenant, validatedFilters.tags);
       const compiledTags = compileTicketTagIdsFilter(
+        tenant,
         (validatedFilters.tags as string[]).map((text) => idsByText[text]).filter((id): id is string => !!id)
       );
       query = query.whereRaw(compiledTags.sql, compiledTags.bindings as Knex.RawBinding[]);

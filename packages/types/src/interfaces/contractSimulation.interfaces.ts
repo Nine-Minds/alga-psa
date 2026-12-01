@@ -192,6 +192,8 @@ export interface ScenarioLine {
   key: string;
   /** Live row this line originated from; null for scenario-added lines. */
   origin_contract_line_id: string | null;
+  /** Live activity status; omitted by older snapshots and scenario-added lines. */
+  is_active?: boolean;
   contract_line_name: string;
   contract_line_type: "Fixed" | "Hourly" | "Usage";
   billing_frequency: string;
@@ -218,15 +220,11 @@ export interface ScenarioPricingSchedule {
   /** Cents. */
   custom_rate: number | null;
   /**
-   * The scenario line this schedule is scoped to (`contract_line_id` of the
-   * saved schedule, mapped to the line key), or null/undefined for a
-   * contract-wide schedule that applies to every fixed line.
-   *
-   * Scope is part of the rate chain, not decoration: a line-scoped row applies
-   * to its line only and wins over contract-wide rows, whatever their effective
-   * dates (see `selectActivePricingSchedule`). A scenario that dropped the
-   * scope priced a scoped rate onto every line and let a later contract-wide
-   * row beat an earlier scoped one, so the simulator disagreed with the engine.
+   * Scenario line key this schedule is scoped to (snapshot keys are the
+   * `contract_line_id`), matching `contract_pricing_schedules.contract_line_id`.
+   * Null or absent is the whole-contract scope: the rate becomes the period fee
+   * of every fixed-fee line, and a line-scoped row wins on its own line — the
+   * same precedence the engine applies.
    */
   contract_line_key?: string | null;
 }

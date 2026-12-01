@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import type { ComposerAudience } from '../CommentAudienceControl';
 import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
@@ -100,6 +101,8 @@ export interface TicketBentoLayoutProps {
   workflowLocked?: boolean;
   onOpenAllFields: () => void;
   tags?: any[];
+  /** Server answer for the "My group" chip; see ActivityGroupControlRenderProps.initialOnMyList. */
+  initialOnMyActivityList?: boolean | null;
   onTagsChange?: (tags: any[]) => void;
   taskActions?: React.ReactNode;
   /** Injected quick-invoice-a-ticket action (billing package). */
@@ -567,7 +570,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               isProcessingAgentsRef.current = false;
             }
           }}
-          users={props.availableAgents.filter((agent) => agent.user_id !== ticket.assigned_to)}
+          users={assignableAgentsOf(props.availableAgents).filter((agent) => agent.user_id !== ticket.assigned_to)}
           size="sm"
           placeholder={t('bento.tiles.addAgentsOrTeam', 'Add agents or a team…')}
           onUserClick={props.onAgentClick}
@@ -1081,6 +1084,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           workflowLocked={props.workflowLocked}
           onOpenAllFields={props.onOpenAllFields}
           tags={props.tags}
+          initialOnMyActivityList={props.initialOnMyActivityList}
           onTagsChange={capabilities.tags ? props.onTagsChange : undefined}
           heroMeta={props.heroMeta}
           customerLabel={[props.contactInfo?.full_name, props.client?.client_name].filter(Boolean).join(' · ') || null}
