@@ -2702,7 +2702,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           )}
         </>
       )}
-      {listCallout}
+      {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
           <button id="refresh-ticket-list-changes" type="button" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}
