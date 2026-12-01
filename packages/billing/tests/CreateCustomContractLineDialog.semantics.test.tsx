@@ -123,6 +123,36 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     }
   });
 
+  it('comes back on the client schedule after the dialog is closed and reopened', async () => {
+    // The dialog stays mounted between openings (ContractLines keeps it in the
+    // tree), so a cadence chosen for one line must not be inherited by the next.
+    const props = { contractId: 'contract-1', onClose: vi.fn(), onCreated: vi.fn().mockResolvedValue(undefined) };
+    const { rerender } = render(<CreateCustomContractLineDialog isOpen {...props} />);
+    change('name', 'Seats agreement');
+    fireEvent.click(screen.getByText('Fixed Fee'));
+    fireEvent.click(document.getElementById('add-fixed-service-button')!);
+    fireEvent.click(screen.getByText('Select Seats'));
+    fireEvent.click(screen.getByText('Contract anniversary'));
+    fireEvent.click(screen.getByRole('button', { name: 'Quarterly' }));
+
+    rerender(<CreateCustomContractLineDialog isOpen={false} {...props} />);
+    rerender(<CreateCustomContractLineDialog isOpen {...props} />);
+
+    expect(screen.getByTestId('custom-select-custom-line-cadence-owner').querySelector('span')!.textContent).toBe('client');
+    expect(screen.queryByRole('button', { name: 'Quarterly' })).toBeNull();
+    change('name', 'Second agreement');
+    fireEvent.click(screen.getByText('Fixed Fee'));
+    fireEvent.click(document.getElementById('add-fixed-service-button')!);
+    fireEvent.click(screen.getByText('Select Seats'));
+    save();
+    await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(1));
+    expect(actionMocks.createCustomContractLine.mock.calls[0][1]).toMatchObject({
+      contract_line_name: 'Second agreement',
+      cadence_owner: 'client',
+      billing_frequency: 'monthly',
+    });
+  });
+
   it('saves period-total measurement, minimum and tier prices from the visible controls', async () => {
     open('Usage');
     expect(screen.getByText('Minimum per entry')).toBeTruthy();

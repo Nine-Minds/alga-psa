@@ -391,6 +391,11 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const resetForm = () => {
     setPlanName('');
     setPlanType(null);
+    // The dialog stays mounted between openings, so the cadence has to come
+    // back to the client's schedule with everything else: a retained
+    // 'contract' owner would put the next line on contract anniversary with
+    // the reset 'monthly' frequency, which nobody asked for.
+    setCadenceOwner('client');
     setBillingFrequency('monthly');
     setBillingTiming('arrears');
     setInvoiceLineDescription('');
