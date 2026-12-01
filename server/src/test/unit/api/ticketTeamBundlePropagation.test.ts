@@ -320,6 +320,10 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
   it.each(['board', 'client'])('drops the team after a %s-only move releases a seat technician', async placement => {
     state.rows.tickets[0].assigned_team_id = team;
     state.rows.boards = [{ board_id: id(81), is_inactive: false }];
+    // A board move re-validates the ticket's stored priority against the destination board
+    // (D3): give it a matching, non-ITIL priority row so that check passes independently of
+    // the team drop under test.
+    state.rows.priorities = [{ priority_id: id(14), item_type: 'ticket', is_from_itil_standard: false }];
     state.rows.ticket_resources.push({ tenant, ticket_id: master, assigned_to: principal, additional_user_id: member, role: 'team_member' });
     state.rows.co_managed_seat_assignments = [{ user_id: principal, arrangement_id: id(80), state: 'active' }];
     vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
