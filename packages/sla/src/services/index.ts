@@ -37,6 +37,20 @@ export {
   type SlaBackendAction
 } from './slaBackendActions';
 
+// SLA correction records: append-only, written in the ticket update transaction, once per operation
+export {
+  recordSlaCorrection,
+  readSlaCorrections,
+  SlaCorrectionOperationConflictError,
+  SLA_CORRECTION_EVENT_TYPE,
+  SLA_CORRECTION_PHASES,
+  type RecordSlaCorrectionInput,
+  type RecordSlaCorrectionResult,
+  type SlaCorrectionRecord,
+  type SlaCorrectionPhase,
+  type SlaCorrectionValues
+} from '@alga-psa/shared/lib/sla/slaCorrections';
+
 // Per-ticket SLA write serialization
 export { acquireTicketSlaLock } from './slaLock';
 
