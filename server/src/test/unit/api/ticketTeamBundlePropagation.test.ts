@@ -166,6 +166,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 
 import { TicketService } from '../../../lib/api/services/TicketService';
 import { updateTicketInTransaction } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { previewBundleStatusPropagation } from '@alga-psa/tickets/actions/ticketBundleUtils';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore } from '../../../../../packages/db/src/lib/seatTicketWork';
 import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
@@ -211,6 +212,17 @@ it('locks the native optimized snapshot without attributes or collaboration', as
   expect(state.lockedTicketReads[0]).toBe(master);
   expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
   expect(state.rows.ticket_resources.filter(row => row.ticket_id === master)).toEqual([]);
+});
+
+it('locks the bundled children when propagating and never when previewing', async () => {
+  const preview = await transaction(trx, conn =>
+    previewBundleStatusPropagation(conn, tenant, master, closedStatus)) as Awaited<ReturnType<typeof previewBundleStatusPropagation>>;
+  expect(preview.affectedChildren.map(row => row.ticket_id)).toEqual([child]);
+  expect(state.lockedTicketBatches).toEqual([]);
+
+  await update('REST', { status_id: closedStatus }, true);
+  expect(state.lockedTicketBatches).toContainEqual(
+    expect.objectContaining({ expression: 'tickets as t', targets: ['t'], orderBy: 't.ticket_id', ids: [child] }));
 });
 
 describe.each(['REST', 'cached'])('%s team assignment with real close rules', surface => {

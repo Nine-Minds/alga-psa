@@ -1232,11 +1232,17 @@ async function readStatusIsClosed(
  * independently closed child is never dragged back into the affected set by a
  * non-boundary master status stamp. The affected/unaffected split is derived
  * from this in memory.
+ *
+ * `lock`: a propagation that writes these rows takes them `FOR UPDATE OF t` (the
+ * propagation table is on the nullable side of the join and cannot be locked), in
+ * ticket order so two propagations queue in the same order. The read-only preview
+ * takes no lock: it must not hold the children while a picker is open.
  */
 async function deriveBundleChildren(
   trx: Knex.Transaction,
   tenant: string,
-  masterId: string
+  masterId: string,
+  options: { lock?: boolean } = {}
 ): Promise<DerivedBundleChildRow[]> {
   const db = tenantDb(trx, tenant);
   const withPropagation = db.tenantJoin(
@@ -1253,7 +1259,7 @@ async function deriveBundleChildren(
     }
   );
 
-  const rows = await withPropagation
+  const selected = withPropagation
     .select(
       't.ticket_id',
       't.ticket_number',
@@ -1268,8 +1274,9 @@ async function deriveBundleChildren(
       'p.propagation_id'
     )
     .where({ 't.master_ticket_id': masterId })
-    .orderBy('t.ticket_id', 'asc')
-    .forUpdate('t');
+    .orderBy('t.ticket_id', 'asc');
+
+  const rows = await (options.lock ? selected.forUpdate('t') : selected);
 
   return rows.map((row: Record<string, unknown>) => ({
     ticket_id: String(row.ticket_id),
@@ -1558,7 +1565,7 @@ export async function propagateBundleMasterStatus(
     };
   }
 
-  const children = await deriveBundleChildren(trx, ctx.tenant, masterId);
+  const children = await deriveBundleChildren(trx, ctx.tenant, masterId, { lock: true });
   const affected =
     crossesBoundary === 'close'
       ? children.filter((child) => !child.is_closed)
