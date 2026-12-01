@@ -68,6 +68,7 @@ accounts, companies, or organizations.
 | `priority_name` | no | Source priority *name*; mapped at preflight |
 | `category_name` | no | Source category name |
 | `closed_at` | no | Source closure time, RFC 3339 UTC |
+| `source_ticket_number` | no | The source system's own human ticket number (added in 2.1). Never Alga's `ticket_number`: a consumer records it as the imported ticket's origin identity, so the old number stays visible and searchable |
 
 ## ticket_comments
 
@@ -77,6 +78,12 @@ accounts, companies, or organizations.
 | `author_package_record_id` | no | Authoring contact; absent means a source user or system note |
 | `body` | yes | Comment text |
 | `is_internal` | no | `1` for internal notes, `0` for client-visible comments |
+| `author_name` | no | The writer's name when they match no contact; shown as text. A consumer never creates or guesses a user from it |
+| `author_organization` | no | The writer's organization, shown beside the name |
+
+The shared `created_at` is the comment's own time in the source system. A
+consumer stores the comment with it, so an imported conversation keeps its
+original order and dates.
 
 ## assets
 
