@@ -129,11 +129,15 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
 
   const formatBillingFrequency = useFormatBillingFrequency();
   // The frequency lives on each line, and a resumed line's own value is what the
-  // save writes, so the group control reads and writes those lines.
+  // save writes, so the group control reads and writes those lines. A Prepaid
+  // Block entry states its own frequency too, and the block editor offers no
+  // control for it, so this control is where its schedule is chosen as well —
+  // otherwise a resumed quarterly block read "same as contract" here and kept
+  // billing quarterly whatever was picked.
   const alternateBillingFrequency = alternateLineFrequency({
     groupFrequency: data.hourly_billing_frequency,
     contractFrequency: data.billing_frequency,
-    lines: data.hourly_services,
+    lines: [...data.hourly_services, ...(data.prepaid_block_drafts ?? [])],
   });
   const hasAlternateBillingFrequency =
     alternateBillingFrequency !== undefined &&
@@ -406,6 +410,12 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             // precedence when the contract is saved, so leaving it would keep
             // billing the stored frequency while this control said otherwise.
             hourly_services: applyAlternateLineFrequency(data.hourly_services, value),
+            // Prepaid Block entries are resolved against their OWN frequency
+            // first as well (contractWizardActions, block entry policy), so the
+            // choice has to reach them or the save discards it.
+            ...(data.prepaid_block_drafts
+              ? { prepaid_block_drafts: applyAlternateLineFrequency(data.prepaid_block_drafts, value) }
+              : {}),
           })}
           label={t('wizardHourly.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
         />

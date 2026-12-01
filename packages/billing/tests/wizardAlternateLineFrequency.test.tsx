@@ -35,6 +35,11 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
 vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', () => ({
   ServiceCatalogPicker: () => <div data-testid="service-picker" />,
 }));
+// The block editor has no frequency field of its own; what matters here is the
+// one control above it.
+vi.mock('../src/components/billing-dashboard/contracts/PrepaidBlockLinesEditor', () => ({
+  PrepaidBlockLinesEditor: () => <div data-testid="prepaid-block-editor" />,
+}));
 // The real select refuses the contract's own frequency and clears to undefined;
 // only its contract and its callback matter here.
 vi.mock('../src/components/billing-dashboard/contracts/BillingFrequencyOverrideSelect', () => ({
@@ -204,6 +209,35 @@ describe('HourlyServicesStep alternate frequency control', () => {
     expect(mocks.updateData).toHaveBeenCalledWith({
       hourly_billing_frequency: undefined,
       hourly_services: [expect.objectContaining({ billing_frequency: undefined })],
+    });
+  });
+
+  // A Prepaid Block entry carries its own frequency and the block editor offers
+  // no field for it, so this control is where a block on the contract's own
+  // schedule states its frequency. Writing only the group field left a resumed
+  // quarterly block reading "same as contract" and billing quarterly.
+  it('reads and writes the frequency of a Prepaid Block line', () => {
+    const blockDraft = {
+      ...resumedQuarterlyDraft,
+      billing_frequency: 'monthly',
+      hourly_services: [],
+      prepaid_block_drafts: [{
+        name: 'Prepaid Block',
+        cadence_owner: 'contract' as const,
+        billing_frequency: 'quarterly',
+        services: [{ service_id: 'svc-a', service_name: 'Remote', hourly_rate: 12500 }],
+        block: { issueMode: 'cadence', hours: '10', priceMinor: 90000 },
+      }],
+    };
+    render(<HourlyServicesStep data={blockDraft as any} updateData={mocks.updateData} />);
+
+    expect(screen.getByTestId('alternate-frequency').getAttribute('data-value')).toBe('quarterly');
+
+    fireEvent.click(screen.getByRole('button', { name: 'pick monthly' }));
+    expect(mocks.updateData).toHaveBeenCalledWith({
+      hourly_billing_frequency: 'monthly',
+      hourly_services: [],
+      prepaid_block_drafts: [expect.objectContaining({ name: 'Prepaid Block', billing_frequency: 'monthly' })],
     });
   });
 

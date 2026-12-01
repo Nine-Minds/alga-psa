@@ -22,6 +22,10 @@ import {
   draftClientCadenceFrequencyDivergence,
   keepDraftLineFrequenciesOnContractCadence,
 } from '../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency';
+import {
+  alternateLineFrequency,
+  applyAlternateLineFrequency,
+} from '../src/components/billing-dashboard/contracts/wizard-steps/alternateLineFrequency';
 
 const blockConfig = {
   issue_mode: 'cadence' as const,
@@ -218,6 +222,76 @@ describe('resumed draft with a legacy divergent Prepaid Block line', () => {
     expect(draftClientCadenceFrequencyDivergence(data)).toBeNull();
     expect(savedBlockSchedules(data)).toEqual([
       expect.objectContaining({ cadenceOwner: 'contract', billingFrequency: 'quarterly' }),
+    ]);
+  });
+});
+
+/**
+ * A Prepaid Block line on the CONTRACT's own schedule does bill on its stored
+ * frequency, and the block editor has no frequency field — the Hourly step's one
+ * "Alternate Billing Frequency" control is the only place to state it. That
+ * control wrote the group field and the Hourly services, so a resumed quarterly
+ * block read "same as contract" and kept billing quarterly whatever was picked:
+ * the save resolves each block entry against its OWN frequency first.
+ */
+describe('the alternate frequency control and a contract-cadence Prepaid Block', () => {
+  const resumedQuarterlyBlockDraft = () => {
+    const draft = resumedMixedDraft() as any;
+    draft.cadence_owner = 'contract';
+    draft.billing_frequency = 'monthly';
+    draft.prepaid_block_lines[0].cadence_owner = 'contract';
+    draft.prepaid_block_lines[0].billing_frequency = 'quarterly';
+    return buildInitialContractWizardData(draft);
+  };
+
+  const controlValue = (data: { hourly_billing_frequency?: string; billing_frequency: string; hourly_services?: any[]; prepaid_block_drafts?: any[] }) =>
+    alternateLineFrequency({
+      groupFrequency: data.hourly_billing_frequency,
+      contractFrequency: data.billing_frequency,
+      lines: [...(data.hourly_services ?? []), ...(data.prepaid_block_drafts ?? [])],
+    });
+
+  const savedSchedules = (data: { prepaid_block_drafts?: any[] }) => {
+    const parsed = prepaidLineDraftsToSubmission(data.prepaid_block_drafts);
+    if (!('lines' in parsed)) throw new Error('block draft did not parse');
+    return parsed.lines.map((entry) => savedBlockSchedule(entry));
+  };
+
+  it('states the block frequency instead of the contract placeholder', () => {
+    expect(controlValue(resumedQuarterlyBlockDraft() as any)).toBe('quarterly');
+  });
+
+  it('writes a monthly choice onto the block, and the save stores monthly', () => {
+    const data = resumedQuarterlyBlockDraft();
+    const chosen = {
+      ...data,
+      hourly_billing_frequency: 'monthly',
+      prepaid_block_drafts: applyAlternateLineFrequency(data.prepaid_block_drafts ?? [], 'monthly'),
+    };
+
+    expect(controlValue(chosen as any)).toBe('monthly');
+    expect(savedSchedules(chosen)).toEqual([
+      expect.objectContaining({ cadenceOwner: 'contract', billingFrequency: 'monthly' }),
+    ]);
+    // What the step used to send: the group field alone leaves the block on its
+    // stored quarterly schedule, which is the frequency the save writes.
+    expect(savedSchedules({ ...data, hourly_billing_frequency: 'monthly' })).toEqual([
+      expect.objectContaining({ cadenceOwner: 'contract', billingFrequency: 'quarterly' }),
+    ]);
+  });
+
+  it('clearing the control returns the block to the contract frequency', () => {
+    const data = resumedQuarterlyBlockDraft();
+    const cleared = {
+      ...data,
+      hourly_billing_frequency: undefined,
+      prepaid_block_drafts: applyAlternateLineFrequency(data.prepaid_block_drafts ?? [], undefined),
+    };
+
+    expect(cleared.prepaid_block_drafts?.[0].billing_frequency).toBeUndefined();
+    expect(controlValue(cleared as any)).toBeUndefined();
+    expect(savedSchedules(cleared)).toEqual([
+      expect.objectContaining({ cadenceOwner: 'contract', billingFrequency: 'monthly' }),
     ]);
   });
 });
