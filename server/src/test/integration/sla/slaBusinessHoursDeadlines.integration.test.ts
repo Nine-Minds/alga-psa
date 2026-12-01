@@ -12,6 +12,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -78,7 +79,15 @@ vi.mock('server/src/lib/eventBus', () => ({
 
 let startSlaForTicket: typeof import('@alga-psa/sla/services').startSlaForTicket;
 let handlePriorityChange: typeof import('@alga-psa/sla/services').handlePriorityChange;
-let calculateNextWakeTime: typeof import('../../../../../ee/temporal-workflows/src/activities/sla-activities').calculateNextWakeTime;
+
+type CalculateNextWakeTime = (input: {
+  currentTime: string;
+  targetMinutes: number;
+  schedule: IBusinessHoursScheduleWithEntries;
+  pauseMinutes: number;
+}) => Promise<string>;
+
+let calculateNextWakeTime: CalculateNextWakeTime;
 
 const tenantTable = (dbOrTrx: Knex | Knex.Transaction, tenant: string, tableName: string) =>
   tenantDb(dbOrTrx, tenant).table(tableName);
@@ -195,7 +204,15 @@ describe('SLA deadlines across business closing time (real database)', () => {
     db = await createTestDbConnection();
 
     ({ startSlaForTicket, handlePriorityChange } = await import('@alga-psa/sla/services'));
-    ({ calculateNextWakeTime } = await import('../../../../../ee/temporal-workflows/src/activities/sla-activities'));
+    // Load the separately deployed worker as a runtime test fixture, resolving
+    // the path at runtime like ampMigrationPipeline.integration.test.ts. A
+    // literal module specifier here makes Nx build the EE worker as a CE server
+    // dependency (server -> temporal-workflows) and breaks that boundary gate.
+    const workerActivitiesPath = fileURLToPath(new URL(
+      '../../../../../ee/temporal-workflows/src/activities/sla-activities.ts',
+      import.meta.url,
+    ));
+    ({ calculateNextWakeTime } = await import(workerActivitiesPath));
 
     tenantId = await createTenant(db, 'SLA Business Hours Deadline Tenant');
     const userId = await createUser(db, tenantId, {
