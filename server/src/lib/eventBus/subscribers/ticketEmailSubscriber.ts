@@ -2489,12 +2489,18 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     const changeItems = flattenChangeGroups(changeGroups);
     const formattedChanges = renderChangeGroupsHtml(changeGroups);
 
-    // The contact-facing subset — only ever smaller, often empty.
-    const contactChangeGroups = contactFacingChanges.length > 0
-      ? await resolveAccumulatedChangeGroups(db, contactFacingChanges, tenantId, emailTimeZone, emailLocale)
-      : [];
-    const contactChangeItems = flattenChangeGroups(contactChangeGroups);
-    const contactFormattedChanges = renderChangeGroupsHtml(contactChangeGroups);
+    // The contact-facing subset — only ever smaller, often empty. When no event
+    // in the batch asked for suppression it *is* the full set (the common case),
+    // so the resolved groups are reused rather than resolved a second time: each
+    // resolution costs a users lookup per change-set plus the change-item lookups.
+    const contactChangeGroups = contactFacingChanges.length === accumulatedChanges.length
+      ? changeGroups
+      : contactFacingChanges.length > 0
+        ? await resolveAccumulatedChangeGroups(db, contactFacingChanges, tenantId, emailTimeZone, emailLocale)
+        : [];
+    const contactChangesAreAllChanges = contactChangeGroups === changeGroups;
+    const contactChangeItems = contactChangesAreAllChanges ? changeItems : flattenChangeGroups(contactChangeGroups);
+    const contactFormattedChanges = contactChangesAreAllChanges ? formattedChanges : renderChangeGroupsHtml(contactChangeGroups);
 
     const updatedByDisplay = await resolveUpdatedByDisplay(db, tenantId, accumulatedChanges);
 

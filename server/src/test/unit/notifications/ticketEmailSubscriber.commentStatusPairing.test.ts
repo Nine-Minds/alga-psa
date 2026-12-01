@@ -1,0 +1,268 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail';
+
+// One action, one customer email: a customer-visible comment that carries a
+// non-closing status change must reach the contact as the comment email only
+// (with the NEW status on its meta line), and the paired TICKET_UPDATED must
+// not become a second "Ticket Updated" for them — while an internal note's
+// paired status change still obeys the "Don't notify the customer" checkbox,
+// and internal recipients keep every change in the batch.
+//
+// Driven over a fake tenantDb facade (same shape as
+// ticketEmailSubscriber.closedDetails.test.ts) so the behaviour is proven by
+// running the handlers rather than by grepping their source.
+
+const state = vi.hoisted(() => ({
+  sends: [] as any[],
+  ticket: {} as Record<string, unknown>,
+  commentRow: null as Record<string, unknown> | null,
+  users: [] as Array<Record<string, unknown>>,
+}));
+
+const fakeKnex = { raw: (sql: string) => sql } as unknown as Knex;
+
+function rowsFor(table: string, criteria: Record<string, unknown>): unknown[] {
+  if (table === 'tickets as t') {
+    return 't.master_ticket_id' in criteria ? [] : [state.ticket];
+  }
+  if (table === 'comments as cm') {
+    return state.commentRow ? [state.commentRow] : [];
+  }
+  if (table === 'users') {
+    const userId = criteria.user_id;
+    return state.users.filter((user) => !userId || user.user_id === userId);
+  }
+  if (table === 'notification_subtypes') return [{ id: 1, category_id: 1 }];
+  return [];
+}
+
+function makeBuilder(table: string) {
+  let criteria: Record<string, unknown> = {};
+  const rows = () => rowsFor(table, criteria);
+  const builder: any = {
+    select: () => builder,
+    where: (added: unknown) => {
+      if (added && typeof added === 'object') criteria = { ...criteria, ...(added as object) };
+      return builder;
+    },
+    whereIn: () => builder,
+    whereNot: () => builder,
+    andWhere: () => builder,
+    orderBy: () => builder,
+    limit: () => builder,
+    first: () => Promise.resolve(rows()[0]),
+    insert: () => Promise.resolve(),
+    then: (onOk: (rows: unknown[]) => unknown, onErr?: (error: unknown) => unknown) =>
+      Promise.resolve(rows()).then(onOk, onErr),
+  };
+  return builder;
+}
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  tenantDb: () => ({
+    table: (table: string) => makeBuilder(table),
+    unscoped: (table: string) => makeBuilder(table),
+    tenantJoin: () => undefined,
+  }),
+  getConnection: async () => fakeKnex,
+  createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
+}));
+vi.mock('../../../lib/db/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/db/db')>()),
+  getConnection: async () => fakeKnex,
+}));
+vi.mock('../../../lib/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/db')>()),
+  createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
+}));
+vi.mock('../../../lib/notifications/sendEventEmail', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/notifications/sendEventEmail')>()),
+  sendEventEmail: vi.fn(async (params: SendEmailParams) => {
+    state.sends.push(params);
+    return true;
+  }),
+  resolveEventEmailLocale: vi.fn(async () => 'en'),
+}));
+vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({
+  EventEmailRetryQueue: {
+    getInstance: () => ({ isReady: () => false, enqueue: vi.fn() }),
+  },
+}));
+
+let handleTicketCommentAdded: (event: any) => Promise<void>;
+let handleAccumulatedTicketUpdates: (notification: any) => Promise<void>;
+
+// Portal link building validates the tenant is a UUID.
+const TENANT = '33333333-3333-4333-8333-333333333333';
+const AGENT = 'user-agent';
+const WAITING_STATUS = 'Waiting on Customer';
+
+function ticketRow(overrides: Record<string, unknown> = {}) {
+  return {
+    ticket_id: 'ticket-1',
+    ticket_number: 4242,
+    title: 'Printer is down',
+    attributes: {},
+    email_metadata: null,
+    board_id: 'board-1',
+    board_name: 'Support',
+    client_id: 'client-1',
+    client_name: 'Acme',
+    contact_name_id: 'contact-1',
+    contact_name: 'Rosa Klein',
+    contact_email: 'requester@example.com',
+    contact_phone: null,
+    assigned_to: AGENT,
+    assigned_to_name: 'Jane Smith',
+    assigned_to_email: 'tech@example.com',
+    priority_name: 'High',
+    // The status the comment's own transaction has already written.
+    status_name: WAITING_STATUS,
+    ...overrides,
+  };
+}
+
+/** One accumulated TICKET_UPDATED event, as the accumulator hands it over. */
+function updateEvent(
+  changes: Record<string, { old?: unknown; new?: unknown }>,
+  suppressContactNotifications: boolean,
+) {
+  return {
+    timestamp: '2026-12-01T10:00:00.000Z',
+    userId: AGENT,
+    eventType: 'TICKET_UPDATED',
+    payload: {
+      tenantId: TENANT,
+      ticketId: 'ticket-1',
+      userId: AGENT,
+      changes,
+      suppressContactNotifications,
+      suppressInternalNotifications: false,
+    },
+  };
+}
+
+function accumulated(events: ReturnType<typeof updateEvent>[], ticketId = 'ticket-1') {
+  return {
+    tenantId: TENANT,
+    ticketId,
+    eventType: 'TICKET_UPDATED',
+    accumulatedEvents: events,
+  };
+}
+
+const contactSends = () => state.sends.filter((send) => send.to === 'requester@example.com');
+const internalSends = () => state.sends.filter((send) => send.to === 'tech@example.com');
+
+describe('a comment paired with a status change sends the customer one email', () => {
+  beforeAll(async () => {
+    ({
+      ticketEmailSubscriberTestHarness: { handleTicketCommentAdded, handleAccumulatedTicketUpdates },
+    } = await import('../../../lib/eventBus/subscribers/ticketEmailSubscriber'));
+  });
+
+  beforeEach(() => {
+    state.sends.length = 0;
+    state.ticket = ticketRow();
+    state.commentRow = {
+      comment_user_id: AGENT,
+      comment_author_type: 'internal',
+      comment_metadata: null,
+      comment_contact_id: null,
+      comment_user_email: 'tech@example.com',
+      comment_contact_email: null,
+    };
+    state.users = [{ user_id: AGENT, first_name: 'Jane', last_name: 'Smith', user_type: 'internal', email: 'tech@example.com' }];
+  });
+
+  it('sends the contact exactly one comment email, whose status line is the new status', async () => {
+    await handleTicketCommentAdded({
+      id: 'event-comment',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT,
+        ticketId: 'ticket-1',
+        actorUserId: AGENT,
+        comment: {
+          id: 'comment-1',
+          content: 'Could you confirm the printer is back online?',
+          author: 'Jane Smith',
+          isInternal: false,
+        },
+      },
+    });
+
+    const toContact = contactSends();
+    expect(toContact).toHaveLength(1);
+    // Contact-addressed copies render under the client template variant.
+    expect(toContact[0].template).toBe('ticket-comment-added-client');
+    expect(toContact[0].subject).toBe('New Comment on Ticket: Printer is down');
+    // The status write committed on the comment's own transaction, so the
+    // (uncached) ticket read behind this email already carries it.
+    expect(toContact[0].context.ticket.metaLine).toBe(`Ticket #4242 · High Priority · ${WAITING_STATUS}`);
+    expect(toContact[0].context.ticket.status).toBe(WAITING_STATUS);
+  });
+
+  it('does not send the contact a "Ticket Updated" for the status change that rode with it', async () => {
+    await handleAccumulatedTicketUpdates(
+      accumulated([updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true)]),
+    );
+
+    expect(contactSends()).toEqual([]);
+    expect(state.sends.some((send) => send.template.startsWith('ticket-updated') && send.to === 'requester@example.com')).toBe(false);
+    // The agent's own copy of the status change is untouched.
+    const toAgent = internalSends();
+    expect(toAgent).toHaveLength(1);
+    expect(toAgent[0].template).toBe('ticket-updated');
+    expect(toAgent[0].context.ticket.changeItems).toHaveLength(1);
+  });
+
+  it('still lists an unrelated loud change for the contact, without the paired status change', async () => {
+    await handleAccumulatedTicketUpdates(
+      accumulated([
+        updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true),
+        updateEvent({ title: { old: 'Printer is down', new: 'Printer is down on floor 3' } }, false),
+      ], 'ticket-mixed'),
+    );
+
+    const toContact = contactSends();
+    expect(toContact).toHaveLength(1);
+    expect(toContact[0].template).toBe('ticket-updated-client');
+    // Only the loud change, and the subject counts only what it shows.
+    expect(toContact[0].context.ticket.changeItems.map((item: { label: string }) => item.label)).toEqual(['Title']);
+    expect(toContact[0].subject).toBe('Ticket Updated: Printer is down');
+    expect(toContact[0].context.ticket.updateCount).toBe(1);
+
+    // Internal recipients still see the whole batch.
+    const toAgent = internalSends();
+    expect(toAgent).toHaveLength(1);
+    expect(toAgent[0].context.ticket.changeItems).toHaveLength(2);
+    expect(toAgent[0].context.ticket.updateCount).toBe(2);
+    expect(toAgent[0].subject).toBe('Ticket Updated: Printer is down (2 updates)');
+  });
+
+  // An internal note sends the customer no comment email, so the checkbox from
+  // the composer governs the status-change email exactly as it does from the
+  // ticket info panel.
+  it('internal note + unticked checkbox still sends the customer "Ticket Updated"', async () => {
+    await handleAccumulatedTicketUpdates(
+      accumulated([updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, false)], 'ticket-internal-loud'),
+    );
+
+    const toContact = contactSends();
+    expect(toContact).toHaveLength(1);
+    expect(toContact[0].template).toBe('ticket-updated-client');
+    expect(internalSends()).toHaveLength(1);
+  });
+
+  it('internal note + ticked checkbox sends the customer nothing', async () => {
+    await handleAccumulatedTicketUpdates(
+      accumulated([updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true)], 'ticket-internal-silent'),
+    );
+
+    expect(contactSends()).toEqual([]);
+    expect(internalSends()).toHaveLength(1);
+  });
+});
