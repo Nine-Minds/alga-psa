@@ -7,8 +7,9 @@ import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_PAYMENT_TERMS, isPaymentTerms, type PaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
-import { getDefaultBillingSettings, updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
+import { updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
 import { paymentTermsOptions } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
+import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 
 /**
  * Tenant default payment terms: used for new invoices when neither the client
@@ -21,6 +22,8 @@ import { paymentTermsOptions } from '@alga-psa/shared/billingClients/paymentPref
 const DefaultPaymentTermsSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
   const { t: tBilling } = useTranslation('features/billing');
+  // One read for the whole General tab; on its own, this card still loads for itself.
+  const { load: loadBillingSettings, applySaved, version } = useDefaultBillingSettings();
   const [terms, setTerms] = React.useState<PaymentTerms>(DEFAULT_PAYMENT_TERMS);
   const [loadError, setLoadError] = React.useState(false);
 
@@ -29,7 +32,7 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
     let cancelled = false;
     const loadSettings = async () => {
       try {
-        const settings = await getDefaultBillingSettings();
+        const settings = await loadBillingSettings();
         if (cancelled) return;
         if (isActionPermissionError(settings) || isActionMessageError(settings)) {
           handleError(new Error(getErrorMessage(settings)), t('general.paymentTerms.errors.load', { defaultValue: 'Failed to load settings' }));
@@ -47,9 +50,10 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
     return () => {
       cancelled = true;
     };
-    // Load once: `t` identity may change per render and must not re-trigger the load.
+    // Load once (and again only when a sibling card saves): `t` identity may
+    // change per render and must not re-trigger the load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadBillingSettings, version]);
 
   const save = async () => {
     try {
@@ -63,6 +67,7 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
         return;
       }
       if (result.success) {
+        applySaved({ defaultPaymentTerms: terms });
         toast.success(t('general.paymentTerms.toast.updated', { defaultValue: 'Default payment terms have been updated.' }));
       }
     } catch (error) {
