@@ -189,17 +189,37 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(compilerSource).toContain('const tenant = tenantColumnOf(this.schema);');
     expect(compilerSource).toContain("bindings: [`${childAlias}.${tenant}`, `${parentAlias}.${tenant}`]");
     const schemaSource = fs.readFileSync(path.resolve(__dirname, '../../../../shared/lib/ticketQuery/ticketQuerySchema.ts'), 'utf8');
-    // Each resolver subquery `AS __x` opens with the scope built for that alias, which correlates
-    // on tenant and, given a tenant, filters on it by value.
-    const resolverTables = schemaSource.match(/FROM \w+ AS __(\w+) WHERE \$\{\1\.sql\}/g) ?? [];
-    const resolverSubqueries = schemaSource.match(/FROM \w+ AS __\w+/g) ?? [];
+    // Each resolver subquery `AS __x` in COMPUTED_RESOLVERS opens with the scope built for that
+    // alias, which correlates on tenant and, given a tenant, filters on it by value.
+    const resolversStart = schemaSource.indexOf('const COMPUTED_RESOLVERS = (() => {');
+    const resolversEnd = schemaSource.indexOf('} satisfies Record<string, Resolver>;', resolversStart);
+    expect(resolversStart).toBeGreaterThanOrEqual(0);
+    expect(resolversEnd).toBeGreaterThan(resolversStart);
+    const resolversSection = schemaSource.slice(resolversStart, resolversEnd);
+    const resolverTables = resolversSection.match(/FROM \w+ AS __(\w+) WHERE \$\{\1\.sql\}/g) ?? [];
+    const resolverSubqueries = resolversSection.match(/FROM \w+ AS __\w+/g) ?? [];
     expect(resolverSubqueries.length).toBeGreaterThan(0);
     expect(resolverTables).toHaveLength(resolverSubqueries.length);
-    for (const [, name] of schemaSource.matchAll(/WHERE \$\{(\w+)\.sql\}/g)) {
-      expect(schemaSource).toContain(`const ${name} = tenantScope('__${name}', alias, tenant);`);
+    for (const [, name] of resolversSection.matchAll(/WHERE \$\{(\w+)\.sql\}/g)) {
+      expect(resolversSection).toContain(`const ${name} = tenantScope('__${name}', alias, tenant);`);
     }
     expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ??`, bindings: [`${alias}.tenant`] }');
     expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ? AND ${subAlias}.tenant = ??`, bindings: [tenant, `${alias}.tenant`] }');
+
+    // Elsewhere in the file the correlation need not sit immediately after the FROM: R9's "any
+    // board's copy of this standard category" joins a second copy of `categories` and correlates
+    // it to the first. Every alias the file introduces still correlates its own tenant, either
+    // through the shared `tenantScope` builder (which correlates to the outer alias and pins the
+    // tenant by value when it is known) or by a correlation written out in place.
+    const resolverAliases = [...schemaSource.matchAll(/(?:FROM|JOIN)\s+\w+\s+AS\s+(__\w+)/g)].map(
+      (match) => match[1]
+    );
+    expect(resolverAliases.length).toBeGreaterThan(0);
+    const unscopedAliases = [...new Set(resolverAliases)].filter((alias) => !(
+      new RegExp(`tenantScope\\('${alias}',`).test(schemaSource)
+      || new RegExp(`${alias}\\.tenant = (\\?\\?|__\\w+\\.tenant)`).test(schemaSource)
+    ));
+    expect(unscopedAliases, 'resolver subquery aliases with no tenant correlation').toEqual([]);
 
     expect(listActionSection).toContain("tenantScopedTable(trx, 'tag_mappings as tm', tenant)");
     expect(listActionSection).not.toContain(".where('tm.tenant', tenant)");
@@ -267,7 +287,13 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     const section = source.slice(start, end);
 
     expect(section).toContain("tenantScopedTable(trx, 'tickets', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'priorities', tenant)");
+    // Priorities are no longer read here: the Impact × Urgency and family rules live in the shared
+    // board-field rules module, which scopes every read through `tenantDb(conn, tenant)`.
+    expect(section).toContain('prepareTicketFieldPatchOrThrow(trx, tenant,');
+    expect(section).not.toContain("tenantScopedTable(trx, 'priorities', tenant)");
+    expect(
+      fs.readFileSync(path.resolve(__dirname, '../../../../shared/lib/tickets/boardFieldRules.ts'), 'utf8')
+    ).toContain('tenantDb(conn, tenant)');
     expect(section).toContain("tenantScopedTable(trx, 'categories', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'statuses', tenant)");
     // Additional-agent re-keying now lives in the @alga-psa/db helper the model,

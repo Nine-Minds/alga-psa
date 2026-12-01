@@ -269,6 +269,7 @@
         "sendInvitation": "Kan uitnodiging niet verzenden",
         "sendInvitationManual": "Kan uitnodiging niet verzenden. U kunt deze handmatig verzenden vanuit de gebruikerslijst.",
         "createClientPortalUser": "Kan klantenportaalgebruiker niet aanmaken",
+        "portalRoleNotConfigured": "Er is geen klantportaalrol ingesteld voor deze organisatie. Stel een klantportaalrol in en probeer het opnieuw.",
         "clipboardUnavailable": "Klembord-API is niet beschikbaar in deze browser.",
         "copyPortalLink": "Kan portaalinloglink niet kopiëren",
         "fillRequiredFields": "Vul alle verplichte velden in",
@@ -286,6 +287,8 @@
         "contactNotFound": "Contactpersoon niet gevonden.",
         "contactMissingEmailGeneric": "Het contactpersoon heeft geen e-mailadres. Voeg een e-mailadres toe aan het contactpersoon voordat u een uitnodiging verstuurt.",
         "contactInvalidEmail": "Het contactpersoon heeft een ongeldig e-mailadres. Werk het contactpersoon bij met een geldig e-mailadres voordat u een uitnodiging verstuurt.",
+        "contactInactive": "Dit contact is inactief. Activeer het contact opnieuw voordat u het uitnodigt voor het klantenportaal.",
+        "invitationRateLimited": "Te veel uitnodigingspogingen voor dit contact. Probeer het later opnieuw.",
         "invalidEmail": "Voer een geldig e-mailadres in",
         "noDefaultClient": "Geen standaardklant geconfigureerd voor deze tenant. Stel een standaardklant in bij Algemene instellingen.",
         "noDefaultLocation": "De standaardklant moet een standaardlocatie hebben om portaluitnodigingen te versturen.",
@@ -637,7 +640,8 @@
         "down": "Omlaag",
         "remove": "Verwijderen",
         "addStatus": "Status toevoegen",
-        "back": "Terug naar Borden"
+        "back": "Terug naar Borden",
+        "changeBoardType": "Bordtype wijzigen"
       },
       "fields": {
         "boardName": {
@@ -670,6 +674,7 @@
           "label": "Standaardprioriteit",
           "placeholder": "Selecteer standaardprioriteit",
           "help": "Nieuwe tickets op dit bord gebruiken standaard deze prioriteit",
+          "mismatch": "De opgeslagen standaardprioriteit is geen prioriteit die dit bord aanbiedt en wordt daarom genegeerd. Kies een prioriteit voor dit bord.",
           "none": "Geen"
         },
         "slaPolicy": {
@@ -726,6 +731,12 @@
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
           "help": "Nieuwe tickets die via het klantportaal worden ingediend, komen op dit bord terecht. Slechts één bord kan het standaardbord zijn."
+        },
+        "boardType": {
+          "label": "Bordtype",
+          "itil": "Standaard ITIL-categorieën en -prioriteiten",
+          "custom": "Eigen categorieën en prioriteiten van deze werkruimte",
+          "mixed": "Categorieën: {{categories}}. Prioriteiten: {{priorities}}."
         }
       },
       "dialog": {
@@ -749,7 +760,20 @@
         "importNewName": "Importeren met een andere naam:",
         "importWithOrder": "Importeren met volgorde {{order}}",
         "importWithResolutions": "Importeren met oplossingen",
-        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:"
+        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:",
+        "changeBoardTypeTitle": "Bordtype wijzigen",
+        "changeBoardTypeConfirm": "Bordtype wijzigen",
+        "changeBoardTypeLoading": "Controleren wat er op dit bord staat…",
+        "changeBoardTypeToItil": "Bord “{{board}}” gaat de standaard ITIL-categorieën en -prioriteiten gebruiken.",
+        "changeBoardTypeToCustom": "Bord “{{board}}” gaat de eigen categorieën en prioriteiten van deze werkruimte gebruiken.",
+        "changeBoardTypeKeeps": "Er wordt niets op het bord overschreven. Deze behouden een prioriteit die het bord niet meer aanbiedt en vragen aandacht:",
+        "changeBoardTypeTickets": "{{count}} openstaande tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} standaardwaarden voor inkomende e-mail",
+        "changeBoardTypeTemplates": "{{count}} ticketsjablonen",
+        "changeBoardTypeSchedules": "{{count}} terugkerende planningen",
+        "changeBoardTypeSlaNone": "Dit bord heeft geen SLA-beleid, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaNoTargets": "Beleid “{{policy}}” heeft geen doelen voor de prioriteiten die dit bord gaat gebruiken, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaOk": "Beleid “{{policy}}” blijft aan dit bord toegewezen."
       },
       "importTable": {
         "active": "Actief"
@@ -801,7 +825,10 @@
           "created": "Bord succesvol aangemaakt",
           "updated": "Bord succesvol bijgewerkt",
           "deleted": "Bord succesvol verwijderd",
-          "imported": "Borden succesvol geïmporteerd"
+          "imported": "Borden succesvol geïmporteerd",
+          "deletedWithCategories": "Bord verwijderd. Verwijderde categorieën: {{deletedCount}}. Behouden categorieën voor tickets op andere borden: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Verwijderde ITIL-prioriteiten: {{count}}.",
+          "itilPrioritiesRetained": "Sommige ITIL-prioriteiten zijn behouden omdat ze nog in gebruik zijn."
         },
         "error": {
           "fetchFailed": "Kan borden niet laden",
@@ -981,6 +1008,9 @@
         "cannedResponses_other": "standaardantwoorden van het bord",
         "cannedResponses_few": "standaardantwoorden van het bord",
         "cannedResponses_many": "standaardantwoorden van het bord"
+      },
+      "errors": {
+        "noCustomPriorities": "Deze organisatie heeft geen eigen ticketprioriteiten. Daarom kan een bord niet van ITIL-prioriteiten worden omgeschakeld. Maak eerst een prioriteit aan."
       }
     },
     "priorities": {
@@ -1433,7 +1463,13 @@
       "appointmentsHelp": "Sta klanten toe om afspraken in het klantenportaal te bekijken en aan te vragen.",
       "appointmentsEnabled": "Afspraken zijn nu beschikbaar in het klantenportaal",
       "appointmentsDisabled": "Afspraken zijn nu verborgen in het klantenportaal",
-      "updateFailed": "De functies van het klantenportaal konden niet worden bijgewerkt"
+      "updateFailed": "De functies van het klantenportaal konden niet worden bijgewerkt",
+      "invitationValidityLabel": "Geldigheid van de uitnodiging",
+      "invitationValidityHelp": "Hoe lang een uitnodigingslink voor het klantenportaal bruikbaar blijft. Geldt voor uitnodigingen die vanaf nu worden verzonden; al verzonden uitnodigingen houden de periode waarmee ze zijn verzonden. Bij opnieuw verzenden krijgt een uitnodiging weer de volledige periode.",
+      "invitationValidityOption_one": "{{count}} dag",
+      "invitationValidityOption_other": "{{count}} dagen",
+      "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
+      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig"
     },
     "branding": {
       "title": "Huisstijl en uiterlijk",
@@ -2553,7 +2589,8 @@
         "noImportableRecords": "Dit pakket bevatte geen importeerbare records.",
         "permissionDenied": "U hebt geen toestemming om gegevens te importeren of exporteren.",
         "invalidSpreadsheet": "Dat spreadsheet kon niet worden gelezen. Controleer of het een geldig CSV- of XLSX-bestand is en probeer het opnieuw.",
-        "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp- of .sqlite-bestand.",
+        "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp-bestand.",
+        "unsupportedAmpFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "tooLarge": "Deze upload is groter dan de maximaal toegestane grootte.",
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",

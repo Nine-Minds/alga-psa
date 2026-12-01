@@ -37,13 +37,15 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (_trx: unknown, tenant: string) => ({
     table: (table: string) => {
       const conditions: Row = { tenant };
+      const present: string[] = [];
       let operation = 'select';
       let data: Row = {};
       let maximum = Infinity;
       let ignoreConflict = false;
       const run = () => {
         const rows = state.tables[table] ??= [];
-        const matches = rows.filter((row) => Object.entries(conditions).every(([key, value]) => row[key] === value)).slice(0, maximum);
+        const matches = rows.filter((row) => Object.entries(conditions).every(([key, value]) => row[key] === value)
+          && present.every((column) => row[column] !== null && row[column] !== undefined)).slice(0, maximum);
         if (operation === 'select') return matches.map((row) => ({ ...row }));
         if (operation === 'update') {
           state.writes.push({ table, operation, data });
@@ -68,6 +70,8 @@ vi.mock('@alga-psa/db', () => ({
       };
       const query = {
         where: (values: Row) => { Object.assign(conditions, values); return query; },
+        // The shared category rule probes itil_category_remap for a journaled standard identity.
+        whereNotNull: (column: string) => { present.push(column); return query; },
         forUpdate: () => { state.locks.push(table); return query; },
         limit: (value: number) => { maximum = value; return query; },
         select: () => query,
@@ -294,6 +298,35 @@ describe('asset maintenance workflow actions and shared lifecycle', () => {
     expect(createTicketWithSideEffects).toHaveBeenCalledWith(expect.anything(), state.tenant, expect.objectContaining({
       ticket: expect.objectContaining({ category_id: ids.category, subcategory_id: ids.subcategory }),
     }));
+  });
+
+  // R2/D9: a workflow holds one board's copy of a standard category, so the action translates it
+  // to the selected board's copy, whether the held row still exists or only its journaled identity.
+  it('translates a standard category of another board to the selected board’s copy', async () => {
+    const standard = 'ffffffff-cccc-4ccc-8ccc-cccccccccccc';
+    const boardCopy = 'ffffffff-cccc-4ccc-8ccc-cccccccccc01';
+    const otherBoardCopy = 'ffffffff-cccc-4ccc-8ccc-cccccccccc02';
+    const removedCopy = 'ffffffff-cccc-4ccc-8ccc-cccccccccc03';
+    state.tables.categories.push(
+      { tenant: state.tenant, category_id: boardCopy, category_name: 'Hardware', board_id: ids.board, parent_category: null, standard_category_id: standard },
+      { tenant: state.tenant, category_id: otherBoardCopy, category_name: 'Hardware', board_id: ids.otherBoard, parent_category: null, standard_category_id: standard },
+    );
+    state.tables.itil_category_remap = [
+      { tenant: state.tenant, old_category_id: removedCopy, standard_category_id: standard },
+      { tenant: state.tenant, old_category_id: ids.otherBoardCategory, standard_category_id: null },
+    ];
+    for (const held of [otherBoardCopy, removedCopy]) {
+      vi.clearAllMocks();
+      occurrence().ticket_id = null;
+      await execute('create_maintenance_ticket', { ...ticketInput, category_id: held });
+      expect(createTicketWithSideEffects).toHaveBeenCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+        ticket: expect.objectContaining({ category_id: boardCopy }),
+      }));
+    }
+    // A journal row without a standard identity translates nothing, so the board check still refuses.
+    occurrence().ticket_id = null;
+    await expect(execute('create_maintenance_ticket', { ...ticketInput, category_id: ids.otherBoardCategory }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 
   it.each([

@@ -142,6 +142,7 @@
       },
       "required": "Required",
       "itilCreateDisabled": "ITIL board — create disabled",
+      "itilCategoryCreateDisabled": "ITIL board — create disabled",
       "needsInterpretation": "Needs interpretation",
       "createNew": "Create new",
       "mapToExisting": "Map to existing",
@@ -459,6 +460,8 @@
     "watchListUpdateFailed": "Failed to update watch list",
     "loadAllContactsFailed": "Failed to load all contacts",
     "contactUpdated": "Contact updated successfully",
+    "itilAssessmentUpdateFailed": "Failed to update ITIL impact and urgency",
+    "itilAssessmentUpdated": "ITIL impact and urgency updated successfully",
     "itilImpactUpdated": "ITIL impact updated successfully",
     "itilUrgencyUpdated": "ITIL urgency updated successfully",
     "itilImpactUpdateFailed": "Failed to update ITIL impact",
@@ -1294,7 +1297,9 @@
       "3": "Medium\nUrgency (3)",
       "4": "Medium-Low\nUrgency (4)",
       "5": "Low\nUrgency (5)"
-    }
+    },
+    "notAssessed": "Not assessed",
+    "priorityLabel": "Priority:"
   },
   "info": {
     "saveTitle": "Save title",
@@ -1504,6 +1509,8 @@
       "copyEmpty": "No categories on this board.",
       "copying": "Copying…",
       "copyBoardTypeMismatch": "Ticket categories can only be copied between boards with the same category type.",
+      "standardBadge": "Standard",
+      "itilBoardNotice": "This board uses the standard ITIL categories. They cannot be renamed, moved or deleted, and no other category can be added to this board.",
       "copyConflicts_one": "{{count}} skipped category has a different parent on the target board.",
       "copyConflicts_other": "{{count}} skipped categories have a different parent on the target board.",
       "copyConflicts_few": "{{count}} skipped categories have a different parent on the target board.",
@@ -1872,7 +1879,9 @@
       "conflict": "This ticket change conflicts with an existing record. Please refresh and try again.",
       "valueNotAllowed": "One of the ticket values is not allowed. Please review the form and try again.",
       "priorityItilBoardCustom": "Priority ‘{{priority}}’ is an ITIL priority but board ‘{{board}}’ uses custom priorities.",
-      "priorityCustomBoardItil": "Priority ‘{{priority}}’ is a custom priority but board ‘{{board}}’ uses ITIL priorities."
+      "priorityCustomBoardItil": "Priority ‘{{priority}}’ is a custom priority but board ‘{{board}}’ uses ITIL priorities.",
+      "impactUrgencyTogether": "Impact and urgency must be set together on a board that uses ITIL priorities.",
+      "itilPriorityMissingForAssessment": "Board ‘{{board}}’ uses ITIL priorities but none matches this impact and urgency."
     },
     "board": {
       "invalidReference": "The selected board, status, or rule is invalid. Please refresh and try again.",
@@ -1888,7 +1897,12 @@
       "notificationEmailIsUser": "Notification rule {{rule}}: {{address}} is an Alga user's email address. Choose the user instead.",
       "notificationEmailIsContact": "Notification rule {{rule}}: {{address}} belongs to a client contact or location and cannot be a recipient.",
       "notificationEmailClientDomain": "Notification rule {{rule}}: {{address}} is on a client's email domain and cannot be a recipient.",
-      "notificationEmailInboundMailbox": "Notification rule {{rule}}: {{address}} is a connected inbound mailbox and cannot be a recipient."
+      "notificationEmailInboundMailbox": "Notification rule {{rule}}: {{address}} is a connected inbound mailbox and cannot be a recipient.",
+      "defaultPriorityMissing": "The selected default priority no longer exists.",
+      "defaultPriorityNotTicket": "Priority “{{priority}}” is not a ticket priority.",
+      "defaultPriorityRequiresItil": "Priority “{{priority}}” is not an ITIL priority and cannot be the default for this board.",
+      "defaultPriorityRequiresCustom": "Priority “{{priority}}” is an ITIL priority and cannot be the default for a board using custom priorities.",
+      "itilPriorityNameCollision": "Cannot add ITIL priority “{{priority}}” because a priority already uses that name. Rename the existing priority and try again."
     },
     "material": {
       "invalidValue": "One of the selected material values is invalid. Please refresh and try again.",
@@ -1923,7 +1937,10 @@
       "missingFieldNamed": "Missing required category field: {{field}}.",
       "referenceInvalid": "The selected board or parent category is no longer valid. Please refresh and try again.",
       "duplicate": "A category with these settings already exists.",
-      "invalidValue": "One of the category values is invalid. Please refresh and try again."
+      "invalidValue": "One of the category values is invalid. Please refresh and try again.",
+      "standardLocked": "A standard ITIL category cannot be changed while its board uses the standard ITIL categories.",
+      "itilBoardOwnsItsSet": "This board uses the standard ITIL categories; add the category to a board with its own categories instead.",
+      "deleteDenied": "Permission denied: Cannot delete ticket categories"
     },
     "import": {
       "saveRowFailed": "Unable to save this import row. Check required fields and mapped references.",
@@ -1934,7 +1951,9 @@
       "referenceMissing": "A referenced client, contact, board, status, priority, category, team, or user was not found. Refresh reference data and try again.",
       "missingValue": "Missing required import value.",
       "missingValueNamed": "Missing required import value: {{field}}.",
-      "invalidForField": "One of the imported values is invalid for this field."
+      "invalidForField": "One of the imported values is invalid for this field.",
+      "boardFieldRow": "Row {{row}}: Cannot import \"{{title}}\" — {{reason}}",
+      "noBoardPriorityRow": "Row {{row}}: Cannot import \"{{title}}\" — no priority fits the destination board"
     },
     "checklist": {
       "invalidReference": "The selected checklist item, template, or rule is invalid. Please refresh and try again.",
@@ -1975,6 +1994,18 @@
       "actorNotAllowedMsp": "You cannot hand this ticket to the MSP.",
       "unavailableMsp": "Handing tickets to the MSP is not available.",
       "unexpected": "This ticket could not be handed over. Refresh the list to see where it stands, then try again."
+    },
+    "boardFields": {
+      "priorityMissing": "The selected priority no longer exists",
+      "notTicketPriority": "Priority ‘{{priority}}’ is not a ticket priority",
+      "subcategoryNeedsCategory": "A subcategory requires a category",
+      "categoryMissing": "The selected category no longer exists",
+      "categoryIsChild": "Category ‘{{category}}’ is a subcategory",
+      "subcategoryMissing": "The selected subcategory no longer exists",
+      "subcategoryWrongParent": "Subcategory ‘{{subcategory}}’ does not belong to the selected category",
+      "categoryBoardless": "Category ‘{{category}}’ belongs to no board",
+      "categoryWrongBoard": "Category ‘{{category}}’ does not belong to board ‘{{board}}’",
+      "categoryWrongSelectedBoard": "Category ‘{{category}}’ does not belong to the selected board"
     }
   },
   "ticketSection": {
@@ -2217,7 +2248,107 @@
       "overdueBy": "Overdue by {{duration}}",
       "left": "{{duration}} left",
       "noPolicy": "No SLA policy applies",
-      "pausedHint": "The clock is paused while the ticket waits in a paused status."
+      "pausedHint": "The clock is paused while the ticket waits in a paused status.",
+      "detail": {
+        "open": "Explain this deadline",
+        "none": "none",
+        "notRated": "not rated",
+        "notRecorded": "Not recorded",
+        "notYet": "Not yet",
+        "currentPolicy": "Policy on the ticket today: {{name}}. Its present settings may differ from what this clock ran on.",
+        "timesShownRecorded": "Times are shown in {{timezone}}, the timezone this clock ran in.",
+        "timesShownLocal": "Times are shown in your timezone ({{timezone}}). The timezone this clock ran in was not recorded.",
+        "discrepanciesTitle": "The ticket and its recorded events disagree",
+        "gapsTitle": "Missing historical evidence",
+        "noEvents": "No events were recorded.",
+        "loading": "Loading the recorded evidence…",
+        "unavailable": "The deadline account is not available for this ticket.",
+        "loadFailed": "The deadline account could not be loaded. You may not have access to this ticket.",
+        "close": "Close",
+        "title": {
+          "response": "First response deadline",
+          "resolution": "Resolution deadline"
+        },
+        "section": {
+          "inputs": "What the clock ran on",
+          "clock": "Clock",
+          "pauses": "Pauses",
+          "events": "Source events, oldest first"
+        },
+        "field": {
+          "policy": "Policy",
+          "target": "Target",
+          "businessHours": "Business hours",
+          "timezone": "Timezone",
+          "inputsSource": "Recorded by",
+          "started": "Started",
+          "calculatedDue": "Deadline as calculated",
+          "recordedDue": "Deadline on the ticket",
+          "responded": "First response",
+          "resolved": "Resolved",
+          "outcome": "Outcome"
+        },
+        "schedule": {
+          "always": "{{name}} — around the clock",
+          "closed": "closed",
+          "holidays": "Holidays excluded: {{dates}}"
+        },
+        "outcome": {
+          "met": "Met",
+          "missed": "Missed",
+          "completed": "Completed, no target to rate against",
+          "running": "Running",
+          "overdue": "Overdue",
+          "paused": "Paused",
+          "no_target": "No target"
+        },
+        "pause": {
+          "none": "No pauses were recorded while this clock ran.",
+          "closed": "Paused {{from}}, resumed {{to}}",
+          "open": "Paused {{from}}, not resumed",
+          "movedDeadline": "deadline moved back by the same time"
+        },
+        "eventDetail": {
+          "reason": "reason: {{reason}}",
+          "threshold": "{{percent}}% of the target",
+          "due": "deadline {{time}}",
+          "paused": "paused for {{duration}}",
+          "by": "by {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "No SLA events were recorded for this ticket. Only the values stored on the ticket are shown.",
+          "start_event_missing": "No recorded event shows how this deadline was calculated. The policy, target and business hours in force are not known.",
+          "policy_name_not_recorded": "The name of the policy in force was not recorded.",
+          "target_not_recorded": "The target in force was not recorded.",
+          "schedule_not_recorded": "The business hours and timezone in force were not recorded. This clock started before they were captured.",
+          "pause_history_missing": "The ticket carries pause time, but no pause or resume events were recorded to explain it."
+        },
+        "discrepancy": {
+          "due_mismatch": "The deadline on the ticket ({{onTicket}}) differs from the one the recorded events add up to ({{fromEvents}}).",
+          "outcome_mismatch": "The outcome on the ticket ({{onTicket}}) differs from the recorded event ({{fromEvents}}).",
+          "worker_outcome_mismatch": "The outcome on the ticket ({{onTicket}}) differs from what the timer worker recorded ({{fromWorker}}).",
+          "policy_mismatch": "The policy on the ticket is not the policy of the last recorded deadline calculation.",
+          "pause_open_in_events_only": "Events show a pause from {{pausedAt}} with no resume, but the ticket is not paused.",
+          "pause_on_ticket_only": "The ticket has been paused since {{pausedAt}}, but no matching pause event was recorded.",
+          "pause_total_mismatch": "Recorded pauses add up to {{fromEvents}}, but the ticket stores {{onTicket}} of pause time."
+        },
+        "event": {
+          "sla_started": "Clock started",
+          "sla_paused": "Clock paused",
+          "sla_resumed": "Clock resumed",
+          "response_recorded": "First response recorded",
+          "resolution_recorded": "Resolution recorded",
+          "resolution_failed": "Recording the resolution failed",
+          "priority_changed": "Priority changed, deadlines recalculated",
+          "sla_policy_changed": "Policy changed, deadlines recalculated",
+          "sla_policy_cleared": "Policy removed",
+          "notification_sent": "Notification sent",
+          "ticket_escalated": "Ticket escalated",
+          "sla_response_completed": "Timer worker closed the response clock",
+          "sla_resolution_completed": "Timer worker closed the resolution clock",
+          "self_healed_on_closed": "Timer worker backfilled a closed ticket"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Opened by {{name}}",
@@ -3256,6 +3387,7 @@
     },
     "events": {
       "created": "{{actor}} created the ticket",
+      "boardFieldAdjusted": "{{actor}} saved this ticket with the board’s own values",
       "createdFromTemplateNamed": "{{actor}} created this ticket from template \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} created this ticket from a template",
       "duplicatedFromNumber": "{{actor}} created this ticket as a duplicate of #{{ticketNumber}}",
@@ -3325,6 +3457,7 @@
         "documentRemoved": "Document removed",
         "inboundEmail": "Inbound email",
         "createdFromTemplate": "Created from template",
+        "boardFieldAdjusted": "Board values applied",
         "duplicatedFrom": "Duplicated from",
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",
@@ -3374,6 +3507,10 @@
     "empty": {
       "noActivity": "No activity yet. New events will appear here as the ticket changes.",
       "noMatches": "No entries match the current filters."
+    },
+    "boardFieldAdjusted": {
+      "none": "none",
+      "unknownValue": "a value that no longer exists"
     }
   },
   "bundle": {

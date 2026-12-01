@@ -3618,78 +3618,87 @@ components:
     AssetStatsPayload:
       type: object
       properties:
-        data:
+        total_assets:
+          type: integer
+          description: Count of assets the caller can read.
+        deployed_assets:
+          type: integer
+          description: Count of readable assets whose status is a tenant asset status of
+            kind deployable.
+        assets_added_this_month:
+          type: integer
+          description: Count of readable assets created since the start of the current UTC
+            month.
+        average_asset_age_days:
+          type:
+            - integer
+            - "null"
+          description: Rounded average age in days from purchase_date, or null when no
+            readable asset has one.
+        asset_value_by_currency:
           type: object
-          properties:
-            total_assets:
-              type: integer
-              description: Total asset count for the tenant.
-            assets_added_this_month:
-              type: integer
-              description: Count of assets created since the start of the current month.
-            average_asset_age_days:
-              type:
-                - integer
-                - "null"
-              description: Rounded average age in days from purchase_date, or null when
-                unavailable.
-            total_asset_value:
-              type: number
-              description: Sum of purchase_price values, treating null as zero.
-            assets_by_type:
-              type: object
-              additionalProperties:
-                type: integer
-              description: Counts grouped by assets.asset_type.
-            assets_by_status:
-              type: object
-              additionalProperties:
-                type: integer
-              description: Counts grouped by assets.status.
-            assets_by_client:
-              type: object
-              additionalProperties:
-                type: integer
-              description: Top client counts grouped by clients.client_name. The service
-                limits this grouping to 10 clients.
-            warranty_expiring_soon:
-              type: integer
-              description: Count of warranties ending within 30 days.
-            warranty_expired:
-              type: integer
-              description: Count of warranties already expired.
-            maintenance_due:
-              type: integer
-              description: Count of active maintenance schedules with next_maintenance due now
-                or earlier.
-            maintenance_overdue:
-              type: integer
-              description: Count of active maintenance schedules overdue by more than seven
-                days.
-          required:
-            - total_assets
-            - assets_added_this_month
-            - average_asset_age_days
-            - total_asset_value
-            - assets_by_type
-            - assets_by_status
-            - assets_by_client
-            - warranty_expiring_soon
-            - warranty_expired
-            - maintenance_due
-            - maintenance_overdue
-        _links:
+          additionalProperties:
+            type: integer
+          description: Sum of assets.purchase_cost in minor units (cents), keyed by
+            purchase_cost_currency. Assets without a currency count under the
+            tenant default currency; assets with no purchase_cost are not
+            counted; {} when no asset has a cost. Amounts in different
+            currencies are never added together. Omitted when purchase_cost or
+            purchase_cost_currency is redacted or closed to the caller for any
+            readable asset.
+        total_asset_value:
+          type: integer
+          description: Sum of purchase_cost in minor units (cents). Present only when
+            every valued asset shares one currency (0 in the tenant default
+            currency when no asset has a cost); omitted for mixed-currency
+            inventories and whenever asset_value_by_currency is omitted.
+        total_asset_value_currency:
+          type: string
+          description: ISO currency code of total_asset_value. Present exactly when
+            total_asset_value is present.
+        assets_by_type:
           type: object
-          properties:
-            self:
-              $ref: "#/components/schemas/HateoasLink"
-            assets:
-              $ref: "#/components/schemas/HateoasLink"
-          description: Stats links. The controller currently points these at
-            /api/v2/assets paths.
+          additionalProperties:
+            type: integer
+          description: Counts grouped by assets.asset_type.
+        assets_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Counts grouped by assets.status; assets without a status count
+            under "Unknown".
+        assets_by_client:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Counts grouped by client name; assets without a client name count
+            under "Unknown". Every client is included.
+        warranty_expiring_soon:
+          type: integer
+          description: Count of warranties ending within 30 days.
+        warranty_expired:
+          type: integer
+          description: Count of warranties already expired.
+        maintenance_due:
+          type: integer
+          description: Count of active maintenance schedules with next_maintenance due now
+            or earlier.
+        maintenance_overdue:
+          type: integer
+          description: Count of active maintenance schedules overdue by more than seven
+            days.
       required:
-        - data
-        - _links
+        - total_assets
+        - deployed_assets
+        - assets_added_this_month
+        - average_asset_age_days
+        - assets_by_type
+        - assets_by_status
+        - assets_by_client
+        - warranty_expiring_soon
+        - warranty_expired
+        - maintenance_due
+        - maintenance_overdue
     AssetStatsResponse:
       type: object
       properties:
@@ -8158,7 +8167,23 @@ components:
           type: boolean
           description: Invite every active contact of the client that has no client portal
             user yet. Ignored when contact_ids is given.
-      description: Supply contact_ids, or all_eligible=true. One of the two is required.
+        invitation_states:
+          type: array
+          items:
+            type: string
+            enum:
+              - expired
+              - pending
+          minItems: 1
+          description: "Narrows the contacts to those whose latest invitation is expired
+            and/or still pending — the chase-up case. A contact whose latest
+            invitation was used or revoked is in neither state, whatever older
+            invitations it has. A resend renews the link for the tenant's full
+            invitation validity. Narrower than all_eligible, and it also narrows
+            contact_ids: an id whose invitation is no longer in one of these
+            states comes back as skipped with INVITATION_STATE_MISMATCH."
+      description: Supply contact_ids, all_eligible=true, or invitation_states. One of
+        the three is required.
     BulkPortalInvitationRequest:
       type: object
       properties:
@@ -8171,6 +8196,21 @@ components:
           maxItems: 500
           description: Contacts to invite, in any client. Each contact is authorized
             against its own client.
+        invitation_states:
+          type: array
+          items:
+            type: string
+            enum:
+              - expired
+              - pending
+          minItems: 1
+          description: "Narrows the contacts to those whose latest invitation is expired
+            and/or still pending — the chase-up case. A contact whose latest
+            invitation was used or revoked is in neither state, whatever older
+            invitations it has. A resend renews the link for the tenant's full
+            invitation validity. It narrows contact_ids: an id whose invitation
+            is no longer in one of these states comes back as skipped with
+            INVITATION_STATE_MISMATCH."
       required:
         - contact_ids
     PortalInvitationResult:
@@ -8189,8 +8229,9 @@ components:
             - skipped
             - failed
           description: "sent: an invitation email went out. skipped: the contact is not
-            invitable as it stands (no email, invalid email, already a portal
-            user, shared mailbox, not in this client). failed: the invitation
+            invitable as it stands (no email, invalid email, inactive contact,
+            already a portal user, shared mailbox, not in this client, or no
+            longer in the requested invitation_states). failed: the invitation
             could not be delivered."
         invitation_id:
           type: string
@@ -11328,7 +11369,7 @@ components:
         limit:
           type: integer
           minimum: 1
-          maximum: 200
+          maximum: 100
     CountriesEnvelope:
       type: object
       properties:
@@ -13291,14 +13332,6 @@ components:
             - custom
             - itil
             - null
-        display_itil_impact:
-          type:
-            - boolean
-            - "null"
-        display_itil_urgency:
-          type:
-            - boolean
-            - "null"
         default_assigned_to:
           type:
             - string
@@ -13343,8 +13376,6 @@ components:
         - is_inactive
         - category_type
         - priority_type
-        - display_itil_impact
-        - display_itil_urgency
         - default_assigned_to
         - default_assigned_team_id
         - enable_live_ticket_timer
@@ -13885,6 +13916,14 @@ components:
           type:
             - boolean
             - "null"
+        standard_category_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The standard category this row is the board’s copy of, or null for
+            the tenant’s own category. The same standard id appears once per
+            ITIL board.
         created_by:
           type: string
           format: uuid
@@ -18563,6 +18602,157 @@ components:
           type: string
       required:
         - tag_text
+    WorkV1TagAssignment:
+      type: object
+      properties:
+        tag_id:
+          type: string
+          format: uuid
+        tag_text:
+          type: string
+        tagged_id:
+          type: string
+          format: uuid
+        tagged_type:
+          type: string
+          enum:
+            - contact
+            - client
+            - ticket
+            - project
+            - project_task
+            - workflow_form
+            - opportunity
+        background_color:
+          type:
+            - string
+            - "null"
+        text_color:
+          type:
+            - string
+            - "null"
+        tenant:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - tag_id
+        - tag_text
+        - tagged_id
+        - tagged_type
+        - background_color
+        - text_color
+        - tenant
+      description: REST tag assignment fields. board_id and created_by are not part of
+        this response contract.
+    WorkV1TagByIdResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/WorkV1TagAssignment"
+      required:
+        - data
+    WorkV1EntityTagsResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            entity_id:
+              type: string
+              format: uuid
+            entity_type:
+              type: string
+              enum:
+                - contact
+                - client
+                - ticket
+                - project
+                - project_task
+                - workflow_form
+                - opportunity
+            tags:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkV1TagAssignment"
+            total_tags:
+              type: integer
+          required:
+            - entity_id
+            - entity_type
+            - tags
+            - total_tags
+      required:
+        - data
+    WorkV1EntityTagsCreatedResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            entity_id:
+              type: string
+              format: uuid
+            entity_type:
+              type: string
+              enum:
+                - contact
+                - client
+                - ticket
+                - project
+                - project_task
+                - workflow_form
+                - opportunity
+            tags:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkV1TagAssignment"
+            created_count:
+              type: integer
+          required:
+            - entity_id
+            - entity_type
+            - tags
+            - created_count
+      required:
+        - data
+    WorkV1EntityTagsReplacedResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            entity_id:
+              type: string
+              format: uuid
+            entity_type:
+              type: string
+              enum:
+                - contact
+                - client
+                - ticket
+                - project
+                - project_task
+                - workflow_form
+                - opportunity
+            tags:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkV1TagAssignment"
+            replaced_count:
+              type: integer
+          required:
+            - entity_id
+            - entity_type
+            - tags
+            - replaced_count
+      required:
+        - data
     WorkV1CreateTimeEntryBody:
       type: object
       properties:
@@ -19943,6 +20133,13 @@ components:
           type: string
           format: uuid
           description: Filter categories to this board.
+    WorkV1TicketPrioritiesQuery:
+      type: object
+      properties:
+        board_id:
+          type: string
+          format: uuid
+          description: Return only the priorities this board accepts.
     WorkV1TicketCommentUpdateBody:
       type: object
       properties:
@@ -20300,12 +20497,18 @@ components:
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Impact, 1 (widest) to 5 (one user). Stored only when the
+            template’s board uses ITIL priorities; supplying it with
+            itil_urgency decides the priority through the ITIL matrix and any
+            priority_id is ignored.
         itil_urgency:
           type:
             - integer
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it
+            together with itil_impact; one without the other is refused.
         tags:
           type: array
           items:
@@ -20470,12 +20673,18 @@ components:
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Impact, 1 (widest) to 5 (one user). Stored only when the
+            template’s board uses ITIL priorities; supplying it with
+            itil_urgency decides the priority through the ITIL matrix and any
+            priority_id is ignored.
         itil_urgency:
           type:
             - integer
             - "null"
           minimum: 1
           maximum: 5
+          description: ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it
+            together with itil_impact; one without the other is refused.
         tags:
           type: array
           items:
@@ -33620,7 +33829,9 @@ paths:
                 $ref: "#/components/schemas/AccessApiErrorV1"
     post:
       summary: Assign user roles
-      description: Assigns provided role_ids to user UUID.
+      description: Assigns provided role_ids to user UUID. For a client-portal user,
+        the linked contact's portal-admin flag (is_client_admin) follows the
+        client 'Admin' role and is re-derived with this change.
       tags:
         - Access Control & Users v1
       security:
@@ -33732,7 +33943,9 @@ paths:
                 $ref: "#/components/schemas/AccessApiErrorV1"
     delete:
       summary: Remove user roles
-      description: Removes provided role_ids from user UUID.
+      description: Removes provided role_ids from user UUID. For a client-portal user,
+        the linked contact's portal-admin flag (is_client_admin) follows the
+        client 'Admin' role and is re-derived with this change.
       tags:
         - Access Control & Users v1
       security:
@@ -33844,7 +34057,10 @@ paths:
                 $ref: "#/components/schemas/AccessApiErrorV1"
     put:
       summary: Replace user roles
-      description: Replaces all role links for user UUID using transaction over user_roles.
+      description: Replaces all role links for user UUID using transaction over
+        user_roles. For a client-portal user, the linked contact's portal-admin
+        flag (is_client_admin) follows the client 'Admin' role and is re-derived
+        with this change.
       tags:
         - Access Control & Users v1
       security:
@@ -35810,11 +36026,13 @@ paths:
   /api/v1/assets/stats:
     get:
       summary: Get asset statistics
-      description: Returns tenant-scoped aggregate asset statistics including total
-        counts, counts by type/status/client, warranty counts, and maintenance
-        due/overdue counts. The service runs multiple aggregate queries filtered
-        by context.tenant; assets_by_client is limited to the top 10 client
-        names. The response links currently point at /api/v2/assets paths.
+      description: "Returns aggregate statistics over the tenant assets the caller is
+        authorized to read: total and deployed counts, counts by
+        type/status/client, warranty counts, maintenance due/overdue counts, and
+        asset value from purchase_cost (minor units, grouped by currency). Each
+        asset is authorized and projected before it is counted, so fields
+        redacted for the caller never contribute; value fields are omitted
+        rather than reported as partial totals."
       tags:
         - Assets
       security:
@@ -47095,12 +47313,13 @@ paths:
   /api/v1/clients/{id}/portal-invitations:
     post:
       summary: Invite a client's contacts to the client portal
-      description: "Sends client portal invitations for one client: either every
-        eligible contact (all_eligible) or a named subset (contact_ids)
-        validated against the client in the path. Invitations go out one at a
-        time, so a contact that cannot be invited never costs the rest of the
-        batch theirs; the response reports each contact's outcome and the
-        request is a 200 even when some were skipped or failed."
+      description: "Sends client portal invitations for one client: every eligible
+        contact (all_eligible), only those whose invitation expired or is still
+        pending (invitation_states), or a named subset (contact_ids) validated
+        against the client in the path. Invitations go out one at a time, so a
+        contact that cannot be invited never costs the rest of the batch theirs;
+        the response reports each contact's outcome and the request is a 200
+        even when some were skipped or failed."
       tags:
         - Portal Invitations
       security:
@@ -47213,8 +47432,10 @@ paths:
       summary: Invite contacts to the client portal in bulk
       description: Sends client portal invitations for the named contacts, which may
         belong to different clients; each contact is authorized against its own
-        client before anything is sent. Same per-contact result envelope as the
-        client-scoped endpoint.
+        client before anything is sent. Optional invitation_states narrows
+        contact_ids to expired and/or pending invitations using the same
+        latest-invitation rule as the client-scoped endpoint. Same per-contact
+        result envelope as the client-scoped endpoint.
       tags:
         - Portal Invitations
       security:
@@ -62877,10 +63098,12 @@ paths:
       summary: Search software across the fleet
       description: Searches installed software across all assets in the tenant, with
         filters for name/publisher search, category, software_type, is_managed,
-        is_security_relevant, and client_id. Paginated. Authenticated by the
-        global x-api-key middleware and tenant-scoped by the underlying withAuth
-        action (it calls the searchSoftwareFleetWide server action directly
-        rather than using a route-level controller wrapper).
+        is_security_relevant, and client_id. Paginated. The route bridges the
+        x-api-key identity into the searchSoftwareFleetWide withAuth action
+        (session callers without a key use the session), which is tenant-scoped
+        and requires asset:read and applies record-level read authorization.
+        Missing or invalid credentials return 401, a caller without asset:read
+        returns 403, and invalid parameters return 400.
       tags:
         - Software
       security:
@@ -62937,7 +63160,7 @@ paths:
         - schema:
             type: integer
             minimum: 1
-            maximum: 200
+            maximum: 100
           required: false
           name: limit
           in: query
@@ -78861,9 +79084,14 @@ paths:
                   - error
     post:
       summary: Create board
-      description: Creates a new ticket board. After creating a board, create at least
-        one status for it via POST /api/v1/statuses so tickets can be assigned
-        to the board.
+      description: "Creates a new ticket board, with the same result as creating one
+        in settings: ticket statuses (the set sent in ticket_statuses, a copy of
+        copy_ticket_statuses_from_board_id, or the standard set when neither is
+        given), a default priority of the board's own kind, and on an ITIL board
+        its own copy of the standard ITIL categories, the tenant's ITIL
+        priorities and the ITIL Standard SLA policy. category_type and
+        priority_type must match: a mixed pair is refused with 400, as is a
+        default_priority_id of the other kind."
       tags:
         - Boards
       security:
@@ -79093,8 +79321,17 @@ paths:
                   - error
     put:
       summary: Update board
-      description: Updates an existing board. All fields are optional — only send the
-        fields you want to change.
+      description: "Updates an existing board. All fields are optional — only send the
+        fields you want to change. Changing category_type or priority_type
+        switches the board type: both columns move together (a mixed pair is
+        refused with 400), switching to itil gives the tenant the ITIL
+        priorities and the board its own copy of the standard ITIL categories,
+        switching to custom is refused with 400 unless the tenant has priorities
+        of its own, and either way the board's default priority is re-picked to
+        fit its new kind. No ticket, template, schedule or SLA assignment is
+        changed by a switch. A default_priority_id of the other kind is refused
+        with 400; a board whose stored default already mismatches still saves
+        its other fields."
       tags:
         - Boards
       security:
@@ -79220,8 +79457,19 @@ paths:
                   - error
     delete:
       summary: Delete board
-      description: Deletes a board by its UUID. This will fail if the board has
-        associated tickets.
+      description: "Deletes a board by its UUID, with the board's own ticket statuses,
+        categories, auto-close and notification rules and client-portal
+        visibility assignments. A category a ticket on another board still holds
+        is kept, without a board, so that ticket keeps its value. Returns 409
+        while anything still depends on the board: it is the default board, it
+        is the target of inbound email routing, it has a dedicated outbound
+        sender route, a ticket template, a live recurring schedule, a checklist
+        apply rule or a canned response targets it, it takes part in a live
+        co-managed relationship, or tickets are still on it. The tenant's ITIL
+        priorities and the ITIL Standard SLA policy are left in place even when
+        the last ITIL board goes — over the API they are never removed, because
+        deleting them cannot be confirmed in a request; retire them in
+        settings."
       tags:
         - Boards
       security:
@@ -79320,6 +79568,15 @@ paths:
                   - error
         "404":
           description: Board not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Something still depends on the board: the default board, inbound
+            email routing, an outbound sender route, a template, a live
+            schedule, a checklist apply rule, a canned response, a live
+            co-managed relationship, or tickets still on it."
           content:
             application/json:
               schema:
@@ -80908,8 +81165,9 @@ paths:
                   - error
     post:
       summary: Create ticket category
-      description: Creates a ticket category row for one board. Requires
-        ticket_settings:create permission.
+      description: Creates a ticket category row for one board. A board that uses the
+        standard ITIL categories owns exactly that set, so a create on it is
+        refused with 400. Requires ticket_settings:create permission.
       tags:
         - Ticket Categories
       security:
@@ -81119,8 +81377,9 @@ paths:
                   - error
     put:
       summary: Update ticket category
-      description: Updates one ticket category by category_id. Requires
-        ticket_settings:update permission.
+      description: Updates one ticket category by category_id. A standard ITIL
+        category cannot be renamed or re-parented while its board uses the
+        standard set (400). Requires ticket_settings:update permission.
       tags:
         - Ticket Categories
       security:
@@ -81236,8 +81495,9 @@ paths:
                   - error
     delete:
       summary: Delete ticket category
-      description: Deletes one ticket category by category_id. Requires
-        ticket_settings:delete permission.
+      description: Deletes one ticket category by category_id. A standard ITIL
+        category cannot be deleted while its board uses the standard set (400).
+        Requires ticket_settings:delete permission.
       tags:
         - Ticket Categories
       security:
@@ -81554,8 +81814,9 @@ paths:
   /api/v1/categories/ticket/move:
     post:
       summary: Move ticket category in hierarchy
-      description: Moves a ticket category under a new parent. Requires
-        ticket_settings:update permission.
+      description: Moves a ticket category under a new parent. A standard ITIL
+        category cannot be moved while its board uses the standard set (400).
+        Requires ticket_settings:update permission.
       tags:
         - Ticket Categories
       security:
@@ -99120,11 +99381,12 @@ paths:
           in: header
       responses:
         "200":
-          description: Operation succeeded.
+          description: Tag assignments for the entity; assignment objects omit board_id
+            and created_by.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1EntityTagsResponse"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -99245,11 +99507,134 @@ paths:
               schema:
                 $ref: "#/components/schemas/WorkV1ApiSuccess"
         "201":
-          description: Create-like operation succeeded.
+          description: Created tag assignments; assignment objects omit board_id and
+            created_by.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1EntityTagsCreatedResponse"
+        "400":
+          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
+            act-as header was sent with a key that cannot act as another user."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid or associated user missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: "RBAC denied for tag resource action. ACT_AS_NOT_ALLOWED: the
+            service principal is not allowed to act as users."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Target resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "422":
+          description: "ACT_AS_REQUIRED: a service principal performed human work without
+            the act-as header; ACT_AS_INVALID_TARGET: the act-as user is
+            missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a
+            service user was given as assignee/resource."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+    put:
+      summary: Replace entity tags
+      description: Replaces the tag set attached to an entity.
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate() or
+          controller-specific equivalent
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: tag
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            description: Tagged entity type from route segment.
+          required: true
+          description: Tagged entity type from route segment.
+          name: entityType
+          in: path
+        - schema:
+            type: string
+            description: Tagged entity id from route segment.
+          required: true
+          description: Tagged entity id from route segment.
+          name: entityId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Service-principal keys only. The user id of an active internal user
+              to act as. The request then runs as that user (the effective user,
+              recorded as author/actor) with the principal recorded as the
+              delegating principal; permissions are the intersection of the
+              principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+              principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+              missing, inactive, client or service target, and
+              ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          required: false
+          description: Service-principal keys only. The user id of an active internal user
+            to act as. The request then runs as that user (the effective user,
+            recorded as author/actor) with the principal recorded as the
+            delegating principal; permissions are the intersection of the
+            principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the
+            principal is not allowed to act as, ACT_AS_INVALID_TARGET for a
+            missing, inactive, client or service target, and
+            ACT_AS_NOT_SUPPORTED when sent with a human-owned key.
+          name: X-Alga-Act-As
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkV1GenericBody"
+      responses:
+        "200":
+          description: Replacement tag assignments; assignment objects omit board_id and
+            created_by.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1EntityTagsReplacedResponse"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -99605,11 +99990,11 @@ paths:
           in: header
       responses:
         "200":
-          description: Operation succeeded.
+          description: Tag assignment. The response omits board_id and created_by.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TagByIdResponse"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -108789,9 +109174,11 @@ paths:
   /api/v1/tickets/priorities:
     get:
       summary: List ticket priorities
-      description: Returns the tenant ticket priorities (item_type=ticket), ordered by
-        name, each with is_from_itil_standard. A board whose priority_type is
-        itil accepts only ITIL priorities; any other board only the custom ones.
+      description: "Returns the tenant ticket priorities (item_type=ticket), ordered
+        by name, each with is_from_itil_standard and itil_priority_level. With
+        board_id, only the priorities that board accepts: a board whose
+        priority_type is itil accepts only ITIL priorities, any other board only
+        the custom ones."
       tags:
         - Work Management v1
       security:
@@ -108804,6 +109191,14 @@ paths:
         - psa
         - algadesk
       parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Return only the priorities this board accepts.
+          required: false
+          description: Return only the priorities this board accepts.
+          name: board_id
+          in: query
         - schema:
             type: string
             format: uuid

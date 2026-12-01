@@ -269,6 +269,7 @@
         "sendInvitation": "Falha ao enviar convite",
         "sendInvitationManual": "Falha ao enviar convite. Você pode enviá-lo manualmente a partir da lista de usuários.",
         "createClientPortalUser": "Falha ao criar usuário do portal do cliente",
+        "portalRoleNotConfigured": "Não há nenhuma função do portal do cliente configurada para esta organização. Configure uma função do portal do cliente e tente novamente.",
         "clipboardUnavailable": "A API da área de transferência não está disponível neste navegador.",
         "copyPortalLink": "Falha ao copiar o link de login do portal",
         "fillRequiredFields": "Por favor preencha todos os campos obrigatórios",
@@ -286,6 +287,8 @@
         "contactNotFound": "Contato não encontrado.",
         "contactMissingEmailGeneric": "O contato não possui um endereço de e-mail. Adicione um endereço de e-mail ao contato antes de enviar um convite.",
         "contactInvalidEmail": "O contato tem um endereço de e-mail inválido. Atualize o contato com um endereço de e-mail válido antes de enviar um convite.",
+        "contactInactive": "Este contato está inativo. Reative o contato antes de convidá-lo para o portal do cliente.",
+        "invitationRateLimited": "Muitas tentativas de convite para este contato. Tente novamente mais tarde.",
         "invalidEmail": "Por favor, insira um endereço de e-mail válido",
         "noDefaultClient": "Nenhum cliente padrão configurado para este locatário. Defina um cliente padrão nas Configurações Gerais.",
         "noDefaultLocation": "O cliente padrão deve ter um local padrão configurado para enviar convites do portal.",
@@ -637,7 +640,8 @@
         "down": "Abaixo",
         "remove": "Remover",
         "addStatus": "Adicionar status",
-        "back": "Voltar para Quadros"
+        "back": "Voltar para Quadros",
+        "changeBoardType": "Alterar o tipo de quadro"
       },
       "fields": {
         "boardName": {
@@ -670,6 +674,7 @@
           "label": "Prioridade padrão",
           "placeholder": "Selecione a prioridade padrão",
           "help": "Novos tickets neste quadro usarão esta prioridade por padrão",
+          "mismatch": "A prioridade padrão salva não é uma das oferecidas por este painel, por isso é ignorada. Escolha uma prioridade para este painel.",
           "none": "Nenhum"
         },
         "slaPolicy": {
@@ -726,6 +731,12 @@
         "defaultBoard": {
           "label": "Quadro padrão para tickets do portal do cliente",
           "help": "Novos tickets enviados pelo portal do cliente são atribuídos a este quadro. Apenas um quadro pode ser o padrão."
+        },
+        "boardType": {
+          "label": "Tipo de quadro",
+          "itil": "Categorias e prioridades ITIL padrão",
+          "custom": "Categorias e prioridades próprias deste espaço de trabalho",
+          "mixed": "Categorias: {{categories}}. Prioridades: {{priorities}}."
         }
       },
       "dialog": {
@@ -749,7 +760,20 @@
         "importNewName": "Importar com nome diferente:",
         "importWithOrder": "Importar com pedido {{order}}",
         "importWithResolutions": "Importar com resoluções",
-        "removesIntro": "Excluir este quadro também remove:"
+        "removesIntro": "Excluir este quadro também remove:",
+        "changeBoardTypeTitle": "Alterar o tipo de quadro",
+        "changeBoardTypeConfirm": "Alterar o tipo de quadro",
+        "changeBoardTypeLoading": "Verificando o conteúdo deste quadro…",
+        "changeBoardTypeToItil": "O quadro “{{board}}” passará a usar as categorias e prioridades ITIL padrão.",
+        "changeBoardTypeToCustom": "O quadro “{{board}}” passará a usar as categorias e prioridades próprias deste espaço de trabalho.",
+        "changeBoardTypeKeeps": "Nada no quadro é reescrito. Estes mantêm uma prioridade que o quadro deixará de oferecer e precisam de atenção:",
+        "changeBoardTypeTickets": "{{count}} tickets abertos",
+        "changeBoardTypeInboundDefaults": "{{count}} padrões de e-mail recebido",
+        "changeBoardTypeTemplates": "{{count}} modelos de ticket",
+        "changeBoardTypeSchedules": "{{count}} agendamentos recorrentes",
+        "changeBoardTypeSlaNone": "Este quadro não tem política de SLA, por isso os novos tickets não recebem prazos.",
+        "changeBoardTypeSlaNoTargets": "A política “{{policy}}” não tem metas para as prioridades que este quadro passará a usar, por isso os novos tickets não recebem prazos.",
+        "changeBoardTypeSlaOk": "A política “{{policy}}” continua atribuída a este quadro."
       },
       "importTable": {
         "active": "Ativo"
@@ -801,7 +825,10 @@
           "created": "Quadro criado com sucesso",
           "updated": "Quadro atualizado com sucesso",
           "deleted": "Quadro excluído com sucesso",
-          "imported": "Quadros importados com sucesso"
+          "imported": "Quadros importados com sucesso",
+          "deletedWithCategories": "Quadro excluído. Categorias excluídas: {{deletedCount}}. Categorias mantidas para tickets em outros quadros: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Prioridades ITIL excluídas: {{count}}.",
+          "itilPrioritiesRetained": "Algumas prioridades ITIL foram mantidas porque ainda estão em uso."
         },
         "error": {
           "fetchFailed": "Falha ao carregar quadros",
@@ -981,6 +1008,9 @@
         "cannedResponses_other": "respostas prontas do quadro",
         "cannedResponses_few": "respostas prontas do quadro",
         "cannedResponses_many": "respostas prontas do quadro"
+      },
+      "errors": {
+        "noCustomPriorities": "Esta organização não tem prioridades de ticket próprias, pelo que não é possível deixar de usar as prioridades ITIL num quadro. Crie primeiro uma prioridade."
       }
     },
     "priorities": {
@@ -1433,7 +1463,13 @@
       "appointmentsHelp": "Permita que os clientes vejam e solicitem agendamentos no portal do cliente.",
       "appointmentsEnabled": "Os agendamentos estão agora disponíveis no portal do cliente",
       "appointmentsDisabled": "Os agendamentos estão agora ocultos no portal do cliente",
-      "updateFailed": "Não foi possível atualizar as funcionalidades do portal do cliente"
+      "updateFailed": "Não foi possível atualizar as funcionalidades do portal do cliente",
+      "invitationValidityLabel": "Validade do convite",
+      "invitationValidityHelp": "Durante quanto tempo um link de convite para o portal do cliente permanece utilizável. Aplica-se aos convites enviados a partir de agora; os convites já enviados mantêm o período com que foram enviados. Reenviar um convite devolve-lhe o período completo.",
+      "invitationValidityOption_one": "{{count}} dia",
+      "invitationValidityOption_other": "{{count}} dias",
+      "invitationValidityUpdated_one": "Os novos convites serão válidos durante {{count}} dia",
+      "invitationValidityUpdated_other": "Os novos convites serão válidos durante {{count}} dias"
     },
     "branding": {
       "title": "Marca e aparência",
@@ -2553,7 +2589,8 @@
         "noImportableRecords": "Este pacote não continha registros importáveis.",
         "permissionDenied": "Você não tem permissão para importar ou exportar dados.",
         "invalidSpreadsheet": "Não foi possível ler essa planilha. Verifique se é um arquivo CSV ou XLSX válido e tente novamente.",
-        "notAmpPackage": "Esse arquivo não é um pacote AMP. Envie um arquivo .amp ou .sqlite.",
+        "notAmpPackage": "Esse arquivo não é um pacote AMP. Envie um arquivo .amp.",
+        "unsupportedAmpFormat": "Este pacote usa um formato AMP mais antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
         "tooLarge": "Este upload é maior que o tamanho máximo permitido.",
         "sizeMismatch": "O upload não foi concluído. Tente novamente.",
         "noRecognizedHeaders": "Nenhuma das colunas dessa planilha foi reconhecida. Verifique a linha de cabeçalho e tente novamente.",

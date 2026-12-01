@@ -159,6 +159,9 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // Hot-path budget clock regression evaluates the calendar month-end close policy
+  // against an arrears window carrying service-period bounds.
+  'server/src/test/contract/hotPathQueryBudget.db.test.ts',
   // alga-2026-0003012: shared invoice field policy classifies service-period fields for create and update.
   'server/src/lib/api/schemas/invoiceFieldPolicy.ts',
   // Bundle presentation compares component quantities across billed periods.
@@ -305,7 +308,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/billing/tests/accounting/accountingExportValidation.rules.test.ts',
   'packages/billing/tests/automaticInvoices.groupedParentRows.test.tsx',
   'packages/billing/tests/recurringApprovalBlockers.servicePeriodBoundary.test.ts',
-  'packages/integrations/src/lib/xero/__tests__/xeroInvoiceMapping.test.ts',
+  'server/src/test/unit/accounting/xeroInvoiceMapping.test.ts',
   // Two-way Xero reconciliation fixtures persist export-line service periods;
   // this suite was introduced after the pass-0 snapshot.
   'server/src/test/integration/accounting/xeroInboundReconciliation.integration.test.ts',

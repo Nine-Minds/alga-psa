@@ -113,6 +113,7 @@
     "signOut": "Wyloguj się",
     "coManaged": "IT w współzarządzaniu",
     "coManagedArchive": "Archiwum współzarządzania",
+    "coManagedExport": "Eksport przestrzeni roboczej",
     "coManagedAdministration": "Dostęp i administracja",
     "assetsAudits": "Audyty lokalizacji"
   },

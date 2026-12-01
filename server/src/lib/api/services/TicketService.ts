@@ -58,10 +58,12 @@ import {
   type BundleAfterCommitPublication,
   type BundleAttachFailure,
 } from '@alga-psa/tickets/actions/ticketBundleUtils';
+import { findPriorityBoardTypeProblem } from '@alga-psa/tickets/lib/ticketFieldReferences';
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import {
-  findPriorityBoardTypeProblem,
-  findTicketUpdatePriorityBoardTypeProblem,
-} from '@alga-psa/tickets/lib/ticketFieldReferences';
+  isBoardFieldRuleError,
+  prepareTicketFieldPatch,
+} from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { BundlePropagationConfirmationRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
 import {
   BundleConcurrentModificationError,
@@ -271,9 +273,16 @@ function resolveTicketNotificationSuppression(input: TicketNotificationSuppressi
   return { suppressContactNotifications, suppressInternalNotifications };
 }
 
-function throwTicketModelCreateApiError(error: unknown): never {
+/** Exported for the writers-create tests: the model's refusals must answer 400, not 500. */
+export function throwTicketModelCreateApiError(error: unknown): never {
   if (!(error instanceof Error)) {
     throw error;
+  }
+
+  // R6: the create funnel refuses a priority or category that does not fit the board, naming the
+  // field it refused, so the API answers 400 against that field.
+  if (isBoardFieldRuleError(error)) {
+    throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
   }
 
   const message = error.message;
@@ -777,6 +786,7 @@ export class TicketService extends BaseService<ITicket> {
       dataQuery = dataQuery
         .select(
           't.*',
+          'pri.itil_priority_level as itil_priority_level',
           'comp.client_name',
           'cont.full_name as contact_name',
           'stat.name as status_name',
@@ -1009,6 +1019,7 @@ export class TicketService extends BaseService<ITicket> {
     const ticket = await ticketQuery
       .select(
         't.*',
+        'pri.itil_priority_level as itil_priority_level',
         'mt.ticket_number as bundle_master_ticket_number',
         knex.raw(
           '(SELECT COUNT(*)::int FROM tickets tc WHERE tc.tenant = t.tenant AND tc.master_ticket_id = t.ticket_id) AS bundle_child_count'
@@ -2305,15 +2316,22 @@ export class TicketService extends BaseService<ITicket> {
         ]);
       }
 
-      // Priority family must match the board's priority_type; checked only when this patch changes either.
-      const priorityProblem = await findTicketUpdatePriorityBoardTypeProblem(
+      // R2/R4/R5/R6 through the one shared rule: the priority's family must fit the board, Impact
+      // and Urgency decide it on an ITIL board (and a direct priority change clears them, D5), and
+      // the category must be the board's own — another ITIL board's copy of a standard category is
+      // translated to this board's. Checked only where this patch touches those fields or the
+      // board, so an unrelated API edit still saves on a ticket that already breaks a rule (D3).
+      const fieldProblems = await prepareTicketFieldPatch(
         trx,
         context.tenant,
         currentTicket,
-        cleanedData as { board_id?: string | null; priority_id?: string | null }
+        cleanedData as Record<string, unknown>,
       );
-      if (priorityProblem) {
-        throw new ValidationError('Validation failed', [{ path: ['priority_id'], message: priorityProblem.message }]);
+      if (fieldProblems.length > 0) {
+        throw new ValidationError(
+          'Validation failed',
+          fieldProblems.map((problem) => ({ path: [problem.field], message: problem.message })),
+        );
       }
 
       if (cleanedData.status_id && cleanedData.status_id !== currentTicket.status_id) {
@@ -2759,6 +2777,16 @@ export class TicketService extends BaseService<ITicket> {
       resolveTicketNotificationSuppression(data);
 
     const fullTicket = await withTransaction(knex, async (trx) => {
+      // A caller-supplied billing profile needs billing authority for a seat technician and must be the client's own.
+      if (data.billing_profile_id) {
+        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), {
+          client_id: data.client_id,
+          board_id: data.board_id,
+          contact_name_id: data.contact_name_id,
+          billing_profile_id: data.billing_profile_id,
+          entered_by: context.userId,
+        });
+      }
       // Verify asset exists
       const asset = await tenantScopedTable(trx, 'assets', context.tenant)
         .where({ asset_id: data.asset_id })
@@ -2819,7 +2847,7 @@ export class TicketService extends BaseService<ITicket> {
         trx,
         ticketCreatedPublishedByCaller('TicketService publishes TICKET_CREATED after the transaction commits'),
         analyticsTracker
-      );
+      ).catch(throwTicketModelCreateApiError);
 
       // Link the asset to the new ticket in asset_associations — the same table
       // the UI and the ticket/asset association endpoints read. (The shared model
@@ -3732,14 +3760,18 @@ export class TicketService extends BaseService<ITicket> {
         case 'ticket_number':
           query.whereILike('t.ticket_number', `%${value}%`);
           break;
+        case 'category_id':
+        case 'subcategory_id': {
+          const category = sameCategoryOrStandardCopy('t', key, [value as string], tenant);
+          query.whereRaw(category.sql, category.bindings);
+          break;
+        }
         case 'board_id':
         case 'client_id':
         case 'location_id':
         case 'contact_name_id':
         case 'status_id':
         case 'status_ids':
-        case 'category_id':
-        case 'subcategory_id':
         case 'entered_by':
         case 'assigned_to':
         case 'priority_id':

@@ -151,7 +151,10 @@ const createTicketAction: InboundActionDefinition<CreateTicketMappedValues> = {
         ticket_origin: 'api',
       };
 
-      const created = await TicketModel.createTicketWithRetry(input, ctx.tenant, trx, {}, contactSuppressedTicketCreation(new WorkflowEventPublisher({ transaction: trx }), 'inbound webhook tickets never sent a client-facing new-ticket notification before TICKET_CREATED became mandatory'), undefined, undefined, 3);
+      // D7/R6: a webhook never loses a ticket. A priority that does not fit the mapped board
+      // becomes that board's default (R7); a category that is not the board's is dropped, after a
+      // standard category held for another ITIL board is translated to this board's copy (R2).
+      const created = await TicketModel.createTicketWithRetry(input, ctx.tenant, trx, { boardFieldPolicy: 'fallback' }, contactSuppressedTicketCreation(new WorkflowEventPublisher({ transaction: trx }), 'inbound webhook tickets never sent a client-facing new-ticket notification before TICKET_CREATED became mandatory'), undefined, undefined, 3);
 
       if (mappedValues.asset_id) {
         await tenantDb(trx, ctx.tenant).table('asset_associations').insert({
@@ -250,7 +253,18 @@ const updateTicketByExternalIdAction: InboundActionDefinition<UpdateTicketByExte
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
       // No TICKET_UPDATED: a delivery repeating stored values must not mail the
       // client, the resources or the watchers, as it never did.
-      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx);
+      //
+      // R6, the same answer the create gives: nobody is there to read a field error on a webhook,
+      // and a refusal would lose the whole update, title and status included. A priority that does
+      // not fit the board becomes the board's default (R7) and a category that is not the board's
+      // is dropped, after a standard category held for another ITIL board is translated (R2).
+      const updated = await TicketModel.updateTicket(
+        lookup.algaEntityId,
+        updateInput,
+        ctx.tenant,
+        trx,
+        { boardFieldPolicy: 'fallback' },
+      );
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: ctx.tenant,
         before: transitionBefore,
@@ -393,7 +407,17 @@ const changeTicketStatusByExternalIdAction: InboundActionDefinition<ChangeTicket
       assignIfPresent(updateInput, 'board_id', mappedValues.board_id);
 
       const transitionBefore = await captureTicketTransitionSnapshot(trx, ctx.tenant, lookup.algaEntityId);
-      const updated = await TicketModel.updateTicket(lookup.algaEntityId, updateInput, ctx.tenant, trx);
+      // R6, the same answer the create gives: nobody is there to read a field error on a webhook,
+      // and a refusal would lose the whole update, title and status included. A priority that does
+      // not fit the board becomes the board's default (R7) and a category that is not the board's
+      // is dropped, after a standard category held for another ITIL board is translated (R2).
+      const updated = await TicketModel.updateTicket(
+        lookup.algaEntityId,
+        updateInput,
+        ctx.tenant,
+        trx,
+        { boardFieldPolicy: 'fallback' },
+      );
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: ctx.tenant,
         before: transitionBefore,

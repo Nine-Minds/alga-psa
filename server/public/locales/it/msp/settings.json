@@ -269,6 +269,7 @@
         "sendInvitation": "Impossibile inviare l'invito",
         "sendInvitationManual": "Impossibile inviare l'invito. Puo inviarlo manualmente dall'elenco utenti.",
         "createClientPortalUser": "Impossibile creare l'utente del portale clienti",
+        "portalRoleNotConfigured": "Nessun ruolo del portale clienti è configurato per questa organizzazione. Configuri un ruolo del portale clienti e riprovi.",
         "clipboardUnavailable": "L'API degli appunti non e disponibile in questo browser.",
         "copyPortalLink": "Impossibile copiare il link di accesso al portale",
         "fillRequiredFields": "Compila tutti i campi obbligatori",
@@ -286,6 +287,8 @@
         "contactNotFound": "Contatto non trovato.",
         "contactMissingEmailGeneric": "Il contatto non ha un indirizzo e-mail. Aggiungi un indirizzo e-mail al contatto prima di inviare un invito.",
         "contactInvalidEmail": "Il contatto ha un indirizzo e-mail non valido. Aggiorna il contatto con un indirizzo e-mail valido prima di inviare un invito.",
+        "contactInactive": "Questo contatto è inattivo. Riattiva il contatto prima di invitarlo al portale clienti.",
+        "invitationRateLimited": "Troppi tentativi di invito per questo contatto. Riprova più tardi.",
         "invalidEmail": "Inserisci un indirizzo e-mail valido",
         "noDefaultClient": "Nessun client predefinito configurato per questo tenant. Imposta un client predefinito nelle Impostazioni generali.",
         "noDefaultLocation": "Il client predefinito deve avere una sede predefinita configurata per inviare inviti al portale.",
@@ -637,7 +640,8 @@
         "down": "Giù",
         "remove": "Rimuovi",
         "addStatus": "Aggiungi stato",
-        "back": "Torna alle Bacheche"
+        "back": "Torna alle Bacheche",
+        "changeBoardType": "Cambia tipo di bacheca"
       },
       "fields": {
         "boardName": {
@@ -670,6 +674,7 @@
           "label": "Priorità predefinita",
           "placeholder": "Selezionare la priorità predefinita",
           "help": "I nuovi ticket su questa bacheca utilizzeranno questa priorità per impostazione predefinita",
+          "mismatch": "La priorità predefinita salvata non è tra quelle offerte da questa bacheca, quindi viene ignorata. Scelga una priorità per questa bacheca.",
           "none": "Nessuna"
         },
         "slaPolicy": {
@@ -726,6 +731,12 @@
         "defaultBoard": {
           "label": "Bacheca predefinita per i ticket del portale clienti",
           "help": "I nuovi ticket inviati dal portale clienti vengono assegnati a questa bacheca. Solo una bacheca può essere quella predefinita."
+        },
+        "boardType": {
+          "label": "Tipo di bacheca",
+          "itil": "Categorie e priorità ITIL standard",
+          "custom": "Categorie e priorità proprie di questo spazio di lavoro",
+          "mixed": "Categorie: {{categories}}. Priorità: {{priorities}}."
         }
       },
       "dialog": {
@@ -749,7 +760,20 @@
         "importNewName": "Importa con un nome diverso:",
         "importWithOrder": "Importa con ordine {{order}}",
         "importWithResolutions": "Importa con risoluzioni",
-        "removesIntro": "L’eliminazione di questa bacheca rimuoverà anche:"
+        "removesIntro": "L’eliminazione di questa bacheca rimuoverà anche:",
+        "changeBoardTypeTitle": "Cambia tipo di bacheca",
+        "changeBoardTypeConfirm": "Cambia tipo di bacheca",
+        "changeBoardTypeLoading": "Verifica del contenuto di questa bacheca…",
+        "changeBoardTypeToItil": "La bacheca «{{board}}» userà le categorie e le priorità ITIL standard.",
+        "changeBoardTypeToCustom": "La bacheca «{{board}}» userà le categorie e le priorità proprie di questo spazio di lavoro.",
+        "changeBoardTypeKeeps": "Nulla sulla bacheca viene riscritto. Questi elementi mantengono una priorità che la bacheca non offrirà più e richiedono attenzione:",
+        "changeBoardTypeTickets": "{{count}} ticket aperti",
+        "changeBoardTypeInboundDefaults": "{{count}} impostazioni predefinite per le e-mail in arrivo",
+        "changeBoardTypeTemplates": "{{count}} modelli di ticket",
+        "changeBoardTypeSchedules": "{{count}} pianificazioni ricorrenti",
+        "changeBoardTypeSlaNone": "Questa bacheca non ha una policy SLA, quindi i nuovi ticket non ricevono scadenze.",
+        "changeBoardTypeSlaNoTargets": "La policy «{{policy}}» non ha obiettivi per le priorità che questa bacheca userà, quindi i nuovi ticket non ricevono scadenze.",
+        "changeBoardTypeSlaOk": "La policy «{{policy}}» resta assegnata a questa bacheca."
       },
       "importTable": {
         "active": "Attivo"
@@ -801,7 +825,10 @@
           "created": "Bacheca creata con successo",
           "updated": "Bacheca aggiornata con successo",
           "deleted": "Bacheca eliminata con successo",
-          "imported": "Bacheche importate con successo"
+          "imported": "Bacheche importate con successo",
+          "deletedWithCategories": "Bacheca eliminata. Categorie eliminate: {{deletedCount}}. Categorie mantenute per i ticket su altre bacheche: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Priorità ITIL eliminate: {{count}}.",
+          "itilPrioritiesRetained": "Alcune priorità ITIL sono state mantenute perché sono ancora in uso."
         },
         "error": {
           "fetchFailed": "Impossibile caricare le bacheche",
@@ -981,6 +1008,9 @@
         "cannedResponses_other": "risposte predefinite della bacheca",
         "cannedResponses_few": "risposte predefinite della bacheca",
         "cannedResponses_many": "risposte predefinite della bacheca"
+      },
+      "errors": {
+        "noCustomPriorities": "Questa organizzazione non ha priorità proprie per i ticket, quindi non è possibile disattivare le priorità ITIL per una bacheca. Crei prima una priorità."
       }
     },
     "priorities": {
@@ -1433,7 +1463,13 @@
       "appointmentsHelp": "Consenta ai clienti di visualizzare e richiedere appuntamenti dal portale clienti.",
       "appointmentsEnabled": "Gli appuntamenti sono ora disponibili nel portale clienti",
       "appointmentsDisabled": "Gli appuntamenti sono ora nascosti nel portale clienti",
-      "updateFailed": "Impossibile aggiornare le funzionalità del portale clienti"
+      "updateFailed": "Impossibile aggiornare le funzionalità del portale clienti",
+      "invitationValidityLabel": "Validità dell’invito",
+      "invitationValidityHelp": "Per quanto tempo un link di invito al portale clienti rimane utilizzabile. Si applica agli inviti inviati da ora in poi; gli inviti già inviati mantengono il periodo con cui sono stati inviati. Il reinvio restituisce all’invito il periodo completo.",
+      "invitationValidityOption_one": "{{count}} giorno",
+      "invitationValidityOption_other": "{{count}} giorni",
+      "invitationValidityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
+      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni"
     },
     "branding": {
       "title": "Branding e aspetto",
@@ -2553,7 +2589,8 @@
         "noImportableRecords": "Questo pacchetto non conteneva record importabili.",
         "permissionDenied": "Non hai l'autorizzazione per importare o esportare dati.",
         "invalidSpreadsheet": "Impossibile leggere questo foglio di calcolo. Verifica che sia un file CSV o XLSX valido e riprova.",
-        "notAmpPackage": "Questo file non è un pacchetto AMP. Carica un file .amp o .sqlite.",
+        "notAmpPackage": "Questo file non è un pacchetto AMP. Carica un file .amp.",
+        "unsupportedAmpFormat": "Questo pacchetto usa un formato AMP precedente (un semplice file SQLite, AMP 1.x) che non è più supportato. Esportalo di nuovo come pacchetto AMP 2.",
         "tooLarge": "Questo caricamento supera la dimensione massima consentita.",
         "sizeMismatch": "Il caricamento non è stato completato. Riprova.",
         "noRecognizedHeaders": "Nessuna delle colonne di questo foglio di calcolo è stata riconosciuta. Controlla la riga di intestazione e riprova.",

@@ -55,6 +55,8 @@ export interface TicketListViewContext {
     statusIds?: ReadonlySet<string>;
     priorityIds?: ReadonlySet<string>;
     categoryIds?: ReadonlySet<string>;
+    /** Live board-owned copies mapped to the filter's representative category. */
+    categoryAliases?: Readonly<Record<string, string>>;
     clientIds?: ReadonlySet<string>;
     userIds?: ReadonlySet<string>;
     teamIds?: ReadonlySet<string>;
@@ -175,6 +177,8 @@ export function sanitizeTicketListView(
   const collector = new DroppedReferenceCollector();
   const filters = { ...(settings.filters ?? {}) } as Partial<ITicketListFilters>;
   const pseudoStatuses = [TICKET_STATUS_FILTER_OPEN, 'all'];
+  const aliasCategory = (id: string | undefined) => id === undefined ? undefined : known.categoryAliases?.[id] ?? id;
+  const aliasCategories = (ids: string[] | undefined) => ids?.map(id => known.categoryAliases?.[id] ?? id);
 
   const next: Partial<ITicketListFilters> = withoutUndefined({
     ...filters,
@@ -183,9 +187,9 @@ export function sanitizeTicketListView(
     excludeBoardIds: collector.keepList('excludeBoardIds', filters.excludeBoardIds, known.boardIds, [NO_BOARD_VALUE]),
     statusId: collector.keepScalar('statusId', filters.statusId, known.statusIds, pseudoStatuses),
     priorityId: collector.keepScalar('priorityId', filters.priorityId, known.priorityIds, ['all']),
-    categoryId: collector.keepScalar('categoryId', filters.categoryId, known.categoryIds, CATEGORY_SENTINELS),
-    categoryIds: collector.keepList('categoryIds', filters.categoryIds, known.categoryIds, CATEGORY_SENTINELS),
-    excludeCategoryIds: collector.keepList('excludeCategoryIds', filters.excludeCategoryIds, known.categoryIds, CATEGORY_SENTINELS),
+    categoryId: collector.keepScalar('categoryId', aliasCategory(filters.categoryId), known.categoryIds, CATEGORY_SENTINELS),
+    categoryIds: collector.keepList('categoryIds', aliasCategories(filters.categoryIds), known.categoryIds, CATEGORY_SENTINELS),
+    excludeCategoryIds: collector.keepList('excludeCategoryIds', aliasCategories(filters.excludeCategoryIds), known.categoryIds, CATEGORY_SENTINELS),
     clientId: collector.keepScalar('clientId', filters.clientId, known.clientIds),
     assignedToIds: collector.keepList('assignedToIds', filters.assignedToIds, known.userIds, [TICKET_ASSIGNEE_ME]),
     assignedTeamIds: collector.keepList('assignedTeamIds', filters.assignedTeamIds, known.teamIds),

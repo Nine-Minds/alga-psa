@@ -59,7 +59,9 @@ export function ClientNotificationsList() {
   });
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and reset its filters.
   useEffect(() => {
     const requestedTab = tabParam?.toLowerCase();
     const targetTab = requestedTab && NOTIFICATION_TAB_IDS.includes(requestedTab as typeof NOTIFICATION_TAB_IDS[number])
@@ -79,7 +81,8 @@ export function ClientNotificationsList() {
         setNotificationFilters(prev => ({ ...prev, isClosed: false }));
       }
     }
-  }, [tabParam, activeTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on URL changes only; see above
+  }, [tabParam]);
 
   // Fetch initial activities
   const loadActivities = useCallback(async (filters: Partial<ActivityFilters>) => {
