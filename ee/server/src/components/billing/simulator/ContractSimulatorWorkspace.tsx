@@ -913,10 +913,10 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                             )?.contract_line_name ?? "Contract line"}
                             {": "}
                           </span>
-                          {diagnostic.message}
+                          {describeBlocking(diagnostic)}
                         </button>
                       ) : (
-                        diagnostic.message
+                        describeBlocking(diagnostic)
                       )}
                     </li>
                   ))}

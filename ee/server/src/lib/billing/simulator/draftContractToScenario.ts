@@ -435,6 +435,13 @@ export async function draftContractToScenario(
     currency_code: currencyCode,
     available_services: availableServices,
     lines,
+    // A wizard draft cannot carry pricing schedules: ContractDraftSimulationInput
+    // has no schedule field and the wizard has no schedule step — schedules are
+    // authored against a saved contract (contract_pricing_schedules.contract_id
+    // is a saved contract, and the dialog that writes them opens from a saved
+    // contract). A draft therefore has none to load, scoped or contract-wide;
+    // snapshotContractToScenario loads them with their scope once the contract
+    // is saved.
     pricing_schedules: [],
     discounts: draftDiscountsToScenario(draft.discounts),
     adjustments: [],

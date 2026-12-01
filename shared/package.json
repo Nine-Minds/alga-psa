@@ -12,6 +12,7 @@
     "./billingClients/recurringUnitMidPeriodAdjustment": "./dist/billingClients/recurringUnitMidPeriodAdjustment.js",
     "./billingClients/coverageProration": "./dist/billingClients/coverageProration.js",
     "./billingClients/recurringMemberRate": "./dist/billingClients/recurringMemberRate.js",
+    "./billingClients/contractInvoiceAdjustments": "./dist/billingClients/contractInvoiceAdjustments.js",
     "./billingClients/contractMonthlyValue": "./dist/billingClients/contractMonthlyValue.js",
     "./billingClients/quoteDiscountAllocation": "./dist/billingClients/quoteDiscountAllocation.js",
     "./billingClients/quoteConversionDiscounts": "./dist/billingClients/quoteConversionDiscounts.js",
