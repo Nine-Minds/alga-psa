@@ -30,6 +30,7 @@ import {
   type DivergentFrequencyResolution,
 } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
+import { isProtectedContractLineCadenceError } from '../lib/billing/contractLineUpdate';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
@@ -74,6 +75,9 @@ class ContractActionDomainError extends Error {
 }
 
 function contractActionErrorFrom(error: unknown, permissionMessageKey?: string): ContractActionError | null {
+  if (isProtectedContractLineCadenceError(error)) {
+    return actionError((error as Error).message, 'msp/contracts:contractLines.errors.protectedCadenceOwner');
+  }
   if (isClientCadenceFrequencyNotAllowedError(error)) {
     return clientCadenceFrequencyActionError(error);
   }

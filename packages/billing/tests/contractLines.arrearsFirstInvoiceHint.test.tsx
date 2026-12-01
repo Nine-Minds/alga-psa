@@ -28,6 +28,7 @@ const actionMocks = vi.hoisted(() => ({
   updateContractLine: vi.fn(),
   updateContractLineAssociation: vi.fn(),
   upsertBucketConfiguration: vi.fn(),
+  hasContractLineProtectedHistory: vi.fn(),
 }));
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
@@ -66,8 +67,9 @@ vi.mock('@alga-psa/billing/actions/contractLineSaveAction', () => ({
 
 vi.mock('@alga-psa/billing/actions/contractLineAction', () => ({
   updateContractLine: actionMocks.updateContractLine,
-  // No billed history: the lines stay editable.
-  hasContractLineProtectedHistory: vi.fn(async () => false),
+  // Defaults to no billed history (the lines stay fully editable); the
+  // billed-line cases set it per test.
+  hasContractLineProtectedHistory: actionMocks.hasContractLineProtectedHistory,
 }));
 
 vi.mock('@alga-psa/billing/actions/contractLineMappingActions', () => ({
@@ -275,10 +277,67 @@ describe('ContractLines arrears first-invoice hint', () => {
     actionMocks.listBucketPoolsForLine.mockResolvedValue([]);
     actionMocks.getServices.mockResolvedValue({ services: [], totalCount: 0 });
     actionMocks.getDetailedContractLines.mockResolvedValue([line()]);
+    actionMocks.hasContractLineProtectedHistory.mockResolvedValue(false);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  /**
+   * An invoiced line keeps its locked terms, but the mismatch flag has to be
+   * actionable. Confirming the client period it already bills on only changes
+   * the stored label — the engine never reads a client-cadence frequency — so
+   * nothing that was or will be invoiced moves. Switching such a line to the
+   * contract's own schedule would, and is not offered.
+   */
+  describe('a billed line with a flagged frequency mismatch', () => {
+    const billedQuarterlyLine = async () => {
+      actionMocks.hasContractLineProtectedHistory.mockResolvedValue(true);
+      actionMocks.getDetailedContractLines.mockResolvedValue([line({ billing_frequency: 'quarterly' })]);
+      renderLines();
+      fireEvent.click(await screen.findByLabelText('Expand contract line'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      await waitFor(() =>
+        expect(document.getElementById('contract-line-frequency-resolution-radio-line-1')).not.toBeNull());
+    };
+
+    it('offers the confirm choice and no cadence control', async () => {
+      await billedQuarterlyLine();
+
+      expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+      expect(screen.queryByText(/on the contract’s own schedule/)).toBeNull();
+      // Locked terms stay locked.
+      expect(document.getElementById('cadence-owner-line-1')).toBeNull();
+      expect(document.querySelector('[data-automation-id="contract-line-frequency-billed-lock-line-1"]')).not.toBeNull();
+    });
+
+    it('sends only the confirmed frequency with the narrow invoice edit', async () => {
+      await billedQuarterlyLine();
+
+      fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+        line: {
+          invoice_line_description: null,
+          invoice_line_subtitle: null,
+          start_date: null,
+          end_date: null,
+          billing_frequency: 'monthly',
+        },
+      })));
+    });
+
+    it('sends no frequency at all when the mismatch is left alone', async () => {
+      await billedQuarterlyLine();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+        line: { invoice_line_description: null, invoice_line_subtitle: null, start_date: null, end_date: null },
+      })));
+    });
   });
 
   it('canonicalizes a legacy semi_annually frequency in the mismatch badge', async () => {

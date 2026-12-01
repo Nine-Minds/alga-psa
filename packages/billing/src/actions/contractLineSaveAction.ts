@@ -60,7 +60,9 @@ export interface ContractLineEditDraft {
     /**
      * Only meaningful when the line bills on the contract's own schedule, or
      * when the editor moves a line onto the client schedule (then it must state
-     * the client's cycle). Repeating the stored value is never a change.
+     * the client's cycle). Repeating the stored value is never a change. It is
+     * also the one field a BILLED line may still send, to confirm the client
+     * period a flagged mismatch actually bills on.
      */
     billing_frequency?: IContractLine['billing_frequency'];
     minimum_billable_time?: number | null;
@@ -388,7 +390,11 @@ export const saveContractLineEdit = withAuth(async (
         before.billing_timing !== after.billing_timing ||
         before.cadence_owner !== after.cadence_owner ||
         // Contract cadence derives its boundaries from the line's frequency.
-        before.billing_frequency !== after.billing_frequency ||
+        // Under client cadence the frequency is a label the engine never reads,
+        // so confirming it (a flagged mismatch, including on a billed line)
+        // re-shapes nothing and must not rematerialize.
+        (before.billing_frequency !== after.billing_frequency
+          && (after.cadence_owner ?? 'client') === 'contract') ||
         before.start_date !== normalizeContractLineDate(after.start_date) ||
         before.end_date !== normalizeContractLineDate(after.end_date);
       if (periodShapeChanged) {

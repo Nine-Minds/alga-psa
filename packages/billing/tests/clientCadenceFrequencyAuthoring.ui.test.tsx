@@ -196,6 +196,55 @@ describe('ContractLineFrequencyResolution', () => {
     expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
   });
 
+  /**
+   * A line with invoiced history keeps its locked terms, but the mismatch flag
+   * has to be actionable: confirming the client period it already bills on
+   * re-labels it without moving an invoice, while moving it to the contract's
+   * own schedule would change how its future periods bill and is not offered.
+   */
+  describe('on a line with invoiced history', () => {
+    it('offers the confirm choice and not the cadence switch', () => {
+      const { container } = render(
+        <ContractLineFrequencyResolution
+          {...baseProps}
+          storedBillingFrequency="quarterly"
+          allowContractCadence={false}
+        />,
+      );
+      expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+      expect(screen.queryByText(/on the contract’s own schedule/)).toBeNull();
+      expect(
+        container.querySelector('[data-automation-id="contract-line-frequency-billed-lock-line-1"]')?.textContent,
+      ).toContain('has already been invoiced');
+    });
+
+    it('confirming states the client cycle', () => {
+      const onChange = vi.fn();
+      render(
+        <ContractLineFrequencyResolution
+          {...baseProps}
+          onChange={onChange}
+          storedBillingFrequency="quarterly"
+          allowContractCadence={false}
+        />,
+      );
+      fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
+      expect(onChange).toHaveBeenCalledWith({ cadence_owner: 'client', billing_frequency: 'monthly' });
+    });
+
+    it('never turns a billed contract-cadence line frequency into an editable select', () => {
+      render(
+        <ContractLineFrequencyResolution
+          {...baseProps}
+          cadenceOwner="contract"
+          storedBillingFrequency="quarterly"
+          allowContractCadence={false}
+        />,
+      );
+      expect(screen.queryByTestId('contract-line-frequency-line-1')).toBeNull();
+    });
+  });
+
   it('is resolved once the draft states the client cycle', () => {
     render(
       <ContractLineFrequencyResolution

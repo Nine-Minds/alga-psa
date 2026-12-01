@@ -40,6 +40,14 @@ export interface ContractLineFrequencyResolutionProps {
   /** The value the editor will save; undefined means "unchanged". */
   draftBillingFrequency?: string | null;
   clientBillingCycle?: string | null;
+  /**
+   * False on a line that has already been invoiced or claimed: moving it to the
+   * contract's own schedule would re-shape the periods it bills, which the
+   * history protection does not allow (the server refuses it too). Confirming
+   * the client period stays available — under client cadence the engine never
+   * reads the frequency, so it re-labels the line and moves no invoice.
+   */
+  allowContractCadence?: boolean;
   onChange: (patch: { cadence_owner?: 'client' | 'contract'; billing_frequency?: string }) => void;
 }
 
@@ -65,6 +73,7 @@ export function ContractLineFrequencyResolution({
   storedBillingFrequency,
   draftBillingFrequency,
   clientBillingCycle,
+  allowContractCadence = true,
   onChange,
 }: ContractLineFrequencyResolutionProps) {
   const { t } = useTranslation('msp/contracts');
@@ -75,6 +84,9 @@ export function ContractLineFrequencyResolution({
   const resolvedDraft = draftBillingFrequency ?? storedBillingFrequency ?? null;
 
   if (cadenceOwner === 'contract') {
+    // A billed line's ordinary terms stay locked, and its frequency is one of
+    // them under contract cadence (the schedule derives its periods from it).
+    if (!allowContractCadence) return null;
     const selected = canonicalCadenceName(resolvedDraft);
     // Contract cadence materializes periods only for the frequencies it
     // supports. A weekly/bi-weekly line moved here keeps that stored value, so
@@ -149,10 +161,23 @@ export function ContractLineFrequencyResolution({
       {unresolved ? (
         <>
           <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(unresolved)}</p>
-          {unresolved.status === 'unsupported' ? (
+          {unresolved.status === 'unsupported' || !allowContractCadence ? (
             <p className="text-xs text-[rgb(var(--color-text-500))]">
               {t('clientCadenceFrequency.confirmOnlyOption', {
                 defaultValue: 'Confirm the rate per client period to clear this flag.',
+              })}
+            </p>
+          ) : null}
+          {/* A billed line keeps the schedule it was invoiced on: say why the
+              other choice is missing instead of hiding it silently. */}
+          {unresolved.status === 'choice-required' && !allowContractCadence ? (
+            <p
+              className="text-xs text-[rgb(var(--color-text-700))]"
+              data-automation-id={`contract-line-frequency-billed-lock-${lineId}`}
+            >
+              {t('clientCadenceFrequency.contractCadenceLockedByHistory', {
+                defaultValue:
+                  "This line has already been invoiced, so it cannot move to the contract's own schedule — that would change how its future periods bill.",
               })}
             </p>
           ) : null}
@@ -166,7 +191,7 @@ export function ContractLineFrequencyResolution({
                 : onChange({ cadence_owner: 'client', billing_frequency: clientBillingCycle })
             }
             options={[
-              ...(unresolved.status === 'choice-required'
+              ...(unresolved.status === 'choice-required' && allowContractCadence
                 ? [{
                     value: 'contract-cadence',
                     label: t('divergentPresetFrequency.contractCadence', {

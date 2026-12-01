@@ -683,6 +683,7 @@
       "failedToResetRate": "Échec de la réinitialisation du tarif de la ligne",
       "protectedStartDate": "La date de début doit être le {{boundary}} ou antérieure pour inclure l’historique protégé.",
       "protectedEndDate": "La date de fin doit être le {{boundary}} ou postérieure pour inclure l’historique protégé.",
+      "protectedCadenceOwner": "Cette ligne de contrat a déjà été facturée ou verrouillée ; le calendrier selon lequel elle est facturée ne peut donc pas changer. Sa fréquence de facturation peut encore être confirmée comme la période de facturation du client.",
       "cannotEditWithInvoices": "Impossible de modifier la ligne de contrat : ce contrat comporte des factures associées. Les lignes de contrat ne peuvent plus être modifiées une fois les factures générées.",
       "reloadLatest": "Recharger la dernière version"
     },
@@ -3199,6 +3200,7 @@
     "perClientPeriod": "par période de facturation client",
     "billedPerClientPeriod": "Facturé une fois par période de facturation client ({{cycle}}).",
     "confirmOnlyOption": "Confirmez le tarif par période client pour retirer cet indicateur.",
+    "contractCadenceLockedByHistory": "Cette ligne a déjà été facturée ; elle ne peut donc pas passer au calendrier propre du contrat, car cela modifierait la facturation de ses périodes futures.",
     "confirmPerClientPeriod": "Confirmer que le tarif s'applique par période de facturation client ({{cycle}})",
     "intent": {
       "choiceRequired": "Cette ligne est facturée selon le calendrier de facturation du client ({{cycle}}) ; son tarif est donc facturé une fois par période {{cycle}} et une fréquence {{frequency}} serait ignorée. Tarifez la ligne par période {{cycle}} ou basculez-la sur le calendrier propre au contrat pour facturer {{frequency}}.",

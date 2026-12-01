@@ -683,6 +683,7 @@
       "failedToResetRate": "Falha ao redefinir o preço da linha",
       "protectedStartDate": "A data de início deve ser {{boundary}} ou anterior para incluir o histórico protegido.",
       "protectedEndDate": "A data de término deve ser {{boundary}} ou posterior para incluir o histórico protegido.",
+      "protectedCadenceOwner": "Esta linha de contrato já foi faturada ou bloqueada, portanto o calendário em que ela fatura não pode mudar. A frequência de faturamento ainda pode ser confirmada como o período de faturamento do cliente.",
       "cannotEditWithInvoices": "Não é possível editar a linha de contrato: este contrato tem faturas associadas. As linhas de contrato não podem ser editadas depois que as faturas forem geradas.",
       "reloadLatest": "Recarregar a versão mais recente"
     },
@@ -3199,6 +3200,7 @@
     "perClientPeriod": "por período de faturamento do cliente",
     "billedPerClientPeriod": "Faturado uma vez por período de faturamento do cliente ({{cycle}}).",
     "confirmOnlyOption": "Confirme a taxa por período do cliente para remover esta marcação.",
+    "contractCadenceLockedByHistory": "Esta linha já foi faturada, portanto não pode passar para o calendário próprio do contrato — isso mudaria como os seus períodos futuros são faturados.",
     "confirmPerClientPeriod": "Confirmar que a taxa é por período de faturamento do cliente ({{cycle}})",
     "intent": {
       "choiceRequired": "Esta linha é faturada no calendário de faturamento do cliente ({{cycle}}), portanto a sua taxa é cobrada uma vez por período {{cycle}} e uma frequência {{frequency}} seria ignorada. Defina o preço da linha por período {{cycle}} ou mude-a para o calendário próprio do contrato para faturar {{frequency}}.",

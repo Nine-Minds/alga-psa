@@ -9,6 +9,7 @@ import {
 import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { resolveCopiedClientCadenceFrequency, type DivergentFrequencyResolution } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
+import { assertProtectedContractLineCadenceUnchanged } from '../lib/billing/contractLineUpdate';
 
 function normalizeContractLineMapping<T extends Partial<IContractLineMapping>>(
   line: T,
@@ -301,6 +302,9 @@ const ContractLineMapping = {
           contract_line_id: contractLineId,
         })
         .first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);
+      // A billed line keeps the cadence it was invoiced on, through this writer
+      // too: the editor sends the whole mapping object back.
+      await assertProtectedContractLineCadenceUnchanged(db, tenant, contractLineId, existingLine ?? {}, dataToUpdate);
       const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         lineType: existingLine?.contract_line_type ?? null,
         billingFrequency: dataToUpdate.billing_frequency,

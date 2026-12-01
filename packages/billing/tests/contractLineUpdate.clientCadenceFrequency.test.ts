@@ -24,6 +24,8 @@ const STORED_LINE = {
 
 let storedLine: Record<string, unknown> = { ...STORED_LINE };
 let clientBillingCycle: string | null = 'monthly';
+/** Billed/claimed service periods of the line: history that locks its cadence. */
+let protectedClaims: Array<Record<string, unknown>> = [];
 const contractLineUpdate = vi.fn();
 
 const actionMocks = vi.hoisted(() => ({
@@ -96,7 +98,7 @@ const trx: any = (table: string) => {
     builder.where = vi.fn(() => builder);
     builder.select = vi.fn(() => builder);
     builder.forUpdate = vi.fn(() => builder);
-    builder.then = (resolve: any) => resolve([]);
+    builder.then = (resolve: any) => resolve(protectedClaims);
     return builder;
   }
   if (table === 'contract_lines as cl') {
@@ -149,6 +151,7 @@ describe('updateContractLineInTransaction: client-cadence billing frequency', ()
     vi.clearAllMocks();
     storedLine = { ...STORED_LINE };
     clientBillingCycle = 'monthly';
+    protectedClaims = [];
     contractLineUpdate.mockImplementation(async (_trx: unknown, _id: string, data: Record<string, unknown>) => ({
       ...storedLine,
       ...data,
@@ -223,6 +226,46 @@ describe('updateContractLineInTransaction: client-cadence billing frequency', ()
     expect(written.billing_frequency).toBe('monthly');
   });
 
+  /**
+   * A billed line bills on the cadence it was invoiced on. Confirming the client
+   * period it already bills (the mismatch resolution the editor offers) only
+   * re-labels it, so that stays open; moving the cadence owner does not.
+   */
+  describe('on a line with billed history', () => {
+    const billed = () => {
+      protectedClaims = [{ lifecycle_state: 'billed', start: '2026-01-01', end: '2026-02-01' }];
+    };
+
+    it("writes the confirmed client cycle", async () => {
+      billed();
+
+      await update({ billing_frequency: 'monthly' });
+
+      expect(contractLineUpdate.mock.calls[0][2].billing_frequency).toBe('monthly');
+    });
+
+    it.each([
+      { shape: 'cadence owner alone', patch: { cadence_owner: 'contract' } },
+      { shape: 'cadence owner with a frequency', patch: { cadence_owner: 'contract', billing_frequency: 'quarterly' } },
+      { shape: 'cadence owner inside an unrelated edit', patch: { contract_line_name: 'Renamed', cadence_owner: 'contract' } },
+    ])('refuses a cadence change sent as $shape', async ({ patch }) => {
+      billed();
+
+      await expect(update(patch)).rejects.toMatchObject({ code: 'PROTECTED_CONTRACT_LINE_CADENCE_LOCKED' });
+      expect(contractLineUpdate).not.toHaveBeenCalled();
+    });
+
+    it('still saves an unrelated edit that repeats the stored cadence', async () => {
+      billed();
+
+      await update({ contract_line_name: 'Renamed line', cadence_owner: 'client' });
+
+      const written = contractLineUpdate.mock.calls[0][2];
+      expect(written.contract_line_name).toBe('Renamed line');
+      expect(written).not.toHaveProperty('billing_frequency');
+    });
+  });
+
   it('with no owning client there is no rule to apply', async () => {
     clientBillingCycle = null;
 
@@ -243,6 +286,7 @@ describe('saveContractLineEdit: legacy mismatched frequency', () => {
     actionConfigs = [];
     storedLine = { ...STORED_LINE, updated_at: '2026-11-01T00:00:00.000Z' };
     clientBillingCycle = 'monthly';
+    protectedClaims = [];
     contractLineUpdate.mockImplementation(async (_trx: unknown, _id: string, data: Record<string, unknown>) => {
       Object.assign(storedLine, data);
       return { ...storedLine };
@@ -289,6 +333,26 @@ describe('saveContractLineEdit: legacy mismatched frequency', () => {
     expect(await saveContractLineEdit('line-1', input)).toMatchObject({ status: 'contract-line-conflict' });
     expect(contractLineUpdate).not.toHaveBeenCalled();
     expect(actionMocks.memberUpdate).not.toHaveBeenCalled();
+  });
+
+  // The editor of a billed line sends only the narrow invoice fields plus the
+  // confirmed frequency. Under client cadence the engine never reads that
+  // frequency, so the save must not rebuild the line's service periods.
+  it('confirms the client cycle on a billed line without rematerializing', async () => {
+    protectedClaims = [{ lifecycle_state: 'billed', start: '2026-01-01', end: '2026-02-01' }];
+    const input: ContractLineEditDraft = {
+      line: { invoice_line_description: null, invoice_line_subtitle: null, start_date: null, end_date: null, billing_frequency: 'monthly' },
+      members: [], removed_config_ids: [], added_service_ids: [], removed_service_ids: [], bucket_overlays: [],
+      expected_version: await getContractLineEditVersion('line-1') as string,
+    };
+
+    expect(await saveContractLineEdit('line-1', input)).toMatchObject({
+      status: 'saved',
+      rematerialized: false,
+      line: { billing_frequency: 'monthly' },
+    });
+    expect(actionMocks.periods).not.toHaveBeenCalled();
+    expect(actionMocks.blocks).not.toHaveBeenCalled();
   });
 
   it.each(['frequency', 'cadence owner'])('returns the typed refusal for a changed %s without writing', async (change) => {

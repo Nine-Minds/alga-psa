@@ -56,6 +56,65 @@ export async function getProtectedContractLinePeriods(trx: Knex | Knex.Transacti
     };
 }
 
+export const PROTECTED_CONTRACT_LINE_CADENCE_LOCKED_CODE = 'PROTECTED_CONTRACT_LINE_CADENCE_LOCKED';
+
+/**
+ * Refusal for moving a line that has already been invoiced or claimed between
+ * the client's billing schedule and the contract's own one.
+ *
+ * The cadence owner decides where the line's service periods come from, so
+ * changing it on a billed line re-shapes the windows it invoices — exactly what
+ * the protected-history rule exists to prevent. The frequency LABEL of a
+ * client-cadence line may still be confirmed: the engine never reads it there,
+ * so storing the client's cycle clears the mismatch flag and moves nothing that
+ * was or will be invoiced.
+ */
+export class ProtectedContractLineCadenceError extends Error {
+    readonly code = PROTECTED_CONTRACT_LINE_CADENCE_LOCKED_CODE;
+    readonly statusCode = 409;
+
+    constructor() {
+        super(
+            'This contract line has already been invoiced or claimed, so the schedule it bills on cannot change. '
+            + "Its billing frequency can still be confirmed as the client's billing period.",
+        );
+        this.name = 'ProtectedContractLineCadenceError';
+    }
+}
+
+/** Cross-bundle safe check (the class can exist in more than one module graph). */
+export function isProtectedContractLineCadenceError(error: unknown): boolean {
+    return (
+        error instanceof ProtectedContractLineCadenceError
+        || (
+            typeof error === 'object'
+            && error !== null
+            && (error as { code?: unknown }).code === PROTECTED_CONTRACT_LINE_CADENCE_LOCKED_CODE
+        )
+    );
+}
+
+/**
+ * Refuses a cadence-owner change on a line with billed or claimed history,
+ * however the request is shaped (an unchanged value is not a change). Called by
+ * every write path that can set `cadence_owner`.
+ */
+export async function assertProtectedContractLineCadenceUnchanged(
+    trx: Knex | Knex.Transaction,
+    tenant: string,
+    contractLineId: string,
+    stored: { cadence_owner?: IContractLine['cadence_owner'] | null },
+    requested: { cadence_owner?: IContractLine['cadence_owner'] | null },
+): Promise<void> {
+    const storedOwner = stored.cadence_owner ?? 'client';
+    if (requested.cadence_owner === undefined || requested.cadence_owner === null) return;
+    if (requested.cadence_owner === storedOwner) return;
+    const protectedPeriods = await getProtectedContractLinePeriods(trx, tenant, contractLineId);
+    if (protectedPeriods.earliestStart || protectedPeriods.latestEnd) {
+        throw new ProtectedContractLineCadenceError();
+    }
+}
+
 export async function getActiveContractLineAssignmentWindow(
     trx: Knex | Knex.Transaction,
     tenant: string,
@@ -264,6 +323,16 @@ export async function updateContractLineInTransaction(
             throw new Error(`Protected line end date must be on or after ${protectedPeriods.latestEnd} because that is the latest protected service-period end.`);
         }
     }
+    // A billed line bills on the cadence it was invoiced on. The frequency label
+    // may still be confirmed (the policy below normalizes it), but the owner
+    // cannot move.
+    if (
+        (safeUpdateData.cadence_owner ?? null) !== null
+        && safeUpdateData.cadence_owner !== (existingPlan.cadence_owner ?? 'client')
+        && (protectedPeriods.earliestStart || protectedPeriods.latestEnd)
+    ) {
+        throw new ProtectedContractLineCadenceError();
+    }
     if (typeof safeUpdateData.invoice_line_description === 'string') {
         safeUpdateData.invoice_line_description = safeUpdateData.invoice_line_description.trim() || null;
     }
@@ -329,6 +398,9 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
         }
         if (error instanceof ContractLineTimingNotAllowedError) {
             return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+        }
+        if (isProtectedContractLineCadenceError(error)) {
+            return actionError(error.message, 'msp/contracts:contractLines.errors.protectedCadenceOwner');
         }
         if (isClientCadenceFrequencyNotAllowedError(error)) {
             return clientCadenceFrequencyActionError(error);

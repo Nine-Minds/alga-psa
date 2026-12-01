@@ -683,6 +683,7 @@
       "failedToResetRate": "Det gick inte att återställa radens taxa",
       "protectedStartDate": "Startdatum måste vara senast {{boundary}} för att inkludera skyddad tjänstehistorik.",
       "protectedEndDate": "Slutdatum måste vara tidigast {{boundary}} för att inkludera skyddad tjänstehistorik.",
+      "protectedCadenceOwner": "Den här avtalsraden har redan fakturerats eller låsts, så schemat den faktureras enligt kan inte ändras. Dess faktureringsfrekvens kan fortfarande bekräftas som kundens faktureringsperiod.",
       "cannotEditWithInvoices": "Avtalsraden kan inte redigeras: det finns fakturor kopplade till avtalet. Avtalsrader kan inte redigeras när fakturor har skapats.",
       "reloadLatest": "Ladda senaste versionen"
     },
@@ -3199,6 +3200,7 @@
     "perClientPeriod": "per kundens faktureringsperiod",
     "billedPerClientPeriod": "Faktureras en gång per kundens faktureringsperiod ({{cycle}}).",
     "confirmOnlyOption": "Bekräfta priset per kundperiod för att ta bort markeringen.",
+    "contractCadenceLockedByHistory": "Den här raden har redan fakturerats och kan därför inte flyttas till avtalets eget schema – det skulle ändra hur dess framtida perioder faktureras.",
     "confirmPerClientPeriod": "Bekräfta att priset gäller per kundens faktureringsperiod ({{cycle}})",
     "intent": {
       "choiceRequired": "Den här raden faktureras enligt kundens faktureringsschema ({{cycle}}), så dess pris debiteras en gång per {{cycle}} period och en frekvens på {{frequency}} skulle ignoreras. Prissätt raden per {{cycle}} period, eller flytta den till avtalets eget schema för att fakturera {{frequency}}.",

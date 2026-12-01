@@ -683,6 +683,7 @@
       "failedToResetRate": "Zurücksetzen des Positionspreises fehlgeschlagen",
       "protectedStartDate": "Das Startdatum muss am oder vor dem {{boundary}} liegen, damit geschützte Leistungszeiträume enthalten bleiben.",
       "protectedEndDate": "Das Enddatum muss am oder nach dem {{boundary}} liegen, damit geschützte Leistungszeiträume enthalten bleiben.",
+      "protectedCadenceOwner": "Diese Vertragslinie wurde bereits abgerechnet oder gesperrt, daher kann der Zeitplan, nach dem sie abrechnet, nicht geändert werden. Ihre Abrechnungsfrequenz kann weiterhin als Kundenabrechnungszeitraum bestätigt werden.",
       "cannotEditWithInvoices": "Vertragslinie kann nicht bearbeitet werden: Zu diesem Vertrag gibt es zugeordnete Rechnungen. Vertragslinien können nicht mehr bearbeitet werden, sobald Rechnungen erstellt wurden.",
       "reloadLatest": "Aktuelle Version laden"
     },
@@ -3199,6 +3200,7 @@
     "perClientPeriod": "pro Kundenabrechnungszeitraum",
     "billedPerClientPeriod": "Wird einmal pro Kundenabrechnungszeitraum ({{cycle}}) berechnet.",
     "confirmOnlyOption": "Bestätigen Sie den Tarif pro Kundenzeitraum, um diese Markierung zu entfernen.",
+    "contractCadenceLockedByHistory": "Diese Linie wurde bereits abgerechnet und kann daher nicht auf den eigenen Zeitplan des Vertrags wechseln – das würde ändern, wie ihre künftigen Zeiträume abgerechnet werden.",
     "confirmPerClientPeriod": "Bestätigen, dass der Tarif pro Kundenabrechnungszeitraum ({{cycle}}) gilt",
     "intent": {
       "choiceRequired": "Diese Position wird nach dem Kundenabrechnungsplan ({{cycle}}) fakturiert; ihr Tarif wird daher einmal pro {{cycle}} Zeitraum berechnet und eine Frequenz von {{frequency}} würde ignoriert. Kalkulieren Sie die Position pro {{cycle}} Zeitraum oder stellen Sie sie auf den eigenen Vertragsplan um, um {{frequency}} abzurechnen.",

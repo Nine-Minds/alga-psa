@@ -972,7 +972,16 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         start_date: editLineData.start_date || null,
         end_date: editLineData.end_date || null,
       };
-      const line: ContractLineEditDraft['line'] = pricingOnly ? narrowInvoiceEdit : {
+      const line: ContractLineEditDraft['line'] = pricingOnly ? {
+        ...narrowInvoiceEdit,
+        // The one cadence field a billed line may still write: the frequency it
+        // is confirmed to bill per client period. Sent only when the user
+        // actually resolved the mismatch, and never with a cadence owner — the
+        // server refuses a cadence change on a billed line.
+        ...(editLineData.billing_frequency !== undefined
+          ? { billing_frequency: editLineData.billing_frequency }
+          : {}),
+      } : {
         billing_timing: resolveEffectiveBillingTiming(
           contractLines.find((l) => l.contract_line_id === contractLineId)?.contract_line_type,
           editLineData.billing_timing,
@@ -1884,13 +1893,21 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       : t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' })}
                                   </p>
                                 )}
-                                {editingLineId === line.contract_line_id && !pricingOnly ? (
+                                {/* A billed line keeps its locked terms, but a
+                                    flagged frequency mismatch must still be
+                                    resolvable: confirming the client period
+                                    re-labels the line and moves no invoice. */}
+                                {editingLineId === line.contract_line_id
+                                  && (!pricingOnly || (line.cadence_owner ?? 'client') === 'client') ? (
                                   <ContractLineFrequencyResolution
                                     lineId={line.contract_line_id}
-                                    cadenceOwner={(editLineData.cadence_owner || line.cadence_owner || 'client') as 'client' | 'contract'}
+                                    cadenceOwner={(pricingOnly
+                                      ? (line.cadence_owner || 'client')
+                                      : (editLineData.cadence_owner || line.cadence_owner || 'client')) as 'client' | 'contract'}
                                     storedBillingFrequency={line.billing_frequency}
                                     draftBillingFrequency={editLineData.billing_frequency}
                                     clientBillingCycle={clientBillingCycle}
+                                    allowContractCadence={!pricingOnly}
                                     onChange={(patch) => setEditLineData({ ...editLineData, ...patch })}
                                   />
                                 ) : null}

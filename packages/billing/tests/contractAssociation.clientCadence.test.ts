@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   line: {} as Record<string, unknown>, writes: [] as Record<string, unknown>[],
+  /** Billed/claimed service periods of the line: history that locks its cadence. */
+  claims: [] as Record<string, unknown>[],
   authorize: vi.fn(), periods: vi.fn(), blocks: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
@@ -27,6 +29,10 @@ vi.mock('@alga-psa/db', () => ({
       table: (name: string) => {
         const query: any = {
           where: () => query,
+          whereNotNull: () => query,
+          whereNotIn: () => query,
+          // Billed/claimed history and invoice detail rows (the cadence lock).
+          select: async () => (name === 'recurring_service_periods' ? state.claims : []),
           first: async () => name === 'contract_templates' ? undefined
             : name === 'contracts as ct' ? { contract_id: 'contract', billing_cycle: 'monthly' } : { ...state.line },
           update: (payload: any) => {
@@ -50,6 +56,7 @@ import { addContractLine } from '../src/actions/contractLineMappingActions';
 beforeEach(() => {
   vi.clearAllMocks();
   state.writes.length = 0;
+  state.claims.length = 0;
   state.line = {
     tenant: 'tenant', contract_id: 'contract', contract_line_id: 'line',
     contract_line_type: 'Fixed', cadence_owner: 'contract', billing_frequency: 'quarterly', billing_timing: 'arrears',
@@ -87,6 +94,34 @@ describe.each(['exported action', 'mapping model'] as const)('%s association fre
     expect(state.line).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
     expect(state.writes).toHaveLength(1);
     if (path === 'exported action') expect(state.periods).toHaveBeenCalled();
+  });
+
+  // This writer takes the whole mapping object, so it is another shape the
+  // cadence of a billed line could change through. It cannot.
+  it('refuses a cadence change on a billed line', async () => {
+    state.claims.push({ lifecycle_state: 'billed', start: '2026-01-01', end: '2026-02-01' });
+
+    if (path === 'exported action') {
+      // The action surfaces it as the translated refusal the editor shows.
+      expect(await save({ cadence_owner: 'client', billing_frequency: 'monthly' })).toMatchObject({
+        messageKey: 'msp/contracts:contractLines.errors.protectedCadenceOwner',
+      });
+    } else {
+      await expect(save({ cadence_owner: 'client', billing_frequency: 'monthly' })).rejects.toMatchObject({
+        code: 'PROTECTED_CONTRACT_LINE_CADENCE_LOCKED',
+      });
+    }
+    expect(state.writes).toEqual([]);
+    expect(state.periods).not.toHaveBeenCalled();
+  });
+
+  it('still saves a billed line when the cadence is only repeated', async () => {
+    state.claims.push({ lifecycle_state: 'billed', start: '2026-01-01', end: '2026-02-01' });
+
+    await save({ cadence_owner: 'contract', custom_rate: 95000 });
+
+    expect(state.writes).toHaveLength(1);
+    expect(state.line).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly', custom_rate: 95000 });
   });
 });
 

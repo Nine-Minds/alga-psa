@@ -35,6 +35,7 @@ import {
   type TemplateAmountSlotKind,
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveClonedRate } from '../lib/billing/pricing/resolveFixedLineRate';
+import { assertProtectedContractLineCadenceUnchanged } from '../lib/billing/contractLineUpdate';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from '@alga-psa/shared/billingClients/fixedMemberRate';
 
 export type DetailedContractLine = IContractLineMapping & {
@@ -1416,6 +1417,9 @@ export async function updateContractLine(
   const existingLine = await tenantScopedTable(knex, tenant, 'contract_lines')
     .where({ contract_id: contractId, contract_line_id: contractLineId })
     .first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);
+  // A billed line bills on the cadence it was invoiced on, through this writer
+  // too (display order / rate edits come here with the whole mapping object).
+  await assertProtectedContractLineCadenceUnchanged(knex, tenant, contractLineId, existingLine ?? {}, payload);
   const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
     lineType: existingLine?.contract_line_type ?? null,
     billingFrequency: payload.billing_frequency,

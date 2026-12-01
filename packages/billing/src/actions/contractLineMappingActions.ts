@@ -19,6 +19,7 @@ import {
 import { normalizeLiveRecurringStorage, normalizeRecurringStorageForLineType } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError, type DivergentFrequencyResolution } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { isProtectedContractLineCadenceError } from '../lib/billing/contractLineUpdate';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { toDateOnly } from '../lib/billing/dateOnly';
 import { assertContractLineMutationAuthorized, ContractScopeError } from '../lib/billing/contractAuthorization';
@@ -39,6 +40,9 @@ class ContractLineMappingDomainError extends Error {
 }
 
 function contractLineMappingActionErrorFrom(error: unknown): ContractLineMappingActionError | null {
+  if (isProtectedContractLineCadenceError(error)) {
+    return actionError((error as Error).message, 'msp/contracts:contractLines.errors.protectedCadenceOwner');
+  }
   if (isClientCadenceFrequencyNotAllowedError(error)) {
     return clientCadenceFrequencyActionError(error);
   }
