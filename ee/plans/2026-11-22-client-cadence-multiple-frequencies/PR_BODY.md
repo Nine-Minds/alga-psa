@@ -222,6 +222,14 @@ with a quarterly client-cadence template line was answered "choice required" eve
 when the request stated a choice. Omitting it on a divergent line is still a 400
 describing both options, and nothing is written.
 
+**`POST /api/v1/client-contract-lines` still answers 409 for a duplicate clone of
+the same template line, including a divergent one.** Its duplicate guard compares
+the cadence columns the clone will write, which for a `client-period` resolution
+is the client's cycle rather than the template's authored frequency; comparing the
+template's own value would have matched nothing and let a second identical clone
+through. The copy's cadence is therefore resolved before the guard runs, so an
+unresolved divergent copy is still the 400 below and nothing is written either way.
+
 **The generic `POST /api/v1/contract-lines` and its bulk variant keep main's
 request shape: no `contract_id`, so they still author a line that belongs to no
 contract.** An earlier round of this card accepted a destination there, which

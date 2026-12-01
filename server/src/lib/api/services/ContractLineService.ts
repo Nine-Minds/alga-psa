@@ -1899,17 +1899,6 @@ export class ContractLineService extends BaseService<IContractLine> {
         );
       }
 
-      // The client contract owns the live cloned line. Reject only true duplicate
-      // clones inside that target contract rather than colliding on the removed
-      // client_contract_lines assignment rows.
-      await this.validateNoOverlappingAssignments(
-        data,
-        templateLine,
-        targetContractId,
-        context,
-        trx,
-      );
-
       // Renewed or replacement assignments must create a fresh line identity so
       // historical recurring detail periods stay attached to the superseded line.
       // The template link stays as provenance on the assignment/response, but
@@ -1924,6 +1913,10 @@ export class ContractLineService extends BaseService<IContractLine> {
       // divergent client-cadence copy needs the caller's explicit
       // `divergent_frequency_resolution` (otherwise a 400 naming both options,
       // raised before anything is written).
+      // Resolved BEFORE the duplicate-clone guard below, because the guard has
+      // to look for the cadence columns this clone will actually write: a
+      // divergent copy stores the client's cycle, so comparing the template's
+      // own frequency would match nothing and let a second identical clone in.
       const copiedCadence = resolveCopiedClientCadenceFrequency({
         sourceCadenceOwner: templateLine.cadence_owner,
         sourceBillingFrequency: templateLine.billing_frequency,
@@ -1939,6 +1932,23 @@ export class ContractLineService extends BaseService<IContractLine> {
         billing_timing: templateLine.billing_timing,
         cadence_owner: copiedCadence.cadence_owner,
       }, templateLine.contract_line_type);
+
+      // The client contract owns the live cloned line. Reject only true duplicate
+      // clones inside that target contract rather than colliding on the removed
+      // client_contract_lines assignment rows.
+      await this.validateNoOverlappingAssignments(
+        data,
+        templateLine,
+        targetContractId,
+        {
+          billing_frequency: copiedCadence.billing_frequency ?? templateLine.billing_frequency,
+          billing_timing: templateRecurringStorage.billing_timing,
+          cadence_owner: templateRecurringStorage.cadence_owner,
+        },
+        context,
+        trx,
+      );
+
       const newContractLineId = uuidv4();
       // The template's amounts in the TARGET contract's currency. The template
       // line's own custom_rate / overtime_rate columns are in the template's
@@ -2851,31 +2861,40 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
   }
 
+  /**
+   * A duplicate clone is one whose stored row would be indistinguishable from a
+   * live line already in the target contract, so the comparison has to use the
+   * cadence columns the clone WILL write (`clonedCadence`) rather than the
+   * template's own: a divergent client-cadence copy stores the client's cycle,
+   * and comparing the template's authored frequency would match nothing and let
+   * the same clone in twice.
+   */
   private async validateNoOverlappingAssignments(
     data: CreateClientContractLineData,
     templateLine: IContractLine,
     targetContractId: string,
+    clonedCadence: {
+      billing_frequency: string | null;
+      billing_timing: 'arrears' | 'advance' | null;
+      cadence_owner: 'client' | 'contract' | null;
+    },
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
-    const templateRecurringStorage = normalizeRecurringStorageForLineType({
-      billing_timing: templateLine.billing_timing,
-      cadence_owner: templateLine.cadence_owner,
-    }, templateLine.contract_line_type);
     const clonedCustomRate = data.custom_rate ?? templateLine.custom_rate ?? null;
     const overlapping = await tenantDb(trx, context.tenant).table('contract_lines')
       .where('contract_id', targetContractId)
       .where('is_active', true)
       .where('contract_line_name', templateLine.contract_line_name)
       .where('description', templateLine.description ?? null)
-      .where('billing_frequency', templateLine.billing_frequency)
+      .where('billing_frequency', clonedCadence.billing_frequency)
       .where('contract_line_type', templateLine.contract_line_type)
       .where('service_category', templateLine.service_category ?? data.service_category ?? null)
-      .where('billing_timing', templateRecurringStorage.billing_timing)
-      .where('cadence_owner', templateRecurringStorage.cadence_owner)
+      .where('billing_timing', clonedCadence.billing_timing)
+      .where('cadence_owner', clonedCadence.cadence_owner)
       .where('custom_rate', clonedCustomRate)
       .first();
-    
+
     if (overlapping) {
       throw new ConflictError('Client contract already has an active cloned line matching this template assignment');
     }

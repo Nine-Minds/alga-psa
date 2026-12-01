@@ -379,7 +379,9 @@ async function assignTemplateLine(options: {
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
   vi.spyOn(service as any, 'getExistingPlan').mockResolvedValue({ ...TEMPLATE_LINE, ...options.templateLine });
   vi.spyOn(service as any, 'validateClientExists').mockResolvedValue(undefined);
-  vi.spyOn(service as any, 'validateNoOverlappingAssignments').mockResolvedValue(undefined);
+  const overlapGuard = vi
+    .spyOn(service as any, 'validateNoOverlappingAssignments')
+    .mockResolvedValue(undefined);
   vi.spyOn(service as any, 'generateClientPlanLinks').mockReturnValue([]);
 
   const assign = () =>
@@ -396,7 +398,7 @@ async function assignTemplateLine(options: {
       { tenant: 'tenant-1', userId: 'user-1' } as any,
     );
 
-  return { assign, inserts };
+  return { assign, inserts, overlapGuard };
 }
 
 describe('ContractLineService.assignPlanToClient: template copy onto a client', () => {
@@ -465,6 +467,40 @@ describe('ContractLineService.assignPlanToClient: template copy onto a client', 
     await assign();
     expect(inserts[0].billing_frequency).toBe('monthly');
     expect(inserts[0].cadence_owner).toBe('client');
+  });
+
+  it('hands the duplicate-clone guard the cadence columns the clone will write', async () => {
+    const { assign, inserts, overlapGuard } = await assignTemplateLine({ resolution: 'client-period' });
+
+    await assign();
+
+    // Without this the guard would look for the template's own 'quarterly' row,
+    // find nothing, and a second identical clone of the same template line would
+    // be accepted instead of the 409 this endpoint has always returned.
+    expect(overlapGuard).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'live-contract-1',
+      { billing_frequency: 'monthly', billing_timing: 'arrears', cadence_owner: 'client' },
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(inserts[0].billing_frequency).toBe('monthly');
+  });
+
+  it("hands the guard the contract cadence when the copy takes the contract's schedule", async () => {
+    const { overlapGuard, assign } = await assignTemplateLine({ resolution: 'contract-cadence' });
+
+    await assign();
+
+    expect(overlapGuard).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'live-contract-1',
+      { billing_frequency: 'quarterly', billing_timing: 'arrears', cadence_owner: 'contract' },
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });
 
