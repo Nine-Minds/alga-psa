@@ -14,6 +14,7 @@
  */
 
 import type {
+  ChargePeriodQuantity,
   ContractScenario,
   IBillingPeriod,
   ScenarioBucketConfig,
@@ -584,7 +585,11 @@ export class ScenarioChargeSource implements ContractChargeSource {
           : null,
       },
       taxContext: this.input.taxPorts,
-      metadata: { lineCycle, quantityLabel: cadenceQuantityLabel(lineCycle) },
+      metadata: {
+        lineCycle,
+        quantityLabel: cadenceQuantityLabel(lineCycle),
+        periodQuantity: cadencePeriodQuantity(lineCycle),
+      },
     };
   }
 
@@ -936,19 +941,29 @@ function usageUnitForPool(line: ScenarioLine, serviceId: string | undefined): st
     : "units";
 }
 
-function cadenceQuantityLabel(lineCycle: string): string {
+/**
+ * A recurring charge bills one service period, so its quantity IS that period.
+ * Carried as structure (unit + count) because the screen localizes it; the label
+ * below stays only for readers that have no locale (fixtures, comparisons).
+ */
+function cadencePeriodQuantity(lineCycle: string): ChargePeriodQuantity {
   switch (lineCycle) {
     case "weekly":
-      return "1 week";
+      return { unit: "week", count: 1 };
     case "bi-weekly":
-      return "2 weeks";
+      return { unit: "week", count: 2 };
     case "quarterly":
-      return "3 months";
+      return { unit: "month", count: 3 };
     case "semi-annually":
-      return "6 months";
+      return { unit: "month", count: 6 };
     case "annually":
-      return "12 months";
+      return { unit: "month", count: 12 };
     default:
-      return "1 month";
+      return { unit: "month", count: 1 };
   }
+}
+
+function cadenceQuantityLabel(lineCycle: string): string {
+  const { unit, count } = cadencePeriodQuantity(lineCycle);
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
 }

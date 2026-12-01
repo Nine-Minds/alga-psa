@@ -2647,7 +2647,17 @@
       "subtotal": "Suma częściowa",
       "tax": "Podatek",
       "title": "Symulowana faktura {{period}}",
-      "total": "Razem"
+      "total": "Razem",
+      "quantityPeriod": {
+        "month_one": "{{count}} miesiąc",
+        "month_few": "{{count}} miesiące",
+        "month_many": "{{count}} miesięcy",
+        "month_other": "{{count}} miesiąca",
+        "week_one": "{{count}} tydzień",
+        "week_few": "{{count}} tygodnie",
+        "week_many": "{{count}} tygodni",
+        "week_other": "{{count}} tygodnia"
+      }
     },
     "loadFailed": "Nie udało się załadować scenariusza umowy.",
     "loadingSnapshot": "Ładowanie scenariusza…",

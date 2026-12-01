@@ -738,7 +738,9 @@ it.each(['weekly', 'bi-weekly'] as const)('assigns client-owned %s service perio
   const horizon = { start_date: '2026-11-02T00:00:00Z', period_count: 6 };
   const schedule = {
     billing_cycle: cycle,
-    anchor: { day_of_month: null, month_of_year: null, day_of_week: 1, reference_date: '2026-11-02' },
+    // UTC midnight, the shape the schedule loader normalizes a stored reference
+    // date to; a date-only string parses as LOCAL midnight and is rejected.
+    anchor: { day_of_month: null, month_of_year: null, day_of_week: 1, reference_date: '2026-11-02T00:00:00Z' },
   };
   const records = generateLineServicePeriods({
     line: buildLine({ cadence_owner: 'client', billing_frequency: 'quarterly', billing_timing: 'advance' }),
@@ -757,7 +759,14 @@ it.each(['weekly', 'bi-weekly'] as const)('assigns client-owned %s service perio
 });
 
 
-it.each([['weekly', '1 week'], ['bi-weekly', '2 weeks']])('labels a %s fixed charge in weeks', async (lineCycle, quantityLabel) => {
+// The period a recurring charge bills is carried as structure, so the screen
+// renders it through its own locale keys; the label is only the locale-less
+// fallback. A count of weeks never reaches presentation as prose.
+it.each([
+  ['weekly', { unit: 'week', count: 1 }, '1 week'],
+  ['bi-weekly', { unit: 'week', count: 2 }, '2 weeks'],
+  ['quarterly', { unit: 'month', count: 3 }, '3 months'],
+])('states the billed period of a %s fixed charge', async (lineCycle, periodQuantity, quantityLabel) => {
   const source = new ScenarioChargeSource({
     scenario: { pricing_schedules: [] },
     line: buildLine({ cadence_owner: 'client', billing_frequency: lineCycle, custom_rate: 90000 }),
@@ -765,5 +774,5 @@ it.each([['weekly', '1 week'], ['bi-weekly', '2 weeks']])('labels a %s fixed cha
     lineCycle, taxPorts: {},
   } as any);
   const charge = await source.fixed({ servicePeriodStartExclusive: '2026-11-02', servicePeriodEndExclusive: '2026-11-09' } as any);
-  expect(charge?.metadata).toMatchObject({ lineCycle, quantityLabel });
+  expect(charge?.metadata).toMatchObject({ lineCycle, periodQuantity, quantityLabel });
 });

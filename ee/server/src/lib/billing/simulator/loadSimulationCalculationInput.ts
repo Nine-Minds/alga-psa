@@ -588,6 +588,11 @@ export function buildSimulatedPeriod(
     (canonicalLine, lineIndex) => {
       const obligation = obligationById.get(canonicalLine.obligationId);
       const unit = obligation?.metadata?.quantityLabel;
+      // A recurring charge's quantity IS its billed period, so the label is already
+      // complete ("3 months", "2 weeks") and the displayed quantity must not be
+      // prefixed to it. The structured period says so; sniffing the label text for
+      // "month" said so only for the month cycles.
+      const periodQuantity = obligation?.metadata?.periodQuantity;
       const displayQuantity = presentedQuantity(
         canonicalLine,
         // sourceCharges and lines keep the same order (calculateContractBilling).
@@ -600,13 +605,18 @@ export function buildSimulatedPeriod(
           : canonicalLine.chargeFamily === "hourBlockDraw"
             ? ("block_draw" as const)
             : null;
+      const periodLine =
+        !blockLine &&
+        canonicalLine.chargeFamily !== "discount" &&
+        canonicalLine.chargeFamily !== "adjustment" &&
+        periodQuantity != null;
       const quantityLabel = blockLine
         ? `${formatHours(displayQuantity)} hrs`
         : canonicalLine.chargeFamily === "discount"
           ? "discount"
           : canonicalLine.chargeFamily === "adjustment"
             ? "adjustment"
-            : unit?.includes("month")
+            : periodLine && unit
               ? unit
               : `${formatHours(displayQuantity)} ${unit ?? resolveUnitOfMeasure({ fallback: 'C62' }).pluralLabel}`;
       const adjustmentIndex =
@@ -640,6 +650,7 @@ export function buildSimulatedPeriod(
               ),
         charge_type: chargeType,
         quantity_label: quantityLabel,
+        ...(periodLine && periodQuantity ? { quantity_period: periodQuantity } : {}),
         rate_label: formatCents(canonicalLine.unitRate, scenario.currency_code),
         quantity: displayQuantity,
         unit_price: canonicalLine.unitRate,

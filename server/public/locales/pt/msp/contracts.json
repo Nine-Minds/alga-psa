@@ -2637,7 +2637,13 @@
       "subtotal": "Subtotal",
       "tax": "Impostos",
       "title": "Fatura simulada de {{period}}",
-      "total": "Total"
+      "total": "Total",
+      "quantityPeriod": {
+        "month_one": "{{count}} mês",
+        "month_other": "{{count}} meses",
+        "week_one": "{{count}} semana",
+        "week_other": "{{count}} semanas"
+      }
     },
     "loadFailed": "Falha ao carregar o cenário do contrato.",
     "loadingSnapshot": "Carregando cenário…",

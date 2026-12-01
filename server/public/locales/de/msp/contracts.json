@@ -2637,7 +2637,13 @@
       "subtotal": "Zwischensumme",
       "tax": "Steuer",
       "title": "Simulierte Rechnung {{period}}",
-      "total": "Gesamt"
+      "total": "Gesamt",
+      "quantityPeriod": {
+        "month_one": "{{count}} Monat",
+        "month_other": "{{count}} Monate",
+        "week_one": "{{count}} Woche",
+        "week_other": "{{count}} Wochen"
+      }
     },
     "loadFailed": "Das Vertragsszenario konnte nicht geladen werden.",
     "loadingSnapshot": "Szenario wird geladen…",

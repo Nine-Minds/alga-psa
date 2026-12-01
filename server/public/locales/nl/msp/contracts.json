@@ -2637,7 +2637,13 @@
       "subtotal": "Subtotaal",
       "tax": "Btw",
       "title": "Gesimuleerde factuur {{period}}",
-      "total": "Totaal"
+      "total": "Totaal",
+      "quantityPeriod": {
+        "month_one": "{{count}} maand",
+        "month_other": "{{count}} maanden",
+        "week_one": "{{count}} week",
+        "week_other": "{{count}} weken"
+      }
     },
     "loadFailed": "Het contractscenario kon niet worden geladen.",
     "loadingSnapshot": "Scenario laden…",

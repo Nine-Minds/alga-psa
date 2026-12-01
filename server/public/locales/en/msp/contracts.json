@@ -2637,7 +2637,13 @@
       "subtotal": "Subtotal",
       "tax": "Tax",
       "title": "{{period}} simulated invoice",
-      "total": "Total"
+      "total": "Total",
+      "quantityPeriod": {
+        "month_one": "{{count}} month",
+        "month_other": "{{count}} months",
+        "week_one": "{{count}} week",
+        "week_other": "{{count}} weeks"
+      }
     },
     "loadFailed": "Failed to load the contract scenario.",
     "loadingSnapshot": "Loading scenario…",

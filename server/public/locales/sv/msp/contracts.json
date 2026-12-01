@@ -2637,7 +2637,13 @@
       "subtotal": "Delsumma",
       "tax": "Moms",
       "title": "Simulerad faktura för {{period}}",
-      "total": "Totalt"
+      "total": "Totalt",
+      "quantityPeriod": {
+        "month_one": "{{count}} månad",
+        "month_other": "{{count}} månader",
+        "week_one": "{{count}} vecka",
+        "week_other": "{{count}} veckor"
+      }
     },
     "loadFailed": "Det gick inte att läsa in avtalsscenariot.",
     "loadingSnapshot": "Läser in scenario…",

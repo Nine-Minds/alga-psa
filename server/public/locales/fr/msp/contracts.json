@@ -2637,7 +2637,13 @@
       "subtotal": "Sous-total",
       "tax": "Taxes",
       "title": "Facture simulée de {{period}}",
-      "total": "Total"
+      "total": "Total",
+      "quantityPeriod": {
+        "month_one": "{{count}} mois",
+        "month_other": "{{count}} mois",
+        "week_one": "{{count}} semaine",
+        "week_other": "{{count}} semaines"
+      }
     },
     "loadFailed": "Échec du chargement du scénario de contrat.",
     "loadingSnapshot": "Chargement du scénario…",
