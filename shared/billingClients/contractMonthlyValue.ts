@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { allocateByLargestRemainder, evaluateContractInvoiceAdjustments, type AutomaticDiscountPolicy, type DiscountScope, type InvoiceAdjustmentCharge } from './contractInvoiceAdjustments';
 import { loadContractValuationPeriods, valuationDateOnly, valuationDay, type ValuationAssignment } from './contractValuationPeriods';
+import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './invoiceProfileScope';
 import { tenantDb } from '@alga-psa/db';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
@@ -176,6 +177,10 @@ interface ContractValuation {
   monthlyValueCentsByAssignment: Map<string, number>;
 }
 
+interface DiscountValuationAssignment extends ValuationAssignment {
+  billingProfileId?: string | null;
+}
+
 /**
  * Canonical per-contract fixed monthly valuation shared by the contract
  * overview, contract reports, the report summary, and renewal/expiration
@@ -240,6 +245,7 @@ async function computeContractValuations(
       'cln.cadence_owner',
       'cln.start_date',
       'cln.end_date',
+      'cln.billing_profile_id',
     )) as Array<{
       contract_line_id: string;
       contract_id: string;
@@ -249,6 +255,7 @@ async function computeContractValuations(
       cadence_owner?: string;
       start_date?: string | Date | null;
       end_date?: string | Date | null;
+      billing_profile_id?: string | null;
     }>;
 
   const fixedLineIds = lines
@@ -669,7 +676,7 @@ async function computeContractValuations(
   const valueByContract = new Map<string, ContractFixedMonthlyValue>();
   const monthlyValueCentsByAssignment = new Map<string, number>();
   const projections: Array<{
-    assignment: ValuationAssignment;
+    assignment: DiscountValuationAssignment;
     value: ContractFixedMonthlyValue;
     charges: InvoiceAdjustmentCharge[];
     policies: AutomaticDiscountPolicy[];
@@ -708,9 +715,9 @@ async function computeContractValuations(
           service_periods: [coverage],
         }));
       });
-      const policies = new Map<string, AutomaticDiscountPolicy>();
+      const policies: AutomaticDiscountPolicy[] = [];
       for (const row of discountRows.rows) {
-        if (row.clientContractId !== assignment.clientContractId || policies.has(row.discountId)) continue;
+        if (row.clientContractId !== assignment.clientContractId) continue;
         const attachedLine = contractLines.find((line) => line.contract_line_id === row.contractLineId);
         // Attachment is eligibility, not scope. A usage-only line has no
         // recurring charge on this projection and cannot trigger a discount.
@@ -737,7 +744,7 @@ async function computeContractValuations(
         }
         // Assignment fixed discounts are monthly approximations: $30 per
         // quarterly invoice is valued as $30/month, rather than $10/month.
-        policies.set(row.discountId, {
+        policies.push({
           discount_id: row.discountId, discount_name: row.discountId,
           discount_type: discountType, value, scope: row.scope,
           client_contract_id: row.legacyInvoiceWide ? null : assignment.clientContractId,
@@ -755,26 +762,60 @@ async function computeContractValuations(
       };
       const active = assignment.isActive !== false && (!assignment.startDate || assignment.startDate <= asOf)
         && (!assignment.endDate || assignment.endDate >= asOf);
-      projections.push({ assignment, value, charges, policies: [...policies.values()], active });
+      projections.push({ assignment, value, charges, policies, active });
     }
   }
 
-  // Settle once per client's currency, just as on a combined invoice. The
+  // Settle once per client's currency and resolved invoice profile. The
   // evaluator supplies exact allocations so fixed legacy discounts are neither
   // duplicated per contract nor lost from a single-contract request. Historical
   // assignments and drafts keep their standalone terms and cannot reduce a
   // current client's base.
-  const invoiceKey = (assignment: ValuationAssignment) =>
-    `client:${assignment.clientId}:${contractCurrencies.get(assignment.contractId) ?? 'USD'}`;
-  const sharedInvoices = new Set(projections.filter((projection) => projection.active && projection.assignment.clientId
+  const clientIds = [...new Set(discountRows.assignments.map((assignment) => assignment.clientId).filter((id): id is string => Boolean(id)))];
+  const profiles: Array<{ client_id: string; billing_profile_id: string; is_default: boolean; is_active: boolean; bills_separately: boolean }> =
+    discountRows.rows.length && clientIds.length ? await db.table('client_billing_profiles')
+      .whereIn('client_id', clientIds)
+      .select('client_id', 'billing_profile_id', 'is_default', 'is_active', 'bills_separately') : [];
+  const scopes = new Map(clientIds.map((clientId) => {
+    const clientProfiles = profiles.filter((profile) => profile.client_id === clientId);
+    // Unprofiled drafts/legacy clients remain on their single default invoice.
+    const defaultProfileId = clientProfiles.find((profile) => profile.is_default)?.billing_profile_id ?? '';
+    return [clientId, buildInvoiceProfileScope({ billingProfileId: defaultProfileId, defaultProfileId,
+      separatelyBillingProfileIds: clientProfiles.filter((profile) => profile.is_active && profile.bills_separately)
+        .map((profile) => profile.billing_profile_id) })];
+  }));
+  const lineProfiles = new Map(lines.map((line) => [line.contract_line_id, line.billing_profile_id]));
+  // A line override can split even one assignment across invoices. Admit a
+  // line-attached policy only on invoices representing that attachment, then
+  // deduplicate its identity within that invoice, like settlement's loader.
+  const invoiceProjections = projections.flatMap((projection) => {
+    const scope = scopes.get(projection.assignment.clientId ?? '');
+    const byProfile = new Map<string, InvoiceAdjustmentCharge[]>();
+    for (const charge of projection.charges) {
+      const profileId = scope?.isScoped ? resolveRecurringLineLandingProfile({
+        lineProfileId: lineProfiles.get(charge.contract_line_ids?.[0] ?? ''),
+        contractProfileId: projection.assignment.billingProfileId,
+      }, scope) : scope?.billingProfileId ?? '';
+      const profileCharges = byProfile.get(profileId) ?? [];
+      profileCharges.push(charge);
+      byProfile.set(profileId, profileCharges);
+    }
+    return [...byProfile].map(([profileId, charges]) => ({ ...projection, profileId, charges,
+      policies: projection.policies.filter((policy) => !policy.contract_line_id || charges.some((charge) =>
+        charge.net_amount > 0 && charge.contract_line_ids?.includes(policy.contract_line_id!))),
+    }));
+  });
+  const invoiceKey = (projection: typeof invoiceProjections[number]) =>
+    `client:${projection.assignment.clientId}:${contractCurrencies.get(projection.assignment.contractId) ?? 'USD'}:${projection.profileId}`;
+  const sharedInvoices = new Set(invoiceProjections.filter((projection) => projection.active && projection.assignment.clientId
     && projection.policies.some((policy) => policy.scope === 'invoice' && policy.client_contract_id == null))
-    .map((projection) => invoiceKey(projection.assignment)));
-  const groups = new Map<string, typeof projections>();
-  for (const projection of projections) {
+    .map(invoiceKey));
+  const groups = new Map<string, typeof invoiceProjections>();
+  for (const projection of invoiceProjections) {
     const { assignment, active } = projection;
-    const key = active && assignment.clientId && sharedInvoices.has(invoiceKey(assignment))
-      ? invoiceKey(assignment)
-      : `assignment:${assignment.clientContractId || assignment.contractId}`;
+    const key = active && assignment.clientId && sharedInvoices.has(invoiceKey(projection))
+      ? invoiceKey(projection)
+      : `assignment:${assignment.clientContractId || assignment.contractId}:${projection.profileId}`;
     const group = groups.get(key) ?? [];
     group.push(projection);
     groups.set(key, group);
@@ -849,18 +890,19 @@ async function loadRecurringDiscountRows(
   db: ReturnType<typeof tenantDb>,
   contractIds: string[],
 ): Promise<{
-  assignments: ValuationAssignment[];
+  assignments: DiscountValuationAssignment[];
   rows: RecurringDiscountRow[];
 }> {
   let assignmentRows = (await db.table('client_contracts')
     .whereIn('contract_id', contractIds)
-    .select('client_contract_id', 'contract_id', 'client_id', 'start_date', 'end_date', 'is_active')) as Array<{
+    .select('client_contract_id', 'contract_id', 'client_id', 'start_date', 'end_date', 'is_active', 'billing_profile_id')) as Array<{
       client_contract_id: string;
       contract_id: string;
       client_id: string;
       start_date: string | Date;
       end_date: string | Date | null;
       is_active: boolean;
+      billing_profile_id?: string | null;
     }>;
   const clientIds = [...new Set(assignmentRows.map((row) => row.client_id).filter(Boolean))];
   if (clientIds.length) {
@@ -874,7 +916,7 @@ async function loadRecurringDiscountRows(
     if (legacyClients.length) {
       const peers = await db.table('client_contracts')
         .whereIn('client_id', [...new Set(legacyClients.map((row) => row.client_id))])
-        .select('client_contract_id', 'contract_id', 'client_id', 'start_date', 'end_date', 'is_active');
+        .select('client_contract_id', 'contract_id', 'client_id', 'start_date', 'end_date', 'is_active', 'billing_profile_id');
       assignmentRows = [...new Map([...assignmentRows, ...peers].map((row) => [row.client_contract_id, row])).values()];
     }
   }
@@ -885,6 +927,7 @@ async function loadRecurringDiscountRows(
     startDate: row.start_date ? valuationDateOnly(row.start_date) : undefined,
     endDate: row.end_date ? valuationDateOnly(row.end_date) : null,
     isActive: row.is_active,
+    billingProfileId: row.billing_profile_id,
   }));
   if (assignments.length === 0) return { assignments, rows: [] };
 

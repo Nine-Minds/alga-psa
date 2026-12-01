@@ -91,6 +91,7 @@ interface Fixture {
   settings?: Array<Record<string, unknown>>;
   prepaidBlocks?: Array<Record<string, unknown>>;
   contracts?: Array<Record<string, unknown>>;
+  profiles?: Array<Record<string, unknown>>;
   cycles?: Array<Record<string, unknown>>;
   schedules?: Array<Record<string, unknown>>;
   lineDiscounts?: Array<Record<string, unknown>>;
@@ -139,6 +140,8 @@ function buildKnex(fixture: Fixture) {
         return buildThenableQuery(fixture.assignments ?? [assignment]);
       case 'clients':
         return buildThenableQuery(fixture.clients ?? [{ client_id: 'client-1', billing_cycle: 'monthly' }]);
+      case 'client_billing_profiles':
+        return buildThenableQuery(fixture.profiles ?? []);
       case 'client_billing_cycles':
         return buildThenableQuery(fixture.cycles ?? []);
       case 'contracts':
@@ -412,6 +415,47 @@ describe('contract reports value a contract at the engine rate', () => {
     const { getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
     const values = await getContractMonthlyValuesByAssignment(buildKnex(legacyFixture(scope)), 'tenant-1', undefined, '2026-06-15');
     expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([9000, 10000]);
+  });
+
+  it.each(['assignment', 'line'] as const)('keeps legacy discounts within the resolved %s invoice profile', async (boundary) => {
+    const fixture = legacyFixture();
+    fixture.profiles = [
+      { client_id: 'client-1', billing_profile_id: 'main', is_default: true, is_active: true, bills_separately: false },
+      { client_id: 'client-1', billing_profile_id: 'separate', is_default: false, is_active: true, bills_separately: true },
+    ];
+    if (boundary === 'assignment') fixture.assignments![1].billing_profile_id = 'separate';
+    else fixture.lines[1].billing_profile_id = 'separate';
+    const { getContractMonthlyFixedValuesByContract, getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', undefined, '2026-06-15');
+    expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([9000, 10000]);
+    const overview = await getContractMonthlyFixedValuesByContract(buildKnex(fixture), 'tenant-1', ['contract-2'], '2026-06-15');
+    expect(overview.get('contract-2')?.monthlyValueCents).toBe(10000);
+  });
+
+  it.each(['non-separate', 'inactive', 'line override'] as const)('shares discounts when profiles roll onto one invoice: %s', async (kind) => {
+    const fixture = legacyFixture();
+    fixture.profiles = [
+      { client_id: 'client-1', billing_profile_id: 'main', is_default: true, is_active: true, bills_separately: false },
+      { client_id: 'client-1', billing_profile_id: 'segment', is_default: false, is_active: kind !== 'inactive', bills_separately: kind !== 'non-separate' },
+    ];
+    fixture.assignments![1].billing_profile_id = 'segment';
+    if (kind === 'line override') fixture.lines[1].billing_profile_id = 'main';
+    const { getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', undefined, '2026-06-15');
+    expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([9000, 9000]);
+  });
+
+  it.each([false, true])('splits an assignment by line profile before admitting attachments (both: %s)', async (bothProfiles) => {
+    const fixture = legacyFixture();
+    fixture.profiles = [
+      { client_id: 'client-1', billing_profile_id: 'main', is_default: true, is_active: true, bills_separately: false },
+      { client_id: 'client-1', billing_profile_id: 'separate', is_default: false, is_active: true, bills_separately: true },
+    ];
+    fixture.lines.push(bundleLine({ contract_line_id: 'line-3', custom_rate: 10000, billing_profile_id: 'separate' }));
+    if (bothProfiles) fixture.lineDiscounts!.push({ ...fixture.lineDiscounts![0], contract_line_id: 'line-3' });
+    const { getContractMonthlyValuesByAssignment } = await import('@alga-psa/shared/billingClients/contractMonthlyValue');
+    const values = await getContractMonthlyValuesByAssignment(buildKnex(fixture), 'tenant-1', undefined, '2026-06-15');
+    expect([...values.values()].map((row) => row.monthlyValueCents)).toEqual([bothProfiles ? 18000 : 19000, 9000]);
   });
 
   it('preserves the assignment restriction on a legacy assignment attachment', async () => {
