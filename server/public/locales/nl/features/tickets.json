@@ -2019,7 +2019,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Afsluitingsstatus",
-      "noStatusChange": "Status niet wijzigen"
+      "noStatusChange": "Status niet wijzigen",
+      "statusAfterPosting": "Status na publicatie"
     }
   },
   "common": {
@@ -2517,6 +2518,7 @@
       "loadError": "Kan de tijdlijn niet laden",
       "closeStatus": "Sluitstatus",
       "noStatusChange": "Status niet wijzigen",
+      "statusAfterPosting": "Status na publicatie",
       "showAllActivity": "Alle activiteit tonen",
       "collapseActivity": "Oudere activiteit inklappen",
       "replyingToComment": "Reageren op {{name}}",

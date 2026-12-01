@@ -2019,7 +2019,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Statut de clôture",
-      "noStatusChange": "Ne pas changer le statut"
+      "noStatusChange": "Ne pas changer le statut",
+      "statusAfterPosting": "Statut après publication"
     }
   },
   "common": {
@@ -2517,6 +2518,7 @@
       "loadError": "Impossible de charger la chronologie",
       "closeStatus": "Statut de fermeture",
       "noStatusChange": "Ne pas modifier le statut",
+      "statusAfterPosting": "Statut après publication",
       "showAllActivity": "Afficher toute l'activité",
       "collapseActivity": "Réduire l'activité plus ancienne",
       "replyingToComment": "Réponse à {{name}}",

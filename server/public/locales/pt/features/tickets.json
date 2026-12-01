@@ -2019,7 +2019,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Fechar status",
-      "noStatusChange": "Não altere o status"
+      "noStatusChange": "Não altere o status",
+      "statusAfterPosting": "Status após a publicação"
     }
   },
   "common": {
@@ -2517,6 +2518,7 @@
       "loadError": "Não foi possível carregar a linha do tempo",
       "closeStatus": "Status de fechamento",
       "noStatusChange": "Não alterar o status",
+      "statusAfterPosting": "Status após a publicação",
       "showAllActivity": "Mostrar toda a atividade",
       "collapseActivity": "Recolher atividade anterior",
       "replyingToComment": "Respondendo a {{name}}",

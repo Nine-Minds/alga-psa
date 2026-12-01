@@ -1881,7 +1881,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Status schließen",
-      "noStatusChange": "Status nicht ändern"
+      "noStatusChange": "Status nicht ändern",
+      "statusAfterPosting": "Status nach dem Veröffentlichen"
     }
   },
   "common": {
@@ -2371,6 +2372,7 @@
       "loadError": "Die Zeitleiste konnte nicht geladen werden",
       "closeStatus": "Abschlussstatus",
       "noStatusChange": "Status nicht ändern",
+      "statusAfterPosting": "Status nach dem Veröffentlichen",
       "showAllActivity": "Alle Aktivitäten anzeigen",
       "collapseActivity": "Ältere Aktivitäten einklappen",
       "replyingToComment": "Antwort an {{name}}",
