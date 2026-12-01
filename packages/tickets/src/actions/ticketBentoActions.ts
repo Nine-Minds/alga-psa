@@ -13,6 +13,7 @@ import {
   type SlaExplanationAuditRow,
   type SlaExplanationTicketState,
 } from '@alga-psa/shared/lib/sla/slaDeadlineExplanation';
+import { authorizeTicketRecordAccess } from '../lib/ticketRecordAuthorization';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 function tenantScopedTable(
@@ -543,8 +544,12 @@ export const getTicketSlaDeadlineExplanation = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Awaited so a denial inside the transaction is returned as an action error.
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
+      // Coarse RBAC is not enough for evidence this specific: apply the same
+      // per-record policy the ticket itself is read under.
+      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'read' });
 
       const ticket = await tenantScopedTable(trx, 'tickets', tenant)
         .where({ ticket_id: ticketId })
