@@ -13,6 +13,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import {
   getMigrationOutcomeRecords,
   getMigrationOutcomeSummary,
+  getMigrationPreflightReport,
   getMigrationReportCsv,
   getMigrationSkipProvenance,
 } from '@/lib/migrations/migrationActions';
@@ -21,7 +22,9 @@ import type {
   MigrationOutcomeRecord,
   MigrationOutcomeSummary,
   MigrationSkipProvenance,
+  PreflightCarriedSummary,
 } from '@/lib/migrations/types';
+import MigrationCarriedSummary from './MigrationCarriedSummary';
 import {
   downloadTextFile,
   formatMigrationTimestamp,
@@ -64,6 +67,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
   const [isLoadingRecords, setIsLoadingRecords] = useState(true);
   const [recordsError, setRecordsError] = useState<string | null>(null);
   const [skipProvenance, setSkipProvenance] = useState<MigrationSkipProvenance | null>(null);
+  const [carried, setCarried] = useState<PreflightCarriedSummary | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -106,6 +110,27 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       })
       .catch(() => {
         // Copy falls back to not making a provenance claim when unavailable.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [details.migrationJobId]);
+
+  // The plan's "carried over" counts, re-shown with the results so the run's
+  // record of what it kept lives next to its outcome.
+  useEffect(() => {
+    let cancelled = false;
+    setCarried(null);
+
+    getMigrationPreflightReport(details.migrationJobId)
+      .then((report) => {
+        if (!cancelled) {
+          setCarried(report?.carried ?? null);
+        }
+      })
+      .catch(() => {
+        // A missing preflight report simply means no carried summary to show.
       });
 
     return () => {
@@ -280,6 +305,8 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
         </div>
       )}
 
+      <MigrationCarriedSummary carried={carried} />
+
       <div className="space-y-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-end">
           <div className="w-full space-y-2 md:w-56">
@@ -364,6 +391,12 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                               </span>
                             ) : (
                               <span className="text-sm text-muted-foreground">—</span>
+                            )}
+                            {/* A record that applied but lost something says what. */}
+                            {record.warnings.length > 0 && (
+                              <p className="mt-1 break-words text-xs text-warning">
+                                {record.warnings.join('; ')}
+                              </p>
                             )}
                           </TableCell>
                           <TableCell className="text-right text-sm">

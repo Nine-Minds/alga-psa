@@ -1,6 +1,9 @@
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
+import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   type AmpAssetRecord,
@@ -20,7 +23,17 @@ import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import { createLocation } from '@alga-psa/clients/models';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
 import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
-import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import {
+  HISTORICAL_COMMENT_ERROR_PREFIX,
+  HISTORICAL_TICKET_ERROR_PREFIX,
+  TicketModel,
+} from '@alga-psa/shared/models/ticketModel';
+import {
+  carriedCommentAuthor,
+  carriedSourceNumber,
+  carriedTimestamp,
+  recordSourceTicketNumber,
+} from './carriedHistory';
 import { createAssetInTransaction } from '@alga-psa/assets/actions';
 // LEVERAGE: pattern asset-attribute-coercion — same coercion used by planner validation.
 import { coerceAttributeValue } from '@alga-psa/assets/lib/assetTypeAttributes';
@@ -357,33 +370,98 @@ export class TicketMigrationApplier implements EntityApplier {
       throw new Error(`Source priority "${record.priority_name}" is not mapped.`);
     }
 
-    const created = await TicketModel.createTicket(
-      {
-        title: record.title,
-        description: record.description ?? undefined,
-        board_id: ticketConfig.boardId,
-        status_id: statusId,
-        priority_id: priorityId,
-        client_id: clientId,
-        contact_id: contactId,
-        location_id: locationId,
-        assigned_to: ticketConfig.defaultAssigneeId ?? undefined,
-        entered_by: context.actorUserId,
-        source: 'migration',
-        closed_at: record.closed_at ?? undefined,
-        is_closed: Boolean(record.closed_at),
-        attributes: record.category_name ? { source_category: record.category_name } : undefined,
-      },
-      context.tenant,
-      trx,
-      // R6: a mapped priority that does not fit the board becomes the board's default (R7).
-      { boardFieldPolicy: 'fallback' },
-      silentTicketCreation('data migration'),
-      undefined,
-      context.actorUserId
-    );
+    const warnings: string[] = [];
+    const baseInput = {
+      title: record.title,
+      description: record.description ?? undefined,
+      board_id: ticketConfig.boardId,
+      status_id: statusId,
+      priority_id: priorityId,
+      client_id: clientId,
+      contact_id: contactId,
+      location_id: locationId,
+      assigned_to: ticketConfig.defaultAssigneeId ?? undefined,
+      entered_by: context.actorUserId,
+      source: 'migration',
+      closed_at: record.closed_at ?? undefined,
+      is_closed: Boolean(record.closed_at),
+      attributes: record.category_name ? { source_category: record.category_name } : undefined,
+    };
+    // The source's own opening (and closure) time, so an imported ticket does
+    // not claim it was raised at import time. `silentTicketCreation` below is
+    // what the model requires before it will backdate: no SLA start, no
+    // TICKET_CREATED, no notifications.
+    const enteredAt = carriedTimestamp(record.created_at);
+    const closedAt = carriedTimestamp(record.closed_at);
+    const historical = enteredAt
+      ? { entered_at: enteredAt, ...(closedAt ? { closed_at: closedAt } : {}) }
+      : undefined;
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.ticket_id };
+    const create = (input: typeof baseInput & { historical?: { entered_at: string; closed_at?: string } }) =>
+      TicketModel.createTicket(
+        input,
+        context.tenant,
+        trx,
+        // R6: a mapped priority that does not fit the board becomes the board's default (R7).
+        { boardFieldPolicy: 'fallback' },
+        silentTicketCreation('data migration'),
+        undefined,
+        context.actorUserId
+      );
+
+    let created: Awaited<ReturnType<typeof create>>;
+    let backdated = false;
+    if (historical) {
+      // A record whose dates break the model's invariants (future date,
+      // entered_at after closed_at, a closed status with no closure time, an
+      // open status carrying one) must not cost the operator the ticket: it is
+      // imported without the backdate and the outcome says so.
+      const savepoint = `amp_ticket_${randomUUID().replace(/-/g, '')}`;
+      await trx.raw(`SAVEPOINT ${savepoint}`);
+      try {
+        created = await create({ ...baseInput, historical });
+        await trx.raw(`RELEASE SAVEPOINT ${savepoint}`);
+        backdated = true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.startsWith(HISTORICAL_TICKET_ERROR_PREFIX)) throw error;
+        await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        warnings.push(
+          `Source dates could not be carried (${message}); the ticket was imported with the import time as its creation time.`
+        );
+        created = await create(baseInput);
+      }
+    } else {
+      created = await create(baseInput);
+    }
+
+    // A ticket imported already closed never passed through the close-rule
+    // gates; record the bypass on boards that have gates enabled. Only the
+    // backdated path actually closes the ticket, so a date that fell back
+    // leaves an open ticket and nothing to record.
+    // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the REST import (TicketService) and the CSV import (ticketImportActions.ts)
+    if (backdated && historical?.closed_at) {
+      await auditCloseRulesBypassIfGated(
+        trx,
+        context.tenant,
+        created.ticket_id,
+        ticketConfig.boardId,
+        'import',
+        { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.actorUserId },
+        TICKET_ACTIVITY_SOURCE.SYSTEM,
+      );
+    }
+
+    const sourceNumber = carriedSourceNumber(record.source_ticket_number);
+    if (sourceNumber) {
+      warnings.push(...(await recordSourceTicketNumber(trx, context, created.ticket_id, sourceNumber)));
+    }
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.ticket_id,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 
@@ -415,22 +493,65 @@ export class TicketCommentMigrationApplier implements EntityApplier {
       contactId = await context.resolveReference(trx, 'contacts', record.author_package_record_id);
     }
 
-    const created = await TicketModel.createComment(
-      {
-        ticket_id: ticketId,
-        content: record.body,
-        is_internal: record.is_internal === 1,
-        author_type: contactId ? 'contact' : 'system',
-        contact_id: contactId ?? undefined,
-      },
-      context.tenant,
-      trx,
-      undefined,
-      undefined,
-      context.actorUserId
-    );
+    const warnings: string[] = [];
+    // A source author with no tenant contact still has a name. It is kept as
+    // retained collaboration attribution ("Name (Organization)"), never by
+    // creating or guessing an Alga user. Only a genuinely author-less note
+    // stays a system comment.
+    const authorName = typeof record.author_name === 'string' ? record.author_name.trim() : '';
+    const attribution = !contactId && authorName
+      ? await carriedCommentAuthor(trx, context, authorName, record.author_organization ?? null)
+      : undefined;
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: created.comment_id };
+    const createdAt = carriedTimestamp(record.created_at);
+    const commentInput = {
+      ticket_id: ticketId,
+      content: record.body,
+      is_internal: record.is_internal === 1,
+      author_type: contactId ? ('contact' as const) : attribution ? ('internal' as const) : ('system' as const),
+      contact_id: contactId ?? undefined,
+      ...(attribution ? { retained_attribution: attribution } : {}),
+    };
+    // No eventPublisher: an imported comment is silent — no
+    // TICKET_COMMENT_ADDED, no notifications, no SLA first response.
+    const create = (createdAtIso?: string) =>
+      TicketModel.createComment(
+        { ...commentInput, ...(createdAtIso ? { historical: { created_at: createdAtIso } } : {}) },
+        context.tenant,
+        trx,
+        undefined,
+        undefined,
+        context.actorUserId
+      );
+
+    let created: Awaited<ReturnType<typeof create>>;
+    if (createdAt) {
+      // A stamp the model refuses (in the future, or before the ticket was
+      // opened) must not cost the operator the comment: it is imported
+      // un-backdated and the outcome says so.
+      const savepoint = `amp_comment_${randomUUID().replace(/-/g, '')}`;
+      await trx.raw(`SAVEPOINT ${savepoint}`);
+      try {
+        created = await create(createdAt);
+        await trx.raw(`RELEASE SAVEPOINT ${savepoint}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.startsWith(HISTORICAL_COMMENT_ERROR_PREFIX)) throw error;
+        await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        warnings.push(
+          `Source comment date could not be carried (${message}); the comment was imported with the import time as its date.`
+        );
+        created = await create();
+      }
+    } else {
+      created = await create();
+    }
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: created.comment_id,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 

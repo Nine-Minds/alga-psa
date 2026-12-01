@@ -2602,6 +2602,15 @@
         "loadJob": "Det gick inte att läsa in migreringsjobbet.",
         "jobNotFound": "Migreringsjobbet hittades inte."
       },
+      "carried": {
+        "title": "Bevarad historik",
+        "description": "Importerade ärenden och kommentarer behåller dessa uppgifter från källsystemet. En post vars datum inte kan tillämpas importeras ändå, med en varning, med importtillfället som datum.",
+        "ticketCreatedAt": "Ärenden som behåller sitt ursprungliga öppningsdatum",
+        "ticketClosedAt": "Ärenden som behåller sitt ursprungliga stängningsdatum",
+        "ticketSourceNumber": "Ärenden som behåller nummer från källsystemet",
+        "commentCreatedAt": "Kommentarer som behåller sitt ursprungliga datum",
+        "commentAuthor": "Kommentarer som behåller författarens namn"
+      },
       "preflight": {
         "title": "Förkontroll",
         "description": "En provkörning som validerar varje mellanlagrad post mot den här organisationen och din konfiguration. Förkontrollen skapar ingenting.",

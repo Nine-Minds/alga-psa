@@ -398,6 +398,7 @@ export async function getMigrationReportCsv(
       target_entity_type: record.targetEntityType ?? '',
       target_entity_id: record.targetEntityId ?? '',
       errors: record.errors.join('; '),
+      warnings: record.warnings.join('; '),
       created_at: record.createdAt,
     }))
   );

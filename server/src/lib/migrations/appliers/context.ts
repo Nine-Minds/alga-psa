@@ -23,7 +23,13 @@ export class ApplierContext {
     readonly actorUserId: string,
     readonly configuration: MigrationJobConfiguration,
     readonly ledger: MigrationLedger,
-    readonly targetPolicies?: MigrationTargetPolicies
+    readonly targetPolicies?: MigrationTargetPolicies,
+    /**
+     * The package manifest's `source_system`. Used as the realm of a carried
+     * source ticket number and as the organization of a carried comment author
+     * who named none, so imported history says where it came from.
+     */
+    readonly sourceSystem?: string | null
   ) {}
 
   /**

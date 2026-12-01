@@ -2602,6 +2602,15 @@
         "loadJob": "Impossible de charger la tâche de migration en arrière-plan.",
         "jobNotFound": "Tâche de migration en arrière-plan introuvable."
       },
+      "carried": {
+        "title": "Historique conservé",
+        "description": "Les tickets et commentaires importés conservent ces éléments du système source. Un enregistrement dont les dates ne peuvent pas être appliquées est tout de même importé, avec un avertissement, en utilisant l'heure de l'import.",
+        "ticketCreatedAt": "Tickets conservant leur date d'ouverture d'origine",
+        "ticketClosedAt": "Tickets conservant leur date de clôture d’origine",
+        "ticketSourceNumber": "Tickets conservant le numéro du système source",
+        "commentCreatedAt": "Commentaires conservant leur date d’origine",
+        "commentAuthor": "Commentaires conservant le nom de leur auteur"
+      },
       "preflight": {
         "title": "Vérification préalable",
         "description": "Une simulation qui valide chaque enregistrement préparé par rapport à ce locataire et à votre configuration. La vérification préalable ne crée rien.",

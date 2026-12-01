@@ -7,6 +7,7 @@ import {
   MIGRATION_PHASE_ORDER,
   parseConfiguration,
   type MigrationJobConfiguration,
+  type PreflightCarriedSummary,
   type PreflightEntityPlan,
   type PreflightIssue,
   type PreflightResult,
@@ -54,6 +55,9 @@ export class MigrationPlanner {
     issues.push(...(await this.checkLocationRequirements(migrationJobId)));
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
 
+    const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
+    issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts)));
+
     const skipCounts = await this.identityMappedCounts(migrationJobId);
     const blockedCounts = await this.blockedCounts(migrationJobId);
 
@@ -94,11 +98,85 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, preflightedAt }),
+        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt }),
       });
     });
 
-    return { state, issues, plan, preflightedAt };
+    return { state, issues, plan, ...(carried ? { carried } : {}), preflightedAt };
+  }
+
+  /**
+   * Count what the package carries beyond the records themselves, so the plan
+   * can say whether ticket history survives this import. Read-only.
+   */
+  private async summarizeCarriedHistory(
+    migrationJobId: string,
+    stagedCounts: Partial<Record<AmpEntityType, number>>
+  ): Promise<PreflightCarriedSummary | undefined> {
+    if ((stagedCounts.tickets ?? 0) === 0 && (stagedCounts.ticket_comments ?? 0) === 0) {
+      return undefined;
+    }
+    const db = tenantDb(this.knex, this.tenant);
+    const staged = (entityType: AmpEntityType) =>
+      db.table('migration_staged_records').where({ migration_job_id: migrationJobId, entity_type: entityType });
+    const count = async (entityType: AmpEntityType, predicate: string): Promise<number> => {
+      const row = await staged(entityType).whereRaw(predicate).count({ count: '*' }).first();
+      return Number(row?.count ?? 0);
+    };
+    const present = (column: string) => `COALESCE(BTRIM(payload ->> '${column}'), '') <> ''`;
+
+    return {
+      ticketsWithCreatedAt: await count('tickets', present('created_at')),
+      ticketsWithClosedAt: await count('tickets', present('closed_at')),
+      ticketsWithSourceNumber: await count('tickets', present('source_ticket_number')),
+      commentsWithCreatedAt: await count('ticket_comments', present('created_at')),
+      // An author is showable when the package names a contact to match or
+      // carries the writer's own name; anything else lands as a system note.
+      commentsWithResolvableAuthor: await count(
+        'ticket_comments',
+        `(${present('author_package_record_id')} OR ${present('author_name')})`
+      ),
+    };
+  }
+
+  /**
+   * Source dates the ticket model will refuse (in the future, closed before
+   * opened, a closure time with no closure). Those records still import — the
+   * applier retries them without the backdate — so this is advisory.
+   */
+  private async checkCarriedDates(
+    migrationJobId: string,
+    stagedCounts: Partial<Record<AmpEntityType, number>>
+  ): Promise<PreflightIssue[]> {
+    if ((stagedCounts.tickets ?? 0) === 0) return [];
+    const db = tenantDb(this.knex, this.tenant);
+    // Only RFC 3339 values are cast; AMP validation guarantees the shape, and
+    // the guard keeps a hand-edited staging row from failing the whole dry run.
+    const instant = (column: string) =>
+      `CASE WHEN payload ->> '${column}' ~ '^\\d{4}-\\d{2}-\\d{2}T' THEN (payload ->> '${column}')::timestamptz END`;
+    const unusable = () =>
+      db
+        .table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'tickets' })
+        .whereRaw(`COALESCE(BTRIM(payload ->> 'created_at'), '') <> ''`)
+        .where((query) =>
+          query
+            .whereRaw(`${instant('created_at')} > now()`)
+            .orWhereRaw(`${instant('closed_at')} > now()`)
+            .orWhereRaw(`${instant('closed_at')} < ${instant('created_at')}`)
+        );
+
+    const rows = await unusable().orderBy('package_record_id').limit(SAMPLE_LIMIT).select('package_record_id');
+    if (rows.length === 0) return [];
+    const total = Number((await unusable().count({ count: '*' }).first())?.count ?? rows.length);
+    return [{
+      severity: 'warning',
+      code: 'TICKET_SOURCE_DATES_UNUSABLE',
+      message: `${total} ticket(s) carry source dates that cannot be applied (in the future, or closed before they were opened); they will import with the import time as their creation time.`,
+      entityType: 'tickets',
+      recordCount: total,
+      sampleRecordIds: rows.map((row: { package_record_id: string }) => row.package_record_id),
+    }];
   }
 
   private async stagedCountsByEntity(

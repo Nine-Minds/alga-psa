@@ -2602,6 +2602,15 @@
         "loadJob": "Der Migrationsjob konnte nicht geladen werden.",
         "jobNotFound": "Migrationsjob nicht gefunden."
       },
+      "carried": {
+        "title": "Übernommener Verlauf",
+        "description": "Importierte Tickets und Kommentare übernehmen diese Angaben aus dem Quellsystem. Ein Datensatz, dessen Daten nicht übernommen werden können, wird dennoch importiert — mit einer Warnung und der Importzeit.",
+        "ticketCreatedAt": "Tickets mit übernommenem ursprünglichem Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit übernommenem ursprünglichem Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit übernommener Nummer aus dem Quellsystem",
+        "commentCreatedAt": "Kommentare mit übernommenem ursprünglichem Datum",
+        "commentAuthor": "Kommentare mit übernommenem Autorennamen"
+      },
       "preflight": {
         "title": "Vorprüfung",
         "description": "Ein Probelauf, der jeden bereitgestellten Datensatz anhand dieses Mandanten und Ihrer Konfiguration prüft. Bei der Vorprüfung wird nichts erstellt.",

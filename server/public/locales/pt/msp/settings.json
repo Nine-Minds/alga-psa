@@ -2602,6 +2602,15 @@
         "loadJob": "Não foi possível carregar o trabalho de migração.",
         "jobNotFound": "Trabalho de migração não encontrado."
       },
+      "carried": {
+        "title": "Histórico preservado",
+        "description": "Os tickets e comentários importados preservam estes dados do sistema de origem. Um registro cujas datas não possam ser aplicadas é importado de todo modo, com um aviso, usando a hora da importação.",
+        "ticketCreatedAt": "Tickets que preservam a data de abertura original",
+        "ticketClosedAt": "Tickets que preservam a data de fechamento original",
+        "ticketSourceNumber": "Tickets que preservam o número do sistema de origem",
+        "commentCreatedAt": "Comentários que preservam a data original",
+        "commentAuthor": "Comentários que preservam o nome do autor"
+      },
       "preflight": {
         "title": "Verificação prévia",
         "description": "Uma simulação que valida cada registro preparado em relação a este tenant e à sua configuração. A verificação prévia não cria nada.",

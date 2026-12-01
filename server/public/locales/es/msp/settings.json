@@ -2602,6 +2602,15 @@
         "loadJob": "No se pudo cargar el trabajo de migración.",
         "jobNotFound": "No se encontró el trabajo de migración."
       },
+      "carried": {
+        "title": "Historial conservado",
+        "description": "Los tickets y comentarios importados conservan estos datos del sistema de origen. Un registro cuyas fechas no se puedan aplicar se importa igualmente, con una advertencia, usando la hora de la importación.",
+        "ticketCreatedAt": "Tickets que conservan su fecha de apertura original",
+        "ticketClosedAt": "Tickets que conservan su fecha de cierre original",
+        "ticketSourceNumber": "Tickets que conservan el número del sistema de origen",
+        "commentCreatedAt": "Comentarios que conservan su fecha original",
+        "commentAuthor": "Comentarios que conservan el nombre de su autor"
+      },
       "preflight": {
         "title": "Verificación previa",
         "description": "Una simulación que valida cada registro preparado con respecto a este inquilino y su configuración. La verificación previa no crea nada.",

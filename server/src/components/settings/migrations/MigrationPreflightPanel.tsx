@@ -14,6 +14,7 @@ import {
   preflightMigrationJob,
 } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails, PreflightIssue, PreflightResult } from '@/lib/migrations/types';
+import MigrationCarriedSummary from './MigrationCarriedSummary';
 import {
   downloadTextFile,
   formatMigrationTimestamp,
@@ -261,6 +262,8 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
               </Table>
             </div>
           </div>
+
+          <MigrationCarriedSummary carried={report.carried} />
 
           <IssueList
             title={t('importExport.migration.preflight.blockingIssues', { defaultValue: 'Blocking issues ({{count}})', count: blockingIssues.length })}

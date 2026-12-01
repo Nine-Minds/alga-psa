@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
+import {
+  ExternalLinkValidationError,
+  assertNoLinkConflict,
+} from '@alga-psa/shared/services/tickets/externalLinkPersistence';
+import type { ApplierContext } from './context';
+
+/**
+ * What an AMP import carries over besides the record's own fields: the source
+ * creation/closure dates, who wrote a comment, and the number the source
+ * system showed a human. Each one is best-effort — a record whose history
+ * cannot be carried is still imported, with a warning on its outcome, because
+ * losing the ticket is worse than losing its date.
+ */
+
+/** A source timestamp as an ISO instant, or null when it is unusable. */
+export function carriedTimestamp(value: unknown): string | null {
+  if (typeof value !== 'string' || value.trim().length === 0) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
+/** Trimmed source number, or null when the record carries none. */
+export function carriedSourceNumber(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Record the source system's own ticket number as an `origin` external link,
+ * in the applier's transaction. Alga's `ticket_number` is never overwritten:
+ * the old number lives beside it, rendered by the ticket's origin badge and
+ * external-links section and indexed for search.
+ *
+ * A uniqueness conflict (the same source number already claimed by another
+ * ticket) is a warning, never a ticket failure.
+ */
+export async function recordSourceTicketNumber(
+  trx: Knex.Transaction,
+  context: ApplierContext,
+  ticketId: string,
+  sourceNumber: string,
+): Promise<string[]> {
+  const candidate = {
+    portal_visible: false,
+    entity_type: 'ticket' as const,
+    entity_id: ticketId,
+    ticket_id: ticketId,
+    system: PSA_IMPORT_EXTERNAL_SYSTEM_KEY,
+    external_id: sourceNumber,
+    external_parent_id: null,
+    realm: context.sourceSystem ?? null,
+    url: null,
+    title: null,
+    relationship: 'origin' as const,
+  };
+  try {
+    await assertNoLinkConflict(trx, context.tenant, candidate);
+  } catch (error) {
+    if (error instanceof ExternalLinkValidationError) {
+      return [
+        `Source ticket number "${sourceNumber}" could not be recorded (${error.message}); the ticket was imported without it.`,
+      ];
+    }
+    throw error;
+  }
+
+  await tenantDb(trx, context.tenant).table('external_entity_links').insert({
+    tenant: context.tenant,
+    ...candidate,
+    actor: null,
+    external_status: null,
+    external_updated_at: null,
+    metadata: null,
+    created_by: context.actorUserId,
+  });
+  return [];
+}
+
+export interface CarriedCommentAuthor {
+  actor_reference_id: string;
+  actor_display_name: string;
+  actor_organization_name: string;
+}
+
+/**
+ * Attribution for a comment whose author matched no tenant contact but whose
+ * source name travelled with the package. One
+ * `collaboration_actor_references` row per distinct (name, organization) pair,
+ * reused for every comment that pair wrote — the same retained-identity
+ * mechanism the workspace importer uses for historical people, and the same
+ * one `resolveCommentAuthor` renders as "Name (Organization)".
+ *
+ * No Alga user is ever created or guessed: `actor_tenant`/`actor_user_id` are
+ * synthetic uuids that name nothing, and the CHECK on `comments` keeps
+ * `user_id`/`contact_id` NULL for these rows.
+ */
+export async function carriedCommentAuthor(
+  trx: Knex.Transaction,
+  context: ApplierContext,
+  authorName: string,
+  authorOrganization: string | null,
+): Promise<CarriedCommentAuthor> {
+  const displayName = authorName.trim();
+  const organizationName =
+    (authorOrganization ?? '').trim() || context.sourceSystem?.trim() || 'Imported history';
+
+  const db = tenantDb(trx, context.tenant);
+  const existing = await db
+    .table('collaboration_actor_references')
+    .where({ display_name: displayName, organization_name: organizationName })
+    .first<{ actor_reference_id: string }>('actor_reference_id');
+  if (existing) {
+    return {
+      actor_reference_id: existing.actor_reference_id,
+      actor_display_name: displayName,
+      actor_organization_name: organizationName,
+    };
+  }
+
+  const actorReferenceId = randomUUID();
+  await db.table('collaboration_actor_references').insert({
+    tenant: context.tenant,
+    actor_reference_id: actorReferenceId,
+    // Qualified historical identity, not a foreign tenant or user: the table's
+    // CHECK only requires it to differ from the owning tenant.
+    actor_tenant: randomUUID(),
+    actor_user_id: randomUUID(),
+    display_name: displayName,
+    organization_name: organizationName,
+  });
+  return {
+    actor_reference_id: actorReferenceId,
+    actor_display_name: displayName,
+    actor_organization_name: organizationName,
+  };
+}

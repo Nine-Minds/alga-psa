@@ -2606,6 +2606,15 @@
         "loadJob": "Nie udało się załadować zadania migracji w tle.",
         "jobNotFound": "Nie znaleziono zadania migracji w tle."
       },
+      "carried": {
+        "title": "Zachowana historia",
+        "description": "Zaimportowane zgłoszenia i komentarze zachowują te dane z systemu źródłowego. Rekord, którego dat nie da się zastosować, zostanie zaimportowany mimo to — z ostrzeżeniem i godziną importu.",
+        "ticketCreatedAt": "Zgłoszenia z zachowaną pierwotną datą otwarcia",
+        "ticketClosedAt": "Zgłoszenia z zachowaną pierwotną datą zamknięcia",
+        "ticketSourceNumber": "Zgłoszenia z zachowanym numerem z systemu źródłowego",
+        "commentCreatedAt": "Komentarze z zachowaną pierwotną datą",
+        "commentAuthor": "Komentarze z zachowanym nazwiskiem autora"
+      },
       "preflight": {
         "title": "Kontrola wstępna",
         "description": "Próbne uruchomienie sprawdzające każdy przygotowany rekord pod kątem zgodności z tą organizacją i wybraną konfiguracją. Kontrola wstępna niczego nie tworzy.",

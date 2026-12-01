@@ -110,10 +110,30 @@ export interface PreflightEntityPlan {
   blocked: number;
 }
 
+/**
+ * What the package carries over besides the records themselves, counted before
+ * anything is applied: an operator can see whether the import will keep ticket
+ * history or flatten it. Absent on a report written before this existed.
+ */
+export interface PreflightCarriedSummary {
+  /** Staged tickets whose source opening time will be kept. */
+  ticketsWithCreatedAt: number;
+  /** Staged tickets whose source closure time will be kept. */
+  ticketsWithClosedAt: number;
+  /** Staged tickets carrying the source system's own ticket number. */
+  ticketsWithSourceNumber: number;
+  /** Staged comments whose source timestamp will be kept. */
+  commentsWithCreatedAt: number;
+  /** Staged comments whose author can be shown (matched contact or source name). */
+  commentsWithResolvableAuthor: number;
+}
+
 export interface PreflightResult {
   state: Extract<MigrationJobState, 'ready' | 'blocked'>;
   issues: PreflightIssue[];
   plan: PreflightEntityPlan[];
+  /** Omitted when the package stages neither tickets nor comments. */
+  carried?: PreflightCarriedSummary;
   preflightedAt: string;
 }
 
@@ -152,6 +172,12 @@ export interface MigrationOutcomeRecord {
   targetEntityType: string | null;
   targetEntityId: string | null;
   errors: string[];
+  /**
+   * What the record lost on the way in, when it still applied: a source date
+   * the model refused, a source ticket number another ticket already claims.
+   * Never a failure — the record is in the tenant.
+   */
+  warnings: string[];
   createdAt: string;
   /** Set for a skip that matched an identity mapping; null otherwise. */
   claimedBy: MigrationOutcomeClaim | null;

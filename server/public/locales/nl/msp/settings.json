@@ -2602,6 +2602,15 @@
         "loadJob": "De migratieachtergrondtaak kon niet worden geladen.",
         "jobNotFound": "Migratieachtergrondtaak niet gevonden."
       },
+      "carried": {
+        "title": "Overgenomen geschiedenis",
+        "description": "Geïmporteerde tickets en opmerkingen nemen deze gegevens over uit het bronsysteem. Een record waarvan de datums niet toegepast kunnen worden, wordt alsnog geïmporteerd — met een waarschuwing en het tijdstip van de import.",
+        "ticketCreatedAt": "Tickets met hun oorspronkelijke openingsdatum",
+        "ticketClosedAt": "Tickets met hun oorspronkelijke afsluitdatum",
+        "ticketSourceNumber": "Tickets met het nummer uit het bronsysteem",
+        "commentCreatedAt": "Opmerkingen met hun oorspronkelijke datum",
+        "commentAuthor": "Opmerkingen met de naam van de auteur"
+      },
       "preflight": {
         "title": "Voorcontrole",
         "description": "Een proefuitvoering die elk klaargezet record controleert aan de hand van deze tenant en uw configuratie. De voorcontrole maakt niets aan.",

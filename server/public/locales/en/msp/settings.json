@@ -2602,6 +2602,15 @@
         "loadJob": "Failed to load the migration job.",
         "jobNotFound": "Migration job not found."
       },
+      "carried": {
+        "title": "History carried over",
+        "description": "Imported tickets and comments keep these from the source system. A record whose dates cannot be applied still imports, with a warning, using the import time instead.",
+        "ticketCreatedAt": "Tickets keeping their original open date",
+        "ticketClosedAt": "Tickets keeping their original close date",
+        "ticketSourceNumber": "Tickets keeping the source system number",
+        "commentCreatedAt": "Comments keeping their original date",
+        "commentAuthor": "Comments keeping a named author"
+      },
       "preflight": {
         "title": "Preflight",
         "description": "A dry run that validates every staged record against this tenant and your configuration. Nothing is created by preflight.",

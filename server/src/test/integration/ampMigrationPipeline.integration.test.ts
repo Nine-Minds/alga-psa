@@ -13,6 +13,7 @@ import { tenantDb } from '@alga-psa/db';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { convertSpreadsheets, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
+import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
 import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
@@ -45,6 +46,7 @@ type Fixture = {
   clientId: string;
   boardId: string;
   statusOpenId: string;
+  statusClosedId: string;
   priorityId: string;
 };
 
@@ -95,6 +97,9 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'asset_statuses').del();
   await tenantTable(tenantId, 'comments').del();
   await tenantTable(tenantId, 'comment_threads').del();
+  await tenantTable(tenantId, 'collaboration_actor_references').del();
+  await tenantTable(tenantId, 'external_entity_links').del();
+  await tenantTable(tenantId, 'ticket_audit_logs').del();
   await tenantTable(tenantId, 'tickets').del();
   await tenantTable(tenantId, 'next_number').del();
   await tenantTable(tenantId, 'contact_phone_numbers').del();
@@ -103,6 +108,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'client_locations').del();
   await tenantTable(tenantId, 'statuses').del();
   await tenantTable(tenantId, 'priorities').del();
+  await tenantTable(tenantId, 'board_close_rules').del();
   await tenantTable(tenantId, 'boards').del();
   // ClientModel.createClient scaffolds billing/tax defaults per client.
   await tenantTable(tenantId, 'client_tax_settings').del();
@@ -338,6 +344,7 @@ async function createFixture(): Promise<Fixture> {
   const clientId = uuidv4();
   const boardId = uuidv4();
   const statusOpenId = uuidv4();
+  const statusClosedId = uuidv4();
   const priorityId = uuidv4();
 
   tenantsToCleanup.add(tenantId);
@@ -442,6 +449,25 @@ async function createFixture(): Promise<Fixture> {
     ...(hasColumn(statusColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
 
+  // A closed status, so a ticket that was already closed in the source system
+  // can be imported as closed and keep its closure time.
+  await tenantTable(tenantId, 'statuses').insert({
+    tenant: tenantId,
+    status_id: statusClosedId,
+    ...(hasColumn(statusColumns, 'board_id') ? { board_id: boardId } : {}),
+    name: 'Closed',
+    ...(hasColumn(statusColumns, 'status_type') ? { status_type: 'ticket' } : {}),
+    ...(hasColumn(statusColumns, 'item_type') ? { item_type: 'ticket' } : {}),
+    is_closed: true,
+    is_default: false,
+    order_number: 90,
+    created_by: ownerUserId,
+    ...(hasColumn(statusColumns, 'is_custom') ? { is_custom: true } : {}),
+    ...(hasColumn(statusColumns, 'standard_status_id') ? { standard_status_id: null } : {}),
+    ...(hasColumn(statusColumns, 'created_at') ? { created_at: db.fn.now() } : {}),
+    ...(hasColumn(statusColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
+  });
+
   // The asset applier resolves an imported status against this registry and
   // falls back to `active`; a tenant built straight in SQL has no rows unless
   // the fixture puts them there.
@@ -450,7 +476,7 @@ async function createFixture(): Promise<Fixture> {
     { tenant: tenantId, slug: 'inactive', label: 'Inactive', kind: 'undeployable', is_builtin: true, is_active: true, display_order: 3 },
   ]);
 
-  return { tenantId, ownerUserId, clientId, boardId, statusOpenId, priorityId };
+  return { tenantId, ownerUserId, clientId, boardId, statusOpenId, statusClosedId, priorityId };
 }
 
 async function createJob(fixture: Fixture): Promise<string> {
@@ -471,7 +497,7 @@ function fullConfiguration(fixture: Fixture): MigrationJobConfiguration {
     defaultClientId: fixture.clientId,
     tickets: {
       boardId: fixture.boardId,
-      statusMapping: { Open: fixture.statusOpenId },
+      statusMapping: { Open: fixture.statusOpenId, Closed: fixture.statusClosedId },
       priorityMapping: { High: fixture.priorityId },
       defaultRequesterClientId: fixture.clientId,
     },
@@ -1546,6 +1572,442 @@ describe('AMP migration pipeline integration', () => {
       await new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId);
       const again = await planner.preflight(migrationJobId);
       expect(again.plan[0]).toMatchObject({ stagedCount: 3, toSkipIdentityMapped: 3, toCreate: 0 });
+    }, HOOK_TIMEOUT);
+  });
+  /**
+   * Part A: an ordinary existing-tenant import keeps what makes ticket
+   * history useful — the dates, who wrote each comment, and the number the
+   * source system showed a human.
+   */
+  describe('carried ticket history', () => {
+    const NS = 'fixture:instance-1';
+
+    /** The minimum rows a ticket needs: one organization plus the ticket. */
+    function historyRows(
+      ticket: Record<string, unknown>,
+      comments: Array<Record<string, unknown>> = []
+    ): AmpPackageRows {
+      return {
+        organizations: [
+          {
+            package_record_id: 'org-acme',
+            source_record_id: 'src-org-1',
+            external_identifier_namespace: NS,
+            name: 'Acme Managed Networks',
+          },
+        ],
+        contacts: [
+          {
+            package_record_id: 'contact-jane',
+            source_record_id: 'src-contact-1',
+            external_identifier_namespace: NS,
+            organization_package_record_id: 'org-acme',
+            first_name: 'Jane',
+            last_name: 'Doe',
+            email: 'jane.doe@acme.example',
+          },
+        ],
+        tickets: [
+          {
+            package_record_id: 'ticket-1001',
+            source_record_id: 'src-ticket-1',
+            external_identifier_namespace: NS,
+            organization_package_record_id: 'org-acme',
+            status_name: 'Open',
+            priority_name: 'High',
+            ...ticket,
+          } as Record<string, unknown>,
+        ],
+        ...(comments.length > 0
+          ? {
+              ticket_comments: comments.map((comment, index) => ({
+                package_record_id: `comment-${index + 1}`,
+                source_record_id: `src-comment-${index + 1}`,
+                external_identifier_namespace: NS,
+                ticket_package_record_id: 'ticket-1001',
+                ...comment,
+              })) as AmpPackageRows['ticket_comments'],
+            }
+          : {}),
+      } as AmpPackageRows;
+    }
+
+    async function applyHistory(
+      fixture: Fixture,
+      name: string,
+      rows: AmpPackageRows
+    ): Promise<{ migrationJobId: string; result: Awaited<ReturnType<MigrationDomainApplier['applyJob']>> }> {
+      const migrationJobId = await stageAndConfigure(fixture, buildPackage(name, rows));
+      const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+      expect(preflight.state).toBe('ready');
+      const result = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(
+        migrationJobId,
+        fixture.ownerUserId
+      );
+      return { migrationJobId, result };
+    }
+
+    /** The per-record warnings the outcome ledger kept for one entity type. */
+    async function outcomeWarnings(tenantId: string, migrationJobId: string, entityType: string): Promise<string[]> {
+      const rows = await tenantTable(tenantId, 'migration_record_outcomes as o')
+        .join('migration_staged_records as s', function join() {
+          this.on('s.tenant', 'o.tenant').andOn('s.migration_staged_record_id', 'o.migration_staged_record_id');
+        })
+        .where('o.migration_job_id', migrationJobId)
+        .where('s.entity_type', entityType)
+        .select('o.warnings');
+      return rows.flatMap((row: any) => (typeof row.warnings === 'string' ? JSON.parse(row.warnings) : row.warnings ?? []));
+    }
+
+    it('backdates an open ticket to the date it was raised in the source system', async () => {
+      const fixture = await createFixture();
+      const { migrationJobId, result } = await applyHistory(
+        fixture,
+        'backdated-open',
+        historyRows({
+          title: 'VPN drops every afternoon',
+          created_at: '2024-02-10T15:04:05Z',
+        })
+      );
+      expect(result).toMatchObject({ failed: 0 });
+
+      const ticket = await tenantTable(fixture.tenantId, 'tickets')
+        .where({ title: 'VPN drops every afternoon' })
+        .first();
+      expect(new Date(ticket.entered_at).toISOString()).toBe('2024-02-10T15:04:05.000Z');
+      expect(ticket.closed_at).toBeNull();
+      expect(ticket.is_closed).toBe(false);
+      expect(ticket.status_id).toBe(fixture.statusOpenId);
+      // Alga's own ticket number stays model-owned.
+      expect(ticket.ticket_number).toBeTruthy();
+      expect(await outcomeWarnings(fixture.tenantId, migrationJobId, 'tickets')).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('imports a ticket that was already closed as closed, keeping both dates', async () => {
+      const fixture = await createFixture();
+      await applyHistory(
+        fixture,
+        'backdated-closed',
+        historyRows({
+          title: 'Mail relay rejected overnight batch',
+          status_name: 'Closed',
+          created_at: '2024-03-01T08:00:00Z',
+          closed_at: '2024-03-04T17:30:00Z',
+        })
+      );
+
+      const ticket = await tenantTable(fixture.tenantId, 'tickets')
+        .where({ title: 'Mail relay rejected overnight batch' })
+        .first();
+      expect(new Date(ticket.entered_at).toISOString()).toBe('2024-03-01T08:00:00.000Z');
+      expect(new Date(ticket.closed_at).toISOString()).toBe('2024-03-04T17:30:00.000Z');
+      expect(ticket.is_closed).toBe(true);
+      expect(ticket.status_id).toBe(fixture.statusClosedId);
+    }, HOOK_TIMEOUT);
+
+    it('imports a ticket whose source dates break the rules, with a warning instead of a failure', async () => {
+      const fixture = await createFixture();
+      const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const { migrationJobId, result } = await applyHistory(
+        fixture,
+        'impossible-dates',
+        historyRows({ title: 'Dated next week', created_at: future })
+      );
+      // The ticket is created, not lost.
+      expect(result).toMatchObject({ created: 3, failed: 0 });
+
+      const ticket = await tenantTable(fixture.tenantId, 'tickets').where({ title: 'Dated next week' }).first();
+      expect(new Date(ticket.entered_at).getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+      expect(new Date(ticket.entered_at).toISOString()).not.toBe(future);
+
+      const warnings = await outcomeWarnings(fixture.tenantId, migrationJobId, 'tickets');
+      expect(warnings.join(' ')).toMatch(/Source dates could not be carried/);
+      expect(warnings.join(' ')).toMatch(/must not be in the future/);
+    }, HOOK_TIMEOUT);
+
+    it('warns at preflight about source dates it will not be able to apply', async () => {
+      const fixture = await createFixture();
+      const migrationJobId = await stageAndConfigure(
+        fixture,
+        buildPackage(
+          'preflight-dates',
+          historyRows({
+            title: 'Closed before it opened',
+            status_name: 'Closed',
+            created_at: '2024-05-02T10:00:00Z',
+            closed_at: '2024-05-01T10:00:00Z',
+          })
+        )
+      );
+      const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+      // Advisory only: the import still runs.
+      expect(preflight.state).toBe('ready');
+      expect(preflight.issues).toEqual([
+        expect.objectContaining({
+          severity: 'warning',
+          code: 'TICKET_SOURCE_DATES_UNUSABLE',
+          entityType: 'tickets',
+          recordCount: 1,
+          sampleRecordIds: ['ticket-1001'],
+        }),
+      ]);
+    }, HOOK_TIMEOUT);
+
+    it('reports in the plan what history the package carries', async () => {
+      const fixture = await createFixture();
+      const migrationJobId = await stageAndConfigure(
+        fixture,
+        buildPackage(
+          'carried-summary',
+          historyRows(
+            {
+              title: 'Printer jams on duplex',
+              status_name: 'Closed',
+              created_at: '2024-06-01T09:00:00Z',
+              closed_at: '2024-06-02T09:00:00Z',
+              source_ticket_number: 'SR-77421',
+            },
+            [
+              { body: 'Matched to a contact', author_package_record_id: 'contact-jane', created_at: '2024-06-01T10:00:00Z' },
+              { body: 'Named technician', author_name: 'Alex Burke', created_at: '2024-06-01T11:00:00Z' },
+              { body: 'Nobody signed this' },
+            ]
+          )
+        )
+      );
+      const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+      expect(preflight.carried).toEqual({
+        ticketsWithCreatedAt: 1,
+        ticketsWithClosedAt: 1,
+        ticketsWithSourceNumber: 1,
+        commentsWithCreatedAt: 2,
+        commentsWithResolvableAuthor: 2,
+      });
+    }, HOOK_TIMEOUT);
+
+    it('keeps each comment\'s own date and order, and shows who wrote it', async () => {
+      const fixture = await createFixture();
+      const { migrationJobId } = await applyHistory(
+        fixture,
+        'comment-history',
+        historyRows({ title: 'Switch port flapping', created_at: '2024-04-01T08:00:00Z' }, [
+          // Deliberately out of order in the package: the stored dates decide.
+          { body: 'Third, from the tech', author_name: 'Alex Burke', author_organization: 'Example MSP', created_at: '2024-04-03T09:00:00Z' },
+          { body: 'First, from the requester', author_package_record_id: 'contact-jane', created_at: '2024-04-01T09:00:00Z' },
+          { body: 'Second, unsigned', created_at: '2024-04-02T09:00:00Z' },
+        ])
+      );
+
+      const comments = await tenantTable(fixture.tenantId, 'comments').orderBy('created_at', 'asc');
+      expect(comments.map((row: any) => row.note)).toEqual([
+        'First, from the requester',
+        'Second, unsigned',
+        'Third, from the tech',
+      ]);
+      expect(comments.map((row: any) => new Date(row.created_at).toISOString())).toEqual([
+        '2024-04-01T09:00:00.000Z',
+        '2024-04-02T09:00:00.000Z',
+        '2024-04-03T09:00:00.000Z',
+      ]);
+
+      const contact = await tenantTable(fixture.tenantId, 'contacts')
+        .where({ email: 'jane.doe@acme.example' })
+        .first();
+      const [requester, unsigned, tech] = comments;
+      // A matched contact is the comment's author.
+      expect(requester.contact_id).toBe(contact.contact_name_id);
+      expect(requester.author_type).toBe('client');
+      expect(requester.actor_reference_id).toBeNull();
+      // A named source author is kept as retained attribution, never a user.
+      expect(tech.author_type).toBe('internal');
+      expect(tech.user_id).toBeNull();
+      expect(tech.contact_id).toBeNull();
+      expect(tech.actor_display_name).toBe('Alex Burke');
+      expect(tech.actor_organization_name).toBe('Example MSP');
+      expect(tech.actor_reference_id).toBeTruthy();
+      const reference = await tenantTable(fixture.tenantId, 'collaboration_actor_references')
+        .where({ actor_reference_id: tech.actor_reference_id })
+        .first();
+      expect(reference).toMatchObject({ display_name: 'Alex Burke', organization_name: 'Example MSP' });
+      expect(await tenantTable(fixture.tenantId, 'users').where({ email: null }).first()).toBeUndefined();
+      // Only a genuinely author-less note stays a system comment.
+      expect(unsigned.contact_id).toBeNull();
+      expect(unsigned.actor_reference_id).toBeNull();
+
+      // The thread carries the comment's date too, so the conversation reads right.
+      const threads = await tenantTable(fixture.tenantId, 'comment_threads').orderBy('created_at', 'asc');
+      expect(threads.map((row: any) => new Date(row.created_at).toISOString())).toEqual([
+        '2024-04-01T09:00:00.000Z',
+        '2024-04-02T09:00:00.000Z',
+        '2024-04-03T09:00:00.000Z',
+      ]);
+      expect(await outcomeWarnings(fixture.tenantId, migrationJobId, 'ticket_comments')).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('reuses one retained author per distinct name and organization across a run', async () => {
+      const fixture = await createFixture();
+      await applyHistory(
+        fixture,
+        'author-reuse',
+        historyRows({ title: 'Repeat visitor', created_at: '2024-04-01T08:00:00Z' }, [
+          { body: 'One', author_name: 'Alex Burke', author_organization: 'Example MSP', created_at: '2024-04-01T09:00:00Z' },
+          { body: 'Two', author_name: 'Alex Burke', author_organization: 'Example MSP', created_at: '2024-04-01T10:00:00Z' },
+          { body: 'Three', author_name: 'Priya Nandal', created_at: '2024-04-01T11:00:00Z' },
+        ])
+      );
+      const references = await tenantTable(fixture.tenantId, 'collaboration_actor_references').select('*');
+      expect(references).toHaveLength(2);
+      // An author who named no organization is labelled with the source system.
+      const priya = references.find((row: any) => row.display_name === 'Priya Nandal');
+      expect(priya.organization_name).toBe('fixture');
+    }, HOOK_TIMEOUT);
+
+    it('imports a comment dated before its ticket with a warning instead of a failure', async () => {
+      const fixture = await createFixture();
+      const { migrationJobId, result } = await applyHistory(
+        fixture,
+        'comment-before-ticket',
+        historyRows({ title: 'Comment predates ticket', created_at: '2024-04-10T08:00:00Z' }, [
+          { body: 'Written before the ticket existed', created_at: '2024-01-01T09:00:00Z' },
+        ])
+      );
+      expect(result).toMatchObject({ failed: 0 });
+      const comment = await tenantTable(fixture.tenantId, 'comments').first();
+      expect(new Date(comment.created_at).getFullYear()).not.toBe(2024);
+      const warnings = await outcomeWarnings(fixture.tenantId, migrationJobId, 'ticket_comments');
+      expect(warnings.join(' ')).toMatch(/Source comment date could not be carried/);
+      expect(warnings.join(' ')).toMatch(/before the ticket entered_at/);
+    }, HOOK_TIMEOUT);
+
+    it('records the source ticket number as the imported ticket\'s origin, and indexes it for search', async () => {
+      const fixture = await createFixture();
+      await applyHistory(
+        fixture,
+        'source-number',
+        historyRows({
+          title: 'Quoted by its old number',
+          created_at: '2024-07-01T08:00:00Z',
+          source_ticket_number: 'SR-77421',
+        })
+      );
+
+      const ticket = await tenantTable(fixture.tenantId, 'tickets')
+        .where({ title: 'Quoted by its old number' })
+        .first();
+      const link = await tenantTable(fixture.tenantId, 'external_entity_links')
+        .where({ entity_id: ticket.ticket_id })
+        .first();
+      expect(link).toMatchObject({
+        entity_type: 'ticket',
+        relationship: 'origin',
+        system: 'psa_import',
+        external_id: 'SR-77421',
+        // The manifest's source system, so the badge says where it came from.
+        realm: 'fixture',
+        url: null,
+        portal_visible: false,
+      });
+      // Alga's own number is untouched by the source number.
+      expect(ticket.ticket_number).not.toBe('SR-77421');
+
+      const doc = await ticketIndexer.loadOne(db, fixture.tenantId, ticket.ticket_id);
+      expect(doc?.subtitle).toContain('SR-77421');
+      expect(doc?.metadata).toMatchObject({ identifier: ticket.ticket_number, originIdentifier: 'SR-77421' });
+      const batch = await ticketIndexer.loadBatch(db, fixture.tenantId, null, 50);
+      expect(batch.find((entry) => entry.objectId === ticket.ticket_id)?.subtitle).toContain('SR-77421');
+    }, HOOK_TIMEOUT);
+
+    it('records the close-rule bypass for a ticket imported already closed on a gated board', async () => {
+      const fixture = await createFixture();
+      await tenantTable(fixture.tenantId, 'board_close_rules').insert({
+        tenant: fixture.tenantId,
+        board_id: fixture.boardId,
+        require_resolution_comment: true,
+      });
+      await applyHistory(
+        fixture,
+        'close-bypass',
+        historyRows({
+          title: 'Closed in the old system',
+          status_name: 'Closed',
+          created_at: '2024-08-01T08:00:00Z',
+          closed_at: '2024-08-02T08:00:00Z',
+        })
+      );
+      const audit = await tenantTable(fixture.tenantId, 'ticket_audit_logs')
+        .where({ event_type: 'TICKET_CLOSE_RULES_BYPASSED' })
+        .first();
+      expect(audit).toBeDefined();
+      expect(typeof audit.details === 'string' ? JSON.parse(audit.details) : audit.details).toMatchObject({
+        bypass_source: 'import',
+      });
+    }, HOOK_TIMEOUT);
+
+    it('writes no events, notifications or SLA rows for imported tickets and comments', async () => {
+      const fixture = await createFixture();
+      await applyHistory(
+        fixture,
+        'silent-import',
+        historyRows({ title: 'Imported silently', created_at: '2024-09-01T08:00:00Z' }, [
+          { body: 'From the requester', author_package_record_id: 'contact-jane', created_at: '2024-09-01T09:00:00Z' },
+        ])
+      );
+
+      const ticket = await tenantTable(fixture.tenantId, 'tickets').where({ title: 'Imported silently' }).first();
+      // A client comment normally flips the response state and starts the
+      // first-response clock; an imported one must not.
+      expect(ticket.response_state).toBeNull();
+
+      // No TICKET_COMMENT_ADDED intent: a published comment that would fan out
+      // carries a publication payload and event id. An imported one has neither.
+      const comment = await tenantTable(fixture.tenantId, 'comments').first();
+      expect(comment.comment_publication_payload).toBeNull();
+      expect(comment.scheduled_publish_event_id).toBeNull();
+      expect(comment.schedule_job_id).toBeNull();
+
+      // No SLA clocks or notifications were recorded for the imported records.
+      for (const table of ['sla_audit_log', 'sla_notifications_sent', 'notification_logs']) {
+        if (!(await db.schema.hasTable(table))) continue;
+        const row = await tenantTable(fixture.tenantId, table).count({ count: '*' }).first();
+        expect(Number((row as { count: string | number }).count)).toBe(0);
+      }
+
+      // The only ticket activity an import writes is the close-rule bypass on a
+      // gated board; this board has no gates, so there is none at all.
+      expect(await tenantTable(fixture.tenantId, 'ticket_audit_logs').select('event_type')).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('re-running a carried-history import changes nothing', async () => {
+      const fixture = await createFixture();
+      const rows = historyRows(
+        {
+          title: 'Imported once',
+          status_name: 'Closed',
+          created_at: '2024-10-01T08:00:00Z',
+          closed_at: '2024-10-02T08:00:00Z',
+          source_ticket_number: 'SR-90001',
+        },
+        [{ body: 'One comment', author_name: 'Alex Burke', created_at: '2024-10-01T09:00:00Z' }]
+      );
+      const { migrationJobId, result } = await applyHistory(fixture, 'idempotent-history', rows);
+      expect(result).toMatchObject({ created: 4, skipped: 0, failed: 0 });
+
+      const before = {
+        tickets: await tenantTable(fixture.tenantId, 'tickets').select('ticket_id', 'entered_at', 'closed_at'),
+        comments: await tenantTable(fixture.tenantId, 'comments').select('comment_id', 'created_at'),
+        links: await tenantTable(fixture.tenantId, 'external_entity_links').select('link_id', 'external_id'),
+        references: await tenantTable(fixture.tenantId, 'collaboration_actor_references').select('actor_reference_id'),
+      };
+
+      const second = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(
+        migrationJobId,
+        fixture.ownerUserId
+      );
+      expect(second).toMatchObject({ created: 0, skipped: 4, failed: 0 });
+      expect(await tenantTable(fixture.tenantId, 'tickets').select('ticket_id', 'entered_at', 'closed_at')).toEqual(before.tickets);
+      expect(await tenantTable(fixture.tenantId, 'comments').select('comment_id', 'created_at')).toEqual(before.comments);
+      expect(await tenantTable(fixture.tenantId, 'external_entity_links').select('link_id', 'external_id')).toEqual(before.links);
+      expect(await tenantTable(fixture.tenantId, 'collaboration_actor_references').select('actor_reference_id')).toEqual(before.references);
     }, HOOK_TIMEOUT);
   });
 });

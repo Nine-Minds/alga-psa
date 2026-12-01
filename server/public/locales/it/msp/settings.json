@@ -2602,6 +2602,15 @@
         "loadJob": "Impossibile caricare il job di migrazione.",
         "jobNotFound": "Job di migrazione non trovato."
       },
+      "carried": {
+        "title": "Cronologia conservata",
+        "description": "I ticket e i commenti importati conservano questi dati dal sistema di origine. Un record le cui date non possono essere applicate viene importato comunque, con un avviso, usando l'ora dell'importazione.",
+        "ticketCreatedAt": "Ticket che conservano la data di apertura originale",
+        "ticketClosedAt": "Ticket che conservano la data di chiusura originale",
+        "ticketSourceNumber": "Ticket che conservano il numero del sistema di origine",
+        "commentCreatedAt": "Commenti che conservano la data originale",
+        "commentAuthor": "Commenti che conservano il nome dell’autore"
+      },
       "preflight": {
         "title": "Verifica preliminare",
         "description": "Una simulazione che verifica ogni record preparato rispetto a questo tenant e alla tua configurazione. La verifica preliminare non crea nulla.",

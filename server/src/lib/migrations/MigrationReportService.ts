@@ -125,6 +125,9 @@ export class MigrationReportService {
       targetEntityType: row.target_entity_type,
       targetEntityId: row.target_entity_id,
       errors: typeof row.errors === 'string' ? JSON.parse(row.errors) : (row.errors ?? []),
+      // A record that applied but lost something (a source date the model
+      // refused, a source number already claimed) says so here.
+      warnings: this.parseWarnings(row.warnings),
       createdAt: new Date(row.created_at).toISOString(),
       claimedBy: this.claimFor(row, migrationJobId, currentPackageSha256),
     }));

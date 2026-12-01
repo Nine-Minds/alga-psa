@@ -311,6 +311,7 @@ export class AmpExportService {
       })
       .select(
         't.ticket_id',
+        't.ticket_number',
         't.board_id', 't.status_id', 't.priority_id', 't.category_id', 't.assigned_to', 't.attributes',
         't.title',
         't.client_id',
@@ -341,6 +342,9 @@ export class AmpExportService {
       status_name: row.status_name || null,
       priority_name: row.priority_name || null,
       category_name: row.category_name || null,
+      // Round-trip fidelity: this workspace's own ticket number is the "source
+      // number" from the importing tenant's point of view.
+      source_ticket_number: row.ticket_number || null,
       closed_at: toRfc3339(row.closed_at),
       created_at: toRfc3339(row.entered_at),
       updated_at: toRfc3339(row.updated_at),
