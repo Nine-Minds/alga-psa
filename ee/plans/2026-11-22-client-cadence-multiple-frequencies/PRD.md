@@ -74,3 +74,10 @@ three places that each have to learn "N windows per period":
   against a client cycle; it gains a third outcome ("whole multiple, honour it").
 - `listClientCadenceFrequencyMismatches` is the inventory of lines that would
   change behaviour under Option 2, so the rollout can be sized before it starts.
+- `effectiveBillingCadence` is now the one answer every reader takes for "what
+  cadence does this line bill on", including the bucket-usage period and rollover
+  fallback. Option 2 makes that function return the multiple-aware period instead
+  of the client's cycle, rather than chasing readers again.
+- A line with invoiced history can only re-label its frequency, never move its
+  cadence owner. Option 2 inherits that boundary: a multiple can be introduced
+  only where no invoiced period would move.

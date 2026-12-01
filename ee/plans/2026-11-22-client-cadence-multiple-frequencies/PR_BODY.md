@@ -58,6 +58,19 @@ contract-anniversary schedules are unchanged. There is no data migration.
 - The shared authoring policy distinguishes requested changes from stored values.
   Unrelated edits and payloads repeating stored cadence/frequency leave legacy
   mismatches editable and preserve the stored frequency byte-for-byte.
+- **A line that has already been invoiced can clear its own mismatch.** History
+  protection keeps its ordinary terms locked, which also hid the resolution: the
+  badge appeared with nothing to act on. The editor of such a line now offers the
+  one choice that moves no money — confirm the rate is per client billing period,
+  which stores the client's cycle — and sends only `billing_frequency` with the
+  narrow invoice edit. Under client cadence the engine never reads that column, so
+  nothing invoiced or scheduled changes and the save does not rebuild the line's
+  service periods. Moving an invoiced line to the contract's own schedule would
+  change how its future periods bill, so that choice is not offered and the editor
+  says why; every write path (`updateContractLineInTransaction`, REST
+  `update`/`updatePlan`, and the association action and model that take the whole
+  mapping object) refuses a cadence-owner change on a line with billed or claimed
+  history, however the request is shaped. An unchanged value is still not a change.
 - Divergent client-cadence preset/template copies require an explicit choice:
   bill at the authored frequency on contract cadence, or bill the rate every
   client period. Contract-cadence source lines retain their authored schedule.
@@ -155,11 +168,36 @@ a monthly-labelled 900.00 line on a quarterly client changes from 900.00 to 300.
 in monthly valuation. The diff in `contractMonthlyValue.ts` changes normalization
 frequency only; pricing-schedule and discount rate resolution belong to another card.
 
+**Bucket periods of a preserved mismatch follow the client's cycle.** When no
+materialized service period matches, the bucket service derived the usage window —
+and the period it looks back to for rollover — from the line's stored frequency. For
+a client-cadence line whose stored frequency differs from its client's cycle (the
+rows this card deliberately preserves) that meant quarterly bucket windows and a
+quarterly rollover lookup while the engine, the screens and the simulator used the
+client's month. It now uses the same shared effective-cadence resolution as every
+other reader: the client's cycle under client cadence, the line's own frequency
+under contract cadence, unchanged there.
+
 **The REST contract-line API now rejects (400) a requested `billing_frequency`
 that diverges from the client's cycle under client cadence. Previously that value
 was accepted and silently ignored by the engine.** Unrelated updates to existing
 divergent lines, including bodies repeating stored cadence/frequency, are unaffected.
 Switching to client cadence with an unresolved divergent frequency is also refused.
+
+**A requested `cadence_owner` change on a contract line with billed or claimed
+history now answers 409 with code `PROTECTED_CONTRACT_LINE_CADENCE_LOCKED`.** The
+cadence owner decides where the line's service periods come from, so changing it
+on an invoiced line re-shapes the windows it bills — which the existing
+protected-history rule exists to prevent, and which was not enforced for this
+column before. A body that repeats the stored cadence owner, or that confirms the
+client's cycle as the line's `billing_frequency`, still succeeds.
+
+**`POST /api/v1/contracts` with `lines` now honours each line's
+`divergent_frequency_resolution`.** The schema accepted it and the standalone
+attach route forwarded it, but create-with-lines dropped it, so a monthly client
+with a quarterly client-cadence template line was answered "choice required" even
+when the request stated a choice. Omitting it on a divergent line is still a 400
+describing both options, and nothing is written.
 
 **The generic `POST /api/v1/contract-lines` and its bulk variant keep main's
 request shape: no `contract_id`, so they still author a line that belongs to no
@@ -236,7 +274,27 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest review-correction round: the two reported findings are fixed and nothing
+Latest round: the three reported findings are fixed, each with a test that fails
+without its fix, and the [full sweep of writers, readers and editors](SCRATCHPAD.md)
+is recorded. (1) An invoiced line can now clear its own mismatch by confirming the
+client period, and no write path lets a billed line change cadence owner. (2)
+`POST /contracts` with lines forwards each line's `divergent_frequency_resolution`.
+(3) The bucket period and rollover lookup take the shared effective cadence, so a
+preserved quarterly-on-monthly line gets monthly windows and finds last month's
+record while a contract-cadence quarterly line is unchanged. **The non-DB suites of
+the whole `packages/billing` (565 files, 3855 tests), of `shared` (261 files, 2239
+tests), of `packages/client-portal` (98 files, 597 tests) and of `server`'s
+`src/test/unit/api` + `src/test/unit/billing` (560 files, 3910 tests) pass**, as do
+the reporting monthly-revenue, bucket-service, scheduling change-request and
+service-period contract suites. Two failures in that server sweep are pre-existing
+and unrelated (`microsoftEmailSetupCallback` structured-logging assertions, which
+fail identically with this branch's changes stashed); four `.db.test.ts` suites in
+it need a database this round did not provision. All five i18n gates pass with the
+two new keys translated in the nine real locales and the pseudo-locales
+regenerated. Billing, shared and server TypeScript compile. No new browser
+walkthrough, database, container, production query or CI polling.
+
+Earlier review-correction round: the two reported findings were fixed and nothing
 else changed. (1) The Hourly step's Alternate Billing Frequency control is
 offered when Prepaid Block lines exist, but it wrote only the group field and the
 Hourly services, while the save resolves each block entry against its OWN
