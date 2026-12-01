@@ -1,4 +1,4 @@
-import { Worker, NativeConnection } from "@temporalio/worker";
+import { Worker, NativeConnection, Runtime, bundleWorkflowCode } from "@temporalio/worker";
 import { createLogger, format, transports } from "winston";
 import * as activities from "./activities/non-authored-index.js";
 import { initializeJobHandlersForWorker } from "./activities/job-activities.js";
@@ -25,6 +25,12 @@ import {
 import {
   assertInboundAuthPauseNotifierRegistered,
 } from "@alga-psa/shared/services/email/inboundAuthPauseNotifier";
+import {
+  assertInboundQuarantineNotifierRegistered,
+} from "@alga-psa/shared/services/email/inboundQuarantine";
+import {
+  registerInboundQuarantineEventPublisher,
+} from "@alga-psa/shared/services/email/inboundQuarantineEventNotifier";
 
 // Load environment variables
 dotenv.config();
@@ -56,9 +62,10 @@ let shuttingDown = false;
 const isShuttingDown = () => shuttingDown;
 
 /**
- * Create and configure the Temporal worker
+ * Create one worker per task queue into `queues`, which the health server
+ * already reads: queues appear there as they come up.
  */
-async function createWorkers(config: WorkerConfig): Promise<RunningQueue[]> {
+async function createWorkers(config: WorkerConfig, queues: RunningQueue[]): Promise<void> {
   logger.info("Connecting to Temporal", {
     address: config.temporalAddress,
     namespace: config.temporalNamespace,
@@ -70,13 +77,16 @@ async function createWorkers(config: WorkerConfig): Promise<RunningQueue[]> {
 
   logger.info("Connected to Temporal successfully");
 
-  const queues: RunningQueue[] = [];
+  // Every queue runs the same workflow code: bundle it once instead of once per queue.
+  const workflowBundle = await bundleWorkflowCode({
+    workflowsPath: new URL("./workflows/non-authored-index.js", import.meta.url).pathname,
+  });
 
   for (const taskQueue of config.taskQueues) {
     const worker = await Worker.create({
       connection,
       namespace: config.temporalNamespace,
-      workflowsPath: new URL("./workflows/non-authored-index.js", import.meta.url).pathname,
+      workflowBundle,
       activities,
       taskQueue,
       maxConcurrentActivityTaskExecutions:
@@ -94,20 +104,27 @@ async function createWorkers(config: WorkerConfig): Promise<RunningQueue[]> {
 
     queues.push({ taskQueue, worker, getState: () => worker.getState() });
   }
-
-  return queues;
 }
 
 /**
- * Handle graceful shutdown
+ * Handle graceful shutdown. Installed before any worker exists, and the SDK's
+ * own signal handling is turned off (Runtime.install in main), so a signal
+ * during boot is ours to act on instead of silently stopping the workers the
+ * moment they start.
  */
 function setupGracefulShutdown(queues: RunningQueue[]): void {
   const shutdownHandler = async (signal: string) => {
+    if (shuttingDown) return;
     shuttingDown = true;
     logger.info(`Received ${signal}, shutting down gracefully...`);
 
     try {
-      await Promise.all(queues.map(({ worker }) => worker.shutdown()));
+      // A worker created but not yet run cannot be shut down; exiting drops it.
+      await Promise.all(
+        queues
+          .filter(({ worker }) => worker.getState() === "RUNNING")
+          .map(({ worker }) => worker.shutdown()),
+      );
       logger.info("Worker shutdown completed");
       process.exit(0);
     } catch (error) {
@@ -155,8 +172,10 @@ function startFailureWatchdog(queues: RunningQueue[]): void {
 }
 
 /**
- * Health check endpoint for Kubernetes. Liveness fails once any worker has
- * died; readiness fails unless every configured queue is being polled.
+ * Health check endpoint for Kubernetes, started before boot so a slow boot
+ * reads as live but not ready instead of as a refused connection. Liveness
+ * fails once any worker has died; readiness fails unless every configured
+ * queue is being polled.
  */
 function startHealthCheck(queues: RunningQueue[]): void {
   if (process.env.ENABLE_HEALTH_CHECK === "true") {
@@ -196,13 +215,24 @@ async function main(): Promise<void> {
   try {
     logger.info("Starting Temporal worker for non-authored/domain workflows");
 
+    // The SDK otherwise installs its own SIGTERM handler, which swallows a
+    // signal that arrives during boot and stops every worker as it starts.
+    Runtime.install({ shutdownSignals: [] });
+    const queues: RunningQueue[] = [];
+    setupGracefulShutdown(queues);
+    startHealthCheck(queues);
+
     // This runtime executes the Microsoft webhook-maintenance activities that
     // can perform the atomic auth-failure auto-pause, but it cannot load the
-    // @alga-psa/notifications vertical (stubbed in this build graph): publish
+    // @alga-psa/notifications vertical's UI-facing action modules: publish
     // the pause on the event bus and let the server-side subscriber deliver
     // the admin notifications (same hand-off as MAINTENANCE_JOB_REQUESTED).
     registerInboundAuthPauseEventPublisher();
     assertInboundAuthPauseNotifierRegistered("ee/temporal-workflows/worker");
+
+    // Same hand-off for quarantined inbound email (row persisted in-process).
+    registerInboundQuarantineEventPublisher();
+    assertInboundQuarantineNotifierRegistered("ee/temporal-workflows/worker");
 
     // CM L0c: install the co-managed write-admission resolver. Fails open: an image
     // whose co-managed packages do not resolve must still boot and write.
@@ -211,6 +241,15 @@ async function main(): Promise<void> {
       installCoManagedWriteAdmission();
     } catch (error) {
       logger.error('Failed to install co-managed write admission:', error);
+    }
+
+    // Register the billing catalog context loader so co-managed-seat decisions made here (the trial path
+    // through isCoManagedPurchaseSurfaceOpen) follow the DB catalog like the web server. Fails open: without
+    // it the gate falls back to the legacy STRIPE_CO_MANAGED_USER_PRICE_ID env var.
+    try {
+      await import('@ee/lib/stripe/offerCatalog/workerRegistration');
+    } catch (error) {
+      logger.error('Failed to register the billing catalog context loader:', error);
     }
 
     // Run startup validations
@@ -243,13 +282,9 @@ async function main(): Promise<void> {
     // Initialize schedules
     await setupSchedules();
 
-    const queues = await createWorkers(config);
+    await createWorkers(config, queues);
+    if (shuttingDown) return;
 
-    // Setup graceful shutdown
-    setupGracefulShutdown(queues);
-
-    // Start health check server if enabled
-    startHealthCheck(queues);
     startFailureWatchdog(queues);
 
     queues.forEach(({ taskQueue }) =>

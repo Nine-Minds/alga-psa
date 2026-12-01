@@ -107,6 +107,20 @@
     }
   },
   "contractDetail": {
+    "simulatorLoading": "Simulator wird geladen...",
+    "unnamedBoard": "Unbenanntes Board",
+    "notFound": "Vertrag nicht gefunden",
+    "loadFailed": "Vertrag konnte nicht geladen werden",
+    "invoicesLoadFailed": "Rechnungen für diese Vertragszuweisung konnten nicht geladen werden.",
+    "deleteFailed": "Vertrag konnte nicht gelöscht werden",
+    "backToContracts": "Zurück zu Verträgen",
+    "viewSourceQuote": "Ursprüngliches Angebot anzeigen",
+    "clientDrawer": {
+      "loading": "Wird geladen…",
+      "notFound": "Kunde nicht gefunden.",
+      "openClient": "Kunde öffnen",
+      "loadFailed": "Kundendetails konnten nicht geladen werden."
+    },
     "alerts": {
       "saveSuccess": "Vertrag erfolgreich gespeichert!",
       "unsavedChanges": "Sie haben nicht gespeicherte Änderungen. Klicken Sie auf \"Änderungen speichern\", um sie anzuwenden."
@@ -150,7 +164,11 @@
       "title": "Kundenzuweisung",
       "useTenantRenewalDefaults": "Mandanten-Verlängerungsstandards verwenden",
       "usingCustomSettings": "Benutzerdefinierte Zuweisungseinstellungen werden verwendet",
-      "usingTenantDefaults": "Mandantenstandards werden verwendet"
+      "usingTenantDefaults": "Mandantenstandards werden verwendet",
+      "billingProfileUseDefault": "{{name}} verwenden (Standard des Kunden)",
+      "billingProfileAssigned": "Zugewiesenes Abrechnungsprofil",
+      "billingProfileUnavailable": "Kein Profil – Zuordnung ausstehend",
+      "billingProfileLoading": "Abrechnungsprofil wird geladen…"
     },
     "clientOwnership": {
       "assignmentStatus": "Zuweisungsstatus",
@@ -375,6 +393,82 @@
         "failed": "Die Messweise dieses Dienstes konnte nicht geändert werden."
       },
       "effectiveFrom": "Messänderung wirksam ab"
+    },
+    "billing": {
+      "title": "Abrechnungsprofil & Zahlungsbedingungen",
+      "asOf": "Stand: {{date}}",
+      "profileLabel": "Abrechnungsprofil",
+      "inactive": "Inaktiv",
+      "lineCountOne": "{{count}} Linie",
+      "lineCountOther": "{{count}} Linien",
+      "termsLabel": "Zahlungsbedingungen",
+      "terms": {
+        "net_30": "Netto 30",
+        "net_15": "Netto 15",
+        "net_14": "Netto 14",
+        "net_7": "Netto 7",
+        "due_on_receipt": "Fällig bei Erhalt"
+      },
+      "termsSource": {
+        "profile": "aus dem Abrechnungsprofil",
+        "client": "vom Kunden",
+        "tenant": "aus dem Mandantenstandard",
+        "default": "Standard — keine Bedingungen hinterlegt"
+      },
+      "profileSource": {
+        "client_default": "Standard des Kunden",
+        "contract": "dem Vertrag zugewiesen",
+        "contract_line": "an der Linie festgelegt",
+        "work_item": "am Ticket oder Projekt festgelegt"
+      },
+      "valueSource": {
+        "profile": "Profil",
+        "client": "Kunde",
+        "contract": "Vertrag",
+        "default": "Standard"
+      },
+      "dueSentence": "Eine Rechnung vom {{invoiceDate}} ist am {{dueDate}} fällig — {{terms}} {{source}}",
+      "detailsToggle": "Weitere Abrechnungsdetails",
+      "fieldNone": "Keine",
+      "taxRegionChain": "Service-Region, dann Standort der Vertragslinie, dann Kundenstandard",
+      "taxExempt": "Steuerbefreit",
+      "taxable": "Steuerpflichtig",
+      "templateCustom": "Eigene Vorlage",
+      "templateDefault": "Standardvorlage",
+      "paymentMethod": {
+        "credit_card": "Kreditkarte",
+        "bank_transfer": "Banküberweisung",
+        "check": "Scheck"
+      },
+      "fieldLabel": {
+        "bill_to": "Rechnungsempfänger",
+        "payment_method": "Zahlungsart",
+        "tax_exemption": "Steuerbefreiung",
+        "tax_region": "Steuerregion",
+        "delivery": "Rechnungszustellung",
+        "template": "Rechnungsvorlage",
+        "po_number": "Bestellnummer",
+        "currency": "Währung",
+        "cadence": "Abrechnungsrhythmus",
+        "profile_billing_cycle": "Abrechnungszyklus des Profils",
+        "profile_billing_cycle_unapplied": "Abrechnungszyklus des Profils (noch nicht angewendet)"
+      },
+      "warnings": {
+        "inactiveProfile": "{{name}} ist inaktiv. Positionen bleiben diesem Profil zugeordnet, werden aber über das Standardprofil mit dessen Zahlungsbedingungen abgerechnet.",
+        "mixedProfiles": "Dieser Vertrag wird über {{count}} verschiedene Profile abgerechnet, daher deckt kein einzelnes Profil ihn ab. Jede Rechnung verwendet die Zahlungsbedingungen des Profils, auf dem sie ausgestellt wird.",
+        "lineOverride": "Die Linie „{{line}}\" wird über {{name}} statt über das Profil des Vertrags abgerechnet.",
+        "workItemOverride": "Zeit auf einem Ticket oder Projekt wird über das Profil dieses Arbeitselements abgerechnet, sofern es eines hat. Ohne Profil gilt das Standardprofil des Kunden.",
+        "workItemOverrideWithProfiles": "Zeit auf einem Ticket oder Projekt wird über das Profil dieses Arbeitselements abgerechnet, sofern es eines hat ({{names}}). Ohne Profil gilt das Standardprofil des Kunden.",
+        "mixedProfilesSameInvoice": "Die Positionen dieses Vertrags sind {{count}} verschiedenen Profilen zugeordnet, landen aber alle auf der Rechnung von {{invoice}}; es gilt ein einziger Satz Zahlungsbedingungen.",
+        "bucketCoverageNote": "Bei Positionen mit vorausbezahltem Kontingent oder Stundenblock folgt die vom Kontingent oder Block abgedeckte Zeit nicht dem Arbeitselement; nur die übrige Stundenzeit tut das."
+      },
+      "simulationNote": "Die simulierte Preisgestaltung verwendet die Steuerbefreiung auf Kundenebene. Die Befreiung eines Profils wird in dieser Simulation nicht angewendet.",
+      "dueSentenceWorkItem": "Eine Rechnung vom {{invoiceDate}} ist am {{dueDate}} fällig — {{terms}} {{source}}, sofern das Ticket oder Projekt nicht über ein anderes Profil abgerechnet wird",
+      "workItemProfileLine": "Wenn das Ticket oder Projekt über {{name}} abgerechnet wird:",
+      "invoiceLanding": {
+        "notBilledSeparately": "Zugeordnet zu {{attributed}}; abgerechnet auf {{invoice}} ({{attributed}} rechnet nicht separat ab) — {{terms}}, fällig am {{dueDate}}",
+        "inactiveProfile": "Zugeordnet zu {{attributed}}; abgerechnet über {{invoice}} ({{attributed}} ist inaktiv und hat daher keine eigene Rechnung) — {{terms}}, fällig am {{dueDate}}"
+      }
     }
   },
   "contractDialog": {
@@ -416,8 +510,6 @@
     "po": {
       "amountLabel": "Bestellbetrag (optional)",
       "amountPlaceholder": "0.00",
-      "comingSoon": "Rechnungsintegration folgt in Kürze. Einstellungen werden gespeichert, aber die Durchsetzung von Bestellnummern wird erst in einer zukünftigen Version aktiv.",
-      "noteLabel": "Hinweis:",
       "numberLabel": "Bestellnummer *",
       "numberPlaceholder": "z. B. PO-2024-12345",
       "requirePurchaseOrder": "Bestellung erforderlich",
@@ -706,6 +798,9 @@
       "cost": "Kosten: {{cost}}",
       "costInCurrency": "Kosten in {{currency}}: {{cost}}",
       "margin": "Marge: {{margin}} pro Einheit"
+    },
+    "invoiceText": {
+      "subtitleLabel": "Rechnungsuntertitel"
     }
   },
   "contractLineEdit": {
@@ -722,7 +817,9 @@
       "rate": "Tarif",
       "invoiceText": "Rechnungspositionstext",
       "invoiceTextPlaceholder": "Wird auf der Rechnung gedruckt; standardmäßig der Zeilenname",
-      "invoiceTextHelp": "Dieser Text wird wörtlich auf der wiederkehrenden Rechnungsposition gedruckt."
+      "invoiceTextHelp": "Dieser Text wird wörtlich auf der wiederkehrenden Rechnungsposition gedruckt.",
+      "invoiceSubtitle": "Rechnungsuntertitel",
+      "invoiceSubtitleHelp": "Eine abgeschwächte zweite Zeile unter dem Rechnungspositionstext."
     },
     "sections": {
       "billingTiming": "Abrechnungszeitpunkt",
@@ -939,7 +1036,8 @@
         "customRate": "Benutzerdefinierter Tarif",
         "effectiveDate": "Gültigkeitsdatum",
         "endDate": "Enddatum",
-        "notes": "Notizen"
+        "notes": "Notizen",
+        "appliesTo": "Gilt für"
       },
       "dialogs": {
         "confirmDeleteSchedule": "Möchten Sie diesen Preisplan wirklich löschen?"
@@ -961,7 +1059,10 @@
       "values": {
         "defaultRate": "Standardtarif",
         "ongoing": "Laufend",
-        "useDefaultRate": "Standardtarif verwenden"
+        "useDefaultRate": "Standardtarif verwenden",
+        "wholeContract": "Gesamter Vertrag",
+        "wholeContractEffect": "Gesamter Vertrag – Ersatzgebühr von {{amount}} je aktiver Vertragslinie mit Festpreis ({{count}} Linien). Linienspezifische Preispläne haben Vorrang.",
+        "unnamedLine": "Unbenannte Position"
       }
     },
     "dialog": {
@@ -981,7 +1082,6 @@
         "failedToSavePricingSchedule": "Preisplan konnte nicht gespeichert werden"
       },
       "fields": {
-        "customRate": "Benutzerdefinierter Tarif",
         "customRatePlaceholder": "0.00",
         "duration": "Dauer",
         "durationPlaceholder": "z. B. 6",
@@ -992,7 +1092,13 @@
         "notesPlaceholder": "Notizen zu dieser Preisänderung hinzufügen (z. B. 'Jährliche Tarifsteigerung')",
         "unit": "Einheit",
         "useDefaultRate": "Standardtarif verwenden",
-        "useDuration": "Dauer verwenden"
+        "useDuration": "Dauer verwenden",
+        "appliesTo": "Gilt für",
+        "appliesToPlaceholder": "Wählen Sie eine Vertragslinie mit Festpreis",
+        "lineFee": "Gebühr pro Abrechnungszeitraum",
+        "lineFeeHelp": "Was diese Position in jedem vom Preisplan abgedeckten Abrechnungszeitraum berechnet – anstelle ihrer üblichen Gebühr.",
+        "lineFeeHelpMixed": "Ersetzt die Paketgebühr dieser Position in jedem vom Preisplan abgedeckten Abrechnungszeitraum. Pro Einheit bepreiste Services behalten ihren Einzelpreis.",
+        "lineFeeHelpWholeContract": "Ersatzgebühr für jede aktive Vertragslinie mit Festpreis in den abgedeckten Abrechnungszeiträumen. Linienspezifische Preispläne haben Vorrang."
       },
       "title": {
         "addPricingSchedule": "Preisplan hinzufügen",
@@ -1005,7 +1111,21 @@
         "durationRequired": "Dauerwert ist erforderlich, wenn Dauer verwendet wird",
         "effectiveDateRequired": "Gültigkeitsdatum ist erforderlich",
         "endDateAfterEffectiveDate": "Enddatum muss nach dem Gültigkeitsdatum liegen",
-        "endDateRequiredWhenEnabled": "Enddatum ist erforderlich, wenn \"Hat Enddatum\" aktiviert ist"
+        "endDateRequiredWhenEnabled": "Enddatum ist erforderlich, wenn \"Hat Enddatum\" aktiviert ist",
+        "scopeRequired": "Wählen Sie eine Vertragslinie mit Festpreis für diesen Preisplan"
+      },
+      "values": {
+        "wholeContract": "Gesamter Vertrag",
+        "unnamedLine": "Unbenannte Position"
+      },
+      "notices": {
+        "wholeContract": "Gesamter Vertrag: Ersatzpreisplan für aktive Vertragslinien mit Festpreis. Linienspezifische Preispläne haben Vorrang.",
+        "wholeContractEffect": "Gesamter Vertrag: Ersatzgebühr von {{amount}} je aktiver Vertragslinie mit Festpreis pro Abrechnungszeitraum ({{count}} Linien). Linienspezifische Preispläne haben Vorrang.",
+        "unitPricedExcluded": "Positionen, die pro Einheit abrechnen, werden nicht aufgeführt: Ein Preisplan ändert nie einen Preis pro Einheit. Ändern Sie stattdessen den Einzelpreis der Position."
+      },
+      "empty": {
+        "allLinesUnitPriced": "Jede feste Position dieses Vertrags rechnet pro Einheit ab. Ein Preisplan ändert nie einen Preis pro Einheit – ändern Sie stattdessen den Einzelpreis der Position.",
+        "noEligibleLines": "Dieser Vertrag hat keine Position mit Festpreis, daher kann ein Preisplan nichts neu bepreisen."
       }
     }
   },
@@ -1343,6 +1463,8 @@
       "client": "Kundenkontext",
       "hypothetical": "Hypothetisches Kundenprofil",
       "open": "Simulieren",
+      "pickClient": "Kunden auswählen",
+      "specificClient": "Ein bestimmter Kunde",
       "title": "Vorlagensimulation"
     },
     "pricing": {
@@ -1553,7 +1675,11 @@
       "nameLabel": "Positionsname (optional)",
       "namePlaceholder": "Feste Position {{number}}",
       "removeLine": "Feste Position entfernen",
-      "noServiceWarning": "Diese Position hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu; als Entwurf können Sie sie weiterhin speichern."
+      "noServiceWarning": "Diese Position hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu; als Entwurf können Sie sie weiterhin speichern.",
+      "invoiceTitleLabel": "Rechnungstitel (optional)",
+      "invoiceTitlePlaceholder": "Standardmäßig der Positionsname",
+      "invoiceSubtitleLabel": "Rechnungsuntertitel (optional)",
+      "invoiceSubtitlePlaceholder": "z. B. Verwaltete Endgeräte und Backup"
     },
     "recurringChange": {
       "title": "Änderung der wiederkehrenden Summe bestätigen",
@@ -2192,7 +2318,11 @@
     },
     "actions": {
       "addService": "Service hinzufügen"
-    }
+    },
+    "invoiceTitleLabel": "Rechnungstitel (optional)",
+    "invoiceTitlePlaceholder": "Standardmäßig der Positionsname",
+    "invoiceSubtitleLabel": "Rechnungsuntertitel (optional)",
+    "invoiceSubtitlePlaceholder": "z. B. Verwaltete Endgeräte und Backup"
   },
   "templateProducts": {
     "heading": "Produkte",
@@ -2764,7 +2894,11 @@
       "endAfterEffective": "Das Enddatum muss nach dem Gültigkeitsdatum liegen",
       "overlaps": "Dieser Zeitplan überschneidet sich mit einem vorhandenen Preiszeitplan",
       "wouldOverlap": "Dieser Zeitplan würde sich mit einem vorhandenen Preiszeitplan überschneiden",
-      "notFound": "Preiszeitplan nicht gefunden"
+      "notFound": "Preiszeitplan nicht gefunden",
+      "invalidDate": "Gültigkeitsdatum und Enddatum müssen Kalenderdaten sein (JJJJ-MM-TT)",
+      "lineNotEligible": "Preispläne gelten für eine Position mit Festpreis dieses Vertrags; wählen Sie eine seiner festen Positionen",
+      "lineUnitPriced": "Diese Position rechnet pro Einheit ab, daher würde ein Preisplan nichts an ihrer Abrechnung ändern. Ändern Sie stattdessen den Einzelpreis der Position.",
+      "lineRequired": "Wählen Sie eine Vertragslinie mit Festpreis für diesen Preisplan"
     },
     "renewals": {
       "permissions": {

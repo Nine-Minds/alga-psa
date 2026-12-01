@@ -5,18 +5,25 @@ const state = vi.hoisted(() => ({
   project: { project_id: 'P1', assigned_to: 'someone-else', client_id: 'C1' },
 }));
 
-vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({
-    table: () => ({
-      where() { return this; },
-      select: async () => [],
-    }),
-  }),
-}));
+vi.mock('@alga-psa/authorization/projectReadAuthorization', () => {
+  const decide = async (_conn: unknown, _tenant: string, user: { user_id: string }, action = 'read') =>
+    async (project: { project_id?: string; assigned_to?: string }) => {
+      const matchingRules = state.rules.filter((candidate) => candidate.action === action);
+      const allowed = matchingRules.length === 0 || matchingRules.some(
+        (candidate) => candidate.templateKey !== 'own_or_assigned' || project.assigned_to === user.user_id,
+      );
+      return { allowed, redactedFields: [], governed: false };
+    };
 
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => state.rules,
-}));
+  return {
+    createProjectActionDecider: decide,
+    createProjectReadAuthorizer: async (...args: Parameters<typeof decide>) => {
+      const decideProject = await decide(...args);
+      return async (project: { project_id?: string; assigned_to?: string }) => (await decideProject(project)).allowed;
+    },
+    toProjectAuthorizationRecord: (project: unknown) => project,
+  };
+});
 
 vi.mock('../models/project', () => ({
   default: { getById: async () => state.project },

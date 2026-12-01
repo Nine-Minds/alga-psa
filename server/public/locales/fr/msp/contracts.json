@@ -107,6 +107,20 @@
     }
   },
   "contractDetail": {
+    "simulatorLoading": "Chargement du simulateur...",
+    "unnamedBoard": "Tableau sans nom",
+    "notFound": "Contrat introuvable",
+    "loadFailed": "Impossible de charger le contrat",
+    "invoicesLoadFailed": "Impossible de charger les factures pour cette affectation de contrat.",
+    "deleteFailed": "Impossible de supprimer le contrat",
+    "backToContracts": "Retour aux contrats",
+    "viewSourceQuote": "Voir le devis d’origine",
+    "clientDrawer": {
+      "loading": "Chargement…",
+      "notFound": "Client introuvable.",
+      "openClient": "Ouvrir la fiche client",
+      "loadFailed": "Impossible de charger les détails du client."
+    },
     "alerts": {
       "saveSuccess": "Contrat enregistré avec succès !",
       "unsavedChanges": "Vous avez des modifications non enregistrées. Cliquez sur « Enregistrer les modifications » pour les appliquer."
@@ -150,7 +164,11 @@
       "title": "Affectation client",
       "useTenantRenewalDefaults": "Utiliser les valeurs par défaut de renouvellement du locataire",
       "usingCustomSettings": "Utilisation de paramètres d'affectation personnalisés",
-      "usingTenantDefaults": "Utilisation des valeurs par défaut du locataire"
+      "usingTenantDefaults": "Utilisation des valeurs par défaut du locataire",
+      "billingProfileUseDefault": "Utiliser {{name}} (par défaut du client)",
+      "billingProfileAssigned": "Profil de facturation attribué",
+      "billingProfileUnavailable": "Aucun profil — attribution en attente",
+      "billingProfileLoading": "Chargement du profil de facturation…"
     },
     "clientOwnership": {
       "assignmentStatus": "Statut d'affectation",
@@ -375,6 +393,82 @@
         "failed": "Impossible de modifier la façon dont ce service est mesuré."
       },
       "effectiveFrom": "Changement de mesure applicable à partir du"
+    },
+    "billing": {
+      "title": "Profil de facturation et conditions de paiement",
+      "asOf": "au {{date}}",
+      "profileLabel": "Profil de facturation",
+      "inactive": "Inactif",
+      "lineCountOne": "{{count}} ligne",
+      "lineCountOther": "{{count}} lignes",
+      "termsLabel": "Conditions de paiement",
+      "terms": {
+        "net_30": "Net à 30 jours",
+        "net_15": "Net à 15 jours",
+        "net_14": "Net à 14 jours",
+        "net_7": "Net à 7 jours",
+        "due_on_receipt": "Dû à réception"
+      },
+      "termsSource": {
+        "profile": "du profil de facturation",
+        "client": "du client",
+        "tenant": "de la valeur par défaut du locataire",
+        "default": "par défaut : aucune condition définie"
+      },
+      "profileSource": {
+        "client_default": "par défaut du client",
+        "contract": "attribué au contrat",
+        "contract_line": "défini sur la ligne",
+        "work_item": "défini sur le ticket ou le projet"
+      },
+      "valueSource": {
+        "profile": "Profil",
+        "client": "Client",
+        "contract": "Contrat",
+        "default": "Par défaut"
+      },
+      "dueSentence": "Une facture du {{invoiceDate}} est due le {{dueDate}} — {{terms}} {{source}}",
+      "detailsToggle": "Autres détails de facturation",
+      "fieldNone": "Aucun",
+      "taxRegionChain": "Région du service, puis lieu de la ligne de contrat, puis valeur par défaut du client",
+      "taxExempt": "Exonéré de taxes",
+      "taxable": "Imposable",
+      "templateCustom": "Modèle personnalisé",
+      "templateDefault": "Modèle par défaut",
+      "paymentMethod": {
+        "credit_card": "Carte de crédit",
+        "bank_transfer": "Virement bancaire",
+        "check": "Chèque"
+      },
+      "fieldLabel": {
+        "bill_to": "Facturer à",
+        "payment_method": "Mode de paiement",
+        "tax_exemption": "Exonération fiscale",
+        "tax_region": "Région fiscale",
+        "delivery": "Envoi des factures",
+        "template": "Modèle de facture",
+        "po_number": "Numéro de bon de commande",
+        "currency": "Devise",
+        "cadence": "Fréquence de facturation",
+        "profile_billing_cycle": "Cycle de facturation du profil",
+        "profile_billing_cycle_unapplied": "Cycle de facturation du profil (pas encore appliqué)"
+      },
+      "warnings": {
+        "inactiveProfile": "{{name}} est inactif. Les frais lui restent attribués, mais ils sont facturés sur le profil par défaut, avec ses conditions de paiement.",
+        "mixedProfiles": "Ce contrat est facturé via {{count}} profils différents ; aucun profil unique ne le couvre. Chaque facture applique les conditions de paiement du profil sur lequel elle est émise.",
+        "lineOverride": "La ligne « {{line}} » est facturée via {{name}} au lieu du profil du contrat.",
+        "workItemOverride": "Le temps saisi sur un ticket ou un projet est facturé via le profil de cet élément de travail s'il en a un. Sinon, c'est le profil par défaut du client qui s'applique.",
+        "workItemOverrideWithProfiles": "Le temps saisi sur un ticket ou un projet est facturé via le profil de cet élément de travail s'il en a un ({{names}}). Sinon, c'est le profil par défaut du client qui s'applique.",
+        "mixedProfilesSameInvoice": "Les frais de ce contrat sont attribués à {{count}} profils différents, mais ils figurent tous sur la facture de {{invoice}} ; un seul jeu de conditions de paiement s'applique.",
+        "bucketCoverageNote": "Sur les lignes avec un forfait prépayé ou un bloc d'heures, le temps couvert par le forfait ou le bloc ne suit pas l'élément de travail ; seul le reste du temps horaire le suit."
+      },
+      "simulationNote": "La tarification simulée utilise l'exonération fiscale au niveau du client. L'exonération propre à un profil n'est pas appliquée dans cette simulation.",
+      "dueSentenceWorkItem": "Une facture du {{invoiceDate}} est due le {{dueDate}} — {{terms}} {{source}}, sauf si le ticket ou le projet est facturé via un autre profil",
+      "workItemProfileLine": "Si le ticket ou le projet est facturé via {{name}} :",
+      "invoiceLanding": {
+        "notBilledSeparately": "Attribué à {{attributed}} ; facturé sur {{invoice}} ({{attributed}} ne facture pas séparément) — {{terms}}, échéance le {{dueDate}}",
+        "inactiveProfile": "Attribué à {{attributed}} ; facturé sur {{invoice}} ({{attributed}} est inactif et n'a donc pas de facture propre) — {{terms}}, échéance le {{dueDate}}"
+      }
     }
   },
   "contractDialog": {
@@ -416,8 +510,6 @@
     "po": {
       "amountLabel": "Montant du bon de commande (facultatif)",
       "amountPlaceholder": "0.00",
-      "comingSoon": "Intégration de la facturation bientôt disponible. Les paramètres seront enregistrés, mais l'application du bon de commande ne sera active que dans une prochaine version.",
-      "noteLabel": "Note :",
       "numberLabel": "Numéro de bon de commande *",
       "numberPlaceholder": "par ex., PO-2024-12345",
       "requirePurchaseOrder": "Exiger un bon de commande",
@@ -706,6 +798,9 @@
       "cost": "Coût : {{cost}}",
       "costInCurrency": "Coût en {{currency}} : {{cost}}",
       "margin": "Marge : {{margin}} par unité"
+    },
+    "invoiceText": {
+      "subtitleLabel": "Sous-titre de la facture"
     }
   },
   "contractLineEdit": {
@@ -722,7 +817,9 @@
       "rate": "Tarif",
       "invoiceText": "Texte de la ligne de facture",
       "invoiceTextPlaceholder": "Imprimé sur la facture ; par défaut, le nom de la ligne",
-      "invoiceTextHelp": "Ce texte est imprimé tel quel sur la ligne de facture récurrente."
+      "invoiceTextHelp": "Ce texte est imprimé tel quel sur la ligne de facture récurrente.",
+      "invoiceSubtitle": "Sous-titre de la facture",
+      "invoiceSubtitleHelp": "Une deuxième ligne atténuée sous le texte de la ligne de facture."
     },
     "sections": {
       "billingTiming": "Moment de facturation",
@@ -939,7 +1036,8 @@
         "customRate": "Tarif personnalisé",
         "effectiveDate": "Date d'effet",
         "endDate": "Date de fin",
-        "notes": "Notes"
+        "notes": "Notes",
+        "appliesTo": "S'applique à"
       },
       "dialogs": {
         "confirmDeleteSchedule": "Voulez-vous vraiment supprimer ce barème de prix ?"
@@ -961,7 +1059,10 @@
       "values": {
         "defaultRate": "Tarif par défaut",
         "ongoing": "En cours",
-        "useDefaultRate": "Utiliser le tarif par défaut"
+        "useDefaultRate": "Utiliser le tarif par défaut",
+        "wholeContract": "Tout le contrat",
+        "wholeContractEffect": "Tout le contrat — tarif de repli de {{amount}} par ligne active à tarif fixe ({{count}} lignes). Les barèmes propres à chaque ligne sont prioritaires.",
+        "unnamedLine": "Ligne sans nom"
       }
     },
     "dialog": {
@@ -981,7 +1082,6 @@
         "failedToSavePricingSchedule": "Échec de l'enregistrement du barème de prix"
       },
       "fields": {
-        "customRate": "Tarif personnalisé",
         "customRatePlaceholder": "0.00",
         "duration": "Durée",
         "durationPlaceholder": "p. ex. 6",
@@ -992,7 +1092,13 @@
         "notesPlaceholder": "Ajoutez des notes sur ce changement de prix (par ex., « Augmentation annuelle des tarifs »)",
         "unit": "Unité",
         "useDefaultRate": "Utiliser le tarif par défaut",
-        "useDuration": "Utiliser la durée"
+        "useDuration": "Utiliser la durée",
+        "appliesTo": "S'applique à",
+        "appliesToPlaceholder": "Sélectionnez une ligne à tarif fixe",
+        "lineFee": "Montant par période de facturation",
+        "lineFeeHelp": "Ce que cette ligne facture sur chaque période de facturation couverte par le barème, à la place de son tarif habituel.",
+        "lineFeeHelpMixed": "Remplace le forfait de cette ligne sur chaque période de facturation couverte par le barème. Les services tarifés à l'unité conservent leur prix unitaire.",
+        "lineFeeHelpWholeContract": "Tarif de repli pour chaque ligne active à tarif fixe pendant les périodes de facturation couvertes. Les barèmes propres à chaque ligne sont prioritaires."
       },
       "title": {
         "addPricingSchedule": "Ajouter un barème de prix",
@@ -1005,7 +1111,21 @@
         "durationRequired": "La valeur de durée est requise lors de l'utilisation de la durée",
         "effectiveDateRequired": "La date d'effet est requise",
         "endDateAfterEffectiveDate": "La date de fin doit être postérieure à la date d'effet",
-        "endDateRequiredWhenEnabled": "La date de fin est requise lorsque « A une date de fin » est activé"
+        "endDateRequiredWhenEnabled": "La date de fin est requise lorsque « A une date de fin » est activé",
+        "scopeRequired": "Choisissez une ligne à tarif fixe pour ce barème"
+      },
+      "values": {
+        "wholeContract": "Tout le contrat",
+        "unnamedLine": "Ligne sans nom"
+      },
+      "notices": {
+        "wholeContract": "Tout le contrat : barème de repli pour les lignes actives à tarif fixe. Les barèmes propres à chaque ligne sont prioritaires.",
+        "wholeContractEffect": "Tout le contrat : tarif de repli de {{amount}} par ligne active à tarif fixe et par période de facturation ({{count}} lignes). Les barèmes propres à chaque ligne sont prioritaires.",
+        "unitPricedExcluded": "Les lignes facturées à l'unité ne sont pas listées : un barème de prix ne modifie jamais un prix unitaire. Modifiez le prix unitaire sur la ligne."
+      },
+      "empty": {
+        "allLinesUnitPriced": "Toutes les lignes fixes de ce contrat facturent à l'unité. Un barème de prix ne modifie jamais un prix unitaire — modifiez le prix unitaire sur la ligne.",
+        "noEligibleLines": "Ce contrat n'a aucune ligne à tarif fixe : un barème de prix n'a rien à retarifer."
       }
     }
   },
@@ -1343,6 +1463,8 @@
       "client": "Contexte client",
       "hypothetical": "Profil client hypothétique",
       "open": "Simuler",
+      "pickClient": "Sélectionnez un client",
+      "specificClient": "Un client précis",
       "title": "Simulation du modèle"
     },
     "pricing": {
@@ -1553,7 +1675,11 @@
       "nameLabel": "Nom de la ligne (facultatif)",
       "namePlaceholder": "Ligne fixe {{number}}",
       "removeLine": "Supprimer la ligne fixe",
-      "noServiceWarning": "Cette ligne a un montant récurrent mais aucun service sur lequel le facturer. Ajoutez un service avant de terminer ; vous pouvez toujours l'enregistrer comme brouillon."
+      "noServiceWarning": "Cette ligne a un montant récurrent mais aucun service sur lequel le facturer. Ajoutez un service avant de terminer ; vous pouvez toujours l'enregistrer comme brouillon.",
+      "invoiceTitleLabel": "Titre de la facture (facultatif)",
+      "invoiceTitlePlaceholder": "Par défaut, le nom de la ligne",
+      "invoiceSubtitleLabel": "Sous-titre de la facture (facultatif)",
+      "invoiceSubtitlePlaceholder": "p. ex. Postes gérés et sauvegarde"
     },
     "recurringChange": {
       "title": "Confirmer la modification du total récurrent",
@@ -2192,7 +2318,11 @@
     },
     "actions": {
       "addService": "Ajouter un service"
-    }
+    },
+    "invoiceTitleLabel": "Titre de la facture (facultatif)",
+    "invoiceTitlePlaceholder": "Par défaut, le nom de la ligne",
+    "invoiceSubtitleLabel": "Sous-titre de la facture (facultatif)",
+    "invoiceSubtitlePlaceholder": "p. ex. Postes gérés et sauvegarde"
   },
   "templateProducts": {
     "heading": "Produits",
@@ -2764,7 +2894,11 @@
       "endAfterEffective": "La date de fin doit être postérieure à la date d’effet",
       "overlaps": "Ce planning chevauche un planning tarifaire existant",
       "wouldOverlap": "Ce planning chevaucherait un planning tarifaire existant",
-      "notFound": "Planning tarifaire introuvable"
+      "notFound": "Planning tarifaire introuvable",
+      "invalidDate": "La date d'effet et la date de fin doivent être des dates calendaires (AAAA-MM-JJ)",
+      "lineNotEligible": "Les barèmes de prix s'appliquent à une ligne à tarif fixe de ce contrat ; choisissez l'une de ses lignes fixes",
+      "lineUnitPriced": "Cette ligne facture à l'unité : un barème de prix ne changerait pas ce qu'elle facture. Modifiez le prix unitaire sur la ligne.",
+      "lineRequired": "Choisissez une ligne à tarif fixe pour ce barème"
     },
     "renewals": {
       "permissions": {

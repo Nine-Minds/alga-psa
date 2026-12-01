@@ -1,4 +1,4 @@
-import { Handshake } from 'lucide-react';
+import { Archive, Download, Handshake } from 'lucide-react';
 import { registerUiSlot } from '@alga-psa/ui/capability/uiSlotRegistry';
 import type { NavigationSection } from './menuConfig';
 
@@ -21,8 +21,30 @@ export const CO_MANAGED_MENU_GROUP: NavigationSection = {
       href: '/msp/co-managed',
       requiredPermission: 'co_management:read',
     },
+    {
+      name: 'Co-managed archive',
+      translationKey: 'nav.coManagedArchive',
+      icon: Archive,
+      href: '/msp/co-managed/archive',
+      requiredPermission: 'co_management:read',
+    },
   ],
 };
+
+/**
+ * Titled routes that are reached from a page rather than the sidebar. They are not nav items
+ * (never spliced into the menu) but the header breadcrumb resolves them, since
+ * `/msp/co-management/...` is not under a nav item's `/msp/co-managed` href.
+ */
+export const CO_MANAGED_BREADCRUMB_ONLY_ITEMS: NavigationSection['items'] = [
+  {
+    name: 'Export workspace',
+    translationKey: 'nav.coManagedExport',
+    icon: Download,
+    href: '/msp/co-management/export',
+    requiredPermission: 'co_management:read',
+  },
+];
 
 registerUiSlot<NavigationSection>('msp.navigation.group', {
   id: 'co-managed.menu',

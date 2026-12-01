@@ -34,6 +34,7 @@ import {
 } from './businessHoursCalculator';
 import { SlaBackendAction } from './slaBackendActions';
 import { acquireTicketSlaLock } from './slaLock';
+import { buildSlaEffectiveInputsSnapshot } from '@alga-psa/shared/lib/sla/slaDeadlineExplanation';
 
 function tenantScopedTable(
   conn: Knex | Knex.Transaction,
@@ -203,7 +204,10 @@ export async function startSlaForTicket(
       resolution_target_minutes: target.resolution_time_minutes,
       response_due_at: responseDueAt?.toISOString(),
       resolution_due_at: resolutionDueAt?.toISOString(),
-      created_in_closed_status: createdInClosedStatus
+      created_in_closed_status: createdInClosedStatus,
+      // Evidence for the deadline explanation: what this calculation ran on,
+      // so a later policy or schedule edit cannot rewrite the account.
+      effective_inputs: buildSlaEffectiveInputsSnapshot(policy, target, schedule, createdAt)
     });
 
     if (createdInClosedStatus) {
@@ -666,7 +670,10 @@ export async function handlePriorityChange(
     new_response_due_at: newResponseDue?.toISOString(),
     new_resolution_due_at: newResolutionDue?.toISOString(),
     total_pause_minutes_applied: ticket.sla_total_pause_minutes,
-    changed_by: changedBy
+    changed_by: changedBy,
+    effective_inputs: buildSlaEffectiveInputsSnapshot(
+      policy, newTarget, schedule, startedAt, ticket.sla_total_pause_minutes || 0
+    )
   });
 
   // Restart backend timers on the recalculated deadlines. When both stages
@@ -792,7 +799,10 @@ export async function handlePolicyChange(
     response_due_at: responseDueAt?.toISOString(),
     resolution_due_at: resolutionDueAt?.toISOString(),
     total_pause_minutes_applied: ticket.sla_total_pause_minutes,
-    changed_by: changedBy
+    changed_by: changedBy,
+    effective_inputs: buildSlaEffectiveInputsSnapshot(
+      policy, target, schedule, startedAt, ticket.sla_total_pause_minutes || 0
+    )
   });
 
   return {

@@ -86,7 +86,8 @@ describe('CE maintenance fan-out durable pg-boss schedules', () => {
           const name = String(data.jobName);
           delivered.push(name);
           seen[name]?.push([]);
-          await runMaintenanceJob(name);
+          const result = await runMaintenanceJob(name);
+
         },
         retry: { maxAttempts: 1 },
       } as any);

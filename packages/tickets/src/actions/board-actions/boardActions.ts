@@ -6,7 +6,10 @@ import {
   countLiveCoManagedEscalationsForBoard,
 } from '@alga-psa/core/config/deletion';
 
-import { IBoard } from '@alga-psa/types';
+import { IBoard, type IUserWithRoles } from '@alga-psa/types';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import type { ScopedOperation } from '@alga-psa/authorization/operationScope';
+import { listBoardsForOperation } from '../../lib/operationBoards';
 import Board from '../../models/board';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -21,7 +24,19 @@ import { parseTicketViewSettings } from './boardViewSettingsSchema';
 import { ticketSlaBreachedBindings, ticketSlaBreachedSql } from '../../lib/ticketSlaSql';
 import { normalizeBoardStopwatchSetting, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
 import type { TicketViewSettings } from '../../lib/ticketViewSettings';
-import { permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  createBoardInputSchema,
+  updateBoardInputSchema,
+  type ParsedCreateBoardInput,
+  type ParsedUpdateBoardInput,
+} from './boardInputSchema';
+import {
+  BOARD_PERMISSION_DENIED,
+  evaluateBoardMutationPolicy,
+  type BoardDenialCode,
+  type BoardMutationAction,
+} from '@alga-psa/auth/boardPolicy';
 
 export interface FindBoardByNameOutput {
   id: string;
@@ -36,7 +51,7 @@ export interface CreateBoardInput extends Omit<IBoard, 'board_id' | 'tenant'> {
   ticket_statuses?: BoardTicketStatusInput[];
 }
 
-export interface UpdateBoardInput extends Partial<Omit<IBoard, 'tenant'>> {
+export interface UpdateBoardInput extends Partial<Omit<IBoard, 'tenant' | 'board_id'>> {
   ticket_statuses?: BoardTicketStatusInput[];
 }
 
@@ -163,10 +178,20 @@ export const findBoardById = withAuth(async (_user, { tenant }, id: string): Pro
   }
 });
 
-export const getAllBoards = withAuth(async (_user, { tenant }, includeAll: boolean = true): Promise<IBoard[]> => {
+/**
+ * The administrative board listing: every board of the tenant, for the screens that configure or report on boards.
+ * A subject a built-in resolver governs (a co-managed seat technician) is never offered the tenant's boards by
+ * this listing; it gets the boards its ticket read scope names, the same set a filter offers.
+ * Pickers that act on a board use `getBoardsForOperation`.
+ */
+export const getAllBoards = withAuth(async (user, { tenant }, includeAll: boolean = true): Promise<IBoard[]> => {
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      if (await isResolverGovernedUser(trx, { tenant, user })) {
+        const boards = await listBoardsForOperation(trx, tenant, user as IUserWithRoles, 'read', { includeInactive: includeAll });
+        return boards.map((board) => normalizeBoardStopwatchSetting(board));
+      }
       const boards = await tenantDb(trx, tenant).table<IBoard>('boards')
         .where(includeAll ? {} : { is_inactive: false })
         .orderBy('display_order', 'asc')
@@ -175,6 +200,33 @@ export const getAllBoards = withAuth(async (_user, { tenant }, includeAll: boole
     });
   } catch (error) {
     console.error('Failed to fetch boards:', error);
+    return [];
+  }
+});
+
+/**
+ * The boards a picker may offer for one operation (`create`: Add Ticket, `read`: ticket-list filters,
+ * `update`: the destination of an existing ticket). Each answer comes from the authorization layer for that
+ * operation, so a board a seat technician may read but not create on is a filter option and not an Add Ticket one.
+ */
+export const getBoardsForOperation = withAuth(async (
+  user,
+  { tenant },
+  operation: ScopedOperation,
+  includeAll: boolean = true,
+): Promise<IBoard[]> => {
+  if (operation !== 'read' && operation !== 'create' && operation !== 'update') return [];
+  const { knex: db } = await createTenantKnex();
+  try {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      // The operation's own RBAC permission first (a caller who may not create tickets is offered no board to
+      // create on), then the operation's board scope.
+      if (!await hasPermission(user, 'ticket', operation, trx)) return [];
+      const boards = await listBoardsForOperation(trx, tenant, user as IUserWithRoles, operation, { includeInactive: includeAll });
+      return boards.map((board) => normalizeBoardStopwatchSetting(board));
+    });
+  } catch (error) {
+    console.error('Failed to fetch boards for operation:', error);
     return [];
   }
 });
@@ -316,8 +368,90 @@ export const getBoardListStats = withAuth(async (_user, { tenant }): Promise<Rec
   }
 });
 
-export const createBoard = withAuth(async (user, { tenant }, boardData: CreateBoardInput): Promise<IBoard | BoardActionError> => {
+type BoardGuardResult<Input> =
+  | { ok: true; data: Input }
+  | { ok: false; denied: boolean; error: BoardActionError; code?: BoardDenialCode };
+
+/**
+ * The single authorization + input gate for board mutations.
+ *
+ * Order is load-bearing and callers must run it before any read or write
+ * (display_order lookup, existing-default lookup, board load):
+ *   1. principal: board configuration is MSP-internal; client-portal principals
+ *      (user_type 'client', or anything not 'internal') are denied.
+ *   2. permission: ticket_settings:<action>, unconditionally — not contingent on
+ *      which fields the payload happens to contain.
+ *   3. input (create/update): strict schema; unknown keys and wrongly typed
+ *      values are rejected, and the result is the explicit writable projection.
+ */
+// LEVERAGE: pattern board-settings-guard — saveBoardDefaultView/clearBoardDefaultView and the board status/notification/close-rule actions repeat the principal+ticket_settings check inline
+async function boardMutationGuard(
+  user: { user_type?: string } & Record<string, any>,
+  action: 'create',
+  input: unknown,
+  trx?: Knex | Knex.Transaction
+): Promise<BoardGuardResult<ParsedCreateBoardInput>>;
+async function boardMutationGuard(
+  user: { user_type?: string } & Record<string, any>,
+  action: 'update',
+  input: unknown,
+  trx?: Knex | Knex.Transaction
+): Promise<BoardGuardResult<ParsedUpdateBoardInput>>;
+async function boardMutationGuard(
+  user: { user_type?: string } & Record<string, any>,
+  action: 'delete',
+  input?: undefined,
+  trx?: Knex | Knex.Transaction
+): Promise<BoardGuardResult<undefined>>;
+async function boardMutationGuard(
+  user: { user_type?: string } & Record<string, any>,
+  action: BoardMutationAction,
+  input?: unknown,
+  trx?: Knex | Knex.Transaction
+): Promise<BoardGuardResult<any>> {
+  const decision = await evaluateBoardMutationPolicy(user, action, hasPermission, trx);
+  // Keep explicit discriminant checks: the EE app's tsconfig disables
+  // strictNullChecks, where negated booleans do not narrow this union.
+  if (decision.allowed === false) {
+    const denial = BOARD_PERMISSION_DENIED[action];
+    return {
+      ok: false,
+      denied: true,
+      code: decision.code,
+      error: permissionError(denial.message, denial.i18nKey),
+    };
+  }
+  if (action === 'delete') {
+    return { ok: true, data: undefined };
+  }
+
+  const schema = action === 'create' ? createBoardInputSchema : updateBoardInputSchema;
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    const detail = parsed.error.issues
+      .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .join('; ');
+    return {
+      ok: false,
+      denied: false,
+      error: actionError(`Invalid board input: ${detail}`),
+    };
+  }
+  // Drop explicit-undefined keys so the projection only carries what was sent.
+  const data = Object.fromEntries(
+    Object.entries(parsed.data).filter(([, value]) => value !== undefined)
+  );
+  return { ok: true, data };
+}
+
+export const createBoard = withAuth(async (user, { tenant }, rawBoardData: CreateBoardInput): Promise<IBoard | BoardActionError> => {
   const { knex: db } = await createTenantKnex();
+
+  const guard = await boardMutationGuard(user, 'create', rawBoardData, db);
+  if (guard.ok === false) {
+    return guard.error;
+  }
+  const boardData = guard.data;
 
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -616,15 +750,16 @@ export const deleteBoard = withAuth(async (
   force: boolean = false,
   cleanupItil = false
 ): Promise<DeleteBoardResult> => {
-  if (!await hasPermission(user, 'ticket', 'delete')) {
+  const { knex: db } = await createTenantKnex();
+
+  const guard = await boardMutationGuard(user, 'delete', undefined, db);
+  if (guard.ok === false) {
     return {
       success: false,
       code: 'PERMISSION_DENIED',
       message: 'Permission denied: Cannot delete boards',
     };
   }
-
-  const { knex: db } = await createTenantKnex();
 
   return withTransaction(db, async (trx: Knex.Transaction): Promise<DeleteBoardResult> => {
     const tenantScopedTable = <Row extends object = Record<string, any>>(table: string) =>
@@ -1041,8 +1176,15 @@ export async function deleteBoardLegacy(boardId: string): Promise<boolean> {
   return true;
 }
 
-export const updateBoard = withAuth(async (user, { tenant }, boardId: string, boardData: UpdateBoardInput): Promise<IBoard | BoardActionError> => {
+export const updateBoard = withAuth(async (user, { tenant }, boardId: string, rawBoardData: UpdateBoardInput): Promise<IBoard | BoardActionError> => {
   const { knex: db } = await createTenantKnex();
+
+  // Unconditional, and before the board load / default-unset / any write.
+  const guard = await boardMutationGuard(user, 'update', rawBoardData, db);
+  if (guard.ok === false) {
+    return guard.error;
+  }
+  const boardData = guard.data;
 
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1067,22 +1209,6 @@ export const updateBoard = withAuth(async (user, { tenant }, boardId: string, bo
         if (await countCoManagedBoardScopes(trx, { tenant, entityId: boardId }) > 0) {
           throw new Error(CO_MANAGED_SHARED_BOARD_MESSAGE);
         }
-      }
-
-      // updateBoard is a second write path to the same two columns that
-      // saveBoardDefaultView/clearBoardDefaultView guard, and it is a write path
-      // to the board's ticket statuses (including portal_selectable). It has to
-      // enforce the same permission or the gates on those actions are
-      // decorative and a client-portal caller could re-enable a restricted
-      // status. Checked before ANY board or status mutation, including the
-      // unset-other-defaults step below.
-      const touchesViewConfig = 'is_pinned' in boardData || 'list_view_settings' in boardData;
-      const touchesTicketStatusConfig = Array.isArray(boardData.ticket_statuses);
-      if (
-        (touchesViewConfig || touchesTicketStatusConfig) &&
-        !await hasPermission(user, 'ticket_settings', 'update', trx)
-      ) {
-        throw new Error('Permission denied: Cannot update ticket settings');
       }
 
       // If setting as default, unset all other defaults first
