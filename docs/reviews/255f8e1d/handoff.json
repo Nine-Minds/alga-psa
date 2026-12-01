@@ -5,6 +5,8 @@
   "reviewDocumentPath": "docs/reviews/255f8e1d/index.html",
   "reviewDocumentUrl": "http://100.109.101.64:4394/index.html",
   "reviewHeadSha": "a242e1a6e020d4794427518d266e824a25f7d5c0",
+  "securitySourceRevision": "4ef99e75d5d0535fa815a0daf51e9e76fe87ba9f",
+  "documentationOnlyCommitsAfterEvidence": true,
   "smokeHeadSha": "a242e1a6e020d4794427518d266e824a25f7d5c0",
   "reviewPreparedAt": "2026-12-01T04:31:11.637Z",
   "reviewEnvironment": "Isolated card database alga_card255f8e1d_evidence on local PostgreSQL 127.0.0.1:5472, provisioned with this checkout's own bootstrap (1341 migrations). App: PORT=3988 npm run dev. SMTP: GreenMail :3025. Shared server database at 127.0.0.1:6472 was not migrated, altered, or dropped. Optional production review app remains stopped/unbuilt.",
