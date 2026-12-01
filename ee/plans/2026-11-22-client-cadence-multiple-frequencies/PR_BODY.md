@@ -101,7 +101,12 @@ contract-anniversary schedules are unchanged. There is no data migration.
   every new period. The transaction refreshes only line frequencies matching the
   previous client cycle — across every client-cadence line, dormant ones
   included, so reactivating one never resurrects a stale cycle label; legacy
-  mismatches are not rewritten.
+  mismatches are not rewritten. Because that preview now states contract
+  amounts, both cadence-change previews
+  (`previewClientCadenceChange`, `previewClientCadenceChangeAsync`) gate on the
+  caller's client read scope, so a client a bundle hides reports no line count
+  and no example rate. A user who reached the client's Billing tab already has
+  that client in scope, so no ordinary flow changes.
 - Mismatch chips and the billing-dashboard audit expose existing divergent lines.
   The audit is authorized per client, not just per tenant: the caller's client
   read scope is compiled into both the paged read and the total, so an MSP user a

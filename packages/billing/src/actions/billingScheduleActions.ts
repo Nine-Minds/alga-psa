@@ -12,6 +12,7 @@ import {
 } from '../lib/billing/billingCycleAnchors';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   actionError,
   permissionError,
@@ -147,6 +148,14 @@ export const previewClientCadenceChange = withAuth(async (
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
+
+  // The preview reports how many of this client's contract lines follow the
+  // schedule and what one of them charges per period, so the actor's client
+  // scope has to reach the client: a client their bundle rules hide is not one
+  // whose contract amounts they may read.
+  if (!(await (await createClientScopeContext(knex, tenant, user as any)).permits('client', input.clientId))) {
+    return permissionError('Permission denied: you do not have access to this client’s billing.', 'msp/billing:errors.permissions.clientBillingAccess');
+  }
 
   return await withTransaction(knex, async (trx: Knex.Transaction) => {
     let anchorInput = input.anchor;

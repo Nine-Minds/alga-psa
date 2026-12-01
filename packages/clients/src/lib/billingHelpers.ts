@@ -6,6 +6,7 @@ import { resolveProductCode } from '@alga-psa/types';
 import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import {
   getPrepaidBalanceAlertSettingsDb,
@@ -208,11 +209,19 @@ export const updateClientBillingScheduleAsync = withAuth(async (
 });
 
 export const previewClientCadenceChangeAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   input: { clientId: string; billingCycle: BillingCycleType; anchor: BillingCycleAnchorSettingsInput }
 ): Promise<ClientCadenceChangePreview> => {
   const { knex } = await createTenantKnex();
+
+  // The preview reports how many of this client's contract lines follow the
+  // schedule and what one of them charges per period, so the actor's client
+  // scope has to reach the client: a client their bundle rules hide is not one
+  // whose contract amounts they may read.
+  if (!(await (await createClientScopeContext(knex, tenant, user)).permits('client', input.clientId))) {
+    throw new Error('Permission denied: you do not have access to this client’s billing.');
+  }
 
   // Read-only: computes how many unbilled periods would regenerate (and whether
   // billed periods are in range) without writing anything.
