@@ -1,4 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
+import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 import type { ScenarioDiscount } from '@alga-psa/types';
 import type { ContractBillingCalculationResult } from '@alga-psa/billing/lib/billing/domain';
 import {
@@ -28,7 +29,7 @@ export function applyScenarioDiscounts(
       .flatMap((period) => period.servicePeriodStart && period.servicePeriodEnd ? [{
         start: period.servicePeriodStart.slice(0, 10),
         end: Temporal.PlainDate.from(period.servicePeriodEnd.slice(0, 10)).add({ days: 1 }).toString(),
-      }] : [{ start: calculation.invoiceWindow.start, end: calculation.invoiceWindow.endExclusive }]);
+      }] : []);
     const amount = Number(charge.total);
     const existing = charges.get(itemId);
     if (existing) {
@@ -48,6 +49,19 @@ export function applyScenarioDiscounts(
       });
     }
   }
+  // Invoice preview admits policies using represented service coverage. In
+  // arrears that coverage precedes the invoice window (and may end after the
+  // discount does); the evaluator handles each explicit scope's overlap.
+  const periods = [...charges.values()].flatMap((charge) => charge.service_periods ?? []);
+  const coverageStart = periods.map((period) => period.start).sort()[0] ?? calculation.invoiceWindow.start;
+  const coverageEnd = periods.map((period) => period.end).sort().at(-1) ?? calculation.invoiceWindow.endExclusive;
+  const fallbackPeriods = periods.length ? periods : [{ start: coverageStart, end: coverageEnd }];
+  for (const charge of charges.values()) {
+    if (!charge.service_periods?.length) charge.service_periods = fallbackPeriods;
+    for (const allocation of charge.period_allocations ?? []) {
+      if (!allocation.service_periods.length) allocation.service_periods = fallbackPeriods;
+    }
+  }
   const policies = new Map<string, AutomaticDiscountPolicy>();
   for (const discount of discounts) {
     const id = discount.source_identity ?? discount.discount_id;
@@ -56,10 +70,9 @@ export function applyScenarioDiscounts(
       start: discount.start_date.slice(0, 10),
       end: discount.end_date?.slice(0, 10) ?? '9999-12-31',
     };
-    // Legacy definitions retain invoice-wide coverage after admission by the
-    // invoice window; explicit scopes additionally restrict charge periods.
-    if (effectivePeriod.start >= calculation.invoiceWindow.endExclusive
-      || effectivePeriod.end <= calculation.invoiceWindow.start) continue;
+    // Legacy definitions retain invoice-wide coverage after admission;
+    // explicit scopes additionally restrict individual charge periods.
+    if (effectivePeriod.start >= coverageEnd || effectivePeriod.end <= coverageStart) continue;
     const eligibleLine = discount.contract_line_keys.find((key) =>
       [...charges.values()].some((charge) => charge.net_amount > 0 && charge.contract_line_ids?.includes(key)));
     if (discount.contract_line_keys.length && !eligibleLine) continue;
@@ -77,6 +90,17 @@ export function applyScenarioDiscounts(
   const evaluated = evaluateContractInvoiceAdjustments({
     charges: [...charges.values()], automaticDiscounts: [...policies.values()],
   });
+  const formatCents = (amount: number) => formatCurrencyWithSymbol(amount / 100, 'en-US', calculation.currencyCode);
+  const explanations = evaluated.discounts.map((discount) => ({
+    chargeKey: `discount:${discount.discount_id}`,
+    serviceName: discount.discount_name,
+    chargeType: 'discount',
+    inputs: [{ label: 'Type', value: discount.discount_type === 'percentage' ? `${discount.value}%` : 'Fixed' }],
+    steps: [discount.discount_type === 'percentage'
+      ? `${formatCents(discount.base_amount)} × ${discount.value}% = −${formatCents(discount.amount)}`
+      : `Fixed discount = −${formatCents(discount.amount)}`],
+    markers: [],
+  }));
   const calculatedDiscounts = evaluated.discounts.map((discount) => ({
     lineKey: `discount:${discount.discount_id}`, obligationId: `discount:${discount.discount_id}`,
     description: discount.discount_name, amount: discount.amount,
@@ -86,11 +110,12 @@ export function applyScenarioDiscounts(
   return {
     ...calculation,
     discounts: calculatedDiscounts,
-    lines: [...calculation.lines, ...calculatedDiscounts.map((discount) => ({
+    lines: [...calculation.lines, ...calculatedDiscounts.map((discount, index) => ({
       lineKey: discount.lineKey, obligationId: discount.obligationId,
       chargeFamily: 'discount' as const, description: discount.description,
       quantity: 1, unitRate: -discount.amount, netAmount: -discount.amount,
       taxAmount: 0, grossAmount: -discount.amount, currencyCode: calculation.currencyCode,
+      explanation: explanations[index], markers: [],
     }))],
     subtotal: calculation.subtotal - evaluated.automaticDiscountAmount,
     total: calculation.total - evaluated.automaticDiscountAmount,

@@ -13,10 +13,11 @@ const discount = (overrides: Partial<ScenarioDiscount> = {}): ScenarioDiscount =
   discount_id: 'discount', discount_name: 'Recurring discount', discount_type: 'percentage', value: 0.1,
   start_date: '2026-01-01T00:00:00Z', end_date: null, scope: 'line', contract_line_keys: ['a'], ...overrides,
 });
-function simulate(charges: IBillingCharge[], discounts: ScenarioDiscount[]) {
+function simulate(charges: IBillingCharge[], discounts: ScenarioDiscount[],
+  invoiceWindow = { start: '2026-01-01', endExclusive: '2026-02-01' }) {
   const gross = calculateContractBilling({
     schemaVersion: 1, execution: { mode: 'simulate', tenantId: 'tenant', calculationId: 'test', asOf: '2026-01-15' },
-    document: { clientId: 'client', currencyCode: 'USD', invoiceWindow: { start: '2026-01-01', endExclusive: '2026-02-01' } },
+    document: { clientId: 'client', currencyCode: 'USD', invoiceWindow },
     obligations: [], taxContexts: {}, supplementalCharges: charges,
   });
   return applyScenarioDiscounts(gross, discounts, 'tenant');
@@ -59,6 +60,41 @@ describe('simulated discounts use invoice settlement scope', () => {
   });
   it('respects exclusive discount dates', () => {
     expect(simulate([charge('a', 10000)], [discount({ end_date: '2026-01-01T00:00:00Z' })]).subtotal).toBe(10000);
+  });
+  it.each([null, 'contract', 'line'] as const)('admits %s discounts on arrears service coverage', (scope) => {
+    for (const end_date of ['2026-01-15', '2026-02-01']) {
+      const result = simulate([charge('a', 50000)], [discount({ scope, end_date })],
+        { start: '2026-02-01', endExclusive: '2026-03-01' });
+      expect(result.subtotal).toBe(45000);
+      expect(result.total).toBe(45000);
+    }
+  });
+  it.each([
+    { start_date: '2026-02-01', end_date: null },
+    { start_date: '2025-12-01', end_date: '2026-01-01' },
+  ])('excludes discounts outside arrears coverage: %j', (dates) => {
+    expect(simulate([charge('a', 50000)], [discount(dates)],
+      { start: '2026-02-01', endExclusive: '2026-03-01' }).subtotal).toBe(50000);
+  });
+  it('uses recurring detail coverage to admit an arrears discount', () => {
+    const billed = { ...charge('a', 50000), servicePeriodStart: undefined, servicePeriodEnd: undefined,
+      recurringDetailPeriods: [{ servicePeriodStart: '2026-01-01', servicePeriodEnd: '2026-01-31' }] } as IBillingCharge;
+    expect(simulate([billed], [discount({ end_date: '2026-01-15' })],
+      { start: '2026-02-01', endExclusive: '2026-03-01' }).subtotal).toBe(45000);
+  });
+  it('gives undated charges the represented service coverage, like invoice preview', () => {
+    const undated = { ...charge('b', 50000), servicePeriodStart: undefined, servicePeriodEnd: undefined };
+    const window = { start: '2026-02-01', endExclusive: '2026-03-01' };
+    expect(simulate([charge('a', 50000), undated], [discount({ scope: 'contract', end_date: '2026-01-15' })], window).subtotal).toBe(90000);
+    expect(simulate([charge('a', 50000), undated], [discount({ scope: null, start_date: '2026-02-01' })], window).subtotal).toBe(100000);
+  });
+  it.each(['percentage', 'fixed'] as const)('preserves the %s discount breakdown using the scoped base', (discount_type) => {
+    const result = simulate([charge('a', 10000), charge('b', 90000)],
+      [discount({ discount_type, value: discount_type === 'percentage' ? 0.1 : 1000 })]);
+    const explanation = result.lines.find((line) => line.chargeFamily === 'discount')?.explanation;
+    expect(explanation?.inputs).toEqual([{ label: 'Type', value: discount_type === 'percentage' ? '10%' : 'Fixed' }]);
+    expect(explanation?.steps).toEqual([discount_type === 'percentage'
+      ? '$100.00 × 10% = −$10.00' : 'Fixed discount = −$10.00']);
   });
 });
 
