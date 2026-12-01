@@ -771,7 +771,13 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
 
   it('nets a line-attached fixed discount in the line cadence and keeps line headers gross', async () => {
     // 30000 a quarter less $60.00 of that quarter is 24000 a quarter: 8000 a month.
-    const bundleLineId = await createBundleFixedLine(30000, { billingFrequency: 'quarterly' });
+    // The quarter is the line's own cadence, so the line has to own it: under
+    // the client's cadence the engine bills 30000 every client period and the
+    // valuation follows the client cycle instead.
+    const bundleLineId = await createBundleFixedLine(30000, {
+      billingFrequency: 'quarterly',
+      cadenceOwner: 'contract'
+    });
     const contractId = uuidv4();
     const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
       contractId,
