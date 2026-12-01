@@ -59,7 +59,10 @@ function effectiveTemplateMinutes(
 ): number | null {
   return resolveLineHourlyMinutes(
     line[field],
-    line.services.map((service) => service[field]),
+    // A member that clones no hourly configuration — a standalone time pool on
+    // the line — projects null and states nothing about these terms. Counting
+    // it as "0 minutes" would make an unvarying line read as "varies".
+    line.services.map((service) => service[field]).filter((value) => value != null),
   );
 }
 

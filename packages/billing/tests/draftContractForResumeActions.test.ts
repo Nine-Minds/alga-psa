@@ -756,15 +756,27 @@ describe('getDraftContractForResume: template hourly terms', () => {
     }) });
   });
 
-  const arrange = (line: Record<string, unknown>, services: Array<Record<string, unknown>>) => {
+  /**
+   * Members carry an Hourly configuration unless the case says
+   * `configuration_type: 'Bucket'` — a standalone time pool attached to the
+   * hourly line, whose own config states nothing about the two terms.
+   */
+  const arrange = (line: Record<string, unknown>, members: Array<Record<string, unknown>>) => {
     fetchDetailedContractLines.mockResolvedValue([{
       contract_line_id: 'hourly-1', contract_line_name: 'Support',
       contract_line_type: 'Hourly', billing_frequency: 'monthly', ...line,
     }]);
-    getContractLineServicesWithConfigurations.mockResolvedValue(services.map((terms, index) => ({
-      service: { service_id: `svc-${index}`, service_name: `Service ${index}`, item_kind: 'service' },
-      configuration: {}, typeConfig: { hourly_rate: 12500, ...terms }, bucketConfig: null,
-    })));
+    getContractLineServicesWithConfigurations.mockResolvedValue(members.map((member, index) => {
+      const { configuration_type = 'Hourly', ...terms } = member;
+      return {
+        service: { service_id: `svc-${index}`, service_name: `Service ${index}`, item_kind: 'service' },
+        configuration: { configuration_type },
+        typeConfig: configuration_type === 'Bucket'
+          ? { total_minutes: 600, overage_rate: 15000, allow_rollover: false }
+          : { hourly_rate: 12500, ...terms },
+        bucketConfig: null,
+      };
+    }));
   };
 
   it.each([
@@ -815,6 +827,31 @@ describe('getDraftContractForResume: template hourly terms', () => {
     const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
     expect(await getDraftContractForResume('contract-1')).toMatchObject({
       template_lines: [{ minimum_billable_time: 30, round_up_to_nearest: 0 }],
+    });
+  });
+
+  it('resumes an hourly line whose other member is a standalone time pool', async () => {
+    // A Bucket member has no hourly terms at all; counting it as "0 minutes"
+    // would make an unvarying line look mixed and block the resume outright.
+    arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [
+      { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      { configuration_type: 'Bucket' },
+    ]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({
+      template_lines: [{ minimum_billable_time: 15, round_up_to_nearest: 15 }],
+    });
+  });
+
+  it('refuses when two hourly members disagree even beside a time pool', async () => {
+    arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [
+      { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      { configuration_type: 'Bucket' },
+      { minimum_billable_time: 30, round_up_to_nearest: 15 },
+    ]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({
+      messageKey: 'msp/contracts:errors.wizard.resumeHourlyTermsVaryByService',
     });
   });
 });

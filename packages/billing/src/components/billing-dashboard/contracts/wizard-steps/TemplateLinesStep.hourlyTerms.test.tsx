@@ -44,8 +44,15 @@ const field = () => ({
   required: false,
 });
 
-/** An hourly template line whose terms live only on its service configuration. */
-function makeView(serviceTerms: { minimum: number | null; roundUp: number | null }): any {
+/**
+ * An hourly template line whose terms live only on its service configuration.
+ * `extraMembers` appends further projected members, e.g. a standalone time pool
+ * (nulls: it clones no hourly configuration and states no terms).
+ */
+function makeView(
+  serviceTerms: { minimum: number | null; roundUp: number | null },
+  extraMembers: Array<{ minimum: number | null; roundUp: number | null }> = [],
+): any {
   return {
     template_id: 't1',
     currency_code: 'USD',
@@ -83,6 +90,19 @@ function makeView(serviceTerms: { minimum: number | null; roundUp: number | null
             minimum_billable_time: serviceTerms.minimum,
             round_up_to_nearest: serviceTerms.roundUp,
           },
+          ...extraMembers.map((terms, index) => ({
+            service_id: `pool-${index}`,
+            service_name: `Pool ${index}`,
+            item_kind: 'service',
+            quantity: 1,
+            rate: field(),
+            overtime_rate: field(),
+            bucket_overage_rate: field(),
+            has_currency_price: true,
+            unit_of_measure: 'hour',
+            minimum_billable_time: terms.minimum,
+            round_up_to_nearest: terms.roundUp,
+          })),
         ],
       },
     ],
@@ -197,6 +217,22 @@ describe('template line hourly terms in the contract wizard', () => {
       </CurrencyFormatProvider>,
     );
 
+    expect(container.querySelector('#tpl-line-review-hourly-l1')).toHaveTextContent(
+      'Min 30 min · Rounds to 10 min',
+    );
+  });
+
+  it('ignores a time-pool member that states no hourly terms', () => {
+    const view = makeView({ minimum: 30, roundUp: 10 }, [{ minimum: null, roundUp: null }]);
+    const { container } = render(
+      <CurrencyFormatProvider currencyCode="USD">
+        <StepHarness view={view} />
+        <TemplateLinesReview view={view} edits={[]} />
+      </CurrencyFormatProvider>,
+    );
+
+    expect(inputValue(container, 'tpl-line-min-l1')).toBe('30');
+    expect(inputValue(container, 'tpl-line-round-l1')).toBe('10');
     expect(container.querySelector('#tpl-line-review-hourly-l1')).toHaveTextContent(
       'Min 30 min · Rounds to 10 min',
     );

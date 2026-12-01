@@ -3462,7 +3462,13 @@ export const getDraftContractForResume = withAuth(async (
           // The replacement line must bill under the saved line's terms, including
           // explicit zero. A single line override cannot represent differing
           // inherited service terms; refuse resume rather than silently reprice.
-          const hourlyConfigs = members.map(({ typeConfig }) => isHourlyConfig(typeConfig) ? typeConfig : null);
+          // Only Hourly members state these terms: an Hourly line can also carry a
+          // standalone Bucket member, whose config says nothing about them, so it
+          // must not read as "0 minutes" and make an unvarying line look mixed.
+          // Same filter as the contract page's reader (ContractLines.tsx).
+          const hourlyConfigs = members
+            .filter(({ configuration }) => configuration?.configuration_type === 'Hourly')
+            .map(({ typeConfig }) => isHourlyConfig(typeConfig) ? typeConfig : null);
           edit.minimum_billable_time = resolveLineHourlyMinutes(
             line.minimum_billable_time, hourlyConfigs.map((config) => config?.minimum_billable_time),
           );

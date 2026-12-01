@@ -50,6 +50,11 @@ export const resolveHourlyMinutes = (lineValue: unknown, serviceValue: unknown):
  * copy: the resolved minutes when every service resolves the same way (the
  * usual case, and always so when the line carries a value), or null when they
  * disagree and no single number is honest ("varies by service").
+ *
+ * Pass only the copies of members that actually have an Hourly configuration.
+ * An hourly line can also carry a standalone Bucket member (a time pool),
+ * whose configuration states nothing about these terms; included, it would
+ * resolve to 0 and make an unvarying line read as "varies by service".
  */
 export const resolveLineHourlyMinutes = (
   lineValue: unknown,
