@@ -239,11 +239,12 @@ const ProductsManager: React.FC = () => {
     rangeSelect.resetAnchor();
   };
 
+  // Reordering keeps the operator on the page they are reading: the row count is
+  // unchanged, so page 2 of the new order is still a page of results.
   const handleSortChange = (field: string, direction: 'asc' | 'desc') => {
     if (field !== 'service_name' && field !== 'sku') return;
     setSortBy(field);
     setSortDirection(direction);
-    setPage(1);
     setSelectedProductIds(new Set());
   };
 
