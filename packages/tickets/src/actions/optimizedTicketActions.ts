@@ -2937,6 +2937,16 @@ export interface UpdateTicketInTransactionOptions {
   suppressContactNotifications?: boolean;
   /** Also skip internal staff notifications; requires suppressContactNotifications. */
   suppressInternalNotifications?: boolean;
+  /**
+   * Server-internal reason for `suppressContactNotifications`: a customer-visible
+   * comment written on this same transaction carries the customer's copy of this
+   * update (the composer's "status after posting" picker). It travels on the
+   * TICKET_UPDATED payload so the notification side drops the customer's copy only
+   * while that comment email can actually be sent. Deliberately absent from every
+   * public wrapper's option allowlist: a caller must not be able to claim a comment
+   * carries a notification it is not sending.
+   */
+  contactNotificationCarriedByComment?: boolean;
   /** Automation exemption from close rules (workflow/import/auto-close/portal); audit-logged. */
   bypassCloseRules?: { source: CloseRuleBypassSource };
   /**
@@ -2967,9 +2977,12 @@ export async function updateTicketInTransaction(
         'suppressInternalNotifications',
         'bypassCloseRules',
         'propagateToChildren',
+        'contactNotificationCarriedByComment',
       ]);
       const suppressContactNotifications = options?.suppressContactNotifications === true;
       const suppressInternalNotifications = options?.suppressInternalNotifications === true;
+      const contactNotificationCarriedByComment =
+        suppressContactNotifications && options?.contactNotificationCarriedByComment === true;
 
       if (suppressInternalNotifications && !suppressContactNotifications) {
         throw new Error('suppressInternalNotifications requires suppressContactNotifications');
@@ -3527,6 +3540,7 @@ export async function updateTicketInTransaction(
             changes: eventChanges,
             suppressContactNotifications,
             suppressInternalNotifications,
+            ...(contactNotificationCarriedByComment ? { contactNotificationCarriedByComment: true } : {}),
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Updated',
@@ -3919,6 +3933,12 @@ export async function addTicketCommentInTransaction(
   // note carries no comment email to the customer, so the caller's flag (the
   // "Don't notify the customer" checkbox) governs the status-change email, the
   // same way it does from the ticket info panel.
+  //
+  // `contactNotificationCarriedByComment` says why that suppression is there,
+  // so it cannot turn into "no customer email at all": a tenant that switched
+  // comment emails off never sends the comment email this suppression stands
+  // in for, and the notification side then lets the status change notify the
+  // customer, exactly as the two-step flow did.
   const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
     ? {
         suppressContactNotifications: !effectiveIsInternal
@@ -3927,6 +3947,7 @@ export async function addTicketCommentInTransaction(
         suppressInternalNotifications: !effectiveIsInternal
           ? false
           : requestedStatusAfterPosting.suppressInternalNotifications === true,
+        ...(effectiveIsInternal ? {} : { contactNotificationCarriedByComment: true }),
         propagateToChildren: requestedStatusAfterPosting.propagateToChildren,
       }
     : null;

@@ -191,7 +191,8 @@ function shouldSendTicketClosedWatcherEmail(
 }
 
 function resolveAccumulatedTicketNotificationSuppression(
-  accumulatedEvents: AccumulatedTicketEvent[]
+  accumulatedEvents: AccumulatedTicketEvent[],
+  commentCarriesContactCopy: boolean,
 ): TicketNotificationSuppression {
   // Suppress the accumulated send only when every event in the batch asked
   // for it — one silent update must not swallow a later loud update that
@@ -200,7 +201,7 @@ function resolveAccumulatedTicketNotificationSuppression(
     suppressContactNotifications:
       accumulatedEvents.length > 0 &&
       accumulatedEvents.every(
-        (accumulatedEvent) => accumulatedEvent.payload?.suppressContactNotifications === true
+        (accumulatedEvent) => isContactSuppressedEvent(accumulatedEvent.payload, commentCarriesContactCopy)
       ),
     suppressInternalNotifications:
       accumulatedEvents.length > 0 &&
@@ -225,7 +226,8 @@ function resolveAccumulatedTicketNotificationSuppression(
  * cannot make this distinction: it is all-or-nothing for the whole batch.
  */
 function splitAccumulatedChangesForContact(
-  accumulatedEvents: AccumulatedTicketEvent[]
+  accumulatedEvents: AccumulatedTicketEvent[],
+  commentCarriesContactCopy: boolean,
 ): { allChanges: AccumulatedChange[]; contactFacingChanges: AccumulatedChange[] } {
   const withContactFlag = accumulatedEvents
     .map((accumulatedEvent) => ({
@@ -236,7 +238,7 @@ function splitAccumulatedChangesForContact(
           changes?: Record<string, { old?: unknown; new?: unknown }>;
         }).changes ?? {}
       ),
-      suppressContactNotifications: accumulatedEvent.payload?.suppressContactNotifications === true,
+      suppressContactNotifications: isContactSuppressedEvent(accumulatedEvent.payload, commentCarriesContactCopy),
     }))
     .filter((changeSet) => Object.keys(changeSet.changes).length > 0);
 
@@ -558,6 +560,59 @@ async function resolveNotificationGate(
     }
   }
   return gate;
+}
+
+/**
+ * Can a customer-visible comment email actually reach the contact in this
+ * tenant? Resolved through the very template/subtype mapping and gate the
+ * contact's comment send goes through (`sendTicketEmailMessage` below), so a
+ * status change paired with a comment is only dropped from the customer's mail
+ * when something really carries it. A contact has no user row, so the
+ * per-user preference and rate-limit steps of that send do not apply.
+ */
+async function contactCommentEmailEnabled(knex: Knex, tenantId: string): Promise<boolean> {
+  const { subtype } = resolveTicketEmailTemplate('ticket-comment-added', 'Ticket Comment Added', 'client');
+  const gate = await resolveNotificationGate(knex, tenantId, subtype);
+  // A missing subtype row still sends (the gate's own documented fallback);
+  // every other non-allowed kind means nothing reaches the customer.
+  return gate.kind === 'allowed' || gate.kind === 'subtype-missing';
+}
+
+/**
+ * Does this event ask to skip the customer's copy? `commentCarriesContactCopy`
+ * answers the one case that is conditional: an update that suppressed the
+ * customer only because a comment published with it carries their copy
+ * (`contactNotificationCarriedByComment`) is not suppressed at all when that
+ * comment email cannot go out — otherwise one submit would notify the customer
+ * zero times where the two-step flow notified them once.
+ */
+function isContactSuppressedEvent(
+  payload: Record<string, unknown> | undefined,
+  commentCarriesContactCopy: boolean,
+): boolean {
+  if (payload?.suppressContactNotifications !== true) {
+    return false;
+  }
+  return payload?.contactNotificationCarriedByComment === true ? commentCarriesContactCopy : true;
+}
+
+/**
+ * The event's suppression as the customer-facing sends should read it: the
+ * comment-carried case resolved against the tenant's comment-email gate.
+ */
+async function resolveCommentCarriedSuppression(
+  knex: Knex,
+  tenantId: string,
+  payload: { contactNotificationCarriedByComment?: boolean },
+  suppression: TicketNotificationSuppression,
+): Promise<TicketNotificationSuppression> {
+  if (!suppression.suppressContactNotifications || payload.contactNotificationCarriedByComment !== true) {
+    return suppression;
+  }
+  return {
+    ...suppression,
+    suppressContactNotifications: await contactCommentEmailEnabled(knex, tenantId),
+  };
 }
 
 function extractErrorText(error: unknown): string {
@@ -1888,7 +1943,6 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
 
   const { payload } = event;
   const { tenantId } = payload;
-  const suppression = resolveTicketNotificationSuppression(payload);
   // Resolve userId from domain-specific field (updatedByUserId) or base field (actorUserId),
   // falling back to legacy userId for backward compatibility
   const updaterUserId = (payload as any).updatedByUserId || payload.actorUserId || (payload as any).userId;
@@ -1916,6 +1970,15 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       ticketId: payload.ticketId
     });
     const db = await getConnection(tenantId);
+    // Same rule as the accumulated flush: a customer copy that a paired
+    // comment email carries is only dropped while that comment email can
+    // actually be sent.
+    const suppression = await resolveCommentCarriedSuppression(
+      db,
+      tenantId,
+      payload,
+      resolveTicketNotificationSuppression(payload),
+    );
 
     console.log('[EmailSubscriber] Fetching ticket details from database:', {
       ticketId: payload.ticketId,
@@ -2365,8 +2428,17 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       return;
     }
 
-    const suppression = resolveAccumulatedTicketNotificationSuppression(accumulatedEvents);
     const db = await getConnection(tenantId);
+    // An update whose customer copy rides on a comment email published with it
+    // only counts as suppressed while that comment email can be sent; the gate
+    // is read once per flush, and only when such an event is actually in the
+    // batch (the normal case costs nothing).
+    const commentCarriesContactCopy = accumulatedEvents.some(
+      (accumulatedEvent) => accumulatedEvent.payload?.contactNotificationCarriedByComment === true,
+    )
+      ? await contactCommentEmailEnabled(db, tenantId)
+      : true;
+    const suppression = resolveAccumulatedTicketNotificationSuppression(accumulatedEvents, commentCarriesContactCopy);
 
     // Get current ticket details (may have changed since accumulation started)
     const ticket = await getCachedTicketForEmail(db, tenantId, ticketId);
@@ -2384,7 +2456,10 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     // batch; contact-facing recipients (the primary contact, external
     // watchers) only ever see the subset `contactFacingChanges` carries. See
     // splitAccumulatedChangesForContact for why the two differ.
-    const { allChanges: accumulatedChanges, contactFacingChanges } = splitAccumulatedChangesForContact(accumulatedEvents);
+    const { allChanges: accumulatedChanges, contactFacingChanges } = splitAccumulatedChangesForContact(
+      accumulatedEvents,
+      commentCarriesContactCopy,
+    );
 
     if (accumulatedChanges.length === 0) {
       logger.info('[TicketEmailSubscriber] Skipping accumulated ticket update with no changes', {
@@ -4568,6 +4643,9 @@ export const ticketEmailSubscriberTestHarness = {
   resolveTicketNotificationSuppression,
   resolveAccumulatedTicketNotificationSuppression,
   splitAccumulatedChangesForContact,
+  isContactSuppressedEvent,
+  contactCommentEmailEnabled,
+  resolveCommentCarriedSuppression,
   handleAccumulatedTicketUpdates,
   shouldSendContactFacingTicketEmail,
   shouldSendInternalTicketEmail,

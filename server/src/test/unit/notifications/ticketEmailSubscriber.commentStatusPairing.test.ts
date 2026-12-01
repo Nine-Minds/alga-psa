@@ -18,9 +18,19 @@ const state = vi.hoisted(() => ({
   ticket: {} as Record<string, unknown>,
   commentRow: null as Record<string, unknown> | null,
   users: [] as Array<Record<string, unknown>>,
+  // Tenant notification settings: the subtype ids switched off for the tenant.
+  disabledSubtypeIds: [] as number[],
 }));
 
 const fakeKnex = { raw: (sql: string) => sql } as unknown as Knex;
+
+/** One id per notification subtype, so one can be switched off on its own. */
+const SUBTYPE_IDS: Record<string, number> = {
+  'Ticket Comment Added': 10,
+  'Ticket Comment Added Client': 11,
+  'Ticket Updated': 20,
+  'Ticket Updated Client': 21,
+};
 
 function rowsFor(table: string, criteria: Record<string, unknown>): unknown[] {
   if (table === 'tickets as t') {
@@ -33,7 +43,14 @@ function rowsFor(table: string, criteria: Record<string, unknown>): unknown[] {
     const userId = criteria.user_id;
     return state.users.filter((user) => !userId || user.user_id === userId);
   }
-  if (table === 'notification_subtypes') return [{ id: 1, category_id: 1 }];
+  if (table === 'notification_subtypes') {
+    return [{ id: SUBTYPE_IDS[String(criteria.name ?? '')] ?? 1, category_id: 1 }];
+  }
+  if (table === 'tenant_notification_subtype_settings') {
+    return state.disabledSubtypeIds.includes(Number(criteria.subtype_id))
+      ? [{ subtype_id: criteria.subtype_id, is_enabled: false }]
+      : [];
+  }
   return [];
 }
 
@@ -124,29 +141,40 @@ function ticketRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** One accumulated TICKET_UPDATED event, as the accumulator hands it over. */
+/**
+ * One accumulated TICKET_UPDATED event, as the accumulator hands it over.
+ * `contactNotificationCarriedByComment` is what a customer-visible comment's
+ * paired status change sets; the plain flag on its own is the "Don't notify
+ * the customer" checkbox of an internal note.
+ */
 function updateEvent(
   changes: Record<string, { old?: unknown; new?: unknown }>,
   suppressContactNotifications: boolean,
+  options: { carriedByComment?: boolean; tenantId?: string } = {},
 ) {
   return {
     timestamp: '2026-12-01T10:00:00.000Z',
     userId: AGENT,
     eventType: 'TICKET_UPDATED',
     payload: {
-      tenantId: TENANT,
+      tenantId: options.tenantId ?? TENANT,
       ticketId: 'ticket-1',
       userId: AGENT,
       changes,
       suppressContactNotifications,
+      ...(options.carriedByComment ? { contactNotificationCarriedByComment: true } : {}),
       suppressInternalNotifications: false,
     },
   };
 }
 
-function accumulated(events: ReturnType<typeof updateEvent>[], ticketId = 'ticket-1') {
+function accumulated(
+  events: ReturnType<typeof updateEvent>[],
+  ticketId = 'ticket-1',
+  tenantId = TENANT,
+) {
   return {
-    tenantId: TENANT,
+    tenantId,
     ticketId,
     eventType: 'TICKET_UPDATED',
     accumulatedEvents: events,
@@ -165,6 +193,7 @@ describe('a comment paired with a status change sends the customer one email', (
 
   beforeEach(() => {
     state.sends.length = 0;
+    state.disabledSubtypeIds = [];
     state.ticket = ticketRow();
     state.commentRow = {
       comment_user_id: AGENT,
@@ -207,7 +236,9 @@ describe('a comment paired with a status change sends the customer one email', (
 
   it('does not send the contact a "Ticket Updated" for the status change that rode with it', async () => {
     await handleAccumulatedTicketUpdates(
-      accumulated([updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true)]),
+      accumulated([
+        updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, { carriedByComment: true }),
+      ]),
     );
 
     expect(contactSends()).toEqual([]);
@@ -222,7 +253,7 @@ describe('a comment paired with a status change sends the customer one email', (
   it('still lists an unrelated loud change for the contact, without the paired status change', async () => {
     await handleAccumulatedTicketUpdates(
       accumulated([
-        updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true),
+        updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, { carriedByComment: true }),
         updateEvent({ title: { old: 'Printer is down', new: 'Printer is down on floor 3' } }, false),
       ], 'ticket-mixed'),
     );
@@ -263,6 +294,36 @@ describe('a comment paired with a status change sends the customer one email', (
     );
 
     expect(contactSends()).toEqual([]);
+    expect(internalSends()).toHaveLength(1);
+  });
+
+  // One customer email, never zero: the paired suppression stands in for the
+  // comment email, so a tenant that switched comment emails off (the comment
+  // email never leaves the gate) must still hear about the status change -
+  // exactly what the two-step flow sent. A fresh tenant id because the
+  // notification gate is cached per (tenant, subtype).
+  it('sends the customer "Ticket Updated" when the tenant has comment emails switched off', async () => {
+    const TENANT_NO_COMMENT_EMAILS = '44444444-4444-4444-8444-444444444444';
+    state.disabledSubtypeIds = [SUBTYPE_IDS['Ticket Comment Added Client']];
+
+    await handleAccumulatedTicketUpdates(
+      accumulated(
+        [
+          updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, {
+            carriedByComment: true,
+            tenantId: TENANT_NO_COMMENT_EMAILS,
+          }),
+        ],
+        'ticket-comment-emails-off',
+        TENANT_NO_COMMENT_EMAILS,
+      ),
+    );
+
+    const toContact = contactSends();
+    expect(toContact).toHaveLength(1);
+    expect(toContact[0].template).toBe('ticket-updated-client');
+    // The status change the comment carried is the one line it lists.
+    expect(toContact[0].context.ticket.changeItems).toHaveLength(1);
     expect(internalSends()).toHaveLength(1);
   });
 });
