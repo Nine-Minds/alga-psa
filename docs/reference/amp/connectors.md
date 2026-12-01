@@ -152,6 +152,14 @@ fixtures; a run against a real MSP Manager account is still owed, and the
 descriptor's `sourceSystemVersions` should be narrowed to the account's
 version once one has been done.
 
+Known follow-ups, deliberately out of scope here:
+
+- Mapping source technicians onto Alga users, and source queues onto boards,
+  at preflight. Both travel as names today, or not at all.
+- Time entries and attachments into an *existing* tenant. `MigrationStager`
+  refuses them outside the fresh-tenant workspace import by design, and this
+  connector does not export them, so nothing here loosens that.
+
 ## The Alga export producer
 
 `writeAlgaExport(path, records, sourceInstanceId)` packages already-extracted
