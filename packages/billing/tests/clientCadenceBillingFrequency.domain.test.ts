@@ -5,6 +5,7 @@ import {
   isClientCadenceFrequencyNotAllowedError,
   resolveClientCadenceFrequencyIntent,
   resolveCopiedClientCadenceFrequency,
+  resolveCopiedRecurringLineCadenceOwner,
   resolveCopiedRecurringLineIntent,
   resolveEffectiveContractCadence,
 } from '../../../shared/billingClients/clientCadenceFrequencyRule';
@@ -407,6 +408,48 @@ describe('client-cadence billing frequency', () => {
       expect(resolveCopiedRecurringLineIntent({
         sourceCadenceOwner: 'contract', sourceBillingFrequency: 'weekly', clientBillingCycle: null,
       })).toMatchObject({ status: 'ok-client-cycle' });
+    });
+  });
+
+  /**
+   * A dialog describes the selection while the divergent choice is still open,
+   * which the throwing write path cannot answer. The two must never disagree
+   * about the schedule a copy lands on: quick add said "lines follow the
+   * client's billing schedule" for a quarterly preset the operator had just sent
+   * to the contract's own schedule.
+   */
+  describe('resolveCopiedRecurringLineCadenceOwner (what a screen may claim)', () => {
+    const storedOwner = (input: Parameters<typeof resolveCopiedClientCadenceFrequency>[0]) => {
+      try {
+        return resolveCopiedClientCadenceFrequency(input).cadence_owner;
+      } catch {
+        return 'refused';
+      }
+    };
+
+    it.each([
+      // A divergent client-cadence source: undecided until the user answers.
+      [{ sourceCadenceOwner: 'client', sourceBillingFrequency: 'quarterly', clientBillingCycle: 'monthly' }, 'undecided'],
+      [{ sourceCadenceOwner: 'client', sourceBillingFrequency: 'quarterly', clientBillingCycle: 'monthly', resolution: 'contract-cadence' as const }, 'contract'],
+      [{ sourceCadenceOwner: 'client', sourceBillingFrequency: 'quarterly', clientBillingCycle: 'monthly', resolution: 'client-period' as const }, 'client'],
+      // Matching frequency: the client's schedule, unless contract cadence was
+      // asked for explicitly (which the copy honours too).
+      [{ sourceCadenceOwner: 'client', sourceBillingFrequency: 'monthly', clientBillingCycle: 'monthly' }, 'client'],
+      [{ sourceCadenceOwner: 'client', sourceBillingFrequency: 'monthly', clientBillingCycle: 'monthly', resolution: 'contract-cadence' as const }, 'contract'],
+      // Stored on the contract's own schedule: never the client's.
+      [{ sourceCadenceOwner: 'contract', sourceBillingFrequency: 'annually', clientBillingCycle: 'monthly' }, 'contract'],
+      // Nothing can bill it: no schedule may be claimed for it.
+      [{ sourceCadenceOwner: 'client', sourceBillingFrequency: 'weekly', clientBillingCycle: 'monthly' }, 'undecided'],
+      [{ sourceCadenceOwner: 'contract', sourceBillingFrequency: 'weekly', clientBillingCycle: 'monthly' }, 'undecided'],
+    ])('%o resolves to %s', (input, expected) => {
+      expect(resolveCopiedRecurringLineCadenceOwner(input)).toBe(expected);
+      // Where the write path can answer at all, it answers the same.
+      const written = storedOwner(input);
+      if (written !== 'refused') {
+        expect(written).toBe(expected);
+      } else {
+        expect(expected).toBe('undecided');
+      }
     });
   });
 

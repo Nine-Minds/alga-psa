@@ -170,6 +170,14 @@ describe('client-cadence frequency: every write path is wired', () => {
     }
   });
 
+  // Behaviour: the same suite's "reuses the recorded quarterly usage window"
+  // and "keeps recording a monthly-stored line on its established month".
+  it('keeps a bucket on the usage window its minutes are already recorded on', () => {
+    const source = read('../../../shared/billingClients/bucketUsageService.ts');
+    expect(source).toContain('resolveRecordedUsageWindow(');
+    expect(source).toContain('storedFrequencyWindow');
+  });
+
   it('the REST contract-line API resolves and reports the frequency rule', () => {
     const service = read('../../../server/src/lib/api/services/ContractLineService.ts');
     expect(service).toContain('resolveOwnerClientBillingCycle');
@@ -341,10 +349,15 @@ describe('client-cadence frequency: the authoring screens', () => {
     // Quick add holds no cadence control, so its pointer names the screen that does.
     expect(quickAdd).toContain('pointerTarget="contract-wizard"');
     // The notice is true only of the selected presets that follow the client's
-    // schedule; a preset stored on the contract's own cadence keeps its own
-    // frequency, so it is not shown for that one.
+    // schedule AFTER the divergent-frequency choices: a preset stored on the
+    // contract's own cadence keeps its own frequency, and so does a divergent
+    // one the operator sent to the contract's schedule, so the notice follows
+    // the resolved selection rather than the stored cadence owner.
     expect(quickAdd).toContain('selectedClientCadencePresets.length > 0 ?');
-    expect(quickAdd).toContain("(preset.cadence_owner ?? 'client') === 'client'");
+    expect(quickAdd).toContain('presetSelection.selectedPresetCadence(clientBillingCycle)');
+    const presetHook = read('../src/components/billing-dashboard/contracts/useContractLinePresetSelection.ts');
+    expect(presetHook).toContain('resolveCopiedRecurringLineCadenceOwner({');
+    expect(presetHook).toContain('resolution: divergentResolutions[preset.preset_id],');
     // The header is committed before the presets are copied, so the pre-write
     // choice cannot be asked while the client's cycle is still in flight.
     expect(quickAdd).toContain('const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);');

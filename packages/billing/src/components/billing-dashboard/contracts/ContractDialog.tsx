@@ -136,15 +136,14 @@ export function ContractDialog({
   // Frequency approval needs the client cycle before the atomic save starts.
   const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);
   // The "lines follow the client's billing schedule" notice is true only for the
-  // presets that actually do. A preset stored `cadence_owner='contract'` copies
-  // through at its own frequency (contractLinePresetActions), so the notice is
-  // shown for the client-cadence selection, never unconditionally.
-  const selectedClientCadencePresets = availableContractLinePresets.filter(
-    (preset) =>
-      selectedContractLinePresetIds.has(preset.preset_id) && (preset.cadence_owner ?? 'client') === 'client',
-  );
-  const selectedContractCadencePresetCount =
-    selectedContractLinePresetIds.size - selectedClientCadencePresets.length;
+  // presets that actually do, AFTER the divergent-frequency choices below: a
+  // preset stored `cadence_owner='contract'` copies through at its own frequency
+  // (contractLinePresetActions), and so does a client-cadence preset the user
+  // sent to the contract's own schedule — for either one the notice would
+  // describe the opposite of what will be billed.
+  const selectedPresetCadence = presetSelection.selectedPresetCadence(clientBillingCycle);
+  const selectedClientCadencePresets = selectedPresetCadence.clientCadence;
+  const selectedContractCadencePresetCount = selectedPresetCadence.contractCadence.length;
   const isSaveBlocked = !contractName.trim() || !clientId || isClientCycleUnknown || isSaving;
 
   // Load contract line presets when the dialog opens

@@ -386,6 +386,43 @@ export function resolveCopiedRecurringLineIntent(input: {
 /** How a divergent copy was resolved by the user. */
 export type DivergentFrequencyResolution = 'contract-cadence' | 'client-period';
 
+/**
+ * Which schedule a copy will actually bill on, for a SCREEN that describes the
+ * selection before it is saved. `undecided` is a divergent source whose choice
+ * has not been made (or cannot be made at all), so no schedule can be named yet.
+ */
+export type CopiedRecurringLineCadenceOwner = 'client' | 'contract' | 'undecided';
+
+/**
+ * The cadence owner {@link resolveCopiedClientCadenceFrequency} will store for a
+ * copy, without throwing.
+ *
+ * The write path answers this question by refusing a divergent copy that has no
+ * resolution; a dialog has to describe the same selection while that choice is
+ * still open, so it asks here instead. An explicit `contract-cadence` resolution
+ * is honoured exactly as the write path honours it — including on a source whose
+ * frequency already equals the client's cycle.
+ */
+export function resolveCopiedRecurringLineCadenceOwner(input: {
+  sourceCadenceOwner: string | null | undefined;
+  sourceBillingFrequency: string | null | undefined;
+  clientBillingCycle: string | null | undefined;
+  resolution?: DivergentFrequencyResolution | null;
+}): CopiedRecurringLineCadenceOwner {
+  const intent = resolveCopiedRecurringLineIntent(input);
+  // Nothing can bill this copy as it stands; the screen shows the refusal.
+  if (intent.status === 'unsupported') return 'undecided';
+  if (intent.status === 'choice-required') {
+    if (!input.resolution) return 'undecided';
+    return input.resolution === 'contract-cadence' ? 'contract' : 'client';
+  }
+  if (input.sourceCadenceOwner === 'contract') return 'contract';
+  return input.resolution === 'contract-cadence'
+    && isSupportedContractCadenceFrequency(intent.billingFrequency)
+    ? 'contract'
+    : 'client';
+}
+
 export type CopiedRecurringLineCadence = {
   cadence_owner: 'client' | 'contract';
   /** Null only when the source carried no frequency and there is no client cycle. */

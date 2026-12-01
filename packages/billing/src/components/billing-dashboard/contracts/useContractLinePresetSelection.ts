@@ -15,6 +15,7 @@ import {
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
+  resolveCopiedRecurringLineCadenceOwner,
   resolveCopiedRecurringLineIntent,
   type ClientCadenceFrequencyIntent,
   type DivergentFrequencyResolution,
@@ -503,6 +504,45 @@ export function useContractLinePresetSelection({
     [availablePresets, selectedPresetIds],
   );
 
+  /**
+   * The selected presets grouped by the schedule they will actually bill on,
+   * AFTER the user's divergent-frequency choices.
+   *
+   * A screen cannot read this off `preset.cadence_owner`: a quarterly
+   * client-cadence preset the user sent to the contract's own schedule is copied
+   * as a contract-cadence line, so saying it "follows the client's billing
+   * schedule" would describe the opposite of what was asked for. `undecided`
+   * holds the divergent presets whose choice is still open (or impossible), the
+   * ones `divergentPresetFrequencyBlocker` holds the save for.
+   */
+  const selectedPresetCadence = useCallback(
+    (clientBillingCycle: string | null | undefined): {
+      clientCadence: IContractLinePreset[];
+      contractCadence: IContractLinePreset[];
+      undecided: IContractLinePreset[];
+    } => {
+      const grouped = {
+        clientCadence: [] as IContractLinePreset[],
+        contractCadence: [] as IContractLinePreset[],
+        undecided: [] as IContractLinePreset[],
+      };
+      for (const preset of availablePresets) {
+        if (!selectedPresetIds.has(preset.preset_id)) continue;
+        const owner = resolveCopiedRecurringLineCadenceOwner({
+          sourceCadenceOwner: preset.cadence_owner,
+          sourceBillingFrequency: preset.billing_frequency,
+          clientBillingCycle,
+          resolution: divergentResolutions[preset.preset_id],
+        });
+        if (owner === 'contract') grouped.contractCadence.push(preset);
+        else if (owner === 'client') grouped.clientCadence.push(preset);
+        else grouped.undecided.push(preset);
+      }
+      return grouped;
+    },
+    [availablePresets, divergentResolutions, selectedPresetIds],
+  );
+
   const setDivergentResolution = useCallback((presetId: string, resolution: DivergentFrequencyResolution) => {
     setFrequencyApprovals((prev) => ({
       context: frequencyApprovalContext,
@@ -517,6 +557,7 @@ export function useContractLinePresetSelection({
     availablePresets,
     divergentPresetIntents,
     divergentResolutions,
+    selectedPresetCadence,
     setDivergentResolution,
     isLoading,
     searchTerm,
