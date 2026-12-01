@@ -2252,7 +2252,107 @@
       "overdueBy": "Po terminie o {{duration}}",
       "left": "Pozostało {{duration}}",
       "noPolicy": "Brak obowiązujących zasad SLA",
-      "pausedHint": "Licznik jest wstrzymany, gdy zgłoszenie oczekuje w statusie wstrzymanym."
+      "pausedHint": "Licznik jest wstrzymany, gdy zgłoszenie oczekuje w statusie wstrzymanym.",
+      "detail": {
+        "open": "Wyjaśnij ten termin",
+        "none": "brak",
+        "notRated": "nie oceniono",
+        "notRecorded": "Nie zarejestrowano",
+        "notYet": "Jeszcze nie",
+        "currentPolicy": "Polityka zgłoszenia dziś: {{name}}. Jej obecne ustawienia mogą różnić się od tych, na których działał ten zegar.",
+        "timesShownRecorded": "Czasy są pokazane w strefie {{timezone}}, w której działał ten zegar.",
+        "timesShownLocal": "Czasy są pokazane w Twojej strefie czasowej ({{timezone}}). Strefa czasowa, w której działał ten zegar, nie została zarejestrowana.",
+        "discrepanciesTitle": "Zgłoszenie i jego zarejestrowane zdarzenia nie zgadzają się",
+        "gapsTitle": "Brakujące dowody historyczne",
+        "noEvents": "Nie zarejestrowano żadnych zdarzeń.",
+        "loading": "Wczytywanie zarejestrowanych dowodów…",
+        "unavailable": "Wyjaśnienie terminu nie jest dostępne dla tego zgłoszenia.",
+        "loadFailed": "Nie udało się wczytać wyjaśnienia terminu. Być może nie masz dostępu do tego zgłoszenia.",
+        "close": "Zamknij",
+        "title": {
+          "response": "Termin pierwszej odpowiedzi",
+          "resolution": "Termin rozwiązania"
+        },
+        "section": {
+          "inputs": "Na czym działał zegar",
+          "clock": "Zegar",
+          "pauses": "Wstrzymania",
+          "events": "Zdarzenia źródłowe, od najstarszego"
+        },
+        "field": {
+          "policy": "Polityka",
+          "target": "Cel",
+          "businessHours": "Godziny pracy",
+          "timezone": "Strefa czasowa",
+          "inputsSource": "Zarejestrowane przez",
+          "started": "Rozpoczęto",
+          "calculatedDue": "Termin według obliczenia",
+          "recordedDue": "Termin na zgłoszeniu",
+          "responded": "Pierwsza odpowiedź",
+          "resolved": "Rozwiązano",
+          "outcome": "Wynik"
+        },
+        "schedule": {
+          "always": "{{name}} — całą dobę",
+          "closed": "zamknięte",
+          "holidays": "Wyłączone dni wolne: {{dates}}"
+        },
+        "outcome": {
+          "met": "Dotrzymano",
+          "missed": "Nie dotrzymano",
+          "completed": "Zakończono, brak celu do oceny",
+          "running": "W toku",
+          "overdue": "Po terminie",
+          "paused": "Wstrzymane",
+          "no_target": "Brak celu"
+        },
+        "pause": {
+          "none": "Nie zarejestrowano wstrzymań podczas działania tego zegara.",
+          "closed": "Wstrzymano {{from}}, wznowiono {{to}}",
+          "open": "Wstrzymano {{from}}, nie wznowiono",
+          "movedDeadline": "termin przesunięty o ten sam czas"
+        },
+        "eventDetail": {
+          "reason": "powód: {{reason}}",
+          "threshold": "{{percent}}% celu",
+          "due": "termin {{time}}",
+          "paused": "wstrzymano na {{duration}}",
+          "by": "przez {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Dla tego zgłoszenia nie zarejestrowano zdarzeń SLA. Pokazane są tylko wartości zapisane na zgłoszeniu.",
+          "start_event_missing": "Żadne zarejestrowane zdarzenie nie pokazuje, jak obliczono ten termin. Obowiązująca polityka, cel i godziny pracy nie są znane.",
+          "policy_name_not_recorded": "Nazwa obowiązującej polityki nie została zarejestrowana.",
+          "target_not_recorded": "Obowiązujący cel nie został zarejestrowany.",
+          "schedule_not_recorded": "Obowiązujące godziny pracy i strefa czasowa nie zostały zarejestrowane. Ten zegar ruszył, zanim zaczęto je zapisywać.",
+          "pause_history_missing": "Zgłoszenie zawiera czas wstrzymania, ale nie zarejestrowano zdarzeń wstrzymania ani wznowienia, które by go wyjaśniały."
+        },
+        "discrepancy": {
+          "due_mismatch": "Termin na zgłoszeniu ({{onTicket}}) różni się od tego, który wynika z zarejestrowanych zdarzeń ({{fromEvents}}).",
+          "outcome_mismatch": "Wynik na zgłoszeniu ({{onTicket}}) różni się od zarejestrowanego zdarzenia ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Wynik na zgłoszeniu ({{onTicket}}) różni się od tego, co zarejestrował proces licznika ({{fromWorker}}).",
+          "policy_mismatch": "Polityka na zgłoszeniu nie jest polityką z ostatniego zarejestrowanego obliczenia terminu.",
+          "pause_open_in_events_only": "Zdarzenia pokazują wstrzymanie od {{pausedAt}} bez wznowienia, ale zgłoszenie nie jest wstrzymane.",
+          "pause_on_ticket_only": "Zgłoszenie jest wstrzymane od {{pausedAt}}, ale nie zarejestrowano odpowiadającego zdarzenia wstrzymania.",
+          "pause_total_mismatch": "Zarejestrowane wstrzymania sumują się do {{fromEvents}}, ale zgłoszenie przechowuje {{onTicket}} czasu wstrzymania."
+        },
+        "event": {
+          "sla_started": "Zegar uruchomiony",
+          "sla_paused": "Zegar wstrzymany",
+          "sla_resumed": "Zegar wznowiony",
+          "response_recorded": "Zarejestrowano pierwszą odpowiedź",
+          "resolution_recorded": "Zarejestrowano rozwiązanie",
+          "resolution_failed": "Nie udało się zarejestrować rozwiązania",
+          "priority_changed": "Zmieniono priorytet, przeliczono terminy",
+          "sla_policy_changed": "Zmieniono politykę, przeliczono terminy",
+          "sla_policy_cleared": "Usunięto politykę",
+          "notification_sent": "Wysłano powiadomienie",
+          "ticket_escalated": "Zgłoszenie eskalowane",
+          "sla_response_completed": "Proces licznika zamknął zegar odpowiedzi",
+          "sla_resolution_completed": "Proces licznika zamknął zegar rozwiązania",
+          "self_healed_on_closed": "Proces licznika uzupełnił zamknięte zgłoszenie"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Otwarte przez {{name}}",

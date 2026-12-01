@@ -2242,7 +2242,107 @@
       "overdueBy": "{{duration}} te laat",
       "left": "{{duration}} resterend",
       "noPolicy": "Geen SLA-beleid van toepassing",
-      "pausedHint": "De klok is gepauzeerd terwijl het ticket in een gepauzeerde status wacht."
+      "pausedHint": "De klok is gepauzeerd terwijl het ticket in een gepauzeerde status wacht.",
+      "detail": {
+        "open": "Deze deadline uitleggen",
+        "none": "geen",
+        "notRated": "niet beoordeeld",
+        "notRecorded": "Niet vastgelegd",
+        "notYet": "Nog niet",
+        "currentPolicy": "Beleid op het ticket vandaag: {{name}}. De huidige instellingen kunnen afwijken van waarmee deze klok liep.",
+        "timesShownRecorded": "Tijden worden weergegeven in {{timezone}}, de tijdzone waarin deze klok liep.",
+        "timesShownLocal": "Tijden worden weergegeven in uw tijdzone ({{timezone}}). De tijdzone waarin deze klok liep is niet vastgelegd.",
+        "discrepanciesTitle": "Het ticket en de vastgelegde gebeurtenissen komen niet overeen",
+        "gapsTitle": "Ontbrekend historisch bewijs",
+        "noEvents": "Er zijn geen gebeurtenissen vastgelegd.",
+        "loading": "Vastgelegd bewijs laden…",
+        "unavailable": "De deadline-uitleg is niet beschikbaar voor dit ticket.",
+        "loadFailed": "De deadline-uitleg kon niet worden geladen. Mogelijk hebt u geen toegang tot dit ticket.",
+        "close": "Sluiten",
+        "title": {
+          "response": "Deadline eerste reactie",
+          "resolution": "Deadline oplossing"
+        },
+        "section": {
+          "inputs": "Waarmee de klok liep",
+          "clock": "Klok",
+          "pauses": "Pauzes",
+          "events": "Brongebeurtenissen, oudste eerst"
+        },
+        "field": {
+          "policy": "Beleid",
+          "target": "Doel",
+          "businessHours": "Kantooruren",
+          "timezone": "Tijdzone",
+          "inputsSource": "Vastgelegd door",
+          "started": "Gestart",
+          "calculatedDue": "Deadline zoals berekend",
+          "recordedDue": "Deadline op het ticket",
+          "responded": "Eerste reactie",
+          "resolved": "Opgelost",
+          "outcome": "Resultaat"
+        },
+        "schedule": {
+          "always": "{{name}} — de klok rond",
+          "closed": "gesloten",
+          "holidays": "Uitgesloten feestdagen: {{dates}}"
+        },
+        "outcome": {
+          "met": "Gehaald",
+          "missed": "Gemist",
+          "completed": "Voltooid, geen doel om tegen te beoordelen",
+          "running": "Loopt",
+          "overdue": "Te laat",
+          "paused": "Gepauzeerd",
+          "no_target": "Geen doel"
+        },
+        "pause": {
+          "none": "Er zijn geen pauzes vastgelegd terwijl deze klok liep.",
+          "closed": "Gepauzeerd {{from}}, hervat {{to}}",
+          "open": "Gepauzeerd {{from}}, niet hervat",
+          "movedDeadline": "deadline met dezelfde tijd opgeschoven"
+        },
+        "eventDetail": {
+          "reason": "reden: {{reason}}",
+          "threshold": "{{percent}}% van het doel",
+          "due": "deadline op {{time}}",
+          "paused": "gepauzeerd gedurende {{duration}}",
+          "by": "door {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Voor dit ticket zijn geen SLA-gebeurtenissen vastgelegd. Alleen de op het ticket opgeslagen waarden worden getoond.",
+          "start_event_missing": "Geen vastgelegde gebeurtenis toont hoe deze deadline is berekend. Het geldende beleid, doel en de kantooruren zijn niet bekend.",
+          "policy_name_not_recorded": "De naam van het geldende beleid is niet vastgelegd.",
+          "target_not_recorded": "Het geldende doel is niet vastgelegd.",
+          "schedule_not_recorded": "De geldende kantooruren en tijdzone zijn niet vastgelegd. Deze klok startte voordat ze werden vastgelegd.",
+          "pause_history_missing": "Het ticket bevat pauzetijd, maar er zijn geen pauze- of hervattingsgebeurtenissen vastgelegd die dit verklaren."
+        },
+        "discrepancy": {
+          "due_mismatch": "De deadline op het ticket ({{onTicket}}) wijkt af van die waarop de vastgelegde gebeurtenissen uitkomen ({{fromEvents}}).",
+          "outcome_mismatch": "Het resultaat op het ticket ({{onTicket}}) wijkt af van de vastgelegde gebeurtenis ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Het resultaat op het ticket ({{onTicket}}) wijkt af van wat de timer-worker heeft vastgelegd ({{fromWorker}}).",
+          "policy_mismatch": "Het beleid op het ticket is niet het beleid van de laatst vastgelegde deadlineberekening.",
+          "pause_open_in_events_only": "Gebeurtenissen tonen een pauze vanaf {{pausedAt}} zonder hervatting, maar het ticket is niet gepauzeerd.",
+          "pause_on_ticket_only": "Het ticket is gepauzeerd sinds {{pausedAt}}, maar er is geen bijbehorende pauzegebeurtenis vastgelegd.",
+          "pause_total_mismatch": "Vastgelegde pauzes tellen op tot {{fromEvents}}, maar het ticket bewaart {{onTicket}} pauzetijd."
+        },
+        "event": {
+          "sla_started": "Klok gestart",
+          "sla_paused": "Klok gepauzeerd",
+          "sla_resumed": "Klok hervat",
+          "response_recorded": "Eerste reactie vastgelegd",
+          "resolution_recorded": "Oplossing vastgelegd",
+          "resolution_failed": "Vastleggen van de oplossing mislukt",
+          "priority_changed": "Prioriteit gewijzigd, deadlines herberekend",
+          "sla_policy_changed": "Beleid gewijzigd, deadlines herberekend",
+          "sla_policy_cleared": "Beleid verwijderd",
+          "notification_sent": "Melding verzonden",
+          "ticket_escalated": "Ticket geëscaleerd",
+          "sla_response_completed": "Timer-worker heeft de reactieklok gesloten",
+          "sla_resolution_completed": "Timer-worker heeft de oplossingsklok gesloten",
+          "self_healed_on_closed": "Timer-worker heeft een gesloten ticket aangevuld"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Geopend door {{name}}",

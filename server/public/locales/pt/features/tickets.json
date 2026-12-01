@@ -2242,7 +2242,107 @@
       "overdueBy": "Atrasado em {{duration}}",
       "left": "{{duration}} restante",
       "noPolicy": "Nenhuma política de SLA se aplica",
-      "pausedHint": "O relógio está pausado enquanto o ticket aguarda em um status pausado."
+      "pausedHint": "O relógio está pausado enquanto o ticket aguarda em um status pausado.",
+      "detail": {
+        "open": "Explicar este prazo",
+        "none": "nenhum",
+        "notRated": "não avaliado",
+        "notRecorded": "Não registrado",
+        "notYet": "Ainda não",
+        "currentPolicy": "Política do ticket hoje: {{name}}. As configurações atuais podem diferir daquelas com que este relógio funcionou.",
+        "timesShownRecorded": "Os horários são exibidos em {{timezone}}, o fuso horário em que este relógio funcionou.",
+        "timesShownLocal": "Os horários são exibidos no seu fuso horário ({{timezone}}). O fuso horário em que este relógio funcionou não foi registrado.",
+        "discrepanciesTitle": "O ticket e seus eventos registrados não coincidem",
+        "gapsTitle": "Evidências históricas ausentes",
+        "noEvents": "Nenhum evento foi registrado.",
+        "loading": "Carregando as evidências registradas…",
+        "unavailable": "A explicação do prazo não está disponível para este ticket.",
+        "loadFailed": "Não foi possível carregar a explicação do prazo. Talvez você não tenha acesso a este ticket.",
+        "close": "Fechar",
+        "title": {
+          "response": "Prazo da primeira resposta",
+          "resolution": "Prazo de resolução"
+        },
+        "section": {
+          "inputs": "Com o que o relógio funcionou",
+          "clock": "Relógio",
+          "pauses": "Pausas",
+          "events": "Eventos de origem, do mais antigo"
+        },
+        "field": {
+          "policy": "Política",
+          "target": "Meta",
+          "businessHours": "Horário comercial",
+          "timezone": "Fuso horário",
+          "inputsSource": "Registrado por",
+          "started": "Iniciado",
+          "calculatedDue": "Prazo calculado",
+          "recordedDue": "Prazo no ticket",
+          "responded": "Primeira resposta",
+          "resolved": "Resolvido",
+          "outcome": "Resultado"
+        },
+        "schedule": {
+          "always": "{{name}} — 24 horas por dia",
+          "closed": "fechado",
+          "holidays": "Feriados excluídos: {{dates}}"
+        },
+        "outcome": {
+          "met": "Cumprido",
+          "missed": "Não cumprido",
+          "completed": "Concluído, sem meta para avaliar",
+          "running": "Em andamento",
+          "overdue": "Atrasado",
+          "paused": "Pausado",
+          "no_target": "Sem meta"
+        },
+        "pause": {
+          "none": "Nenhuma pausa foi registrada enquanto este relógio funcionava.",
+          "closed": "Pausado {{from}}, retomado {{to}}",
+          "open": "Pausado {{from}}, não retomado",
+          "movedDeadline": "prazo adiado pelo mesmo tempo"
+        },
+        "eventDetail": {
+          "reason": "motivo: {{reason}}",
+          "threshold": "{{percent}}% da meta",
+          "due": "prazo {{time}}",
+          "paused": "pausado por {{duration}}",
+          "by": "por {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Nenhum evento de SLA foi registrado para este ticket. Apenas os valores armazenados no ticket são exibidos.",
+          "start_event_missing": "Nenhum evento registrado mostra como este prazo foi calculado. A política, a meta e o horário comercial em vigor não são conhecidos.",
+          "policy_name_not_recorded": "O nome da política em vigor não foi registrado.",
+          "target_not_recorded": "A meta em vigor não foi registrada.",
+          "schedule_not_recorded": "O horário comercial e o fuso horário em vigor não foram registrados. Este relógio começou antes de eles serem capturados.",
+          "pause_history_missing": "O ticket tem tempo de pausa, mas nenhum evento de pausa ou retomada foi registrado para explicá-lo."
+        },
+        "discrepancy": {
+          "due_mismatch": "O prazo no ticket ({{onTicket}}) difere daquele a que os eventos registrados levam ({{fromEvents}}).",
+          "outcome_mismatch": "O resultado no ticket ({{onTicket}}) difere do evento registrado ({{fromEvents}}).",
+          "worker_outcome_mismatch": "O resultado no ticket ({{onTicket}}) difere do que o worker do temporizador registrou ({{fromWorker}}).",
+          "policy_mismatch": "A política no ticket não é a política do último cálculo de prazo registrado.",
+          "pause_open_in_events_only": "Os eventos mostram uma pausa desde {{pausedAt}} sem retomada, mas o ticket não está pausado.",
+          "pause_on_ticket_only": "O ticket está pausado desde {{pausedAt}}, mas nenhum evento de pausa correspondente foi registrado.",
+          "pause_total_mismatch": "As pausas registradas somam {{fromEvents}}, mas o ticket armazena {{onTicket}} de tempo de pausa."
+        },
+        "event": {
+          "sla_started": "Relógio iniciado",
+          "sla_paused": "Relógio pausado",
+          "sla_resumed": "Relógio retomado",
+          "response_recorded": "Primeira resposta registrada",
+          "resolution_recorded": "Resolução registrada",
+          "resolution_failed": "Falha ao registrar a resolução",
+          "priority_changed": "Prioridade alterada, prazos recalculados",
+          "sla_policy_changed": "Política alterada, prazos recalculados",
+          "sla_policy_cleared": "Política removida",
+          "notification_sent": "Notificação enviada",
+          "ticket_escalated": "Ticket escalado",
+          "sla_response_completed": "O worker do temporizador fechou o relógio de resposta",
+          "sla_resolution_completed": "O worker do temporizador fechou o relógio de resolução",
+          "self_healed_on_closed": "O worker do temporizador completou um ticket já fechado"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Aberto por {{name}}",

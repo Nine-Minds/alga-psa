@@ -2242,7 +2242,107 @@
       "overdueBy": "In ritardo di {{duration}}",
       "left": "{{duration}} rimanenti",
       "noPolicy": "Nessuna policy SLA applicabile",
-      "pausedHint": "Il contatore è in pausa mentre il ticket resta in uno stato sospeso."
+      "pausedHint": "Il contatore è in pausa mentre il ticket resta in uno stato sospeso.",
+      "detail": {
+        "open": "Spiega questa scadenza",
+        "none": "nessuna",
+        "notRated": "non valutato",
+        "notRecorded": "Non registrato",
+        "notYet": "Non ancora",
+        "currentPolicy": "Policy del ticket oggi: {{name}}. Le sue impostazioni attuali possono differire da quelle con cui ha funzionato questo orologio.",
+        "timesShownRecorded": "Gli orari sono mostrati in {{timezone}}, il fuso orario in cui ha funzionato questo orologio.",
+        "timesShownLocal": "Gli orari sono mostrati nel tuo fuso orario ({{timezone}}). Il fuso orario in cui ha funzionato questo orologio non è stato registrato.",
+        "discrepanciesTitle": "Il ticket e i suoi eventi registrati non concordano",
+        "gapsTitle": "Evidenze storiche mancanti",
+        "noEvents": "Nessun evento registrato.",
+        "loading": "Caricamento delle evidenze registrate…",
+        "unavailable": "La spiegazione della scadenza non è disponibile per questo ticket.",
+        "loadFailed": "Impossibile caricare la spiegazione della scadenza. Potresti non avere accesso a questo ticket.",
+        "close": "Chiudi",
+        "title": {
+          "response": "Scadenza della prima risposta",
+          "resolution": "Scadenza di risoluzione"
+        },
+        "section": {
+          "inputs": "Su cosa ha funzionato l'orologio",
+          "clock": "Orologio",
+          "pauses": "Pause",
+          "events": "Eventi di origine, dal più vecchio"
+        },
+        "field": {
+          "policy": "Policy SLA",
+          "target": "Obiettivo",
+          "businessHours": "Orario lavorativo",
+          "timezone": "Fuso orario",
+          "inputsSource": "Registrato da",
+          "started": "Avviato",
+          "calculatedDue": "Scadenza calcolata",
+          "recordedDue": "Scadenza sul ticket",
+          "responded": "Prima risposta",
+          "resolved": "Risolto",
+          "outcome": "Esito"
+        },
+        "schedule": {
+          "always": "{{name}} — 24 ore su 24",
+          "closed": "chiuso",
+          "holidays": "Festività escluse: {{dates}}"
+        },
+        "outcome": {
+          "met": "Rispettato",
+          "missed": "Mancato",
+          "completed": "Completato, nessun obiettivo con cui valutare",
+          "running": "In corso",
+          "overdue": "Scaduto",
+          "paused": "In pausa",
+          "no_target": "Nessun obiettivo"
+        },
+        "pause": {
+          "none": "Nessuna pausa registrata mentre questo orologio era in funzione.",
+          "closed": "In pausa {{from}}, ripreso {{to}}",
+          "open": "In pausa {{from}}, non ripreso",
+          "movedDeadline": "scadenza posticipata dello stesso tempo"
+        },
+        "eventDetail": {
+          "reason": "motivo: {{reason}}",
+          "threshold": "{{percent}}% dell'obiettivo",
+          "due": "scadenza {{time}}",
+          "paused": "in pausa per {{duration}}",
+          "by": "da {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Nessun evento SLA è stato registrato per questo ticket. Sono mostrati solo i valori salvati sul ticket.",
+          "start_event_missing": "Nessun evento registrato mostra come è stata calcolata questa scadenza. Policy, obiettivo e orario lavorativo in vigore non sono noti.",
+          "policy_name_not_recorded": "Il nome della policy in vigore non è stato registrato.",
+          "target_not_recorded": "L'obiettivo in vigore non è stato registrato.",
+          "schedule_not_recorded": "L'orario lavorativo e il fuso orario in vigore non sono stati registrati. Questo orologio è partito prima che venissero acquisiti.",
+          "pause_history_missing": "Il ticket riporta tempo di pausa, ma non sono stati registrati eventi di pausa o ripresa che lo spieghino."
+        },
+        "discrepancy": {
+          "due_mismatch": "La scadenza sul ticket ({{onTicket}}) differisce da quella a cui portano gli eventi registrati ({{fromEvents}}).",
+          "outcome_mismatch": "L'esito sul ticket ({{onTicket}}) differisce dall'evento registrato ({{fromEvents}}).",
+          "worker_outcome_mismatch": "L'esito sul ticket ({{onTicket}}) differisce da quanto registrato dal worker del timer ({{fromWorker}}).",
+          "policy_mismatch": "La policy sul ticket non è quella dell'ultimo calcolo della scadenza registrato.",
+          "pause_open_in_events_only": "Gli eventi mostrano una pausa da {{pausedAt}} senza ripresa, ma il ticket non è in pausa.",
+          "pause_on_ticket_only": "Il ticket è in pausa da {{pausedAt}}, ma non è stato registrato alcun evento di pausa corrispondente.",
+          "pause_total_mismatch": "Le pause registrate ammontano a {{fromEvents}}, ma il ticket memorizza {{onTicket}} di tempo di pausa."
+        },
+        "event": {
+          "sla_started": "Orologio avviato",
+          "sla_paused": "Orologio in pausa",
+          "sla_resumed": "Orologio ripreso",
+          "response_recorded": "Prima risposta registrata",
+          "resolution_recorded": "Risoluzione registrata",
+          "resolution_failed": "Registrazione della risoluzione non riuscita",
+          "priority_changed": "Priorità modificata, scadenze ricalcolate",
+          "sla_policy_changed": "Policy modificata, scadenze ricalcolate",
+          "sla_policy_cleared": "Policy rimossa",
+          "notification_sent": "Notifica inviata",
+          "ticket_escalated": "Ticket in escalation",
+          "sla_response_completed": "Il worker del timer ha chiuso l'orologio di risposta",
+          "sla_resolution_completed": "Il worker del timer ha chiuso l'orologio di risoluzione",
+          "self_healed_on_closed": "Il worker del timer ha completato un ticket già chiuso"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Aperto da {{name}}",

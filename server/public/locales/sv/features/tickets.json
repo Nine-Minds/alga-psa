@@ -2098,7 +2098,107 @@
       "overdueBy": "Försenat med {{duration}}",
       "left": "{{duration}} kvar",
       "noPolicy": "Ingen SLA-policy gäller",
-      "pausedHint": "Klockan är pausad medan ärendet väntar i en pausad status."
+      "pausedHint": "Klockan är pausad medan ärendet väntar i en pausad status.",
+      "detail": {
+        "open": "Förklara den här tidsfristen",
+        "none": "ingen",
+        "notRated": "inte bedömd",
+        "notRecorded": "Inte registrerat",
+        "notYet": "Inte ännu",
+        "currentPolicy": "Policy på ärendet i dag: {{name}}. Dess nuvarande inställningar kan skilja sig från det som den här klockan gick på.",
+        "timesShownRecorded": "Tider visas i {{timezone}}, tidszonen som den här klockan gick i.",
+        "timesShownLocal": "Tider visas i din tidszon ({{timezone}}). Tidszonen som den här klockan gick i registrerades inte.",
+        "discrepanciesTitle": "Ärendet och dess registrerade händelser stämmer inte överens",
+        "gapsTitle": "Historiska underlag saknas",
+        "noEvents": "Inga händelser registrerades.",
+        "loading": "Läser in registrerade underlag…",
+        "unavailable": "Förklaringen av tidsfristen är inte tillgänglig för det här ärendet.",
+        "loadFailed": "Förklaringen av tidsfristen kunde inte läsas in. Du kanske inte har åtkomst till det här ärendet.",
+        "close": "Stäng",
+        "title": {
+          "response": "Tidsfrist för första svar",
+          "resolution": "Tidsfrist för lösning"
+        },
+        "section": {
+          "inputs": "Vad klockan gick på",
+          "clock": "Klocka",
+          "pauses": "Pauser",
+          "events": "Källhändelser, äldst först"
+        },
+        "field": {
+          "policy": "SLA-policy",
+          "target": "Mål",
+          "businessHours": "Kontorstider",
+          "timezone": "Tidszon",
+          "inputsSource": "Registrerat av",
+          "started": "Startad",
+          "calculatedDue": "Tidsfrist enligt beräkning",
+          "recordedDue": "Tidsfrist på ärendet",
+          "responded": "Första svar",
+          "resolved": "Löst",
+          "outcome": "Utfall"
+        },
+        "schedule": {
+          "always": "{{name}} — dygnet runt",
+          "closed": "stängt",
+          "holidays": "Undantagna helgdagar: {{dates}}"
+        },
+        "outcome": {
+          "met": "Uppfyllt",
+          "missed": "Missat",
+          "completed": "Slutfört, inget mål att bedöma mot",
+          "running": "Pågår",
+          "overdue": "Försenad",
+          "paused": "Pausat",
+          "no_target": "Inget mål"
+        },
+        "pause": {
+          "none": "Inga pauser registrerades medan den här klockan gick.",
+          "closed": "Pausad {{from}}, återupptagen {{to}}",
+          "open": "Pausad {{from}}, inte återupptagen",
+          "movedDeadline": "tidsfristen flyttades fram lika länge"
+        },
+        "eventDetail": {
+          "reason": "orsak: {{reason}}",
+          "threshold": "{{percent}}% av målet",
+          "due": "tidsfrist {{time}}",
+          "paused": "pausad i {{duration}}",
+          "by": "av {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Inga SLA-händelser registrerades för det här ärendet. Endast värdena som lagras på ärendet visas.",
+          "start_event_missing": "Ingen registrerad händelse visar hur den här tidsfristen beräknades. Gällande policy, mål och kontorstider är inte kända.",
+          "policy_name_not_recorded": "Namnet på gällande policy registrerades inte.",
+          "target_not_recorded": "Gällande mål registrerades inte.",
+          "schedule_not_recorded": "Gällande kontorstider och tidszon registrerades inte. Den här klockan startade innan de började sparas.",
+          "pause_history_missing": "Ärendet har paustid, men inga paus- eller återupptagningshändelser registrerades som förklarar den."
+        },
+        "discrepancy": {
+          "due_mismatch": "Tidsfristen på ärendet ({{onTicket}}) skiljer sig från den som de registrerade händelserna leder fram till ({{fromEvents}}).",
+          "outcome_mismatch": "Utfallet på ärendet ({{onTicket}}) skiljer sig från den registrerade händelsen ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Utfallet på ärendet ({{onTicket}}) skiljer sig från vad timerprocessen registrerade ({{fromWorker}}).",
+          "policy_mismatch": "Policyn på ärendet är inte policyn från den senast registrerade beräkningen av tidsfristen.",
+          "pause_open_in_events_only": "Händelserna visar en paus från {{pausedAt}} utan återupptagning, men ärendet är inte pausat.",
+          "pause_on_ticket_only": "Ärendet har varit pausat sedan {{pausedAt}}, men ingen motsvarande paushändelse registrerades.",
+          "pause_total_mismatch": "Registrerade pauser summerar till {{fromEvents}}, men ärendet lagrar {{onTicket}} paustid."
+        },
+        "event": {
+          "sla_started": "Klockan startade",
+          "sla_paused": "Klockan pausades",
+          "sla_resumed": "Klockan återupptogs",
+          "response_recorded": "Första svar registrerat",
+          "resolution_recorded": "Lösning registrerad",
+          "resolution_failed": "Det gick inte att registrera lösningen",
+          "priority_changed": "Prioritet ändrad, tidsfrister omräknade",
+          "sla_policy_changed": "Policy ändrad, tidsfrister omräknade",
+          "sla_policy_cleared": "Policy borttagen",
+          "notification_sent": "Avisering skickad",
+          "ticket_escalated": "Ärendet eskalerat",
+          "sla_response_completed": "Timerprocessen stängde svarsklockan",
+          "sla_resolution_completed": "Timerprocessen stängde lösningsklockan",
+          "self_healed_on_closed": "Timerprocessen kompletterade ett stängt ärende"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Öppnat av {{name}}",

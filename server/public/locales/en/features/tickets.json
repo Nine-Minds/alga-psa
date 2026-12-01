@@ -2242,7 +2242,107 @@
       "overdueBy": "Overdue by {{duration}}",
       "left": "{{duration}} left",
       "noPolicy": "No SLA policy applies",
-      "pausedHint": "The clock is paused while the ticket waits in a paused status."
+      "pausedHint": "The clock is paused while the ticket waits in a paused status.",
+      "detail": {
+        "open": "Explain this deadline",
+        "none": "none",
+        "notRated": "not rated",
+        "notRecorded": "Not recorded",
+        "notYet": "Not yet",
+        "currentPolicy": "Policy on the ticket today: {{name}}. Its present settings may differ from what this clock ran on.",
+        "timesShownRecorded": "Times are shown in {{timezone}}, the timezone this clock ran in.",
+        "timesShownLocal": "Times are shown in your timezone ({{timezone}}). The timezone this clock ran in was not recorded.",
+        "discrepanciesTitle": "The ticket and its recorded events disagree",
+        "gapsTitle": "Missing historical evidence",
+        "noEvents": "No events were recorded.",
+        "loading": "Loading the recorded evidence…",
+        "unavailable": "The deadline account is not available for this ticket.",
+        "loadFailed": "The deadline account could not be loaded. You may not have access to this ticket.",
+        "close": "Close",
+        "title": {
+          "response": "First response deadline",
+          "resolution": "Resolution deadline"
+        },
+        "section": {
+          "inputs": "What the clock ran on",
+          "clock": "Clock",
+          "pauses": "Pauses",
+          "events": "Source events, oldest first"
+        },
+        "field": {
+          "policy": "Policy",
+          "target": "Target",
+          "businessHours": "Business hours",
+          "timezone": "Timezone",
+          "inputsSource": "Recorded by",
+          "started": "Started",
+          "calculatedDue": "Deadline as calculated",
+          "recordedDue": "Deadline on the ticket",
+          "responded": "First response",
+          "resolved": "Resolved",
+          "outcome": "Outcome"
+        },
+        "schedule": {
+          "always": "{{name}} — around the clock",
+          "closed": "closed",
+          "holidays": "Holidays excluded: {{dates}}"
+        },
+        "outcome": {
+          "met": "Met",
+          "missed": "Missed",
+          "completed": "Completed, no target to rate against",
+          "running": "Running",
+          "overdue": "Overdue",
+          "paused": "Paused",
+          "no_target": "No target"
+        },
+        "pause": {
+          "none": "No pauses were recorded while this clock ran.",
+          "closed": "Paused {{from}}, resumed {{to}}",
+          "open": "Paused {{from}}, not resumed",
+          "movedDeadline": "deadline moved back by the same time"
+        },
+        "eventDetail": {
+          "reason": "reason: {{reason}}",
+          "threshold": "{{percent}}% of the target",
+          "due": "deadline {{time}}",
+          "paused": "paused for {{duration}}",
+          "by": "by {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "No SLA events were recorded for this ticket. Only the values stored on the ticket are shown.",
+          "start_event_missing": "No recorded event shows how this deadline was calculated. The policy, target and business hours in force are not known.",
+          "policy_name_not_recorded": "The name of the policy in force was not recorded.",
+          "target_not_recorded": "The target in force was not recorded.",
+          "schedule_not_recorded": "The business hours and timezone in force were not recorded. This clock started before they were captured.",
+          "pause_history_missing": "The ticket carries pause time, but no pause or resume events were recorded to explain it."
+        },
+        "discrepancy": {
+          "due_mismatch": "The deadline on the ticket ({{onTicket}}) differs from the one the recorded events add up to ({{fromEvents}}).",
+          "outcome_mismatch": "The outcome on the ticket ({{onTicket}}) differs from the recorded event ({{fromEvents}}).",
+          "worker_outcome_mismatch": "The outcome on the ticket ({{onTicket}}) differs from what the timer worker recorded ({{fromWorker}}).",
+          "policy_mismatch": "The policy on the ticket is not the policy of the last recorded deadline calculation.",
+          "pause_open_in_events_only": "Events show a pause from {{pausedAt}} with no resume, but the ticket is not paused.",
+          "pause_on_ticket_only": "The ticket has been paused since {{pausedAt}}, but no matching pause event was recorded.",
+          "pause_total_mismatch": "Recorded pauses add up to {{fromEvents}}, but the ticket stores {{onTicket}} of pause time."
+        },
+        "event": {
+          "sla_started": "Clock started",
+          "sla_paused": "Clock paused",
+          "sla_resumed": "Clock resumed",
+          "response_recorded": "First response recorded",
+          "resolution_recorded": "Resolution recorded",
+          "resolution_failed": "Recording the resolution failed",
+          "priority_changed": "Priority changed, deadlines recalculated",
+          "sla_policy_changed": "Policy changed, deadlines recalculated",
+          "sla_policy_cleared": "Policy removed",
+          "notification_sent": "Notification sent",
+          "ticket_escalated": "Ticket escalated",
+          "sla_response_completed": "Timer worker closed the response clock",
+          "sla_resolution_completed": "Timer worker closed the resolution clock",
+          "self_healed_on_closed": "Timer worker backfilled a closed ticket"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Opened by {{name}}",

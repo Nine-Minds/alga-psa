@@ -2242,7 +2242,107 @@
       "overdueBy": "En retard de {{duration}}",
       "left": "{{duration}} restant",
       "noPolicy": "Aucune politique SLA applicable",
-      "pausedHint": "L'horloge est en pause tant que le ticket est dans un statut en pause."
+      "pausedHint": "L'horloge est en pause tant que le ticket est dans un statut en pause.",
+      "detail": {
+        "open": "Expliquer cette échéance",
+        "none": "aucune",
+        "notRated": "non évalué",
+        "notRecorded": "Non enregistré",
+        "notYet": "Pas encore",
+        "currentPolicy": "Politique du ticket aujourd'hui : {{name}}. Ses paramètres actuels peuvent différer de ceux avec lesquels cette horloge a fonctionné.",
+        "timesShownRecorded": "Les heures sont affichées en {{timezone}}, le fuseau horaire dans lequel cette horloge a fonctionné.",
+        "timesShownLocal": "Les heures sont affichées dans votre fuseau horaire ({{timezone}}). Le fuseau horaire dans lequel cette horloge a fonctionné n'a pas été enregistré.",
+        "discrepanciesTitle": "Le ticket et ses événements enregistrés ne concordent pas",
+        "gapsTitle": "Preuves historiques manquantes",
+        "noEvents": "Aucun événement n'a été enregistré.",
+        "loading": "Chargement des preuves enregistrées…",
+        "unavailable": "L'explication de l'échéance n'est pas disponible pour ce ticket.",
+        "loadFailed": "L'explication de l'échéance n'a pas pu être chargée. Vous n'avez peut-être pas accès à ce ticket.",
+        "close": "Fermer",
+        "title": {
+          "response": "Échéance de première réponse",
+          "resolution": "Échéance de résolution"
+        },
+        "section": {
+          "inputs": "Ce sur quoi l'horloge a fonctionné",
+          "clock": "Horloge",
+          "pauses": "Mises en pause",
+          "events": "Événements sources, du plus ancien au plus récent"
+        },
+        "field": {
+          "policy": "Politique",
+          "target": "Objectif",
+          "businessHours": "Heures ouvrables",
+          "timezone": "Fuseau horaire",
+          "inputsSource": "Enregistré par",
+          "started": "Démarrée",
+          "calculatedDue": "Échéance calculée",
+          "recordedDue": "Échéance sur le ticket",
+          "responded": "Première réponse",
+          "resolved": "Résolu",
+          "outcome": "Résultat"
+        },
+        "schedule": {
+          "always": "{{name}} — 24 h/24",
+          "closed": "fermé",
+          "holidays": "Jours fériés exclus : {{dates}}"
+        },
+        "outcome": {
+          "met": "Respecté",
+          "missed": "Manqué",
+          "completed": "Terminé, aucun objectif pour l'évaluer",
+          "running": "En cours",
+          "overdue": "En retard",
+          "paused": "En pause",
+          "no_target": "Aucun objectif"
+        },
+        "pause": {
+          "none": "Aucune pause n'a été enregistrée pendant que cette horloge fonctionnait.",
+          "closed": "En pause {{from}}, reprise {{to}}",
+          "open": "En pause {{from}}, non reprise",
+          "movedDeadline": "échéance repoussée de la même durée"
+        },
+        "eventDetail": {
+          "reason": "motif : {{reason}}",
+          "threshold": "{{percent}}% de l'objectif",
+          "due": "échéance {{time}}",
+          "paused": "en pause pendant {{duration}}",
+          "by": "par {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Aucun événement SLA n'a été enregistré pour ce ticket. Seules les valeurs stockées sur le ticket sont affichées.",
+          "start_event_missing": "Aucun événement enregistré ne montre comment cette échéance a été calculée. La politique, l'objectif et les heures ouvrables en vigueur ne sont pas connus.",
+          "policy_name_not_recorded": "Le nom de la politique en vigueur n'a pas été enregistré.",
+          "target_not_recorded": "L'objectif en vigueur n'a pas été enregistré.",
+          "schedule_not_recorded": "Les heures ouvrables et le fuseau horaire en vigueur n'ont pas été enregistrés. Cette horloge a démarré avant leur capture.",
+          "pause_history_missing": "Le ticket comporte du temps de pause, mais aucun événement de pause ou de reprise n'a été enregistré pour l'expliquer."
+        },
+        "discrepancy": {
+          "due_mismatch": "L'échéance sur le ticket ({{onTicket}}) diffère de celle à laquelle aboutissent les événements enregistrés ({{fromEvents}}).",
+          "outcome_mismatch": "Le résultat sur le ticket ({{onTicket}}) diffère de l'événement enregistré ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Le résultat sur le ticket ({{onTicket}}) diffère de ce que le worker du minuteur a enregistré ({{fromWorker}}).",
+          "policy_mismatch": "La politique du ticket n'est pas celle du dernier calcul d'échéance enregistré.",
+          "pause_open_in_events_only": "Les événements montrent une pause depuis {{pausedAt}} sans reprise, mais le ticket n'est pas en pause.",
+          "pause_on_ticket_only": "Le ticket est en pause depuis {{pausedAt}}, mais aucun événement de pause correspondant n'a été enregistré.",
+          "pause_total_mismatch": "Les pauses enregistrées totalisent {{fromEvents}}, mais le ticket stocke {{onTicket}} de temps de pause."
+        },
+        "event": {
+          "sla_started": "Horloge démarrée",
+          "sla_paused": "Horloge mise en pause",
+          "sla_resumed": "Horloge reprise",
+          "response_recorded": "Première réponse enregistrée",
+          "resolution_recorded": "Résolution enregistrée",
+          "resolution_failed": "Échec de l'enregistrement de la résolution",
+          "priority_changed": "Priorité modifiée, échéances recalculées",
+          "sla_policy_changed": "Politique modifiée, échéances recalculées",
+          "sla_policy_cleared": "Politique retirée",
+          "notification_sent": "Notification envoyée",
+          "ticket_escalated": "Ticket escaladé",
+          "sla_response_completed": "Le worker du minuteur a clôturé l'horloge de réponse",
+          "sla_resolution_completed": "Le worker du minuteur a clôturé l'horloge de résolution",
+          "self_healed_on_closed": "Le worker du minuteur a complété un ticket déjà fermé"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Ouvert par {{name}}",
