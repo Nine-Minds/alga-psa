@@ -40,28 +40,44 @@ verified rather than inferred from the clean merge — no file present in
 `6c7799c049` is missing from the merged tree, and every file differing from it
 was authored by this branch.
 
-## origin/main after the second merge
+## Third merge: `4074d85bf4`
 
-`origin/main` has since advanced to `4074d85bf4` (223 changed paths since
-`6c7799c049`, re-fetched and re-checked in this round). The intersection with
-this card's changed files is **eight generated artifacts and nothing else**:
+`origin/main` had advanced to `4074d85bf4`, 94 commits and 223 changed paths
+past the second merge base. An earlier round could not fetch (sandbox network
+policy); this round could, so the merge was taken rather than deferred —
+`9955675204`, parents `a7d82d2f49` and `4074d85bf4`. `HEAD..origin/main` is now
+empty.
 
-```text
-sdk/docs/openapi/alga-openapi{,.ce,.ee}.{json,yaml}   # 6
-server/src/lib/mcp/registry.generated.ts
-ee/server/src/chat/registry/apiRegistry.generated.ts
-```
+Checked before taking it, not inferred from the clean merge:
 
-No hand-written file overlaps, so no third merge was taken: the eight are
-regenerated from the schemas, so whoever merges last reruns
-`npm run generate:openapi` and `npm run mcp:registry:generate` instead of
-resolving them by hand. Chasing a moving branch would only churn the ancestry
-the operator asked to be recorded once.
+- The intersection with this card's changed files is **eight generated
+  artifacts and nothing else** — no hand-written file overlaps:
+
+  ```text
+  sdk/docs/openapi/alga-openapi{,.ce,.ee}.{json,yaml}   # 6
+  server/src/lib/mcp/registry.generated.ts
+  ee/server/src/chat/registry/apiRegistry.generated.ts
+  ```
+
+- None of the 94 commits adds a writer of `billing_frequency` or
+  `cadence_owner`, so the policy still covers every authoring door. (This is
+  the check that matters for this card: a new writer on main would bypass it
+  silently, text conflict or no.)
+- No OpenAPI path is lost from either side, and the card's
+  `divergent_frequency_resolution` survives in all eight artifacts.
+
+The eight were re-derived rather than accepted as text: `npm run
+generate:openapi` and `npm run mcp:registry:generate` produce output
+**byte-identical** to git's auto-merge (`git diff` empty afterwards), which is
+the only meaningful correctness check for generated files. `alga-openapi.json`
+/`.yaml` stay byte-identical to the `.ce` pair, as before (CE 888 paths /1262
+routes, EE 925/1306).
 
 ## Scope
 
-`git diff origin/main...HEAD --stat` lists this card's files only (171 source,
-55 locale, 6 OpenAPI artifacts, plus this round's additions). Engine source,
+`git diff origin/main...HEAD --stat` lists this card's files only — 252 paths
+against the new merge base `4074d85bf4`, with no main-owned file among them.
+Engine source,
 migrations, the REST client update, account mapping and client merge remain
 identical to main. `contractMonthlyValue.ts` still changes only cadence
 normalization and its query inputs; rate resolution is untouched.

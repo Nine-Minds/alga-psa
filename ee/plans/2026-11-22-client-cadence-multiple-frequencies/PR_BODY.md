@@ -285,8 +285,35 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest round: the two reported findings are fixed, each with a test that fails
-without its fix, and nothing else changed. (1) The corrected bucket cadence could
+Latest round: the branch did not compile in `sebastian-ee`, the one project
+typechecked with `strictNullChecks` off, which the affected-typecheck lane
+covers. Both errors came from widening `ActionMessageParams` to carry a
+`{ messageKey, defaultValue }` label, and no product behaviour changed.
+
+- `localizeActionError.ts` flattened those labels behind
+  `typeof value === 'object' && value !== null`, which does not narrow the
+  *else* branch without `strictNullChecks` (TS2322). It now uses an exported
+  type predicate, `isActionMessageParamTranslation` — the repo's established
+  pattern for this. Isolated both forms to confirm the predicate is what fixes
+  it, and added a unit case pinning the literal-vs-label split.
+- `simulationRefusal.ts` typed its params as `ActionMessageParams` but passes
+  them to `CodedError`, which is literal-only (TS2345). Those params become a
+  diagnostic's `message_params`, which the simulator UI feeds to `t()` with no
+  nested translation pass, so a label object would render *as an object*. It now
+  takes the diagnostic's own param type, which is the honest signature and
+  closes that hole by type rather than by convention — `CodedError` stays
+  literal-only, and the card's own refusals reach `t()` through
+  `localizeActionError`, which does flatten labels.
+
+`npx tsc --noEmit` is clean in `ee/server` (which compiles all three files via
+path mapping), `packages/{ui,auth,billing,clients}` and `shared`.
+
+Also this round: `ContractCreatedConfirmation.test.tsx`, whose assertions this
+card rewrites, was missing from the billing package's include allow-list, so no
+lane ran them. Added (4 tests, passing as written).
+
+Round before that: the two reported findings were fixed, each with a test that
+fails without its fix. (1) The corrected bucket cadence could
 not be applied over usage already recorded on the stored frequency's window: for
 a quarterly-on-monthly line with a January–March usage record, a January entry
 recomputed January 1–31 and tried to insert it against the same `period_start`,
@@ -510,13 +537,17 @@ container, production query, full-suite run or CI polling was performed this rou
 
 ## Main integration
 
-Both merges are committed as real two-parent merges: `06127ad4bf`
-(`f569cd1bda` + pinned main `7ead18eb06`) and `012e32ba7f`
-(`06127ad4bf` + `6c7799c049`). Main's per-line pricing, atomic Quick Add and the
-shared quote-to-contract builder survive alongside the cadence policy.
-`origin/main` has since moved to `4074d85bf4`; of its 223 changed paths the only
-ones this card also touches are the eight generated OpenAPI and MCP/chat
-registry artifacts, which are regenerated rather than merged, so no further
-merge was taken. See
+All three merges are committed as real two-parent merges: `06127ad4bf`
+(`f569cd1bda` + pinned main `7ead18eb06`), `012e32ba7f`
+(`06127ad4bf` + `6c7799c049`) and `9955675204` (`a7d82d2f49` +
+`4074d85bf4`). Main's per-line pricing, atomic Quick Add and the shared
+quote-to-contract builder survive alongside the cadence policy.
+
+The third merge was conflict-free, and the branch is level with
+`origin/main`. Of main's 223 changed paths the only ones this card also touches
+are the eight generated OpenAPI and MCP/chat registry artifacts; those were
+regenerated, and the generators' output is byte-identical to the auto-merge.
+None of main's 94 new commits adds a writer of `billing_frequency` or
+`cadence_owner`, so the policy still covers every authoring door. See
 [the merge record](INTEGRATION.md) for the ancestry and scope checks. No push,
 production access or new external resources in this round.
