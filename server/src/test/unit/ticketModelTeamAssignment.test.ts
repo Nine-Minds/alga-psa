@@ -1,45 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TicketModel } from '../ticketModel';
-import { removeTeamFromTicketCore } from '../../services/tickets/teamAssignmentCore';
-import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
-import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
+import { TicketModel } from '@shared/models/ticketModel';
+import { removeTeamFromTicketCore } from '@shared/services/tickets/teamAssignmentCore';
+import { assertHumanWorkAssignee } from '@shared/lib/humanWork/assertHumanWorkAssignee';
+import { assertActorMayAssign } from '@shared/lib/humanWork/seatAssigneeAudience';
 import { createTenantKnex, prepareTicketAssigneeChange, recordTicketAssigneeChange, recordSeatTicketCreated, releaseSeatTicketOnMove } from '@alga-psa/db';
-import { handCoManagedSeatTicketToClientIt, handCoManagedSeatTicketToMsp } from '../../../packages/co-managed/src/seatTicketHandoff';
-import { endCoManagedSeatArrangement } from '../../../packages/co-managed/src/seatArrangementEnd';
+import { handCoManagedSeatTicketToClientIt, handCoManagedSeatTicketToMsp } from '@alga-psa/co-managed/seatTicketHandoff';
+import { endCoManagedSeatArrangement } from '@alga-psa/co-managed/seatArrangementEnd';
 import { releaseCoManagedSeatAllocation } from '@alga-psa/licensing';
-import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore, recordTicketAssigneeChange as recordTicketAssigneeChangeCore, recordSeatTicketCreated as recordSeatTicketCreatedCore } from '../../../packages/db/src/lib/seatTicketWork';
-import { announceCoManagedSeatHandoff } from '../../../packages/co-managed/src/seatNotifications';
+import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore, recordTicketAssigneeChange as recordTicketAssigneeChangeCore, recordSeatTicketCreated as recordSeatTicketCreatedCore } from '../../../../packages/db/src/lib/seatTicketWork';
+import { announceCoManagedSeatHandoff } from '@alga-psa/co-managed/seatNotifications';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 
 vi.mock('@alga-psa/licensing', () => ({ lockCoManagedSponsorPool: vi.fn(), releaseCoManagedSeatAllocation: vi.fn(async () => ({ seats: 2 })) }));
 vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
-vi.mock('../../../packages/co-managed/src/seatNotifications', () => ({ announceCoManagedSeatHandoff: vi.fn() }));
+vi.mock('@alga-psa/co-managed/seatNotifications', () => ({ announceCoManagedSeatHandoff: vi.fn() }));
 vi.mock('@alga-psa/tickets/lib/ticketLifecycleHooks', () => ({ dispatchTicketLifecycle: vi.fn() }));
-vi.mock('../../../packages/co-managed/src/seatArrangement', () => ({
+vi.mock('@alga-psa/co-managed/seatArrangement', () => ({
   CoManagedSeatArrangementError: class extends Error {},
   readCoManagedSeatBoardScope: async () => ({}), coManagedSeatBoardAccess: () => 'create',
 }));
 
 vi.mock('@alga-psa/db', async () => ({
-  ...await import('../../../packages/db/src/lib/seatTicketWork'),
+  ...await import('../../../../packages/db/src/lib/seatTicketWork'),
   createTenantKnex: vi.fn(),
-  prepareTicketAssigneeChange: vi.fn((...args: any[]) => import('../../../packages/db/src/lib/seatTicketWork').then(module => module.prepareTicketAssigneeChange(...args as [any, string, string]))),
+  prepareTicketAssigneeChange: vi.fn((...args: any[]) => import('../../../../packages/db/src/lib/seatTicketWork').then(module => module.prepareTicketAssigneeChange(...args as [any, string, string]))),
   withTransaction: (db: any, work: any) => db.transaction(work),
   tenantDb: (conn: any) => ({ table: conn, tenantJoin: (query: any) => query }),
   recordTicketAssigneeChange: vi.fn(),
   recordSeatTicketCreated: vi.fn(),
   releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
 }));
-vi.mock('../../../packages/db/src/lib/tenantDb', () => ({
+vi.mock('@alga-psa/db/tenantDb', () => ({
   tenantDb: (conn: any) => ({ table: conn }),
 }));
-vi.mock('../../lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
-vi.mock('../../lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
+vi.mock('@shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
+vi.mock('@shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
 
-vi.mock('../../services/numberingService', () => ({ SharedNumberingService: { getNextNumber: async () => 'TIC-1' } }));
-vi.mock('../../lib/tickets/boardDefaultWatchers', () => ({ applyBoardDefaultWatchers: async () => ({}) }));
-vi.mock('../../lib/ticketChecklists', () => ({ applyMatchingChecklistTemplates: vi.fn() }));
-vi.mock('../../lib/ticketRequesterDisplay', () => ({
+vi.mock('@shared/services/numberingService', () => ({ SharedNumberingService: { getNextNumber: async () => 'TIC-1' } }));
+vi.mock('@shared/lib/tickets/boardDefaultWatchers', () => ({ applyBoardDefaultWatchers: async () => ({}) }));
+vi.mock('@shared/lib/ticketChecklists', () => ({ applyMatchingChecklistTemplates: vi.fn() }));
+vi.mock('@shared/lib/ticketRequesterDisplay', () => ({
   loadTicketRequesterIdentity: async () => ({}), resolveTicketRequesterLabel: () => undefined,
 }));
 
@@ -456,7 +456,7 @@ describe('team creation followed by co-managed seat handoff', () => {
 
 describe('Microsoft Teams ticket reassignment', () => {
   it.each([explicit, member])('re-keys team and support resources when assigning %s', async nextAssignee => {
-    const { updateTeamsTicketAssignee } = await import('../../../ee/packages/microsoft-teams/src/lib/teams/teamsPsaData');
+    const { updateTeamsTicketAssignee } = await import('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData');
     const { trx, rows } = fixture();
     await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
     rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(90), role: 'support' });

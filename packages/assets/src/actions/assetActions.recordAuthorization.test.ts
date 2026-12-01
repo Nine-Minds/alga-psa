@@ -279,9 +279,6 @@ vi.mock('../lib/assetFactsService', () => ({ listAvailableAssetFactsForAsset: vi
 
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
-vi.mock('@alga-psa/shared/inboundWebhooks/externalEntityMappings', () => ({
-  lookupAlgaEntityByExternalId: async () => ({ algaEntityId: h.dbState.tickets[0].ticket_id }),
-}));
 vi.mock('@shared/lib/tickets/ticketLifecycleEvents', async importOriginal => ({
   ...await importOriginal<any>(),
   captureTicketTransitionSnapshot: async () => ({}),
@@ -293,11 +290,10 @@ vi.mock('@alga-psa/shared/workflow/adapters/workflowEventPublisher', () => ({
 
 import { updateAsset, deleteAsset, createAssetRelationship, setOccurrenceTicketAssignee } from './assetActions';
 import { associateDocumentWithAsset, removeDocumentFromAsset } from './assetDocumentActions';
-import { ticketInboundActions } from '../../../tickets/src/actions/inboundActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
-import { removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { assignTeamToTicketCore, removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 
 function seedAsset(): Row {
   const row: Row = {
@@ -321,7 +317,7 @@ beforeEach(() => {
   vi.mocked(assertHumanWorkAssignee).mockReset().mockResolvedValue(undefined);
 });
 
-describe('maintenance reassignment after inbound team assignment', () => {
+describe('maintenance reassignment after a team assignment', () => {
   const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const ticketId = id(1), teamId = id(2), lead = id(3), member = id(4), support = id(5), next = id(6), occurrenceId = id(7);
 
@@ -333,19 +329,18 @@ describe('maintenance reassignment after inbound team assignment', () => {
     h.dbState.teams = [{ tenant: TENANT, team_id: teamId, manager_id: lead }];
     // The in-memory join exposes users.is_inactive on each membership row.
     h.dbState.team_members = [lead, member].map(user_id => ({ tenant: TENANT, team_id: teamId, user_id, is_inactive: false }));
-    const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
-    const result = await action.handle({
-      tenant: TENANT, webhookSlug: 'maintenance', deliveryId: id(8), headers: {}, rawBody: {}, idempotencyKey: null,
-    }, { external_id: 'linked-ticket', assigned_team_id: teamId });
-    expect(result.success).toBe(true);
+    // The team arrives through the shared core, as every ticket writer now does.
+    // (@alga-psa/assets may not import @alga-psa/tickets: tickets -> inventory ->
+    // assets. The webhook writer's own path is covered in packages/tickets.)
+    await assignTeamToTicketCore(h.knexMock, TENANT, lead, ticketId, teamId);
     expect(h.dbState.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: lead });
     expect(h.dbState.ticket_resources).toEqual([expect.objectContaining({ assigned_to: lead, additional_user_id: member, role: 'team_member' })]);
     h.dbState.ticket_resources.push({ tenant: TENANT, ticket_id: ticketId, assigned_to: lead, additional_user_id: support, role: 'support' });
     vi.mocked(recordTicketAssigneeChange).mockClear();
   }
 
-  // Runs the real inbound action, model, assignment core, maintenance action and
-  // resource finalizer. The fixture enforces the immediate composite FK/check;
+  // Runs the real assignment core, maintenance action, model and resource
+  // finalizer. The fixture enforces the immediate composite FK/check;
   // it is not a PostgreSQL integration test.
   it.each([next, member, support])('re-keys resources and absorbs a promoted additional agent (%s)', async principal => {
     await assignLinkedTicketTeam();
