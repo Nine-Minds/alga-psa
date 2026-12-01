@@ -810,11 +810,13 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} period; månadsvärde {{billedMonthly}} (angiven frekvens: {{authoredMonthly}}/månad).",
+    "amountDormant": "Faktureras inte i dag: avtalsraden, dess avtal eller dess kundkoppling är inaktiv. Vid återaktivering debiteras priset en gång per kundens faktureringsperiod.",
     "amountUnavailable": "Belopp per period saknas; öppna avtalsraden för prisuppgifter.",
     "loadError": "Det gick inte att läsa in fler avtalsrader. Försök igen.",
     "title": "Avtalsrader som faktureras med ett annat intervall än det angivna",
-    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per kundens faktureringsperiod. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per kundperiod.",
+    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per kundens faktureringsperiod så länge raden är aktiv. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per kundperiod.",
     "row": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, faktureras varje {{cycle}} period",
+    "rowDormant": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, skulle faktureras varje {{cycle}} period",
     "more": "och {{count}} till"
   }
 }

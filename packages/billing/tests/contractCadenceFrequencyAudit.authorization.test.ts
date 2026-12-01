@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   knex: vi.fn(),
   list: vi.fn(),
   count: vi.fn(),
+  liveLineIds: vi.fn(),
   values: vi.fn(),
   narrowing: vi.fn(),
   applyNarrowing: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('@alga-psa/db', () => ({ createTenantKnex: mocks.knex }));
 vi.mock('@alga-psa/shared/billingClients/clientCadenceLineFrequency', () => ({
   listClientCadenceFrequencyMismatches: mocks.list,
   countClientCadenceFrequencyMismatches: mocks.count,
+  listLiveClientCadenceLineIds: mocks.liveLineIds,
 }));
 vi.mock('@alga-psa/shared/billingClients/contractMonthlyValue', () => ({
   getContractMonthlyFixedValuesByContract: mocks.values,
@@ -37,6 +39,7 @@ describe('contract frequency audit authorization', () => {
     mocks.knex.mockResolvedValue({ knex: {} });
     mocks.list.mockResolvedValue([]);
     mocks.count.mockResolvedValue(0);
+    mocks.liveLineIds.mockResolvedValue(new Set());
     mocks.values.mockResolvedValue(new Map());
     mocks.applyNarrowing.mockImplementation((query: any) => query);
     mocks.narrowing.mockResolvedValue({ narrowed: false, apply: mocks.applyNarrowing });
@@ -113,6 +116,7 @@ describe('contract frequency audit amounts', () => {
     mocks.permission.mockResolvedValue(true);
     mocks.knex.mockResolvedValue({ knex: {} });
     mocks.count.mockResolvedValue(1);
+    mocks.liveLineIds.mockResolvedValue(new Set(['line-1']));
     mocks.values.mockResolvedValue(new Map([['contract-1', {
       linePeriodCentsByLine: new Map([['line-1', 70000]]),
     }]]));
@@ -124,6 +128,23 @@ describe('contract frequency audit amounts', () => {
     expect(mocks.values).toHaveBeenLastCalledWith({}, 'tenant-1', ['contract-1']);
     expect(result.mismatches[0]).toMatchObject({
       periodCents: 70000, billedMonthlyCents: 70000, authoredMonthlyCents: 23333,
+      isCurrentlyBilling: true,
+    });
+  });
+
+  // Deactivating a client's assignment leaves the contract and its lines active
+  // (clientContract.deactivate), and the engine skips the line, so the row flags
+  // alone would report a line nobody is invoiced for as billing today. The
+  // mismatch stays listed; the amount is not asserted.
+  it('does not assert current charges for a deactivated client assignment', async () => {
+    mocks.list.mockResolvedValue([row]);
+    mocks.liveLineIds.mockResolvedValue(new Set());
+    const result: any = await listContractCadenceFrequencyMismatches();
+    expect(mocks.liveLineIds).toHaveBeenCalledWith({}, { tenant: 'tenant-1', contractLineIds: ['line-1'] });
+    expect(result.totalCount).toBe(1);
+    expect(result.mismatches[0]).toMatchObject({
+      authoredFrequency: 'quarterly', clientBillingCycle: 'monthly', isCurrentlyBilling: false,
+      periodCents: null, billedMonthlyCents: null, authoredMonthlyCents: null,
     });
   });
 
@@ -136,6 +157,14 @@ describe('contract frequency audit amounts', () => {
     expect(result.mismatches[0]).toMatchObject({
       periodCents: null, billedMonthlyCents: null, authoredMonthlyCents: null,
     });
+  });
+
+  // An Hourly line bills time on the client's schedule, so it IS billing; it
+  // just has no fixed per-period amount to compare.
+  it('keeps a live variable line marked as billing', async () => {
+    mocks.list.mockResolvedValue([{ ...row, contract_line_type: 'Hourly' }]);
+    const result: any = await listContractCadenceFrequencyMismatches();
+    expect(result.mismatches[0]).toMatchObject({ isCurrentlyBilling: true, periodCents: null });
   });
 
   it('leaves an unresolved amount unavailable', async () => {

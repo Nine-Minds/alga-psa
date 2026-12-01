@@ -12,7 +12,9 @@ import {
 import {
   countClientCadenceFrequencyMismatches,
   listClientCadenceFrequencyMismatches,
+  listLiveClientCadenceLineIds,
   type ClientCadenceFrequencyMismatchFilter,
+  type ClientCadenceFrequencyMismatchRow,
 } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
@@ -38,6 +40,13 @@ export type ContractCadenceFrequencyMismatch = {
   authoredMonthlyCents: number | null;
   /** False when contract cadence cannot schedule the authored frequency either. */
   contractCadenceSupported: boolean;
+  /**
+   * Whether this line bills at all today. False for dormant configuration — an
+   * inactive line, a deactivated contract, a deactivated client assignment —
+   * which still holds the mismatch but is charging nobody, so no amount is
+   * asserted for it.
+   */
+  isCurrentlyBilling: boolean;
 };
 
 export type ContractCadenceFrequencyAudit = {
@@ -105,8 +114,21 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
     countClientCadenceFrequencyMismatches(knex, scope),
   ]);
 
-  const valuedRows = rows.filter((row) => row.contract_line_type === 'Fixed'
-    && row.line_is_active && row.contract_is_active && row.contract_status === 'active');
+  // Dormant configuration is not current billing. The engine bills a line only
+  // through an ACTIVE client assignment, and deactivating one leaves the
+  // contract and its lines active, so the row's own flags would report a line
+  // nobody is being invoiced for as billing today. The mismatch still shows —
+  // it would bill on the client's schedule the moment it is reactivated — but
+  // with no asserted amount and without the "bills every ..." wording.
+  const liveLineIds = await listLiveClientCadenceLineIds(knex, {
+    tenant,
+    contractLineIds: rows.map((row) => row.contract_line_id),
+  });
+  const billsToday = (row: ClientCadenceFrequencyMismatchRow): boolean =>
+    row.line_is_active && row.contract_is_active && row.contract_status === 'active'
+    && liveLineIds.has(row.contract_line_id);
+
+  const valuedRows = rows.filter((row) => row.contract_line_type === 'Fixed' && billsToday(row));
   const values = await getContractMonthlyFixedValuesByContract(
     knex, tenant, [...new Set(valuedRows.map((row) => row.contract_id))],
   );
@@ -137,6 +159,7 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
       billedMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, clientBillingCycle) : null,
       authoredMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, authoredFrequency) : null,
       contractCadenceSupported: isSupportedContractCadenceFrequency(authoredFrequency),
+      isCurrentlyBilling: billsToday(row),
     };
   });
 

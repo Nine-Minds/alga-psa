@@ -109,6 +109,7 @@ vi.mock('@alga-psa/billing/actions/contractCadenceFrequencyAudit', () => ({
         billedMonthlyCents: 195000,
         authoredMonthlyCents: 15000,
         contractCadenceSupported: true,
+        isCurrentlyBilling: true,
       },
     ],
   }),

@@ -225,6 +225,23 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).not.toMatch(/\.update\(/);
   });
 
+  // The engine bills through an ACTIVE client assignment, and deactivating one
+  // leaves the contract and its lines active, so the mismatch query's own flags
+  // cannot tell a dormant configuration from a current charge. The row stays
+  // listed; the amount and the "bills every ..." wording do not.
+  // Behaviour: contractCadenceFrequencyAudit.authorization.test.ts.
+  it('the audit separates dormant configuration from current billing', () => {
+    const source = read('../src/actions/contractCadenceFrequencyAudit.ts');
+    expect(source).toContain('listLiveClientCadenceLineIds(knex, {');
+    expect(source).toContain('isCurrentlyBilling: billsToday(row)');
+    const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
+    expect(rule).toContain('export async function listLiveClientCadenceLineIds(');
+    expect(rule).toContain('whereLiveClientCadenceRecurringLine(query)\n    .whereIn');
+    const panel = read('../src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel.tsx');
+    expect(panel).toContain("t(row.isCurrentlyBilling ? 'cadenceFrequencyAudit.row' : 'cadenceFrequencyAudit.rowDormant'");
+    expect(panel).toContain("t('cadenceFrequencyAudit.amountDormant'");
+  });
+
   // A tenant full of mismatches must not ship the whole list, client names
   // included, on every dashboard load: the rows are capped and the total is a
   // count. Behaviour: clientCadenceFrequencyAudit.query.test.ts.
@@ -290,6 +307,27 @@ describe('client-cadence frequency: the authoring screens', () => {
     ]) {
       expect(read(relative)).toContain("(data.cadence_owner ?? 'client') !== 'client'");
     }
+  });
+
+  // These two steps hold ONE frequency control for the whole family while the
+  // frequency is stored per line, and the submission writes the line's own
+  // value, so the control has to read and write those lines: otherwise a
+  // resumed quarterly line reads "Monthly" and still bills quarterly.
+  // Behaviour: wizardAlternateLineFrequency.test.tsx.
+  it('the group alternate frequency reads and writes the lines it names', () => {
+    for (const [relative, lineKey] of [
+      ['../src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx', 'hourly_services'],
+      ['../src/components/billing-dashboard/contracts/wizard-steps/UsageBasedServicesStep.tsx', 'usage_services'],
+    ] as const) {
+      const source = read(relative);
+      expect(source).toContain('alternateLineFrequency({');
+      expect(source).toContain('value={alternateBillingFrequency}');
+      expect(source).toContain(`${lineKey}: applyAlternateLineFrequency(`);
+    }
+    // And the answer to a resumed divergent one reaches those same lines.
+    const draft = read('../src/components/billing-dashboard/contracts/wizard-steps/draftLineFrequency.ts');
+    expect(draft).toContain('clientCadenceFrequencies(data.hourly_services)');
+    expect(draft).toContain('clientCadenceFrequencies(data.usage_services)');
   });
 
   it('quick-add and the custom line dialog get the same treatment', () => {

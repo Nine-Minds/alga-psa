@@ -7,7 +7,15 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-type Call = { table: string; limited: number | null; ordered: string | null; counted: boolean; offset: number | null };
+type Call = {
+  table: string;
+  limited: number | null;
+  ordered: string | null;
+  counted: boolean;
+  offset: number | null;
+  distinct: boolean;
+  wheres: Array<[string, unknown]>;
+};
 
 const calls: Call[] = [];
 const ROWS = [
@@ -27,12 +35,21 @@ const ROWS = [
 
 vi.mock('@alga-psa/db', () => {
   const makeBuilder = (table: string) => {
-    const call: Call = { table, limited: null, ordered: null, counted: false, offset: null };
+    const call: Call = {
+      table, limited: null, ordered: null, counted: false, offset: null, distinct: false, wheres: [],
+    };
     calls.push(call);
     const builder: any = {};
-    for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere']) {
-      builder[method] = () => builder;
+    for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere', 'whereIn']) {
+      builder[method] = (column: string, value: unknown) => {
+        call.wheres.push([String(column), value]);
+        return builder;
+      };
     }
+    builder.distinct = () => {
+      call.distinct = true;
+      return builder;
+    };
     builder.orderBy = (column: string) => {
       call.ordered = column;
       return builder;
@@ -61,6 +78,7 @@ vi.mock('@alga-psa/db', () => {
 import {
   countClientCadenceFrequencyMismatches,
   listClientCadenceFrequencyMismatches,
+  listLiveClientCadenceLineIds,
 } from '../../../shared/billingClients/clientCadenceLineFrequency';
 
 describe('client-cadence frequency mismatch audit queries', () => {
@@ -105,5 +123,37 @@ describe('client-cadence frequency mismatch audit queries', () => {
 
     expect(narrowed).toHaveLength(2);
     expect(calls).toHaveLength(2);
+  });
+
+  // Which of the listed lines is actually billing. The mismatch query reads the
+  // line and its contract, so it cannot see a deactivated client assignment —
+  // the thing the engine bills through — and the audit would otherwise state a
+  // charge for a line nobody is invoiced for.
+  it('asks the assignment whether a listed line is live', async () => {
+    calls.length = 0;
+    const live = await listLiveClientCadenceLineIds({} as never, {
+      tenant: 'tenant-1', contractLineIds: ['line-1', 'line-2'],
+    });
+
+    expect(live).toEqual(new Set(['line-1']));
+    expect(calls).toHaveLength(1);
+    expect(calls[0].table).toBe('client_contracts as cc');
+    // The shared live-line definition: assignment, header and line all active.
+    expect(calls[0].wheres).toEqual(expect.arrayContaining([
+      ['cc.is_active', true],
+      ['ct.is_active', true],
+      ['cl.is_active', true],
+      ['cl.cadence_owner', 'client'],
+      ['cl.contract_line_id', ['line-1', 'line-2']],
+    ]));
+    // A contract assigned to two clients must not answer twice.
+    expect(calls[0].distinct).toBe(true);
+  });
+
+  it('asks nothing when there are no lines to check', async () => {
+    calls.length = 0;
+    expect(await listLiveClientCadenceLineIds({} as never, { tenant: 'tenant-1', contractLineIds: [] }))
+      .toEqual(new Set());
+    expect(calls).toHaveLength(0);
   });
 });

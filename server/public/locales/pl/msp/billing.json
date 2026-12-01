@@ -810,11 +810,13 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} za okres {{cycle}}; wartość miesięczna {{billedMonthly}} (zapisana częstotliwość: {{authoredMonthly}}/miesiąc).",
+    "amountDormant": "Dziś nie rozlicza: pozycja umowy, jej umowa lub jej przypisanie do klienta jest nieaktywne. Po ponownej aktywacji stawka zostanie naliczona raz na okres rozliczeniowy klienta.",
     "amountUnavailable": "Kwota za okres jest niedostępna; otwórz pozycję umowy, aby zobaczyć szczegóły stawek.",
     "loadError": "Nie udało się wczytać kolejnych pozycji umowy. Spróbuj ponownie.",
     "title": "Pozycje umowy rozliczane z inną częstotliwością niż zapisana",
-    "description": "{{count}} pozycj(i) umowy jest fakturowanych według harmonogramu rozliczeń klienta, ale wskazuje inną częstotliwość rozliczeń. Każda nalicza pełną stawkę raz na okres rozliczeniowy klienta. Otwórz pozycję umowy i rozlicz ją według własnego harmonogramu umowy albo potwierdź stawkę za okres klienta.",
+    "description": "{{count}} pozycj(i) umowy jest fakturowanych według harmonogramu rozliczeń klienta, ale wskazuje inną częstotliwość rozliczeń. Każda nalicza pełną stawkę raz na okres rozliczeniowy klienta, dopóki jest aktywna. Otwórz pozycję umowy i rozlicz ją według własnego harmonogramu umowy albo potwierdź stawkę za okres klienta.",
     "row": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozlicza w każdym okresie {{cycle}}",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozliczałaby w każdym okresie {{cycle}}",
     "more": "oraz {{count}} więcej"
   }
 }

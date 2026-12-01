@@ -810,11 +810,13 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} periode; maandwaarde {{billedMonthly}} (vastgelegde frequentie: {{authoredMonthly}}/maand).",
+    "amountDormant": "Factureert vandaag niet: de contractregel, het contract of de klanttoewijzing is inactief. Na heractivering wordt het tarief eenmaal per facturatieperiode van de klant in rekening gebracht.",
     "amountUnavailable": "Bedrag per periode niet beschikbaar; open de contractregel voor tariefdetails.",
     "loadError": "Meer contractregels konden niet worden geladen. Probeer het opnieuw.",
     "title": "Contractregels die op een andere frequentie factureren dan is ingevoerd",
-    "description": "{{count}} contractregel(s) worden op het facturatieschema van de klant gefactureerd maar vermelden een andere facturatiefrequentie. Elke regel brengt het volledige tarief eenmaal per facturatieperiode van de klant in rekening. Open de contractregel en factureer deze op het eigen schema van het contract of bevestig het tarief per klantperiode.",
+    "description": "{{count}} contractregel(s) worden op het facturatieschema van de klant gefactureerd maar vermelden een andere facturatiefrequentie. Elke regel brengt het volledige tarief eenmaal per facturatieperiode van de klant in rekening zolang de regel actief is. Open de contractregel en factureer deze op het eigen schema van het contract of bevestig het tarief per klantperiode.",
     "row": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, factureert per {{cycle}} periode",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, zou per {{cycle}} periode factureren",
     "more": "en nog {{count}}"
   }
 }

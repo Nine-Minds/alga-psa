@@ -24,6 +24,7 @@ const rows = Array.from({ length: 7 }, (_, index) => ({
   contractName: `Contract ${index}`, contractLineName: 'Support',
   authoredFrequency: 'quarterly', clientBillingCycle: 'monthly', currencyCode: 'GBP',
   periodCents: 90000, billedMonthlyCents: 90000, authoredMonthlyCents: 30000,
+  isCurrentlyBilling: true,
 }));
 beforeEach(() => {
   list.mockReset().mockImplementation(async ({ offset = 0, limit }: any) => ({
@@ -40,6 +41,19 @@ it('shows the billed amount comparison and lets the operator read every mismatch
   expect(list).toHaveBeenLastCalledWith({ offset: 5, limit: 5 });
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.getAllByRole('link')).toHaveLength(7);
+});
+// Dormant configuration is not current billing: a line whose client assignment
+// was deactivated keeps its mismatch, but claiming it "bills every monthly" at
+// 900.00 names a charge nobody is receiving.
+it('says what a dormant line would bill, with no amount', async () => {
+  list.mockReset().mockResolvedValue({
+    mismatches: [{ ...rows[0], isCurrentlyBilling: false, periodCents: null, billedMonthlyCents: null, authoredMonthlyCents: null }],
+    totalCount: 1,
+  });
+  render(<ContractCadenceFrequencyAuditPanel />);
+  expect(await screen.findByRole('link', { name: 'Acme — Contract 0 / Support: authored quarterly, would bill every monthly' })).toBeTruthy();
+  expect(screen.getByText(/Not billing today/)).toBeTruthy();
+  expect(screen.queryByText(/per monthly period/)).toBeNull();
 });
 it('keeps the current page and allows retry when loading the rest fails', async () => {
   render(<ContractCadenceFrequencyAuditPanel />);

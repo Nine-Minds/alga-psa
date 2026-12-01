@@ -135,6 +135,34 @@ export async function listLiveClientCadenceLinesForClient(
 }
 
 /**
+ * Which of these client-cadence lines are actually billing, by the live-line
+ * definition the materializer and the billing engine share
+ * (`whereLiveClientCadenceRecurringLine`: client assignment, contract header and
+ * line all active, timing set).
+ *
+ * Deactivating an assignment leaves the contract and its lines active, and the
+ * engine skips the line anyway, so a reader that states what a line bills TODAY
+ * cannot answer from the line and header flags alone.
+ */
+export async function listLiveClientCadenceLineIds(
+  conn: Knex | Knex.Transaction,
+  params: { tenant: string; contractLineIds: readonly string[] },
+): Promise<Set<string>> {
+  if (params.contractLineIds.length === 0) return new Set();
+  const db = tenantDb(conn, params.tenant);
+  const query = db.table('client_contracts as cc');
+  db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cc.contract_id');
+  db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'ct.contract_id');
+  // DISTINCT: a contract assigned to more than one client would otherwise
+  // return the same line once per assignment.
+  const rows = (await whereLiveClientCadenceRecurringLine(query)
+    .whereIn('cl.contract_line_id', [...params.contractLineIds])
+    .distinct()
+    .select({ contract_line_id: 'cl.contract_line_id' })) as Array<{ contract_line_id: string }>;
+  return new Set(rows.map((row) => row.contract_line_id));
+}
+
+/**
  * Fixed fees and cadence-issued block fees change monthly value with the cycle.
  * Only the lines that can bill: the confirmation copy states that each counted
  * line will charge its full rate every new period, which is false of a line the
