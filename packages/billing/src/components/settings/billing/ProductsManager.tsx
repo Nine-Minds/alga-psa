@@ -62,6 +62,10 @@ const ProductsManager: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('active');
   const [selectedServiceType, setSelectedServiceType] = useState<string>('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  // Sorting is server-side: the list is paginated, so a client-side sort would
+  // only reorder the page in hand.
+  const [sortBy, setSortBy] = useState<'service_name' | 'sku'>('service_name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
   const [isLoadingTaxRates, setIsLoadingTaxRates] = useState(true);
@@ -164,8 +168,8 @@ const ProductsManager: React.FC = () => {
         custom_service_type_id: selectedServiceType === 'all' ? undefined : selectedServiceType,
         category_id: selectedCategoryId === 'all' ? undefined : selectedCategoryId,
         search: search.trim() ? search.trim() : undefined,
-        sort: 'service_name',
-        order: 'asc'
+        sort: sortBy,
+        order: sortDirection
       });
       if (isActionMessageError(response) || isActionPermissionError(response)) {
         setProducts([]);
@@ -199,7 +203,7 @@ const ProductsManager: React.FC = () => {
     setSelectedProductIds(new Set());
     fetchProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize]);
+  }, [page, pageSize, sortBy, sortDirection]);
 
   useEffect(() => {
     setPage(1);
@@ -233,6 +237,14 @@ const ProductsManager: React.FC = () => {
   const handleSelectAllVisible = (checked: boolean) => {
     setSelectedProductIds(checked ? new Set(visibleProductIds) : new Set());
     rangeSelect.resetAnchor();
+  };
+
+  const handleSortChange = (field: string, direction: 'asc' | 'desc') => {
+    if (field !== 'service_name' && field !== 'sku') return;
+    setSortBy(field);
+    setSortDirection(direction);
+    setPage(1);
+    setSelectedProductIds(new Set());
   };
 
   const openEdit = (product: IService) => {
@@ -303,6 +315,8 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.type', { defaultValue: 'Type' }),
       dataIndex: 'service_type_name',
+      // Only Product and SKU are sorted by the server; the rest would no-op.
+      sortable: false,
       render: (value, record) => {
         const type = allServiceTypes.find((t) => t.id === record.custom_service_type_id);
         return type?.name || value || '—';
@@ -311,16 +325,19 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.category', { defaultValue: 'Category' }),
       dataIndex: 'category_id',
+      sortable: false,
       render: (value) => (value ? categoryNameById[value] || '—' : '—')
     },
     {
       title: t('products.table.label', { defaultValue: 'Label' }),
       dataIndex: 'product_category',
+      sortable: false,
       render: (value) => value || '—'
     },
     {
       title: t('products.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'prices',
+      sortable: false,
       render: (prices: IServicePrice[] | undefined, record) => {
         if (!prices || prices.length === 0) {
           return formatMoneyCents(Number(record.default_rate ?? 0), 'USD');
@@ -344,6 +361,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.taxRate', { defaultValue: 'Tax Rate' }),
       dataIndex: 'tax_rate_id',
+      sortable: false,
       render: (taxRateId) => {
         if (!taxRateId) return t('products.table.nonTaxable', { defaultValue: 'Non-Taxable' });
         const rate = taxRates.find((r) => r.tax_rate_id === taxRateId);
@@ -353,6 +371,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.active', { defaultValue: 'Active' }),
       dataIndex: 'is_active',
+      sortable: false,
       render: (value) =>
         value === false
           ? t('common.statuses.no', { defaultValue: 'No' })
@@ -362,6 +381,7 @@ const ProductsManager: React.FC = () => {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
       width: '5%',
+      sortable: false,
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -772,6 +792,10 @@ const ProductsManager: React.FC = () => {
                   setPageSize(n);
                   setPage(1);
                 }}
+                manualSorting={true}
+                sortBy={sortBy}
+                sortDirection={sortDirection}
+                onSortChange={handleSortChange}
                 rowClassName={(record) =>
                   record.service_id && selectedProductIds.has(record.service_id)
                     ? 'bg-table-selected'
