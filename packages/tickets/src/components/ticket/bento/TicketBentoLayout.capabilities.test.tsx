@@ -70,6 +70,8 @@ vi.mock('@alga-psa/ui/context', () => ({
   }),
 }));
 
+vi.mock('../../../hooks/useContactCreatePermission', () => ({ useContactCreatePermission: () => true }));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (_key: string, fallback?: string) => (typeof fallback === 'string' ? fallback : _key),

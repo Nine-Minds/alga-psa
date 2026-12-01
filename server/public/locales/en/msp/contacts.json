@@ -500,7 +500,8 @@
       "role": "Role",
       "rolePlaceholder": "e.g., Manager, Developer, etc.",
       "notes": "Notes",
-      "notesPlaceholder": "Add any additional notes about the contact..."
+      "notesPlaceholder": "Add any additional notes about the contact...",
+      "client": "Client *"
     },
     "status": {
       "label": "Status",
@@ -538,7 +539,13 @@
       "validationPrefix": "Please fix the following:",
       "emailExistsPrefix": "Email already exists:",
       "invalidReferencePrefix": "Invalid reference:",
-      "systemPrefix": "System error:"
+      "systemPrefix": "System error:",
+      "clientRequired": "Client is required"
+    },
+    "duplicate": {
+      "message": "A contact with this email address already exists.",
+      "existing": "Existing contact: {{name}}",
+      "useExisting": "Use existing contact"
     }
   },
   "contactDetailsEdit": {
@@ -1015,7 +1022,8 @@
       "field": "field",
       "locationClientMismatch": "That location belongs to another client.",
       "importLocationUnknown": "Cannot import {{name}}: the location \"{{location}}\" does not exist for that client",
-      "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row"
+      "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row",
+      "emailInUse": "This email address is already in use."
     }
   },
   "portal": {
