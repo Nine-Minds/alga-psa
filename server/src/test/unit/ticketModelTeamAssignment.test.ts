@@ -45,6 +45,9 @@ vi.mock('@shared/lib/ticketRequesterDisplay', () => ({
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ticketId = id(1), teamId = id(2), lead = id(3), member = id(4), explicit = id(5), inactive = id(6);
+// The handoff's record-level write admission belongs to its caller; it admits here, because what
+// these cases are about is the team rule the handoff applies once admitted.
+const admitHandoffWrite = async () => {};
 
 // Runs the real model/core and handoff with an in-memory immediate resource FK/check and rollback.
 // PostgreSQL locking and constraint behavior remain integration coverage.
@@ -296,6 +299,9 @@ describe('team creation followed by co-managed seat handoff', () => {
       }));
       rows.co_managed_seat_board_scopes = [{ arrangement_id: id(30), board_id: id(12) }];
       rows.boards = [{ board_id: id(12), default_assigned_team_id: teamId }];
+      // With the board row in hand the create funnel checks the priority against it (R6): give it
+      // a matching, non-ITIL priority so that check passes independently of the routing under test.
+      rows.priorities = [{ priority_id: id(14), item_type: 'ticket', is_from_itil_standard: false }];
       vi.mocked(recordSeatTicketCreated).mockImplementation(recordSeatTicketCreatedCore);
       vi.mocked(recordTicketAssigneeChange).mockImplementation(recordTicketAssigneeChangeCore);
       const business = vi.spyOn(TicketModel, 'validateBusinessRules').mockResolvedValue({ valid: true });
@@ -353,13 +359,13 @@ describe('team creation followed by co-managed seat handoff', () => {
       expect.objectContaining({ assigned_to: lead, additional_user_id: id(40), role: 'support' }),
     ]);
     const input = { ...request, technicianUserId };
-    const receipt = await handCoManagedSeatTicketToClientIt(trx, input);
+    const receipt = await handCoManagedSeatTicketToClientIt(trx, input, admitHandoffWrite);
     expect(receipt).toMatchObject({ assignedTo: technicianUserId, revision: 1 });
     expect(rows.ticket_resources).toEqual([
       ...(technicianUserId === member ? [] : [expect.objectContaining({ assigned_to: technicianUserId, additional_user_id: member, role: 'team_member' })]),
       expect.objectContaining({ assigned_to: technicianUserId, additional_user_id: id(40), role: 'support' }),
     ]);
-    expect(await handCoManagedSeatTicketToClientIt(trx, input)).toEqual(receipt);
+    expect(await handCoManagedSeatTicketToClientIt(trx, input, admitHandoffWrite)).toEqual(receipt);
     expect(rows.co_managed_seat_ticket_handoffs).toHaveLength(1);
     expect(announceCoManagedSeatHandoff).toHaveBeenCalledTimes(1);
     expect(dispatchTicketLifecycle).toHaveBeenCalledTimes(1);
@@ -368,13 +374,13 @@ describe('team creation followed by co-managed seat handoff', () => {
 
   it.each([null, lead, explicit])('uses only a valid MSP default with MSP default %s and resource-bearing tickets', async defaultAssignee => {
     const { trx, rows, request } = await createTeamTicket();
-    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
+    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit }, admitHandoffWrite);
     rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
     rows.co_managed_seat_arrangements[0].handoff_defaults = defaultAssignee ? { assigned_to: defaultAssignee } : {};
     vi.mocked(recordTicketAssigneeChange).mockImplementationOnce(recordTicketAssigneeChangeCore);
     const receipt = await handCoManagedSeatTicketToMsp(trx, {
       ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1,
-    });
+    }, admitHandoffWrite);
     const kept = defaultAssignee === lead;
     expect(receipt).toMatchObject({ assignedTo: kept ? lead : null, revision: 2 });
     expect(rows.co_managed_seat_ticket_work[0]).toMatchObject({ responsibility: 'msp', revision: 2 });
@@ -387,18 +393,18 @@ describe('team creation followed by co-managed seat handoff', () => {
 
   it('keeps teamless hand-back without a valid MSP default unassigned', async () => {
     const { trx, rows, request } = await createTeamTicket();
-    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
+    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit }, admitHandoffWrite);
     rows.tickets.find(row => row.ticket_id === request.ticketId).assigned_team_id = null;
-    const receipt = await handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 });
+    const receipt = await handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 }, admitHandoffWrite);
     expect(receipt).toMatchObject({ assignedTo: null, revision: 2 });
     expect(rows.ticket_resources).toEqual([]);
   });
 
   it('drops a leadless team on hand-back without a valid default', async () => {
     const { trx, rows, request } = await createTeamTicket();
-    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit });
+    await handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit }, admitHandoffWrite);
     rows.teams[0].manager_id = null;
-    const receipt = await handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 });
+    const receipt = await handCoManagedSeatTicketToMsp(trx, { ...request, actorUserId: explicit, operationId: id(32), expectedRevision: 1 }, admitHandoffWrite);
     expect(receipt).toMatchObject({ assignedTo: null, revision: 2 });
     expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
     expect(rows.ticket_resources).toEqual([]);
@@ -447,7 +453,7 @@ describe('team creation followed by co-managed seat handoff', () => {
     const { trx, rows, request } = await createTeamTicket();
     const before = structuredClone(rows);
     vi.mocked(dispatchTicketLifecycle).mockRejectedValueOnce(new Error('Lifecycle refused'));
-    await expect(handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit })).rejects.toThrow('Lifecycle refused');
+    await expect(handCoManagedSeatTicketToClientIt(trx, { ...request, technicianUserId: explicit }, admitHandoffWrite)).rejects.toThrow('Lifecycle refused');
     expect(rows).toEqual(before);
     expect(announceCoManagedSeatHandoff).not.toHaveBeenCalled();
   });
