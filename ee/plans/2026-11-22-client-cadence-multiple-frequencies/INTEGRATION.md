@@ -42,11 +42,21 @@ was authored by this branch.
 
 ## origin/main after the second merge
 
-`origin/main` has since advanced to `82cd4ac011` (79 changed paths since
-`6c7799c049`, re-fetched and re-checked in the latest review-correction round).
-**None of those 79 paths intersect this card's changed files**, so there is
-nothing to reconcile and no third merge was taken; chasing a moving branch would
-only churn the ancestry the operator asked to be recorded once.
+`origin/main` has since advanced to `4074d85bf4` (223 changed paths since
+`6c7799c049`, re-fetched and re-checked in this round). The intersection with
+this card's changed files is **eight generated artifacts and nothing else**:
+
+```text
+sdk/docs/openapi/alga-openapi{,.ce,.ee}.{json,yaml}   # 6
+server/src/lib/mcp/registry.generated.ts
+ee/server/src/chat/registry/apiRegistry.generated.ts
+```
+
+No hand-written file overlaps, so no third merge was taken: the eight are
+regenerated from the schemas, so whoever merges last reruns
+`npm run generate:openapi` and `npm run mcp:registry:generate` instead of
+resolving them by hand. Chasing a moving branch would only churn the ancestry
+the operator asked to be recorded once.
 
 ## Scope
 

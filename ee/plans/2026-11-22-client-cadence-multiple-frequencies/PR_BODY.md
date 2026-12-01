@@ -204,7 +204,34 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest review-correction round: the three reported findings are addressed.
+Latest review-correction round: the two reported findings are fixed. The
+template-wizard snapshot took its client id from the caller and read
+`clients.billing_cycle` under tenant isolation alone, so a user restricted to
+selected clients could ask for another client's schedule; it now reads the cycle
+through `readScopedClientBillingCycle` — the same client-read-scope lookup the
+draft resume uses — so a client outside the caller's scope reads as no cycle.
+That also retires this export's entry in the read-authorization coverage pin
+list, which now asserts statically that the action reaches an authorization
+entry point. Second, the custom-line dialog stays mounted between openings and
+its new cadence state was missing from `resetForm`, so a line authored on the
+contract's own schedule left the next new line on contract anniversary with the
+reset monthly frequency; the reset now returns the cadence to the client's
+schedule with everything else. **54 tests passed across 11 focused suites**: the
+read-authorization coverage contract (all five cases, with the pin deleted), the
+custom-line dialog semantics suite including a new close-and-reopen case that
+fails without the reset and asserts the saved `cadence_owner`, the wiring guards
+including a new assertion for the scoped template lookup, the wizard resume and
+template round-trip action suites, the template-error and bucket-pool wizard
+suites, the custom-dialog rate-input and prepaid-block suites, and the
+decoupling checklist. Billing TypeScript compiles, the server typecheck reports
+nothing on the changed files, and `git diff --check` is clean. The DB-backed
+`contractWizardTemplateClientCadenceFrequency.integration.test.ts` (which
+asserts the template view's `client_billing_cycle`) was not re-run: its seeded
+tenant publishes no bundle assignment, so `createClientScopeContext` returns the
+unnarrowed context and the lookup is the same read it was. No browser
+walkthrough, production query, container, full-suite run or CI poll this round.
+
+Round before that: the three reported findings are addressed.
 The two linked REST findings are fixed by taking the destination back out: the
 generic create and bulk create return to main's request shape, so the missing
 billing-permission and client-scope checks and the unmaterialized service
@@ -225,7 +252,7 @@ both registries regenerated; billing TypeScript compiles and the server
 typecheck reports nothing on the changed files. No DB-backed suite, browser
 check, production query, container or CI poll this round.
 
-Previous review-correction round: the three reported findings are fixed and
+Before it: the three reported findings are fixed and
 covered — the resumed prepaid block's own schedule dropped by the wizard's
 draft/submission conversion, the draft projection supplying the contract-wide
 schedule for a block instead of the block's own, and the new weekly period
@@ -245,7 +272,7 @@ date, which `parseISO` reads as local midnight, so they only passed under
 `TZ=UTC`; the fixture now uses the UTC-midnight shape the loader produces. No
 DB-backed suite, browser check, production query or CI poll was run this round.
 
-Round before that: the four reported findings (unauthorized audit
+And before that: the four reported findings (unauthorized audit
 scope, the obsolete document-assist frequency, the unpreflighted contract-cadence
 preset, and the prepaid block re-anchored on resume) are fixed and covered, and
 the reported red assertions are reconciled with the implementation they describe.
@@ -300,7 +327,9 @@ Both merges are committed as real two-parent merges: `06127ad4bf`
 (`f569cd1bda` + pinned main `7ead18eb06`) and `012e32ba7f`
 (`06127ad4bf` + `6c7799c049`). Main's per-line pricing, atomic Quick Add and the
 shared quote-to-contract builder survive alongside the cadence policy.
-`origin/main` has since moved to `82cd4ac011`, whose 79 changed paths do not
-intersect this card's files, so no further merge was taken. See
+`origin/main` has since moved to `4074d85bf4`; of its 223 changed paths the only
+ones this card also touches are the eight generated OpenAPI and MCP/chat
+registry artifacts, which are regenerated rather than merged, so no further
+merge was taken. See
 [the merge record](INTEGRATION.md) for the ancestry and scope checks. No push,
 production access or new external resources in this round.
