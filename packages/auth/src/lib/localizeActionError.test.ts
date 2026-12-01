@@ -58,6 +58,32 @@ describe('localizeActionError', () => {
     expect(localized.messageParams).toEqual({ name: 'Hotels.com' });
   });
 
+  it('translates a nested translation param and leaves literal params alone', async () => {
+    // A param may be a `{ messageKey, defaultValue }` label (an enum whose stored
+    // token must not leak). Literals in the same bag are interpolated as they are.
+    const payload = actionError(
+      'A quarterly line cannot bill on a monthly schedule',
+      'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed',
+      {
+        count: 2,
+        cycle: { messageKey: 'features/billing:enums.billingFrequency.monthly', defaultValue: 'monthly' },
+      },
+    ) as unknown;
+
+    const localized = (await localizeActionError(payload)) as Record<string, unknown>;
+
+    expect(mocks.getServerTranslation).toHaveBeenCalledWith(undefined, 'features/billing');
+    expect(localized.actionError).toBe(
+      '[msp/contract-lines] errors.line.clientCadenceFrequencyNotAllowed'
+        + ' {"count":2,"cycle":"[features/billing] enums.billingFrequency.monthly"}',
+    );
+    // The un-translated params survive on the payload so the rewrite stays idempotent.
+    expect(localized.messageParams).toEqual({
+      count: 2,
+      cycle: { messageKey: 'features/billing:enums.billingFrequency.monthly', defaultValue: 'monthly' },
+    });
+  });
+
   it('translates a keyed permission error', async () => {
     const payload = permissionError(
       'Permission denied: Cannot view tickets',

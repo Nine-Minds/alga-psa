@@ -25,6 +25,7 @@ import {
   getActionErrorMessageKey,
   getActionErrorMessageParams,
   isActionMessageError,
+  isActionMessageParamTranslation,
   isActionPermissionError,
   isActionResultError,
   type ActionMessageParams,
@@ -52,7 +53,7 @@ async function translate(
     const { t } = await getServerTranslation(undefined, namespace);
     const localizedParams: Record<string, string | number> = {};
     for (const [name, value] of Object.entries(params ?? {})) {
-      localizedParams[name] = typeof value === 'object' && value !== null
+      localizedParams[name] = isActionMessageParamTranslation(value)
         ? await translate(value.messageKey, value.defaultValue, undefined)
         : value;
     }
