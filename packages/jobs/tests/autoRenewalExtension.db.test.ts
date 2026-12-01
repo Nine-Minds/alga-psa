@@ -18,8 +18,9 @@ import { expiredHourBlocksHandler } from '../src/lib/handlers/expiredHourBlocksH
 // pure test packages/billing/tests/renewalTermDates.test.ts: the extension window is anchored to
 // the tenant business date, so a term here always ends "today". That the billing engine then bills
 // the period after the old end date is covered by
-// packages/billing/tests/autoRenewedTermBilling.db.test.ts (the engine does not load in this
-// package's test environment).
+// server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts (the engine does not load in
+// this package's test environment, and that suite also needs this package's own extension pass,
+// so it lives under server/, which already depends on both).
 const enabled = process.env.HOUR_BLOCK_DB_TESTS === '1';
 
 const config = {

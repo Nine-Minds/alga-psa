@@ -8,7 +8,13 @@ import type { Knex } from 'knex';
 // update), not by calling the queue action directly: blocks are re-owned, the expiring term is
 // truncated to the day before the successor starts so the two never bill the same months, and
 // the renewal work item is completed. Run with HOUR_BLOCK_DB_TESTS=1 (see
-// prepaidBlockInvoicing.db.test.ts for the env vars).
+// packages/billing/tests/prepaidBlockInvoicing.db.test.ts for the env vars).
+//
+// Lives under server/, not packages/billing/tests, because the activation flow it exercises
+// reaches into client-portal (hour-block reads) and server (ContractLineService, the prepaid
+// balance evaluator) in addition to billing; server already depends on all three, so this is
+// the one project that can reach every path without billing reaching back into its own
+// dependents and creating a cycle.
 const enabled = process.env.HOUR_BLOCK_DB_TESTS === '1';
 
 const config = {
@@ -33,7 +39,7 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: userType, tenant }, { tenant }, ...args),
 }));
-vi.mock('../../client-portal/src/actions/client-portal-actions/clientBillingPermissions', () => ({
+vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientBillingPermissions', () => ({
   getClientIdFromPortalUser: vi.fn(async () => portalClientId),
   hasClientBillingReadPermission: vi.fn(async () => true),
 }));
@@ -238,12 +244,12 @@ async function invoiceSourceDetail(w: World, status: string, periodEnd: string) 
 }
 
 const activateViaUiAction = async (clientContractId: string) => {
-  const { activateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+  const { activateClientContractForBilling } = await import('@alga-psa/billing/actions/billingClientsActions');
   return await activateClientContractForBilling(clientContractId) as any;
 };
 
 const activateViaHeaderUpdate = async (contractId: string) => {
-  const { updateContractHeaderWithEvents } = await import('../src/lib/contractUpdate');
+  const { updateContractHeaderWithEvents } = await import('@alga-psa/billing/lib/contractUpdate');
   const current = await db('contracts').where({ tenant, contract_id: contractId }).first();
   return await updateContractHeaderWithEvents(db, tenant, current as any, { status: 'active', is_active: true } as any, userId);
 };
@@ -267,7 +273,7 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     expect(await scope.permits('client', w.clientId)).toBe(true);
     const before = await snapshot();
     userType = 'client';
-    const { updateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+    const { updateClientContractForBilling } = await import('@alga-psa/billing/actions/billingClientsActions');
     const result = path === 'activate'
       ? await activateViaUiAction(w.successorClientContractId)
       : await updateClientContractForBilling(w.successorClientContractId, { is_active: true, start_date: '2027-02-01' });
@@ -301,7 +307,7 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     expect((await draw('2027-01-01', w.sourceLineId)).allocations).toHaveLength(0);
     expect((await draw('2027-01-01', w.successorLineId)).allocations).toHaveLength(1);
     expect((await db('hour_blocks').where({ tenant, block_id: blockId }).first()).remaining_minutes).toBe(30);
-    const { getClientHourBlockBurnHistory } = await import('../../client-portal/src/actions/client-portal-actions/client-billing');
+    const { getClientHourBlockBurnHistory } = await import('@alga-psa/client-portal/actions/client-portal-actions/client-billing');
     const history: any = await getClientHourBlockBurnHistory();
     expect(history).toHaveLength(3);
     expect(history).toEqual(expect.arrayContaining([
@@ -348,8 +354,8 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     await activateViaUiAction(w.successorClientContractId);
     expect(await db('hour_blocks').where({ tenant }).pluck('contract_line_id'))
       .toEqual([w.successorLineId, w.successorLineId]);
-    const { BillingEngine } = await import('../src/lib/billing/billingEngine');
-    const { persistInvoiceCharges } = await import('../src/services/invoiceService');
+    const { BillingEngine } = await import('@alga-psa/billing/lib/billing/billingEngine');
+    const { persistInvoiceCharges } = await import('@alga-psa/billing/services/invoiceService');
     const invoiceId = uuidv4();
     await db('invoices').insert({ tenant, invoice_id: invoiceId, client_id: w.clientId,
       invoice_number: `RA-${invoiceId.slice(0, 8)}`, invoice_date: '2026-12-01', due_date: '2026-12-31',
@@ -390,8 +396,8 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
     await activateViaUiAction(w.successorClientContractId);
-    const { getContractLinePrepaidBlockSummary } = await import('../src/actions/prepaidBlockActions');
-    const { evaluatePrepaidBalanceAlertsForTenant } = await import('../../../server/src/lib/eventBus/subscribers/prepaidBalanceAlertEvaluator');
+    const { getContractLinePrepaidBlockSummary } = await import('@alga-psa/billing/actions/prepaidBlockActions');
+    const { evaluatePrepaidBalanceAlertsForTenant } = await import('server/src/lib/eventBus/subscribers/prepaidBalanceAlertEvaluator');
     // UTC has rolled over, but the source still owns the balance on the tenant's last day.
     vi.setSystemTime(new Date('2027-01-01T02:00:00Z'));
     const source: any = await getContractLinePrepaidBlockSummary(w.sourceLineId);
@@ -431,9 +437,9 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
     await activateViaUiAction(w.successorClientContractId);
-    const { getClientHourBlocks } = await import('../../client-portal/src/actions/client-portal-actions/client-billing');
-    const { listHourBlocks, getHourBlockDetail } = await import('../src/actions/hourBlockActions');
-    const { getHourBlockUsageReport } = await import('../src/actions/contractReportActions');
+    const { getClientHourBlocks } = await import('@alga-psa/client-portal/actions/client-portal-actions/client-billing');
+    const { listHourBlocks, getHourBlockDetail } = await import('@alga-psa/billing/actions/hourBlockActions');
+    const { getHourBlockUsageReport } = await import('@alga-psa/billing/actions/contractReportActions');
     for (const [now, name, lineName, lineId, assignmentId] of [
       ['2027-01-01T02:00:00Z', 'Term A', 'Block A', w.sourceLineId, w.sourceClientContractId],
       ['2027-01-01T05:00:00Z', 'Term A (Renewal Draft)', 'Block B', w.successorLineId, w.successorClientContractId],
@@ -642,7 +648,7 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
     const w = await setup({ sourceStatus: 'pending' });
     const blockId = await insertBlock(w);
     await activateViaHeaderUpdate(w.successorContractId);
-    const { updateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+    const { updateClientContractForBilling } = await import('@alga-psa/billing/actions/billingClientsActions');
     const result: any = await updateClientContractForBilling(w.successorClientContractId, { is_active: true });
     expect(result.is_active).toBe(true);
     expect((await sourceRow(w)).status).toBe('completed');
@@ -653,7 +659,7 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
   it('refuses the generic clients model activation instead of bypassing completion', async () => {
     const w = await setup();
     await activateViaHeaderUpdate(w.successorContractId);
-    const { default: ClientContract } = await import('../../clients/src/models/clientContract');
+    const { default: ClientContract } = await import('@alga-psa/clients/models/clientContract');
     await expect(ClientContract.updateClientContract(w.successorClientContractId, { is_active: true }, tenant))
       .rejects.toMatchObject({ name: 'RenewalAssignmentActivationRequiredError' });
     expect((await db('client_contracts').where({ tenant, client_contract_id: w.successorClientContractId }).first()).is_active).toBe(false);
@@ -716,7 +722,7 @@ describe.runIf(enabled)('renewal completion through the contract header update',
      const assignment = await db('client_contracts').where({ tenant, client_contract_id: w.successorClientContractId }).first();
      await db('contracts').insert({ ...header, contract_id: duplicateId, contract_name: 'Duplicate renewal' });
      await db('client_contracts').insert({ ...assignment, client_contract_id: duplicateAssignmentId, contract_id: duplicateId });
-     const { activateClientContractForBilling } = await import('../src/actions/billingClientsActions');
+     const { activateClientContractForBilling } = await import('@alga-psa/billing/actions/billingClientsActions');
      let winnerId = w.successorContractId;
      let loserId = duplicateId;
      let loserAssignmentId = duplicateAssignmentId;
@@ -763,7 +769,7 @@ describe.runIf(enabled)('renewal prepaid issuance through UI and REST assignment
         client_contract_id: w.sourceClientContractId, client_id: w.clientId,
         trigger_kind: 'renewal', due_date: '2027-01-01', status: 'scheduled',
       });
-      const { ContractLineService } = await import('../../../server/src/lib/api/services/ContractLineService');
+      const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
       const api = new ContractLineService();
       vi.spyOn(api as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
       const context = { tenant, userId, user: { user_id: userId, user_type: 'internal', tenant } } as any;

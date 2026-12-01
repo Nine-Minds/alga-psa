@@ -3,17 +3,23 @@ import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
 import { computeRenewalTermEndDate } from '@alga-psa/shared/billingClients/clientContracts';
-import { BillingEngine } from '../src/lib/billing/billingEngine';
-import { runAutoRenewalExtensionPass } from '../../jobs/src/lib/handlers/processRenewalQueueHandler';
-import { createRenewalDraftForQueueItem } from '../src/actions/renewalsQueueActions';
-import { activateClientContractForBilling } from '../src/actions/billingClientsActions';
-import { syncRecurringServicePeriodsForContract } from '../src/actions/recurringServicePeriodSync';
+import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
+import { runAutoRenewalExtensionPass } from '@alga-psa/jobs/handlers/processRenewalQueueHandler';
+import { createRenewalDraftForQueueItem } from '@alga-psa/billing/actions/renewalsQueueActions';
+import { activateClientContractForBilling } from '@alga-psa/billing/actions/billingClientsActions';
+import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 
 // Guarded DB test for the money claim behind auto-renew: once the term has been extended by the
 // renewal queue job, the billing engine bills the period AFTER the old end date, which it refuses
 // to do while the assignment still ends there. The partial-cycle and draft handoff cases
 // run the actual extension pass; the date helper also seeds expected successor dates.
-// Run with HOUR_BLOCK_DB_TESTS=1 (see prepaidBlockInvoicing.db.test.ts for the env vars).
+// Run with HOUR_BLOCK_DB_TESTS=1 (see packages/billing/tests/prepaidBlockInvoicing.db.test.ts for
+// the env vars).
+//
+// Lives under server/, not packages/billing/tests, because it drives the renewal queue job
+// (packages/jobs) directly instead of duplicating its extension logic; server already depends
+// on both billing and jobs, so this is the one project that can reach both without billing
+// reaching back into its own dependent and creating a cycle.
 const enabled = process.env.HOUR_BLOCK_DB_TESTS === '1';
 
 const config = {
@@ -375,7 +381,7 @@ describe.runIf(enabled)('a draft renewal bills like the extension it stands in f
       pricing_basis: 'bundle', rate_provenance: 'custom',
     });
     // The successor, built by the product's own action from the live contract.
-    const { createRenewalDraftForQueueItem } = await import('../src/actions/renewalsQueueActions');
+    const { createRenewalDraftForQueueItem } = await import('@alga-psa/billing/actions/renewalsQueueActions');
     const draft: any = await createRenewalDraftForQueueItem(w.clientContractId);
     expect(draft.start_date).toBe(w.newTermStart);
     expect(draft.end_date).toBe(w.newTermEnd);
