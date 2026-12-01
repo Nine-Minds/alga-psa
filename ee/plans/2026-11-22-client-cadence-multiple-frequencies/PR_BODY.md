@@ -285,7 +285,17 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest round: the branch did not compile in `sebastian-ee`, the one project
+Latest round: the reporting revenue test this branch adds
+(`packages/reporting/src/lib/reports/definitions/contracts/monthlyRevenue.test.ts`)
+imported `node:sqlite` statically, which the affected-typecheck lane fails
+(TS2307) because the repo pins `@types/node@20`, with no typings for that
+builtin. It now reaches the module through the repo's own runtime seam —
+`process.getBuiltinModule('node:sqlite')`, as `packages/migration-sdk/src/sqlite.ts`
+does — behind a local handle type. Test-only; no product behaviour changed.
+`nx run @alga-psa/reporting:typecheck` is clean and the reporting suite passes
+(21 files, 180 tests).
+
+Round before: the branch did not compile in `sebastian-ee`, the one project
 typechecked with `strictNullChecks` off, which the affected-typecheck lane
 covers. Both errors came from widening `ActionMessageParams` to carry a
 `{ messageKey, defaultValue }` label, and no product behaviour changed.
@@ -308,7 +318,7 @@ covers. Both errors came from widening `ActionMessageParams` to carry a
 `npx tsc --noEmit` is clean in `ee/server` (which compiles all three files via
 path mapping), `packages/{ui,auth,billing,clients}` and `shared`.
 
-Also this round: `ContractCreatedConfirmation.test.tsx`, whose assertions this
+Also in that round: `ContractCreatedConfirmation.test.tsx`, whose assertions this
 card rewrites, was missing from the billing package's include allow-list, so no
 lane ran them. Added (4 tests, passing as written).
 

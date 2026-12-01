@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import knex from 'knex';
 import { describe, expect, it } from 'vitest';
 import { QueryBuilder } from '../../builders/QueryBuilder';
@@ -6,6 +5,21 @@ import { contractRevenueReport } from './revenue';
 import { contractExpirationReport } from './expiration';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
+
+interface SqliteMemoryDatabase {
+  exec(sql: string): void;
+  prepare(sql: string): {
+    get(...params: unknown[]): { sum: number | null } | undefined;
+    run(...params: unknown[]): unknown;
+  };
+  close(): void;
+}
+
+// Resolved at runtime through the same seam as packages/migration-sdk/src/sqlite.ts,
+// because the repo pins @types/node@20, which carries no `node:sqlite` typings.
+const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as unknown as {
+  DatabaseSync: new (path: string) => SqliteMemoryDatabase;
+};
 
 // The expression uses portable numeric SQL. Execute the actual registered
 // queries in memory, adapting only Postgres's typed DATE literal for SQLite.
