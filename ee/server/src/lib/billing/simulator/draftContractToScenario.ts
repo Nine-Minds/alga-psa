@@ -385,13 +385,17 @@ export async function draftContractToScenario(
     const block = prepaidLine.block;
     const expiryMonths = block.expiry_months ?? null;
     lines.push({
+      // Its own schedule when it has one (the save resolves each block entry against
+      // its own cadence owner and frequency), else the contract-wide answer.
       ...line(
         prepaidBlockLines.length === 1 ? "draft-prepaid" : `draft-prepaid-${lineIndex + 1}`,
         prepaidLine.name?.trim() ||
           (prepaidBlockLines.length === 1 ? "Prepaid block" : `Prepaid block ${lineIndex + 1}`),
         "Hourly",
-        draft.hourly_billing_frequency || draft.billing_frequency,
+        prepaidLine.billing_frequency || draft.hourly_billing_frequency || draft.billing_frequency,
         services,
+        null,
+        { cadence_owner: prepaidLine.cadence_owner },
       ),
       prepaid_block: {
         block_minutes: Number(block.block_minutes),

@@ -467,6 +467,13 @@ export interface ContractDraftBucketPoolInput {
 /** A wizard Prepaid Block line: its own Hourly services plus the block config (minor units of the draft currency). */
 export interface ContractDraftPrepaidBlockLine {
   name?: string;
+  /**
+   * The block line's OWN schedule, carried per line like every other line group's,
+   * so the projection uses the cadence the save will persist for this entry instead
+   * of the contract-wide answer. Absent inherits the contract-wide values.
+   */
+  cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: {
     block_minutes: number;
@@ -546,6 +553,16 @@ export type SimulatedPeriodMarker =
   | "cadence_coincidence"
   | "contract_end";
 
+/**
+ * A recurring charge's billed period as structure rather than prose ("3 months",
+ * "2 weeks"), so the presentation layer renders it through its own locale keys
+ * instead of an English label assembled server-side.
+ */
+export interface ChargePeriodQuantity {
+  unit: "month" | "week";
+  count: number;
+}
+
 export interface SimulatedInvoiceLine {
   line_key: string;
   /**
@@ -560,6 +577,11 @@ export interface SimulatedInvoiceLine {
   service_name: string;
   charge_type: string;
   quantity_label: string;
+  /**
+   * Set on a recurring charge whose quantity IS its billed period; the screen
+   * localizes this and ignores `quantity_label` (kept for non-UI readers).
+   */
+  quantity_period?: ChargePeriodQuantity;
   rate_label: string;
   quantity?: number;
   /** Integer minor-unit unit price. */

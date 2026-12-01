@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+/**
+ * The wizard's own round trip for a Prepaid Block line's schedule: a resumed
+ * entry's `cadence_owner`/`billing_frequency` must survive editable wizard state
+ * and come back out in the submission. When they did not, the save fell back to
+ * the contract-wide answer and a contract-anniversary block beside a
+ * client-cadence line was re-anchored onto the client's schedule at the same
+ * frequency and the same price — invisible to the monthly-total guard.
+ */
+import { describe, expect, it } from 'vitest';
+import { resolveRecurringAuthoringPolicy } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
+import {
+  buildInitialContractWizardData,
+  type ContractWizardData,
+} from '../src/components/billing-dashboard/contracts/ContractWizard';
+import {
+  cadencePrepaidBlocksMonthlyCents,
+  prepaidLineDraftsToSubmission,
+} from '../src/components/billing-dashboard/contracts/prepaidBlockConfigDraft';
+
+const blockConfig = {
+  issue_mode: 'cadence' as const,
+  rollover_periods: 0,
+  block_minutes: 600,
+  block_price: 90000,
+  sold_as_service_id: null,
+  expiry_months: null,
+  trigger_on_exhaustion: false,
+  trigger_threshold_percent: null,
+  trigger_on_expiry: false,
+  trigger_on_renewal: false,
+  replenishment_tier: 'draft' as const,
+};
+
+const resumedMixedDraft = (): ContractWizardData =>
+  ({
+    client_id: 'client-1',
+    contract_name: 'Example Support',
+    start_date: '2026-01-01',
+    // What resume settles on for the contract as a whole, because the fixed line
+    // follows the client. The block below does not.
+    cadence_owner: 'client',
+    billing_frequency: 'monthly',
+    client_billing_cycle: 'monthly',
+    currency_code: 'USD',
+    enable_proration: false,
+    fixed_lines: [],
+    product_services: [],
+    hourly_services: [],
+    usage_services: [],
+    prepaid_block_lines: [
+      {
+        name: 'Prepaid Block',
+        cadence_owner: 'contract',
+        billing_frequency: 'monthly',
+        services: [{ service_id: 'svc-a', service_name: 'Remote', hourly_rate: 12500 }],
+        block: blockConfig,
+      },
+    ],
+  }) as unknown as ContractWizardData;
+
+// The per-entry resolution the save performs (contractWizardActions: the block
+// entry's own values first, the contract-wide Hourly policy only as fallback).
+const savedBlockSchedule = (entry: { cadence_owner?: string; billing_frequency?: string }) =>
+  resolveRecurringAuthoringPolicy({
+    lineType: 'Hourly',
+    cadenceOwner: (entry.cadence_owner as 'client' | 'contract' | undefined) ?? 'client',
+    billingFrequency: entry.billing_frequency ?? 'monthly',
+    clientBillingCycle: 'monthly',
+  });
+
+describe('wizard resume of a Prepaid Block line', () => {
+  it('carries the block line`s own schedule through editable state into the submission', () => {
+    const initial = buildInitialContractWizardData(resumedMixedDraft());
+
+    expect(initial.prepaid_block_drafts).toHaveLength(1);
+    expect(initial.prepaid_block_drafts?.[0]).toMatchObject({
+      cadence_owner: 'contract',
+      billing_frequency: 'monthly',
+    });
+
+    const parsed = prepaidLineDraftsToSubmission(initial.prepaid_block_drafts);
+    expect('lines' in parsed).toBe(true);
+    if (!('lines' in parsed)) return;
+    expect(parsed.lines[0]).toMatchObject({
+      cadence_owner: 'contract',
+      billing_frequency: 'monthly',
+      block: { block_price: 90000 },
+    });
+
+    // ...and the save's per-entry policy therefore leaves it on the contract's
+    // own schedule instead of re-anchoring it onto the client's.
+    expect(savedBlockSchedule(parsed.lines[0])).toMatchObject({
+      cadenceOwner: 'contract',
+      billingFrequency: 'monthly',
+    });
+  });
+
+  it('leaves a newly authored block without a schedule, so it inherits the contract-wide answer', () => {
+    const draft = resumedMixedDraft() as any;
+    delete draft.prepaid_block_lines[0].cadence_owner;
+    delete draft.prepaid_block_lines[0].billing_frequency;
+
+    const parsed = prepaidLineDraftsToSubmission(
+      buildInitialContractWizardData(draft).prepaid_block_drafts,
+    );
+    expect('lines' in parsed).toBe(true);
+    if (!('lines' in parsed)) return;
+    expect(parsed.lines[0].cadence_owner).toBeUndefined();
+    expect(parsed.lines[0].billing_frequency).toBeUndefined();
+    expect(savedBlockSchedule(parsed.lines[0])).toMatchObject({
+      cadenceOwner: 'client',
+      billingFrequency: 'monthly',
+    });
+  });
+
+  it('values the resumed block on its own cadence, not the contract-wide one', () => {
+    const draft = resumedMixedDraft() as any;
+    draft.prepaid_block_lines[0].billing_frequency = 'quarterly';
+    const drafts = buildInitialContractWizardData(draft).prepaid_block_drafts ?? [];
+
+    // Contract cadence honours the line's own quarterly fee: 900.00 a quarter.
+    expect(
+      cadencePrepaidBlocksMonthlyCents(drafts, 'monthly', {
+        contractCadenceOwner: 'client',
+        clientBillingCycle: 'monthly',
+      }),
+    ).toBe(30000);
+    // The same block on the client's schedule bills 900.00 every client period.
+    drafts[0].cadence_owner = 'client';
+    expect(
+      cadencePrepaidBlocksMonthlyCents(drafts, 'monthly', {
+        contractCadenceOwner: 'client',
+        clientBillingCycle: 'monthly',
+      }),
+    ).toBe(90000);
+  });
+});

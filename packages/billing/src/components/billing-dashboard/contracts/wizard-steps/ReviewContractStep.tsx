@@ -264,6 +264,10 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     ...cadencePrepaidBlockPeriodAmounts(
       data.prepaid_block_drafts ?? [],
       data.hourly_billing_frequency ?? data.billing_frequency,
+      {
+        contractCadenceOwner: data.cadence_owner,
+        clientBillingCycle: data.client_billing_cycle,
+      },
     ),
     ...data.product_services.filter((product) => product.service_id).map((product) => ({
       periodCents: resolveFixedLinePeriodTotal({
