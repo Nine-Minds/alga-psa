@@ -1,0 +1,267 @@
+import { mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AmpSqliteReader, checkProducerConformance } from '@alga-psa/migration-sdk';
+import { listConnectors } from '../src/index';
+import { mspManagerODataConnector, mspManagerODataDescriptor } from '../src/mspmanager/index';
+import { htmlToPlainText, looksLikeHtml, odataDatePart } from '../src/mspmanager/values';
+
+const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'mspmanager');
+
+/**
+ * Three tickets and three contacts are exported; one ticket has no title and
+ * one contact has no email, so both are skipped with a diagnostic. Comments
+ * are four notes plus two responses, minus the one empty note body.
+ */
+const EXPECTED_COUNTS = {
+  organizations: 2,
+  locations: 2,
+  contacts: 2,
+  tickets: 2,
+  ticket_comments: 5,
+  assets: 2,
+};
+
+let workDir: string;
+
+beforeAll(async () => {
+  workDir = await mkdtemp(join(tmpdir(), 'amp-mspmanager-test-'));
+});
+
+afterAll(async () => {
+  await rm(workDir, { recursive: true, force: true });
+});
+
+async function produce(inputDir: string, name: string) {
+  const outputPath = join(workDir, `${name}.amp`);
+  const produced = await mspManagerODataConnector.produce({
+    inputDir,
+    outputPath,
+    namespace: 'fixture.example',
+  });
+  return { outputPath, ...produced };
+}
+
+describe('mspmanager-odata', () => {
+  it('is discoverable through the connector registry', () => {
+    const names = listConnectors().map((connector) => connector.descriptor.name);
+    expect(names).toContain('mspmanager-odata');
+  });
+
+  it('declares its omissions plainly, including never exporting credentials', () => {
+    const omissions = mspManagerODataDescriptor.knownOmissions.join(' ');
+    expect(omissions).toMatch(/time entries/i);
+    expect(omissions).toMatch(/attachments/i);
+    expect(omissions).toMatch(/knowledge base/i);
+    expect(omissions).toMatch(/password|credential/i);
+    expect(omissions).toMatch(/service items/i);
+    expect(omissions).toMatch(/invoices/i);
+    expect(omissions).toMatch(/projects/i);
+    expect(omissions).toMatch(/queues/i);
+    expect(mspManagerODataDescriptor.prerequisites.join(' ')).toMatch(/Read data via Public API/i);
+    expect(Object.keys(mspManagerODataDescriptor.entityCoverage).sort()).toEqual(
+      Object.keys(EXPECTED_COUNTS).sort()
+    );
+  });
+
+  it('produces a conformant package from a directory of OData JSON dumps', async () => {
+    const { outputPath, manifest, rowCounts } = await produce(fixturesDir, 'json');
+
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+    expect(manifest.producer_name).toBe('mspmanager-odata');
+    expect(manifest.source_system).toBe('nable-msp-manager');
+
+    const report = checkProducerConformance(outputPath, { expectedCounts: EXPECTED_COUNTS });
+    expect(report.validation.diagnostics).toEqual([]);
+    expect(report.conformant).toBe(true);
+  });
+
+  it('wires customers, locations, contacts, tickets, comments and assets together', async () => {
+    const { outputPath } = await produce(fixturesDir, 'wiring');
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const organizations = reader.allRows('organizations');
+      const locations = reader.allRows('locations');
+      const contacts = reader.allRows('contacts');
+      const tickets = reader.allRows('tickets');
+      const comments = reader.allRows('ticket_comments');
+      const assets = reader.allRows('assets');
+
+      // Every reference resolves to a package_record_id inside the package.
+      const organizationIds = new Set(organizations.map((row) => row.package_record_id));
+      const locationIds = new Set(locations.map((row) => row.package_record_id));
+      const contactIds = new Set(contacts.map((row) => row.package_record_id));
+      const ticketIds = new Set(tickets.map((row) => row.package_record_id));
+      for (const row of [...locations, ...assets]) {
+        expect(organizationIds.has(row.organization_package_record_id)).toBe(true);
+      }
+      for (const row of assets) {
+        expect(locationIds.has(row.location_package_record_id)).toBe(true);
+      }
+      for (const row of comments) {
+        expect(ticketIds.has(row.ticket_package_record_id)).toBe(true);
+      }
+
+      const dental = organizations.find((row) => row.name === 'Northwind Example Dental');
+      // StartDate becomes the organization's created_at, normalized to UTC.
+      expect(dental?.created_at).toBe('2019-04-01T00:00:00Z');
+      const logistics = organizations.find((row) => row.name === 'Riverbend Example Logistics');
+      expect(logistics?.created_at).toBe('2021-11-15T05:00:00Z');
+
+      const workstation = assets.find((row) => row.name === 'DENTAL-FRONT-01');
+      expect(workstation?.asset_type_name).toBe('Workstation');
+      expect(workstation?.serial_number).toBe('SN-EX-0001');
+      expect(workstation?.manufacturer).toBe('ExampleCorp');
+      expect(workstation?.model).toBe('EX-7000');
+      expect(workstation?.purchase_date).toBe('2023-02-14');
+      // A date-only column keeps the calendar date as written, never shifted.
+      const firewall = assets.find((row) => row.name === 'DEPOT-EDGE-FW');
+      expect(firewall?.purchase_date).toBe('2024-06-30');
+
+      // Inventory columns ride along as custom field values for configuration.
+      const customFields = reader.allRows('custom_field_values');
+      const workstationFields = customFields
+        .filter((row) => row.entity_package_record_id === workstation?.package_record_id)
+        .map((row) => row.field_name);
+      expect(workstationFields).toEqual(
+        expect.arrayContaining(['IpAddress', 'MacAddress', 'OperatingSystem', 'Cpu', 'RamMb'])
+      );
+      // A contact's second phone number is preserved rather than dropped.
+      const contactFields = customFields
+        .filter((row) => row.entity_type === 'contacts')
+        .map((row) => row.field_name);
+      expect(contactFields).toContain('PhoneMobile');
+
+      const closed = tickets.find((row) => row.source_ticket_number === '10421');
+      expect(closed?.title).toBe('Chairside workstation reboots during x-rays');
+      // The tenant's own status name wins over the built-in one.
+      expect(closed?.status_name).toBe('Resolved - Monitoring');
+      expect(closed?.priority_name).toBe('High');
+      expect(closed?.category_name).toBe('Hardware / Workstation');
+      expect(closed?.created_at).toBe('2026-03-02T15:14:00Z');
+      expect(closed?.closed_at).toBe('2026-03-05T22:40:00Z');
+      expect(contactIds.has(closed?.requester_package_record_id as string)).toBe(true);
+      // The HTML description is flattened to text, paragraph breaks kept.
+      expect(closed?.description).toBe(
+        'The front surgery PC restarts whenever the sensor software starts.\n\nHappens two or three times a day.'
+      );
+
+      const open = tickets.find((row) => row.source_ticket_number === '10488');
+      // No custom status: the built-in name is carried.
+      expect(open?.status_name).toBe('In Progress');
+      // No sub issue type: the category is the issue type alone.
+      expect(open?.category_name).toBe('Network');
+      expect(open?.closed_at).toBeNull();
+
+      // A note from the customer's own address is attributed to the contact.
+      const customerNote = comments.find((row) => row.body === 'It did it again this morning, around 8:40.');
+      expect(customerNote?.author_package_record_id).toBe('contacts-c1111111-1111-4111-8111-111111111111');
+      expect(customerNote?.author_name).toBeNull();
+      expect(customerNote?.is_internal).toBe(0);
+      expect(customerNote?.created_at).toBe('2026-03-03T14:45:00Z');
+
+      // A technician's private note keeps their name as text, with no contact.
+      const techNote = comments.find((row) => row.body === 'Replaced the PSU. Watching for 48 hours before closing.');
+      expect(techNote?.is_internal).toBe(1);
+      expect(techNote?.author_package_record_id).toBeNull();
+      expect(techNote?.author_name).toBe('Alex Burke');
+
+      // A response is what the customer saw, so it is never internal, and its
+      // HTML entities are decoded.
+      const response = comments.find((row) => String(row.body).startsWith('We’ve swapped'));
+      expect(response?.is_internal).toBe(0);
+      expect(response?.body).toBe('We’ve swapped the power supply & will keep an eye on it.');
+      expect(response?.author_name).toBe('Alex Burke');
+
+      // A user absent from the Users feed falls back to the sender display name.
+      const dispatch = comments.find((row) => String(row.body).startsWith('Thanks for the report'));
+      expect(dispatch?.author_name).toBe('Dispatch Desk');
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('records a skipped-row diagnostic for a ticket with no title and a contact with no email', async () => {
+    const { outputPath } = await produce(fixturesDir, 'diagnostics');
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const diagnostics = reader.allRows('package_diagnostics');
+      const skipped = diagnostics.filter((row) => row.code === 'CSV_MISSING_REQUIRED');
+      expect(skipped.length).toBeGreaterThanOrEqual(2);
+      expect(skipped.map((row) => row.entity_type)).toEqual(
+        expect.arrayContaining(['tickets', 'contacts'])
+      );
+      expect(skipped.some((row) => String(row.message).includes('title'))).toBe(true);
+      expect(skipped.some((row) => String(row.message).includes('email'))).toBe(true);
+      // Rich text is flagged once per feed, so an operator knows formatting went.
+      expect(diagnostics.some((row) => row.code === 'MSPM_RICH_TEXT_FLATTENED')).toBe(true);
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('reads the same feeds saved as CSV from Excel, with any header casing', async () => {
+    const csvDir = join(workDir, 'csv-dump');
+    await mkdir(csvDir, { recursive: true });
+    for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
+      const payload = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8')) as {
+        value: Array<Record<string, unknown>>;
+      };
+      const headers = [...new Set(payload.value.flatMap((row) => Object.keys(row)))];
+      // Excel exports rarely match the OData casing; the reader re-spells them.
+      const csvHeaders = headers.map((header) => header.replace(/([a-z])([A-Z])/g, '$1 $2'));
+      const cell = (value: unknown): string => {
+        const text = value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+        return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      };
+      const lines = [
+        csvHeaders.join(','),
+        ...payload.value.map((row) => headers.map((header) => cell(row[header])).join(',')),
+      ];
+      await writeFile(join(csvDir, `${feed.toLowerCase()}.csv`), `${lines.join('\n')}\n`, 'utf8');
+    }
+
+    const { outputPath, rowCounts } = await produce(csvDir, 'csv');
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+    const report = checkProducerConformance(outputPath, { expectedCounts: EXPECTED_COUNTS });
+    expect(report.validation.diagnostics).toEqual([]);
+
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const tickets = reader.allRows('tickets');
+      expect(tickets.map((row) => row.source_ticket_number).sort()).toEqual(['10421', '10488']);
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('refuses a dump directory that is missing a feed, naming it', async () => {
+    const emptyDir = join(workDir, 'empty-dump');
+    await mkdir(emptyDir, { recursive: true });
+    await expect(
+      mspManagerODataConnector.produce({
+        inputDir: emptyDir,
+        outputPath: join(workDir, 'missing.amp'),
+        namespace: 'fixture.example',
+      })
+    ).rejects.toThrow(/missing feed\(s\): Customers, Locations, Contacts, AssetsView, TicketsView/);
+  });
+});
+
+describe('mspmanager value normalization', () => {
+  it('takes the calendar date part of a source date, whatever its offset', () => {
+    expect(odataDatePart('2024-06-30T00:00:00-04:00')).toBe('2024-06-30');
+    expect(odataDatePart('2024-06-30')).toBe('2024-06-30');
+    expect(odataDatePart('30/06/2024')).toBeUndefined();
+  });
+
+  it('recognizes and flattens rich text without executing or keeping markup', () => {
+    expect(looksLikeHtml('plain words')).toBe(false);
+    expect(looksLikeHtml('<p>hello</p>')).toBe(true);
+    expect(htmlToPlainText('<p>One</p><p>Two</p>')).toBe('One\n\nTwo');
+    expect(htmlToPlainText('a <script>alert(1)</script>b')).toBe('a  b');
+    expect(htmlToPlainText('5 &lt; 6 &amp;&nbsp;7')).toBe('5 < 6 & 7');
+  });
+});

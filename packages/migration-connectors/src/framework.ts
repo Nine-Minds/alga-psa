@@ -1,5 +1,6 @@
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 import { connectwisePsaCsvConnector } from './connectwise/index';
+import { mspManagerODataConnector } from './mspmanager/index';
 
 /**
  * What a connector is, in one honest record: what it covers, what it knowingly
@@ -37,5 +38,5 @@ export interface AmpConnector {
 
 /** Every connector shipped by this package. */
 export function listConnectors(): AmpConnector[] {
-  return [connectwisePsaCsvConnector];
+  return [connectwisePsaCsvConnector, mspManagerODataConnector];
 }
