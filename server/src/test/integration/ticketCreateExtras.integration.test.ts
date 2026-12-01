@@ -520,6 +520,14 @@ describe.sequential('addTicket create extras (integration)', () => {
       }
     } finally {
       await observerDb.destroy();
+      // This test commits its setup transaction for real (above) to prove post-commit
+      // visibility, so unlike every other test here its writes survive this test and are
+      // never undone by TestContext's rollback-based reset. `sequence.shuffle` (seeded in
+      // CI) does not guarantee this test runs last, so the fixed-tag asset fixtures it
+      // shares with every other test in this file must be undone by hand, or a later test's
+      // own insertAsset(..., 'EXT-A') permanently conflicts with the row this one left behind.
+      await tt('asset_tag_claims').whereIn('owner_id', [assetA, assetB, foreignAsset]).delete();
+      await tt('assets').whereIn('asset_id', [assetA, assetB, foreignAsset]).delete();
     }
   });
 });
