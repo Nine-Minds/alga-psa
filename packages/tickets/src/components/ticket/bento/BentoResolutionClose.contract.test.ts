@@ -9,13 +9,16 @@ function read(relativePath: string): string {
 }
 
 describe('resolution comment close contract', () => {
-  it('T049: bento comment callbacks carry closeStatusId and suppression options', () => {
+  // The third parameter still carries the close status of a resolution comment,
+  // but it carries an open status now too, so it is named for the picker that
+  // fills it — the name the conversation composer and TicketDetails already use.
+  it('T049: bento comment callbacks carry the status after posting and suppression options', () => {
     const tile = read('./BentoTimelineTile.tsx');
     const layout = read('./TicketBentoLayout.tsx');
 
-    expect(tile).toContain('closeStatusId?: string | null');
+    expect(tile).toContain('statusAfterPostingId?: string | null');
     expect(tile).toContain('options?: TicketNotificationSuppressionValue');
-    expect(layout).toContain('closeStatusId?: string | null');
+    expect(layout).toContain('statusAfterPostingId?: string | null');
     expect(layout).toContain('options?: TicketNotificationSuppressionValue');
     expect(layout).toContain('onAddNewComment={props.onAddNewComment}');
   });
