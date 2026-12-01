@@ -12,6 +12,7 @@ const normalizeKey = (key: string) => key.split('.').pop() ?? key;
 class FakeQuery {
   private filters: Record<string, unknown> = {};
   private inFilters: Record<string, readonly unknown[]> = {};
+  private nullColumns: string[] = [];
 
   constructor(
     private readonly table: string,
@@ -32,6 +33,12 @@ class FakeQuery {
     for (const [key, filterValue] of Object.entries(columnOrFilters)) {
       this.filters[normalizeKey(key)] = filterValue;
     }
+    return this;
+  }
+
+  // Unscoped legacy discount definitions are selected with `scope IS NULL`.
+  whereNull(column: string) {
+    this.nullColumns.push(normalizeKey(column));
     return this;
   }
 
@@ -77,7 +84,8 @@ class FakeQuery {
     return rows.filter(
       (row) =>
         Object.entries(this.filters).every(([key, value]) => row[normalizeKey(key)] === value) &&
-        Object.entries(this.inFilters).every(([key, values]) => values.includes(row[normalizeKey(key)])),
+        Object.entries(this.inFilters).every(([key, values]) => values.includes(row[normalizeKey(key)])) &&
+        this.nullColumns.every((key) => row[key] == null),
     );
   }
 }
