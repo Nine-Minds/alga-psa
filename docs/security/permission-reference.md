@@ -114,6 +114,7 @@ Opening and working a ticket needs only the `ticket` permissions. The pickers ar
 | Insert a canned response | `canned_response:read` | Not available |
 | Close a ticket | `ticket:update` | The change is refused |
 | Close a ticket that fails its close rules | `ticket:close_override` | The change is refused |
+| Correct a ticket's recorded SLA outcome | `ticket:correct_sla` and `ticket:update` | The correction is refused |
 | See time entries | `time_entry:read` | The section is empty |
 | Log time | `time_entry:create` and `client:read` | See [Time entry](#time-entry-approvals-schedule-and-dispatch) |
 | See documents | `document:read` | The section is empty |
