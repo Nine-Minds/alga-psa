@@ -52,9 +52,47 @@ vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishNonCatalogEventByName: vi.fn(async () => undefined),
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
+/**
+ * The clone the attach/create-with-lines routes call. It applies the shared copy
+ * rule, so the stub does too (with the real resolver) to show whether the
+ * caller's answer actually arrives.
+ */
+const repositoryAddContractLine = vi.fn(async (
+  _trx: unknown,
+  _tenant: string,
+  contractId: string,
+  contractLineId: string,
+  _customRate: number | undefined,
+  resolution?: 'contract-cadence' | 'client-period',
+) => {
+  const { resolveCopiedClientCadenceFrequency } = await import(
+    '@shared/billingClients/clientCadenceFrequencyRule'
+  );
+  const copied = resolveCopiedClientCadenceFrequency({
+    sourceCadenceOwner: 'client',
+    sourceBillingFrequency: 'quarterly',
+    clientBillingCycle: 'monthly',
+    resolution,
+  });
+  return {
+    contract_id: contractId,
+    contract_line_id: contractLineId,
+    cadence_owner: copied.cadence_owner,
+    billing_frequency: copied.billing_frequency,
+  };
+});
 vi.mock('server/src/lib/repositories/contractLineRepository', () => ({
-  addContractLine: vi.fn(),
+  addContractLine: (...args: any[]) => (repositoryAddContractLine as any)(...args),
   removeContractLine: vi.fn(),
+}));
+vi.mock('@alga-psa/shared/billingClients', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  resolveClientContractCurrency: vi.fn(async () => 'USD'),
+  createClientContractAssignment: vi.fn(async (_trx: unknown, _tenant: string, input: any) => ({
+    client_contract_id: 'assignment-1',
+    ...input,
+    is_active: false,
+  })),
 }));
 vi.mock('@alga-psa/shared/billingClients/templateAmounts', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -82,8 +120,31 @@ const STORED_LINE = {
   billing_frequency: 'quarterly',
 };
 
-function makeTrx(updates: Array<Record<string, unknown>>, storedLine = STORED_LINE) {
+/**
+ * Billed/claimed history of the line under edit. A cadence-owner change is
+ * refused on a line that has any, so every update path reads it.
+ */
+function makeHistoryBuilder(rows: Array<Record<string, unknown>>) {
+  const builder: any = {};
+  builder.where = vi.fn(() => builder);
+  builder.whereNotNull = vi.fn(() => builder);
+  builder.whereNotIn = vi.fn(() => builder);
+  builder.select = vi.fn(async () => rows);
+  return builder;
+}
+
+function makeTrx(
+  updates: Array<Record<string, unknown>>,
+  storedLine = STORED_LINE,
+  history: { claims?: Array<Record<string, unknown>>; invoiceDetails?: Array<Record<string, unknown>> } = {},
+) {
   return (table: string): any => {
+    if (table === 'recurring_service_periods') {
+      return makeHistoryBuilder(history.claims ?? []);
+    }
+    if (table === 'invoice_charge_details as iid') {
+      return makeHistoryBuilder(history.invoiceDetails ?? []);
+    }
     if (table === 'contract_lines') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
@@ -111,9 +172,13 @@ function makeTrx(updates: Array<Record<string, unknown>>, storedLine = STORED_LI
   };
 }
 
-async function updateLine(data: Record<string, unknown>, storedLine = STORED_LINE) {
+async function updateLine(
+  data: Record<string, unknown>,
+  storedLine = STORED_LINE,
+  history: { claims?: Array<Record<string, unknown>>; invoiceDetails?: Array<Record<string, unknown>> } = {},
+) {
   const updates: Array<Record<string, unknown>> = [];
-  const trx = makeTrx(updates, storedLine);
+  const trx = makeTrx(updates, storedLine, history);
   withTransaction.mockImplementation(async (_knex: unknown, fn: any) => fn(trx));
   const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
   const service = new ContractLineService();
@@ -170,6 +235,40 @@ describe('ContractLineService: client-cadence billing frequency', () => {
     expect(updates[0].billing_frequency).toBe('monthly');
   });
 
+  // A line with invoiced history keeps the schedule it was billed on. Confirming
+  // the client period it actually bills changes no invoice, so that stays open.
+  const BILLED_HISTORY = {
+    claims: [{ lifecycle_state: 'billed', start: '2025-01-01', end: '2025-02-01' }],
+  };
+
+  it("lets a billed mismatched line confirm the client's cycle", async () => {
+    const { updates } = await updateLine({ billing_frequency: 'monthly' }, STORED_LINE, BILLED_HISTORY);
+
+    expect(updates).toHaveLength(1);
+    expect(updates[0].billing_frequency).toBe('monthly');
+  });
+
+  it('refuses a cadence-owner change on a billed line, however the request is shaped', async () => {
+    await expect(
+      updateLine({ cadence_owner: 'contract', billing_frequency: 'quarterly' }, STORED_LINE, BILLED_HISTORY),
+    ).rejects.toMatchObject({ code: 'PROTECTED_CONTRACT_LINE_CADENCE_LOCKED', statusCode: 409 });
+    // Nothing else in the payload buys the cadence change either.
+    await expect(
+      updateLine({ contract_line_name: 'Renamed', cadence_owner: 'contract' }, STORED_LINE, BILLED_HISTORY),
+    ).rejects.toMatchObject({ code: 'PROTECTED_CONTRACT_LINE_CADENCE_LOCKED' });
+  });
+
+  it('still saves an unrelated PATCH of a billed mismatched line', async () => {
+    const { updates } = await updateLine(
+      { contract_line_name: 'Renamed line', cadence_owner: 'client' },
+      STORED_LINE,
+      BILLED_HISTORY,
+    );
+
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).not.toHaveProperty('billing_frequency');
+  });
+
   it('rejects moving a divergent contract-cadence line onto the client schedule', async () => {
     // Stored is client cadence here, so flip the stored owner for this case by
     // asking for the switch the other way round: contract -> client with a
@@ -192,6 +291,11 @@ describe('ContractLineService: client-cadence billing frequency', () => {
         builder.where = vi.fn(() => builder);
         builder.first = vi.fn(async () => ({ billing_cycle: 'monthly' }));
         return builder;
+      }
+      // No billed history here: the cadence switch is refused by the frequency
+      // rule, not by the history protection.
+      if (table === 'recurring_service_periods' || table === 'invoice_charge_details as iid') {
+        return makeHistoryBuilder([]);
       }
       throw new Error(`Unexpected table access: ${table}`);
     };
@@ -457,6 +561,79 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
 
     await run();
     expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+});
+
+/**
+ * POST /contracts with `lines`. `addContractLineSchema` accepts a
+ * `divergent_frequency_resolution` per line, so it has to reach the clone: a
+ * quarterly client-cadence template line on a monthly client was answered "choice
+ * required" through this writer even when the request stated a choice.
+ */
+describe('ContractLineService.createContract: lines carry the caller resolution', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const createWithLine = async (resolution?: 'contract-cadence' | 'client-period') => {
+    const trx = ((table: string): any => {
+      if (table === 'contracts') {
+        const builder: any = {};
+        builder.insert = vi.fn(() => builder);
+        builder.returning = vi.fn(async () => [{ contract_id: 'contract-1', is_active: true }]);
+        return builder;
+      }
+      throw new Error(`Unexpected table access: ${table}`);
+    }) as any;
+    const service = await serviceWithTrx(trx);
+    vi.spyOn(service as any, 'validateClientExists').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'validateContractExists').mockResolvedValue(undefined);
+
+    const run = () =>
+      service.createContract(
+        {
+          client_id: 'client-1',
+          contract_name: 'Managed support',
+          billing_frequency: 'monthly',
+          start_date: '2026-03-20',
+          status: 'draft',
+          lines: [
+            {
+              contract_line_id: 'template-line-1',
+              ...(resolution ? { divergent_frequency_resolution: resolution } : {}),
+            },
+          ],
+        } as any,
+        { tenant: 'tenant-1', userId: 'user-1' } as any,
+      );
+    return { run };
+  };
+
+  it('refuses a divergent line with no resolution', async () => {
+    const { run } = await createWithLine();
+
+    await expect(run()).rejects.toMatchObject({
+      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
+      choiceRequired: true,
+    });
+  });
+
+  it.each([
+    { resolution: 'contract-cadence' as const, cadence_owner: 'contract', billing_frequency: 'quarterly' },
+    { resolution: 'client-period' as const, cadence_owner: 'client', billing_frequency: 'monthly' },
+  ])('forwards $resolution to the clone', async ({ resolution, cadence_owner, billing_frequency }) => {
+    const { run } = await createWithLine(resolution);
+
+    const response = await run();
+    expect(repositoryAddContractLine).toHaveBeenCalledWith(
+      expect.anything(),
+      'tenant-1',
+      'contract-1',
+      'template-line-1',
+      undefined,
+      resolution,
+    );
+    expect(response.contract_lines?.[0]).toMatchObject({ cadence_owner, billing_frequency });
   });
 });
 

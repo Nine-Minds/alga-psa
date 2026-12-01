@@ -37,6 +37,21 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+/**
+ * Billed/claimed history of the line, read before a cadence-owner change: a line
+ * with any keeps the cadence it was invoiced on. These fixtures are unbilled.
+ */
+function emptyHistoryBuilder() {
+  const builder: any = {};
+  builder.where = () => builder;
+  builder.whereNotNull = () => builder;
+  builder.whereNotIn = () => builder;
+  builder.join = () => builder;
+  builder.leftJoin = () => builder;
+  builder.select = async () => [];
+  return builder;
+}
+
 vi.mock('@alga-psa/billing/models/contractLine', () => ({
   default: class ContractLine {},
 }));
@@ -77,6 +92,9 @@ describe('ContractLineService cadence owner handling', () => {
     let insertPayload: Record<string, unknown> | undefined;
     const knex = { scope: 'root-knex' };
     const trx = ((table: string) => {
+      if (table === 'recurring_service_periods' || table === 'invoice_charge_details as iid') {
+        return emptyHistoryBuilder();
+      }
       expect(table).toBe('contract_lines');
       return {
         insert(payload: Record<string, unknown>) {
@@ -135,6 +153,9 @@ describe('ContractLineService cadence owner handling', () => {
     let updatePayload: Record<string, unknown> | undefined;
     const knex = { scope: 'root-knex' };
     const trx = ((table: string) => {
+      if (table === 'recurring_service_periods' || table === 'invoice_charge_details as iid') {
+        return emptyHistoryBuilder();
+      }
       expect(table).toBe('contract_lines');
       const builder = {
         where() {
@@ -183,6 +204,9 @@ describe('ContractLineService cadence owner handling', () => {
     let updatePayload: Record<string, unknown> | undefined;
     const knex = { scope: 'root-knex' };
     const trx = ((table: string) => {
+      if (table === 'recurring_service_periods' || table === 'invoice_charge_details as iid') {
+        return emptyHistoryBuilder();
+      }
       expect(table).toBe('contract_lines');
       const builder = {
         where() {

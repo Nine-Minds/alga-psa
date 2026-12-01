@@ -21,6 +21,7 @@ import {
   removeContractLinePrepaidBlockInTransaction,
 } from '@alga-psa/billing/services/prepaidBlockConfigService';
 import { getFixedServiceBasisIssue, isUnitFixedService } from '@alga-psa/billing/lib/fixedServiceBasis';
+import { assertProtectedContractLineCadenceUnchanged } from '@alga-psa/billing/lib/billing/contractLineUpdate';
 
 // Import existing models and actions for integration
 import ContractLine from '@alga-psa/billing/models/contractLine';
@@ -553,6 +554,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
+        await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
@@ -625,6 +627,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
+        await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
@@ -1267,14 +1270,24 @@ export class ContractLineService extends BaseService<IContractLine> {
       );
 
       const lines: IContractLineMapping[] = [];
-      for (const line of (lineInputs ?? []) as Array<{ contract_line_id: string; custom_rate?: number }>) {
+      // `addContractLineSchema` accepts the caller's choice for a line whose
+      // frequency diverges from this client's cycle, so it has to reach the
+      // clone: without it a quarterly client-cadence template line on a monthly
+      // client was refused as "choice required" even when the request answered
+      // the question.
+      for (const line of (lineInputs ?? []) as Array<{
+        contract_line_id: string;
+        custom_rate?: number;
+        divergent_frequency_resolution?: DivergentFrequencyResolution;
+      }>) {
         lines.push(
           await this.addContractLineInTransaction(
             contract.contract_id,
             line.contract_line_id,
             line.custom_rate,
             context,
-            trx
+            trx,
+            line.divergent_frequency_resolution
           )
         );
       }
