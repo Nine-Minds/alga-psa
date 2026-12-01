@@ -2,6 +2,7 @@
 // TODO: Priority index signature issue
 'use client';
 
+import { assignableAgentsOf } from '../../lib/assignableAgents';
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
 import { PartialBlock } from '@blocknote/core';
@@ -15,7 +16,7 @@ import { PrioritySelect } from '@alga-psa/ui/components/tickets/PrioritySelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import { useTicketDataSource } from './TicketDataSourceContext';
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
-import { unresolvedAssigneeLabel } from '../../lib/assigneeDisplay';
+import { savedAssigneeName, unresolvedAssigneeLabel } from '../../lib/assigneeDisplay';
 import { CategoryPicker } from '../CategoryPicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { TagManager } from '@alga-psa/tags/components';
@@ -86,6 +87,8 @@ interface TicketInfoProps {
   isSubmitting?: boolean;
   users?: IUserWithRoles[];
   tags?: ITag[];
+  /** Server answer for the "My group" chip; see ActivityGroupControlRenderProps.initialOnMyList. */
+  initialOnMyActivityList?: boolean | null;
   allTagTexts?: string[];
   onTagsChange?: (tags: ITag[]) => void;
   isInDrawer?: boolean;
@@ -148,6 +151,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
   isSubmitting = false,
   users = [],
   tags = [],
+  initialOnMyActivityList,
   onTagsChange,
   isInDrawer = false,
   onItilFieldChange,
@@ -1367,6 +1371,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 activityId: ticket.ticket_id,
                 // Built from SAVED state (props), not unsaved form edits.
                 assignmentKey: buildTicketAssignmentKey(ticket.assigned_to, additionalAgents?.map((a) => a.user_id)),
+                initialOnMyList: initialOnMyActivityList,
               })
             : null}
 
@@ -1461,7 +1466,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       handlePendingChange('assigned_to', leadId);
                     }
                   }}
-                  users={usersList}
+                  users={assignableAgentsOf(usersList)}
                   // LEVERAGE: pattern client-it-picker-group — TicketInfo and BentoHero each build the same Client IT userGroups from clientItUserIds
                   userGroups={clientItUserIds?.length
                     ? [{ label: t('info.clientItGroup', 'Client IT'), userIds: clientItUserIds }]
@@ -1475,9 +1480,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   className="!w-fit"
                   placeholder={unresolvedAssigneeLabel({
                     savedAssigneeId: originalTicketValues.assigned_to,
-                    savedAssigneeName: ticket.assigned_to_name,
+                    savedAssigneeName: savedAssigneeName(originalTicketValues.assigned_to, ticket.assigned_to_name, usersList),
                     currentValue: pendingChanges.assigned_to ?? originalTicketValues.assigned_to,
-                    selectableUserIds: usersList.map((user) => user.user_id),
+                    selectableUserIds: assignableAgentsOf(usersList).map((user) => user.user_id),
                   }) ?? t('info.notAssigned', 'Not assigned')}
                   disabled={workflowLocked || isFieldFrozen('assigned_to')}
                 />

@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/core",
-  "version": "1.6.20",
+  "version": "1.6.21",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -38,6 +38,10 @@
       "import": "./dist/lib/address.js",
       "types": "./src/lib/address.ts"
     },
+    "./redirectToAppPath": {
+      "import": "./dist/lib/redirectToAppPath.js",
+      "types": "./src/lib/redirectToAppPath.ts"
+    },
     "./net/safeFetch": {
       "import": "./dist/lib/net/safeFetch.js",
       "types": "./src/lib/net/safeFetch.ts"
@@ -45,6 +49,10 @@
     "./fileNames": {
       "import": "./dist/lib/fileNames.js",
       "types": "./src/lib/fileNames.ts"
+    },
+    "./scheduleEntryLinks": {
+      "import": "./dist/lib/scheduleEntryLinks.js",
+      "types": "./src/lib/scheduleEntryLinks.ts"
     },
     "./workSchedule": {
       "import": "./dist/lib/workSchedule.js",

@@ -1,5 +1,5 @@
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
-import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import { claimDelivery, finishDelivery, readDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb } from '@alga-psa/db';
@@ -611,8 +611,12 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
 
     // Plain-text fall-back: strip tags AND decode common HTML entities so
     // literal characters like `"` and `&` don't leak through as `&quot;` /
-    // `&amp;` in clients that show the text/plain alternative.
+    // `&amp;` in clients that show the text/plain alternative. Block and table-cell
+    // boundaries become spaces first so adjacent cells (an HTML table description)
+    // do not run together ("HostServer01StateDOWN").
+    // LEVERAGE: pattern html-to-text — same block-break set as htmlToVisibleText (shared/lib/email/replyParser.ts) plus td/th; one shared HTML-to-text helper would serve both.
     let text = html
+      .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/td|\/th|\/h[1-6]|\/blockquote|\/table)\b[^>]*>/gi, ' ')
       .replace(/<[^>]*>/g, '')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
@@ -659,9 +663,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
       finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
-      const { ledger, key } = claim;
-      const normalizedKey = Object.fromEntries(Object.entries(key).map(([k, v]) => [k, ledger.normalized?.includes(k) ? v.trim().toLowerCase() : v]));
-      const delivery = await tenantDb(knex, claim.tenant).table(ledger.table).where(normalizedKey).first();
+      const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
       throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
         'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
