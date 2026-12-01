@@ -174,7 +174,11 @@ const ContractLineMapping = {
         lineType: contractLine.contract_line_type,
         cadenceOwner: cadence.cadence_owner,
         billingFrequency: cadence.billing_frequency,
-        billingTiming: contractLine.billing_timing,
+        // Stored, never requested: an attachment states no timing, so a legacy
+        // Hourly/Usage row holding 'advance' has to normalize the way the engine
+        // resolves it (arrears) instead of refusing an attachment nobody can
+        // resolve from here. Same reuse as the preset copy.
+        fallbackBillingTiming: contractLine.billing_timing,
       });
 
       // Update contract_lines directly to link it to the contract

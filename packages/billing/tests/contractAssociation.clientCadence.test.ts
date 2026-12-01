@@ -125,6 +125,21 @@ describe.each(['attachment action', 'attachment model'] as const)('%s copy frequ
     expect(state.line).toMatchObject({ contract_id: 'contract', cadence_owner: 'contract', billing_frequency: 'quarterly' });
   });
 
+  // Attaching states no timing, so the stored one is a fallback, not a request:
+  // a legacy Hourly/Usage row holding 'advance' (which the engine resolves to
+  // arrears anyway) must still attach. Refusing it would strand the line —
+  // nothing on this path can choose a timing to resolve the refusal with.
+  it('attaches a legacy metered line that stored advance timing', async () => {
+    state.line.contract_line_type = 'Hourly';
+    state.line.billing_frequency = 'monthly';
+    state.line.billing_timing = 'advance';
+    await attach();
+    expect(state.writes).toHaveLength(1);
+    expect(state.line).toMatchObject({
+      contract_id: 'contract', cadence_owner: 'client', billing_frequency: 'monthly', billing_timing: 'arrears',
+    });
+  });
+
   it.each(['weekly', 'bi-weekly'])('refuses unsupported %s intent before attaching', async (frequency) => {
     state.line.billing_frequency = frequency;
     if (path === 'attachment action') {
