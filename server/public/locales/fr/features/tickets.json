@@ -1834,7 +1834,6 @@
     "deleteTicketUnexpected": "Une erreur inattendue s'est produite lors de la suppression du ticket.",
     "action": {
       "bundledAssignmentLocked": "Ce ticket est regroupé ; son affectation est verrouillée. Modifiez plutôt le ticket principal.",
-      "bundleTeamAssigneeRequired": "Impossible de retirer l’agent affecté, car un ticket regroupé concerné a une équipe. Sélectionnez plutôt un agent.",
       "assigneeOutOfScope": "Cela laisserait un technicien informatique client sur une tâche hors de son périmètre. Ces techniciens travaillent uniquement sur les tickets de leur propre client, dans les tableaux partagés avec eux.",
       "assigneeInvalid": "Un ou plusieurs agents sélectionnés ne peuvent pas être affectés. Choisissez des agents internes actifs et réessayez.",
       "ticketNotFound": "Ticket introuvable. Il a peut-être été supprimé ou déplacé. Veuillez actualiser la page et réessayer.",

@@ -1834,7 +1834,6 @@
     "deleteTicketUnexpected": "An unexpected error occurred while deleting the ticket.",
     "action": {
       "bundledAssignmentLocked": "This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.",
-      "bundleTeamAssigneeRequired": "Cannot clear the assignee because an affected bundled ticket has a team. Select an assignee instead.",
       "assigneeOutOfScope": "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
       "assigneeInvalid": "One or more selected agents cannot be assigned. Choose active internal agents and try again.",
       "ticketNotFound": "Ticket not found. It may have been deleted or moved. Please refresh and try again.",

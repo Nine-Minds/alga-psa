@@ -321,11 +321,7 @@ async function recordHandoff(
       trx, request.sponsorTenant, request.ticketId, request.actorUserId, ticket, await direction.assignee(context),
     );
     const key = { tenant: request.sponsorTenant, ticket_id: request.ticketId };
-    // Team restoration may already have created the work row. The handoff owns
-    // one revision from the original snapshot, including that implicit routing.
-    const currentWork = await sponsor.table('co_managed_seat_ticket_work').where('ticket_id', request.ticketId).first();
-    const revision = await advanceSeatTicketWork(sponsor, key, arrangement.arrangement_id, to,
-      currentWork ? { ...currentWork, revision: work.revision } : previous, true);
+    const revision = await advanceSeatTicketWork(sponsor, key, arrangement.arrangement_id, to, previous, true);
     // write-admission: exempt — append-only receipt of the handoff, written by its owning command under the ticket lock
     const [row] = await sponsor.table('co_managed_seat_ticket_handoffs').insert({ ...key, operation_id: request.operationId,
       arrangement_id: arrangement.arrangement_id, revision, from_responsibility: work.responsibility, to_responsibility: to,

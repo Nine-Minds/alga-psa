@@ -12,8 +12,8 @@ import { reassignCoManagedSeatTicketPrincipal, returnCoManagedSeatArrangementTic
  *
  *   1. responsibility: every ticket client IT is responsible for goes back to the MSP as an
  *      ordinary recorded handoff (`returnCoManagedSeatArrangementTicketsToMsp`), and a technician
- *      still assigned to an MSP-held ticket is replaced by its team lead (or cleared
- *      if no team remains). Shared notes are untouched: they are
+ *      still assigned to an MSP-held ticket is cleared, with its additional agents and
+ *      its team, as every unassignment clears them. Shared notes are untouched: they are
  *      comments of the ticket, and an MSP user reads them through the ordinary audience rule.
  *   2. the allocation is released through the pool's own release (`releaseCoManagedSeatAllocation`)
  *   3. the technicians are deactivated, unaccepted invitations are withdrawn, and the arrangement is
