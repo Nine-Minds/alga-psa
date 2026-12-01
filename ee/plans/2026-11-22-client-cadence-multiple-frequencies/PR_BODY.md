@@ -32,7 +32,12 @@ contract-anniversary schedules are unchanged. There is no data migration.
   default, so a quarterly preset taken onto the contract's own schedule showed
   a quarterly line under a Monthly label. The stat now names the client's cycle,
   a single contract-cadence frequency, or "Mixed" when the lines disagree, and
-  falls back to the stored value only when there is nothing to derive from. The
+  falls back to the stored value only when there is nothing to derive from. Only
+  the lines that can bill feed it: an inactive line generates no service period
+  and no invoice item (the engine's eligibility rule skips it), so a disabled
+  quarterly line beside an active monthly one no longer reads as "Mixed" on the
+  header, in the contract list or in the EE document-assist billing fact. The
+  contract's line-count stat still counts every configured line. The
   header's Billing Frequency **select** is likewise offered only on a contract
   with no lines: with lines on the contract's own schedule it is replaced by what
   those lines bill and a pointer to the Contract Lines tab, because saving it
@@ -57,13 +62,22 @@ contract-anniversary schedules are unchanged. There is no data migration.
 - The alternate `contractLineMappingActions.addContractLine` attachment path now
   applies the same copy decision before writing. The model uses the action's
   transaction, and the action returns typed choice-required/unsupported results.
+  The attachment states no billing timing, so the line's stored timing is reused
+  as a fallback: a legacy Hourly or Usage row holding `advance` still attaches
+  and normalizes to the arrears timing the engine resolves for it, instead of
+  being refused by a rule nothing on that path can answer.
 - Both quote converters use the shared quote-to-contract builder from PR #4522,
   which calls `resolveConvertedRecurringLineCadence`. Supported divergent quoted
   frequencies use contract cadence at the quoted price; unsupported divergent
   frequencies fail before conversion. Mixed-cadence drafts remain resumable.
 - The existing cycle-change preview includes the affected per-period line count
-  and explains that rates do not scale. The transaction refreshes only line
-  frequencies matching the previous client cycle; legacy mismatches are not rewritten.
+  and explains that rates do not scale. That count and its example amount come
+  from the engine's live lines (assignment, contract and line active), so the
+  confirmation never promises that a dormant fee will charge its full amount
+  every new period. The transaction refreshes only line frequencies matching the
+  previous client cycle — across every client-cadence line, dormant ones
+  included, so reactivating one never resurrects a stale cycle label; legacy
+  mismatches are not rewritten.
 - Mismatch chips and the billing-dashboard audit expose existing divergent lines.
   The audit is authorized per client, not just per tenant: the caller's client
   read scope is compiled into both the paged read and the total, so an MSP user a
@@ -204,7 +218,40 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest review-correction round: the two reported findings are fixed. The
+Latest review-correction round: the three reported findings are fixed and no
+other behavior changed. (1) The derived billed cadence counted inactive lines,
+so an active monthly line beside a disabled quarterly one displayed "Mixed" on
+the contract header and in the client-contracts list, and the document-assist
+reader had the same omission; all three aggregates now count the lines the
+engine's eligibility rule keeps, and the summary reports the billed counts apart
+from the contract's configuration line count. (2) The cycle-change confirmation
+counted every client-cadence line the client owned — inactive lines and lines on
+deactivated contracts included — while telling the MSP each would now bill its
+full amount every new period, and could offer a dormant fee as the example; the
+impact calculation reads the shared live-line definition
+(`whereLiveClientCadenceRecurringLine`) the materializer and the engine use,
+while the frequency re-label keeps its deliberately unfiltered list. (3)
+Attaching a line passed the stored billing timing as an explicit request, so a
+legacy Hourly or Usage row holding `advance` was refused by a rule the
+attachment has no argument to answer; it is passed as the stored fallback now,
+exactly as the preset copy does, and normalizes to arrears. **222 tests passed
+across 22 focused suites**: the attachment action/model suite (with a new legacy
+advance-timing case that fails without the fix), the cycle-change impact suite
+(with a new case asserting the live-line predicate and the DISTINCT that stops a
+twice-assigned contract counting twice), the document-assist cadence suite (with
+a new disabled-line case), the cadence wiring guards, the cadence domain rules,
+the contract model and assignment-first suites, the header billed-cadence and
+i18n suites, the contract-detail feature-flag, unsaved-changes, tab-switch and
+billing-timing summary suites, the contract lifecycle behavior suite, the audit
+query and authorization suites, the resync wiring suite, and the client billing
+schedule UI, `billingCycleActions`, `updateClientBillingSchedule` and
+default-contract parity suites. Billing
+TypeScript compiles, the server typecheck reports nothing on the changed files
+and `git diff --check` is clean. No guarded DB suite, browser flow, artifact
+regeneration, production query, container, full-suite run or CI polling this
+round.
+
+Previous review-correction round: the two reported findings are fixed. The
 template-wizard snapshot took its client id from the caller and read
 `clients.billing_cycle` under tenant isolation alone, so a user restricted to
 selected clients could ask for another client's schedule; it now reads the cycle
