@@ -3196,6 +3196,7 @@
     "pointerContractLines": "Per fatturare con una frequenza diversa, apri la scheda Righe contratto, imposta la riga su \"Anniversario del contratto\" e scegli lì la frequenza.",
     "pointerContractWizard": "Per fatturare con un'altra frequenza, creare il contratto nella procedura guidata e selezionare «Fatturazione sull'anniversario del contratto».",
     "unknownCycle": "la pianificazione di fatturazione del cliente",
+    "cycleUnavailable": "Non è stato possibile leggere la pianificazione di fatturazione di questo cliente, quindi le righe che la seguono non possono essere salvate qui. Serve l’accesso in lettura alla fatturazione di questo cliente: chiedilo a un amministratore e riprova.",
     "perClientPeriodWithCycle": "per periodo di fatturazione del cliente ({{cycle}})",
     "perClientPeriod": "per periodo di fatturazione del cliente",
     "billedPerClientPeriod": "Fatturato una volta per periodo di fatturazione del cliente ({{cycle}}).",

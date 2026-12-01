@@ -3196,6 +3196,7 @@
     "pointerContractLines": "För att fakturera med en annan frekvens, öppna fliken Avtalsrader, ställ raden på \"Avtalsårsdag\" och välj frekvensen där.",
     "pointerContractWizard": "Skapa avtalet i avtalsguiden och välj \"Fakturera på avtalets årsdag\" för att fakturera med ett annat intervall.",
     "unknownCycle": "kundens faktureringsschema",
+    "cycleUnavailable": "Kundens faktureringsschema kunde inte läsas, så rader som följer det kan inte sparas här. Läsbehörighet för den här kundens fakturering krävs – be en administratör om den och försök igen.",
     "perClientPeriodWithCycle": "per kundens faktureringsperiod ({{cycle}})",
     "perClientPeriod": "per kundens faktureringsperiod",
     "billedPerClientPeriod": "Faktureras en gång per kundens faktureringsperiod ({{cycle}}).",

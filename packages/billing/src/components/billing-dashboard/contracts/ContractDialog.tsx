@@ -33,6 +33,7 @@ import { useBillingClient } from '../../../hooks/useBillingClient';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
 import {
+  ClientCadenceCycleUnavailableNotice,
   ClientCadenceFrequencyNotice,
   useClientCadenceFrequencyIntentMessage,
 } from './ClientCadenceFrequencyNotice';
@@ -135,6 +136,9 @@ export function ContractDialog({
   const intentMessage = useClientCadenceFrequencyIntentMessage();
   // Frequency approval needs the client cycle before the atomic save starts.
   const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);
+  // Settled and still unreadable: Save stays disabled, so say why rather than
+  // leaving a greyed-out button with no reason.
+  const isClientCycleUnreadable = isClientCycleUnknown && !isLoadingSelectedClient;
   // The "lines follow the client's billing schedule" notice is true only for the
   // presets that actually do, AFTER the divergent-frequency choices below: a
   // preset stored `cadence_owner='contract'` copies through at its own frequency
@@ -415,6 +419,10 @@ export function ContractDialog({
                 </AlertDescription>
               </Alert>
             )}
+
+            {isClientCycleUnreadable ? (
+              <ClientCadenceCycleUnavailableNotice automationId="contract-dialog-client-cycle-unavailable" />
+            ) : null}
 
             {/* Client Selection */}
             <div>

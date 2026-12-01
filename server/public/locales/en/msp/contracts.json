@@ -3196,6 +3196,7 @@
     "pointerContractLines": "To bill on a different frequency, open the Contract Lines tab, set the line to \"Contract anniversary\" and choose the frequency there.",
     "pointerContractWizard": "To bill on a different frequency, create the contract in the contract wizard and choose \"Invoice on contract anniversary\".",
     "unknownCycle": "the client's billing schedule",
+    "cycleUnavailable": "This client's billing schedule could not be read, so lines that follow it cannot be saved here. Billing read access for this client is needed — ask an administrator, then try again.",
     "perClientPeriodWithCycle": "per client billing period ({{cycle}})",
     "perClientPeriod": "per client billing period",
     "billedPerClientPeriod": "Billed once per {{cycle}} client billing period.",

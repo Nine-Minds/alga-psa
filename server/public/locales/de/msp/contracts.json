@@ -3196,6 +3196,7 @@
     "pointerContractLines": "Um mit einer anderen Frequenz abzurechnen, öffnen Sie den Reiter „Vertragslinien“, setzen Sie die Linie auf „Vertragsjubiläum“ und wählen Sie dort die Frequenz.",
     "pointerContractWizard": "Um mit einer anderen Frequenz abzurechnen, erstellen Sie den Vertrag im Vertragsassistenten und wählen Sie „Rechnung zum Vertragsjubiläum“.",
     "unknownCycle": "dem Kundenabrechnungsplan",
+    "cycleUnavailable": "Der Abrechnungsplan dieses Kunden konnte nicht gelesen werden, daher können Positionen, die ihm folgen, hier nicht gespeichert werden. Dafür ist eine Leseberechtigung für die Abrechnung dieses Kunden erforderlich – bitten Sie einen Administrator darum und versuchen Sie es dann erneut.",
     "perClientPeriodWithCycle": "pro Kundenabrechnungszeitraum ({{cycle}})",
     "perClientPeriod": "pro Kundenabrechnungszeitraum",
     "billedPerClientPeriod": "Wird einmal pro Kundenabrechnungszeitraum ({{cycle}}) berechnet.",

@@ -116,6 +116,7 @@ vi.mock('@alga-psa/billing/actions/contractCadenceFrequencyAudit', () => ({
 }));
 
 import {
+  ClientCadenceCycleUnavailableNotice,
   ClientCadenceFrequencyNotice,
   useFormatClientBillingCycle,
   useFormatClientBillingCycleLabel,
@@ -175,6 +176,13 @@ describe('client-cadence frequency copy in German', () => {
     const { container } = render(<ClientCadenceFrequencyNotice clientBillingCycle="monthly" />);
     expect(container.textContent).toContain('Positionen folgen dem Kundenabrechnungsplan (monatlich).');
     expectNoEnglishCadenceName(container.textContent ?? '');
+  });
+
+  it('translates the reason a save is blocked without a readable client cycle', () => {
+    const { container } = render(<ClientCadenceCycleUnavailableNotice />);
+    const text = container.textContent ?? '';
+    expect(text).not.toContain("This client's billing schedule could not be read");
+    expect(text).toContain('Der Abrechnungsplan dieses Kunden konnte nicht gelesen werden');
   });
 
   it('translates the choice prompt and both options for a divergent line', () => {

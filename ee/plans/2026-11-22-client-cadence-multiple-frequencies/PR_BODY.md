@@ -285,8 +285,11 @@ The REST client update (`ClientService.update`), service-request account mapping
 (`accountDestinationProvider`) and client merge remain outside
 `applyClientCadenceChange`, as directed by the operator. They do not receive this
 card's period regeneration or selective frequency refresh. Quick Add and Add Lines
-require a resolved client cycle before saving; a failed or billing-redacted lookup
-keeps submission blocked.
+require a resolved client cycle before saving, because the divergent-frequency
+choice is settled before the first write; a failed or billing-redacted lookup
+keeps submission blocked, and both dialogs now say so on the screen (a subject
+holding `billing:create` without `billing:read` gets the client row with its
+billing columns stripped, so the cycle reads as null).
 
 The previously observed wizard contracts-list refresh failure remains unattributed;
 this PR does not claim to fix it.
@@ -305,7 +308,32 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest round: the two suites this branch had turned red, both now green on a
+Latest round: the two reported findings, each fixed where the behaviour is owned.
+
+- A cadence refusal reached the browser as `[object Object]`. The refusal's
+  interpolation carries cadence names as `{ messageKey, defaultValue }` labels so
+  no locale embeds a stored token. `localizeActionError` resolved them for the
+  message but left the nested shape on `messageParams`, and several screens
+  re-translate a returned payload with `t(messageKey, { ...messageParams })` —
+  `ContractLines.tsx`, `BoardsSettings`, `CategoriesSettings` — where i18next
+  interpolates whatever it is handed. Reachable by saving a flagged line whose
+  client cycle changed under the open editor. Fixed at the boundary that already
+  does the resolving: the resolved scalars now go back onto the payload, so
+  nothing downstream has to know the nested shape exists. Still idempotent (a
+  scalar resolves to itself) and still English outside a request scope. Two
+  cases pin it, one re-rendering the real German payload the way the browser
+  does.
+- Both preset dialogs disabled Save with no reason when the client's billing
+  cycle could not be read. Keeping Save shut is the operator's instruction — the
+  divergent-frequency choice is settled before the first write — but
+  `projectClientForSubject` strips `billing_cycle` for a subject without
+  `billing:read`, so a role with `billing:create` alone met a permanently greyed
+  button and no sentence. One shared notice now states the cause and the way out
+  in all nine locales; it is not shown while the lookup is still outstanding.
+  Four UI cases cover both dialogs, the loading state and the readable-cycle
+  case, plus a German case against the real resource file.
+
+Round before: the two suites this branch had turned red, both now green on a
 freshly migrated database (**35 tests**, up one from the 34 the base passed).
 
 - `server/src/test/integration/contractWizard.integration.test.ts` (PR-gating,
@@ -337,7 +365,7 @@ locales already phrase it without one. Pseudo-locales regenerated;
 glossary/audit/parity tests pass, and `artifact-drift` reports only these four
 regenerated pseudo-locale files.
 
-Also re-run for this round: 32 cadence and frequency suites in
+Also re-run in that round: 32 cadence and frequency suites in
 `packages/billing` (329 tests), the shared cadence and quote-to-contract suites
 (80 tests), the server policy and REST cadence unit suites (50 tests), the
 reporting revenue and auth localization suites, the clients recurring-compat
@@ -345,7 +373,7 @@ suite, and the card's own reproduction `billingFrequencyClientCadence.db.test.ts
 (5/5, unchanged numbers). `shared`, `packages/billing` and `server` TypeScript
 compile clean.
 
-Round before: the reporting revenue test this branch adds
+Round before that: the reporting revenue test this branch adds
 (`packages/reporting/src/lib/reports/definitions/contracts/monthlyRevenue.test.ts`)
 imported `node:sqlite` statically, which the affected-typecheck lane fails
 (TS2307) because the repo pins `@types/node@20`, with no typings for that

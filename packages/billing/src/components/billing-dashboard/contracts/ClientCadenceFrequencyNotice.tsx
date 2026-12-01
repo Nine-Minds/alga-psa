@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Repeat } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -199,6 +200,37 @@ export function ClientCadenceFrequencyNotice({
       </p>
       <p className="text-xs text-[rgb(var(--color-text-400))]">{pointer}</p>
     </div>
+  );
+}
+
+/**
+ * Why a dialog whose save needs the client's billing cycle cannot save yet.
+ *
+ * A line that invoices on the client's schedule is billed one client period at
+ * a time, so the divergent-frequency choice has to be settled before the first
+ * write — which means the cycle has to be known, and both preset dialogs keep
+ * Save disabled until it is. The cycle can stay unknown for reasons the reader
+ * can act on: a subject without `billing:read` gets the client row with its
+ * billing columns stripped (`clientBillingProjection`), and a failed lookup
+ * leaves it unread. A greyed-out button with no sentence is a dead end, so the
+ * reason is said on the screen.
+ */
+export function ClientCadenceCycleUnavailableNotice({
+  automationId = 'client-cadence-cycle-unavailable',
+}: {
+  automationId?: string;
+}) {
+  const { t } = useTranslation('msp/contracts');
+  return (
+    <Alert variant="warning" data-automation-id={automationId}>
+      <AlertDescription>
+        {t('clientCadenceFrequency.cycleUnavailable', {
+          defaultValue:
+            "This client's billing schedule could not be read, so lines that follow it cannot be saved here."
+            + ' Billing read access for this client is needed; ask an administrator, then reopen this dialog.',
+        })}
+      </AlertDescription>
+    </Alert>
   );
 }
 

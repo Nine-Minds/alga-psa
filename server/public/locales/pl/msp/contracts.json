@@ -3212,6 +3212,7 @@
     "pointerContractLines": "Aby rozliczać z inną częstotliwością, otwórz kartę Pozycje umowy, ustaw pozycję na „Rocznica umowy” i wybierz tam częstotliwość.",
     "pointerContractWizard": "Aby fakturować z inną częstotliwością, utwórz umowę w kreatorze umów i wybierz „Fakturuj w rocznicę umowy”.",
     "unknownCycle": "harmonogram rozliczeń klienta",
+    "cycleUnavailable": "Nie udało się odczytać harmonogramu rozliczeń tego klienta, więc pozycje, które mu podlegają, nie mogą zostać tutaj zapisane. Potrzebny jest dostęp do odczytu rozliczeń tego klienta — poproś o niego administratora i spróbuj ponownie.",
     "perClientPeriodWithCycle": "za okres rozliczeniowy klienta ({{cycle}})",
     "perClientPeriod": "za okres rozliczeniowy klienta",
     "billedPerClientPeriod": "Rozliczane raz na okres rozliczeniowy klienta ({{cycle}}).",

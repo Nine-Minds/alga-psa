@@ -204,7 +204,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   // Always loaded (not just for the first-invoice hint): a client-cadence line
   // bills once per CLIENT billing period, so the cycle is what its Frequency
   // cell shows and what the editor stores.
-  const { schedule: clientSchedule } = useClientBillingSchedule(clientId);
+  const { schedule: clientSchedule, isLoading: isClientScheduleLoading } = useClientBillingSchedule(clientId);
   const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   const { t } = useTranslation('msp/contracts');
 
@@ -2515,6 +2515,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             onAdd={handleAddContractLines}
             currencyCode={contract.currency_code || 'USD'}
             clientBillingCycle={clientBillingCycle}
+            isClientBillingCycleLoading={isClientScheduleLoading}
           />
 
           <CreateCustomContractLineDialog

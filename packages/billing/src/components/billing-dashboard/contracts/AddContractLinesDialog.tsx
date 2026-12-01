@@ -11,7 +11,10 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useClientCadenceFrequencyIntentMessage } from './ClientCadenceFrequencyNotice';
+import {
+  ClientCadenceCycleUnavailableNotice,
+  useClientCadenceFrequencyIntentMessage,
+} from './ClientCadenceFrequencyNotice';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { DivergentPresetFrequencyChoice, divergentPresetFrequencyBlocker } from './DivergentPresetFrequencyChoice';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
@@ -27,6 +30,8 @@ interface AddContractLinesDialogProps {
   currencyCode: string;
   /** `clients.billing_cycle` of the contract's client; drives the frequency choice. */
   clientBillingCycle?: string | null;
+  /** True while the owning client's schedule fetch is still outstanding. */
+  isClientBillingCycleLoading?: boolean;
 }
 
 export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
@@ -36,11 +41,16 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   onAdd,
   currencyCode,
   clientBillingCycle,
+  isClientBillingCycleLoading = false,
 }) => {
   const { t } = useTranslation('msp/contracts');
   const intentMessage = useClientCadenceFrequencyIntentMessage();
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The frequency choice is settled before the first copy, so Add stays
+  // disabled without the cycle. Settled and still unreadable means the reason
+  // has to be on the screen, not just a greyed-out button.
+  const isClientCycleUnreadable = !clientBillingCycle && !isClientBillingCycleLoading;
 
   const presetSelection = useContractLinePresetSelection({
     frequencyApprovalContext: JSON.stringify([contractId, clientBillingCycle]),
@@ -155,6 +165,9 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
+          {isClientCycleUnreadable ? (
+            <ClientCadenceCycleUnavailableNotice automationId="add-contract-lines-client-cycle-unavailable" />
+          ) : null}
           <ContractLinePresetPicker
             selection={presetSelection}
             currencyCode={currencyCode}

@@ -3196,6 +3196,7 @@
     "pointerContractLines": "Para facturar con otra frecuencia, abra la pestaña Líneas del contrato, establezca la línea en «Aniversario del contrato» y elija allí la frecuencia.",
     "pointerContractWizard": "Para facturar con otra frecuencia, cree el contrato en el asistente de contratos y elija «Facturar en el aniversario del contrato».",
     "unknownCycle": "el calendario de facturación del cliente",
+    "cycleUnavailable": "No se pudo leer el calendario de facturación de este cliente, por lo que las líneas que lo siguen no se pueden guardar aquí. Se necesita acceso de lectura de facturación para este cliente: solicítelo a un administrador e inténtelo de nuevo.",
     "perClientPeriodWithCycle": "por período de facturación del cliente ({{cycle}})",
     "perClientPeriod": "por período de facturación del cliente",
     "billedPerClientPeriod": "Se factura una vez por período de facturación del cliente ({{cycle}}).",
