@@ -140,7 +140,13 @@ describe('contract frequency audit amounts', () => {
     mocks.list.mockResolvedValue([row]);
     mocks.liveLineIds.mockResolvedValue(new Set());
     const result: any = await listContractCadenceFrequencyMismatches();
-    expect(mocks.liveLineIds).toHaveBeenCalledWith({}, { tenant: 'tenant-1', contractLineIds: ['line-1'] });
+    expect(mocks.liveLineIds).toHaveBeenCalledWith({}, {
+      tenant: 'tenant-1',
+      contractLineIds: ['line-1'],
+      // "Billing today" is a question about today: the engine loads a line only
+      // through an assignment whose date window covers the invoice window.
+      asOfDate: new Date().toISOString().slice(0, 10),
+    });
     expect(result.totalCount).toBe(1);
     expect(result.mismatches[0]).toMatchObject({
       authoredFrequency: 'quarterly', clientBillingCycle: 'monthly', isCurrentlyBilling: false,

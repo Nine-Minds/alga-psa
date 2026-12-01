@@ -810,7 +810,7 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} por período {{cycle}}; valor mensal {{billedMonthly}} (frequência registada: {{authoredMonthly}}/mês).",
-    "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa. Ao reativá-la, a taxa é cobrada uma vez por período de faturamento do cliente.",
+    "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa, ou as suas datas não incluem hoje. Quando estiver ativa, a taxa é cobrada uma vez por período de faturamento do cliente.",
     "amountUnavailable": "Montante por período indisponível; abra a linha do contrato para consultar as tarifas.",
     "loadError": "Não foi possível carregar mais linhas de contrato. Tente novamente.",
     "title": "Linhas de contrato faturadas com frequência diferente da definida",

@@ -810,7 +810,7 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} period; monthly value {{billedMonthly}} (authored frequency: {{authoredMonthly}}/month).",
-    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive. Reactivating it bills the rate once per client billing period.",
+    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.",
     "amountUnavailable": "Per-period amount unavailable; open the contract line for rate details.",
     "loadError": "Could not load more contract lines. Please try again.",
     "title": "Contract lines billing on a different frequency than authored",

@@ -810,7 +810,7 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per periodo {{cycle}}; valore mensile {{billedMonthly}} (frequenza inserita: {{authoredMonthly}}/mese).",
-    "amountDormant": "Oggi non fattura: la riga di contratto, il suo contratto o la sua assegnazione al cliente è inattiva. Riattivandola, la tariffa viene addebitata una volta per periodo di fatturazione del cliente.",
+    "amountDormant": "Oggi non fattura: la riga di contratto, il suo contratto o la sua assegnazione al cliente è inattiva, oppure le sue date non includono oggi. Quando è attiva, la tariffa viene addebitata una volta per periodo di fatturazione del cliente.",
     "amountUnavailable": "Importo per periodo non disponibile; apri la riga del contratto per i dettagli delle tariffe.",
     "loadError": "Impossibile caricare altre righe di contratto. Riprova.",
     "title": "Righe di contratto fatturate con una frequenza diversa da quella impostata",

@@ -3,7 +3,10 @@ import { tenantDb } from '@alga-psa/db';
 
 import { canonicalCadenceName } from './clientCadenceFrequencyRule';
 import { getContractMonthlyFixedValuesByContract } from './contractMonthlyValue';
-import { whereLiveClientCadenceRecurringLine } from './liveClientCadenceRecurringLine';
+import {
+  whereLiveClientCadenceRecurringLine,
+  whereRecurringLineWindowCovers,
+} from './liveClientCadenceRecurringLine';
 
 /** `clients.billing_cycle`, or null when the client is unknown. */
 export async function getClientBillingCycle(
@@ -108,6 +111,11 @@ export async function listClientCadenceLinesForClient(
  * produces no service period and no charge, so it must not appear in a count
  * that tells the MSP what the new cycle will bill, nor be offered as the example
  * amount.
+ *
+ * The assignment date window is deliberately NOT applied: a cycle change is
+ * about what this client will be charged from now on, and an assignment that
+ * starts next month bills on the new cycle when it does. Readers that state what
+ * a line charges TODAY use {@link listLiveClientCadenceLineIds} instead.
  */
 export async function listLiveClientCadenceLinesForClient(
   conn: Knex | Knex.Transaction,
@@ -135,27 +143,31 @@ export async function listLiveClientCadenceLinesForClient(
 }
 
 /**
- * Which of these client-cadence lines are actually billing, by the live-line
- * definition the materializer and the billing engine share
+ * Which of these client-cadence lines are actually billing on `asOfDate`, by the
+ * live-line definition the materializer and the billing engine share
  * (`whereLiveClientCadenceRecurringLine`: client assignment, contract header and
- * line all active, timing set).
+ * line all active, timing set) AND the assignment/line date window the engine
+ * loads a line through (`whereRecurringLineWindowCovers`).
  *
- * Deactivating an assignment leaves the contract and its lines active, and the
- * engine skips the line anyway, so a reader that states what a line bills TODAY
- * cannot answer from the line and header flags alone.
+ * Deactivating an assignment leaves the contract and its lines active, and an
+ * assignment that starts next year or ended last year is still `is_active`, so a
+ * reader that states what a line bills TODAY cannot answer from the line and
+ * header flags alone.
  */
 export async function listLiveClientCadenceLineIds(
   conn: Knex | Knex.Transaction,
-  params: { tenant: string; contractLineIds: readonly string[] },
+  params: { tenant: string; contractLineIds: readonly string[]; asOfDate: string },
 ): Promise<Set<string>> {
   if (params.contractLineIds.length === 0) return new Set();
   const db = tenantDb(conn, params.tenant);
   const query = db.table('client_contracts as cc');
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cc.contract_id');
   db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'ct.contract_id');
+  whereLiveClientCadenceRecurringLine(query);
+  whereRecurringLineWindowCovers(query, params.asOfDate);
   // DISTINCT: a contract assigned to more than one client would otherwise
   // return the same line once per assignment.
-  const rows = (await whereLiveClientCadenceRecurringLine(query)
+  const rows = (await query
     .whereIn('cl.contract_line_id', [...params.contractLineIds])
     .distinct()
     .select({ contract_line_id: 'cl.contract_line_id' })) as Array<{ contract_line_id: string }>;

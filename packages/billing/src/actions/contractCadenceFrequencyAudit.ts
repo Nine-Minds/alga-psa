@@ -42,9 +42,9 @@ export type ContractCadenceFrequencyMismatch = {
   contractCadenceSupported: boolean;
   /**
    * Whether this line bills at all today. False for dormant configuration — an
-   * inactive line, a deactivated contract, a deactivated client assignment —
-   * which still holds the mismatch but is charging nobody, so no amount is
-   * asserted for it.
+   * inactive line, a deactivated contract, a deactivated client assignment, or
+   * an assignment/line window that does not cover today — which still holds the
+   * mismatch but is charging nobody, so no amount is asserted for it.
    */
   isCurrentlyBilling: boolean;
 };
@@ -115,14 +115,16 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
   ]);
 
   // Dormant configuration is not current billing. The engine bills a line only
-  // through an ACTIVE client assignment, and deactivating one leaves the
-  // contract and its lines active, so the row's own flags would report a line
-  // nobody is being invoiced for as billing today. The mismatch still shows —
-  // it would bill on the client's schedule the moment it is reactivated — but
-  // with no asserted amount and without the "bills every ..." wording.
+  // through an ACTIVE client assignment whose date window covers the invoice
+  // window, and neither deactivating an assignment nor dating one in the future
+  // touches the contract or line flags — so the row's own flags would report a
+  // line nobody is being invoiced for as billing today. The mismatch still shows
+  // — it would bill on the client's schedule once it is live — but with no
+  // asserted amount and without the "bills every ..." wording.
   const liveLineIds = await listLiveClientCadenceLineIds(knex, {
     tenant,
     contractLineIds: rows.map((row) => row.contract_line_id),
+    asOfDate: new Date().toISOString().slice(0, 10),
   });
   const billsToday = (row: ClientCadenceFrequencyMismatchRow): boolean =>
     row.line_is_active && row.contract_is_active && row.contract_status === 'active'

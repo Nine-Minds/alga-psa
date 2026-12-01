@@ -810,7 +810,7 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} par période {{cycle}} ; valeur mensuelle {{billedMonthly}} (fréquence saisie : {{authoredMonthly}}/mois).",
-    "amountDormant": "Aucune facturation aujourd’hui : la ligne de contrat, son contrat ou son affectation client est inactive. Sa réactivation facture le tarif une fois par période de facturation client.",
+    "amountDormant": "Aucune facturation aujourd’hui : la ligne de contrat, son contrat ou son affectation client est inactive, ou ses dates ne couvrent pas aujourd’hui. Dès qu’elle est active, le tarif est facturé une fois par période de facturation client.",
     "amountUnavailable": "Montant par période indisponible ; ouvrez la ligne du contrat pour consulter les tarifs.",
     "loadError": "Impossible de charger davantage de lignes de contrat. Veuillez réessayer.",
     "title": "Lignes de contrat facturées à une fréquence différente de celle saisie",

@@ -15,6 +15,8 @@ type Call = {
   offset: number | null;
   distinct: boolean;
   wheres: Array<[string, unknown]>;
+  /** Each grouped `(a is null or a <= x)` predicate, as readable text. */
+  groups: string[][];
 };
 
 const calls: Call[] = [];
@@ -37,11 +39,28 @@ vi.mock('@alga-psa/db', () => {
   const makeBuilder = (table: string) => {
     const call: Call = {
       table, limited: null, ordered: null, counted: false, offset: null, distinct: false, wheres: [],
+      groups: [],
     };
     calls.push(call);
     const builder: any = {};
     for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere', 'whereIn']) {
-      builder[method] = (column: string, value: unknown) => {
+      builder[method] = (column: string | ((sub: unknown) => void), value: unknown) => {
+        // A grouped predicate: knex passes a sub-builder, so run the callback
+        // and record the OR group it builds.
+        if (typeof column === 'function') {
+          const group: string[] = [];
+          const sub: any = {};
+          for (const subMethod of ['where', 'orWhere', 'whereNull', 'orWhereNull']) {
+            sub[subMethod] = (subColumn: string, operator?: unknown, subValue?: unknown) => {
+              const parts = [subColumn, operator, subValue].filter((part) => part !== undefined);
+              group.push(`${subMethod}(${parts.map(String).join(' ')})`);
+              return sub;
+            };
+          }
+          column(sub);
+          call.groups.push(group);
+          return builder;
+        }
         call.wheres.push([String(column), value]);
         return builder;
       };
@@ -132,7 +151,7 @@ describe('client-cadence frequency mismatch audit queries', () => {
   it('asks the assignment whether a listed line is live', async () => {
     calls.length = 0;
     const live = await listLiveClientCadenceLineIds({} as never, {
-      tenant: 'tenant-1', contractLineIds: ['line-1', 'line-2'],
+      tenant: 'tenant-1', contractLineIds: ['line-1', 'line-2'], asOfDate: '2026-11-21',
     });
 
     expect(live).toEqual(new Set(['line-1']));
@@ -150,10 +169,32 @@ describe('client-cadence frequency mismatch audit queries', () => {
     expect(calls[0].distinct).toBe(true);
   });
 
+  // Active says nothing about dates. An assignment dated 2030 is `is_active`
+  // today, and the engine only loads a line through an assignment whose window
+  // covers the invoice window (`cc.start_date < periodEnd`,
+  // `cc.end_date >= periodStart`), with the authored line bounds narrowing it —
+  // so a future or expired assignment must not be reported as charging today.
+  it('only counts a line whose assignment and line windows cover the date', async () => {
+    calls.length = 0;
+    await listLiveClientCadenceLineIds({} as never, {
+      tenant: 'tenant-1', contractLineIds: ['line-1'], asOfDate: '2026-11-21',
+    });
+
+    expect(calls[0].groups).toEqual(expect.arrayContaining([
+      ['whereNull(cc.start_date)', 'orWhere(cc.start_date <= 2026-11-21)'],
+      ['whereNull(cc.end_date)', 'orWhere(cc.end_date >= 2026-11-21)'],
+      ['whereNull(cl.start_date)', 'orWhere(cl.start_date <= 2026-11-21)'],
+      // The line end is half-open: a line ending today billed its last day
+      // yesterday.
+      ['whereNull(cl.end_date)', 'orWhere(cl.end_date > 2026-11-21)'],
+    ]));
+  });
+
   it('asks nothing when there are no lines to check', async () => {
     calls.length = 0;
-    expect(await listLiveClientCadenceLineIds({} as never, { tenant: 'tenant-1', contractLineIds: [] }))
-      .toEqual(new Set());
+    expect(await listLiveClientCadenceLineIds({} as never, {
+      tenant: 'tenant-1', contractLineIds: [], asOfDate: '2026-11-21',
+    })).toEqual(new Set());
     expect(calls).toHaveLength(0);
   });
 });

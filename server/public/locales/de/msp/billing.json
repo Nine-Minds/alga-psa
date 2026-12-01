@@ -810,7 +810,7 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} pro {{cycle}} Zeitraum; monatlicher Wert {{billedMonthly}} (erfasste Häufigkeit: {{authoredMonthly}}/Monat).",
-    "amountDormant": "Heute keine Abrechnung: die Vertragsposition, ihr Vertrag oder ihre Kundenzuordnung ist inaktiv. Nach einer Reaktivierung wird der Tarif einmal pro Kundenabrechnungszeitraum berechnet.",
+    "amountDormant": "Heute keine Abrechnung: die Vertragsposition, ihr Vertrag oder ihre Kundenzuordnung ist inaktiv oder ihr Zeitraum umfasst den heutigen Tag nicht. Sobald sie aktiv ist, wird der Tarif einmal pro Kundenabrechnungszeitraum berechnet.",
     "amountUnavailable": "Betrag pro Zeitraum nicht verfügbar; öffnen Sie die Vertragsposition für Preisdetails.",
     "loadError": "Weitere Vertragspositionen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
     "title": "Vertragspositionen, die mit einer anderen als der erfassten Frequenz abrechnen",

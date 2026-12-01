@@ -225,18 +225,22 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).not.toMatch(/\.update\(/);
   });
 
-  // The engine bills through an ACTIVE client assignment, and deactivating one
-  // leaves the contract and its lines active, so the mismatch query's own flags
+  // The engine bills through an ACTIVE client assignment whose dates cover the
+  // invoice window, and neither deactivating an assignment nor dating one in the
+  // future touches the contract or line flags, so the mismatch query's own flags
   // cannot tell a dormant configuration from a current charge. The row stays
   // listed; the amount and the "bills every ..." wording do not.
   // Behaviour: contractCadenceFrequencyAudit.authorization.test.ts.
   it('the audit separates dormant configuration from current billing', () => {
     const source = read('../src/actions/contractCadenceFrequencyAudit.ts');
     expect(source).toContain('listLiveClientCadenceLineIds(knex, {');
+    expect(source).toContain("asOfDate: new Date().toISOString().slice(0, 10)");
     expect(source).toContain('isCurrentlyBilling: billsToday(row)');
     const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
     expect(rule).toContain('export async function listLiveClientCadenceLineIds(');
-    expect(rule).toContain('whereLiveClientCadenceRecurringLine(query)\n    .whereIn');
+    expect(rule).toContain('whereLiveClientCadenceRecurringLine(query);\n  whereRecurringLineWindowCovers(query, params.asOfDate);');
+    expect(read('../../../shared/billingClients/liveClientCadenceRecurringLine.ts'))
+      .toContain('export function whereRecurringLineWindowCovers<');
     const panel = read('../src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel.tsx');
     expect(panel).toContain("t(row.isCurrentlyBilling ? 'cadenceFrequencyAudit.row' : 'cadenceFrequencyAudit.rowDormant'");
     expect(panel).toContain("t('cadenceFrequencyAudit.amountDormant'");

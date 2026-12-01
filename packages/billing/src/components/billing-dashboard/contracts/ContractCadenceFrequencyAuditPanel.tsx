@@ -108,8 +108,9 @@ export function ContractCadenceFrequencyAuditPanel() {
                   frequency: formatCadence(row.authoredFrequency),
                   cycle: formatCadence(row.clientBillingCycle),
                   // Dormant configuration is not current billing: an inactive
-                  // line, contract or client assignment charges nothing, so the
-                  // row says what it WOULD bill instead of what it does.
+                  // line, contract or client assignment — or one whose dates do
+                  // not cover today — charges nothing, so the row says what it
+                  // WOULD bill instead of what it does.
                   defaultValue: row.isCurrentlyBilling
                     ? '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills every {{cycle}}'
                     : '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, would bill every {{cycle}}',
@@ -118,7 +119,7 @@ export function ContractCadenceFrequencyAuditPanel() {
               <p>
                 {!row.isCurrentlyBilling
                   ? t('cadenceFrequencyAudit.amountDormant', {
-                      defaultValue: 'Not billing today: the contract line, its contract or its client assignment is inactive. Reactivating it bills the rate once per client billing period.',
+                      defaultValue: 'Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.',
                     })
                   : row.periodCents != null && row.billedMonthlyCents != null && row.authoredMonthlyCents != null
                   ? t('cadenceFrequencyAudit.amount', {
