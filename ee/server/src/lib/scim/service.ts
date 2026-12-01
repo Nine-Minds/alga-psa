@@ -471,26 +471,26 @@ export class ScimProvisioningService {
         });
     } else if (link.scim_inactive_at) {
       if (user.is_inactive) {
-        try {
-          const admission = await admitInternalUserSeat(trx, this.connection.tenant, {
-            email: user.email ?? user.username,
-            existingUserId: user.user_id,
-          });
-          if (isInternalUserLicenseLimitRejected(admission)) {
-            throw new ScimError(409, admission.error);
-          }
-        } catch (error) {
-          if (error instanceof ScimError) throw error;
+        // Use the shared admission primitive so seat technicians are checked against
+        // their arrangement allocation, while ordinary users follow tenant limits.
+        const licenseCheck = await admitInternalUserSeat(trx, this.connection.tenant, {
+          email: user.email ?? user.username,
+          kind: 'user',
+          existingUserId: user.user_id,
+        }).catch((error: unknown) => {
           if (error instanceof CoManagedAdmissionError) {
             throw new ScimError(409, error.message);
           }
           throw error;
+        });
+        if (isInternalUserLicenseLimitRejected(licenseCheck)) {
+          throw new ScimError(409, licenseCheck.error);
         }
         await db.table('users').where('user_id', link.user_id).update({
           is_inactive: false,
           updated_at: trx.fn.now(),
         });
-        await assertInternalUserSeatsWithinLimit(trx, this.connection.tenant);
+        await assertInternalUserSeatsWithinLimit(trx, this.connection.tenant, licenseCheck);
         lifecycleOperation = 'reactivate';
       }
       scimInactiveAt = null;

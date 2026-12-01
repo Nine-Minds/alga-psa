@@ -13,6 +13,8 @@ import { inboundEmailReplyReceivedEventPayloadSchema } from '@alga-psa/event-sch
 import { buildInboundEmailReplyReceivedPayload } from '../streams/domainEventBuilders/inboundEmailReplyEventBuilders';
 import { normalizeRfc822MessageId } from '../../services/email/inboundEmailIdentity';
 import { normalizeEmailAddress } from '../../lib/email/addressUtils';
+import { audienceIsInternal, type CommentAudience } from '../../lib/commentAudience';
+import { type ContentAudienceReader } from '../../lib/contentAudience';
 import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { ContactModel } from '../../models/contactModel';
 import { createClientWithDefaults } from '../../models/clientCreation';
@@ -74,20 +76,6 @@ function isKnexTransaction(connection: Knex.Transaction | Knex | undefined): boo
   return Boolean(connection && 'commit' in connection && 'rollback' in connection);
 }
 
-function buildDefaultPhoneNumbers(phone?: string) {
-  const trimmedPhone = phone?.trim();
-  if (!trimmedPhone) {
-    return [];
-  }
-
-  return [{
-    phone_number: trimmedPhone,
-    canonical_type: 'work' as const,
-    is_default: true,
-    display_order: 0,
-  }];
-}
-
 function getDefaultPhoneNumber(contact: {
   default_phone_number?: string | null;
   phone_numbers: Array<{ is_default: boolean; phone_number: string }>;
@@ -122,6 +110,7 @@ export interface FindContactByEmailOutput {
   email: string;
   matched_email?: string;
   client_id: string;
+  is_inactive: boolean;
   user_id?: string;
   user_type?: 'internal' | 'client';
   client_name: string;
@@ -134,25 +123,6 @@ export interface FindContactByEmailContext {
   ticketClientId?: string | null;
   ticketContactId?: string | null;
   defaultClientId?: string | null;
-}
-
-export interface CreateOrFindContactInput {
-  email: string;
-  name?: string;
-  client_id: string;
-  phone?: string;
-  title?: string;
-}
-
-export interface CreateOrFindContactOutput {
-  id: string;
-  name: string;
-  email: string;
-  client_id: string;
-  phone?: string;
-  title?: string;
-  created_at: string;
-  is_new: boolean;
 }
 
 export interface FindTicketByEmailThreadInput {
@@ -274,6 +244,7 @@ export async function findContactByEmail(
           email: normalizeEmailAddress(internalUser.email) ?? normalizedEmail,
           matched_email: normalizedEmail,
           client_id: '',
+          is_inactive: false,
           user_id: internalUser.user_id,
           user_type: 'internal' as const,
           client_name: '',
@@ -287,6 +258,7 @@ export async function findContactByEmail(
           'contacts.full_name as name',
           'contacts.email',
           'contacts.client_id',
+          'contacts.is_inactive',
           db.subquery('users')
             .select('users.user_id')
             .whereRaw('users.contact_id = contacts.contact_name_id')
@@ -684,92 +656,6 @@ export async function resolveEffectiveInboundTicketDefaults(
       fallbackReason,
     };
   });
-}
-
-/**
- * Create or find contact by email and client
- */
-export async function createOrFindContact(
-  input: CreateOrFindContactInput,
-  tenant: string
-): Promise<CreateOrFindContactOutput> {
-  const { withAdminTransaction } = await import('@alga-psa/db');
-  const normalizedEmail = normalizeEmailAddress(input.email);
-
-  if (!normalizedEmail) {
-    throw new Error('Invalid email address');
-  }
-
-  const result = await withAdminTransaction(async (trx: Knex.Transaction) => {
-      // First try to find existing contact
-      const existingContact = await ContactModel.getContactByEmail(normalizedEmail, tenant, trx);
-
-      if (existingContact && existingContact.client_id === input.client_id) {
-        return {
-          id: existingContact.contact_name_id,
-          name: existingContact.full_name,
-          email: existingContact.email || normalizedEmail,
-          client_id: existingContact.client_id,
-          phone: getDefaultPhoneNumber(existingContact),
-          title: existingContact.role || undefined,
-          created_at: existingContact.created_at ? new Date(existingContact.created_at).toISOString() : new Date().toISOString(),
-          is_new: false
-        };
-      }
-
-      const createdContact = await ContactModel.createContact({
-        full_name: input.name || normalizedEmail,
-        email: normalizedEmail,
-        client_id: input.client_id,
-        phone_numbers: buildDefaultPhoneNumbers(input.phone),
-        role: input.title,
-      }, tenant, trx);
-
-      const createdAt = createdContact.created_at ? new Date(createdContact.created_at).toISOString() : new Date().toISOString();
-      return {
-        id: createdContact.contact_name_id,
-        name: createdContact.full_name,
-        email: createdContact.email || normalizedEmail,
-        client_id: createdContact.client_id || input.client_id,
-        phone: getDefaultPhoneNumber(createdContact),
-        title: createdContact.role || input.title,
-        created_at: createdAt,
-        is_new: true,
-        // carried out of the transaction so the event is published only after it commits
-        __created: createdContact,
-      };
-    });
-
-  const { __created, ...output } = result as typeof result & { __created?: any };
-  if (__created) {
-    // LEVERAGE: pattern contact-event-publish — CONTACT_CREATED after commit; withAdminTransaction does not flush registerAfterCommit hooks, so publish here.
-    await publishWorkflowEvent({
-      eventType: 'CONTACT_CREATED',
-      payload: buildContactCreatedPayload(contactCreatedParamsFor(__created, output.created_at)),
-      ctx: { tenantId: tenant, occurredAt: output.created_at },
-      idempotencyKey: `contact_created:${__created.contact_name_id}`,
-    }).catch((error) => {
-      console.warn('createOrFindContact: CONTACT_CREATED publish failed', { tenantId: tenant, contactId: __created.contact_name_id, error: error instanceof Error ? error.message : String(error) });
-    });
-  }
-  return output as CreateOrFindContactOutput;
-}
-
-function contactCreatedParamsFor(contact: any, createdAt: string): Parameters<typeof buildContactCreatedPayload>[0] {
-  return {
-    contactId: contact.contact_name_id,
-    clientId: contact.client_id,
-    fullName: contact.full_name,
-    email: contact.email ?? undefined,
-    primaryEmailCanonicalType: contact.primary_email_canonical_type ?? null,
-    primaryEmailCustomTypeId: contact.primary_email_custom_type_id ?? null,
-    primaryEmailType: contact.primary_email_type ?? null,
-    additionalEmailAddresses: contact.additional_email_addresses ?? [],
-    phoneNumbers: contact.phone_numbers ?? [],
-    defaultPhoneNumber: contact.default_phone_number || undefined,
-    defaultPhoneType: contact.default_phone_type || undefined,
-    createdAt,
-  };
 }
 
 // LEVERAGE: pattern contact-create-with-event
@@ -1280,14 +1166,23 @@ export async function createTicketFromEmail(
     subcategory_id?: string;
     location_id?: string;
     entered_by?: string | null;
-    assigned_to?: string;
+    assigned_to?: string | null;
     email_metadata?: any;
     attributes?: Record<string, unknown> | null;
+    /**
+     * The contact who sent the inbound email, when that is not the ticket's contact. `contact_id`
+     * says whose ticket it is; this says who acted. Omitted: the ticket contact is the sender (the
+     * usual case). `null`: no contact sent it, e.g. an internal user forwarded a client's email and
+     * the ticket was filed under that client's contact.
+     */
+    sender_contact_id?: string | null;
   },
   tenant: string,
   userId?: string,
   executionOptions?: InboundEmailExecutionOptions
 ): Promise<{ ticket_id: string; ticket_number: string }> {
+  const senderContactId =
+    ticketData.sender_contact_id === undefined ? ticketData.contact_id : ticketData.sender_contact_id;
   const { withAdminTransaction } = await import('@alga-psa/db');
   const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
   const { WorkflowEventPublisher } = await import('../adapters/workflowEventPublisher');
@@ -1299,26 +1194,17 @@ export async function createTicketFromEmail(
       // Durable inbound processing injects its transactional outbox publisher.
       // Every other path defers event-bus publication until this transaction commits.
       const eventPublisher = executionOptions?.eventPublisher ?? new WorkflowEventPublisher({ transaction: trx });
-      const db = tenantDb(trx, tenant);
-      // Determine assigned_to: use provided value or fall back to board's default
-      let assignedTo = ticketData.assigned_to;
-      if (!assignedTo && ticketData.board_id) {
-        const board = await db.table('boards')
-          .select('default_assigned_to')
-          .where({ board_id: ticketData.board_id })
-          .first();
-        if (board?.default_assigned_to) {
-          assignedTo = board.default_assigned_to;
-        }
-      }
+      // Explicit email routing is passed through; omitted fields inherit board
+      // defaults at TicketModel.createTicket's shared insert seam.
+      const assignedTo = ticketData.assigned_to;
 
       // A matched contact with no user account is the actor of the inbound ticket.
       // Without one, TICKET_CREATED is published as a SYSTEM actor with no userId.
       const creationEvents =
-        !userId && ticketData.contact_id
+        !userId && senderContactId
           ? ticketCreationWithActor(
               eventPublisher,
-              { actorType: 'CONTACT', actorContactId: ticketData.contact_id },
+              { actorType: 'CONTACT', actorContactId: senderContactId },
               'inbound email ticket: sender matched a contact'
             )
           : eventPublisher;
@@ -1360,14 +1246,23 @@ export async function createTicketFromEmail(
         ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,
       }, tenant, trx, {}, creationEvents, analyticsTracker, userId, 3);
 
-      // Publish TICKET_ASSIGNED event if an agent was assigned
+      // Shared creation may apply a board user or team lead. Use the persisted
+      // assignment while retaining the publisher's transaction/outbox semantics.
+      const createdTicket = await tenantDb(trx, tenant).table('tickets')
+        .where({ ticket_id: result.ticket_id })
+        .first('assigned_to');
+      if (!createdTicket) {
+        throw new Error('Created ticket could not be reloaded after insert.');
+      }
+      const finalAssignedTo = createdTicket.assigned_to;
+
       // Note: Event publishing failure should not prevent ticket creation
-      if (assignedTo) {
+      if (finalAssignedTo) {
         try {
           await eventPublisher.publishTicketAssigned({
             tenantId: tenant,
             ticketId: result.ticket_id,
-            userId: assignedTo,
+            userId: finalAssignedTo,
             assignedByUserId: userId || ticketData.entered_by || undefined
           });
         } catch (eventError) {
@@ -1408,10 +1303,10 @@ export async function createTicketFromEmail(
           eventType: TICKET_ACTIVITY_EVENT.CREATED,
           entityType: TICKET_ACTIVITY_ENTITY.TICKET,
           entityId: result.ticket_id,
-          actor: ticketData.contact_id
+          actor: senderContactId
             ? {
                 actorType: TICKET_ACTIVITY_ACTOR.EMAIL_SENDER,
-                contactId: ticketData.contact_id,
+                contactId: senderContactId,
                 userId: userId ?? null,
               }
             : {
@@ -1440,10 +1335,10 @@ export async function createTicketFromEmail(
           eventType: TICKET_ACTIVITY_EVENT.INBOUND_EMAIL_RECEIVED,
           entityType: TICKET_ACTIVITY_ENTITY.EMAIL,
           entityId: safeEmailMeta?.messageId ?? null,
-          actor: ticketData.contact_id
+          actor: senderContactId
             ? {
                 actorType: TICKET_ACTIVITY_ACTOR.EMAIL_SENDER,
-                contactId: ticketData.contact_id,
+                contactId: senderContactId,
               }
             : { actorType: TICKET_ACTIVITY_ACTOR.SYSTEM },
           source: TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL,
@@ -1589,9 +1484,24 @@ export async function createCommentFromEmail(
     author_id?: string;
     contact_id?: string;
     metadata?: any;
-    // Keep this comment in-app only (no tech email). Set for the first comment on a new
-    // inbound-email ticket, which the TICKET_CREATED email already covers.
+    /**
+     * A seat technician's reply: who is writing and the audience the reply is stored with
+     * (`resolveInboundReplyAudience`). The comment writer still decides whether they may write it.
+     * Absent for every other sender, whose reply follows the native rules.
+     */
+    audience?: { author: ContentAudienceReader; audience: CommentAudience };
+    // Keep this comment in-app only (no tech email). Still honored for callers that suppress
+    // without opening a ticket; the opener call sites use `opensTicket`, which implies it.
     suppressTechEmailNotification?: boolean;
+    /**
+     * This comment is the inbound email that opened its ticket (the first comment on a brand-new
+     * ticket). Stored as top-level `metadata.opensTicket` (NOT under `metadata.email`, which is
+     * redacted for client principals) and implies in-app-only: the TICKET_CREATED email already
+     * covers it. Reply paths never set this.
+     */
+    opensTicket?: boolean;
+    /** Non-inline attachment count of the opening email. Only written with `opensTicket`; omit when unknown. */
+    attachmentCount?: number;
     inboundReplyEvent?: {
       messageId: string;
       threadId?: string;
@@ -1632,6 +1542,16 @@ export async function createCommentFromEmail(
         ? 'internal'
         : 'system';
 
+  const suppressTechEmail = Boolean(commentData.opensTicket) || (commentData.suppressTechEmailNotification ?? false);
+  const openerMetadata: Record<string, unknown> = commentData.opensTicket
+    ? {
+        opensTicket: true,
+        ...(typeof commentData.attachmentCount === 'number' && Number.isFinite(commentData.attachmentCount) && commentData.attachmentCount >= 0
+          ? { attachmentCount: Math.floor(commentData.attachmentCount) }
+          : {}),
+      }
+    : {};
+
   const createCommentInTransaction = async (content: string): Promise<string> =>
     withAdminTransaction(async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
@@ -1640,13 +1560,13 @@ export async function createCommentFromEmail(
       const eventPublisher =
         executionOptions?.eventPublisher ??
         new WorkflowEventPublisher({
-          suppressCommentEmail: commentData.suppressTechEmailNotification ?? false,
+          suppressCommentEmail: suppressTechEmail,
           transaction: trx,
         });
       // The durable outbox publisher distinguishes the initial comment (in-app
       // only) from a reply comment; drive that from this call's flag.
       if (eventPublisher && typeof (eventPublisher as any).setSuppressCommentEmail === 'function') {
-        (eventPublisher as any).setSuppressCommentEmail(commentData.suppressTechEmailNotification ?? false);
+        (eventPublisher as any).setSuppressCommentEmail(suppressTechEmail);
       }
       const analyticsTracker = executionOptions?.analyticsTracker ?? new WorkflowAnalyticsTracker();
 
@@ -1655,40 +1575,40 @@ export async function createCommentFromEmail(
         ticket_id: commentData.ticket_id,
         content,
         parent_comment_id: commentData.parent_comment_id,
-        is_internal: false,
+        is_internal: commentData.audience ? audienceIsInternal(commentData.audience.audience) : false,
+        ...(commentData.audience
+          ? { collaboration_audience: commentData.audience.audience, audience_author: commentData.audience.author }
+          : {}),
         is_resolution: false,
         author_type: ticketModelAuthorType,
         author_id: commentData.author_id,
         contact_id: commentData.contact_id,
-        metadata: buildInboundEmailCommentMetadata(
-          commentData.metadata,
-          commentData.inboundReplyEvent
-            ? {
-                provider: commentData.inboundReplyEvent.provider,
-                from: commentData.inboundReplyEvent.from,
-              }
-            : undefined
-        )
+        metadata: {
+          ...buildInboundEmailCommentMetadata(
+            commentData.metadata,
+            commentData.inboundReplyEvent
+              ? {
+                  provider: commentData.inboundReplyEvent.provider,
+                  from: commentData.inboundReplyEvent.from,
+                }
+              : undefined
+          ),
+          ...openerMetadata,
+        }
       }, tenant, trx, eventPublisher, analyticsTracker, userId);
 
-      // Only update response state if tracking is enabled for this tenant
-      const tenantSettingsRow = await db.table('tenant_settings')
-        .select('ticket_display_settings')
-        .first();
-      const responseStateEnabled = (tenantSettingsRow?.ticket_display_settings as any)?.responseStateTrackingEnabled ?? true;
-
-      // D3: response state follows the comment's final stored visibility, never the
-      // requested flag or the parent thread's. An internal comment must not flip it.
-      if (responseStateEnabled && !result.is_internal) {
-        if (normalizedAuthorType === 'client') {
-          await db.table('tickets')
-            .where({ ticket_id: commentData.ticket_id })
-            .update({ response_state: 'awaiting_internal' });
-        } else if (normalizedAuthorType === 'internal') {
-          await db.table('tickets')
-            .where({ ticket_id: commentData.ticket_id })
-            .update({ response_state: 'awaiting_client' });
-        }
+      // Apply the shared response-state rules to the comment's final visibility.
+      // The announcer writes to the durable outbox on inbound-email paths.
+      if (normalizedAuthorType === 'client' || normalizedAuthorType === 'internal') {
+        const { applyCommentResponseState, announcerFor } = await import('../../lib/tickets/responseState');
+        await applyCommentResponseState(trx, {
+          tenant,
+          ticketId: commentData.ticket_id,
+          authorType: normalizedAuthorType,
+          isInternal: result.is_internal,
+          userId: commentData.author_id ?? userId ?? null,
+          announce: announcerFor(eventPublisher),
+        });
       }
 
       // Activity row for the inbound-email comment. Source is always
@@ -1878,7 +1798,7 @@ export async function parseEmailReplyBody(
 export async function findTicketByReplyToken(
   token: string,
   tenant: string
-): Promise<{ ticketId?: string; commentId?: string; projectId?: string; metadata?: unknown } | null> {
+): Promise<{ ticketId?: string; commentId?: string; projectId?: string; metadata?: unknown; expiryValid: boolean } | null> {
   if (!token) {
     return null;
   }
@@ -1894,11 +1814,26 @@ export async function findTicketByReplyToken(
       return null;
     }
 
+    const expiry = record.expires_at instanceof Date
+      ? record.expires_at.getTime()
+      : typeof record.expires_at === 'string'
+        ? Date.parse(record.expires_at)
+        : Number.NaN;
+    const expiryValid = Number.isFinite(expiry) && expiry > Date.now();
+
+    // Expired native tokens are ordinary misses. Keep a known co-managed token
+    // visible to admission so an expired credential cannot fall through to a
+    // matching thread header or new-ticket creation.
+    if (!expiryValid && !token.trim().toLowerCase().startsWith('cm1:') && !token.trim().toLowerCase().startsWith('cm2:')) {
+      return null;
+    }
+
     return {
       ticketId: record.ticket_id || undefined,
       commentId: record.comment_id || undefined,
       projectId: record.project_id || undefined,
       metadata: record.metadata ?? undefined,
+      expiryValid,
     };
   });
 }

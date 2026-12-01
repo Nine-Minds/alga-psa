@@ -110,7 +110,14 @@ const persistedReaderExclusions = new Set([
 // inventory snapshot was taken; they are excluded from the snapshot equality
 // check so the inventory remains an accurate record of its point in time.
 const billingCycleAlignmentPostInventoryRefs = new Set([
+  // Atomic quick-add contract saves extracted preset copying into a shared
+  // transactional service after the pass-0 snapshot.
+  'packages/billing/src/services/contractLinePresetCopyService.ts',
   'packages/billing/src/services/quoteConversionService.ts',
+  // Quote-to-contract quantity parity moved line construction into a shared
+  // builder and added alignment comparison coverage after the pass-0 snapshot.
+  'shared/billingClients/quoteToContractLines.ts',
+  'server/src/test/infrastructure/billing/quotes/quoteConversion.test.ts',
   // Prepaid balance alert subscriber integration test (feature/low-balance-alerts)
   // seeds billing_cycle_alignment in fixtures; landed after the pass-0 snapshot.
   'server/src/lib/eventBus/subscribers/prepaidBalanceAlertSubscriber.integration.test.ts',
@@ -152,8 +159,19 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
-  // alga-2026-0002945: invoice REST update field classification lists recurring service-period columns as lifecycle-owned.
-  'server/src/lib/api/schemas/invoiceUpdateFields.ts',
+  // Hot-path budget clock regression evaluates the calendar month-end close policy
+  // against an arrears window carrying service-period bounds.
+  'server/src/test/contract/hotPathQueryBudget.db.test.ts',
+  // alga-2026-0003012: shared invoice field policy classifies service-period fields for create and update.
+  'server/src/lib/api/schemas/invoiceFieldPolicy.ts',
+  // Bundle presentation compares component quantities across billed periods.
+  'packages/billing/src/lib/invoiceBundleComponents/bundleComponents.test.ts',
+  'packages/billing/src/lib/invoiceBundleComponents/components.ts',
+  'packages/billing/src/lib/invoiceBundleComponents/preview.ts',
+  'packages/billing/src/lib/invoiceBundleComponents/previousPeriod.ts',
+  'packages/billing/src/lib/invoiceBundleComponents/snapshot.ts',
+  'packages/client-portal/src/components/billing/InvoiceDetailsDialog.bundleRows.test.tsx',
+  'server/src/test/integration/billing/invoiceBundleComponentRows.integration.test.ts',
   // alga-2026-0002883 (CM T0-2): late approved hourly time loader reads persisted service-period fields.
   'packages/billing/src/lib/billing/lateHourlyTime.ts',
   // alga-2026-0002883 (CM T0-2): late approved hourly time integration test seeds persisted service-period fields.
@@ -290,7 +308,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/billing/tests/accounting/accountingExportValidation.rules.test.ts',
   'packages/billing/tests/automaticInvoices.groupedParentRows.test.tsx',
   'packages/billing/tests/recurringApprovalBlockers.servicePeriodBoundary.test.ts',
-  'packages/integrations/src/lib/xero/__tests__/xeroInvoiceMapping.test.ts',
+  'server/src/test/unit/accounting/xeroInvoiceMapping.test.ts',
   // Two-way Xero reconciliation fixtures persist export-line service periods;
   // this suite was introduced after the pass-0 snapshot.
   'server/src/test/integration/accounting/xeroInboundReconciliation.integration.test.ts',
@@ -401,6 +419,12 @@ const servicePeriodPostInventoryRefs = new Set([
   // materialization and coverage-audit actions above, they landed after the pass-0 snapshot.
   'packages/billing/src/actions/arrearsOnlyLineGaps.ts',
   'packages/billing/src/actions/arrearsOnlyLineRepair.ts',
+  // Accounting export projects persisted recurring-detail service periods onto
+  // export lines through one shared module, used by both the invoice selector
+  // and validation, so fixed lines with several service periods export correctly.
+  'packages/billing/src/services/accountingExportServicePeriods.ts',
+  'server/src/test/integration/accounting/fixedLineMultiServicePeriods.integration.test.ts',
+  'server/src/test/unit/accounting/accountingExportServicePeriods.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

@@ -1,3 +1,4 @@
+import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import type { Knex } from 'knex';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import {
@@ -17,9 +18,8 @@ import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import { createLocation } from '@alga-psa/clients/models';
-import { queueContactCreated } from '@alga-psa/clients/lib/contactEvents';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
-import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { createAssetInTransaction } from '@alga-psa/assets/actions';
 // LEVERAGE: pattern asset-attribute-coercion — same coercion used by planner validation.
@@ -193,7 +193,7 @@ function countryNameForCode(countryCode: string): string | null {
   }
 }
 
-/** Contacts via ContactModel.createContact (transaction-scoped). */
+/** Contacts via the actor create command, as the user who started the run (transaction-scoped). */
 export class ContactMigrationApplier implements EntityApplier {
   readonly entityType = 'contacts' as const;
   readonly targetEntityType = 'contact';
@@ -256,8 +256,15 @@ export class ContactMigrationApplier implements EntityApplier {
       throw new Error('Contact has no email address; the contact model requires one.');
     }
 
-    const contact = await ContactModel.createContact(
-      {
+    // The run's user creates the contact through the one command (RBAC, record-create scope, scope-projected
+    // duplicate check, one `contact.created`). The per-record savepoint is a knex savepoint, so a failed record
+    // unwinds its queued event with it; the command's default publisher is therefore the only one. A refusal
+    // throws and surfaces as this record's failure outcome.
+    const actor = await context.contactCreateActor(trx);
+    const contact = await createContactAs(trx, {
+      tenant: context.tenant,
+      actor,
+      input: {
         full_name: fullName,
         email: record.email,
         client_id: clientId ?? undefined,
@@ -266,10 +273,7 @@ export class ContactMigrationApplier implements EntityApplier {
           ? [{ phone_number: record.phone, is_default: true }]
           : undefined,
       },
-      context.tenant,
-      trx
-    );
-    queueContactCreated(trx, context.tenant, contact as any);
+    });
 
     return {
       targetEntityType: this.targetEntityType,
@@ -539,7 +543,9 @@ export class AssetMigrationApplier implements EntityApplier {
     const assetInput = {
       asset_type: assetTypeSlug,
       client_id: clientId,
-      asset_tag: record.serial_number ?? record.source_record_id,
+      // The source record id is an import identity, not a physical label.
+      // AMP currently has no physical-tag field, so creation allocates from
+      // the shared tenant sequence while serial_number remains explicit.
       name: record.name,
       // FR-B2: keep the source lifecycle state when the tenant has a status
       // with that slug or label; otherwise fall back to `active`.
@@ -739,6 +745,7 @@ export class VendorProductMigrationApplier implements EntityApplier {
 }
 
 export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
+  ...WORKSPACE_APPLIERS,
   organizations: new OrganizationMigrationApplier(),
   locations: new LocationMigrationApplier(),
   contacts: new ContactMigrationApplier(),

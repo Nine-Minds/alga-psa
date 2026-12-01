@@ -14,6 +14,8 @@ const getTicketFormDataMock = vi.fn();
 const getTicketStatusesMock = vi.fn();
 const getContactsByClientMock = vi.fn();
 const getClientLocationsMock = vi.fn();
+const getClientByIdMock = vi.fn();
+const searchClientsForPickerMock = vi.fn();
 const pushMock = vi.fn();
 
 vi.mock('next/server', () => ({
@@ -65,8 +67,12 @@ vi.mock('../../actions/ticketFormActions', () => ({
 
 vi.mock('../../actions/clientLookupActions', () => ({
   getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
-  getClientLocations: (...args: unknown[]) => getClientLocationsMock(...args)
+  getClientLocations: (...args: unknown[]) => getClientLocationsMock(...args),
+  getContactEffectiveLocation: vi.fn().mockResolvedValue({ locationId: null, locations: [], workArrangement: null }),
+  getClientById: (...args: unknown[]) => getClientByIdMock(...args),
+  searchClientsForPicker: (...args: unknown[]) => searchClientsForPickerMock(...args)
 }));
+
 
 // Lightweight non-modal Dialog: the real radix-based Dialog aria-hides sibling
 // content (the QuickAddContact/QuickAddClient mocks render as siblings), which
@@ -88,7 +94,7 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
   __esModule: true,
-  ClientPicker: function ClientPickerMock({ onSelect, selectedClientId, onAddNew, clients }: any) {
+  ClientPicker: function ClientPickerMock({ onSelect, selectedClientId, onAddNew, searchClients, clients }: any) {
     useEffect(() => {
       if (!selectedClientId) {
         onSelect('client-1');
@@ -97,7 +103,8 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
     return (
       <div data-testid="client-picker">
         <div data-testid="client-picker-value">{selectedClientId}</div>
-        <div data-testid="client-picker-count">{clients.length}</div>
+        <div data-testid="client-picker-async">{String(searchClients === searchClientsForPickerMock || typeof searchClients === 'function')}</div>
+        <div data-testid="client-picker-full-list">{String(clients !== undefined)}</div>
         <button type="button" onClick={() => onSelect('client-2')}>
           Pick other client
         </button>
@@ -334,6 +341,12 @@ vi.mock('@alga-psa/tickets/actions', () => ({
   }),
   getTicketCategories: vi.fn(),
   getAllBoards: vi.fn()
+}));
+
+const checkCurrentUserPermissionsMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: true }]));
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
 
 vi.mock('../../actions/ticketCategoryActions', () => ({
@@ -663,13 +676,13 @@ describe('QuickAddTicket prefills', () => {
     uploadDocumentMock.mockReset();
     getContactsByClientMock.mockResolvedValue([]);
     getClientLocationsMock.mockResolvedValue([]);
+    getClientByIdMock.mockImplementation(async (id: string) => ({ client_id: id, client_name: id, client_type: 'company' }));
     getTicketFormDataMock.mockResolvedValue({
       users: [],
       boards: [{ board_id: 'board-1', board_name: 'Support' }],
       priorities: [{ priority_id: 'priority-1', priority_name: 'High' }],
-      clients: [{ client_id: 'client-1', client_name: 'Acme', client_type: 'company' }],
       statuses: [{ status_id: 'status-1', name: 'Open' }],
-      selectedClient: { client_id: 'client-1', client_type: 'company' }
+      selectedClient: { client_id: 'client-1', client_name: 'Acme', client_type: 'company' }
     });
     getTicketStatusesMock.mockResolvedValue([
       { status_id: 'status-1', name: 'Open', is_default: true, is_closed: false },
@@ -821,7 +834,6 @@ describe('QuickAddTicket prefills', () => {
       users: [],
       boards: [{ board_id: 'board-1', board_name: 'Support' }],
       priorities: [{ priority_id: 'priority-1', priority_name: 'High' }],
-      clients: [{ client_id: 'client-1', client_name: 'Acme', client_type: 'company' }],
       statuses: [{ status_id: 'status-1', name: 'Open' }],
     });
 
@@ -834,17 +846,37 @@ describe('QuickAddTicket prefills', () => {
     );
 
     await screen.findByRole('button', { name: /\+ add new client/i }, { timeout: 5000 });
-    expect(screen.getByTestId('client-picker-count')).toHaveTextContent('1');
+    // Async mode: the picker is server-searched and never receives a full client list.
+    expect(screen.getByTestId('client-picker-async')).toHaveTextContent('true');
+    expect(screen.getByTestId('client-picker-full-list')).toHaveTextContent('false');
 
     fireEvent.click(screen.getByRole('button', { name: /\+ add new client/i }));
     fireEvent.click(screen.getByRole('button', { name: /create client/i }));
 
     await waitFor(() => expect(screen.queryByTestId('quick-add-client-dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByTestId('client-picker-count')).toHaveTextContent('2'));
     expect(screen.getByTestId('client-picker-value')).toHaveTextContent('client-new');
   });
 
+  it('T041-seat: a caller without ticket settings authority is not offered "add new category"', async () => {
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: false }]);
+    render(
+      <QuickAddTicket
+        open={true}
+        onOpenChange={() => undefined}
+        onTicketAdded={() => undefined}
+      />
+    );
+
+    await waitFor(() => expect(checkCurrentUserPermissionsMock).toHaveBeenCalled());
+    // The category picker renders once the form has loaded and board-1 is selected; only then is the
+    // absence of the control meaningful.
+    await screen.findByTestId('category-picker', {}, { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: /\+ add new category/i })).not.toBeInTheDocument();
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: true }]);
+  });
+
   it('T041: clicking add new category opens QuickAddCategory with the selected board id', async () => {
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: true }]);
     render(
       <QuickAddTicket
         open={true}
@@ -905,9 +937,9 @@ describe('QuickAddTicket prefills', () => {
       />
     );
 
-    await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
-
-    fireEvent.click(screen.getByRole('button', { name: 'Paste Image' }));
+    // Wait for the form itself: the formData mock's call count carries over between (shuffled) tests,
+    // so it alone does not mean the loading state has ended.
+    fireEvent.click(await screen.findByRole('button', { name: 'Paste Image' }, { timeout: 5000 }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByTestId('confirmation-dialog')).toBeInTheDocument();
@@ -1001,12 +1033,8 @@ describe('QuickAddTicket prefills', () => {
       users: [],
       boards: [{ board_id: 'board-1', board_name: 'Support' }],
       priorities: [{ priority_id: 'priority-1', priority_name: 'High' }],
-      clients: [
-        { client_id: 'client-1', client_name: 'Acme', client_type: 'company' },
-        { client_id: 'client-2', client_name: 'Emerald City', client_type: 'company' },
-      ],
       statuses: [{ status_id: 'status-1', name: 'Open' }],
-      selectedClient: { client_id: 'client-1', client_type: 'company' },
+      selectedClient: { client_id: 'client-1', client_name: 'Acme', client_type: 'company' },
     });
 
     render(
