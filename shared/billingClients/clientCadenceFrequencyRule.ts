@@ -48,7 +48,7 @@ const SUPPORTED_CONTRACT_CADENCE_FREQUENCY_SET = new Set<string>(SUPPORTED_CONTR
  * it an `annual` contract-cadence line the engine does bill looked unsupported,
  * and an `annual` line on an `annually` client looked like a mismatch.
  */
-const CADENCE_SPELLING_ALIASES: Record<string, string> = {
+export const CADENCE_SPELLING_ALIASES: Readonly<Record<string, string>> = {
   annual: 'annually',
   semiannually: 'semi-annually',
   semi_annually: 'semi-annually',

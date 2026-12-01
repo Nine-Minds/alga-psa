@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
-import { canonicalCadenceName } from './clientCadenceFrequencyRule';
+import { CADENCE_SPELLING_ALIASES, canonicalCadenceName } from './clientCadenceFrequencyRule';
 import { getContractMonthlyFixedValuesByContract } from './contractMonthlyValue';
 import {
   whereLiveClientCadenceRecurringLine,
@@ -250,12 +250,19 @@ export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
 
 /**
  * Canonical cadence spelling as SQL, so the database returns the mismatching
- * rows instead of every client-cadence line in the tenant. It applies exactly
- * the fold {@link canonicalCadenceName} applies ('semi_annually' is
- * 'semi-annually'); the JS filter below stays the authority.
+ * rows instead of every client-cadence line in the tenant. Generated from the
+ * one alias table {@link canonicalCadenceName} folds with, because the count
+ * below has no JS filter to correct it: a spelling folded in JS but not here
+ * would be counted as a mismatch the list then drops. Matched whole-value
+ * rather than by `replace`, which would rewrite 'annually' into 'annuallyly'.
  */
-const canonicalCadenceSql = (column: string): string =>
-  `replace(lower(trim(${column})), 'semi_annually', 'semi-annually')`;
+const canonicalCadenceSql = (column: string): string => {
+  const normalized = `lower(trim(${column}))`;
+  const whens = Object.entries(CADENCE_SPELLING_ALIASES)
+    .map(([alias, canonical]) => `when '${alias}' then '${canonical}'`)
+    .join(' ');
+  return `(case ${normalized} ${whens} else ${normalized} end)`;
+};
 
 export type ClientCadenceFrequencyMismatchFilter = {
   tenant: string;

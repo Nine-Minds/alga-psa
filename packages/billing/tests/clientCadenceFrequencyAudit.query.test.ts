@@ -99,6 +99,7 @@ import {
   listClientCadenceFrequencyMismatches,
   listLiveClientCadenceLineIds,
 } from '../../../shared/billingClients/clientCadenceLineFrequency';
+import { CADENCE_SPELLING_ALIASES } from '../../../shared/billingClients/clientCadenceFrequencyRule';
 
 describe('client-cadence frequency mismatch audit queries', () => {
   it('caps the rows it reads, deterministically ordered', async () => {
@@ -127,6 +128,38 @@ describe('client-cadence frequency mismatch audit queries', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].counted).toBe(true);
     expect(calls[0].limited).toBeNull();
+  });
+
+  // The count reads the SQL predicate alone — there is no row for a JS filter
+  // to drop — so the SQL fold has to be the one `canonicalCadenceName` applies.
+  // A spelling folded in JS but not here is counted as a mismatch the list then
+  // drops, and the dashboard badge disagrees with the panel under it.
+  it('folds every alias spelling in SQL, exactly as the JS filter does', async () => {
+    calls.length = 0;
+    await countClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1' });
+    const raw = calls[0].wheres.map(([sql]) => sql).join(' ');
+
+    for (const [alias, canonical] of Object.entries(CADENCE_SPELLING_ALIASES)) {
+      expect(raw).toContain(`when '${alias}' then '${canonical}'`);
+    }
+    // Substring replacement would rewrite 'annually' into 'annuallyly'.
+    expect(raw).not.toContain('replace(');
+  });
+
+  it('lists no mismatch for two spellings of one cadence', async () => {
+    calls.length = 0;
+    ROWS.push({
+      ...ROWS[0],
+      contract_line_id: 'line-2',
+      billing_frequency: 'annual',
+      client_billing_cycle: 'annually',
+    });
+    try {
+      const rows = await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5 });
+      expect(rows.map((row) => row.contract_line_id)).toEqual(['line-1']);
+    } finally {
+      ROWS.length = 1;
+    }
   });
 
   // The caller's client read authorization goes INTO both statements. Narrowing
