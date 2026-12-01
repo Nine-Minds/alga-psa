@@ -513,6 +513,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const [ticket, setTicket] = useState(initialTicket);
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
+    // Children lock their workflow fields only under a sync_updates master;
+    // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
+    const bundleWorkflowLocked = isChildWorkflowLocked({
+        isBundledChild: Boolean(bundle?.isBundleChild),
+        masterSettings: { mode: bundle?.mode },
+    });
     const [cardTitleVisible, setCardTitleVisible] = useState(true);
     const cardTitleRef = useRef<HTMLHeadingElement>(null);
     const [isEmailNotificationLogsDrawerOpen, setIsEmailNotificationLogsDrawerOpen] = useState(false);
@@ -765,13 +771,17 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // whether that comment also closes the ticket.
     const statusAfterPostingOptions = useMemo(() => {
         const boardId = ticket.board_id;
-        if (!boardId) {
+        // A child under a sync_updates master has its workflow fields locked —
+        // both status selects on the screen are disabled and the write refuses
+        // status_id — so the composer offers nothing rather than a status whose
+        // refusal would take the comment down with it.
+        if (!boardId || bundleWorkflowLocked) {
             return [];
         }
         return (statusOptions || [])
             .filter((opt) => opt.board_id === boardId && opt.value !== ticket.status_id)
             .map(({ value, label, is_closed }) => ({ value, label, is_closed: !!is_closed }));
-    }, [statusOptions, ticket.board_id, ticket.status_id]);
+    }, [statusOptions, ticket.board_id, ticket.status_id, bundleWorkflowLocked]);
 
     const addResolutionComment = useCallback(async (
         resolution: string,
@@ -2302,8 +2312,15 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 } else if (openStatusChangeRequested) {
                     // The comment and the status landed together on the server's own
                     // transaction (see statusAfterPosting above); mirror the new status
-                    // locally instead of re-fetching the whole ticket.
-                    setTicket((prev: any) => ({ ...prev, status_id: openStatusId }));
+                    // locally instead of re-fetching the whole ticket. "Updated by/at"
+                    // moves with it, the same way a status change from the info panel
+                    // refreshes both.
+                    setTicket((prev: any) => ({
+                        ...prev,
+                        status_id: openStatusId,
+                        updated_at: new Date().toISOString(),
+                    }));
+                    setUpdatedByUser(localActor);
                     setActivityLogRefreshKey((value) => value + 1);
                 }
 
@@ -3816,13 +3833,6 @@ const handleClose = () => {
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;
 
-    // Children lock their workflow fields only under a sync_updates master;
-    // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
-    const bundleWorkflowLocked = isChildWorkflowLocked({
-        isBundledChild: Boolean(bundle?.isBundleChild),
-        masterSettings: { mode: bundle?.mode },
-    });
-
     const bundleAndCloseBanners = (
         <>
                                 {bundle?.isBundleChild && bundle?.masterTicket ? (
@@ -4805,7 +4815,6 @@ const handleClose = () => {
                     isSubmitting={isSubmitting}
                     onNewCommentContentChange={setNewCommentContent}
                     onAddNewComment={handleAddNewComment}
-                    closedStatusOptions={closedStatusOptions}
                     statusAfterPostingOptions={statusAfterPostingOptions}
                     onAddReplyComment={handleAddReplyComment}
                     bentoStreams={bootstrap?.streams ?? undefined}
@@ -4971,7 +4980,6 @@ const handleClose = () => {
                                         avatarUrl: null
                                     } : session?.user}
                                     activeTab={activeTab}
-                                    closedStatusOptions={closedStatusOptions}
                                     statusAfterPostingOptions={statusAfterPostingOptions}
                                     isEditing={isEditing}
                                     currentComment={currentComment}
