@@ -355,11 +355,17 @@ const Contract = {
       // engine never reads — the list has to show the same cadence the
       // contract's header does. Grouped on its own rather than as a SELECT-list
       // EXISTS, which Citus refuses on a distributed table.
+      //
+      // Only lines that can bill: the engine's eligibility (see
+      // whereLiveRecurringContractLine) excludes an inactive line, so counting
+      // its frequency here would print "Mixed" for a contract whose invoices
+      // carry one cadence.
       const listedContractIds = [...new Set((rows as Array<{ contract_id: string }>).map((row) => row.contract_id))];
       const lineCadenceRows = listedContractIds.length === 0
         ? []
         : (await db.table('contract_lines')
           .whereIn('contract_id', listedContractIds)
+          .where('is_active', true)
           .groupBy('contract_id', 'cadence_owner', 'billing_frequency')
           .select('contract_id', 'cadence_owner', 'billing_frequency')
           .count({ total: 'contract_line_id' })) as Array<{

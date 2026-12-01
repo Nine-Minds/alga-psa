@@ -650,7 +650,9 @@ export type ClientCadenceChangePreview = {
    * many lines change what they bill per month.
    *
    * Includes cadence-issued prepaid blocks on Hourly lines. Consumption-only
-   * hourly/usage rates are not per-period fees and do not enter this count.
+   * hourly/usage rates are not per-period fees and do not enter this count, and
+   * neither does dormant configuration: only lines the engine considers live
+   * (assignment, contract and line active) will charge anything per period.
    */
   clientCadenceLineCount: number;
   /** An example of the non-scaling per-period rate, for the confirmation copy. */

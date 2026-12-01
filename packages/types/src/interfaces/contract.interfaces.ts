@@ -47,17 +47,18 @@ export interface IContractWithClient extends IContract {
   /** `clients.billing_cycle` of the owning client: what client-cadence lines bill on. */
   owner_client_billing_cycle?: string | null;
   /**
-   * Lines billing on the contract's OWN schedule. Zero means every line follows
-   * the owning client's cycle, so the contract-level billing frequency is a
-   * value the engine never reads.
+   * ACTIVE lines billing on the contract's OWN schedule. Zero means every line
+   * that can bill follows the owning client's cycle, so the contract-level
+   * billing frequency is a value the engine never reads. Inactive lines are
+   * excluded: the engine bills none of them, so they describe no cadence.
    */
   contract_cadence_line_count?: number;
-  /** Lines following the owning client's billing schedule. */
+  /** ACTIVE lines following the owning client's billing schedule. */
   client_cadence_line_count?: number;
   /**
-   * Distinct `billing_frequency` of the lines billing on the contract's own
-   * schedule. With the two counts and the owner's cycle this is what the list's
-   * Billing Frequency column is derived from.
+   * Distinct `billing_frequency` of the ACTIVE lines billing on the contract's
+   * own schedule. With the two counts and the owner's cycle this is what the
+   * list's Billing Frequency column is derived from.
    */
   contract_cadence_billing_frequencies?: string[];
   client_contract_id?: string;

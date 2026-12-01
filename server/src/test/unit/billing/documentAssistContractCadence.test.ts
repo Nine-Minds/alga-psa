@@ -19,7 +19,12 @@ vi.mock('@alga-psa/db', () => ({
 
 import { resolveDocumentEntityContext } from '@alga-psa/ee-stubs/services/documentAssistContextService';
 
-type ContractLineRow = { cadence_owner: string | null; billing_frequency: string | null };
+type ContractLineRow = {
+  cadence_owner: string | null;
+  billing_frequency: string | null;
+  /** Absent means active, as the column's default does. */
+  is_active?: boolean;
+};
 
 const buildKnex = (input: {
   /** The stored (and never billed) header value. */
@@ -28,12 +33,28 @@ const buildKnex = (input: {
   lines: ContractLineRow[];
 }) => {
   const builder = (table: string) => {
+    // A line the reader asks for by `is_active: true` is one the engine can
+    // bill; the fake applies that filter so the derived fact is tested, not the
+    // query text.
+    let activeOnly = false;
     const rows = (): unknown[] => (table === 'document_associations'
       ? [{ entity_type: 'contract', entity_id: 'contract-1', created_at: '2026-01-01' }]
-      : table === 'contract_lines' ? input.lines : []);
+      : table === 'contract_lines'
+        ? input.lines.filter((line) => !activeOnly || line.is_active !== false)
+        : []);
     const self: any = {};
     for (const method of ['where', 'whereRaw', 'whereIn', 'whereNotNull', 'andWhere', 'orderBy', 'limit', 'select']) {
-      self[method] = () => self;
+      self[method] = (...args: unknown[]) => {
+        if (
+          method === 'where'
+          && typeof args[0] === 'object'
+          && args[0] !== null
+          && (args[0] as { is_active?: unknown }).is_active === true
+        ) {
+          activeOnly = true;
+        }
+        return self;
+      };
     }
     // Both reads of `contracts as c` go through one builder: the contract row is
     // taken by `first()` after a select, the owning client's cycle by
@@ -80,6 +101,21 @@ describe('document-assist contract billing fact', () => {
       lines: [{ cadence_owner: 'client', billing_frequency: 'monthly' }],
     });
     expect(context).toContain('Billing: quarterly');
+  });
+
+  // A disabled line generates no service period and no invoice item, so it
+  // describes no cadence: counting it would have the context call an
+  // all-monthly contract "mixed" (and say nothing about its billing at all).
+  it('ignores a disabled line that disagrees with the billing ones', async () => {
+    const context = await contractContext({
+      headerFrequency: 'monthly',
+      ownerBillingCycle: 'monthly',
+      lines: [
+        { cadence_owner: 'client', billing_frequency: 'monthly' },
+        { cadence_owner: 'contract', billing_frequency: 'quarterly', is_active: false },
+      ],
+    });
+    expect(context).toContain('Billing: monthly');
   });
 
   it('treats an absent cadence owner as the client schedule', async () => {

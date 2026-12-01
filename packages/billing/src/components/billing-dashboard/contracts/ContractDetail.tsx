@@ -352,26 +352,27 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // its client-cadence lines actually bill on.
   const { schedule: contractClientSchedule } = useClientBillingSchedule(contractClientId);
   const contractClientBillingCycle = contractClientSchedule?.billingCycle ?? null;
-  // With no line on the contract's own schedule, the engine derives every line's
-  // service periods from the client's billing cycle and never reads this
-  // frequency — so the header states the cycle instead of offering a choice.
-  // Only once the summary has loaded: an unresolved summary is not "no lines on
-  // the contract's own schedule", and saving the card on that assumption would
-  // rewrite the stored frequency of a contract that has them.
+  // With no billing line on the contract's own schedule, the engine derives
+  // every line's service periods from the client's billing cycle and never reads
+  // this frequency — so the header states the cycle instead of offering a
+  // choice. Only once the summary has loaded: an unresolved summary is not "no
+  // lines on the contract's own schedule", and saving the card on that
+  // assumption would rewrite the stored frequency of a contract that has them.
   const headerFrequencyFollowsClient =
-    contractClientBillingCycle !== null && summary !== null && summary.contractCadenceLineCount === 0;
+    contractClientBillingCycle !== null && summary !== null && summary.billedContractCadenceLineCount === 0;
   // What the contract actually bills on, derived from the lines' effective
   // schedules rather than the stored header value: a contract whose only line
   // is a quarterly contract-cadence line bills quarterly even though quick add
   // recorded the client's monthly cycle on the header. Mixed schedules say so
-  // instead of naming one of them.
+  // instead of naming one of them. Inactive lines bill nothing, so the summary
+  // leaves them out of both counts.
   const headerBilledCadence = useMemo(
     () =>
       summary === null
         ? ({ status: 'unknown' } as const)
         : resolveEffectiveContractCadence({
-            contractCadenceFrequencies: summary.contractCadenceBillingFrequencies ?? [],
-            hasClientCadenceLines: summary.contractLineCount - summary.contractCadenceLineCount > 0,
+            contractCadenceFrequencies: summary.billedContractCadenceFrequencies ?? [],
+            hasClientCadenceLines: summary.billedClientCadenceLineCount > 0,
             clientBillingCycle: contractClientBillingCycle,
           }),
     [summary, contractClientBillingCycle],
@@ -380,7 +381,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // the one the engine bills; this header column is never read for them. So the
   // select is replaced by what those lines bill rather than offering an edit
   // that saves a value nothing acts on (and that the derived stat ignores).
-  const headerFrequencyFollowsLines = summary !== null && summary.contractCadenceLineCount > 0;
+  const headerFrequencyFollowsLines = summary !== null && summary.billedContractCadenceLineCount > 0;
   // The select is offered only while neither the client's schedule nor a line's
   // own schedule decides the frequency — an empty contract, where the stored
   // value is still the default a first line is authored from.

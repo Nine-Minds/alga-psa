@@ -255,6 +255,9 @@ describe('client-cadence frequency: every write path is wired', () => {
   it('the contract list states the cycle the header states', () => {
     const model = read('../src/models/contract.ts');
     expect(model).toContain("'owner.billing_cycle as owner_client_billing_cycle'");
+    // Only the lines that can bill: an inactive line charges nothing, so its
+    // frequency must not make a monthly contract read as "Mixed".
+    expect(model).toContain(".whereIn('contract_id', listedContractIds)\n          .where('is_active', true)");
     expect(model).toContain('contract_cadence_line_count: contractCadenceLineCounts.get(row.contract_id) ?? 0');
     expect(model).toContain('client_cadence_line_count: clientCadenceLineCounts.get(row.contract_id) ?? 0');
     expect(model).toContain('contract_cadence_billing_frequencies: contractCadenceFrequencies.get(row.contract_id) ?? []');
@@ -314,7 +317,7 @@ describe('client-cadence frequency: the authoring screens', () => {
     const detail = read('../src/components/billing-dashboard/contracts/ContractDetail.tsx');
     // The select only survives where a line bills on the contract's own schedule.
     expect(detail).toContain(
-      "contractClientBillingCycle !== null && summary !== null && summary.contractCadenceLineCount === 0",
+      "contractClientBillingCycle !== null && summary !== null && summary.billedContractCadenceLineCount === 0",
     );
     expect(detail).toContain('headerFrequencyFollowsClient ? (\n                          <ClientCadenceFrequencyNotice');
     expect(detail).toContain('pointerTarget="contract-lines-tab"');
@@ -322,15 +325,18 @@ describe('client-cadence frequency: the authoring screens', () => {
     // only line is a quarterly contract-cadence line never reads the monthly
     // header row quick add stored.
     expect(detail).toContain('resolveEffectiveContractCadence({');
-    expect(detail).toContain('contractCadenceFrequencies: summary.contractCadenceBillingFrequencies ?? []');
-    expect(detail).toContain('hasClientCadenceLines: summary.contractLineCount - summary.contractCadenceLineCount > 0');
+    // Derived from the lines that can bill, counted apart from the contract's
+    // line configuration: a disabled quarterly line alongside an active monthly
+    // one bills monthly, so the header must not read "Mixed".
+    expect(detail).toContain('contractCadenceFrequencies: summary.billedContractCadenceFrequencies ?? []');
+    expect(detail).toContain('hasClientCadenceLines: summary.billedClientCadenceLineCount > 0');
     expect(detail).toContain('billedCadenceMixed={headerBilledCadence.status === \'mixed\'}');
     expect(detail).toContain("headerBilledCadence.status === 'unknown' && headerFrequencyFollowsClient");
     // Lines on the contract's own schedule carry the frequency the engine
     // bills, so the header select is replaced there too: editing it would save
     // a value nothing reads and leave the derived stat where it was.
     expect(detail).toContain(
-      'const headerFrequencyFollowsLines = summary !== null && summary.contractCadenceLineCount > 0;',
+      'const headerFrequencyFollowsLines = summary !== null && summary.billedContractCadenceLineCount > 0;',
     );
     expect(detail).toContain(
       'const headerFrequencyEditable = !headerFrequencyFollowsClient && !headerFrequencyFollowsLines;',
@@ -351,9 +357,14 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(header).toContain('formatBillingFrequency(billedLineFrequency)');
     expect(header).toContain("t('contractHeader.values.mixedFrequency'");
     const actions = read('../src/actions/contractActions.ts');
-    expect(actions).toContain("cadence_owner: 'contract'");
-    expect(actions).toContain('contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0)');
-    expect(actions).toContain('contractCadenceBillingFrequencies,');
+    expect(actions).toContain("if ((row.cadence_owner ?? 'client') === 'contract') {");
+    expect(actions).toContain('billedContractCadenceLineCount,');
+    expect(actions).toContain('billedClientCadenceLineCount,');
+    expect(actions).toContain('billedContractCadenceFrequencies,');
+    // Both branches group the lines that can bill; the total line count stays a
+    // configuration number and keeps counting every line.
+    expect(actions).toContain("  .where({ contract_id: contractId, is_active: true })\n        .groupBy('cadence_owner', 'billing_frequency')");
+    expect(actions).toContain("  .where({ template_id: contractId, is_active: true })\n        .groupBy('cadence_owner', 'billing_frequency')");
   });
 
   it('mounts the mismatch inventory on the reachable client-contracts dashboard tab', () => {
@@ -440,5 +451,12 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(preview).toContain('clientCadenceLineCount');
     expect(preview).toContain('await getClientCadenceRateImpact(trx,');
     expect(preview).toContain('...rateImpact');
+    // The count and the example amount describe what the new cycle will CHARGE,
+    // so they read the engine's live lines, not every configured one. The
+    // frequency re-label keeps the unfiltered list on purpose.
+    const rule = read('../../../shared/billingClients/clientCadenceLineFrequency.ts');
+    expect(rule).toContain('const lines = await listLiveClientCadenceLinesForClient(conn, params);');
+    expect(rule).toContain('whereLiveClientCadenceRecurringLine(query.andWhere(\'cc.client_id\', params.clientId))');
+    expect(rule).toContain('const lines = await listClientCadenceLinesForClient(trx, params);');
   });
 });

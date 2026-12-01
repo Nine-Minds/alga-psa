@@ -729,20 +729,25 @@ export const getContractLinesForContract = withAuth(async (user, { tenant }, con
 });
 
 export interface IContractSummary {
+  /** Every line configured on the contract, billing or not. */
   contractLineCount: number;
   /**
-   * Lines billing on the contract's OWN schedule. Zero means every line follows
-   * the client's billing cycle, so the contract-level billing frequency is a
-   * value the engine never reads.
+   * Lines that can bill (active) on the contract's OWN schedule. Zero means
+   * every billing line follows the client's billing cycle, so the contract-level
+   * billing frequency is a value the engine never reads. Inactive lines are
+   * excluded on purpose: the engine's eligibility rule skips them, so they
+   * generate no charge and describe no cadence.
    */
-  contractCadenceLineCount: number;
+  billedContractCadenceLineCount: number;
+  /** Lines that can bill (active) following the client's billing schedule. */
+  billedClientCadenceLineCount: number;
   /**
-   * Distinct `billing_frequency` of the lines billing on the contract's own
-   * schedule. With `contractCadenceLineCount` and the owner's cycle this is what
-   * the header's Billing Frequency stat is derived from: `contracts
+   * Distinct `billing_frequency` of the billing lines on the contract's own
+   * schedule. With the two counts and the owner's cycle this is what the
+   * header's Billing Frequency stat is derived from: `contracts
    * .billing_frequency` is not the cadence anything is billed on.
    */
-  contractCadenceBillingFrequencies: string[];
+  billedContractCadenceFrequencies: string[];
   totalClientAssignments: number;
   activeClientCount: number;
   poRequiredCount: number;
@@ -761,40 +766,60 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
       .first();
 
     let lineCountRaw: string | undefined;
-    let contractCadenceLineCountRaw: string | undefined;
-    let contractCadenceBillingFrequencies: string[] = [];
+    let billedContractCadenceLineCount = 0;
+    let billedClientCadenceLineCount = 0;
+    const billedContractCadenceFrequencies: string[] = [];
+    // The billed cadence is derived from the lines that can bill: an inactive
+    // line generates no service period and no invoice item, so its frequency
+    // must not turn an invoiced monthly contract into a "Mixed" header. The
+    // configuration count above still reports every line.
+    const countBilledCadenceRows = (rows: Array<{
+      cadence_owner?: string | null;
+      billing_frequency?: string | null;
+      total?: number | string | null;
+    }>): void => {
+      for (const row of rows) {
+        const total = Number(row.total ?? 0);
+        if ((row.cadence_owner ?? 'client') === 'contract') {
+          billedContractCadenceLineCount += total;
+          if (row.billing_frequency && !billedContractCadenceFrequencies.includes(row.billing_frequency)) {
+            billedContractCadenceFrequencies.push(row.billing_frequency);
+          }
+        } else {
+          billedClientCadenceLineCount += total;
+        }
+      }
+    };
     if (templateRecord) {
       const templateLineCount = await tenantScopedTable(knex, tenant, 'contract_template_lines')
         .where({ template_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = templateLineCount?.count;
-      const templateContractCadenceCount = await tenantScopedTable(knex, tenant, 'contract_template_lines')
-        .where({ template_id: contractId, cadence_owner: 'contract' })
-        .count('* as count')
-        .first() as { count: string } | undefined;
-      contractCadenceLineCountRaw = templateContractCadenceCount?.count;
-      contractCadenceBillingFrequencies = await tenantScopedTable(knex, tenant, 'contract_template_lines')
-        .where({ template_id: contractId, cadence_owner: 'contract' })
-        .whereNotNull('billing_frequency')
-        .distinct()
-        .pluck('billing_frequency') as string[];
+      countBilledCadenceRows(await tenantScopedTable(knex, tenant, 'contract_template_lines')
+        .where({ template_id: contractId, is_active: true })
+        .groupBy('cadence_owner', 'billing_frequency')
+        .select('cadence_owner', 'billing_frequency')
+        .count({ total: 'template_line_id' }) as Array<{
+          cadence_owner: string | null;
+          billing_frequency: string | null;
+          total: number | string;
+        }>);
     } else {
       const result = await tenantScopedTable(knex, tenant, 'contract_lines')
         .where({ contract_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = result?.count;
-      const contractCadenceCount = await tenantScopedTable(knex, tenant, 'contract_lines')
-        .where({ contract_id: contractId, cadence_owner: 'contract' })
-        .count('* as count')
-        .first() as { count: string } | undefined;
-      contractCadenceLineCountRaw = contractCadenceCount?.count;
-      contractCadenceBillingFrequencies = await tenantScopedTable(knex, tenant, 'contract_lines')
-        .where({ contract_id: contractId, cadence_owner: 'contract' })
-        .whereNotNull('billing_frequency')
-        .distinct()
-        .pluck('billing_frequency') as string[];
+      countBilledCadenceRows(await tenantScopedTable(knex, tenant, 'contract_lines')
+        .where({ contract_id: contractId, is_active: true })
+        .groupBy('cadence_owner', 'billing_frequency')
+        .select('cadence_owner', 'billing_frequency')
+        .count({ total: 'contract_line_id' }) as Array<{
+          cadence_owner: string | null;
+          billing_frequency: string | null;
+          total: number | string;
+        }>);
     }
 
     const assignmentColumns = [
@@ -859,8 +884,9 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
 
     return {
       contractLineCount: Number(lineCountRaw ?? 0),
-      contractCadenceLineCount: Number(contractCadenceLineCountRaw ?? 0),
-      contractCadenceBillingFrequencies,
+      billedContractCadenceLineCount,
+      billedClientCadenceLineCount,
+      billedContractCadenceFrequencies,
       totalClientAssignments: totalAssignments,
       activeClientCount: activeAssignments,
       poRequiredCount: poRequiredAssignments,

@@ -222,8 +222,11 @@ async function resolveContractBilledCadence(
   const owner = await ownerQuery.first({ billing_cycle: 'oc.billing_cycle' }) as
     | { billing_cycle?: string | null }
     | undefined;
+  // Active lines only: the engine bills none of the inactive ones, so letting
+  // one contribute a cadence would state a frequency no invoice carries (and an
+  // active-monthly contract would read as disagreeing with itself).
   const lineRows = await db.table('contract_lines')
-    .where({ contract_id: contractId })
+    .where({ contract_id: contractId, is_active: true })
     .select('cadence_owner', 'billing_frequency') as
     Array<{ cadence_owner?: string | null; billing_frequency?: string | null }>;
 

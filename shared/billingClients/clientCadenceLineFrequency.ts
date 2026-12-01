@@ -3,6 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 
 import { canonicalCadenceName } from './clientCadenceFrequencyRule';
 import { getContractMonthlyFixedValuesByContract } from './contractMonthlyValue';
+import { whereLiveClientCadenceRecurringLine } from './liveClientCadenceRecurringLine';
 
 /** `clients.billing_cycle`, or null when the client is unknown. */
 export async function getClientBillingCycle(
@@ -64,9 +65,15 @@ export type ClientCadenceLineRow = {
 };
 
 /**
- * Client-cadence contract lines of the contracts a client owns. These are the
- * lines whose service periods — and therefore whose per-period charge — follow
- * `clients.billing_cycle`.
+ * Client-cadence contract lines of the contracts a client owns, billing or not.
+ * These are the lines whose service periods — and therefore whose per-period
+ * charge — follow `clients.billing_cycle`.
+ *
+ * Deliberately unfiltered by lifecycle: the frequency re-label after a cycle
+ * change has to reach a dormant line too, so reactivating it later does not
+ * resurrect a frequency the client's schedule no longer matches. Readers that
+ * state what the new cycle will CHARGE use
+ * {@link listLiveClientCadenceLinesForClient} instead.
  */
 export async function listClientCadenceLinesForClient(
   conn: Knex | Knex.Transaction,
@@ -91,12 +98,53 @@ export async function listClientCadenceLinesForClient(
     })) as ClientCadenceLineRow[];
 }
 
-/** Fixed fees and cadence-issued block fees change monthly value with the cycle. */
+/**
+ * The client-cadence lines that will actually bill on this client's schedule:
+ * the live-line definition the materializer and the billing engine share
+ * (`whereLiveClientCadenceRecurringLine` — assignment, contract header and line
+ * all active, timing set).
+ *
+ * Dormant configuration — an inactive line, a line on a deactivated contract —
+ * produces no service period and no charge, so it must not appear in a count
+ * that tells the MSP what the new cycle will bill, nor be offered as the example
+ * amount.
+ */
+export async function listLiveClientCadenceLinesForClient(
+  conn: Knex | Knex.Transaction,
+  params: { tenant: string; clientId: string },
+): Promise<ClientCadenceLineRow[]> {
+  const db = tenantDb(conn, params.tenant);
+  const query = db.table('client_contracts as cc');
+  db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cc.contract_id');
+  db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'ct.contract_id');
+  db.tenantJoin(query, 'contract_line_prepaid_blocks as pb', 'pb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+  // DISTINCT: a contract assigned to the same client more than once would
+  // otherwise count its lines twice.
+  return (await whereLiveClientCadenceRecurringLine(query.andWhere('cc.client_id', params.clientId))
+    .distinct()
+    .select({
+      contract_line_id: 'cl.contract_line_id',
+      contract_id: 'cl.contract_id',
+      contract_line_name: 'cl.contract_line_name',
+      contract_line_type: 'cl.contract_line_type',
+      billing_frequency: 'cl.billing_frequency',
+      custom_rate: 'cl.custom_rate',
+      prepaid_issue_mode: 'pb.issue_mode',
+      prepaid_block_price: 'pb.block_price',
+    })) as ClientCadenceLineRow[];
+}
+
+/**
+ * Fixed fees and cadence-issued block fees change monthly value with the cycle.
+ * Only the lines that can bill: the confirmation copy states that each counted
+ * line will charge its full rate every new period, which is false of a line the
+ * engine skips.
+ */
 export async function getClientCadenceRateImpact(
   conn: Knex | Knex.Transaction,
   params: { tenant: string; clientId: string },
 ): Promise<{ clientCadenceLineCount: number; exampleLinePeriodCents: number | null }> {
-  const lines = await listClientCadenceLinesForClient(conn, params);
+  const lines = await listLiveClientCadenceLinesForClient(conn, params);
   const perPeriodLines = lines.filter((line) => line.contract_line_type === 'Fixed'
     || line.prepaid_issue_mode === 'cadence');
   const fixedValues = await getContractMonthlyFixedValuesByContract(
