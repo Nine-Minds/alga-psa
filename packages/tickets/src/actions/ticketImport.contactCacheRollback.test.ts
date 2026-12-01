@@ -138,6 +138,11 @@ vi.mock('@alga-psa/shared/lib/contacts/contactEvents', () => ({
   queueContactCreated: queueContactCreatedMock,
 }));
 
+// The command's own gates and insert are covered by contactCreateCommand*.integration.test.ts. Here it writes to the
+// fake store, and the importer must call it with queueCreatedEvent off (it owns the one post-loop publish).
+const createContactAsMock = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({ createContactAs: createContactAsMock }));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) =>
     fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
@@ -196,6 +201,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   fake.reset();
 
+  createContactAsMock.mockImplementation(async (trx: any, { input }: { input: Row }) => {
+    const [row] = await fake.builder('contacts').insert({ ...input }).returning([]);
+    return row;
+  });
+
   let ticketSeq = 0;
   createTicketMock.mockImplementation(async (input: Row) => {
     // Stands in for the tickets_contact_name_id_fkey constraint: a contact id
@@ -245,6 +255,10 @@ describe('importTickets contact cache after a per-row rollback', () => {
     expect(queueContactCreatedMock.mock.calls[0][2]).toMatchObject({
       contact_name_id: fake.store.contacts[0].contact_name_id,
     });
+
+    // Every contact create went through the command with its own event off; the importer's post-loop publish is the only one.
+    expect(createContactAsMock).toHaveBeenCalled();
+    for (const [, params] of createContactAsMock.mock.calls) expect(params).toMatchObject({ queueCreatedEvent: false });
 
     // The surviving ticket points at a contact that actually exists.
     expect(fake.store.tickets).toHaveLength(1);

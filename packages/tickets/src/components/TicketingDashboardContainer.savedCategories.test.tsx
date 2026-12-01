@@ -49,6 +49,11 @@ vi.mock('@alga-psa/user-composition/lib/seatPeople', async original => ({
 vi.mock('@alga-psa/authorization/ticketScopeAuthorization', async original => ({
   ...await original<any>(), createTicketReadScope: async () => ({ narrowed: false }),
 }));
+// This viewer may read every board (as hasPermission above says), so the options are not narrowed:
+// null is "no board narrowing", which keeps the fixture to the category tables these cases are about.
+vi.mock('@alga-psa/authorization/operationScope', async original => ({
+  ...await original<any>(), resolveOperationBoardIds: async () => null,
+}));
 vi.mock('../actions/optimizedTicketActions', async original => ({
   ...await original<any>(), fetchTicketsWithPagination: fetchTickets,
 }));

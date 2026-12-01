@@ -4,6 +4,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { MigrationLedger } from '../MigrationLedger';
 import type { MigrationJobConfiguration, MigrationTargetPolicies } from '../types';
 import type { AssetTypeField } from '@alga-psa/types';
+import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 
 /**
  * Shared state for one application run. Reference resolution goes through the
@@ -13,6 +14,7 @@ import type { AssetTypeField } from '@alga-psa/types';
 export class ApplierContext {
   private readonly referenceCache = new Map<string, string | null>();
   private readonly assetTypeFieldCache = new Map<string, AssetTypeField[]>();
+  private contactActor: ContactCreateActor | undefined;
 
   constructor(
     readonly tenant: string,
@@ -23,6 +25,22 @@ export class ApplierContext {
     readonly ledger: MigrationLedger,
     readonly targetPolicies?: MigrationTargetPolicies
   ) {}
+
+  /**
+   * The run's actor as the contact create command reads it, loaded once per run. `actorUserId` is the user who
+   * started the run (migrationActions `requirePermission('manage')` -> `migration_apply` job `userId`); the
+   * command resolves roles, bundles and scope from the ids itself. A missing user throws, so the record fails.
+   */
+  async contactCreateActor(trx: Knex.Transaction): Promise<ContactCreateActor> {
+    if (this.contactActor) return this.contactActor;
+    const row = await tenantDb(trx, this.tenant)
+      .table('users')
+      .where({ user_id: this.actorUserId })
+      .first<{ user_id: string; user_type: ContactCreateActor['user_type'] }>('user_id', 'user_type');
+    if (!row) throw new Error('Migration actor user was not found; the contact cannot be created.');
+    this.contactActor = { user_id: row.user_id, user_type: row.user_type, tenant: this.tenant } as ContactCreateActor;
+    return this.contactActor;
+  }
 
   async assetTypeFields(trx: Knex.Transaction, slug: string): Promise<AssetTypeField[]> {
     const cached = this.assetTypeFieldCache.get(slug);

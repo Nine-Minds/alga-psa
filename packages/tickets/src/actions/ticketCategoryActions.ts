@@ -1,10 +1,13 @@
 'use server'
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { mayReadBoardOptions, readableBoardIdsForOptions } from '@alga-psa/shared/lib/boardOptionAccess';
 import { ITicketCategory, DeletionDependency, DeletionValidationResult } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { attachRetainedCategoryFilterIds, findCategoryParentBoardProblem, listCategoriesForBoard, retainStandardCategoryIdentities } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { evaluateBoardMutationPolicy, BOARD_PERMISSION_DENIED } from '@alga-psa/auth/boardPolicy';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -181,14 +184,27 @@ async function orderCategoriesHierarchically(categories: ITicketCategory[]): Pro
   return orderedCategories;
 }
 
+/** Narrow a categories query to the boards the caller may read; a no-op for a caller nothing restricts. */
+async function narrowCategoriesToReadableBoards(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: unknown,
+  query: Knex.QueryBuilder,
+): Promise<void> {
+  const readable = await readableBoardIdsForOptions(trx, tenant, user as IUserWithRoles);
+  if (readable) query.whereIn('board_id', readable);
+}
+
 export const getTicketCategories = withAuth(async (user, { tenant }) => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
       // Get all categories ordered by name
-      const categories = await tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)
+      const query = tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)
         .select('*')
         .orderBy('category_name');
+      await narrowCategoriesToReadableBoards(trx, tenant, user, query);
+      const categories = await query;
 
       // Order them hierarchically
       return orderCategoriesHierarchically(await attachRetainedCategoryFilterIds(trx, tenant, categories));
@@ -215,8 +231,16 @@ export const createTicketCategory = withAuth(async (user, { tenant }, categoryNa
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'ticket_settings', 'update', trx)) {
-        throw new Error('Permission denied: Cannot update ticket settings');
+      // A category is board configuration: it needs ticket-settings authority (and an MSP principal)
+      // for the target board, before anything is read or written. A co-managed seat role does not
+      // hold ticket_settings, so a stock seat is refused here however the form was reached.
+      const decision = await evaluateBoardMutationPolicy(user, 'update', hasPermission, trx);
+      if (decision.allowed === false) {
+        throw new Error(BOARD_PERMISSION_DENIED.update.message);
+      }
+      const targetBoard = await tenantScopedTable(trx, 'boards', tenant).where({ board_id: boardId }).first('board_id');
+      if (!targetBoard) {
+        throw new Error('Board not found');
       }
       await assertBoardAcceptsNewCategory(trx, tenant, boardId);
 
@@ -482,7 +506,7 @@ type MaxDisplayOrderRow = {
   max: number | string | null;
 };
 
-export const getTicketCategoriesByBoard = withAuth(async (_user, { tenant }, boardId: string): Promise<BoardCategoryData | CategoryActionError> => {
+export const getTicketCategoriesByBoard = withAuth(async (user, { tenant }, boardId: string): Promise<BoardCategoryData | CategoryActionError> => {
   try {
     if (!boardId) {
       throw new Error('Board ID is required');
@@ -490,6 +514,11 @@ export const getTicketCategoriesByBoard = withAuth(async (_user, { tenant }, boa
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      // A board's categories follow the board: a board outside the caller's read scope is indistinguishable
+      // from a board that does not exist.
+      if (!await mayReadBoardOptions(trx, tenant, user as IUserWithRoles, boardId)) {
+        throw new Error('Board not found');
+      }
       // Get board configuration
       const board = await tenantScopedTable<BoardCategoryConfigRow>(trx, 'boards', tenant)
         .where('board_id', boardId)
@@ -524,13 +553,13 @@ export const getTicketCategoriesByBoard = withAuth(async (_user, { tenant }, boa
   }
 });
 
-export const getAllCategories = withAuth(async (_user, { tenant }): Promise<ITicketCategory[] | CategoryActionError> => {
+export const getAllCategories = withAuth(async (user, { tenant }): Promise<ITicketCategory[] | CategoryActionError> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
       // The standard link travels with the row: the settings screen badges a standard category
       // and disables its edit, delete and add controls (R2).
-      const categories = await tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)
+      const query = tenantScopedTable<ITicketCategory>(trx, 'categories', tenant)
         .select(
           'category_id',
           'category_name',
@@ -541,6 +570,8 @@ export const getAllCategories = withAuth(async (_user, { tenant }): Promise<ITic
           'standard_category_id'
         )
         .orderBy('display_order', 'asc');
+      await narrowCategoriesToReadableBoards(trx, tenant, user, query);
+      const categories = await query;
 
       return categories;
     } catch (error) {

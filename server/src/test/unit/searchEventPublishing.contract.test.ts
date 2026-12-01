@@ -47,10 +47,19 @@ describe('search index source event publishing contracts', () => {
   it('T058 contact CRUD emits CONTACT_* events with tenant context', () => {
     const source = readRepoFile('server/src/lib/api/services/ContactService.ts');
 
-    expect(source).toContain("eventType: 'CONTACT_CREATED'");
-    expect(source).toContain('payload: buildContactCreatedPayload({');
-    expect(source).toContain('contactId: contact.contact_name_id');
-    expect(source).toContain('ctx: { tenantId: context.tenant, occurredAt, actor }');
+    // REST creates go through the one contact create command, which queues CONTACT_CREATED (after commit, with the
+    // tenant and acting user); the service must not publish a second one inline.
+    expect(source).toContain('await createContactAs(trx, {');
+    expect(source).toContain('tenant: context.tenant,');
+    expect(source).not.toContain("eventType: 'CONTACT_CREATED'");
+    const command = readRepoFile('shared/models/contactCreateCommand.ts');
+    expect(command).toContain('queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id })');
+    const events = readRepoFile('shared/lib/contacts/contactEvents.ts');
+    expect(events).toContain("eventType: 'CONTACT_CREATED'");
+    expect(events).toContain('payload: buildContactCreatedPayload({');
+    expect(events).toContain('contactId: contact.contact_name_id');
+    expect(events).toContain('ctx: ctxFor(tenant, occurredAt, options.actorUserId)');
+    expect(events).toContain('tenantId: tenant,');
 
     expect(source).toContain("eventType: 'CONTACT_UPDATED'");
     expect(source).toContain('payload: updatedPayload');
