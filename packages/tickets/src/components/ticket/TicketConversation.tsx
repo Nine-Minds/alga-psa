@@ -230,12 +230,23 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // closed one takes over the resolution-close path (auto-enables the
   // resolution toggle); picking an open one is independent of resolution.
   const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
+  // A pick can outlive the options it was made from: the ticket's board can move
+  // mid-draft (from this screen or a remote update), and a live-edit conflict or
+  // a bundle lock empties the list outright. Every reader below goes through the
+  // current options, so a status the screen no longer offers counts as "no
+  // status change" instead of being submitted — the server would refuse it
+  // inside the comment's own transaction and take the comment down with it.
+  const selectedStatusAfterPostingOption = useMemo(
+    () => statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId),
+    [statusAfterPostingOptions, statusAfterPostingId]
+  );
+  const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
   // A resolution closes the ticket through the native path, so it never offers
   // `shared_it` — and neither does a comment that carries a status change: a
   // `shared_it` message is written to the shared thread rather than this
   // ticket's own comment seam, which is the only path the paired status write
   // travels on.
-  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingId !== NO_STATUS_CHANGE;
+  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE;
   const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
   const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
   const audienceMissing = useAudienceComposer && chosenAudience == null;
@@ -271,13 +282,13 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
     [statusAfterPostingOptions]
   );
-  const isClosedStatusAfterPostingSelected = isClosedStatusValue(statusAfterPostingId);
+  const isClosedStatusAfterPostingSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
   // The suppression control only ever applies to the status-change half of the
   // submit: a closed pick (today's resolution-close behaviour) or an internal
   // note paired with any status. A public comment paired with an open status
   // is forced-suppressed server-side — no checkbox needed, none shown.
   const showStatusAfterPostingSuppression =
-    statusAfterPostingId !== NO_STATUS_CHANGE && (isClosedStatusAfterPostingSelected || isInternalToggle);
+    statusAfterPostingSelection !== NO_STATUS_CHANGE && (isClosedStatusAfterPostingSelected || isInternalToggle);
   const handleStatusAfterPostingChange = (value: string) => {
     setStatusAfterPostingId(value);
     if (isClosedStatusValue(value)) {
@@ -431,7 +442,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         // picker carries any status (open or closed); the server tells them
         // apart by looking the status up, same as closeStatusId used to mean
         // "a closed one was chosen".
-        const selectedStatusId = statusAfterPostingId !== NO_STATUS_CHANGE ? statusAfterPostingId : null;
+        const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
         const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
         success = await onAddNewComment(
           isInternalToggle,
@@ -495,7 +506,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     if (hideInternalTab) {
       await onAddNewComment(false, isResolutionToggle);
     } else {
-      const selectedStatusId = statusAfterPostingId !== NO_STATUS_CHANGE ? statusAfterPostingId : null;
+      const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
       await onAddNewComment(
         isInternalToggle,
         isResolutionToggle,
@@ -530,6 +541,17 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       setNotificationSuppression(defaultNotificationSuppression());
     }
   }, [showEditor]);
+
+  // ...and drop a pick the screen has stopped offering (the board moved, or a
+  // live-edit conflict / bundle lock closed the picker), so the control shows
+  // what will actually be submitted instead of an id resolved against a
+  // different board.
+  useEffect(() => {
+    if (statusAfterPostingId !== NO_STATUS_CHANGE && !selectedStatusAfterPostingOption) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      setNotificationSuppression(defaultNotificationSuppression());
+    }
+  }, [statusAfterPostingId, selectedStatusAfterPostingOption]);
 
   useEffect(() => {
     setReverseOrder(getStoredTicketConversationNewestFirst(defaultNewestFirst));
@@ -969,7 +991,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
                 </Label>
                 <CustomSelect
                   id={`${compId}-status-after-posting-select`}
-                  value={statusAfterPostingId}
+                  value={statusAfterPostingSelection}
                   options={[
                     {
                       value: NO_STATUS_CHANGE,
@@ -987,7 +1009,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
                   idPrefix={`${compId}-status-after-posting-suppression`}
                   value={notificationSuppression}
                   onChange={setNotificationSuppression}
-                  disabled={statusAfterPostingId === NO_STATUS_CHANGE}
+                  disabled={statusAfterPostingSelection === NO_STATUS_CHANGE}
                 />
               )}
             </div>

@@ -494,11 +494,22 @@ export function BentoTimelineTile({
   // pick takes over the resolution-close path (auto-enables the resolution
   // toggle); an open pick rides along with the comment on its own.
   const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
+  // A pick can outlive the options it was made from: the ticket's board can move
+  // mid-draft (from this screen or a remote update), and a live-edit conflict or
+  // a bundle lock empties the list outright. Every reader below goes through the
+  // current options, so a status the screen no longer offers counts as "no
+  // status change" instead of being sent — the server would refuse it inside the
+  // comment's own transaction and take the comment down with it.
+  const selectedStatusAfterPostingOption = useMemo(
+    () => statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId),
+    [statusAfterPostingOptions, statusAfterPostingId]
+  );
+  const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
   // A resolution closes the ticket through the native path, so it never offers
   // `shared_it` — and neither does a comment that carries a status change: a
   // `shared_it` message is written to the shared thread rather than this
   // ticket's own comment seam, which is the only path the status write travels.
-  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingId !== NO_STATUS_CHANGE;
+  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE;
   const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
   const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
   const audienceMissing = configuredAudiences != null && chosenAudience == null;
@@ -527,13 +538,13 @@ export function BentoTimelineTile({
     (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
     [statusAfterPostingOptions]
   );
-  const isClosedStatusAfterPostingSelected = isClosedStatusValue(statusAfterPostingId);
+  const isClosedStatusAfterPostingSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
   // The checkbox only ever governs the status-change half of the send: a closed
   // pick (today's resolution-close behaviour) or an internal note paired with a
   // status. A public comment is the customer's one email for the send, so its
   // paired status change is force-suppressed server-side — no checkbox shown.
   const showStatusAfterPostingSuppression =
-    statusAfterPostingId !== NO_STATUS_CHANGE
+    statusAfterPostingSelection !== NO_STATUS_CHANGE
     && (isClosedStatusAfterPostingSelected || composerVisibility === 'internal');
   const handleStatusAfterPostingChange = useCallback((value: string) => {
     setStatusAfterPostingId(value);
@@ -844,7 +855,7 @@ export function BentoTimelineTile({
     // One picker carries any status (open or closed); the server tells them
     // apart by looking the status up, the same way closeStatusId used to mean
     // "a closed one was chosen".
-    const selectedStatusId = statusAfterPostingId !== NO_STATUS_CHANGE ? statusAfterPostingId : null;
+    const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
     const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
     if (composeUploadSession.isUploading) return;
     // Fail closed: a co-managed comment with no audience is never sent.
@@ -876,7 +887,7 @@ export function BentoTimelineTile({
       composeUploadSession.resetDraftTracking();
     }
     return success;
-  }, [composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, statusAfterPostingId, showStatusAfterPostingSuppression, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience]);
+  }, [composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, statusAfterPostingSelection, showStatusAfterPostingSuppression, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience]);
 
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
@@ -895,6 +906,17 @@ export function BentoTimelineTile({
       setNotificationSuppression(defaultNotificationSuppression());
     }
   }, [showComposer]);
+
+  // ...and a pick the screen has stopped offering (the board moved, or a
+  // live-edit conflict / bundle lock closed the picker) is dropped where it is
+  // made, so the control shows what will actually be sent instead of an id
+  // resolved against a different board.
+  useEffect(() => {
+    if (statusAfterPostingId !== NO_STATUS_CHANGE && !selectedStatusAfterPostingOption) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      setNotificationSuppression(defaultNotificationSuppression());
+    }
+  }, [statusAfterPostingId, selectedStatusAfterPostingOption]);
 
   // Keyboard parity with the conversation view: "c" focuses the composer, and
   // mod+s/mod+Enter sends the draft. The dialog scope only activates while a
@@ -1139,7 +1161,7 @@ export function BentoTimelineTile({
           </Label>
           <CustomSelect
             id={`${id}-composer-status-after-posting-select`}
-            value={statusAfterPostingId}
+            value={statusAfterPostingSelection}
             options={[
               {
                 value: NO_STATUS_CHANGE,
@@ -1157,7 +1179,7 @@ export function BentoTimelineTile({
             idPrefix={`${id}-composer-status-after-posting-suppression`}
             value={notificationSuppression}
             onChange={setNotificationSuppression}
-            disabled={statusAfterPostingId === NO_STATUS_CHANGE}
+            disabled={statusAfterPostingSelection === NO_STATUS_CHANGE}
           />
         ) : null}
       </div>

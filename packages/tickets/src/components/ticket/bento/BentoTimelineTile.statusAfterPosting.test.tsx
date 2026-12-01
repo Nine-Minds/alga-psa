@@ -244,6 +244,8 @@ function renderTimeline(overrides: Partial<BentoTimelineTileProps> = {}) {
 }
 
 const SELECT_ID = 'ticket-timeline-composer-status-after-posting-select';
+// Mirrors the sentinel the composer uses for "Do not change status".
+const NO_STATUS_CHANGE = '__no_status_change__';
 
 describe('BentoTimelineTile status-after-posting picker', () => {
   beforeEach(() => {
@@ -352,6 +354,67 @@ describe('BentoTimelineTile status-after-posting picker', () => {
 
     fireEvent.click(document.getElementById('ticket-timeline-add-comment-btn')!);
     expect(select().value).not.toBe('status-in-progress');
+  });
+
+  // A pick can outlive the board it was made on: the ticket can be moved to
+  // another board from the hero or info panel, or a remote update can land one,
+  // while the draft stays open. The stale id must not ride along — the server
+  // refuses a status from another board inside the comment's own transaction,
+  // which would take the comment down with it.
+  it('drops a pick the options no longer offer and sends the comment without a status', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { rerender } = renderTimeline({ onAddNewComment });
+
+    const select = () => document.getElementById(SELECT_ID) as HTMLSelectElement;
+    fireEvent.change(select(), { target: { value: 'status-in-progress' } });
+    expect(select().value).toBe('status-in-progress');
+
+    rerender(
+      <BentoTimelineTile
+        {...defaultProps}
+        onAddNewComment={onAddNewComment}
+        statusAfterPostingOptions={[{ value: 'board-b-triage', label: 'Triage', is_closed: false }]}
+      />
+    );
+
+    expect(select().value).toBe(NO_STATUS_CHANGE);
+
+    fireEvent.click(screen.getByTestId('composer-editor'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalled());
+    expect(onAddNewComment.mock.calls[0][2]).toBeNull();
+  });
+
+  // The picker empties outright while status_id is frozen by a live-edit
+  // conflict or locked by a sync_updates bundle master. A pick made a moment
+  // before must not become the back door that writes the status anyway.
+  it('drops a closed pick, and its suppression control, when the picker loses its options', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { rerender } = renderTimeline({ onAddNewComment });
+
+    const select = () => document.getElementById(SELECT_ID) as HTMLSelectElement;
+    fireEvent.change(select(), { target: { value: 'status-closed' } });
+    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(1);
+
+    rerender(
+      <BentoTimelineTile
+        {...defaultProps}
+        onAddNewComment={onAddNewComment}
+        statusAfterPostingOptions={[]}
+      />
+    );
+
+    expect(select().disabled).toBe(true);
+    expect(select().value).toBe(NO_STATUS_CHANGE);
+    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId('composer-editor'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalled());
+    expect(onAddNewComment.mock.calls[0][2]).toBeNull();
+    expect(onAddNewComment.mock.calls[0][3]).toBeUndefined();
   });
 
   it('is disabled while the Schedule toggle is on, and drops a pick made before it', () => {

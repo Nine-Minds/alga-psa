@@ -2217,8 +2217,15 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             // takes depends on whether that status is closed. A closed pick comes
             // in with the resolution toggle already on (the composer enforces it),
             // so this mirrors what closeStatusId meant before the picker broadened.
+            // Resolved against the picker's own options, never the full
+            // statusOptions list (which carries every readable board's statuses):
+            // a pick that the screen has stopped offering — the board moved under
+            // an open draft, a live-edit conflict froze status_id, a bundle master
+            // flipped to sync_updates — is dropped here, so the comment still
+            // posts instead of being rolled back with the status the server would
+            // refuse.
             const selectedStatusAfterPostingOption = statusAfterPostingId
-                ? statusOptions.find((option) => option.value === statusAfterPostingId)
+                ? statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId)
                 : undefined;
             const isClosingStatusSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
             const closeStatusId = isClosingStatusSelected ? statusAfterPostingId : null;

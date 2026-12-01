@@ -210,6 +210,8 @@ function renderConversation(overrides: Partial<TicketConversationProps> = {}) {
   );
 }
 
+// Mirrors the sentinel the composer uses for "Do not change status".
+const NO_STATUS_CHANGE = '__no_status_change__';
 const SELECT_ID = '#ticket-conversation-status-after-posting-select';
 const RESOLUTION_TOGGLE_ID = '#ticket-conversation-resolution-toggle';
 const SCHEDULE_TOGGLE_ID = '#ticket-conversation-schedule-toggle';
@@ -383,6 +385,65 @@ describe('TicketConversation status-after-posting picker', () => {
     expect(controls()).toHaveLength(1);
   });
 
+  // A pick can outlive the board it was made on: the ticket can be moved to
+  // another board from the info panel, or a remote update can land one, while
+  // the draft stays open and the composer keeps its selection. The stale id
+  // must not ride along — the server refuses a status from another board inside
+  // the comment's own transaction, which would take the comment down with it.
+  it('drops a pick the options no longer offer and submits the comment without a status', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container, rerender } = renderConversation({ onAddNewComment });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = () => container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select(), { target: { value: 'status-waiting' } });
+    expect(select().value).toBe('status-waiting');
+
+    rerender(
+      <TicketConversation
+        {...defaultProps}
+        onAddNewComment={onAddNewComment}
+        statusAfterPostingOptions={[{ value: 'board-b-triage', label: 'Triage', is_closed: false }]}
+      />
+    );
+
+    expect(select().value).toBe(NO_STATUS_CHANGE);
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][2]).toBeNull();
+  });
+
+  // The picker empties outright while status_id is frozen by a live-edit
+  // conflict or locked by a sync_updates bundle master. A pick made a moment
+  // before must not become the back door that writes the status anyway.
+  it('drops a closed pick, and its suppression control, when the picker loses its options', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container, rerender } = renderConversation({ onAddNewComment });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = () => container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select(), { target: { value: 'status-closed' } });
+    expect(container.querySelectorAll(`[data-testid="${SUPPRESSION_TESTID}"]`)).toHaveLength(1);
+
+    rerender(
+      <TicketConversation
+        {...defaultProps}
+        onAddNewComment={onAddNewComment}
+        statusAfterPostingOptions={[]}
+      />
+    );
+
+    expect(select().disabled).toBe(true);
+    expect(select().value).toBe(NO_STATUS_CHANGE);
+    expect(container.querySelectorAll(`[data-testid="${SUPPRESSION_TESTID}"]`)).toHaveLength(0);
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][2]).toBeNull();
+    expect(onAddNewComment.mock.calls[0][3]).toBeUndefined();
+  });
+
   // A `shared_it` message is written to the co-managed shared thread, not this
   // ticket's own comment seam, so no status can ride with it. Picking a status
   // narrows the audience to the native ones, exactly as resolution does.
@@ -418,6 +479,21 @@ describe('status-after-posting option source', () => {
     );
     expect(details).toContain(
       '}, [statusOptions, ticket.board_id, ticket.status_id, bundleWorkflowLocked, frozenFieldList]);',
+    );
+  });
+
+  // The submit boundary resolves the pick against the picker's own options, not
+  // the screen-wide statusOptions list (which carries every readable board's
+  // statuses), so a status the picker has stopped offering is dropped instead of
+  // sent to a server that would refuse it and roll the comment back with it.
+  it('resolves a submitted pick against the picker options, not the full status list', () => {
+    const details = fs.readFileSync(path.resolve(__dirname, './TicketDetails.tsx'), 'utf8');
+
+    expect(details).toContain(
+      '? statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId)',
+    );
+    expect(details).not.toContain(
+      '? statusOptions.find((option) => option.value === statusAfterPostingId)',
     );
   });
 });
