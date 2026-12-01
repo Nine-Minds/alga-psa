@@ -1,15 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { hasPermission } from '@alga-psa/auth/rbac';
+
+// Read, not imported: a static JSON import from server/ records a
+// @alga-psa/billing -> server project edge and closes a dependency cycle.
+const frContracts = JSON.parse(
+  readFileSync(path.resolve(__dirname, '../../../server/public/locales/fr/msp/contracts.json'), 'utf8'),
+);
 
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async (_locale: unknown, namespace: string) => {
     const { createInstance } = await import('i18next');
-    const { default: contracts } = await import('../../../server/public/locales/fr/msp/contracts.json');
     const i18n = createInstance();
     await i18n.init({
       lng: 'fr',
       defaultNS: namespace,
-      resources: { fr: { 'msp/contracts': contracts } },
+      resources: { fr: { 'msp/contracts': frContracts } },
       interpolation: { escapeValue: false },
     });
     return { t: i18n.t.bind(i18n) };
