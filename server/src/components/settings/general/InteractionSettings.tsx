@@ -24,16 +24,16 @@ const InteractionSettings = (): React.JSX.Element => {
       : DEFAULT_INTERACTION_TAB;
   });
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const requestedTab = sectionParam?.toLowerCase();
     const targetTab = requestedTab && INTERACTION_TAB_IDS.includes(requestedTab as typeof INTERACTION_TAB_IDS[number])
       ? requestedTab
       : DEFAULT_INTERACTION_TAB;
-    if (targetTab !== activeTab) {
-      setActiveTab(targetTab);
-    }
-  }, [sectionParam, activeTab]);
+    setActiveTab((currentTab) => (currentTab === targetTab ? currentTab : targetTab));
+  }, [sectionParam]);
 
   const tabs = [
     {

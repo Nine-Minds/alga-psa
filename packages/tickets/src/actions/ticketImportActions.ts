@@ -4,6 +4,7 @@ import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { Knex } from 'knex';
 import { queueContactCreated } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
 import { createTenantKnex, tenantDb, withTransaction, admitOperationalWrite } from '@alga-psa/db';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -46,6 +47,12 @@ function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | 
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
+    }
+    if (error.message.startsWith('EMAIL_EXISTS:')) {
+      return actionError(error.message);
+    }
+    if (error.message.startsWith('VALIDATION_ERROR:')) {
+      return actionError(error.message.slice('VALIDATION_ERROR:'.length).trim());
     }
     if (
       error.message === 'Cannot create custom priorities for an ITIL board. Map unmatched priorities to existing ITIL priorities or use the default.' ||
@@ -720,8 +727,8 @@ export const importTickets = withAuth(async (
     // Contacts created during import, keyed by "contactName\0clientId" to deduplicate
     const createdContactMap = new Map<string, string>();
     const nowIso = new Date().toISOString();
-    // Rows to announce once the import is settled: createSingleTicket runs inside savepoints that
-    // can roll back, so a contact is only published if it still exists at the end.
+    // Contacts to announce once the import is settled: createSingleTicket runs inside raw SAVEPOINTs that can
+    // roll back, so a contact's `contact.created` is queued here, once, only if the row still exists at the end.
     const createdContactRows = new Map<string, any>();
 
     async function createSingleTicket(rt: ResolvedTicket): Promise<{ ticket_id: string; ticket_number: string } | null> {
@@ -744,18 +751,17 @@ export const importTickets = withAuth(async (
         if (createdContactMap.has(dedupeKey)) {
           contactId = createdContactMap.get(dedupeKey)!;
         } else {
-          const [newContact] = await tenantScopedTable('contacts')
-            .insert({
-              contact_name_id: trx.raw('gen_random_uuid()'),
-              tenant,
-              full_name: contactName,
-              client_id: clientId,
-              is_inactive: false,
-              is_client_admin: false,
-              created_at: trx.raw('now()'),
-              updated_at: trx.raw('now()'),
-            })
-            .returning(['contact_name_id', 'full_name', 'client_id', 'created_at']);
+          // The one contact create command (RBAC, record-create scope on this row's client, duplicate check, insert).
+          // Its own `contact.created` is switched off: this import rolls rows back with raw SAVEPOINT SQL, which does
+          // not unwind hooks queued on `trx`, so the event is queued once for the survivors after the loop below.
+          const newContact = await createContactAs(trx, {
+            tenant,
+            actor: user,
+            input: { full_name: contactName, client_id: clientId, is_inactive: false },
+            queueCreatedEvent: false,
+            // The CSV carries a contact name only; no other caller of the command may omit the email.
+            allowMissingEmail: true,
+          });
           contactId = newContact.contact_name_id as string;
           createdContactMap.set(dedupeKey, contactId);
           createdContactRows.set(contactId, newContact);

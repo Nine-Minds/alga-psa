@@ -12,6 +12,9 @@ interface TagPermissions {
   canEditText: boolean;
   canDelete: boolean;
   canDeleteAll: boolean;
+  canDeleteDefinition?: boolean;
+  /** True only for a caller a resolver governs (a seat technician): it applies existing tags and creates none. */
+  resolverGoverned?: boolean;
 }
 
 interface TagContextType {
