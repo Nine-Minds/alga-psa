@@ -232,6 +232,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getTicketBillingRollup: lazy(ticketBentoActionsModule, 'getTicketBillingRollup'),
     getTicketAppointmentRequests: lazy(ticketBentoActionsModule, 'getTicketAppointmentRequests'),
     getTicketSlaPolicyName: lazy(ticketBentoActionsModule, 'getTicketSlaPolicyName'),
+    getTicketSlaDeadlineExplanation: lazy(ticketBentoActionsModule, 'getTicketSlaDeadlineExplanation'),
   }),
 
   tags: Object.freeze({
