@@ -2721,8 +2721,7 @@
         "tierMaximum": "Staffelmaximum",
         "tierMinimum": "Staffelminimum",
         "tierRate": "Staffeltarief",
-        "usageUnit": "Verbruikseenheid",
-        "scheduleLine": "Lijn van prijsschema"
+        "usageUnit": "Verbruikseenheid"
       },
       "frequencies": {
         "annually": "Jaarlijks",
@@ -2790,8 +2789,7 @@
         "rate": "Tarief",
         "billingPeriod": "Factureringsperiode",
         "timing": "Moment"
-      },
-      "scheduleLineMissing": "lijn niet in dit scenario"
+      }
     },
     "timeline": {
       "deltaDown": "−{{amount}} ten opzichte van het huidige contract",

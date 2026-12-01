@@ -2721,8 +2721,7 @@
         "tierMaximum": "Maximum du palier",
         "tierMinimum": "Minimum du palier",
         "tierRate": "Tarif du palier",
-        "usageUnit": "Unité d'utilisation",
-        "scheduleLine": "Ligne du calendrier tarifaire"
+        "usageUnit": "Unité d'utilisation"
       },
       "frequencies": {
         "annually": "Annuel",
@@ -2790,8 +2789,7 @@
         "rate": "Taux",
         "billingPeriod": "Période de facturation",
         "timing": "Moment de facturation"
-      },
-      "scheduleLineMissing": "ligne absente de ce scénario"
+      }
     },
     "timeline": {
       "deltaDown": "−{{amount}} par rapport au contrat actuel",

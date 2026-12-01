@@ -2718,8 +2718,7 @@
         "tierMaximum": "Tier maximum",
         "tierMinimum": "Tier minimum",
         "tierRate": "Tier rate",
-        "usageUnit": "Usage unit",
-        "scheduleLine": "Schedule line"
+        "usageUnit": "Usage unit"
       },
       "frequencies": {
         "annually": "Annually",
@@ -2790,8 +2789,7 @@
         "rate": "Rate",
         "billingPeriod": "Billing period",
         "timing": "Timing"
-      },
-      "scheduleLineMissing": "line not in this scenario"
+      }
     },
     "timeline": {
       "deltaDown": "−{{amount}} from current contract",

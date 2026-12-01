@@ -2721,8 +2721,7 @@
         "tierMaximum": "Stufenmaximum",
         "tierMinimum": "Stufenminimum",
         "tierRate": "Stufensatz",
-        "usageUnit": "Nutzungseinheit",
-        "scheduleLine": "Linie des Preisplans"
+        "usageUnit": "Nutzungseinheit"
       },
       "frequencies": {
         "annually": "Jährlich",
@@ -2790,8 +2789,7 @@
         "hourly": "Stündlich",
         "usage": "Nutzung"
       },
-      "usageRate": "Nutzungssatz",
-      "scheduleLineMissing": "Linie nicht in diesem Szenario"
+      "usageRate": "Nutzungssatz"
     },
     "timeline": {
       "deltaDown": "−{{amount}} gegenüber aktuellem Vertrag",

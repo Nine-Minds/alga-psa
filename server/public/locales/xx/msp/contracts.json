@@ -2718,8 +2718,7 @@
         "tierMaximum": "⟦Ŧīḗř ḿȧẋīḿŭḿ⟧",
         "tierMinimum": "⟦Ŧīḗř ḿīƞīḿŭḿ⟧",
         "tierRate": "⟦Ŧīḗř řȧŧḗ⟧",
-        "usageUnit": "⟦Ŭşȧɠḗ ŭƞīŧ⟧",
-        "scheduleLine": "⟦Şƈħḗḓŭŀḗ ŀīƞḗ⟧"
+        "usageUnit": "⟦Ŭşȧɠḗ ŭƞīŧ⟧"
       },
       "frequencies": {
         "annually": "⟦Ȧƞƞŭȧŀŀẏ⟧",
@@ -2790,8 +2789,7 @@
         "rate": "⟦Řȧŧḗ⟧",
         "billingPeriod": "⟦Ɓīŀŀīƞɠ ƥḗřīȯḓ⟧",
         "timing": "⟦Ŧīḿīƞɠ⟧"
-      },
-      "scheduleLineMissing": "⟦ŀīƞḗ ƞȯŧ īƞ ŧħīş şƈḗƞȧřīȯ⟧"
+      }
     },
     "timeline": {
       "deltaDown": "⟦−{{amount}} ƒřȯḿ ƈŭřřḗƞŧ ƈȯƞŧřȧƈŧ⟧",

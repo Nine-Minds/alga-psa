@@ -2721,8 +2721,7 @@
         "tierMaximum": "Máximo da faixa",
         "tierMinimum": "Mínimo da faixa",
         "tierRate": "Tarifa da faixa",
-        "usageUnit": "Unidade de uso",
-        "scheduleLine": "Linha do plano de preços"
+        "usageUnit": "Unidade de uso"
       },
       "frequencies": {
         "annually": "Anual",
@@ -2790,8 +2789,7 @@
         "rate": "Tarifa",
         "billingPeriod": "Período de faturamento",
         "timing": "Momento"
-      },
-      "scheduleLineMissing": "linha ausente neste cenário"
+      }
     },
     "timeline": {
       "deltaDown": "−{{amount}} em relação ao contrato atual",

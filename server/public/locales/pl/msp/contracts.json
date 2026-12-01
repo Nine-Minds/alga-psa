@@ -2731,8 +2731,7 @@
         "tierMaximum": "Maksimum progu",
         "tierMinimum": "Minimum progu",
         "tierRate": "Stawka progu",
-        "usageUnit": "Jednostka zużycia",
-        "scheduleLine": "Linia harmonogramu cen"
+        "usageUnit": "Jednostka zużycia"
       },
       "frequencies": {
         "annually": "Rocznie",
@@ -2800,8 +2799,7 @@
         "hourly": "Godzinowa",
         "usage": "Zużycie"
       },
-      "usageRate": "Stawka za zużycie",
-      "scheduleLineMissing": "linia nieobecna w tym scenariuszu"
+      "usageRate": "Stawka za zużycie"
     },
     "timeline": {
       "deltaDown": "−{{amount}} względem bieżącego kontraktu",

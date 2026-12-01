@@ -2721,8 +2721,7 @@
         "tierMaximum": "Massimo dello scaglione",
         "tierMinimum": "Minimo dello scaglione",
         "tierRate": "Tariffa dello scaglione",
-        "usageUnit": "Unità di utilizzo",
-        "scheduleLine": "Linea del piano tariffario"
+        "usageUnit": "Unità di utilizzo"
       },
       "frequencies": {
         "annually": "Annuale",
@@ -2790,8 +2789,7 @@
         "rate": "Tariffa",
         "billingPeriod": "Periodo di fatturazione",
         "timing": "Tempistica"
-      },
-      "scheduleLineMissing": "linea non presente in questo scenario"
+      }
     },
     "timeline": {
       "deltaDown": "−{{amount}} rispetto al contratto corrente",

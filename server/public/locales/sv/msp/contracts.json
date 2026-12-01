@@ -2718,8 +2718,7 @@
         "tierMaximum": "Nivåns maximivärde",
         "tierMinimum": "Nivåns minimivärde",
         "tierRate": "Nivåns taxa",
-        "usageUnit": "Förbrukningsenhet",
-        "scheduleLine": "Rad för prisschema"
+        "usageUnit": "Förbrukningsenhet"
       },
       "frequencies": {
         "annually": "Årligen",
@@ -2790,8 +2789,7 @@
         "rate": "Taxa",
         "billingPeriod": "Faktureringsperiod",
         "timing": "Tidpunkt"
-      },
-      "scheduleLineMissing": "raden finns inte i detta scenario"
+      }
     },
     "timeline": {
       "deltaDown": "−{{amount}} jämfört med nuvarande avtal",
