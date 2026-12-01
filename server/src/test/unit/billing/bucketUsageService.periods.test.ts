@@ -24,6 +24,8 @@ function buildBucketUsageTransaction(config: {
   previousRecurringPeriod: RecurringServicePeriodRow | null;
   /** `contract_lines.billing_frequency`; a client-cadence line stores the client's cycle. */
   billingFrequency?: string;
+  /** `clients.billing_cycle` of the client the bucket line is assigned to. */
+  clientBillingCycle?: string;
   previousBucketUsage: {
     usage_id: string;
     tenant: string;
@@ -47,6 +49,7 @@ function buildBucketUsageTransaction(config: {
     insertedRecord: null as Record<string, unknown> | null,
     tablesCalled: [] as string[],
     recurringWhereCalls: [] as unknown[][][],
+    bucketUsageWhereCalls: [] as unknown[][][],
   };
 
   const members = config.members ?? [{ bucket_id: "bucket-1", contract_line_id: config.contractLineId, service_id: "service-1", burn_multiplier: 1 }];
@@ -61,6 +64,7 @@ function buildBucketUsageTransaction(config: {
         start_date: "2024-12-15",
         billing_frequency: config.billingFrequency ?? "monthly",
         cadence_owner: config.cadenceOwner,
+        client_billing_cycle: config.clientBillingCycle ?? config.billingFrequency ?? "monthly",
       };
       if (config.conflictingClientContractId) {
         return [
@@ -88,10 +92,19 @@ function buildBucketUsageTransaction(config: {
       tableName === "recurring_service_periods"
         ? state.recurringWhereCalls.push([]) - 1
         : -1;
+    // The rollover lookup proves which cadence the previous period was stepped
+    // back by, so its predicates are recorded too.
+    const bucketUsageCallIndex =
+      tableName === "bucket_usage"
+        ? state.bucketUsageWhereCalls.push([]) - 1
+        : -1;
 
     builder.where = vi.fn().mockImplementation((...args: unknown[]) => {
       if (recurringCallIndex >= 0) {
         state.recurringWhereCalls[recurringCallIndex].push(args);
+      }
+      if (bucketUsageCallIndex >= 0) {
+        state.bucketUsageWhereCalls[bucketUsageCallIndex].push(args);
       }
       return builder;
     });
@@ -126,6 +139,7 @@ function buildBucketUsageTransaction(config: {
           start_date: "2024-12-15",
           billing_frequency: config.billingFrequency ?? "monthly",
           cadence_owner: config.cadenceOwner,
+          client_billing_cycle: config.clientBillingCycle ?? config.billingFrequency ?? "monthly",
         };
       }
 
@@ -439,6 +453,140 @@ describe("bucketUsageService period selection", () => {
       expect(record).toMatchObject({ period_start: periodStart, period_end: periodEnd });
     },
   );
+
+  // A PRESERVED legacy mismatch: the line still stores "quarterly" while its
+  // client is billed monthly. The engine, the screens and the simulator all use
+  // the client's month for such a line, so the bucket window and the rollover
+  // lookup must follow the client's cycle too — not the stored label.
+  it("bills a preserved quarterly client-cadence line on the client's monthly period when no service period matches", async () => {
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client",
+      clientContractLineId: "plan-1",
+      contractLineId: "plan-1",
+      billingFrequency: "quarterly",
+      clientBillingCycle: "monthly",
+      currentRecurringPeriod: null,
+      previousRecurringPeriod: null,
+      previousBucketUsage: {
+        usage_id: "usage-prev",
+        tenant: "test-tenant",
+        client_id: "client-1",
+        contract_line_id: "plan-1",
+        service_catalog_id: "service-1",
+        bucket_id: "bucket-1",
+        period_start: "2024-12-15",
+        period_end: "2025-01-14",
+        minutes_used: 1800,
+        overage_minutes: 0,
+        rolled_over_minutes: 0,
+      },
+    });
+
+    const record = await findOrCreateCurrentBucketUsageRecord(
+      trx,
+      "client-1",
+      "service-1",
+      "2025-02-10T00:00:00Z",
+    );
+
+    // Monthly from the 2024-12-15 anchor. The stored quarterly value would have
+    // produced 2024-12-15 — 2025-03-14.
+    expect(state.insertedRecord).toMatchObject({ period_start: "2025-01-15", period_end: "2025-02-14" });
+    expect(record).toMatchObject({ period_start: "2025-01-15", period_end: "2025-02-14" });
+    // Rollover steps back one CLIENT period, so the previous window is December's.
+    expect(state.bucketUsageWhereCalls[1]).toEqual(
+      expect.arrayContaining([
+        [expect.objectContaining({ period_start: "2024-12-15", period_end: "2025-01-14" })],
+      ]),
+    );
+    expect(state.insertedRecord).toMatchObject({ rolled_over_minutes: 600 });
+  });
+
+  it("steps a preserved quarterly client-cadence line back one client month for rollover", async () => {
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client",
+      clientContractLineId: "plan-1",
+      contractLineId: "plan-1",
+      billingFrequency: "quarterly",
+      clientBillingCycle: "monthly",
+      currentRecurringPeriod: {
+        schedule_key: "schedule-client",
+        service_period_start: "2025-02-01",
+        service_period_end: "2025-03-01",
+      },
+      // The materialized row for the previous period is missing, so the cadence
+      // decides where to look — the case that read "quarterly" before.
+      previousRecurringPeriod: null,
+      previousBucketUsage: {
+        usage_id: "usage-prev",
+        tenant: "test-tenant",
+        client_id: "client-1",
+        contract_line_id: "plan-1",
+        service_catalog_id: "service-1",
+        bucket_id: "bucket-1",
+        period_start: "2025-01-01",
+        period_end: "2025-01-31",
+        minutes_used: 1800,
+        overage_minutes: 0,
+        rolled_over_minutes: 0,
+      },
+    });
+
+    const record = await findOrCreateCurrentBucketUsageRecord(
+      trx,
+      "client-1",
+      "service-1",
+      "2025-02-10T00:00:00Z",
+    );
+
+    expect(record).toMatchObject({ period_start: "2025-02-01", period_end: "2025-02-28" });
+    expect(state.bucketUsageWhereCalls[1]).toEqual(
+      expect.arrayContaining([
+        // Quarterly would have asked for 2024-11-01.
+        [expect.objectContaining({ period_start: "2025-01-01", period_end: "2025-01-31" })],
+      ]),
+    );
+    expect(state.insertedRecord).toMatchObject({ rolled_over_minutes: 600 });
+  });
+
+  it("keeps a contract-cadence quarterly line on its own quarterly bucket period", async () => {
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "contract",
+      clientContractLineId: "assignment-1",
+      contractLineId: "plan-1",
+      billingFrequency: "quarterly",
+      clientBillingCycle: "monthly",
+      currentRecurringPeriod: null,
+      previousRecurringPeriod: null,
+      previousBucketUsage: {
+        usage_id: "usage-prev",
+        tenant: "test-tenant",
+        client_id: "client-1",
+        contract_line_id: "plan-1",
+        service_catalog_id: "service-1",
+        bucket_id: "bucket-1",
+        period_start: "2024-09-15",
+        period_end: "2024-12-14",
+        minutes_used: 2400,
+        overage_minutes: 0,
+        rolled_over_minutes: 0,
+      },
+    });
+
+    const record = await findOrCreateCurrentBucketUsageRecord(
+      trx,
+      "client-1",
+      "service-1",
+      "2025-02-10T00:00:00Z",
+    );
+
+    expect(record).toMatchObject({ period_start: "2024-12-15", period_end: "2025-03-14" });
+    expect(state.bucketUsageWhereCalls[1]).toEqual(
+      expect.arrayContaining([
+        [expect.objectContaining({ period_start: "2024-09-15", period_end: "2024-12-14" })],
+      ]),
+    );
+  });
 
   it("T046: overlapping bucket-bearing assignments fail explicitly instead of selecting the latest assignment silently", async () => {
     const { trx } = buildBucketUsageTransaction({

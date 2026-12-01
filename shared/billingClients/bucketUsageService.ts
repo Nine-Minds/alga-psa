@@ -43,6 +43,7 @@ import type { ISO8601String, IClientContractLine } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db'; // Assuming needed if trx doesn't carry tenant context reliably
 import { toPlainDate, toISODate, toCalendarDateString } from '@alga-psa/core';
 import { BucketUsageError } from './bucketUsageErrors';
+import { effectiveBillingCadence } from './clientCadenceFrequencyRule';
 import {
     computeWeightedMinutes,
     type AfterHoursRule,
@@ -428,6 +429,10 @@ async function calculatePeriod(
     const clientPlanQuery = db.table('client_contracts as cc');
     db.tenantJoin(clientPlanQuery, 'contracts as ct', 'ct.contract_id', 'cc.contract_id');
     db.tenantJoin(clientPlanQuery, 'contract_lines as cl', 'cl.contract_id', 'ct.contract_id');
+    // The bucket period follows the cadence the line is BILLED on, so the
+    // client's cycle is read with the plan (LEFT: a missing client row leaves the
+    // cycle unknown rather than dropping the plan).
+    db.tenantJoin(clientPlanQuery, 'clients as cli', 'cli.client_id', 'cc.client_id', { type: 'left' });
 
     const clientPlan = await clientPlanQuery
         .where('cc.client_id', clientId)
@@ -445,6 +450,7 @@ async function calculatePeriod(
             'cc.start_date',
             'cl.billing_frequency',
             'cl.cadence_owner',
+            'cli.billing_cycle as client_billing_cycle',
          )
         .orderBy('cc.start_date', 'desc')
         .first<{
@@ -454,12 +460,27 @@ async function calculatePeriod(
             start_date: ISO8601String;
             billing_frequency: string;
             cadence_owner: 'client' | 'contract' | null;
+            client_billing_cycle: string | null;
         } | undefined>();
 
     if (!clientPlan) {
         console.warn(`[calculatePeriod] No active contract line found. tenant=${tenant}, clientId=${clientId}, contractLineId=${contractLineId}, date=${date}, targetDateISO=${targetDateISO}`);
         return null;
     }
+
+    /**
+     * The cadence this line actually bills on, from the SHARED resolution every
+     * other reader uses: under client cadence the engine derives the periods from
+     * `clients.billing_cycle` and never reads `contract_lines.billing_frequency`,
+     * so a preserved legacy mismatch (quarterly stored on a monthly client) would
+     * otherwise give this module quarterly bucket windows and a quarterly
+     * rollover lookup while the engine, the screens and the simulator all use the
+     * client's month. Under contract cadence the line's own frequency governs, as
+     * before.
+     */
+    const billedFrequency =
+        effectiveBillingCadence(clientPlan, clientPlan.client_billing_cycle)
+        ?? clientPlan.billing_frequency;
 
     const recurringObligation = {
         obligationId: clientPlan.cadence_owner === 'contract'
@@ -503,14 +524,14 @@ async function calculatePeriod(
             periodStart,
             periodEnd,
             planId: clientPlan.contract_line_id,
-            billingFrequency: clientPlan.billing_frequency,
+            billingFrequency: billedFrequency,
             source: 'recurring_service_period',
             recurringScheduleKey: matchingRecurringServicePeriod.schedule_key,
         };
     }
 
     const planStartDate = toPlainDate(clientPlan.start_date);
-    const frequency = clientPlan.billing_frequency;
+    const frequency = billedFrequency;
 
     let periodStart: Temporal.PlainDate;
     let periodEnd: Temporal.PlainDate;
