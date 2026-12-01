@@ -1,6 +1,5 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { isChildWorkflowLocked } from '../../../packages/tickets/src/lib/bundleWorkflowLock';
 
 export class TicketBundleAssignmentLockedError extends Error {
   readonly code = 'TICKET_BUNDLE_ASSIGNMENT_LOCKED';
@@ -23,7 +22,11 @@ export async function assertImplicitTeamAssignmentUnlocked(
   const masterSettings = await tenantDb(trx, tenant).table('ticket_bundle_settings')
     .where({ master_ticket_id: currentTicket.master_ticket_id })
     .first();
-  if (isChildWorkflowLocked({ isBundledChild: true, masterSettings })) {
+  // `shared` may not import `@alga-psa/tickets` (that direction is a dependency
+  // cycle), so the row is known to be a child here and only the mode half of
+  // `isChildWorkflowLocked` is repeated. ticketService.bundleParity.contract.test.ts
+  // keeps this literal in step with that module.
+  if (masterSettings?.mode === 'sync_updates') {
     throw new TicketBundleAssignmentLockedError();
   }
 }
