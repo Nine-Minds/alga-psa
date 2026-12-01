@@ -155,6 +155,7 @@ export default defineConfig({
     'lib/sla/slaPolicyResolver': 'lib/sla/slaPolicyResolver.ts',
     'lib/sla/holidayRows': 'lib/sla/holidayRows.ts',
     'lib/sla/slaPauseConditions': 'lib/sla/slaPauseConditions.ts',
+    'lib/sla/slaDeadlineExplanation': 'lib/sla/slaDeadlineExplanation.ts',
   },
   format: ['esm'],
   dts: false,
