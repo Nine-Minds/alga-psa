@@ -143,6 +143,11 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Per-seat recurring services (feature/contract-services-per-seat-recurring-quantities)
   // seed billing_cycle_alignment in their preset fixtures after the snapshot.
   'server/src/test/integration/contractServicesPerSeatPreset.integration.test.ts',
+  // Hourly minimum/rounding defaults moved onto the contract line
+  // (fix/contract_hourly_defaults); the detailed-projection regression test
+  // seeds billing_cycle_alignment on its row fixtures and landed after the
+  // pass-0 snapshot.
+  'packages/billing/tests/contractLineDetailedHourlyTermsProjection.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -433,6 +438,12 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/billing/src/services/accountingExportServicePeriods.ts',
   'server/src/test/integration/accounting/fixedLineMultiServicePeriods.integration.test.ts',
   'server/src/test/unit/accounting/accountingExportServicePeriods.test.ts',
+  // Hourly minimum/rounding defaults moved onto the contract line
+  // (fix/contract_hourly_defaults); these regression suites seed
+  // servicePeriodStart/End on their time-charge fixtures and landed after
+  // the pass-0 snapshot.
+  'packages/billing/tests/contractLinesHourlyTerms.test.tsx',
+  'server/src/test/integration/api/contractLineService.routes.integration.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the
