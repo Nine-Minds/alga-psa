@@ -765,24 +765,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         [statusOptions, ticket.status_id],
     );
 
-    // Composer "status after posting" picker: every status of this ticket's board
-    // (open and closed), minus the one it's already on. Unlike closedStatusOptions,
-    // this feeds a status change that rides along with a comment regardless of
-    // whether that comment also closes the ticket.
-    const statusAfterPostingOptions = useMemo(() => {
-        const boardId = ticket.board_id;
-        // A child under a sync_updates master has its workflow fields locked —
-        // both status selects on the screen are disabled and the write refuses
-        // status_id — so the composer offers nothing rather than a status whose
-        // refusal would take the comment down with it.
-        if (!boardId || bundleWorkflowLocked) {
-            return [];
-        }
-        return (statusOptions || [])
-            .filter((opt) => opt.board_id === boardId && opt.value !== ticket.status_id)
-            .map(({ value, label, is_closed }) => ({ value, label, is_closed: !!is_closed }));
-    }, [statusOptions, ticket.board_id, ticket.status_id, bundleWorkflowLocked]);
-
     const addResolutionComment = useCallback(async (
         resolution: string,
         suppression: TicketNotificationSuppressionValue,
@@ -1021,6 +1003,28 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         () => resolveTicketFrozenFields(dataSource.screen, Object.keys(liveFieldConflicts)),
         [dataSource.screen, liveFieldConflicts],
     );
+
+    // Composer "status after posting" picker: every status of this ticket's board
+    // (open and closed), minus the one it's already on. Unlike closedStatusOptions,
+    // this feeds a status change that rides along with a comment regardless of
+    // whether that comment also closes the ticket.
+    const statusAfterPostingOptions = useMemo(() => {
+        const boardId = ticket.board_id;
+        // A child under a sync_updates master has its workflow fields locked —
+        // both status selects on the screen are disabled and the write refuses
+        // status_id — so the composer offers nothing rather than a status whose
+        // refusal would take the comment down with it. A status_id frozen by a
+        // live-edit conflict is the same story: the hero and info-panel selects
+        // are disabled until the conflict is seen, and the composer must not be
+        // the back door that overwrites the other agent's status unnoticed.
+        if (!boardId || bundleWorkflowLocked || frozenFieldList.includes('status_id')) {
+            return [];
+        }
+        return (statusOptions || [])
+            .filter((opt) => opt.board_id === boardId && opt.value !== ticket.status_id)
+            .map(({ value, label, is_closed }) => ({ value, label, is_closed: !!is_closed }));
+    }, [statusOptions, ticket.board_id, ticket.status_id, bundleWorkflowLocked, frozenFieldList]);
+
     const [reactionRefreshVersion, setReactionRefreshVersion] = useState(0);
     const [livePendingFieldVersion, setLivePendingFieldVersion] = useState(0);
     const ticketInfoDirtyFieldsRef = useRef<string[]>([]);

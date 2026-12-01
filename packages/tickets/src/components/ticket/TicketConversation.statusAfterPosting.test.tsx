@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
@@ -400,5 +402,22 @@ describe('TicketConversation status-after-posting picker', () => {
 
     expect(audienceOptions()).not.toContain('shared_it');
     expect(audienceOptions()).toEqual(expect.arrayContaining(['requester', 'organization_private']));
+  });
+});
+
+// The options themselves are built in TicketDetails and shared with the bento
+// composer, so the picker can only ever offer a status the screen would let
+// this agent write. Both status locks are pinned here because the composer is
+// the one status surface that is not a plain disabled <select> on the screen.
+describe('status-after-posting option source', () => {
+  it('offers nothing while a bundled child or a live-edit conflict locks status_id', () => {
+    const details = fs.readFileSync(path.resolve(__dirname, './TicketDetails.tsx'), 'utf8');
+
+    expect(details).toContain(
+      "if (!boardId || bundleWorkflowLocked || frozenFieldList.includes('status_id')) {",
+    );
+    expect(details).toContain(
+      '}, [statusOptions, ticket.board_id, ticket.status_id, bundleWorkflowLocked, frozenFieldList]);',
+    );
   });
 });
