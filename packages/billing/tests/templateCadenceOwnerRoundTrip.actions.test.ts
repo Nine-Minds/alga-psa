@@ -4,6 +4,15 @@ const createTenantKnex = vi.fn();
 const getContractLineServicesWithConfigurations = vi.fn();
 const getTemplateLineServicesWithConfigurations = vi.fn();
 
+// Resume checks the draft client against the actor's client scope; these drafts
+// are in scope, so the fake knex never has to answer bundle-rule queries.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({
+    narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }),
+    permits: async () => true,
+  }),
+}));
+
 type Row = Record<string, any>;
 type RowSet = Record<string, Row[]>;
 
