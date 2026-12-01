@@ -133,6 +133,20 @@ interface PendingCommentDelete {
     imageDocuments: CommentImageDocumentReference[];
 }
 
+/**
+ * A non-closing status change paired with a comment in one submit (the
+ * composer's "status after posting" picker). The server forces
+ * `suppressContactNotifications: true` for a customer-visible comment — the
+ * comment email is the customer's one email for the action — and otherwise
+ * honors the checkbox value an internal note carries.
+ */
+export interface TicketCommentStatusAfterPosting {
+    statusId: string;
+    suppressContactNotifications?: boolean;
+    suppressInternalNotifications?: boolean;
+    propagateToChildren?: boolean;
+}
+
 const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
 const LIVE_UPDATE_HIGHLIGHT_MS = 600;
 
@@ -218,7 +232,21 @@ interface TicketDetailsProps {
         changes: Record<string, unknown>,
         options?: Partial<TicketNotificationSuppressionValue> & { propagateToChildren?: boolean }
     ) => Promise<boolean>;
-    onAddComment?: (content: string, isInternal: boolean, isResolution: boolean, closesTicket?: boolean, schedule?: { publishAt: string; timeZone: string } | null, emailRecipients?: CommentEmailRecipientsPayload, audienceId?: ComposerAudience | null) => Promise<boolean>;
+    onAddComment?: (
+        content: string,
+        isInternal: boolean,
+        isResolution: boolean,
+        closesTicket?: boolean,
+        schedule?: { publishAt: string; timeZone: string } | null,
+        emailRecipients?: CommentEmailRecipientsPayload,
+        audienceId?: ComposerAudience | null,
+        /**
+         * A non-closing status change the comment carries in the same submit (the
+         * composer's "status after posting" picker). Absent for a closing status —
+         * that still goes through `closesTicket` and the resolution-close path.
+         */
+        statusAfterPosting?: TicketCommentStatusAfterPosting,
+    ) => Promise<boolean>;
     onUpdateDescription?: (content: string) => Promise<boolean>;
     /**
      * Additive notification fired after a user edit was saved successfully (field change,
@@ -730,6 +758,20 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         () => statusOptions.some((option) => option.value === ticket.status_id && option.is_closed),
         [statusOptions, ticket.status_id],
     );
+
+    // Composer "status after posting" picker: every status of this ticket's board
+    // (open and closed), minus the one it's already on. Unlike closedStatusOptions,
+    // this feeds a status change that rides along with a comment regardless of
+    // whether that comment also closes the ticket.
+    const statusAfterPostingOptions = useMemo(() => {
+        const boardId = ticket.board_id;
+        if (!boardId) {
+            return [];
+        }
+        return (statusOptions || [])
+            .filter((opt) => opt.board_id === boardId && opt.value !== ticket.status_id)
+            .map(({ value, label, is_closed }) => ({ value, label, is_closed: !!is_closed }));
+    }, [statusOptions, ticket.board_id, ticket.status_id]);
 
     const addResolutionComment = useCallback(async (
         resolution: string,
@@ -2120,7 +2162,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const handleAddNewComment = async (
         isInternal: boolean,
         isResolution: boolean,
-        closeStatusId: string | null = null,
+        statusAfterPostingId: string | null = null,
         options?: TicketNotificationSuppressionValue,
         schedule?: { publishAt: string; timeZone: string } | null,
         emailRecipients?: CommentEmailRecipientsPayload,
@@ -2157,6 +2199,21 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             const markdownContent = await convertBlockNoteToMarkdown(newCommentContent);
             console.log("Converted markdown content:", markdownContent);
     
+            // The picker offers every status of the board; which path a selection
+            // takes depends on whether that status is closed. A closed pick comes
+            // in with the resolution toggle already on (the composer enforces it),
+            // so this mirrors what closeStatusId meant before the picker broadened.
+            const selectedStatusAfterPostingOption = statusAfterPostingId
+                ? statusOptions.find((option) => option.value === statusAfterPostingId)
+                : undefined;
+            const isClosingStatusSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
+            const closeStatusId = isClosingStatusSelected ? statusAfterPostingId : null;
+            const openStatusId = statusAfterPostingId && !isClosingStatusSelected ? statusAfterPostingId : null;
+            // Scheduled comments skip both paths: the close (as before) and the
+            // open-status pairing (the status would otherwise land before the
+            // comment is actually published).
+            const openStatusChangeRequested = Boolean(!schedule && openStatusId && ticket.status_id !== openStatusId);
+
             // The resolution toggle is paired with an immediate close when a
             // close-status is selected and the ticket isn't already in that
             // status. Surface that intent to the server so the email
@@ -2168,6 +2225,36 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
             // Use the optimized handler if provided
             if (onAddComment) {
+                // A non-closing status change rides with the comment in one submit.
+                // Confirm it the same way a direct status-select change would —
+                // close rules never apply (it isn't closing), but a boundary-crossing
+                // reopen can still cross a sync-mode bundle's propagation boundary.
+                let propagationDecision: { proceed: boolean; propagateToChildren?: boolean } = { proceed: true };
+                if (openStatusChangeRequested) {
+                    propagationDecision = await confirmStatusChange(openStatusId!);
+                    if (!propagationDecision.proceed) {
+                        return false;
+                    }
+                }
+
+                const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = openStatusChangeRequested
+                    ? {
+                        statusId: openStatusId!,
+                        // A customer-visible comment is the customer's one email for this
+                        // action, so the paired status-change email is always suppressed
+                        // for the customer — never the checkbox's call. An internal note
+                        // carries no comment email to the customer, so the checkbox (same
+                        // one the ticket info panel uses) governs the status-change email.
+                        suppressContactNotifications: isInternal
+                            ? Boolean(options?.suppressContactNotifications)
+                            : true,
+                        suppressInternalNotifications: isInternal
+                            ? Boolean(options?.suppressInternalNotifications)
+                            : false,
+                        propagateToChildren: propagationDecision.propagateToChildren,
+                    }
+                    : undefined;
+
                 const confirmed = await onAddComment(
                     JSON.stringify(newCommentContent),
                     isInternal,
@@ -2176,6 +2263,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     schedule,
                     emailRecipients,
                     audienceId,
+                    statusAfterPosting,
                 );
                 // An unconfirmed publish (rejected or unknown outcome) has already been
                 // reported by the handler; keep the composer and its draft intact.
@@ -2211,6 +2299,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // If this was a resolution note and a closed status was selected, close the ticket.
                 if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
                     await closeTicketForResolution(closeStatusId, options);
+                } else if (openStatusChangeRequested) {
+                    // The comment and the status landed together on the server's own
+                    // transaction (see statusAfterPosting above); mirror the new status
+                    // locally instead of re-fetching the whole ticket.
+                    setTicket((prev: any) => ({ ...prev, status_id: openStatusId }));
+                    setActivityLogRefreshKey((value) => value + 1);
                 }
 
                 // Reset the comment input
@@ -2275,8 +2369,21 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                             } else {
                                 await handleSelectChange('status_id', closeStatusId);
                             }
+                        } else if (openStatusChangeRequested) {
+                            // This legacy branch is not reached by any production screen
+                            // (every host supplies onAddComment above); the comment and the
+                            // status land in two separate writes here, so the comment
+                            // email's status line is only guaranteed fresh on the optimized
+                            // seam, not on this fallback.
+                            const forcedSuppression: TicketNotificationSuppressionValue = isInternal
+                                ? {
+                                    suppressContactNotifications: Boolean(options?.suppressContactNotifications),
+                                    suppressInternalNotifications: Boolean(options?.suppressInternalNotifications),
+                                }
+                                : { suppressContactNotifications: true, suppressInternalNotifications: false };
+                            await handleBatchSaveChanges({ status_id: openStatusId }, forcedSuppression);
                         }
-                        
+
                         // Reset the comment input
                         setNewCommentContent([{
                             type: "paragraph",
@@ -4699,6 +4806,7 @@ const handleClose = () => {
                     onNewCommentContentChange={setNewCommentContent}
                     onAddNewComment={handleAddNewComment}
                     closedStatusOptions={closedStatusOptions}
+                    statusAfterPostingOptions={statusAfterPostingOptions}
                     onAddReplyComment={handleAddReplyComment}
                     bentoStreams={bootstrap?.streams ?? undefined}
                     currentUser={currentUser ? {
@@ -4864,6 +4972,7 @@ const handleClose = () => {
                                     } : session?.user}
                                     activeTab={activeTab}
                                     closedStatusOptions={closedStatusOptions}
+                                    statusAfterPostingOptions={statusAfterPostingOptions}
                                     isEditing={isEditing}
                                     currentComment={currentComment}
                                     editorKey={editorKey}

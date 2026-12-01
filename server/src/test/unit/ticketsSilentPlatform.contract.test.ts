@@ -116,7 +116,7 @@ describe('silent ticket close/update platform contracts', () => {
 
     const expectedIds = [
       'notification-suppression',
-      'resolution-close-status-select',
+      'status-after-posting-select',
       'composer-close-status-select',
       'bulk-move-notification-suppression',
       'ticket-bulk-status',

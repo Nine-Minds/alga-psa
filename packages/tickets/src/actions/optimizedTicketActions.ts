@@ -3733,6 +3733,20 @@ export async function updateTicketWithCacheForCurrentUser(id: string, data: Part
 }
 
 /**
+ * A non-closing status change the comment carries in the same submit (the
+ * composer's "status after posting" picker). Written on the same transaction
+ * as the comment via {@link updateTicketInTransaction} so the TICKET_UPDATED
+ * email and the comment email commit together — the comment email's status
+ * line is always the status this write leaves the ticket on.
+ */
+export interface AddTicketCommentStatusAfterPostingInput {
+  statusId: string;
+  suppressContactNotifications?: boolean;
+  suppressInternalNotifications?: boolean;
+  propagateToChildren?: boolean;
+}
+
+/**
  * Input for {@link addTicketCommentInTransaction}.
  */
 export interface AddTicketCommentInput {
@@ -3751,6 +3765,7 @@ export interface AddTicketCommentInput {
   audienceId?: NativeCommentAudience | null;
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
   audienceAuthor?: ContentAudienceReader | null;
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null;
 }
 
 /**
@@ -3777,12 +3792,19 @@ export async function addTicketCommentInTransaction(
     schedule,
     emailRecipients,
     audienceId,
+    statusAfterPosting,
   } = input;
 
   const suppressContactNotifications = notificationSuppression?.suppressContactNotifications === true;
   const suppressInternalNotifications = notificationSuppression?.suppressInternalNotifications === true;
   if (suppressInternalNotifications && !suppressContactNotifications) {
     throw new Error('suppressInternalNotifications requires suppressContactNotifications');
+  }
+
+  // A scheduled comment's status change would land long before the comment is
+  // actually published, so the two are never allowed together.
+  if (statusAfterPosting && schedule) {
+    throw new Error('A status change cannot be scheduled together with the comment');
   }
 
   // comments.author_type is internal|client|unknown: a service user is MSP-side so it is stored
@@ -3832,6 +3854,11 @@ export async function addTicketCommentInTransaction(
     throw new Error(isClientUserType(user.user_type) ? 'Permission denied: Cannot access ticket' : 'Ticket not found');
   }
 
+  // A pick that matches the ticket's current status is a no-op, same as the
+  // composer's own "do not change status" sentinel.
+  const requestedStatusAfterPosting =
+    statusAfterPosting && statusAfterPosting.statusId !== ticket.status_id ? statusAfterPosting : null;
+
   // Record-level authorization, before any thread/comment/workflow/notification write.
   // Tenant-wide ticket:update RBAC (checked by callers) does not scope a principal to
   // this specific ticket; evaluate the same per-record policy as the sibling actions.
@@ -3872,6 +3899,24 @@ export async function addTicketCommentInTransaction(
   const threadId = generatedIds.thread_id;
   const effectiveIsInternal = authorType === 'internal' ? isInternal : false;
   const nowIso = new Date().toISOString();
+
+  // One action, one customer email: a customer-visible comment is the
+  // customer's email for this submit, so the paired status-change email is
+  // always suppressed for the customer — never the caller's flag. An internal
+  // note carries no comment email to the customer, so the caller's flag (the
+  // "Don't notify the customer" checkbox) governs the status-change email, the
+  // same way it does from the ticket info panel.
+  const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
+    ? {
+        suppressContactNotifications: !effectiveIsInternal
+          ? true
+          : requestedStatusAfterPosting.suppressContactNotifications === true,
+        suppressInternalNotifications: !effectiveIsInternal
+          ? false
+          : requestedStatusAfterPosting.suppressInternalNotifications === true,
+        propagateToChildren: requestedStatusAfterPosting.propagateToChildren,
+      }
+    : null;
 
   // One-off Cc/Bcc for this comment only. Validation rejects internal notes,
   // so the check runs against the effective visibility, not the raw flag.
@@ -3969,6 +4014,22 @@ export async function addTicketCommentInTransaction(
       isInternal: authorType === 'internal' ? isInternal : false,
       userId: user.user_id ?? null,
     });
+  }
+
+  // Status-after-posting: write the status change on this SAME transaction so
+  // the TICKET_UPDATED/TICKET_STATUS_CHANGED after-commit hooks and the
+  // TICKET_COMMENT_ADDED publication below commit together — the comment
+  // email's status line is deterministically the status this leaves behind,
+  // never a race against a separate follow-up write.
+  if (requestedStatusAfterPosting) {
+    await updateTicketInTransaction(
+      trx,
+      user,
+      tenant,
+      ticketId,
+      { status_id: requestedStatusAfterPosting.statusId },
+      statusAfterPostingOptions ?? undefined,
+    );
   }
 
   // Bundle child→master reopen: a public reply on a bundled child can
@@ -4159,6 +4220,7 @@ export const addTicketCommentWithCache = withAuth(async (
   schedule?: ScheduledCommentPublication | null,
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
 ): Promise<IComment | TicketActionError> => {
   // The catch sits outside the transaction on purpose: an expected error must
   // roll back anything already written instead of committing a half-written comment.
@@ -4180,6 +4242,7 @@ export const addTicketCommentWithCache = withAuth(async (
         schedule,
         emailRecipients,
         audienceId,
+        statusAfterPosting,
       });
     });
   } catch (error) {
@@ -4210,6 +4273,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
   schedule?: ScheduledCommentPublication | null,
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
 ): Promise<IComment | TicketActionError> {
   return addTicketCommentWithCache(
     ticketId,
@@ -4221,6 +4285,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
     schedule,
     emailRecipients,
     audienceId,
+    statusAfterPosting,
   );
 }
 

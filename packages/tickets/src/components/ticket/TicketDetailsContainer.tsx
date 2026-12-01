@@ -15,7 +15,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import TicketDetails from './TicketDetails';
+import TicketDetails, { type TicketCommentStatusAfterPosting } from './TicketDetails';
 import type { TicketNotificationSuppressionValue } from './TicketNotificationSuppressionControl';
 import type { CommentEmailRecipientsPayload } from './CommentEmailRecipientsControl';
 import type { ComposerAudience } from './CommentAudienceControl';
@@ -287,6 +287,7 @@ export default function TicketDetailsContainer({
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
+    statusAfterPosting?: TicketCommentStatusAfterPosting,
   ): Promise<boolean> => {
     if (!session?.user) {
       toast.error(t('errors.authRequiredComment', 'You must be logged in to add comments'));
@@ -306,6 +307,7 @@ export default function TicketDetailsContainer({
         emailRecipients,
         // LEVERAGE: friction comment-audience-seam — the seam types this param as the native audience, but a shared-ticket source accepts `shared_it` too.
         (audienceId ?? undefined) as Parameters<typeof addTicketCommentWithCacheForCurrentUser>[8],
+        statusAfterPosting,
       );
       if (isReturnedActionError(newComment)) {
         throw newComment;

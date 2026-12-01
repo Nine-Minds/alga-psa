@@ -1,0 +1,301 @@
+// @vitest-environment jsdom
+
+import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, waitFor } from '@testing-library/react';
+import TicketConversation from './TicketConversation';
+
+type TicketConversationProps = React.ComponentProps<typeof TicketConversation>;
+
+vi.mock('next/dynamic', () => ({
+  default: () => () => null,
+}));
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (_key: string, fallback?: string | Record<string, unknown>) => {
+      // Mirror i18next's t(key, options) form where options carries defaultValue.
+      if (fallback && typeof fallback === 'object') {
+        fallback = typeof fallback.defaultValue === 'string' ? fallback.defaultValue : undefined;
+      }
+      return typeof fallback === 'string' ? fallback : _key;
+    },
+  }),
+}));
+
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ checked, onCheckedChange, ...props }: any) => (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(event) => onCheckedChange?.(event.currentTarget.checked)}
+      {...props}
+    />
+  ),
+}));
+
+vi.mock('@alga-psa/ui/components/Label', () => ({
+  Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
+}));
+
+// A real (but select-backed) CustomSelect: lets tests pick a status by value
+// and read `disabled` the same way the real design-system component exposes it.
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  __esModule: true,
+  default: ({ id, value, options, onValueChange, disabled }: {
+    id?: string;
+    value?: string | null;
+    options: Array<{ value: string; label: string }>;
+    onValueChange: (value: string) => void;
+    disabled?: boolean;
+  }) => (
+    <select
+      id={id}
+      disabled={disabled}
+      value={value ?? ''}
+      onChange={(event) => onValueChange(event.target.value)}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  ),
+}));
+
+vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
+  DateTimePicker: ({ id }: { id?: string }) => <input id={id} data-testid="datetimepicker" readOnly />,
+}));
+
+vi.mock('@alga-psa/ui/components/CustomTabs', () => ({
+  default: ({ tabs, extraContent }: any) => (
+    <div>
+      {extraContent}
+      <div>{tabs[0]?.content}</div>
+    </div>
+  ),
+}));
+
+vi.mock('@alga-psa/ui/components/Button', () => ({
+  Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+}));
+
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
+  ConfirmationDialog: () => null,
+}));
+
+vi.mock('@alga-psa/ui/components/UserAvatar', () => ({
+  default: () => null,
+}));
+
+vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
+  withDataAutomationId: () => ({}),
+}));
+
+vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
+  ReflectionContainer: ({ children }: any) => <div>{children}</div>,
+}));
+
+vi.mock('@alga-psa/user-composition/actions', () => ({
+  getContactAvatarUrlAction: vi.fn(),
+  getUserContactId: vi.fn(),
+  searchUsersForMentions: vi.fn(),
+}));
+
+vi.mock('@alga-psa/documents/actions/documentActions', () => ({
+  uploadDocument: vi.fn(),
+}));
+
+vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
+  useDocumentsCrossFeature: () => ({
+    deleteDocument: vi.fn(),
+  }),
+}));
+
+vi.mock('react-hot-toast', () => ({
+  toast: {
+    error: vi.fn(),
+    success: vi.fn(),
+  },
+}));
+
+vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
+  isActionPermissionError: () => false,
+}));
+
+vi.mock('../../actions/comment-actions/clipboardImageDraftActions', () => ({
+  deleteDraftClipboardImages: vi.fn(),
+}));
+
+vi.mock('./CommentItem', () => ({
+  default: ({ conversation }: any) => (
+    <div data-testid="comment-item">{conversation.comment_id}</div>
+  ),
+}));
+
+const localStorageState = new Map<string, string>();
+const localStorageMock = {
+  getItem: (key: string) => localStorageState.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    localStorageState.set(key, value);
+  },
+  removeItem: (key: string) => {
+    localStorageState.delete(key);
+  },
+  clear: () => {
+    localStorageState.clear();
+  },
+};
+
+const statusAfterPostingOptions = [
+  { value: 'status-in-progress', label: 'In Progress', is_closed: false },
+  { value: 'status-waiting', label: 'Waiting on Customer', is_closed: false },
+  { value: 'status-closed', label: 'Closed', is_closed: true },
+];
+
+const defaultProps: TicketConversationProps = {
+  id: 'ticket-conversation',
+  ticket: { ticket_id: 'ticket-1', tenant: 'tenant-1' } as any,
+  conversations: [],
+  documents: [],
+  userMap: {},
+  contactMap: {},
+  currentUser: { id: 'user-1' },
+  activeTab: 'all-comments',
+  isEditing: false,
+  currentComment: null,
+  editorKey: 1,
+  onNewCommentContentChange: vi.fn(),
+  onAddNewComment: vi.fn().mockResolvedValue(true),
+  onTabChange: vi.fn(),
+  onEdit: vi.fn(),
+  onSave: vi.fn(),
+  onClose: vi.fn(),
+  onDelete: vi.fn(),
+  onContentChange: vi.fn(),
+  statusAfterPostingOptions,
+};
+
+function renderConversation(overrides: Partial<TicketConversationProps> = {}) {
+  return render(
+    <TicketConversation
+      {...defaultProps}
+      {...overrides}
+    />
+  );
+}
+
+const SELECT_ID = '#ticket-conversation-status-after-posting-select';
+const RESOLUTION_TOGGLE_ID = '#ticket-conversation-resolution-toggle';
+const SCHEDULE_TOGGLE_ID = '#ticket-conversation-schedule-toggle';
+
+describe('TicketConversation status-after-posting picker', () => {
+  beforeEach(() => {
+    localStorageState.clear();
+    Object.defineProperty(window, 'localStorage', {
+      value: localStorageMock,
+      configurable: true,
+    });
+    Object.defineProperty(window, 'IntersectionObserver', {
+      value: class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(_callback: IntersectionObserverCallback, _options?: IntersectionObserverInit) {}
+      },
+      configurable: true,
+    });
+    vi.clearAllMocks();
+  });
+
+  it('is visible for a plain (non-resolution) comment in the MSP portal and lists open and closed statuses, minus the current one', () => {
+    const { container } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = container.querySelector<HTMLSelectElement>(SELECT_ID);
+    expect(select).not.toBeNull();
+    const optionValues = Array.from(select!.options).map((option) => option.value);
+    expect(optionValues).toEqual(
+      expect.arrayContaining(['status-in-progress', 'status-waiting', 'status-closed'])
+    );
+    // "Do not change status" sentinel is the default selection.
+    expect(select!.value).not.toBe('status-in-progress');
+  });
+
+  it('is hidden in the client portal (hideInternalTab)', () => {
+    const { container } = renderConversation({ hideInternalTab: true });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    expect(container.querySelector(SELECT_ID)).toBeNull();
+  });
+
+  it('passes the chosen open status through onAddNewComment on submit', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container } = renderConversation({ onAddNewComment });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select, { target: { value: 'status-in-progress' } });
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][2]).toBe('status-in-progress');
+  });
+
+  it('resets the picker after a successful submit', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container } = renderConversation({ onAddNewComment });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = () => container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select(), { target: { value: 'status-waiting' } });
+    expect(select().value).toBe('status-waiting');
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(container.querySelector('#ticket-conversation-add-comment-btn')).toBeNull());
+
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    expect(select().value).not.toBe('status-waiting');
+  });
+
+  it('auto-enables the resolution toggle when a closed status is selected', () => {
+    const { container } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const resolutionToggle = container.querySelector<HTMLInputElement>(RESOLUTION_TOGGLE_ID)!;
+    expect(resolutionToggle.checked).toBe(false);
+
+    const select = container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select, { target: { value: 'status-closed' } });
+
+    expect(resolutionToggle.checked).toBe(true);
+  });
+
+  it('clears a closed selection when resolution is turned back off', () => {
+    const { container } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const select = container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    fireEvent.change(select, { target: { value: 'status-closed' } });
+    expect(select.value).toBe('status-closed');
+
+    const resolutionToggle = container.querySelector<HTMLInputElement>(RESOLUTION_TOGGLE_ID)!;
+    fireEvent.click(resolutionToggle);
+    expect(resolutionToggle.checked).toBe(false);
+    expect(select.value).not.toBe('status-closed');
+  });
+
+  it('is disabled while the Schedule toggle is on', () => {
+    const { container } = renderConversation();
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    const scheduleToggle = container.querySelector<HTMLInputElement>(SCHEDULE_TOGGLE_ID)!;
+    fireEvent.click(scheduleToggle);
+
+    const select = container.querySelector<HTMLSelectElement>(SELECT_ID)!;
+    expect(select.disabled).toBe(true);
+  });
+});
