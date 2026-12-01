@@ -10,6 +10,7 @@ commit" handoff.
 012e32ba7f  06127ad4bf  6c7799c049   # merge of the then-current origin/main
 9955675204  a7d82d2f49  4074d85bf4   # third merge (see below)
 d0d1bd284e  23fac2f3a3  402bad55ed   # fourth merge (see below)
+773b8f8a04  5373ce67ba  1cd8ba358e   # fifth merge (see below)
 ```
 
 Both are real two-parent merges: `git merge-base --is-ancestor` holds for
@@ -105,10 +106,62 @@ Checked rather than inferred from the clean merge:
 - `packages/billing` typechecks (`tsc --noEmit`, plus the tooling-test
   project) against the merged tree.
 
+## Fifth merge: `1cd8ba358e`
+
+`origin/main` had advanced 34 commits, this time *through* this card's area:
+PR #4582 (contract MRR pricing schedules) rebuilt the monthly valuation around
+per-assignment discount charges. Five paths conflicted; the merge is
+`773b8f8a04`, parents `5373ce67ba` and `1cd8ba358e`, and `HEAD..origin/main`
+is empty again.
+
+How each was resolved, and why it is not a product decision:
+
+- `contractMonthlyValue.ts` — main moved monthly normalization out of a single
+  `lineMonthlyCents` helper into the charge loop (`normalizeToMonthlyCents(
+  periodGross, …)`) and into the two line-scoped discount reductions. The
+  cadence rule moved with it: all three call sites take
+  `effectiveFrequency(line)`, the helper this card already defined over
+  `effectiveBillingCadence`. The line select keeps both sides' columns (the
+  owner client's `billing_cycle`, main's line window and billing profile), and
+  the row type keeps one `cadence_owner: string | null`; the duplicate the
+  merge produced is dropped. No rate-resolution internals were touched, so
+  card f5a2b52d's work is intact.
+- `contractValuationPeriods.ts` (main-owned) — its `lines` parameter widened
+  from `cadence_owner?: string` to `cadence_owner?: string | null`, the shape
+  the column actually has. Type only; `=== 'contract'` / `!== 'contract'` read
+  the same.
+- `ContractOverview.tsx` — main's `recurring_amount ?? base_rate` header
+  fallback and this card's client-cycle `billedFrequency` label are
+  independent; both are kept.
+- `contractSimulator.scenarioPanel.test.tsx` — two independent `it` blocks and
+  two independent `Harness` prop sets, unioned.
+- `draftContractForResumeActions.test.ts`, `contractWizardResume.clientOwnedDraft.test.ts`
+  and (outside the conflict markers) `templateCadenceOwnerRoundTrip.actions.test.ts`
+  — main's resume path now calls `clientScope.permits`, so every client-scope
+  mock takes main's shape (`narrowed`/`apply` pass-through plus `permits`).
+  The roundtrip file had ended up with two `vi.mock` registrations for that
+  module, the later one without `permits`; it is folded into main's.
+- `clientCadenceBillingFrequency.wiring.test.ts` — the source pin follows the
+  code to its new call site and additionally asserts that nothing normalizes
+  by `.billing_frequency` any more, which is the invariant the pin exists for.
+
+Checked rather than inferred:
+
+- `shared` and `packages/billing` typecheck clean against the merged tree.
+- Green: billing cadence/audit suites (253), overview + resume + template
+  roundtrip (43), `ee/server` simulator units (146), `contractReportActions`
+  (56) and `contractWizardResume.clientOwnedDraft` (1). The three
+  `contractSimulator.*.integration` suites need a database and fail the same
+  way before the merge.
+- The eight generated artifacts were re-derived (`generate:openapi`,
+  `mcp:registry:generate`): `git status` stays clean, so the auto-merge equals
+  the generator output.
+
 ## Scope
 
-`git diff origin/main...HEAD --stat` lists this card's files only — 253 paths
-against the merge base `402bad55ed`, with no main-owned file among them.
+`git diff origin/main...HEAD --stat` lists this card's files only — 255 paths
+against the merge base `1cd8ba358e`, with no main-owned file among them except
+the one-word type widening in `contractValuationPeriods.ts` noted above.
 Engine source,
 migrations, the REST client update, account mapping and client merge remain
 identical to main. `contractMonthlyValue.ts` still changes only cadence

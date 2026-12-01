@@ -635,12 +635,25 @@ container, production query, full-suite run or CI polling was performed this rou
 
 ## Main integration
 
-All four merges are committed as real two-parent merges: `06127ad4bf`
+All five merges are committed as real two-parent merges: `06127ad4bf`
 (`f569cd1bda` + pinned main `7ead18eb06`), `012e32ba7f`
 (`06127ad4bf` + `6c7799c049`), `9955675204` (`a7d82d2f49` +
-`4074d85bf4`) and `d0d1bd284e` (`23fac2f3a3` + `402bad55ed`). Main's per-line
-pricing, atomic Quick Add and the shared quote-to-contract builder survive
-alongside the cadence policy.
+`4074d85bf4`), `d0d1bd284e` (`23fac2f3a3` + `402bad55ed`) and `773b8f8a04`
+(`5373ce67ba` + `1cd8ba358e`). Main's per-line pricing, atomic Quick Add and
+the shared quote-to-contract builder survive alongside the cadence policy.
+
+The fifth merge takes the branch level with `1cd8ba358e`, 34 commits on, and
+is the first one through this card's own area: PR #4582 (contract MRR pricing
+schedules) rebuilt the monthly valuation around per-assignment discount
+charges. The cadence normalization moved with it — the monthly amount and both
+line-scoped discount reductions now normalize by `effectiveFrequency(line)`
+rather than the stored `billing_frequency` — so a client-cadence line is still
+valued at what the engine bills, now also when a discount or a pricing
+schedule applies to it. Rate resolution itself stays card f5a2b52d's. Four
+further conflicts were unions of independent test cases and client-scope
+mocks (main's resume path now calls `clientScope.permits`). The generated
+OpenAPI and MCP/chat registry artifacts were re-derived and match the
+auto-merge exactly.
 
 The fourth merge takes the branch level with `402bad55ed`, 161 commits past
 the previous base. Git reported no conflicted path, and the branch's own
