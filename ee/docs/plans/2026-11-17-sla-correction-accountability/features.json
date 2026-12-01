@@ -1,0 +1,17 @@
+[
+  {
+    "id": "F001",
+    "description": "Define a dedicated SLA correction permission and server-side ticket-scoped guard.",
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "description": "Record the reason, actor, phase and before/after values atomically and once per correction.",
+    "implemented": false
+  },
+  {
+    "id": "F003",
+    "description": "Show corrections and original events together in ticket history.",
+    "implemented": false
+  }
+]
