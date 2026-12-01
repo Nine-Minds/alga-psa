@@ -1744,6 +1744,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                 <span>{t("contractSimulator.scenario.columns.name", { defaultValue: "Name" })}</span>
                 <span>{t("contractSimulator.scenario.columns.type", { defaultValue: "Type" })}</span>
                 <span>{t("contractSimulator.scenario.columns.value", { defaultValue: "Value" })}</span>
+                <span>{t("contractSimulator.scenario.columns.appliesTo", { defaultValue: "Applies to" })}</span>
                 <span className="w-3" />
               </div>
             )}

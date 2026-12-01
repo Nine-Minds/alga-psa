@@ -208,6 +208,21 @@ describe("contract simulator ScenarioPanel", () => {
     expect(applyScenarioDiscounts(gross, discounts, 'tenant').subtotal).toBe(oneLineNet);
   });
 
+  it("heads every column of the discount table, scope included", () => {
+    // The scope picker is the 4th of five grid columns: drop its label and the
+    // trailing spacer slides under it, leaving the remove button unheaded.
+    render(<Harness initialDiscounts={[{
+      discount_id: 'd1', discount_name: 'Scenario discount', discount_type: 'percentage',
+      value: 0.1, scope: 'contract', contract_line_keys: ['line-1'],
+      start_date: '2026-01-01T00:00:00Z', end_date: null,
+    }]} />);
+    fireEvent.click(screen.getByText('Advanced contract changes'));
+    const header = screen.getByText('Name').parentElement!;
+    const row = header.nextElementSibling!;
+    expect(header.children).toHaveLength(row.children.length);
+    expect(header.children[3]).toHaveTextContent('Applies to');
+  });
+
   it("T016 edits and resets the complete in-memory scenario surface", () => {
     render(<Harness />);
 
