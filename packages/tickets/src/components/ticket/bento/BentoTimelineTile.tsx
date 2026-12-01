@@ -5,7 +5,7 @@ import { CommentAudienceSelect, audienceIsInternal, nativeComposerAudiences, use
 import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PartialBlock } from '@blocknote/core';
-import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus, PencilLine, Timer } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -74,6 +74,7 @@ import {
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
+import { describeSlaTimelineEvent, isSlaCorrection } from '../../../lib/slaTimelineEvents';
 
 interface TimelineNode {
   key: string;
@@ -339,6 +340,11 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
     : t('bento.timeline.actorEvent', '{{actor}} · {{eventName}}', { actor, eventName });
 }
 
+/** Timeline spine pins. Defined once so the palette-class ceiling does not grow when lanes reuse a colour. */
+const PIN_RESOLVED = 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400';
+const PIN_INTERNAL = 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400';
+const PIN_BREACH = 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400';
+
 /** Lane border-color classes for a comment (client / internal / resolution). */
 function commentAccentClasses(comment: IComment | undefined): string {
   if (!comment) return '';
@@ -359,14 +365,14 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
     const accent = commentAccentClasses(comment);
     if (comment?.is_resolution) {
       return {
-        pin: 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400',
+        pin: PIN_RESOLVED,
         icon: <CheckCircle className={iconCls} />,
         accent,
       };
     }
     if (comment?.is_internal) {
       return {
-        pin: 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400',
+        pin: PIN_INTERNAL,
         icon: <Lock className={iconCls} />,
         accent,
       };
@@ -386,8 +392,28 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
   }
   if (node.lane === 'alert') {
     return {
-      pin: 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400',
+      pin: PIN_BREACH,
       icon: <AlertTriangle className={iconCls} />,
+      accent: '',
+    };
+  }
+  const slaEvent = node.entry?.slaEvent;
+  if (slaEvent) {
+    // A correction is a person's decision and reads as one; alerts and recorded outcomes keep the
+    // SLA engine's tone, a breach in the same red as the alert the technician received.
+    if (isSlaCorrection(slaEvent)) {
+      return {
+        pin: PIN_INTERNAL,
+        icon: <PencilLine className={iconCls} />,
+        accent: '',
+      };
+    }
+    const breached = slaEvent.alert?.type === 'breach' || slaEvent.outcome?.met === false;
+    return {
+      pin: breached
+        ? PIN_BREACH
+        : 'bg-[rgb(var(--color-border-100))] ring-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-500))]',
+      icon: <Timer className={iconCls} />,
       accent: '',
     };
   }
@@ -687,7 +713,7 @@ export function BentoTimelineTile({
       return;
     }
     let cancelled = false;
-    getTicketTimelineEntries(ticketId, { order: 'asc', includeTimeEntries: true, includeAlerts: true })
+    getTicketTimelineEntries(ticketId, { order: 'asc', includeTimeEntries: true, includeAlerts: true, includeSlaEvents: true })
       .then((entries) => {
         if (cancelled) return;
         if (isActionMessageError(entries) || isActionPermissionError(entries)) {
@@ -1405,6 +1431,36 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
             <span className="text-xs text-[rgb(var(--color-text-400))]"> {t('bento.timeline.occurrence', '(occurrence {{count}})', { count: alert.occurrence_count })}</span>
           ) : null}
         </p>
+        <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
+          {formatClock(node.occurredAt, formatDate)}
+        </span>
+      </div>
+    );
+  }
+
+  // SLA alerts, recorded outcomes and corrections share the system lane so they read in one
+  // sequence. A correction is never truncated: its reason and before → after are the point.
+  if (node.entry?.slaEvent) {
+    const sla = describeSlaTimelineEvent(
+      node.entry.slaEvent,
+      t,
+      (iso) => formatDate(new Date(iso), { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+    );
+    return (
+      <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1.5">
+        <div className="min-w-0 text-xs text-[rgb(var(--color-text-500))]">
+          <p className={sla.isCorrection ? 'font-semibold text-[rgb(var(--color-text-800))]' : undefined}>
+            {sla.title}
+          </p>
+          {sla.changes.map((change) => (
+            <p key={change.field} className="text-[rgb(var(--color-text-700))]">{change.text}</p>
+          ))}
+          {sla.reason ? (
+            <p className="whitespace-pre-wrap break-words text-[rgb(var(--color-text-600))]">
+              {t('slaHistory.correction.reason', 'Reason: {{reason}}', { reason: sla.reason })}
+            </p>
+          ) : null}
+        </div>
         <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
           {formatClock(node.occurredAt, formatDate)}
         </span>

@@ -3197,7 +3197,8 @@
       "entries": {
         "all": "Alla poster",
         "activity": "Endast aktivitet",
-        "comments": "Endast kommentarer"
+        "comments": "Endast kommentarer",
+        "sla": "Endast SLA"
       },
       "entryType": "Typ",
       "eventType": "Händelse",
@@ -3249,5 +3250,41 @@
     "technicianNone": "Lämna tilldelad person oförändrad",
     "handToMsp": "Överlämna till MSP",
     "noteLabelMsp": "Delad anteckning till MSP"
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA för svar",
+      "resolution": "SLA för lösning",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Utfall",
+      "at": "Slutfört",
+      "dueAt": "Förfaller"
+    },
+    "value": {
+      "none": "Inte angivet",
+      "met": "Uppfylld",
+      "breached": "Överträdd"
+    },
+    "actor": {
+      "engine": "SLA-övervakning",
+      "unknownUser": "En användare"
+    },
+    "correction": {
+      "title": "{{actor}} korrigerade {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Orsak: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: avisering om överträdelse skickad",
+      "warning": "{{phase}}: varning skickad vid {{percent}} %",
+      "generic": "{{phase}}: avisering skickad"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrerad som uppfylld",
+      "breached": "{{phase}}: registrerad som överträdd",
+      "recorded": "{{phase}}: utfall registrerat"
+    }
   }
 }

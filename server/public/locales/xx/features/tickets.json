@@ -3343,7 +3343,8 @@
       "entries": {
         "all": "⟦Ȧŀŀ ḗƞŧřīḗş⟧",
         "activity": "⟦Ȧƈŧīṽīŧẏ ȯƞŀẏ⟧",
-        "comments": "⟦Ƈȯḿḿḗƞŧş ȯƞŀẏ⟧"
+        "comments": "⟦Ƈȯḿḿḗƞŧş ȯƞŀẏ⟧",
+        "sla": "⟦ŞĿȦ ȯƞŀẏ⟧"
       },
       "entryType": "⟦Ŧẏƥḗ⟧",
       "eventType": "⟦Ḗṽḗƞŧ⟧",
@@ -3395,5 +3396,41 @@
     "technicianNone": "⟦Ŀḗȧṽḗ ŧħḗ ȧşşīɠƞḗḗ ȧş īŧ īş⟧",
     "handToMsp": "⟦Ħȧƞḓ ŧȯ ḾŞƤ⟧",
     "noteLabelMsp": "⟦Şħȧřḗḓ ƞȯŧḗ ƒȯř ŧħḗ ḾŞƤ⟧"
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "⟦Řḗşƥȯƞşḗ ŞĿȦ⟧",
+      "resolution": "⟦Řḗşȯŀŭŧīȯƞ ŞĿȦ⟧",
+      "unknown": "⟦ŞĿȦ⟧"
+    },
+    "field": {
+      "met": "⟦Ȯŭŧƈȯḿḗ⟧",
+      "at": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
+      "dueAt": "⟦Ḓŭḗ⟧"
+    },
+    "value": {
+      "none": "⟦Ƞȯŧ şḗŧ⟧",
+      "met": "⟦Ḿḗŧ⟧",
+      "breached": "⟦Ɓřḗȧƈħḗḓ⟧"
+    },
+    "actor": {
+      "engine": "⟦ŞĿȦ ḿȯƞīŧȯřīƞɠ⟧",
+      "unknownUser": "⟦Ȧ ŭşḗř⟧"
+    },
+    "correction": {
+      "title": "⟦{{actor}} ƈȯřřḗƈŧḗḓ ŧħḗ {{phase}}⟧",
+      "change": "⟦{{field}}: {{from}} → {{to}}⟧",
+      "reason": "⟦Řḗȧşȯƞ: {{reason}}⟧"
+    },
+    "alert": {
+      "breach": "⟦{{phase}} ƀřḗȧƈħ ȧŀḗřŧ şḗƞŧ⟧",
+      "warning": "⟦{{phase}} ẇȧřƞīƞɠ şḗƞŧ ȧŧ {{percent}}%⟧",
+      "generic": "⟦{{phase}} ȧŀḗřŧ şḗƞŧ⟧"
+    },
+    "outcome": {
+      "met": "⟦{{phase}} řḗƈȯřḓḗḓ ȧş ḿḗŧ⟧",
+      "breached": "⟦{{phase}} řḗƈȯřḓḗḓ ȧş ƀřḗȧƈħḗḓ⟧",
+      "recorded": "⟦{{phase}} ȯŭŧƈȯḿḗ řḗƈȯřḓḗḓ⟧"
+    }
   }
 }

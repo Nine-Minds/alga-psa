@@ -3343,7 +3343,8 @@
       "entries": {
         "all": "Todas las entradas",
         "activity": "Solo actividad",
-        "comments": "Solo comentarios"
+        "comments": "Solo comentarios",
+        "sla": "Solo SLA"
       },
       "entryType": "Tipo",
       "eventType": "Evento",
@@ -3395,5 +3396,41 @@
     "technicianNone": "Dejar el asignado como está",
     "handToMsp": "Pasar al MSP",
     "noteLabelMsp": "Nota compartida para el MSP"
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de respuesta",
+      "resolution": "SLA de resolución",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultado",
+      "at": "Completado",
+      "dueAt": "Vencimiento"
+    },
+    "value": {
+      "none": "Sin definir",
+      "met": "Cumplido",
+      "breached": "Incumplido"
+    },
+    "actor": {
+      "engine": "Supervisión de SLA",
+      "unknownUser": "Un usuario"
+    },
+    "correction": {
+      "title": "{{actor}} corrigió el {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Motivo: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: alerta de incumplimiento enviada",
+      "warning": "{{phase}}: aviso enviado al {{percent}} %",
+      "generic": "{{phase}}: alerta enviada"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrado como cumplido",
+      "breached": "{{phase}}: registrado como incumplido",
+      "recorded": "{{phase}}: resultado registrado"
+    }
   }
 }
