@@ -1414,13 +1414,14 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       // lines are quantity × unit rate (revision-aware), bundles keep their
       // line rate, and every line is cadence-normalized.
       totalEstimatedMonthlyValue = contractValues.get(contractId)?.monthlyValueCents ?? 0;
-      // A Fixed line holding product members is billed quantity x rate, so
-      // its header amount comes from the same valuation as the total (a line
-      // `custom_rate` of 0 is a legacy placeholder and must not be printed).
+      // Every Fixed line's header amount comes from the same valuation as the
+      // total, so the two cannot disagree: a line under an active pricing
+      // schedule bills the scheduled rate, and a line holding product members
+      // bills quantity x rate (a line `custom_rate` of 0 is a legacy
+      // placeholder and must not be printed).
       const linePeriodCents = contractValues.get(contractId)?.linePeriodCentsByLine;
       for (const line of contractLines) {
         if (line.contract_line_type !== 'Fixed') continue;
-        if (!line.services.some((service) => service.item_kind === 'product')) continue;
         line.recurring_amount = linePeriodCents?.get(line.contract_line_id) ?? null;
       }
     } else if (hasFixedServices) {

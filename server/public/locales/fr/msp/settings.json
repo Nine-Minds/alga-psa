@@ -640,7 +640,8 @@
         "down": "Descendre",
         "remove": "Supprimer",
         "addStatus": "Ajouter un statut",
-        "back": "Retour aux Tableaux"
+        "back": "Retour aux Tableaux",
+        "changeBoardType": "Changer le type de tableau"
       },
       "fields": {
         "boardName": {
@@ -673,6 +674,7 @@
           "label": "Priorité par défaut",
           "placeholder": "Sélectionner la priorité par défaut",
           "help": "Les nouveaux tickets de ce tableau utiliseront cette priorité par défaut",
+          "mismatch": "La priorité par défaut enregistrée ne fait pas partie de celles proposées par ce tableau ; elle est donc ignorée. Choisissez une priorité pour ce tableau.",
           "none": "Aucune"
         },
         "slaPolicy": {
@@ -729,6 +731,12 @@
         "defaultBoard": {
           "label": "Tableau par défaut pour les tickets du portail client",
           "help": "Les nouveaux tickets soumis depuis le portail client sont ajoutés à ce tableau. Un seul tableau peut être défini par défaut."
+        },
+        "boardType": {
+          "label": "Type de tableau",
+          "itil": "Catégories et priorités ITIL standard",
+          "custom": "Catégories et priorités propres à cet espace de travail",
+          "mixed": "Catégories : {{categories}}. Priorités : {{priorities}}."
         }
       },
       "dialog": {
@@ -752,7 +760,20 @@
         "importNewName": "Importer avec un nom différent :",
         "importWithOrder": "Importer avec l'ordre {{order}}",
         "importWithResolutions": "Importer avec résolutions",
-        "removesIntro": "La suppression de ce tableau supprimera également :"
+        "removesIntro": "La suppression de ce tableau supprimera également :",
+        "changeBoardTypeTitle": "Changer le type de tableau",
+        "changeBoardTypeConfirm": "Changer le type de tableau",
+        "changeBoardTypeLoading": "Vérification du contenu de ce tableau…",
+        "changeBoardTypeToItil": "Le tableau « {{board}} » utilisera les catégories et priorités ITIL standard.",
+        "changeBoardTypeToCustom": "Le tableau « {{board}} » utilisera les catégories et priorités propres à cet espace de travail.",
+        "changeBoardTypeKeeps": "Rien n'est réécrit sur le tableau. Les éléments suivants conservent une priorité que le tableau n'proposera plus et demandent votre attention :",
+        "changeBoardTypeTickets": "{{count}} tickets ouverts",
+        "changeBoardTypeInboundDefaults": "{{count}} valeurs par défaut des courriels entrants",
+        "changeBoardTypeTemplates": "{{count}} modèles de ticket",
+        "changeBoardTypeSchedules": "{{count}} planifications récurrentes",
+        "changeBoardTypeSlaNone": "Ce tableau n'a pas de politique de SLA : les nouveaux tickets n'ont donc pas d'échéance.",
+        "changeBoardTypeSlaNoTargets": "La politique « {{policy}} » n'a aucune cible pour les priorités que ce tableau utilisera : les nouveaux tickets n'ont donc pas d'échéance.",
+        "changeBoardTypeSlaOk": "La politique « {{policy}} » reste affectée à ce tableau."
       },
       "importTable": {
         "active": "Actif"
@@ -804,7 +825,10 @@
           "created": "Tableau créé avec succès",
           "updated": "Tableau mis à jour avec succès",
           "deleted": "Tableau supprimé avec succès",
-          "imported": "Tableaux importés avec succès"
+          "imported": "Tableaux importés avec succès",
+          "deletedWithCategories": "Tableau supprimé. Catégories supprimées : {{deletedCount}}. Catégories conservées pour les tickets sur d’autres tableaux : {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Priorités ITIL supprimées : {{count}}.",
+          "itilPrioritiesRetained": "Certaines priorités ITIL ont été conservées car elles sont encore utilisées."
         },
         "error": {
           "fetchFailed": "Échec du chargement des tableaux",
@@ -984,6 +1008,9 @@
         "cannedResponses_other": "réponses prédéfinies du tableau",
         "cannedResponses_few": "réponses prédéfinies du tableau",
         "cannedResponses_many": "réponses prédéfinies du tableau"
+      },
+      "errors": {
+        "noCustomPriorities": "Cette organisation ne dispose d’aucune priorité de ticket personnalisée. Il est donc impossible de désactiver les priorités ITIL pour un tableau. Créez d’abord une priorité."
       }
     },
     "priorities": {

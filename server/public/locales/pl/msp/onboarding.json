@@ -592,6 +592,7 @@
         "empty": "Ta tablica ma już wszystkie standardowe kategorie."
       },
       "errors": {
+        "import": "Nie udało się zaimportować kategorii. Proszę spróbować ponownie.",
         "missingParents": "Nie można importować podkategorii bez ich kategorii nadrzędnych. Wybierz także: {{parents}}",
         "duplicate": "Kategoria już istnieje w tej tablicy",
         "create": "Nie udało się utworzyć kategorii. Spróbuj ponownie.",

@@ -132,6 +132,7 @@ import type {
   getTicketBillingRollup,
   getTicketAppointmentRequests as getTicketAppointmentRequestsFromBentoActions,
   getTicketSlaPolicyName,
+  getTicketSlaDeadlineExplanation,
 } from '../actions/ticketBentoActions';
 import type { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 
@@ -595,6 +596,12 @@ export interface TicketTileMethods {
   getTicketBillingRollup: typeof getTicketBillingRollup;
   getTicketAppointmentRequests: typeof getTicketAppointmentRequestsFromBentoActions;
   getTicketSlaPolicyName: typeof getTicketSlaPolicyName;
+  /**
+   * Evidence behind the SLA deadlines. A source that must not expose the owning
+   * tenant's policy and business hours resolves null; the detail view then says
+   * the account is unavailable.
+   */
+  getTicketSlaDeadlineExplanation: typeof getTicketSlaDeadlineExplanation;
 }
 
 export interface TicketTagMethods {

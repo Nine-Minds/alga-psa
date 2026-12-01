@@ -144,6 +144,18 @@ const LIVE_UPDATE_HIGHLIGHT_MS = 600;
 const movesTicket = (fields: Iterable<string>): boolean =>
     [...fields].some((field) => field === 'client_id' || field === 'board_id');
 
+/**
+ * An ITIL write the server settles in the same statement: Impact and Urgency derive the priority
+ * (R4), and a direct priority change clears an assessment the ticket already carries (D5). The
+ * screen's own merge of what it sent would keep showing the old priority, or an assessment that
+ * no longer exists, so such a save is followed by a re-read.
+ */
+const settlesItilFields = (fields: Iterable<string>, hasAssessment: boolean): boolean =>
+    [...fields].some((field) =>
+        field === 'itil_impact'
+        || field === 'itil_urgency'
+        || (field === 'priority_id' && hasAssessment));
+
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
     isActionMessageError(value) || isActionPermissionError(value);
 
@@ -1530,6 +1542,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // ITIL-specific state for editing
     const [itilImpact, setItilImpact] = useState<number | undefined>(ticket.itil_impact || undefined);
     const [itilUrgency, setItilUrgency] = useState<number | undefined>(ticket.itil_urgency || undefined);
+    // Only an assessed ticket has an assessment for a direct priority change to clear (D5).
+    const hasItilAssessment = Boolean(itilImpact || itilUrgency);
     // NOTE: ITIL categories are now managed through the unified category system
 
     const { openDrawer, closeDrawer, replaceDrawer } = useDrawer();
@@ -1968,6 +1982,11 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // stamps updated_at/updated_by itself; browsers never send them.
                 setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
                 setUpdatedByUser(localActor);
+                // D5: a direct priority change clears Impact and Urgency, so re-read the ticket
+                // instead of leaving the screen on the assessment the write has just cleared.
+                if (settlesItilFields([field as string], hasItilAssessment)) {
+                    await refreshTicketSnapshot([field as string]);
+                }
                 onSaved?.();
             }
         } catch (error) {
@@ -2831,35 +2850,28 @@ const handleClose = () => {
         }
     };
 
-    const handleItilFieldChange = async (field: string, value: any) => {
+    /**
+     * R4: Impact and Urgency are one value. A write that carries both halves goes in **one**
+     * statement, whichever host rendered this screen — on a ticket with no assessment yet each half
+     * on its own is refused, and writing them one after the other would refuse the first and lose
+     * the pair. Hosts that pass `onBatchTicketUpdate` route through their own batch; the drawers
+     * that do not land here.
+     */
+    const handleItilFieldsChange = async (fields: Record<string, unknown>) => {
+        const changedFields = Object.keys(fields);
+        if (changedFields.length === 0) return;
+        const pair = changedFields.includes('itil_impact') && changedFields.includes('itil_urgency');
         try {
             // First update local state immediately for UI responsiveness
-            switch (field) {
-                case 'itil_impact':
-                    setItilImpact(value);
-                    break;
-                case 'itil_urgency':
-                    setItilUrgency(value);
-                    break;
-                // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
-            }
+            // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
+            if ('itil_impact' in fields) setItilImpact(fields.itil_impact as number | undefined);
+            if ('itil_urgency' in fields) setItilUrgency(fields.itil_urgency as number | undefined);
 
-            // Create update object with the specific ITIL field
-            const updateData: any = {};
-            updateData[field] = value;
+            // NOTE: the priority mapping is the server's: it derives the matrix priority from
+            // Impact × Urgency in the same write (R4).
+            const updateData: any = { ...fields };
 
-            // If we're updating impact or urgency, calculate the new ITIL priority
-            if (field === 'itil_impact' || field === 'itil_urgency') {
-                const currentImpact = field === 'itil_impact' ? value : itilImpact;
-                const currentUrgency = field === 'itil_urgency' ? value : itilUrgency;
-
-                // NOTE: Priority mapping is now handled in the backend
-                // The backend will calculate and map ITIL priority to the correct priority_id
-            }
-
-            // NOTE: Category management is now unified through the CategoryPicker
-
-            await runWithPendingLiveFields([field], async () => {
+            await runWithPendingLiveFields(changedFields, async () => {
                 const result = await updateTicketWithCache(ticket.ticket_id!, updateData);
                 if (isReturnedActionError(result)) {
                     throw result;
@@ -2874,20 +2886,31 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            // R4: the server derives the priority from Impact × Urgency in the same write, so the
+            // screen re-reads rather than keep showing the priority the ticket held before.
+            await refreshTicketSnapshot(changedFields);
             onSaved?.();
 
-            if (field === 'itil_impact') {
+            if (pair) {
+                toast.success(t('messages.itilAssessmentUpdated'));
+            } else if (changedFields.includes('itil_impact')) {
                 toast.success(t('messages.itilImpactUpdated'));
-            } else if (field === 'itil_urgency') {
+            } else if (changedFields.includes('itil_urgency')) {
                 toast.success(t('messages.itilUrgencyUpdated'));
             }
         } catch (error) {
-            if (field === 'itil_urgency') {
+            if (pair) {
+                handleTicketActionError(error, t('messages.itilAssessmentUpdateFailed'));
+            } else if (changedFields.includes('itil_urgency')) {
                 handleTicketActionError(error, t('messages.itilUrgencyUpdateFailed'));
             } else {
                 handleTicketActionError(error, t('messages.itilImpactUpdateFailed'));
             }
         }
+    };
+
+    const handleItilFieldChange = async (field: string, value: any) => {
+        await handleItilFieldsChange({ [field]: value });
     };
 
     // Handler for batch save changes from TicketInfo
@@ -2951,7 +2974,10 @@ const handleClose = () => {
                 // which bumps per field on its own.
                 setActivityLogRefreshKey((value) => value + 1);
                 // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
-                if (movesTicket(Object.keys(changes))) {
+                if (
+                    movesTicket(Object.keys(changes))
+                    || settlesItilFields(Object.keys(changes), hasItilAssessment)
+                ) {
                     await refreshTicketSnapshot(Object.keys(changes));
                 }
                 onSaved?.();
@@ -2984,23 +3010,24 @@ const handleClose = () => {
                 setUpdatedByUser(localActor);
                 setActivityLogRefreshKey((value) => value + 1);
                 // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
-                if (movesTicket(Object.keys(ticketChanges))) {
+                if (
+                    movesTicket(Object.keys(ticketChanges))
+                    || settlesItilFields(Object.keys(ticketChanges), hasItilAssessment)
+                ) {
                     await refreshTicketSnapshot(Object.keys(ticketChanges));
                 }
-                for (const [field, value] of itilEntries) {
-                    await handleItilFieldChange(field, value);
-                }
+                // Both halves in one statement (R4), never one write per half.
+                await handleItilFieldsChange(Object.fromEntries(itilEntries));
                 onSaved?.();
                 return true;
             }
 
-            for (const [field, value] of entries) {
-                if (field === 'itil_impact' || field === 'itil_urgency') {
-                    await handleItilFieldChange(field, value);
-                } else {
-                    await handleSelectChange(field as keyof ITicket, value as string | null);
-                }
+            for (const [field, value] of ticketEntries) {
+                await handleSelectChange(field as keyof ITicket, value as string | null);
             }
+            // The assessment last and in one statement: the board or category this batch also
+            // carries is in place by then, and a pair is never split into two refused halves (R4).
+            await handleItilFieldsChange(Object.fromEntries(itilEntries));
             return true;
         } catch (error) {
             console.error('Error in batch save:', error);
@@ -3008,8 +3035,9 @@ const handleClose = () => {
         }
     }, [
         confirmBundlePropagation,
-        handleItilFieldChange,
+        handleItilFieldsChange,
         handleSelectChange,
+        hasItilAssessment,
         localActor,
         onBatchTicketUpdate,
         refreshTicketSnapshot,

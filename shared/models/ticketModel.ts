@@ -35,7 +35,18 @@ import { TicketWatcherService } from '../services/tickets/ticketWatcherService';
 import { parseTicketWatchListAttributes } from '../lib/tickets/watchList';
 import { resolveAssetBillingProfileId } from './assetBillingProfileModel';
 import { resolveContactLocationId, shouldResolveContactLocation } from './contactLocation';
+import {
+  BoardFieldRuleError,
+  prepareTicketCreateFields,
+  prepareTicketFieldPatch,
+  type BoardFieldPolicy,
+} from '../lib/tickets/boardFieldRules';
+import {
+  recordBoardFieldFallback,
+  type BoardFieldSelection,
+} from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
+import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
 const TICKET_ORIGINS = {
@@ -45,6 +56,15 @@ const TICKET_ORIGINS = {
   API: 'api',
   RECURRING: 'recurring',
 } as const;
+
+/** The activity source that matches how the ticket arrived. */
+function ticketActivitySourceForOrigin(origin?: string | null, source?: string | null): string {
+  if (origin === TICKET_ORIGINS.INBOUND_EMAIL || source === 'email') return TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL;
+  if (source === 'workflow') return TICKET_ACTIVITY_SOURCE.WORKFLOW;
+  if (origin === TICKET_ORIGINS.CLIENT_PORTAL) return TICKET_ACTIVITY_SOURCE.CLIENT_PORTAL;
+  if (origin === TICKET_ORIGINS.API) return TICKET_ACTIVITY_SOURCE.API;
+  return TICKET_ACTIVITY_SOURCE.SYSTEM;
+}
 
 // =============================================================================
 // VALIDATION SCHEMAS
@@ -148,6 +168,9 @@ export const ticketUpdateSchema = ticketSchema.partial().omit({
   duplicated_from_ticket_id: true,
   is_closed: true,
   created_from_template_id: true,
+  // D8: the ITIL level is the level of the ticket's priority, read from the priority row, so no
+  // caller (workflow `update_fields`, inbound webhook update) may send it.
+  itil_priority_level: true,
 });
 
 // Comment validation schema
@@ -284,6 +307,13 @@ export interface ValidationOptions {
   skipSubcategoryValidation?: boolean;
   skipStatusBoardValidation?: boolean;
   allowEmptyFields?: boolean;
+  /**
+   * R6. How a priority or category that does not fit the board is handled: `refuse` (the default)
+   * throws a `BoardFieldRuleError` naming the field, `fallback` repairs the values — the board's
+   * default priority, no category — so an automated path never loses the ticket. Every creation
+   * path funnels through `createTicket`, so this is where the rule is applied once.
+   */
+  boardFieldPolicy?: BoardFieldPolicy;
 }
 
 export interface BusinessRuleResult {
@@ -950,6 +980,45 @@ export class TicketModel {
   }
 
   /**
+   * R2/R4/R6 on a create: resolves the board-owned fields in place.
+   *
+   * A standard category of another board becomes this board's copy; Impact × Urgency decides the
+   * priority on an ITIL board; a value that still does not fit is refused with a field error or
+   * repaired, depending on the policy the caller passed (R6). A create without a board has no
+   * board rule to apply.
+   *
+   * What the fall-back changed is written down by `recordBoardFieldFallback` after the row exists;
+   * the caller keeps the values it configured, because this one resolves them in place.
+   */
+  static async applyBoardFieldRules(
+    input: CreateTicketInput,
+    tenant: string,
+    trx: Knex.Transaction,
+    policy: BoardFieldPolicy
+  ): Promise<void> {
+    if (!input.board_id) return;
+
+    const prepared = await prepareTicketCreateFields(trx, tenant, {
+      boardId: input.board_id,
+      priorityId: input.priority_id ?? null,
+      categoryId: input.category_id ?? null,
+      subcategoryId: input.subcategory_id ?? null,
+      itilImpact: input.itil_impact ?? null,
+      itilUrgency: input.itil_urgency ?? null,
+      policy,
+    });
+
+    const [problem] = prepared.problems;
+    if (problem) throw new BoardFieldRuleError(problem);
+
+    input.priority_id = prepared.priority_id ?? undefined;
+    input.category_id = prepared.category_id ?? undefined;
+    input.subcategory_id = prepared.subcategory_id ?? undefined;
+    input.itil_impact = prepared.itil_impact ?? undefined;
+    input.itil_urgency = prepared.itil_urgency ?? undefined;
+  }
+
+  /**
    * Create a new ticket with retry logic for deadlock handling
    */
   static async createTicketWithRetry(
@@ -1079,6 +1148,19 @@ export class TicketModel {
       }
     }
 
+    // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
+    // whether a value that does not fit the board is refused (a person or API caller sees the
+    // error) or repaired (nobody would).
+    const boardFieldPolicy = validationOptions.boardFieldPolicy ?? 'refuse';
+    // What the caller asked for, before the rules resolve the fields in place: the fall-back's
+    // trace is written from this and the row, once the row exists.
+    const configuredBoardFields: BoardFieldSelection = {
+      priority_id: cleanedInput.priority_id ?? null,
+      category_id: cleanedInput.category_id ?? null,
+      subcategory_id: cleanedInput.subcategory_id ?? null,
+    };
+    await this.applyBoardFieldRules(cleanedInput, tenant, trx, boardFieldPolicy);
+
     // Perform business rule validation
     const businessRuleValidation = await this.validateBusinessRules(
       cleanedInput,
@@ -1202,6 +1284,24 @@ export class TicketModel {
       await applyBoardDefaultTeam(
         trx, tenant, userId ?? null, ticketId, boardDefaults.defaultTeamId, cleanedInput.board_id!,
       );
+    }
+
+    // The fall-back's trace (R6/D7): one activity entry naming each configured board-owned field
+    // that did not fit and the value the ticket was saved with. The same function the writers that
+    // insert their own row call, so there is one opinion about what an adjustment is.
+    if (boardFieldPolicy === 'fallback') {
+      await recordBoardFieldFallback(trx, tenant, {
+        ticketId,
+        configured: configuredBoardFields,
+        used: {
+          priority_id: dbData.priority_id ?? null,
+          category_id: dbData.category_id ?? null,
+          subcategory_id: dbData.subcategory_id ?? null,
+        },
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
     }
 
     // A ticket a seat technician raises for their own client starts with client IT. Nothing is written for any other creator.
@@ -1464,23 +1564,19 @@ export class TicketModel {
       }
     }
 
-    // If updating category or subcategory, ensure they are compatible
-    if (!validationOptions.skipCategoryValidation && ('subcategory_id' in updateData || 'category_id' in updateData)) {
-      const newSubcategoryId = updateData.subcategory_id;
-      const newCategoryId = updateData.category_id || currentTicket?.category_id;
-
-      if (newSubcategoryId) {
-        const categoryResult = await this.validateCategorySubcategoryRelationship(
-          newSubcategoryId,
-          newCategoryId,
-          tenant,
-          trx
-        );
-        if (!categoryResult.valid && categoryResult.error) {
-          throw new Error(categoryResult.error);
-        }
-      }
-    }
+    // R2/R4/R5/R6 for an update, applied in the model so the paths with no funnel of their own —
+    // workflow `tickets.update_fields` and the inbound webhook update — are covered too. Only what
+    // the patch touches is checked, so an unrelated edit still saves on a ticket whose stored
+    // values already break a rule (D3).
+    const patchProblems = await prepareTicketFieldPatch(
+      trx,
+      tenant,
+      currentTicket,
+      updateData,
+      validationOptions.boardFieldPolicy ?? 'refuse'
+    );
+    const [patchProblem] = patchProblems;
+    if (patchProblem) throw new BoardFieldRuleError(patchProblem);
 
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
@@ -2003,46 +2099,6 @@ export class TicketModel {
       .first();
 
     return firstStatus?.status_id || null;
-  }
-
-  /**
-   * Find or create a board by name
-   */
-  static async findOrCreateBoard(
-    boardName: string,
-    tenant: string,
-    trx: Knex.Transaction,
-    description?: string
-  ): Promise<string> {
-    // Try to find existing board
-    const db = tenantDb(trx, tenant);
-
-    const existingBoard = await db.table('boards')
-      .where({
-        board_name: boardName
-      })
-      .first();
-
-    if (existingBoard) {
-      return existingBoard.board_id;
-    }
-
-    // Create new board
-    const boardId = uuidv4();
-    const now = new Date();
-
-    await db.table('boards').insert({
-      board_id: boardId,
-      tenant,
-      board_name: boardName,
-      description: description || '',
-      is_default: false,
-      is_active: true,
-      created_at: now,
-      updated_at: now
-    });
-
-    return boardId;
   }
 
   /**

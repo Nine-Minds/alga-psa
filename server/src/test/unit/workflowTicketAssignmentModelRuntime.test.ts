@@ -391,6 +391,7 @@ const IDS = {
   member2: '00000000-0000-0000-0000-000000000017',
   userExtra: '00000000-0000-0000-0000-000000000018',
   team1: '00000000-0000-0000-0000-000000000019',
+  boardDefaultPriority: '00000000-0000-0000-0000-000000000020',
 };
 
 function activeInternalUser(userId: string): TableRow {
@@ -490,6 +491,44 @@ describe('workflow ticket assignment model runtime', () => {
       suppressContactNotifications: true,
     });
     expect(result.ticket_id).toBe(IDS.ticket);
+  });
+
+  it('tickets.create reports the priority the ticket was saved with, not the one the step asked for', async () => {
+    // The create runs with `boardFieldPolicy: 'fallback'` (D7/R6), so a priority of the family the
+    // board does not use becomes the board's default priority (R7) instead of dropping the ticket.
+    // A later step branching on this action's output has to see the priority the ticket has. The
+    // fall-back itself runs against Postgres in `itilCreateWriters.integration.test.ts` (T146);
+    // here the persistence seam is mocked and stands in for its result.
+    setTenantTx({ tickets: [] });
+    runtimeState.createWithEffectsMock.mockImplementation(async () => {
+      runtimeState.tables.tickets = [
+        {
+          tenant: 'tenant-1',
+          ticket_id: IDS.ticket,
+          status_id: 'status-1',
+          priority_id: IDS.boardDefaultPriority,
+          entered_at: '2026-04-20T00:00:00.000Z',
+        },
+      ];
+      return { ticketId: IDS.ticket, ticketNumber: 'T-1' };
+    });
+
+    const action = getAction('tickets.create');
+    const result = await action.handler(
+      {
+        client_id: IDS.client,
+        title: 'Workflow created ticket',
+        description: 'Created from workflow',
+        board_id: IDS.board,
+        priority_id: IDS.priority,
+      },
+      createActionContext()
+    );
+
+    expect(result.priority_id).toBe(IDS.boardDefaultPriority);
+    expect(result.priority_id).not.toBe(IDS.priority);
+    // The other fields the output carries come from the stored row for the same reason.
+    expect(result.status_id).toBe('status-1');
   });
 
   it('T003: tickets.create rejects non-empty additional_user_ids when assignment.primary is null', () => {

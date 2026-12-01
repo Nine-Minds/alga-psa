@@ -1226,6 +1226,11 @@ export async function createTicketFromEmail(
         }
       }
 
+      // R6: an inbound email has nobody to show a field error to, so a priority that does not fit
+      // the board falls back to the board's default rather than dropping the email. The decision
+      // and its trace belong to the create funnel, which records what was configured and what was
+      // used on the ticket's own activity; the defaults row that supplied it is badged in settings
+      // until an admin picks a fitting priority.
       // Use enhanced TicketModel with events and analytics
       const result = await TicketModel.createTicketWithRetry({
         title: ticketData.title,
@@ -1244,17 +1249,23 @@ export async function createTicketFromEmail(
         email_metadata: ticketData.email_metadata,
         attributes: ticketData.attributes ?? undefined,
         ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,
-      }, tenant, trx, {}, creationEvents, analyticsTracker, userId, 3);
+        // R6, the category half: a defaults row holding a category that is not the board's (or
+        // another ITIL board's copy of a standard one) must not drop the email — the model
+        // translates what it can and drops the rest.
+      }, tenant, trx, { boardFieldPolicy: 'fallback' }, creationEvents, analyticsTracker, userId, 3);
 
       // Shared creation may apply a board user or team lead. Use the persisted
       // assignment while retaining the publisher's transaction/outbox semantics.
       const createdTicket = await tenantDb(trx, tenant).table('tickets')
         .where({ ticket_id: result.ticket_id })
-        .first('assigned_to');
+        .first('assigned_to', 'priority_id');
       if (!createdTicket) {
         throw new Error('Created ticket could not be reloaded after insert.');
       }
       const finalAssignedTo = createdTicket.assigned_to;
+      // F147: the priority the ticket was saved with, which is the board's default whenever the
+      // configured one belonged to the other family.
+      const priorityId = createdTicket.priority_id as string | null;
 
       // Note: Event publishing failure should not prevent ticket creation
       if (finalAssignedTo) {
@@ -1318,7 +1329,9 @@ export async function createTicketFromEmail(
             title: ticketData.title,
             board_id: ticketData.board_id ?? null,
             status_id: ticketData.status_id ?? null,
-            priority_id: ticketData.priority_id ?? null,
+            // The priority the ticket was created with, not the one the defaults row asked for:
+            // this path falls back (R6), so the two differ whenever the board uses the other family.
+            priority_id: priorityId ?? null,
             assigned_to: assignedTo ?? null,
             client_id: ticketData.client_id ?? null,
             ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,
@@ -1885,40 +1898,5 @@ export async function getClientByIdForEmail(
         .first();
 
       return client || null;
-    });
-}
-
-/**
- * Create board from email data
- */
-export async function createBoardFromEmail(
-  boardData: {
-    board_name: string;
-    description?: string;
-    is_default?: boolean;
-  },
-  tenant: string
-): Promise<{ board_id: string; board_name: string }> {
-  const { withAdminTransaction } = await import('@alga-psa/db');
-
-  return await withAdminTransaction(async (trx: Knex.Transaction) => {
-      const boardId = uuidv4();
-
-      await tenantDb(trx, tenant).table('boards')
-        .insert({
-          board_id: boardId,
-          tenant,
-          board_name: boardData.board_name,
-          description: boardData.description || '',
-          is_default: boardData.is_default || false,
-          is_inactive: false,
-          created_at: new Date(),
-          updated_at: new Date()
-        });
-
-      return {
-        board_id: boardId,
-        board_name: boardData.board_name
-      };
     });
 }

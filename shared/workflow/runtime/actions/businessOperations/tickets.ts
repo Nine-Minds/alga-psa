@@ -495,7 +495,8 @@ export function registerTicketActions(): void {
         'ticket-status',
         ['board_id']
       ),
-      priority_id: withWorkflowPicker(uuidSchema, 'Priority id', 'ticket-priority'),
+      // R3: a board's priorities are one family, so the picker narrows by the chosen board.
+      priority_id: withWorkflowPicker(uuidSchema, 'Priority id', 'ticket-priority', ['board_id']),
       assignment: withTicketAssignmentEditor(
         buildWorkflowTicketAssignmentSchema({ dependencyPrefix: 'assignment' }).optional(),
         'Ticket assignment configuration'
@@ -630,6 +631,10 @@ export function registerTicketActions(): void {
             suppressInternalNotifications: input.notify?.internal === false,
             suppressContactNotifications: input.notify?.contact !== true,
           },
+          // D7/R6: an automation never loses a ticket. A priority of the family the board does not
+          // use becomes the board's default (R7), and a category that is not the board's is
+          // dropped — a standard category held for another ITIL board is translated first (R2).
+          boardFieldPolicy: 'fallback',
         });
       } catch (error) {
         rethrowAsStandardError(ctx, error);
@@ -687,7 +692,10 @@ export function registerTicketActions(): void {
         url: null,
         created_at: new Date(createdTicket.entered_at).toISOString(),
         status_id: createdTicket.status_id,
-        priority_id: input.priority_id
+        // The create runs with `boardFieldPolicy: 'fallback'`, so a priority of the family the
+        // board does not use became the board's default (R7). A later step must branch on the
+        // priority the ticket has, not the one that was asked for.
+        priority_id: createdTicket.priority_id
       };
     }
   });

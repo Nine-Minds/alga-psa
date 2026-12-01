@@ -2617,7 +2617,9 @@
       "unexpected": "Simulatorn kunde inte köras på grund av ett oväntat fel. Försök igen. Kontakta supporten om det fortsätter."
     },
     "diagnostics": {
-      "title": "Simuleringsanteckningar"
+      "title": "Simuleringsanteckningar",
+      "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
+      "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan."
     },
     "explanation": {
       "amount": "Belopp",

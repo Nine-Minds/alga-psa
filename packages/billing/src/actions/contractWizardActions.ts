@@ -3109,6 +3109,19 @@ export const getDraftContractForResume = withAuth(async (
     return actionError('Draft contract is missing client assignment', 'msp/contracts:errors.wizard.missingClient');
   }
 
+  // Resuming reads this client's record (the recurring baseline values the draft
+  // against the client's billing cycle), so the actor's client scope has to
+  // reach it: a client their bundle rules hide is not one they may bill.
+  if (!isBypass && clientContract.client_id) {
+    const clientScope = await createClientScopeContext(knex, tenant, user);
+    if (!(await clientScope.permits('client', clientContract.client_id))) {
+      return permissionError(
+        'Permission denied: Cannot resume billing contracts for this client',
+        'msp/contracts:errors.wizard.permissions.resumeContracts',
+      );
+    }
+  }
+
   const detailedLines = await fetchDetailedContractLines(knex, tenant, contractId);
 
   const fixedLines: ContractWizardFixedLine[] = [];
