@@ -211,6 +211,42 @@ function resolveAccumulatedTicketNotificationSuppression(
 }
 
 /**
+ * Splits a batch of accumulated TICKET_UPDATED events into the full change
+ * list (internal recipients see every change in the batch, unchanged) and the
+ * contact-facing subset — only the changes from events that did not ask to
+ * suppress the customer's copy.
+ *
+ * This is what keeps a status change paired 1:1 with a customer-visible
+ * comment (forced suppressContactNotifications on that one event) from
+ * leaking into the customer's "Ticket Updated" email, or into a line of one,
+ * while an unrelated loud change in the same accumulation window still
+ * reaches the customer — listing only the loud changes. The blanket
+ * every()-based {@link resolveAccumulatedTicketNotificationSuppression} rule
+ * cannot make this distinction: it is all-or-nothing for the whole batch.
+ */
+function splitAccumulatedChangesForContact(
+  accumulatedEvents: AccumulatedTicketEvent[]
+): { allChanges: AccumulatedChange[]; contactFacingChanges: AccumulatedChange[] } {
+  const withContactFlag = accumulatedEvents
+    .map((accumulatedEvent) => ({
+      timestamp: accumulatedEvent.timestamp,
+      userId: accumulatedEvent.userId,
+      changes: (
+        (accumulatedEvent.payload as {
+          changes?: Record<string, { old?: unknown; new?: unknown }>;
+        }).changes ?? {}
+      ),
+      suppressContactNotifications: accumulatedEvent.payload?.suppressContactNotifications === true,
+    }))
+    .filter((changeSet) => Object.keys(changeSet.changes).length > 0);
+
+  return {
+    allChanges: withContactFlag,
+    contactFacingChanges: withContactFlag.filter((changeSet) => !changeSet.suppressContactNotifications),
+  };
+}
+
+/**
  * Resolve the tenant-level portal-domain context once per handler invocation.
  * The DB call (resolveTenantAppBase) doesn't depend on ticketId, so callers that
  * iterate over many tickets (bundle children, accumulator recipients) should
@@ -2343,17 +2379,12 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       return;
     }
 
-    const accumulatedChanges: AccumulatedChange[] = accumulatedEvents
-      .map((accumulatedEvent) => ({
-        timestamp: accumulatedEvent.timestamp,
-        userId: accumulatedEvent.userId,
-        changes: (
-          (accumulatedEvent.payload as {
-            changes?: Record<string, { old?: unknown; new?: unknown }>;
-          }).changes ?? {}
-        ),
-      }))
-      .filter((changeSet) => Object.keys(changeSet.changes).length > 0);
+    // Internal recipients (assignee, additional resources, internal watchers)
+    // keep today's rule below (every()-based) and see every change in the
+    // batch; contact-facing recipients (the primary contact, external
+    // watchers) only ever see the subset `contactFacingChanges` carries. See
+    // splitAccumulatedChangesForContact for why the two differ.
+    const { allChanges: accumulatedChanges, contactFacingChanges } = splitAccumulatedChangesForContact(accumulatedEvents);
 
     if (accumulatedChanges.length === 0) {
       logger.info('[TicketEmailSubscriber] Skipping accumulated ticket update with no changes', {
@@ -2453,10 +2484,17 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     // Tenant-level locale (no single recipient); falls back to system default 'en'.
     const emailLocale = await getTenantDefaultLocale(tenantId);
 
-    // Format all accumulated changes
+    // Format all accumulated changes (internal recipients see this full set).
     const changeGroups = await resolveAccumulatedChangeGroups(db, accumulatedChanges, tenantId, emailTimeZone, emailLocale);
     const changeItems = flattenChangeGroups(changeGroups);
     const formattedChanges = renderChangeGroupsHtml(changeGroups);
+
+    // The contact-facing subset — only ever smaller, often empty.
+    const contactChangeGroups = contactFacingChanges.length > 0
+      ? await resolveAccumulatedChangeGroups(db, contactFacingChanges, tenantId, emailTimeZone, emailLocale)
+      : [];
+    const contactChangeItems = flattenChangeGroups(contactChangeGroups);
+    const contactFormattedChanges = renderChangeGroupsHtml(contactChangeGroups);
 
     const updatedByDisplay = await resolveUpdatedByDisplay(db, tenantId, accumulatedChanges);
 
@@ -2485,15 +2523,28 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       subcategory: subcategoryName || 'Not specified',
       categoryDetails,
       locationSummary,
-      changes: formattedChanges,
-      changeItems,
       updatedBy: updatedByDisplay,
-      updateCount: accumulatedChanges.length,
     };
 
+    // Internal recipients (assignee, additional resources, internal watchers):
+    // every change in the batch, as before.
     const buildContext = (url: string) => ({
       ticket: {
         ...baseTicketContext,
+        changes: formattedChanges,
+        changeItems,
+        updateCount: accumulatedChanges.length,
+        url,
+      },
+    });
+    // Contact-facing recipients (the primary contact, external watchers): only
+    // the changes from events that did not suppress their copy.
+    const buildContactContext = (url: string) => ({
+      ticket: {
+        ...baseTicketContext,
+        changes: contactFormattedChanges,
+        changeItems: contactChangeItems,
+        updateCount: contactFacingChanges.length,
         url,
       },
     });
@@ -2527,8 +2578,10 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
 
     // Build subject line indicating multiple updates if applicable
     const subjectSuffix = accumulatedChanges.length > 1 ? ` (${accumulatedChanges.length} updates)` : '';
+    // The contact's copy only ever counts the changes it will actually show.
+    const contactSubjectSuffix = contactFacingChanges.length > 1 ? ` (${contactFacingChanges.length} updates)` : '';
 
-    if (!shouldSendContactFacingTicketEmail(suppression)) {
+    if (!shouldSendContactFacingTicketEmail(suppression) || contactFacingChanges.length === 0) {
       logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated contact notification due to suppression', {
         ticketId,
         tenantId,
@@ -2540,9 +2593,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
         contactId: primaryContactId,
         to: primaryEmail,
         addressedAs: 'client',
-        subject: `Ticket Updated: ${ticket.title}${subjectSuffix}`,
+        subject: `Ticket Updated: ${ticket.title}${contactSubjectSuffix}`,
         template: 'ticket-updated',
-        context: buildContext(portalUrl),
+        context: buildContactContext(portalUrl),
         replyContext: {
           ticketId: ticket.ticket_id || ticketId,
           threadId: ticket.email_metadata?.threadId
@@ -2599,7 +2652,13 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       activeWatcherEmails,
       async (watcherEmail) => {
         const isInternalWatcher = internalWatcherEmails.has(normalizeRecipientEmail(watcherEmail));
-        if (!shouldSendTicketWatcherEmail(suppression, isInternalWatcher)) {
+        // An external (contact-like) watcher follows the same per-event
+        // filtering as the primary contact — an internal watcher keeps seeing
+        // every change in the batch.
+        if (
+          !shouldSendTicketWatcherEmail(suppression, isInternalWatcher)
+          || (!isInternalWatcher && contactFacingChanges.length === 0)
+        ) {
           logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated watcher email due to suppression', {
             ticketId,
             tenantId,
@@ -2613,9 +2672,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
           ...emailEntityContext,
           to: watcherEmail,
           addressedAs: isInternalWatcher ? 'msp' : 'client',
-          subject: `Ticket Updated: ${ticket.title}${subjectSuffix}`,
+          subject: `Ticket Updated: ${ticket.title}${isInternalWatcher ? subjectSuffix : contactSubjectSuffix}`,
           template: 'ticket-updated',
-          context: buildContext(isInternalWatcher ? internalUrl : portalUrl),
+          context: isInternalWatcher ? buildContext(internalUrl) : buildContactContext(portalUrl),
           replyContext: {
             ticketId: ticket.ticket_id || ticketId,
             threadId: ticket.email_metadata?.threadId
@@ -4502,6 +4561,8 @@ async function dispatchTicketEmailHandlers(validatedEvent: any): Promise<void> {
 export const ticketEmailSubscriberTestHarness = {
   resolveTicketNotificationSuppression,
   resolveAccumulatedTicketNotificationSuppression,
+  splitAccumulatedChangesForContact,
+  handleAccumulatedTicketUpdates,
   shouldSendContactFacingTicketEmail,
   shouldSendInternalTicketEmail,
   shouldSendTicketCommentNotification,

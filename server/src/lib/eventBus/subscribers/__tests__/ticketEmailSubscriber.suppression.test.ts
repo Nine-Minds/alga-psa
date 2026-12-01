@@ -5,6 +5,7 @@ import { ticketEmailSubscriberTestHarness } from '../ticketEmailSubscriber';
 const {
   resolveTicketNotificationSuppression,
   resolveAccumulatedTicketNotificationSuppression,
+  splitAccumulatedChangesForContact,
   shouldSendContactFacingTicketEmail,
   shouldSendInternalTicketEmail,
   shouldSendTicketCommentNotification,
@@ -193,5 +194,106 @@ describe('ticketEmailSubscriber suppression policy', () => {
     expect(shouldSendTicketCommentNotification(contactOnly, 'internal')).toBe(true);
     expect(shouldSendTicketCommentNotification(full, 'contact')).toBe(false);
     expect(shouldSendTicketCommentNotification(full, 'internal')).toBe(false);
+  });
+
+  // Ticket comment status-after-posting: a status change paired 1:1 with a
+  // customer-visible comment forces suppressContactNotifications on that one
+  // TICKET_UPDATED event. The blanket every()-based rule above cannot tell that
+  // event apart from an unrelated loud change in the same accumulation window;
+  // splitAccumulatedChangesForContact is what the contact-facing copy (and only
+  // the contact-facing copy) is built from.
+  describe('splitAccumulatedChangesForContact', () => {
+    const event = (overrides: Partial<{
+      timestamp: string;
+      userId: string;
+      changes: Record<string, { old?: unknown; new?: unknown }>;
+      suppressContactNotifications: boolean;
+    }> = {}) => ({
+      timestamp: overrides.timestamp ?? '2026-11-01T12:00:00.000Z',
+      userId: overrides.userId ?? 'user-1',
+      eventType: 'TICKET_UPDATED' as const,
+      payload: {
+        changes: overrides.changes ?? { status_id: { old: 'status-1', new: 'status-2' } },
+        suppressContactNotifications: overrides.suppressContactNotifications,
+      },
+    });
+
+    it('a mixed batch keeps every change for internal recipients but only the loud ones for the contact', () => {
+      const silentStatusChange = event({
+        changes: { status_id: { old: 'status-1', new: 'status-2' } },
+        suppressContactNotifications: true,
+      });
+      const loudPriorityChange = event({
+        changes: { priority_id: { old: 1, new: 2 } },
+        suppressContactNotifications: false,
+      });
+
+      const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
+        silentStatusChange,
+        loudPriorityChange,
+      ]);
+
+      expect(allChanges).toHaveLength(2);
+      expect(allChanges.flatMap((change) => Object.keys(change.changes))).toEqual(
+        expect.arrayContaining(['status_id', 'priority_id']),
+      );
+
+      // The customer never sees the status line — only the unrelated loud change.
+      expect(contactFacingChanges).toHaveLength(1);
+      expect(contactFacingChanges[0].changes).toEqual({ priority_id: { old: 1, new: 2 } });
+    });
+
+    it('skips the contact copy entirely when every event in the batch is suppressed', () => {
+      const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
+        event({ suppressContactNotifications: true }),
+        event({ changes: { priority_id: { old: 1, new: 2 } }, suppressContactNotifications: true }),
+      ]);
+
+      expect(allChanges).toHaveLength(2);
+      expect(contactFacingChanges).toHaveLength(0);
+    });
+
+    it('a batch with no suppression flag set at all reaches the contact in full', () => {
+      const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
+        event({ suppressContactNotifications: undefined }),
+      ]);
+
+      expect(contactFacingChanges).toEqual(allChanges);
+      expect(contactFacingChanges).toHaveLength(1);
+    });
+
+    it('drops events with no changes, the same way the accumulator skip-check does today', () => {
+      const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
+        event({ changes: {} }),
+      ]);
+
+      expect(allChanges).toHaveLength(0);
+      expect(contactFacingChanges).toHaveLength(0);
+    });
+  });
+
+  // Internal note + a status chosen on the composer's "status after posting"
+  // picker: the comment itself never reaches the customer, so the paired
+  // status-change email is governed by the same "Don't notify the customer"
+  // checkbox the ticket info panel uses — not forced either way.
+  describe('internal note + status-after-posting: the checkbox governs the status email', () => {
+    it('an unticked checkbox still sends the customer "Ticket Updated"', () => {
+      const suppression = resolveTicketNotificationSuppression({
+        suppressContactNotifications: false,
+      });
+
+      expect(shouldSendContactFacingTicketEmail(suppression)).toBe(true);
+      expect(shouldSendInternalTicketEmail(suppression)).toBe(true);
+    });
+
+    it('a ticked checkbox sends the customer nothing for the status change', () => {
+      const suppression = resolveTicketNotificationSuppression({
+        suppressContactNotifications: true,
+      });
+
+      expect(shouldSendContactFacingTicketEmail(suppression)).toBe(false);
+      // Agents and watchers keep their normal status-change notification.
+      expect(shouldSendInternalTicketEmail(suppression)).toBe(true);
+    });
   });
 });
