@@ -29,7 +29,7 @@ state of this branch after the three fixes of this round.
 | `billingEngine` client cadence (`:4901`, `:5485`) | yes — periods from `clients.billing_cycle`; the line frequency is never read |
 | `billingEngine` contract cadence (`:5659`, `getContractCadenceDefinition`) | yes — only on the contract-cadence branch, and only for schedulable frequencies |
 | `billingEngine` prepaid block cadence (`:3500`) | yes — client branch reads the client's cycle and anchor; contract branch the line's frequency |
-| `bucketUsageService.calculatePeriod` + rollover (`shared/billingClients/bucketUsageService.ts:482`) | **fixed this round** — was `clientPlan.billing_frequency` for both the fallback window and the rollover step-back; now `effectiveBillingCadence`, so a preserved quarterly-on-monthly line gets monthly windows and finds last month's record |
+| `bucketUsageService.calculatePeriod` + rollover (`shared/billingClients/bucketUsageService.ts:482`) | yes — was `clientPlan.billing_frequency` for both the fallback window and the rollover step-back; now `effectiveBillingCadence`, so a preserved quarterly-on-monthly line gets monthly windows and finds last month's record. **Existing usage keeps its window** (`resolveRecordedUsageWindow`): `bucket_usage` is unique on (tenant, bucket_id, period_start), so a recorded window covering the date is reused and the bucket stays on its established window while any recorded row overlaps the cycle's window — the cycle applies from the first window that collides with nothing |
 | `contractMonthlyValue` (`:519`) | yes — `effectiveBillingCadence` |
 | `recurringMemberRate.normalizeToMonthlyCents` | neutral — takes the frequency its caller resolved; every live caller passes an effective one |
 | reporting `QueryBuilder.buildAggregationField` (`:291`) | yes — SQL `CASE` on `cadence_owner` with the client cycle |
@@ -52,7 +52,7 @@ state of this branch after the three fixes of this round.
 | `ContractLines.tsx` with `isReadOnly` | **left** — set only for a system-managed default contract, whose line authoring is disabled server-side (`assertContractLineIsAuthorable`); there is no write to offer |
 | `ContractCadenceFrequencyAuditPanel` | yes — each row links to its contract's Contract Lines tab, which now resolves billed lines too |
 | `ContractDetail` header / contract list / `ClientContractsTab` | n/a — read-only effective-cadence display |
-| Quick add `ContractDialog`, `AddContractLinesDialog`, `CreateCustomContractLineDialog`, wizard-from-template step | yes — the choice is made before the first write |
+| Quick add `ContractDialog`, `AddContractLinesDialog`, `CreateCustomContractLineDialog`, wizard-from-template step | yes — the choice is made before the first write. Quick add's "follows the client's billing schedule" notice and both of its counts now come from the RESOLVED selection (`selectedPresetCadence` → `resolveCopiedRecurringLineCadenceOwner`), so a preset sent to the contract's own schedule is no longer described as following the client's; `TemplateLinesStep` already read its own resolution |
 | `ContractLineDialog` (presets), template wizard, `ContractTemplateDetail` | n/a — no client, so no cycle to diverge from; authored intent is kept until attachment |
 | Client portal contract screens | n/a — customer-facing, read-only |
 

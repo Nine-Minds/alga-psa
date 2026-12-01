@@ -178,6 +178,17 @@ client's month. It now uses the same shared effective-cadence resolution as ever
 other reader: the client's cycle under client cadence, the line's own frequency
 under contract cadence, unchanged there.
 
+**No existing bucket usage record moves.** `bucket_usage` is unique on
+(tenant, bucket_id, period_start), and a bucket on such a line already recorded
+minutes on the window its stored frequency produced, so recomputing the window
+over those rows would either collide on insert — aborting the time entry save
+that reconciles the draw — or open a second record across days already counted.
+A recorded window covering the date is therefore reused exactly as it stands, and
+while any recorded row still overlaps the cycle's window the bucket keeps
+recording on its established window; the client's cycle applies from the first
+window that collides with nothing. Buckets with no history use the client's cycle
+immediately. No usage is rewritten and no migration runs.
+
 **The REST contract-line API now rejects (400) a requested `billing_frequency`
 that diverges from the client's cycle under client cadence. Previously that value
 was accepted and silently ignored by the engine.** Unrelated updates to existing
@@ -274,7 +285,29 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest round: the three reported findings are fixed, each with a test that fails
+Latest round: the two reported findings are fixed, each with a test that fails
+without its fix, and nothing else changed. (1) The corrected bucket cadence could
+not be applied over usage already recorded on the stored frequency's window: for
+a quarterly-on-monthly line with a January–March usage record, a January entry
+recomputed January 1–31 and tried to insert it against the same `period_start`,
+which the unique key refuses — and `drawAdjustments` reaches that insert during
+time-entry reconciliation, whose errors abort the save; later months instead
+opened fresh records over days already counted. A bucket now keeps the window its
+minutes are recorded on (reusing a recorded window that covers the date, and
+staying on its established window while any recorded row overlaps the cycle's
+window), and moves to the client's cycle at the first window that collides with
+nothing. (2) Quick add described the client's schedule for a divergent preset the
+operator had just sent to the contract's own schedule, because it classified
+selections by stored cadence owner; the notice and both counts now come from the
+resolved selection, through a shared non-throwing resolver that is tested to agree
+with the copy's own answer. **312 tests across 23 focused suites pass** — the
+bucket period/rollover suites (3 new window-identity cases), the quick-add dialog
+suites (3 new notice cases), the cadence domain and wiring guards, the preset,
+audit, template-line and contract-header suites, the shared billing-trace suite
+and the scheduling change-request suite. Billing and shared TypeScript compile.
+No new browser walkthrough, database, container, production query or CI polling.
+
+Previous round: the three reported findings were fixed, each with a test that fails
 without its fix, and the [full sweep of writers, readers and editors](SCRATCHPAD.md)
 is recorded. (1) An invoiced line can now clear its own mismatch by confirming the
 client period, and no write path lets a billed line change cadence owner. (2)
