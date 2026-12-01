@@ -288,11 +288,21 @@ CREATE TABLE sla_audit_log (
     event_data    JSONB,
     triggered_by  UUID,               -- FK to users (ON DELETE SET NULL)
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    operation_id  VARCHAR(128),       -- set on rows written once per operation (corrections)
     PRIMARY KEY (tenant, log_id)
 );
+-- UNIQUE (tenant, ticket_id, operation_id) WHERE operation_id IS NOT NULL
 ```
 
-Event types: `sla_started`, `sla_paused`, `sla_resumed`, `threshold_warning`, `sla_breach`, `response_recorded`, `resolution_recorded`, `priority_changed`, `policy_changed`, `manual_override`.
+Event types: `sla_started`, `sla_paused`, `sla_resumed`, `threshold_warning`, `sla_breach`, `response_recorded`, `resolution_recorded`, `priority_changed`, `policy_changed`, `manual_override`, `sla_corrected`.
+
+#### SLA corrections
+
+A correction changes what a ticket's SLA record says happened, for example a resolution logged as breached that was in fact met. Each correction is appended as an `sla_corrected` row: `triggered_by` is the user who made it, and `event_data` holds the `phase` (`response` or `resolution`), the `reason`, and the `prior` and `corrected` values (`met`, `at`, `due_at`) of that phase. Earlier rows, such as the breach `notification_sent`, are never rewritten, so ticket history shows the original alert, the recorded outcome and every correction in order.
+
+- **Permission:** `ticket:correct_sla`, checked together with `ticket:update` and access to the specific ticket by `authorizeTicketSlaCorrection` (`@alga-psa/authorization/slaCorrectionAuthorization`).
+- **Writing:** `recordSlaCorrection` (`@alga-psa/shared/lib/sla/slaCorrections`, re-exported from `@alga-psa/sla/services`) only accepts the transaction that updates the ticket. The caller passes a stable `operationId`; a retry of the same operation records nothing new, and a retry with different content is refused.
+- **Reading:** `readTicketSlaEvents` and `buildUnifiedTicketTimeline(..., { includeSlaEvents: true })` in `@alga-psa/shared/lib/ticketActivity`. The ticket timeline shows these events to MSP staff, not to co-managed seat technicians.
 
 ### escalation_managers
 

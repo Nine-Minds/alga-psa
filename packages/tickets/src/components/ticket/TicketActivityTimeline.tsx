@@ -17,7 +17,9 @@ import {
   PauseCircle,
   PlayCircle,
   Paperclip,
+  PencilLine,
   RefreshCcw,
+  Timer,
   User2,
   Users,
 } from 'lucide-react';
@@ -41,6 +43,7 @@ import type {
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
+import { describeSlaTimelineEvent } from '../../lib/slaTimelineEvents';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -73,7 +76,7 @@ interface FormattedEntry {
   actor: string;
   rawActivity?: TicketActivityRow;
   // Indexable filter fields kept separately from the rendered cells.
-  entryType: 'activity' | 'comment';
+  entryType: 'activity' | 'comment' | 'sla_event';
   eventType: string;
   actorType: string;
 }
@@ -381,6 +384,7 @@ export function formatEntries(
     ? fallbackT('externalLinks.visibility.shared', { defaultValue: 'Visible in client portal' })
     : fallbackT('externalLinks.visibility.internal', { defaultValue: 'Internal only' }),
   t: TimelineT = fallbackT,
+  formatInstant: (iso: string) => string = (iso) => iso,
 ): FormattedEntry[] {
   return entries.map((entry) => {
     if (entry.type === 'activity' && entry.activity) {
@@ -398,6 +402,32 @@ export function formatEntries(
         entryType: 'activity',
         eventType: entry.activity.event_type,
         actorType: entry.activity.actor_type,
+      };
+    }
+
+    if (entry.type === 'sla_event' && entry.slaEvent) {
+      // The alert, the recorded outcome and any later correction are separate rows in time order:
+      // a correction never rewrites the row of the alert it explains.
+      const sla = describeSlaTimelineEvent(
+        entry.slaEvent,
+        (key, fallback, values) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
+        formatInstant,
+      );
+      const reason = sla.reason
+        ? t('slaHistory.correction.reason', { defaultValue: 'Reason: {{reason}}', reason: sla.reason })
+        : null;
+      const subtitle = [...sla.changes.map((change) => change.text), ...(reason ? [reason] : [])].join(' · ');
+      return {
+        key: `sla-${entry.sortId}`,
+        occurredAt: entry.occurredAt,
+        icon: sla.kind === 'correction' ? <PencilLine className="h-4 w-4" /> : <Timer className="h-4 w-4" />,
+        title: sla.title,
+        subtitle: subtitle || undefined,
+        source: sla.actorIsUser ? 'ui' : 'system',
+        actor: sla.actor,
+        entryType: 'sla_event',
+        eventType: entry.slaEvent.event_type,
+        actorType: sla.actorIsUser ? 'user' : 'system',
       };
     }
 
@@ -507,6 +537,7 @@ const entryTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: ALL_FILTER_VALUE, label: t('activityTimeline.filters.entries.all', { defaultValue: 'All entries' }) },
   { value: 'activity', label: t('activityTimeline.filters.entries.activity', { defaultValue: 'Activity only' }) },
   { value: 'comment', label: t('activityTimeline.filters.entries.comments', { defaultValue: 'Comments only' }) },
+  { value: 'sla_event', label: t('activityTimeline.filters.entries.sla', { defaultValue: 'SLA only' }) },
 ];
 
 function sourceBadge(source: string, t: TimelineT): { label: string; className: string } {
@@ -546,7 +577,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
     let cancelled = false;
     setLoading(true);
     setError(null);
-    getTicketTimelineEntries(ticketId, { order: 'desc' })
+    getTicketTimelineEntries(ticketId, { order: 'desc', includeSlaEvents: true })
       .then((rows) => {
         if (cancelled) return;
         if (isActionMessageError(rows) || isActionPermissionError(rows)) {
@@ -573,7 +604,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   // above the loading/error early returns to satisfy the rules of hooks.
   const formatted = useMemo(() => formatEntries(entries ?? [], (visible) => visible
     ? tTickets('externalLinks.visibility.shared', 'Visible in client portal')
-    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets), [entries, tTickets]);
+    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets,
+    (iso) => formatTimestamp(iso, formatDate)), [entries, tTickets, formatDate]);
 
   const filtered = useMemo(() => {
     return formatted.filter((entry) => {

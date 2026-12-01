@@ -3365,7 +3365,8 @@
       "entries": {
         "all": "Wszystkie wpisy",
         "activity": "Tylko aktywność",
-        "comments": "Tylko komentarze"
+        "comments": "Tylko komentarze",
+        "sla": "Tylko SLA"
       },
       "entryType": "Typ",
       "eventType": "Zdarzenie",
@@ -3417,5 +3418,41 @@
     "technicianNone": "Pozostaw przypisaną osobę bez zmian",
     "handToMsp": "Przekaż do MSP",
     "noteLabelMsp": "Wspólna notatka dla MSP"
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA odpowiedzi",
+      "resolution": "SLA rozwiązania",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Wynik",
+      "at": "Zakończono",
+      "dueAt": "Termin"
+    },
+    "value": {
+      "none": "Nie ustawiono",
+      "met": "Dotrzymane",
+      "breached": "Naruszone"
+    },
+    "actor": {
+      "engine": "Monitorowanie SLA",
+      "unknownUser": "Użytkownik"
+    },
+    "correction": {
+      "title": "{{actor}} skorygował(a) {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Powód: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: wysłano alert o naruszeniu",
+      "warning": "{{phase}}: wysłano ostrzeżenie przy {{percent}}%",
+      "generic": "{{phase}}: wysłano alert"
+    },
+    "outcome": {
+      "met": "{{phase}}: zapisano jako dotrzymane",
+      "breached": "{{phase}}: zapisano jako naruszone",
+      "recorded": "{{phase}}: zapisano wynik"
+    }
   }
 }

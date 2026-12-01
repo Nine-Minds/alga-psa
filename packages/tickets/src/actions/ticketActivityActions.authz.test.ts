@@ -10,6 +10,7 @@ const hasPermissionMock = vi.fn();
 const authorizeMock = vi.fn();
 const buildTimelineMock = vi.fn();
 const readActivityMock = vi.fn();
+const seatAudienceMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) =>
@@ -24,6 +25,9 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('../lib/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccessConcealed: (...args: any[]) => authorizeMock(...args),
+}));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
+  resolveSeatAssigneeAudience: (...args: any[]) => seatAudienceMock(...args),
 }));
 vi.mock('@alga-psa/shared/lib/ticketActivity', () => ({
   buildUnifiedTicketTimeline: (...args: any[]) => buildTimelineMock(...args),
@@ -96,5 +100,40 @@ describe.each(actions)('%s record-level authorization', (_name, run) => {
     expect(await run('t1')).toMatchObject({ permissionError: expect.stringMatching(/Permission denied/) });
     expect(authorizeMock).not.toHaveBeenCalled();
     builders().forEach((b) => expect(b).not.toHaveBeenCalled());
+  });
+});
+
+describe('getTicketTimelineEntries SLA events', () => {
+  beforeEach(() => {
+    currentUser = { user_id: 'u1', user_type: 'internal' };
+    hasPermissionMock.mockReset().mockResolvedValue(true);
+    authorizeMock.mockReset().mockImplementation(async (i: any) => ({ ticket_id: i.ticketId }));
+    buildTimelineMock.mockReset().mockResolvedValue([]);
+    seatAudienceMock.mockReset().mockResolvedValue(null);
+  });
+
+  const builderOptions = () => buildTimelineMock.mock.calls[0][3];
+
+  it('includes SLA alerts, outcomes and corrections for MSP staff when asked', async () => {
+    await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+    expect(builderOptions()).toMatchObject({ includeSlaEvents: true });
+  });
+
+  it('withholds them from a seat technician, whose own client is the subject of the SLA', async () => {
+    seatAudienceMock.mockResolvedValue(['u1']);
+    await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+    expect(builderOptions().includeSlaEvents).toBeUndefined();
+
+    // A seat technician whose seat is not live is still a seat subject.
+    buildTimelineMock.mockClear();
+    seatAudienceMock.mockResolvedValue([]);
+    await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+    expect(builderOptions().includeSlaEvents).toBeUndefined();
+  });
+
+  it('does not ask who the reader is, or read SLA events, unless they are requested', async () => {
+    await (getTicketTimelineEntries as any)('t1');
+    expect(seatAudienceMock).not.toHaveBeenCalled();
+    expect(builderOptions().includeSlaEvents).toBeUndefined();
   });
 });

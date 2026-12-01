@@ -3343,7 +3343,8 @@
       "entries": {
         "all": "Tutte le voci",
         "activity": "Solo attività",
-        "comments": "Solo commenti"
+        "comments": "Solo commenti",
+        "sla": "Solo SLA"
       },
       "entryType": "Tipo",
       "eventType": "Evento",
@@ -3395,5 +3396,41 @@
     "technicianNone": "Lascia l'assegnatario invariato",
     "handToMsp": "Passa all'MSP",
     "noteLabelMsp": "Nota condivisa per l'MSP"
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA di risposta",
+      "resolution": "SLA di risoluzione",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Esito",
+      "at": "Completato",
+      "dueAt": "Scadenza"
+    },
+    "value": {
+      "none": "Non impostato",
+      "met": "Rispettato",
+      "breached": "Violato"
+    },
+    "actor": {
+      "engine": "Monitoraggio SLA",
+      "unknownUser": "Un utente"
+    },
+    "correction": {
+      "title": "{{actor}} ha corretto lo {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Motivo: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: avviso di violazione inviato",
+      "warning": "{{phase}}: avviso inviato al {{percent}}%",
+      "generic": "{{phase}}: avviso inviato"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrato come rispettato",
+      "breached": "{{phase}}: registrato come violato",
+      "recorded": "{{phase}}: esito registrato"
+    }
   }
 }

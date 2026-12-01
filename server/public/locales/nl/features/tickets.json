@@ -3343,7 +3343,8 @@
       "entries": {
         "all": "Alle items",
         "activity": "Alleen activiteit",
-        "comments": "Alleen opmerkingen"
+        "comments": "Alleen opmerkingen",
+        "sla": "Alleen SLA"
       },
       "entryType": "Type",
       "eventType": "Gebeurtenis",
@@ -3395,5 +3396,41 @@
     "technicianNone": "Toegewezene ongewijzigd laten",
     "handToMsp": "Overdragen aan MSP",
     "noteLabelMsp": "Gedeelde notitie voor de MSP"
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Reactie-SLA",
+      "resolution": "Oplossings-SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultaat",
+      "at": "Voltooid",
+      "dueAt": "Deadline"
+    },
+    "value": {
+      "none": "Niet ingesteld",
+      "met": "Gehaald",
+      "breached": "Overschreden"
+    },
+    "actor": {
+      "engine": "SLA-bewaking",
+      "unknownUser": "Een gebruiker"
+    },
+    "correction": {
+      "title": "{{actor}} heeft de {{phase}} gecorrigeerd",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Reden: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: overschrijdingsmelding verzonden",
+      "warning": "{{phase}}: waarschuwing verzonden bij {{percent}}%",
+      "generic": "{{phase}}: melding verzonden"
+    },
+    "outcome": {
+      "met": "{{phase}}: vastgelegd als gehaald",
+      "breached": "{{phase}}: vastgelegd als overschreden",
+      "recorded": "{{phase}}: resultaat vastgelegd"
+    }
   }
 }

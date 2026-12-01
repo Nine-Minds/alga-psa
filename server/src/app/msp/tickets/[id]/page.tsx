@@ -219,6 +219,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
           order: 'asc',
           includeTimeEntries: true,
           includeAlerts: true,
+          includeSlaEvents: true,
         })
           .then((entries) => isReturnedActionError(entries) ? [] : entries.filter((entry) => entry.type !== 'comment'))
           .catch(() => []),

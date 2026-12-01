@@ -5,7 +5,7 @@
       "F001"
     ],
     "description": "With a migrated tenant, exercise an authorized service manager, a user with ticket read only, and an otherwise privileged user outside ticket scope.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T002",
@@ -13,7 +13,7 @@
       "F002"
     ],
     "description": "Retry the same correction record within ticket scope and verify one entry. Roll back a simulated failed transaction and verify there is no entry.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",
@@ -21,6 +21,6 @@
       "F003"
     ],
     "description": "Read a ticket with an original breach notification and two successive correction entries and verify chronology, attribution and retained evidence.",
-    "implemented": false
+    "implemented": true
   }
 ]

@@ -3343,7 +3343,8 @@
       "entries": {
         "all": "Todos os registros",
         "activity": "Apenas atividades",
-        "comments": "Apenas comentários"
+        "comments": "Apenas comentários",
+        "sla": "Apenas SLA"
       },
       "entryType": "Tipo",
       "eventType": "Evento",
@@ -3395,5 +3396,41 @@
     "technicianNone": "Deixar o responsável atribuído como está",
     "handToMsp": "Passar ao MSP",
     "noteLabelMsp": "Nota partilhada para o MSP"
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de resposta",
+      "resolution": "SLA de resolução",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultado",
+      "at": "Concluído",
+      "dueAt": "Prazo"
+    },
+    "value": {
+      "none": "Não definido",
+      "met": "Cumprido",
+      "breached": "Violado"
+    },
+    "actor": {
+      "engine": "Monitoramento de SLA",
+      "unknownUser": "Um usuário"
+    },
+    "correction": {
+      "title": "{{actor}} corrigiu o {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Motivo: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: alerta de violação enviado",
+      "warning": "{{phase}}: aviso enviado em {{percent}}%",
+      "generic": "{{phase}}: alerta enviado"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrado como cumprido",
+      "breached": "{{phase}}: registrado como violado",
+      "recorded": "{{phase}}: resultado registrado"
+    }
   }
 }

@@ -131,7 +131,7 @@ function normalizeValues(values: unknown, side: 'prior' | 'corrected'): SlaCorre
     if (source.met !== null && typeof source.met !== 'boolean') {
       throw new Error(`SLA correction ${side}.met must be a boolean or null`);
     }
-    normalized.met = source.met;
+    normalized.met = source.met as boolean | null;
   }
   if (source.at !== undefined) normalized.at = normalizeInstant(source.at, `${side}.at`);
   if (source.due_at !== undefined) normalized.due_at = normalizeInstant(source.due_at, `${side}.due_at`);
