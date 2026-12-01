@@ -97,6 +97,15 @@ contract-anniversary schedules are unchanged. There is no data migration.
   and the draft projection read that per-block schedule too, so a quarterly
   contract-anniversary block in a client-cadence draft is no longer previewed or
   simulated as a monthly client-cadence one.
+- **A prepaid block is part of the draft frequency question.** A resumed block
+  stored on the client's schedule at another frequency is the same legacy
+  mismatch the fixed lines have, and its editor offers no cadence or frequency
+  control, so the save refused the draft with nothing the user could act on. The
+  divergence prompt beside the cadence control now counts prepaid blocks, and
+  both answers reach the submitted block fields: the contract's own schedule
+  keeps the block's authored frequency, the client-period answer bills its fee
+  every client period. A block already stored on the contract's own schedule is
+  left out of the question, because that schedule honours its frequency.
 - **The simulator names a billed period in the user's language.** A recurring
   charge's quantity is its service period, and the projection assembled it as
   English prose server-side; the presentation layer then recognised a complete
@@ -120,8 +129,16 @@ was accepted and silently ignored by the engine.** Unrelated updates to existing
 divergent lines, including bodies repeating stored cadence/frequency, are unaffected.
 Switching to client cadence with an unresolved divergent frequency is also refused.
 
-REST create accepts optional `contract_id` to resolve the owner cycle; an unknown
-contract returns 404, including bulk create. Copy/template/assignment routes accept
+**The generic `POST /api/v1/contract-lines` and its bulk variant keep main's
+request shape: no `contract_id`, so they still author a line that belongs to no
+contract.** An earlier round of this card accepted a destination there, which
+turned the generic create into a writer onto any contract in the tenant without
+the billing-create permission and client-scope checks the `/contracts` routes
+make and without materializing the new line's service periods. A line with no
+contract has no owning client and no cycle to diverge from, so nothing is lost:
+the rule runs where a line reaches a client-owned contract — the copy, template
+and assignment routes, and the attach check for an ownerless copy.
+Copy/template/assignment routes accept
 `divergent_frequency_resolution: 'contract-cadence' | 'client-period'`; an unresolved
 divergent copy returns 400 describing the choices before writing. Ownerless legacy
 `plan_templates` copies are checked when attached to a client-owned contract.
@@ -136,10 +153,14 @@ schedule at such a frequency. Previously such a body was accepted and left the l
 periods. A request that does not touch `billing_frequency` or `cadence_owner` is
 unaffected, so an existing line in that state stays editable.
 
-OpenAPI JSON/YAML variants and both MCP/chat registries were regenerated and committed
-in earlier rounds. This review correction changes no REST schema or registry surface:
-the new refusal is a validation result on existing fields, carried by the shared
-error envelope that already derives its status from the thrown error.
+OpenAPI JSON/YAML variants and both MCP/chat registries are regenerated and
+committed. This round's regeneration removes the `contract_id` property from
+`ContractLineBody` and the create/bulk-create refusal and 404 descriptions that
+only applied to it; `UpdateContractLineBody` is derived from `ContractLineBody`
+again, exactly as on main. The remaining REST surface is unchanged from the
+earlier rounds: the refusals are validation results on existing fields, carried
+by the shared error envelope that already derives its status from the thrown
+error.
 
 The following read-only query is supplied for operator review, not executed here.
 Production exposure sizing (with the operator's tenant exclusions) and any customer
@@ -183,7 +204,28 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest review-correction round: the three reported findings are fixed and
+Latest review-correction round: the three reported findings are addressed.
+The two linked REST findings are fixed by taking the destination back out: the
+generic create and bulk create return to main's request shape, so the missing
+billing-permission and client-scope checks and the unmaterialized service
+periods are no longer reachable through them, and the now-unused owner-cycle
+lookup for a requested `contract_id` is gone. The third finding was confirmed by
+reading the resume, submission and policy paths and is fixed by giving prepaid
+blocks a place in the draft frequency question; its two answers are applied to
+the submitted block fields by the same two helpers the other line kinds use (one
+of which moved beside its counterpart in `draftLineFrequency.ts` so both answers
+are testable). No new user-visible string was needed — the prompt's copy already
+speaks of "lines". **75 tests passed across 18 focused suites**: the REST
+contract-line cadence suite (now asserting that a `contract_id` in a create or
+bulk body is neither validated through nor written), the client-owned mutation,
+cadence-owner schema, billing-timing and prepaid-block schema suites, the wizard
+resume round trip with its four new prepaid divergence cases, the authoring and
+localization UI suites, and the wiring guards. OpenAPI (all six variants) and
+both registries regenerated; billing TypeScript compiles and the server
+typecheck reports nothing on the changed files. No DB-backed suite, browser
+check, production query, container or CI poll this round.
+
+Previous review-correction round: the three reported findings are fixed and
 covered — the resumed prepaid block's own schedule dropped by the wizard's
 draft/submission conversion, the draft projection supplying the contract-wide
 schedule for a block instead of the block's own, and the new weekly period
@@ -203,7 +245,7 @@ date, which `parseISO` reads as local midnight, so they only passed under
 `TZ=UTC`; the fixture now uses the UTC-midnight shape the loader produces. No
 DB-backed suite, browser check, production query or CI poll was run this round.
 
-Prior review-correction round: the four reported findings (unauthorized audit
+Round before that: the four reported findings (unauthorized audit
 scope, the obsolete document-assist frequency, the unpreflighted contract-cadence
 preset, and the prepaid block re-anchored on resume) are fixed and covered, and
 the reported red assertions are reconciled with the implementation they describe.
@@ -231,7 +273,7 @@ server TypeScript compile and `git diff --check` is clean. No locale file change
 this round. No new browser walkthrough, production query, container, full-suite
 run or CI polling was performed.
 
-Previous review-correction round: the two correctness findings then reported were
+Earlier review-correction round: the two correctness findings then reported were
 fixed and covered (**111 tests across 4 focused suites**: cadence domain rules
 including the unsupported-contract-cadence refusal and the effective-contract-cadence
 derivation; the authoring UI including the blocked line-editor save; the wiring
