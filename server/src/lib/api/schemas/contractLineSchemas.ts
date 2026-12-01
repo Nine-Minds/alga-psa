@@ -113,15 +113,12 @@ const baseContractLineSchema = z.object({
 
 // Create contract line schema.
 //
-// `contract_id` is accepted only here: it names the contract the new line
-// belongs to, which is what resolves the owning client and therefore the
-// billing cycle a client-cadence line is billed on. Without it the service had
-// no cycle to compare a requested billing_frequency against, so the refusal the
-// update and copy routes enforce could never fire on create. It stays out of
-// the update schema — a line is not re-parented by a PUT.
-export const createContractLineSchema = baseContractLineSchema.extend({
-  contract_id: uuidSchema.optional(),
-}).refine(data => {
+// Deliberately no `contract_id`: this route only authors a line that belongs to
+// no contract, so it has no owning client and no billing cycle a requested
+// billing_frequency could diverge from. The client-cadence frequency rule runs
+// where a line reaches a client-owned contract instead — the copy, template and
+// assignment routes, and the attach check for an ownerless line.
+export const createContractLineSchema = baseContractLineSchema.refine(data => {
   // Validation: If overtime is enabled, rate and threshold must be provided
   if (data.enable_overtime && (!data.overtime_rate || !data.overtime_threshold)) {
     return false;

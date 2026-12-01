@@ -173,8 +173,12 @@ describe('client-cadence frequency: every write path is wired', () => {
     // The copy endpoint authors the frequency again, so the copy rule applies.
     expect(service).toContain('sourceCadenceOwner: sourcePlan.cadence_owner');
     expect(service).toContain('resolution: data.divergent_frequency_resolution');
-    // Bulk create resolves the same policy the single create does.
-    expect(service).toContain('lineType: planData.contract_line_type ?? null');
+    // The generic create and bulk create author a line that belongs to no
+    // contract, so there is no owning client's cycle to diverge from and no
+    // destination to authorize. Keeping `contract_id` out of that schema is
+    // what holds the rule's edges to the routes that do have a destination.
+    const schemas = read('../../../server/src/lib/api/schemas/contractLineSchemas.ts');
+    expect(schemas).toContain('export const createContractLineSchema = baseContractLineSchema.refine(');
     const clientActions = read('../../clients/src/actions/clientContractLineActions.ts');
     expect(clientActions).toContain('resolveCopiedClientCadenceFrequency({');
     expect(clientActions).toContain('resolveStoredLineCadenceColumns');

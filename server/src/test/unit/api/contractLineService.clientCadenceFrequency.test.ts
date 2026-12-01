@@ -365,16 +365,14 @@ describe('ContractLineService.assignPlanToClient: template copy onto a client', 
 });
 
 /**
- * The other two REST writers of a NEW line: the copy endpoint and bulk create.
- * Both inserted straight into `contract_lines`, so a frequency the engine
- * ignores could still be authored through them.
+ * The REST writer of a NEW line that can land on a client-owned contract: the
+ * copy endpoint. It inserts straight into `contract_lines`, so a frequency the
+ * engine ignores could still be authored through it.
  */
 function makeNewLineTrx(options: {
   inserts: Array<Record<string, unknown>>;
   sourceLine?: Record<string, unknown>;
   clientBillingCycle?: string | null;
-  /** False when the requested `contract_id` names no contract in this tenant. */
-  contractFound?: boolean;
 }) {
   return (table: string): any => {
     if (table === 'contract_lines') {
@@ -395,13 +393,10 @@ function makeNewLineTrx(options: {
     if (table === 'contracts as ct') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () =>
-        options.contractFound === false
-          ? undefined
-          : {
-              contract_id: 'contract-1',
-              billing_cycle: options.clientBillingCycle ?? 'monthly',
-            });
+      builder.first = vi.fn(async () => ({
+        contract_id: 'contract-1',
+        billing_cycle: options.clientBillingCycle ?? 'monthly',
+      }));
       return builder;
     }
     throw new Error(`Unexpected table access: ${table}`);
@@ -465,83 +460,38 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
   });
 });
 
-describe('ContractLineService.bulkCreateContractLines: same rule as a single create', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  const bulkCreate = async (billingFrequency: string) => {
-    const inserts: Array<Record<string, unknown>> = [];
-    const service = await serviceWithTrx(makeNewLineTrx({ inserts }));
-    const run = () =>
-      service.bulkCreateContractLines(
-        {
-          plans: [{
-            contract_id: 'contract-1',
-            contract_line_name: 'Bulk line',
-            contract_line_type: 'Fixed',
-            billing_frequency: billingFrequency,
-            cadence_owner: 'client',
-          }],
-        } as any,
-        { tenant: 'tenant-1', userId: 'user-1' } as any,
-      );
-    return { run, inserts };
-  };
-
-  it('refuses a divergent frequency, naming the client cycle, and writes nothing', async () => {
-    const { run, inserts } = await bulkCreate('quarterly');
-
-    await expect(run()).rejects.toMatchObject({
-      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
-      statusCode: 400,
-    });
-    expect(inserts).toHaveLength(0);
-  });
-
-  it('writes the client cycle for a line that states it', async () => {
-    const { run, inserts } = await bulkCreate('monthly');
-
-    await run();
-    expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
-  });
-});
-
-describe('POST /contract-lines: the rule reaches the create route', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
+describe('POST /contract-lines authors no contract, so it has no cycle to diverge from', () => {
   /**
-   * The service resolves the owning client from the line's `contract_id`, so the
-   * refusal is only reachable if the request schema carries that field. It did
-   * not, which made the documented create refusal dead: zod stripped the key and
-   * every created line looked like it belonged to no client.
+   * This route creates a line that belongs to no contract, which is what main
+   * does. An earlier round let the request name a `contract_id`, which turned
+   * the generic create into a writer onto any live contract in the tenant —
+   * without the billing-permission and client-scope checks the /contracts
+   * routes make, and without materializing the new line's service periods. The
+   * destination is chosen by the copy, template and assignment routes instead,
+   * and those apply the client-cadence frequency rule.
    */
-  it('keeps contract_id through create validation, and out of update validation', async () => {
-    const { createContractLineSchema, updateContractLineSchema } = await import(
+  it('strips contract_id from the create body, and from bulk create', async () => {
+    const { createContractLineSchema, bulkCreateContractLinesSchema } = await import(
       'server/src/lib/api/schemas/contractLineSchemas'
     );
-    const parsed = createContractLineSchema.parse({
+    const line = {
       contract_id: '11111111-1111-4111-8111-111111111111',
       contract_line_name: 'Managed Support',
       billing_frequency: 'quarterly',
-      contract_line_type: 'Fixed',
-      cadence_owner: 'client',
-    });
+      contract_line_type: 'Fixed' as const,
+      cadence_owner: 'client' as const,
+    };
 
-    expect(parsed.contract_id).toBe('11111111-1111-4111-8111-111111111111');
-    // A PUT does not re-parent a line.
-    expect(
-      updateContractLineSchema.parse({
-        contract_id: '11111111-1111-4111-8111-111111111111',
-      }),
-    ).not.toHaveProperty('contract_id');
+    expect(createContractLineSchema.parse(line)).not.toHaveProperty('contract_id');
+    expect(bulkCreateContractLinesSchema.parse({ plans: [line] }).plans[0]).not.toHaveProperty(
+      'contract_id',
+    );
   });
 
-  const createLine = async (billingFrequency: string, options: { contractFound?: boolean } = {}) => {
+  it('writes no contract_id even when the body carries one', async () => {
+    vi.clearAllMocks();
     const inserts: Array<Record<string, unknown>> = [];
-    const service = await serviceWithTrx(makeNewLineTrx({ inserts, contractFound: options.contractFound }));
+    const service = await serviceWithTrx(makeNewLineTrx({ inserts }));
     // create() re-reads the row through the list query after the transaction;
     // this test is about what the transaction writes.
     vi.spyOn(service as any, 'getById').mockResolvedValue({});
@@ -552,63 +502,17 @@ describe('POST /contract-lines: the rule reaches the create route', () => {
     const body = createContractLineSchema.parse({
       contract_id: '11111111-1111-4111-8111-111111111111',
       contract_line_name: 'New line',
-      billing_frequency: billingFrequency,
+      billing_frequency: 'quarterly',
       contract_line_type: 'Fixed',
       cadence_owner: 'client',
     });
-    return {
-      run: () => service.create(body as any, { tenant: 'tenant-1', userId: 'user-1' } as any),
-      inserts,
-    };
-  };
 
-  it('refuses a divergent frequency on a client-owned contract, writing nothing', async () => {
-    const { run, inserts } = await createLine('quarterly');
+    await service.create(body as any, { tenant: 'tenant-1', userId: 'user-1' } as any);
 
-    await expect(run()).rejects.toMatchObject({
-      code: 'CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED',
-      statusCode: 400,
-    });
-    expect(inserts).toHaveLength(0);
-  });
-
-  it("stores the client's cycle for a line that states it", async () => {
-    const { run, inserts } = await createLine('monthly');
-
-    await run();
-    expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
-  });
-
-  /**
-   * `contract_id` now comes from the request, so an id that names nothing has to
-   * be answered: unchecked it reached `contract_lines_contract_fk` as a 500, and
-   * the frequency rule ran with no cycle at all.
-   */
-  it('answers 404 for a contract_id that names no contract, writing nothing', async () => {
-    const { run, inserts } = await createLine('monthly', { contractFound: false });
-
-    await expect(run()).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
-    expect(inserts).toHaveLength(0);
-  });
-
-  it('answers 404 for an unknown contract_id in a bulk create too', async () => {
-    const inserts: Array<Record<string, unknown>> = [];
-    const service = await serviceWithTrx(makeNewLineTrx({ inserts, contractFound: false }));
-
-    await expect(
-      service.bulkCreateContractLines(
-        {
-          plans: [{
-            contract_id: '11111111-1111-4111-8111-111111111111',
-            contract_line_name: 'Bulk line',
-            contract_line_type: 'Fixed',
-            billing_frequency: 'monthly',
-            cadence_owner: 'client',
-          }],
-        } as any,
-        { tenant: 'tenant-1', userId: 'user-1' } as any,
-      ),
-    ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
-    expect(inserts).toHaveLength(0);
+    expect(inserts).toHaveLength(1);
+    expect(inserts[0].contract_id).toBeUndefined();
+    // No owning client, so the quarterly frequency is kept as authored rather
+    // than refused or normalized.
+    expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'quarterly' });
   });
 });

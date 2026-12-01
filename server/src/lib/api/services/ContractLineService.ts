@@ -43,10 +43,7 @@ import { normalizeRecurringStorageForLineType } from '@shared/billingClients/rec
 import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
-import {
-  getOwnerClientBillingCycleForContract,
-  lookupOwnerClientBillingCycleForContract,
-} from '@shared/billingClients/clientCadenceLineFrequency';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
@@ -491,25 +488,17 @@ export class ContractLineService extends BaseService<IContractLine> {
           billingTiming: (data as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
           enableProration,
           billingCycleAlignment: alignment,
-          // Under client cadence the engine bills one client period at a time
-          // and never reads billing_frequency, so a divergent value is refused
-          // (400) instead of being accepted and silently ignored.
-          billingFrequency: (data as any).billing_frequency ?? planData.billing_frequency,
-          clientBillingCycle: await this.resolveNewLineOwnerClientBillingCycle(
-            trx,
-            context,
-            planData.contract_id,
-          ),
         });
 
+        // No client-cadence frequency rule here: this route authors a line that
+        // belongs to no contract, so there is no owning client whose billing
+        // cycle a requested billing_frequency could diverge from. The rule runs
+        // where the line reaches a client-owned contract instead.
         planData.custom_rate = data.contract_line_type === 'Fixed' ? baseRate : planData.custom_rate ?? null;
         planData.enable_proration = recurringAuthoringPolicy.enableProration;
         planData.billing_cycle_alignment = recurringAuthoringPolicy.billingCycleAlignment;
         planData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         planData.billing_timing = recurringAuthoringPolicy.billingTiming;
-        if (recurringAuthoringPolicy.billingFrequency !== null) {
-          planData.billing_frequency = recurringAuthoringPolicy.billingFrequency;
-        }
 
         delete (planData as any).base_rate;
 
@@ -2346,34 +2335,13 @@ export class ContractLineService extends BaseService<IContractLine> {
           // Validate each plan
           await this.validatePlanCreation(planData, context, trx);
 
-          // Same rule as the single create: under client cadence the engine
-          // bills one client period at a time and never reads the line
-          // frequency, so a divergent value is refused (400) instead of being
-          // accepted and silently ignored.
-          const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
-            lineType: planData.contract_line_type ?? null,
-            cadenceOwner: planData.cadence_owner,
-            defaultCadenceOwner: DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
-            billingTiming: (planData as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
-            enableProration: (planData as { enable_proration?: boolean }).enable_proration,
-            billingFrequency: planData.billing_frequency,
-            clientBillingCycle: await this.resolveNewLineOwnerClientBillingCycle(
-              trx,
-              context,
-              (planData as { contract_id?: string }).contract_id,
-            ),
-          });
-
-          // Create plan
+          // Create plan. Like the single create, these lines belong to no
+          // contract, so no owning client's billing cycle applies yet.
           const auditedData = await this.addCreateAuditFields(trx, {
             contract_line_id: uuidv4(),
-            ...planData,
-            cadence_owner: recurringAuthoringPolicy.cadenceOwner,
-            ...(recurringAuthoringPolicy.billingFrequency !== null
-              ? { billing_frequency: recurringAuthoringPolicy.billingFrequency }
-              : {}),
+            ...planData
           }, context);
-          
+
           const [plan] = await tenantDb(trx, context.tenant).table('contract_lines').insert(await this.filterAuditFields(trx, auditedData)).returning('*');
           results.push(addHateoasLinks(plan, this.generatePlanLinks(plan.contract_line_id, context)) as ContractLineResponse);
         }
@@ -2696,25 +2664,6 @@ export class ContractLineService extends BaseService<IContractLine> {
       context.tenant,
       (data.contract_id as string | undefined) ?? (existingPlan as { contract_id?: string }).contract_id,
     );
-  }
-
-  /**
-   * Same cycle for a line being CREATED, where `contract_id` comes from the
-   * request body. An id that names no contract in the tenant is answered with
-   * 404 here: left alone it reached `contract_lines_contract_fk` as an
-   * unhandled 500, and the frequency rule would have run with no cycle at all.
-   */
-  private async resolveNewLineOwnerClientBillingCycle(
-    trx: Knex.Transaction,
-    context: ServiceContext,
-    contractId: string | null | undefined,
-  ): Promise<string | null> {
-    if (!contractId) return null;
-    const lookup = await lookupOwnerClientBillingCycleForContract(trx, context.tenant, contractId);
-    if (!lookup.contractFound) {
-      throw new NotFoundError('Contract not found');
-    }
-    return lookup.billingCycle;
   }
 
   /**
