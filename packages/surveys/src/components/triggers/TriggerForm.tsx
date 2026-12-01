@@ -29,7 +29,9 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import type { SurveyTriggerConditions } from '@alga-psa/surveys/actions/surveyActions';
-import { filterPrioritiesForBoard } from '@alga-psa/tickets/lib/boardDefaultPriority';
+// The shared copy, not `@alga-psa/tickets/lib/boardDefaultPriority`: surveys is a feature package
+// and may not import another feature package (custom-rules/no-feature-to-feature-imports).
+import { filterPrioritiesForBoard } from '@alga-psa/shared/lib/tickets/boardPriorityOptions';
 
 type TriggerType = 'ticket_closed' | 'project_completed';
 

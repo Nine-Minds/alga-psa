@@ -117,6 +117,12 @@ describe('ITIL priority picker wiring', () => {
     const asset = source('packages/assets/src/components/CreateTicketFromAssetButton.tsx');
     expect(asset).toContain("from '@alga-psa/shared/lib/tickets/boardPriorityOptions'");
     expect(importedPackages('packages/assets/src')).not.toContain('@alga-psa/tickets');
+
+    // The surveys trigger form takes the same `shared` copy, for the layering reason rather than a
+    // cycle: one feature package may not import another (custom-rules/no-feature-to-feature-imports).
+    const trigger = source('packages/surveys/src/components/triggers/TriggerForm.tsx');
+    expect(trigger).toContain("from '@alga-psa/shared/lib/tickets/boardPriorityOptions'");
+    expect(importedPackages('packages/surveys/src')).not.toContain('@alga-psa/tickets');
   });
 
   // T178 is rendered in InlinePriorityPicker.test.tsx, including board moves and type switches.

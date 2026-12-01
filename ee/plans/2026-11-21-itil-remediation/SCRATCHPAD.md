@@ -5068,3 +5068,42 @@ exist in this worktree yet.
 
 The Red Queen's garden was re-measured after the hedges moved again, and the only thing the painters
 had to redo was the label on one gate. 🌹📏🚪
+
+## Round of 2026-12-01: one picker reached across the feature line (mc15)
+
+A CI-fix round, scope "make the red check green": the `ext-v2 guardrails` job's ESLint step failed
+with a single error, and it was this card's.
+
+**What broke.** `priority-pickers` (`8733266656`) wired the surveys trigger form to the one client
+helper by importing `@alga-psa/tickets/lib/boardDefaultPriority`. Both packages are vertical, so
+`custom-rules/no-feature-to-feature-imports` refuses the edge: *Feature package "surveys" must not
+import feature package "tickets"* (`packages/surveys/src/components/triggers/TriggerForm.tsx:32`).
+The rule reads only the import specifier, so the fact that the implementation already lives in
+`shared/` and `@alga-psa/tickets/lib/boardDefaultPriority` is a four-line re-export did not help.
+
+**The fix.** The form now imports `filterPrioritiesForBoard` from
+`@alga-psa/shared/lib/tickets/boardPriorityOptions`, the same copy the from-asset dialog takes
+(F092 / R3 unchanged — one helper, one family rule, no second filter). `shared` is horizontal, so
+the edge is legal; `shared/tsup.config.ts` and `shared/package.json` already publish that entry,
+and `tsconfig.base.json` maps `@alga-psa/shared/*` to the source, so no new export, dependency or
+build step was needed. The helper's own doc comment in
+`shared/lib/tickets/boardPriorityOptions.ts` already said it lives in `shared` for pickers on both
+sides of the build graph; surveys is the second reason, now for layering rather than for a cycle.
+
+**So it cannot grow back.** T177's build-graph assertion in
+`server/src/test/unit/itilPriorityPickersContract.test.ts` now covers the surveys form too: the
+file must import the `shared` path, and nothing under `packages/surveys/src` may import
+`@alga-psa/tickets`. No feature or test changed state, so `features.json` and `tests.json` stand.
+
+### Verification for this round
+
+```
+npx eslint packages/surveys/src/components/triggers/TriggerForm.tsx --quiet   exit 0
+npm run lint -- --quiet                 exit 0 (the job's own step, whole repo)
+npm run guard:ext-v2                    OK (the job's other step)
+packages/surveys  npx tsc --noEmit      clean
+server  itilPriorityPickersContract     8/8
+```
+
+The signpost pointed over the fence at the tickets garden; it now points at the shared crossroads,
+where every picker reads the same word. 🪧🌿💚
