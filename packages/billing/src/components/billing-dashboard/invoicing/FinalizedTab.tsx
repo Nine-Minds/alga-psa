@@ -6,12 +6,12 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { MoreVertical, CheckCircle, GripVertical, Download, Mail, RotateCcw, Search, ArrowRight, Banknote, Receipt } from 'lucide-react';
+import { MoreVertical, CheckCircle, GripVertical, Download, Mail, RotateCcw, ArrowRight, Banknote, Receipt } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -613,13 +613,12 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-4 flex-1 max-w-md">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input
-              type="text"
+            <SearchInput
               placeholder={t('finalizedTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
+              onClear={() => setSearchTerm('')}
+              className="w-full h-9 text-sm"
               aria-label={t('finalizedTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
             />
           </div>

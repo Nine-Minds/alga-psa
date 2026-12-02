@@ -2,7 +2,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ClipboardCheck, Download, Search } from 'lucide-react';
+import { ClipboardCheck, Download } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import type {
   AssetAuditItemRecord,
@@ -26,7 +26,7 @@ import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSe
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -607,13 +607,16 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       />
 
       <div className="relative min-w-[220px] max-w-sm">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
-        <Input
+        <SearchInput
           id={`${id}-item-search`}
-          className="h-9 pl-9"
+          className="h-9 w-full text-sm"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
+            setItemsPage(1);
+          }}
+          onClear={() => {
+            setSearch('');
             setItemsPage(1);
           }}
           placeholder={t('assetAudits.items.searchPlaceholder', {

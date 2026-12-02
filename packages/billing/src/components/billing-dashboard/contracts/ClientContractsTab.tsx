@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { MoreVertical, Wand2, Search, Plus } from 'lucide-react';
+import { MoreVertical, Wand2, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -1110,18 +1110,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
             <TabsContent value="contracts">
               <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="relative max-w-md w-full">
-                  <Search
-                    className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    type="text"
+                  <SearchInput
                     placeholder={t('clientContracts.search.placeholder', {
                       defaultValue: 'Search by client or contract...',
                     })}
                     value={clientSearchTerm}
                     onChange={(event) => setClientSearchTerm(event.target.value)}
-                    className="pl-10"
+                    onClear={() => setClientSearchTerm('')}
+                    className="w-full h-9 text-sm"
                     aria-label={t('clientContracts.search.ariaLabel', { defaultValue: 'Search client contracts' })}
                   />
                 </div>
@@ -1205,18 +1201,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
               </section>
 
               <div className="mb-4 relative max-w-md w-full">
-                <Search
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  type="text"
+                <SearchInput
                   placeholder={t('clientContracts.upcoming.filterPlaceholder', {
                     defaultValue: 'Filter upcoming renewals...',
                   })}
                   value={renewalsSearchTerm}
                   onChange={(event) => setRenewalsSearchTerm(event.target.value)}
-                  className="pl-10"
+                  onClear={() => setRenewalsSearchTerm('')}
+                  className="w-full h-9 text-sm"
                   aria-label={t('clientContracts.upcoming.filterAriaLabel', {
                     defaultValue: 'Filter upcoming renewals',
                   })}

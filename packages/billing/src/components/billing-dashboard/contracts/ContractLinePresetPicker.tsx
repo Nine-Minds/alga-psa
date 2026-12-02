@@ -4,11 +4,12 @@ import React from 'react';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Search, ChevronDown, ChevronUp, XCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, XCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import {
@@ -102,16 +103,12 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
       <div className={filtersClassName}>
         {/* Search Input */}
         <div className="relative flex-1 min-w-[200px]">
-          <Search
-            className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="text"
+          <SearchInput
             placeholder={labels.searchPlaceholder}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
+            onClear={() => setSearchTerm('')}
+            className="w-full h-9 text-sm"
           />
         </div>
 

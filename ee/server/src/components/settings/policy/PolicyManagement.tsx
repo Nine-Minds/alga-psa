@@ -2,23 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import {
-  Archive,
-  ArrowLeft,
-  FlaskConical,
-  Layers3,
-  type LucideIcon,
-  MoreVertical,
-  Search,
-  Shield,
-  Sparkles,
-  Users,
-} from 'lucide-react';
+import { Archive, ArrowLeft, FlaskConical, Layers3, type LucideIcon, MoreVertical, Shield, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -1199,13 +1189,13 @@ export default function PolicyManagement() {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative w-full min-w-[320px] max-w-md">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-                <Input
+                <SearchInput
                   id="authorization-bundle-search-input"
-                  className="pl-9"
+                  className="w-full h-9 text-sm"
                   placeholder={t('policyManagement.library.searchPlaceholder')}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
+                  onClear={() => setSearch('')}
                 />
               </div>
                 <Switch

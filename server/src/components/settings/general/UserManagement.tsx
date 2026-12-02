@@ -71,11 +71,12 @@ import { IUser, IRole, isLicensedUserType, isClientUserType } from '@alga-psa/ty
 import { Button } from '@alga-psa/ui/components/Button';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
-import { Search, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { getLicenseUsageAction } from '@/lib/actions/licensingActions';
 import type { LicenseUsage } from '@alga-psa/licensing/server';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePassword, getPasswordRequirements, isValidEmail } from '@alga-psa/validation';
@@ -1078,14 +1079,13 @@ const UserManagement = (): React.JSX.Element => {
             <div className="flex justify-between mb-4">
               <div className="flex gap-6 items-center">
                 <div className="relative p-0.5">
-                  <Input
-                    type="text"
+                  <SearchInput
                     placeholder={t('users.search')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+                    onClear={() => setSearchTerm('')}
+                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
                   />
-                  <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                 </div>
                 <div>
                   <CustomSelect
@@ -1195,14 +1195,13 @@ const UserManagement = (): React.JSX.Element => {
             <div className="flex justify-between mb-4">
               <div className="flex gap-6 items-center">
                 <div className="relative p-0.5">
-                  <Input
-                    type="text"
+                  <SearchInput
                     placeholder={t('users.search')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+                    onClear={() => setSearchTerm('')}
+                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
                   />
-                  <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                 </div>
                 <div>
                   <CustomSelect

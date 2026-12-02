@@ -24,7 +24,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -777,11 +777,12 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     {/* Top Section - Search and Category on same line */}
                     <div className="flex gap-4">
                       <div className="flex-1">
-                        <Input
+                        <SearchInput
                           placeholder={linkT('searchTicketsPlaceholder', 'Search tickets...')}
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="w-full"
+                          onClear={() => setSearchTerm('')}
+                          className="w-full h-9 text-sm"
                         />
                       </div>
                       <div className="flex-1">

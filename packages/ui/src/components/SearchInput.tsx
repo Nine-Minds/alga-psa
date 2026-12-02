@@ -13,6 +13,8 @@ interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, '
   id?: string;
   /** Additional class names */
   className?: string;
+  /** Layout classes for the container, such as flex growth or width constraints. */
+  containerClassName?: string;
   /** Ref for the input element */
   ref?: React.Ref<HTMLInputElement>;
   /** Show a loading spinner instead of the search icon */
@@ -27,6 +29,7 @@ interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, '
 
 export function SearchInput({
   className,
+  containerClassName,
   value,
   onChange,
   id,
@@ -88,18 +91,18 @@ export function SearchInput({
   const hasValue = value !== undefined && value !== null && value !== '';
 
   return (
-    <div className="relative p-0.5">
+    <div className={`relative p-0.5 ${containerClassName ?? ''}`}>
       <input
         {...textProps}
         type="text"
-        className={`border border-border focus:border-transparent focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-8 py-2 outline-none bg-white ${className}`}
+        className={`border border-border focus:border-transparent focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-8 py-2 outline-none bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${className ?? ''}`}
         value={value}
         onChange={handleChange}
         ref={ref}
         {...withDataAutomationId({ id: textProps.id })}
         {...props}
       />
-      <div className="absolute left-3 top-1/2 transform -translate-y-1/2">
+      <div className="pointer-events-none absolute left-3 top-1/2 transform -translate-y-1/2" aria-hidden="true">
         {loading ? (
           <Spinner size="button" className="text-gray-400" />
         ) : (
@@ -109,7 +112,14 @@ export function SearchInput({
       {hasValue && (
         <button
           type="button"
-          onClick={onClear}
+          disabled={props.disabled || props.readOnly}
+          onClick={() => {
+            if (debounceTimerRef.current !== null) {
+              clearTimeout(debounceTimerRef.current);
+              debounceTimerRef.current = null;
+            }
+            onClear?.();
+          }}
           className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
           aria-label={t('actions.clearSearch')}
         >

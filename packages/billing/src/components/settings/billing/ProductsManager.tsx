@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -59,6 +59,8 @@ const ProductsManager: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const productsRequestId = useRef(0);
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('active');
   const [selectedServiceType, setSelectedServiceType] = useState<string>('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
@@ -66,6 +68,15 @@ const ProductsManager: React.FC = () => {
   // only reorder the page in hand.
   const [sortBy, setSortBy] = useState<'service_name' | 'sku'>('service_name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  useEffect(() => {
+    if (searchInput.trim() === search) return;
+    const timer = setTimeout(() => {
+      setPage(1);
+      setSearch(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
 
   const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
   const [isLoadingTaxRates, setIsLoadingTaxRates] = useState(true);
@@ -157,6 +168,7 @@ const ProductsManager: React.FC = () => {
 
   // LEVERAGE: pattern catalog-list-query — product catalog filters use the same server-paginated list shape.
   const fetchProducts = async () => {
+    const requestId = ++productsRequestId.current;
     setIsLoading(true);
     try {
       const is_active =
@@ -171,6 +183,7 @@ const ProductsManager: React.FC = () => {
         sort: sortBy,
         order: sortDirection
       });
+      if (requestId !== productsRequestId.current) return;
       if (isActionMessageError(response) || isActionPermissionError(response)) {
         setProducts([]);
         setTotalCount(0);
@@ -182,19 +195,18 @@ const ProductsManager: React.FC = () => {
       setTotalCount(response.totalCount);
       setError(null);
     } catch (e) {
+      if (requestId !== productsRequestId.current) return;
       console.error('[ProductsManager] Failed to fetch products:', e);
       setError(t('products.errors.fetch', { defaultValue: 'Failed to fetch products' }));
     } finally {
-      setIsLoading(false);
+      if (requestId === productsRequestId.current) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchProducts();
     fetchServiceTypes().catch((e) => console.error('[ProductsManager] Failed to fetch service types:', e));
     fetchTaxRates().catch((e) => console.error('[ProductsManager] Failed to fetch tax rates:', e));
     fetchCategories().catch((e) => console.error('[ProductsManager] Failed to fetch categories:', e));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -203,7 +215,7 @@ const ProductsManager: React.FC = () => {
     setSelectedProductIds(new Set());
     fetchProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize, sortBy, sortDirection]);
+  }, [page, pageSize, sortBy, sortDirection, search]);
 
   useEffect(() => {
     setPage(1);
@@ -715,24 +727,21 @@ const ProductsManager: React.FC = () => {
           {error && <div className="text-red-500 mb-4">{error}</div>}
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2 items-center">
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+              <SearchInput
+                id="products-search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onClear={() => {
+                  setSearchInput('');
+                  setSearch('');
+                  setPage(1);
+                }}
+                loading={isLoading}
                 placeholder={t('products.filters.searchPlaceholder', {
                   defaultValue: 'Search by name, SKU, description...'
                 })}
                 className="w-[280px]"
               />
-              <Button
-                id="products-search-button"
-                variant="outline"
-                onClick={() => {
-                  setPage(1);
-                  fetchProducts();
-                }}
-              >
-                {t('products.actions.search', { defaultValue: 'Search' })}
-              </Button>
               <CustomSelect
                 options={[
                   { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All Statuses' }) },
