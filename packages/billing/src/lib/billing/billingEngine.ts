@@ -1,3 +1,4 @@
+import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
 import { capAppliesToInvoiceCurrency, resolveInvoiceCurrency } from './compute/projectCapMath';
@@ -295,6 +296,7 @@ type PersistedRecurringTimingSelectionRecord = Pick<
   | "duePosition"
   | "servicePeriod"
   | "activityWindow"
+  | "timingMetadata"
 >;
 
 type ContractCadenceGenerator =
@@ -1439,6 +1441,7 @@ export class BillingEngine {
         "service_period_end",
         "activity_window_start",
         "activity_window_end",
+        "timing_metadata",
       );
 
     if (dueRows.length === 0) {
@@ -1454,6 +1457,7 @@ export class BillingEngine {
     return this.buildRecurringTimingSelectionsFromPersistedRecords(
       dueRows.map((row) => ({
         recordId: row.record_id,
+        timingMetadata: row.timing_metadata ?? undefined,
         sourceObligation: {
           tenant: this.tenant!,
           obligationId: row.obligation_id,
@@ -3297,9 +3301,14 @@ export class BillingEngine {
     query
       .where({
         "hb.client_id": clientId,
-        "hb.contract_line_id": clientContractLine.contract_line_id,
         "te.invoiced": false,
       })
+      .whereRaw("? = ?", [
+        blockOwnerAtDate(this.knex, this.tenant,
+          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
+          "contract_line_id"),
+        clientContractLine.contract_line_id,
+      ])
       .whereRaw(commercialTimeEntrySql("te"))
       .where("te.approval_status", "APPROVED");
     if (carriedWindows.length === 0) {
@@ -5352,8 +5361,10 @@ export class BillingEngine {
           cadenceOwner: record.cadenceOwner,
           duePosition: record.duePosition,
           sourceObligation: record.sourceObligation,
-          start: record.servicePeriod.start,
-          end: record.servicePeriod.end,
+          start: typeof record.timingMetadata?.renewal_proration_start === 'string'
+            ? record.timingMetadata.renewal_proration_start : record.servicePeriod.start,
+          end: typeof record.timingMetadata?.renewal_proration_end === 'string'
+            ? record.timingMetadata.renewal_proration_end : record.servicePeriod.end,
           semantics: RECURRING_RANGE_SEMANTICS,
         },
         coveragePeriod,
@@ -6201,7 +6212,7 @@ export class BillingEngine {
   /**
    * Data supply for the resolver's prepaid coverage (see applyPrepaidCoverage
    * in chargeResolution/prepaidBlockRules.ts): the allocations of the given
-   * time entries to blocks owned by this contract line, with the block status.
+   * time entries to blocks owned by this contract line on the work date, with the block status.
    * Ad-hoc blocks are untouched. Lines without blocks pay one indexed lookup.
    */
   private async loadPrepaidCoverageRows(
@@ -6222,7 +6233,12 @@ export class BillingEngine {
       valid_from: unknown;
       expiration_date: unknown;
     }> = await query
-      .where("hb.contract_line_id", contractLineId)
+      .whereRaw("? = ?", [
+        blockOwnerAtDate(this.knex, this.tenant as string,
+          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
+          "contract_line_id"),
+        contractLineId,
+      ])
       .whereIn("hba.time_entry_id", entryIds)
       .whereRaw(commercialTimeEntrySql("te"))
       .select(

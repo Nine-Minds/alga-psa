@@ -1232,6 +1232,10 @@
       "status": "Stato"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "La bozza di rinnovo «{{draftName}}» ({{draftDates}}) è collegata a {{contractName}}. Sostituendola, quella bozza viene scollegata — resta una normale bozza di contratto e non completerà più questo rinnovo — e viene creata una nuova bozza per la durata in scadenza.",
+        "title": "Sostituire la bozza di rinnovo?"
+      },
       "terminate": {
         "clientSuffix": " per {{clientName}}",
         "message": "Sei sicuro di voler terminare \"{{contractName}}\"{{clientSuffix}}?",
@@ -1243,6 +1247,17 @@
     },
     "errors": {
       "failedToFetch": "Impossibile recuperare i contratti cliente"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Giorni dalla fine",
+        "endedOn": "Durata terminata"
+      },
+      "description": "Contratti con rinnovo automatico la cui durata è già terminata. Non vengono rinnovati né fatturati retroattivamente in automatico: crea una bozza di rinnovo, modifica le date e attivala, oppure conferma il mancato rinnovo.",
+      "title": "Contratti con rinnovo automatico scaduti",
+      "lookback": "Durate terminate negli ultimi {{days}} giorni.",
+      "truncated": "Sono elencati solo i {{shown}} più recenti.",
+      "loadMore": "Avanti"
     },
     "loading": "Caricamento contratti cliente...",
     "po": {
@@ -1259,18 +1274,22 @@
     },
     "toasts": {
       "failedToActivate": "Impossibile attivare il contratto",
+      "failedToCreateRenewalDraft": "Creazione della bozza di rinnovo non riuscita",
       "failedToDelete": "Impossibile eliminare il contratto",
       "failedToMarkNonRenewing": "Impossibile contrassegnare il rinnovo come non rinnovabile",
       "failedToMarkRenewing": "Impossibile contrassegnare il rinnovo come rinnovabile",
       "failedToRestore": "Impossibile ripristinare il contratto",
       "failedToResumeDraft": "Impossibile riprendere la bozza",
-      "failedToTerminate": "Impossibile terminare il contratto"
+      "failedToTerminate": "Impossibile terminare il contratto",
+      "renewalDraftStartsToday": "Questo periodo era già terminato, quindi la bozza di rinnovo inizia oggi ({{date}}) e non il giorno successivo alla vecchia data di fine. Verificare le date prima di attivarla."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Crea bozza di rinnovo",
         "markNonRenewing": "Contrassegna come non rinnovabile",
         "markRenewing": "Contrassegna come rinnovabile",
-        "openMenu": "Apri azioni di rinnovo"
+        "openMenu": "Apri azioni di rinnovo",
+        "replaceRenewalDraft": "Sostituisci bozza di rinnovo"
       },
       "columns": {
         "actions": "Azioni",
@@ -1278,6 +1297,8 @@
         "contract": "Contratto",
         "daysUntilDue": "Giorni alla scadenza",
         "decisionDue": "Decisione dovuta",
+        "renewal": "Rinnovo",
+        "renewalDraft": "Bozza di rinnovo",
         "status": "Stato",
         "type": "Tipo"
       },
@@ -1285,6 +1306,15 @@
       "empty": "Nessun rinnovo imminente per la finestra selezionata.",
       "filterAriaLabel": "Filtra rinnovi imminenti",
       "filterPlaceholder": "Filtra rinnovi imminenti...",
+      "openEnded": "senza scadenza",
+      "overdueDays": "{{count}} giorni di ritardo",
+      "renewal": {
+        "auto": "Si rinnova automaticamente il {{date}}",
+        "manual": "Manuale",
+        "none": "Nessuno",
+        "termMonths": "{{count}} mesi",
+        "until": "fino al {{date}}"
+      },
       "status": {
         "completed": "Completato",
         "nonRenewing": "Non rinnovabile",
@@ -2867,7 +2897,8 @@
       "notAllowed": "Uno dei valori del contratto non è consentito. Controllare il modulo e riprovare.",
       "missingField": "Manca un campo obbligatorio del contratto.",
       "missingFieldNamed": "Manca un campo obbligatorio del contratto: {{field}}.",
-      "deleteFailed": "Qualcosa è andato storto durante l'eliminazione di questo contratto. Indica il riferimento {{ref}} quando contatti il supporto."
+      "deleteFailed": "Qualcosa è andato storto durante l'eliminazione di questo contratto. Indica il riferimento {{ref}} quando contatti il supporto.",
+      "clientScopeDenied": "Autorizzazione negata: non è possibile aggiornare i contratti di questo cliente"
     },
     "wizard": {
       "permissions": {
@@ -2890,7 +2921,8 @@
       "currencyPricingMissing": "Impossibile creare il contratto in {{currency}}. Nessun prezzo in {{currency}} è impostato per: {{services}}.",
       "invalidTemplateCurrency": "«{{currency}}» non è un codice valuta ISO 4217 valido",
       "templateCurrencyHasPriceSet": "Questo modello ha già un listino in {{currency}}. Lo elimini prima di rendere {{currency}} la valuta di base.",
-      "standingTerms": "Questa bozza contiene condizioni di sconto ricorrenti. Modifica le schede Righe e Sconti per conservarle."
+      "standingTerms": "Questa bozza contiene condizioni di sconto ricorrenti. Modifica le schede Righe e Sconti per conservarle.",
+      "renewalDraftNotResumable": "Questa bozza di rinnovo è stata copiata dal contratto che rinnova, quindi la procedura guidata di configurazione non può modificarla senza ricostruirne le linee contrattuali. Esaminarla e attivarla dalla pagina del contratto."
     },
     "pricingSchedule": {
       "endAfterEffective": "La data di fine deve essere successiva alla data di decorrenza",
@@ -2907,7 +2939,8 @@
         "read": "Autorizzazione negata: impossibile leggere la coda dei rinnovi",
         "update": "Autorizzazione negata: impossibile aggiornare la coda dei rinnovi",
         "ownerOtherTenant": "Autorizzazione negata: impossibile assegnare i rinnovi a un utente di un altro tenant.",
-        "contractOtherTenant": "Autorizzazione negata: impossibile completare il rinnovo con un contratto di un altro tenant."
+        "contractOtherTenant": "Autorizzazione negata: impossibile completare il rinnovo con un contratto di un altro tenant.",
+        "clientScope": "Autorizzazione negata: non è possibile creare una bozza di rinnovo per questo cliente"
       },
       "clientContractIdRequired": "L’id del contratto del cliente è obbligatorio.",
       "workItemNotFound": "Elemento di lavoro del rinnovo non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
@@ -2918,7 +2951,19 @@
       "ownerUnavailable": "Il responsabile del rinnovo selezionato non è più disponibile. Aggiornare la pagina e riprovare.",
       "activatedContractIdRequired": "L’id del contratto di rinnovo attivato è obbligatorio.",
       "contractNotActive": "Il contratto di rinnovo attivato non è più attivo. Aggiornare la pagina e riprovare.",
-      "manualRetryDueOnly": "Il nuovo tentativo manuale è disponibile solo per i cicli di rinnovo in scadenza."
+      "manualRetryDueOnly": "Il nuovo tentativo manuale è disponibile solo per i cicli di rinnovo in scadenza.",
+      "draftDatesNotComputable": "Questo contratto non ha date di durata utilizzabili, quindi non è possibile datare una bozza di rinnovo. Impostare prima la data di inizio.",
+      "draftSystemManaged": "I contratti predefiniti gestiti dal sistema servono solo per l’attribuzione, quindi non possono essere rinnovati.",
+      "draftStatusNotEligible": "Una bozza di rinnovo può essere creata solo se il rinnovo è aperto.",
+      "activation": {
+        "startsBeforeSourceStart": "Il contratto di rinnovo inizia il {{successorStart}}, alla data di inizio della durata in scadenza o prima ({{sourceStart}}). Modificare la data di inizio della bozza di rinnovo perché segua la durata che rinnova.",
+        "assignmentActivationRequired": "Usare «Imposta come attivo» sull’assegnazione della bozza di rinnovo.",
+        "conflictingSuccessor": "Questo rinnovo è collegato a un altro contratto successivo o è già completato. Aggiorna la coda dei rinnovi e apri il contratto collegato.",
+        "ambiguousSourceAssignment": "Più assegnazioni di origine corrispondono a questo rinnovo. Collegare la bozza a una sola attività di rinnovo prima di attivarla.",
+        "sourceInvoicedPastBoundary": "Il contratto in scadenza ha già una fattura che copre il servizio dal {{successorStart}} (fattura {{invoice}}). Modificare la data di inizio della bozza di rinnovo perché inizi dopo il periodo fatturato.",
+        "successorAssignmentInactive": "Questo contratto di rinnovo non ha ancora un’assegnazione cliente attiva. Attivare l’assegnazione per completare il rinnovo.",
+        "notLinked": "Quel contratto non è il rinnovo di questo contratto. Aggiornare la pagina e riprovare."
+      }
     }
   },
   "wizardFirstInvoice": {

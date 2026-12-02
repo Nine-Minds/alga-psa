@@ -1232,6 +1232,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Wersja robocza odnowienia „{{draftName}}” ({{draftDates}}) jest powiązana z {{contractName}}. Zastąpienie odłącza tę wersję roboczą — pozostaje zwykłą wersją roboczą umowy i nie zakończy już tego odnowienia — i tworzy nową wersję roboczą dla kończącego się okresu.",
+        "title": "Zastąpić wersję roboczą odnowienia?"
+      },
       "terminate": {
         "clientSuffix": " dla {{clientName}}",
         "message": "Czy na pewno chcesz zakończyć „{{contractName}}”{{clientSuffix}}?",
@@ -1243,6 +1247,17 @@
     },
     "errors": {
       "failedToFetch": "Nie udało się pobrać umów klienta"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dni od zakończenia",
+        "endedOn": "Koniec okresu"
+      },
+      "description": "Umowy z automatycznym odnowieniem, których okres już się zakończył. Nie są odnawiane ani rozliczane wstecz automatycznie: utwórz wersję roboczą odnowienia, dostosuj jej daty i aktywuj ją albo potwierdź brak odnowienia.",
+      "title": "Wygasłe umowy z automatycznym odnowieniem",
+      "lookback": "Okresy zakończone w ciągu ostatnich {{days}} dni.",
+      "truncated": "Wyświetlane są tylko {{shown}} najnowsze.",
+      "loadMore": "Dalej"
     },
     "loading": "Ładowanie umów klienta...",
     "po": {
@@ -1259,18 +1274,22 @@
     },
     "toasts": {
       "failedToActivate": "Nie udało się aktywować umowy",
+      "failedToCreateRenewalDraft": "Nie udało się utworzyć wersji roboczej odnowienia",
       "failedToDelete": "Nie udało się usunąć umowy",
       "failedToMarkNonRenewing": "Nie udało się oznaczyć odnowienia jako nieodnawialnego",
       "failedToMarkRenewing": "Nie udało się oznaczyć odnowienia jako odnawialnego",
       "failedToRestore": "Nie udało się przywrócić umowy",
       "failedToResumeDraft": "Nie udało się wznowić wersji roboczej",
-      "failedToTerminate": "Nie udało się zakończyć umowy"
+      "failedToTerminate": "Nie udało się zakończyć umowy",
+      "renewalDraftStartsToday": "Ten okres już się zakończył, dlatego wersja robocza odnowienia zaczyna się dziś ({{date}}), a nie dzień po poprzedniej dacie zakończenia. Sprawdź daty przed aktywacją."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Utwórz wersję roboczą odnowienia",
         "markNonRenewing": "Oznacz jako nieodnawiające",
         "markRenewing": "Oznacz jako odnawiające",
-        "openMenu": "Otwórz działania odnowienia"
+        "openMenu": "Otwórz działania odnowienia",
+        "replaceRenewalDraft": "Zastąp wersję roboczą odnowienia"
       },
       "columns": {
         "actions": "Działania",
@@ -1278,6 +1297,8 @@
         "contract": "Umowa",
         "daysUntilDue": "Dni do terminu",
         "decisionDue": "Termin decyzji",
+        "renewal": "Odnowienie",
+        "renewalDraft": "Wersja robocza odnowienia",
         "status": "Status",
         "type": "Typ"
       },
@@ -1285,6 +1306,15 @@
       "empty": "Brak nadchodzących odnowień dla wybranego okna.",
       "filterAriaLabel": "Filtruj nadchodzące odnowienia",
       "filterPlaceholder": "Filtruj nadchodzące odnowienia...",
+      "openEnded": "bezterminowo",
+      "overdueDays": "{{count}} dni po terminie",
+      "renewal": {
+        "auto": "Odnawia się automatycznie {{date}}",
+        "manual": "Ręczne",
+        "none": "Brak",
+        "termMonths": "{{count}} mies.",
+        "until": "do {{date}}"
+      },
       "status": {
         "completed": "Zakończone",
         "nonRenewing": "Nieodnawiające",
@@ -2877,7 +2907,8 @@
       "notAllowed": "Jedna z wartości umowy jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola umowy.",
       "missingFieldNamed": "Brakuje wymaganego pola umowy: {{field}}.",
-      "deleteFailed": "Coś poszło nie tak podczas usuwania tej umowy. Podaj numer referencyjny {{ref}} podczas kontaktu z pomocą techniczną."
+      "deleteFailed": "Coś poszło nie tak podczas usuwania tej umowy. Podaj numer referencyjny {{ref}} podczas kontaktu z pomocą techniczną.",
+      "clientScopeDenied": "Brak uprawnień: nie można aktualizować umów tego klienta"
     },
     "wizard": {
       "permissions": {
@@ -2900,7 +2931,8 @@
       "currencyPricingMissing": "Nie można utworzyć umowy w {{currency}}. Brak ceny w {{currency}} dla: {{services}}.",
       "invalidTemplateCurrency": "„{{currency}}” nie jest prawidłowym kodem waluty ISO 4217",
       "templateCurrencyHasPriceSet": "Ten szablon ma już cennik w {{currency}}. Usuń go, zanim ustawisz {{currency}} jako walutę bazową.",
-      "standingTerms": "Ten szkic zawiera stałe warunki rabatowe. Edytuj karty Pozycje i Rabaty, aby je zachować."
+      "standingTerms": "Ten szkic zawiera stałe warunki rabatowe. Edytuj karty Pozycje i Rabaty, aby je zachować.",
+      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy."
     },
     "pricingSchedule": {
       "endAfterEffective": "Data zakończenia musi być późniejsza niż data wejścia w życie",
@@ -2917,7 +2949,8 @@
         "read": "Odmowa uprawnień: nie można odczytać kolejki odnowień",
         "update": "Odmowa uprawnień: nie można zaktualizować kolejki odnowień",
         "ownerOtherTenant": "Odmowa uprawnień: nie można przypisać odnowień użytkownikowi z innej organizacji.",
-        "contractOtherTenant": "Odmowa uprawnień: nie można zakończyć odnowienia umową z innej organizacji."
+        "contractOtherTenant": "Odmowa uprawnień: nie można zakończyć odnowienia umową z innej organizacji.",
+        "clientScope": "Brak uprawnień: nie można utworzyć wersji roboczej odnowienia dla tego klienta"
       },
       "clientContractIdRequired": "Identyfikator umowy klienta jest wymagany.",
       "workItemNotFound": "Nie znaleziono elementu pracy odnowienia. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
@@ -2928,7 +2961,19 @@
       "ownerUnavailable": "Wybrany właściciel odnowienia nie jest już dostępny. Odśwież stronę i spróbuj ponownie.",
       "activatedContractIdRequired": "Identyfikator aktywowanej umowy odnowienia jest wymagany.",
       "contractNotActive": "Aktywowana umowa odnowienia nie jest już aktywna. Odśwież stronę i spróbuj ponownie.",
-      "manualRetryDueOnly": "Ręczne ponowienie jest dostępne tylko dla wymagalnych cykli odnowienia."
+      "manualRetryDueOnly": "Ręczne ponowienie jest dostępne tylko dla wymagalnych cykli odnowienia.",
+      "draftDatesNotComputable": "Ta umowa nie ma użytecznych dat okresu, więc nie można ustalić dat wersji roboczej odnowienia. Najpierw ustaw datę rozpoczęcia.",
+      "draftSystemManaged": "Domyślne umowy zarządzane przez system służą tylko do przypisania, więc nie można ich odnowić.",
+      "draftStatusNotEligible": "Wersję roboczą odnowienia można utworzyć tylko wtedy, gdy odnowienie jest otwarte.",
+      "activation": {
+        "startsBeforeSourceStart": "Umowa odnowienia zaczyna się {{successorStart}}, czyli w dniu rozpoczęcia kończącego się okresu lub wcześniej ({{sourceStart}}). Dostosuj datę rozpoczęcia wersji roboczej odnowienia, aby następowała po odnawianym okresie.",
+        "assignmentActivationRequired": "Użyj opcji „Ustaw jako aktywną” dla przypisania wersji roboczej odnowienia.",
+        "conflictingSuccessor": "To odnowienie jest powiązane z inną umową następczą lub zostało już zakończone. Odśwież kolejkę odnowień i otwórz powiązaną umowę.",
+        "ambiguousSourceAssignment": "Do tego odnowienia pasuje więcej niż jedno przypisanie źródłowe. Przed aktywacją połącz wersję roboczą z jednym zadaniem odnowienia.",
+        "sourceInvoicedPastBoundary": "Kończąca się umowa ma już fakturę obejmującą usługi od {{successorStart}} (faktura {{invoice}}). Dostosuj datę rozpoczęcia wersji roboczej odnowienia, aby rozpoczynała się po rozliczonym okresie.",
+        "successorAssignmentInactive": "Ta umowa odnowienia nie ma jeszcze aktywnego przypisania klienta. Ustaw przypisanie jako aktywne, aby zakończyć odnowienie.",
+        "notLinked": "Ta umowa nie jest odnowieniem tej umowy. Odśwież stronę i spróbuj ponownie."
+      }
     }
   },
   "wizardFirstInvoice": {

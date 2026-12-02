@@ -1232,6 +1232,10 @@
       "status": "Statut"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Le brouillon de renouvellement « {{draftName}} » ({{draftDates}}) est lié à {{contractName}}. Le remplacer dissocie ce brouillon — il reste un brouillon de contrat ordinaire et ne clôturera plus ce renouvellement — et crée un nouveau brouillon pour la durée qui se termine.",
+        "title": "Remplacer le brouillon de renouvellement ?"
+      },
       "terminate": {
         "clientSuffix": " pour {{clientName}}",
         "message": "Voulez-vous vraiment résilier « {{contractName}} »{{clientSuffix}} ?",
@@ -1243,6 +1247,17 @@
     },
     "errors": {
       "failedToFetch": "Échec de la récupération des contrats clients"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Jours depuis la fin",
+        "endedOn": "Fin de la durée"
+      },
+      "description": "Contrats à renouvellement automatique dont la durée est déjà terminée. Ils ne sont ni renouvelés ni refacturés rétroactivement de façon automatique : créez un brouillon de renouvellement, ajustez ses dates et activez-le, ou confirmez le non-renouvellement.",
+      "title": "Contrats à renouvellement automatique expirés",
+      "lookback": "Durées terminées au cours des {{days}} derniers jours.",
+      "truncated": "Seuls les {{shown}} plus récents sont affichés.",
+      "loadMore": "Suivant"
     },
     "loading": "Chargement des contrats clients...",
     "po": {
@@ -1259,18 +1274,22 @@
     },
     "toasts": {
       "failedToActivate": "Échec de l'activation du contrat",
+      "failedToCreateRenewalDraft": "Échec de la création du brouillon de renouvellement",
       "failedToDelete": "Échec de la suppression du contrat",
       "failedToMarkNonRenewing": "Échec du marquage du renouvellement comme non renouvelable",
       "failedToMarkRenewing": "Échec du marquage du renouvellement comme renouvelable",
       "failedToRestore": "Échec de la restauration du contrat",
       "failedToResumeDraft": "Échec de la reprise du brouillon",
-      "failedToTerminate": "Échec de la résiliation du contrat"
+      "failedToTerminate": "Échec de la résiliation du contrat",
+      "renewalDraftStartsToday": "Ce terme était déjà échu : le brouillon de renouvellement commence aujourd’hui ({{date}}) et non le lendemain de l’ancienne date de fin. Vérifiez ses dates avant de l’activer."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Créer un brouillon de renouvellement",
         "markNonRenewing": "Marquer comme non renouvelable",
         "markRenewing": "Marquer comme renouvelable",
-        "openMenu": "Ouvrir les actions de renouvellement"
+        "openMenu": "Ouvrir les actions de renouvellement",
+        "replaceRenewalDraft": "Remplacer le brouillon de renouvellement"
       },
       "columns": {
         "actions": "Actions",
@@ -1278,6 +1297,8 @@
         "contract": "Contrat",
         "daysUntilDue": "Jours avant échéance",
         "decisionDue": "Décision due",
+        "renewal": "Renouvellement",
+        "renewalDraft": "Brouillon de renouvellement",
         "status": "Statut",
         "type": "Type"
       },
@@ -1285,6 +1306,15 @@
       "empty": "Aucun renouvellement à venir pour la fenêtre sélectionnée.",
       "filterAriaLabel": "Filtrer les renouvellements à venir",
       "filterPlaceholder": "Filtrer les renouvellements à venir...",
+      "openEnded": "sans échéance",
+      "overdueDays": "{{count}} jours de retard",
+      "renewal": {
+        "auto": "Renouvellement automatique le {{date}}",
+        "manual": "Manuel",
+        "none": "Aucun",
+        "termMonths": "{{count}} mois",
+        "until": "jusqu’au {{date}}"
+      },
       "status": {
         "completed": "Terminé",
         "nonRenewing": "Non renouvelable",
@@ -2867,7 +2897,8 @@
       "notAllowed": "L’une des valeurs du contrat n’est pas autorisée. Veuillez vérifier le formulaire et réessayer.",
       "missingField": "Un champ obligatoire du contrat est manquant.",
       "missingFieldNamed": "Un champ obligatoire du contrat est manquant : {{field}}.",
-      "deleteFailed": "Une erreur s'est produite lors de la suppression de ce contrat. Indiquez la référence {{ref}} en contactant le support."
+      "deleteFailed": "Une erreur s'est produite lors de la suppression de ce contrat. Indiquez la référence {{ref}} en contactant le support.",
+      "clientScopeDenied": "Accès refusé : vous ne pouvez pas modifier les contrats de ce client"
     },
     "wizard": {
       "permissions": {
@@ -2890,7 +2921,8 @@
       "currencyPricingMissing": "Impossible de créer le contrat en {{currency}}. Aucun prix en {{currency}} n’est défini pour : {{services}}.",
       "invalidTemplateCurrency": "« {{currency}} » n’est pas un code de devise ISO 4217 valide",
       "templateCurrencyHasPriceSet": "Ce modèle possède déjà une grille de prix en {{currency}}. Supprimez-la avant de faire de {{currency}} la devise de base.",
-      "standingTerms": "Ce brouillon contient des conditions de remise récurrentes. Modifiez les onglets Lignes et Remises pour les conserver."
+      "standingTerms": "Ce brouillon contient des conditions de remise récurrentes. Modifiez les onglets Lignes et Remises pour les conserver.",
+      "renewalDraftNotResumable": "Ce brouillon de renouvellement a été copié depuis le contrat renouvelé ; l’assistant de configuration ne peut pas le modifier sans reconstruire ses lignes de contrat. Vérifiez-le et activez-le depuis la page du contrat."
     },
     "pricingSchedule": {
       "endAfterEffective": "La date de fin doit être postérieure à la date d’effet",
@@ -2907,7 +2939,8 @@
         "read": "Autorisation refusée : impossible de lire la file d’attente des renouvellements",
         "update": "Autorisation refusée : impossible de mettre à jour la file d’attente des renouvellements",
         "ownerOtherTenant": "Autorisation refusée : impossible d’affecter des renouvellements à un utilisateur d’un autre locataire.",
-        "contractOtherTenant": "Autorisation refusée : impossible de finaliser le renouvellement avec un contrat d’un autre locataire."
+        "contractOtherTenant": "Autorisation refusée : impossible de finaliser le renouvellement avec un contrat d’un autre locataire.",
+        "clientScope": "Accès refusé : vous ne pouvez pas créer de brouillon de renouvellement pour ce client"
       },
       "clientContractIdRequired": "L’identifiant du contrat client est obligatoire.",
       "workItemNotFound": "Élément de travail de renouvellement introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
@@ -2918,7 +2951,19 @@
       "ownerUnavailable": "Le responsable de renouvellement sélectionné n’est plus disponible. Veuillez actualiser la page et réessayer.",
       "activatedContractIdRequired": "L’identifiant du contrat de renouvellement activé est obligatoire.",
       "contractNotActive": "Le contrat de renouvellement activé n’est plus actif. Veuillez actualiser la page et réessayer.",
-      "manualRetryDueOnly": "La relance manuelle n’est possible que pour les cycles de renouvellement échus."
+      "manualRetryDueOnly": "La relance manuelle n’est possible que pour les cycles de renouvellement échus.",
+      "draftDatesNotComputable": "Ce contrat n’a pas de dates de durée exploitables ; un brouillon de renouvellement ne peut donc pas être daté. Définissez d’abord sa date de début.",
+      "draftSystemManaged": "Les contrats par défaut gérés par le système servent uniquement à l’attribution et ne peuvent donc pas être renouvelés.",
+      "draftStatusNotEligible": "Un brouillon de renouvellement ne peut être créé que si le renouvellement est ouvert.",
+      "activation": {
+        "startsBeforeSourceStart": "Le contrat de renouvellement commence le {{successorStart}}, à la date de début de la durée qui expire ou avant ({{sourceStart}}). Ajustez la date de début du brouillon de renouvellement pour qu’elle suive la durée renouvelée.",
+        "assignmentActivationRequired": "Utilisez « Définir comme actif » sur l’affectation du brouillon de renouvellement.",
+        "conflictingSuccessor": "Ce renouvellement est lié à un autre contrat successeur ou est déjà terminé. Actualisez la liste des renouvellements et ouvrez le contrat lié.",
+        "ambiguousSourceAssignment": "Plusieurs affectations sources correspondent à ce renouvellement. Liez le brouillon à un seul élément de renouvellement avant de l’activer.",
+        "sourceInvoicedPastBoundary": "Le contrat qui expire a déjà une facture couvrant des services à partir du {{successorStart}} (facture {{invoice}}). Ajustez la date de début du brouillon de renouvellement pour qu’elle commence après la période facturée.",
+        "successorAssignmentInactive": "Ce contrat de renouvellement n’a pas encore d’affectation client active. Activez son affectation pour finaliser le renouvellement.",
+        "notLinked": "Ce contrat n’est pas le renouvellement de ce contrat. Veuillez actualiser la page et réessayer."
+      }
     }
   },
   "wizardFirstInvoice": {
