@@ -174,6 +174,9 @@ export default function QuickInvoiceTicketDialog({
           ...prev,
         ]);
         toast.success(t('quickInvoice.created', { defaultValue: 'Invoice created' }));
+        // Client-loaded charge cards (fixed-fee services) do not ride the RSC refresh;
+        // tell them to reload so billed entries show as billed and locked.
+        window.dispatchEvent(new CustomEvent('alga:ticket-charges-changed', { detail: { ticketId } }));
         router.refresh();
       } else {
         setSubmitError(translateManualInvoiceFailure(t, result));

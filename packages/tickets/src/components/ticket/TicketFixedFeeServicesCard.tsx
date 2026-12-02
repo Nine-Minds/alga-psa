@@ -85,6 +85,16 @@ export default function TicketFixedFeeServicesCard({
     return () => { priceRequest.current += 1; };
   }, [reload]);
 
+  // Quick invoice bills entries outside this card; reload when it reports a change.
+  useEffect(() => {
+    const onChargesChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ ticketId?: string }>).detail;
+      if (!detail?.ticketId || detail.ticketId === ticketId) void reload();
+    };
+    window.addEventListener('alga:ticket-charges-changed', onChargesChanged);
+    return () => window.removeEventListener('alga:ticket-charges-changed', onChargesChanged);
+  }, [reload, ticketId]);
+
   const loadOptions = useCallback(async ({ search, page, limit }: { search: string; page: number; limit: number }) => {
     const result = await fixedFees.searchTicketFixedFeeServiceCatalog({
       search, page, limit, ...(categoryId ? { category_id: categoryId } : {}),

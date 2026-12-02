@@ -220,6 +220,23 @@ describe('ticket fixed-fee service card', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('reloads when quick invoice reports this ticket\'s charges changed, ignoring other tickets', async () => {
+    state.fixedFees.listTicketFixedFeeServices.mockResolvedValue([
+      { entry_id: 'fee-1', service_name: 'Setup', quantity: 2, rate: 2500, currency_code: 'USD', is_billed: false },
+    ]);
+    render(<TicketFixedFeeServicesCard ticketId="ticket-1" />);
+    expect(await screen.findByRole('button', { name: 'chargeEdit.edit' })).toBeInTheDocument();
+    expect(state.fixedFees.listTicketFixedFeeServices).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new CustomEvent('alga:ticket-charges-changed', { detail: { ticketId: 'ticket-2' } }));
+    expect(state.fixedFees.listTicketFixedFeeServices).toHaveBeenCalledTimes(1);
+    state.fixedFees.listTicketFixedFeeServices.mockResolvedValue([
+      { entry_id: 'fee-1', service_name: 'Setup', quantity: 2, rate: 2500, currency_code: 'USD', is_billed: true },
+    ]);
+    window.dispatchEvent(new CustomEvent('alga:ticket-charges-changed', { detail: { ticketId: 'ticket-1' } }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'chargeEdit.edit' })).not.toBeInTheDocument());
+    expect(state.fixedFees.listTicketFixedFeeServices).toHaveBeenCalledTimes(2);
+  });
+
   it('clears an open editor when switching tickets', async () => {
     state.fixedFees.listTicketFixedFeeServices.mockResolvedValue([
       { entry_id: 'fee-1', service_name: 'Setup', quantity: 2, rate: 2500, currency_code: 'USD', is_billed: false },
@@ -314,6 +331,8 @@ describe('quick invoice fixed-fee selection', () => {
     state.invoice.generate.mockResolvedValue({
       success: true, invoice: { invoice_id: 'invoice-1', invoice_number: 'INV-1', total_amount: 6000, currencyCode: 'USD', status: 'draft' },
     });
+    const chargesChanged = vi.fn();
+    window.addEventListener('alga:ticket-charges-changed', chargesChanged);
     render(<QuickInvoiceTicketDialog ticket={{ ticket_id: 'ticket-1' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'quickInvoice.action' }));
     expect(await screen.findByText('quickInvoice.fixedFeeServices')).toBeInTheDocument();
@@ -327,5 +346,8 @@ describe('quick invoice fixed-fee selection', () => {
       sourceVersions: { 'material-1': 'material-v1', 'fee-1': 'fee-v1' },
     }));
     expect(await screen.findByRole('button', { name: /quickInvoice.viewInvoice/ })).toBeInTheDocument();
+    expect(chargesChanged).toHaveBeenCalledTimes(1);
+    expect((chargesChanged.mock.calls[0][0] as CustomEvent).detail).toEqual({ ticketId: 'ticket-1' });
+    window.removeEventListener('alga:ticket-charges-changed', chargesChanged);
   });
 });
