@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildAutoPauseStatePatch,
   computeAutoPauseDecision,
   DEFAULT_AUTO_PAUSE_MIN_RUNS,
   DEFAULT_AUTO_PAUSE_THRESHOLD
@@ -99,5 +100,62 @@ describe('computeAutoPauseDecision', () => {
 
     expect(decision.minRuns).toBe(DEFAULT_AUTO_PAUSE_MIN_RUNS);
     expect(decision.shouldPause).toBe(false);
+  });
+});
+
+describe('buildAutoPauseStatePatch', () => {
+  it('reopens the window and clears the reason when a workflow is resumed', () => {
+    const patch = buildAutoPauseStatePatch({
+      wasPaused: true,
+      nextPaused: false,
+      wasEnabled: true,
+      nextEnabled: true,
+      now: '2026-12-02T10:00:00.000Z'
+    });
+
+    expect(patch).toEqual({
+      auto_pause_eval_from: '2026-12-02T10:00:00.000Z',
+      auto_paused_at: null,
+      auto_pause_details: null
+    });
+  });
+
+  it('reopens the window when the toggle is switched on, keeping any recorded reason', () => {
+    const patch = buildAutoPauseStatePatch({
+      wasPaused: false,
+      nextPaused: false,
+      wasEnabled: false,
+      nextEnabled: true,
+      now: '2026-12-02T10:00:00.000Z'
+    });
+
+    expect(patch).toEqual({ auto_pause_eval_from: '2026-12-02T10:00:00.000Z' });
+  });
+
+  it('leaves the window alone for unrelated edits, pausing, and an already-enabled toggle', () => {
+    // Editing other settings while active.
+    expect(buildAutoPauseStatePatch({ wasPaused: false, nextPaused: false, wasEnabled: true, nextEnabled: true })).toEqual({});
+    // Pausing: the window only matters once the workflow runs again.
+    expect(buildAutoPauseStatePatch({ wasPaused: false, nextPaused: true, wasEnabled: true, nextEnabled: true })).toEqual({});
+    // Switching the toggle off.
+    expect(buildAutoPauseStatePatch({ wasPaused: false, nextPaused: false, wasEnabled: true, nextEnabled: false })).toEqual({});
+    // Missing/NULL columns on a pre-existing row behave like false.
+    expect(buildAutoPauseStatePatch({})).toEqual({});
+  });
+
+  it('prefers the resume reset when a resume and an enable arrive together', () => {
+    const patch = buildAutoPauseStatePatch({
+      wasPaused: true,
+      nextPaused: false,
+      wasEnabled: false,
+      nextEnabled: true,
+      now: '2026-12-02T10:00:00.000Z'
+    });
+
+    expect(patch).toEqual({
+      auto_pause_eval_from: '2026-12-02T10:00:00.000Z',
+      auto_paused_at: null,
+      auto_pause_details: null
+    });
   });
 });

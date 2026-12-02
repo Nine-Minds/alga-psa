@@ -53,6 +53,7 @@ import {
   WorkflowRunStepModelV2,
   WorkflowRunWaitModelV2,
   WorkflowRuntimeEventModelV2,
+  buildAutoPauseStatePatch,
   type WorkflowDefinitionRecord,
   type WorkflowDefinitionVersionRecord,
   type WorkflowScheduleStateRecord,
@@ -2093,17 +2094,15 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
   const nextIsPaused = parsed.isPaused ?? current.is_paused ?? false;
   const nextAutoPauseOnFailure = parsed.autoPauseOnFailure ?? current.auto_pause_on_failure ?? false;
 
-  // Auto-pause counts only runs started after the window opens. Resuming clears the
-  // recorded reason and reopens the window, so the failures that paused the workflow
-  // cannot pause it again; enabling the toggle opens it too, so failures that predate
-  // the setting never trip it the moment it is switched on.
+  // Auto-pause counts only runs started after the window opens; the shared helper
+  // keeps resuming/enabling here identical to every other writer of these columns.
   const isResuming = (current.is_paused ?? false) && !nextIsPaused;
-  const isEnablingAutoPause = !(current.auto_pause_on_failure ?? false) && nextAutoPauseOnFailure;
-  const autoPauseStateReset: Partial<WorkflowDefinitionRecord> = isResuming
-    ? { auto_pause_eval_from: new Date().toISOString(), auto_paused_at: null, auto_pause_details: null }
-    : isEnablingAutoPause
-      ? { auto_pause_eval_from: new Date().toISOString() }
-      : {};
+  const autoPauseStateReset: Partial<WorkflowDefinitionRecord> = buildAutoPauseStatePatch({
+    wasPaused: current.is_paused,
+    nextPaused: nextIsPaused,
+    wasEnabled: current.auto_pause_on_failure,
+    nextEnabled: nextAutoPauseOnFailure
+  });
 
   const updated = await WorkflowDefinitionModelV2.update(knex, tenant, parsed.workflowId, {
     ...(parsed.key ? { key: parsed.key.trim() } : {}),

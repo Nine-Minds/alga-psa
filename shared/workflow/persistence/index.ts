@@ -27,6 +27,7 @@ export { default as WorkflowRunLogModelV2 } from './workflowRunLogModelV2';
 export {
   evaluateWorkflowAutoPause,
   computeAutoPauseDecision,
+  buildAutoPauseStatePatch,
   resolveAutoPauseMinRuns,
   resolveAutoPauseThreshold,
   DEFAULT_AUTO_PAUSE_MIN_RUNS,
@@ -35,6 +36,7 @@ export {
 export type {
   AutoPauseDecision,
   AutoPauseDetails,
+  AutoPauseStatePatch,
   EvaluateWorkflowAutoPauseResult
 } from './workflowAutoPause';
 

@@ -73,6 +73,40 @@ export function computeAutoPauseDecision(params: {
   };
 }
 
+export type AutoPauseStatePatch = {
+  auto_pause_eval_from?: string;
+  auto_paused_at?: string | null;
+  auto_pause_details?: Record<string, unknown> | null;
+};
+
+/**
+ * The auto-pause bookkeeping that must accompany every write of `is_paused` or
+ * `auto_pause_on_failure` (settings card, toolbar, automation hub, bundle import).
+ *
+ * Resuming reopens the evaluation window and clears the recorded reason, so the
+ * failures that paused the workflow cannot pause it again on the next failure;
+ * switching the toggle on opens the window too, so failures that predate the
+ * setting never trip it the moment it is enabled.
+ */
+export function buildAutoPauseStatePatch(params: {
+  wasPaused?: boolean | null;
+  nextPaused?: boolean | null;
+  wasEnabled?: boolean | null;
+  nextEnabled?: boolean | null;
+  now?: string;
+}): AutoPauseStatePatch {
+  const isResuming = Boolean(params.wasPaused) && !params.nextPaused;
+  const isEnabling = !params.wasEnabled && Boolean(params.nextEnabled);
+  if (!isResuming && !isEnabling) {
+    return {};
+  }
+
+  const evalFrom = params.now ?? new Date().toISOString();
+  return isResuming
+    ? { auto_pause_eval_from: evalFrom, auto_paused_at: null, auto_pause_details: null }
+    : { auto_pause_eval_from: evalFrom };
+}
+
 export type EvaluateWorkflowAutoPauseResult = {
   paused: boolean;
   reason?: 'no_tenant' | 'workflow_missing' | 'disabled' | 'already_paused' | 'below_min_runs' | 'below_threshold';
