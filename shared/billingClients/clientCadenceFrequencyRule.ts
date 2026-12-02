@@ -47,11 +47,20 @@ const SUPPORTED_CONTRACT_CADENCE_FREQUENCY_SET = new Set<string>(SUPPORTED_CONTR
  * Folding them here is what keeps this rule agreeing with the engine: without
  * it an `annual` contract-cadence line the engine does bill looked unsupported,
  * and an `annual` line on an `annually` client looked like a mismatch.
+ *
+ * Covers every spelling the repo's other cadence vocabulary folds
+ * (`packages/billing/src/lib/cadenceVocabulary.ts` `CANONICAL_CADENCE`, which the
+ * materializer and the quote cadence bands read), `semi-annual` included:
+ * omitting one produced a self-contradictory refusal that named *semi-annually*
+ * as a supported alternative to the `semi-annual` the user had just typed, and a
+ * mismatch chip on a `semi-annually` client. `cadenceVocabularyAgreement.test.ts`
+ * pins the two tables together.
  */
 export const CADENCE_SPELLING_ALIASES: Readonly<Record<string, string>> = {
   annual: 'annually',
   semiannually: 'semi-annually',
   semi_annually: 'semi-annually',
+  'semi-annual': 'semi-annually',
   bi_weekly: 'bi-weekly',
 };
 
@@ -67,6 +76,30 @@ export function canonicalCadenceName(value: string | null | undefined): string |
   if (!normalized) return null;
   return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
 }
+
+/**
+ * {@link canonicalCadenceName} as SQL, for the queries that must fold a cadence
+ * spelling in the database: the mismatch audit (so it returns the mismatching
+ * rows instead of every client-cadence line in the tenant) and the contract
+ * revenue reports (so they value a line at the cadence the engine bills it on).
+ *
+ * Generated from the one alias table rather than hand-written per query,
+ * because a spelling folded in JS but not here is silently wrong in a way no
+ * caller can correct: the audit counts a mismatch its own list then drops, and
+ * `contracts.revenue` valued an `annual` line — which the engine does bill once
+ * a year — as a monthly one, 12x the MRR the dashboard shows for the same row.
+ *
+ * `expression` may be a column or a larger SQL expression; it is interpolated
+ * twice, so pass only trusted SQL. Matched whole-value rather than by `replace`,
+ * which would rewrite 'annually' into 'annuallyly'.
+ */
+export const canonicalCadenceSql = (expression: string): string => {
+  const normalized = `lower(trim(${expression}))`;
+  const whens = Object.entries(CADENCE_SPELLING_ALIASES)
+    .map(([alias, canonical]) => `when '${alias}' then '${canonical}'`)
+    .join(' ');
+  return `(case ${normalized} ${whens} else ${normalized} end)`;
+};
 
 /** True when a line frequency and a client billing cycle name the same cadence. */
 export function cadenceNamesMatch(
