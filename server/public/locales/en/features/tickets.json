@@ -524,7 +524,8 @@
     "pastedImagesDeleted_few": "Deleted {{count}} pasted images.",
     "pastedImagesDeleted_many": "Deleted {{count}} pasted images.",
     "sharedWorkspaceReadOnly": "You can see this ticket because it is about a device in a workspace you share. Only the person who raised it can add to it.",
-    "loadPartyTagsFailed": "Failed to load requester and client tags"
+    "loadPartyTagsFailed": "Failed to load requester and client tags",
+    "contactGroupsLoadError": "Unable to load contact groups."
   },
   "conversation": {
     "comments": "Comments",
@@ -1428,7 +1429,11 @@
     "unnamedUser": "Unnamed User",
     "billingProfile": "Billing profile",
     "billingProfileUnassigned": "Use the default profile",
-    "billingProfileHint": "Only used when no contract assigns this work to a profile."
+    "billingProfileHint": "Only used when no contract assigns this work to a profile.",
+    "contactGroup": "Contact group",
+    "contactGroupAssigned": "Group assigned",
+    "noContactGroup": "No group selected",
+    "selectContactGroup": "Select a contact group"
   },
   "settings": {
     "categories": {
@@ -2433,7 +2438,12 @@
       "projectTasks": "Project tasks",
       "timeAndBilling": "Time & billing",
       "useContactLocation": "Use contact's location",
-      "remote": "Remote"
+      "remote": "Remote",
+      "contactGroup": "Contact group",
+      "contactGroupAssigned": "Group assigned",
+      "noContactGroup": "None",
+      "selectContactGroup": "Select a contact group",
+      "editContactGroup": "Edit contact group"
     },
     "timeline": {
       "subtitle": "Replies, time, and system changes in one place",

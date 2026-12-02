@@ -482,7 +482,8 @@
     "updateBillingProfileFailed": "Abrechnungsprofil konnte nicht aktualisiert werden",
     "scheduleOpenFailed": "Der Planer konnte nicht geöffnet werden",
     "sharedWorkspaceReadOnly": "Sie sehen dieses Ticket, weil es ein Gerät in einem gemeinsam genutzten Arbeitsplatz betrifft. Nur die Person, die es gemeldet hat, kann etwas hinzufügen.",
-    "loadPartyTagsFailed": "Tags für Anforderer und Kunde konnten nicht geladen werden"
+    "loadPartyTagsFailed": "Tags für Anforderer und Kunde konnten nicht geladen werden",
+    "contactGroupsLoadError": "Kontaktgruppen konnten nicht geladen werden."
   },
   "conversation": {
     "comments": "Kommentare",
@@ -1316,7 +1317,11 @@
     "unnamedUser": "Unbenannter Benutzer",
     "billingProfile": "Abrechnungsprofil",
     "billingProfileUnassigned": "Standardprofil verwenden",
-    "billingProfileHint": "Wird nur verwendet, wenn kein Vertrag diese Arbeit einem Profil zuordnet."
+    "billingProfileHint": "Wird nur verwendet, wenn kein Vertrag diese Arbeit einem Profil zuordnet.",
+    "contactGroup": "Kontaktgruppe",
+    "contactGroupAssigned": "Gruppe zugewiesen",
+    "noContactGroup": "Keine Gruppe ausgewählt",
+    "selectContactGroup": "Kontaktgruppe auswählen"
   },
   "settings": {
     "categories": {
@@ -2287,7 +2292,12 @@
       "projectTasks": "Projektaufgaben",
       "timeAndBilling": "Zeit & Abrechnung",
       "useContactLocation": "Standort des Kontakts übernehmen",
-      "remote": "Im Homeoffice"
+      "remote": "Im Homeoffice",
+      "contactGroup": "Kontaktgruppe",
+      "contactGroupAssigned": "Gruppe zugewiesen",
+      "noContactGroup": "Keine",
+      "selectContactGroup": "Kontaktgruppe auswählen",
+      "editContactGroup": "Kontaktgruppe bearbeiten"
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",

@@ -331,6 +331,8 @@
       "retry": "Riprova"
     },
     "audits": "Audit",
+    "individuals": "Singoli",
+    "groups": "Gruppi",
     "submitServiceRequest": "Invia richiesta di servizio"
   },
   "clientCommandCenter": {

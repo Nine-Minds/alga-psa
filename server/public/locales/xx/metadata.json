@@ -249,6 +249,12 @@
           "title": "⟦{{contactName}} - Ȧƈŧīṽīŧẏ⟧",
           "fallbackTitle": "⟦Ƈȯƞŧȧƈŧ Ȧƈŧīṽīŧẏ⟧"
         }
+      },
+      "groups": {
+        "title": "⟦Ƈȯƞŧȧƈŧ Ɠřȯŭƥş⟧",
+        "detail": {
+          "fallbackTitle": "⟦Ƈȯƞŧȧƈŧ Ɠřȯŭƥ⟧"
+        }
       }
     },
     "createAsset": {
