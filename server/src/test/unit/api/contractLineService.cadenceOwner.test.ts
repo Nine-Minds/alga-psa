@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const withTransaction = vi.fn();
+const syncLinePeriods = vi.fn();
+vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
+  syncRecurringServicePeriodsForContract: vi.fn(),
+  syncRecurringServicePeriodsForContractLine: (...args: any[]) => syncLinePeriods(...args),
+}));
+vi.mock('@alga-psa/billing/services/prepaidBlockIssuanceSync', () => ({
+  syncPrepaidBlockIssuancesForContract: vi.fn(),
+  syncPrepaidBlockIssuancesForContractLine: vi.fn(),
+}));
 const publishEvent = vi.fn();
 
 class MockBaseService<T> {
@@ -292,6 +301,9 @@ describe('ContractLineService cadence owner handling', () => {
     await service.update('line-1', { contract_line_type: 'Hourly' } as any, { tenant: 'tenant-1', userId: 'user-1' } as any);
 
     expect(captured.payload?.billing_timing).toBe('arrears');
+    expect(syncLinePeriods).toHaveBeenCalledWith(expect.anything(), {
+      tenant: 'tenant-1', contractLineId: 'line-1', sourceRunPrefix: 'api_contract_line_update',
+    });
   });
 
   it('rejects explicit advance on an Hourly line (REST path)', async () => {

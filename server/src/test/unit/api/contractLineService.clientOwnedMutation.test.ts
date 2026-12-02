@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const withTransaction = vi.fn();
+const syncLinePeriods = vi.fn();
+const syncLineIssuances = vi.fn();
+vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
+  syncRecurringServicePeriodsForContract: vi.fn(),
+  syncRecurringServicePeriodsForContractLine: (...args: any[]) => syncLinePeriods(...args),
+}));
+vi.mock('@alga-psa/billing/services/prepaidBlockIssuanceSync', () => ({
+  syncPrepaidBlockIssuancesForContract: vi.fn(),
+  syncPrepaidBlockIssuancesForContractLine: (...args: any[]) => syncLineIssuances(...args),
+}));
 const repositoryAddContractLine = vi.fn();
 const cloneTemplateContractLine = vi.fn();
 
@@ -142,6 +152,10 @@ describe('ContractLineService client-owned mutation paths', () => {
       undefined
     );
     expect(result).toEqual(mapping);
+    expect(syncLinePeriods).toHaveBeenCalledExactlyOnceWith(trx, {
+      tenant: 'tenant-1', contractLineId: mapping.contract_line_id, sourceRunPrefix: 'api_contract_line_attach',
+    });
+    expect(syncLineIssuances).toHaveBeenCalledExactlyOnceWith(trx, 'tenant-1', mapping.contract_line_id);
   });
 
   it.each([

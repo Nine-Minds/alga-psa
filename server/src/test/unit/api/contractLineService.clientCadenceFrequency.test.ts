@@ -11,6 +11,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const withTransaction = vi.fn();
+const syncLinePeriods = vi.fn(async (..._args: any[]) => undefined);
+const syncLineIssuances = vi.fn(async (..._args: any[]) => undefined);
+vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
+  syncRecurringServicePeriodsForContract: vi.fn(),
+  syncRecurringServicePeriodsForContractLine: (...args: any[]) => syncLinePeriods(...args),
+}));
+vi.mock('@alga-psa/billing/services/prepaidBlockIssuanceSync', () => ({
+  syncPrepaidBlockIssuancesForContract: vi.fn(),
+  syncPrepaidBlockIssuancesForContractLine: (...args: any[]) => syncLineIssuances(...args),
+}));
 
 class MockBaseService<T> {
   constructor(_config: unknown) {}
@@ -176,6 +186,7 @@ async function updateLine(
   data: Record<string, unknown>,
   storedLine = STORED_LINE,
   history: { claims?: Array<Record<string, unknown>>; invoiceDetails?: Array<Record<string, unknown>> } = {},
+  method: 'update' | 'updatePlan' = 'update',
 ) {
   const updates: Array<Record<string, unknown>> = [];
   const trx = makeTrx(updates, storedLine, history);
@@ -183,8 +194,8 @@ async function updateLine(
   const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
   const service = new ContractLineService();
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
-  const result = await service.update('line-1', data as any, { tenant: 'tenant-1', userId: 'user-1' } as any);
-  return { result, updates };
+  const result = await service[method]('line-1', data as any, { tenant: 'tenant-1', userId: 'user-1' } as any);
+  return { result, updates, trx };
 }
 
 describe('ContractLineService: client-cadence billing frequency', () => {
@@ -426,6 +437,9 @@ describe('ContractLineService.assignPlanToClient: template copy onto a client', 
     expect(inserts).toHaveLength(1);
     expect(inserts[0].billing_frequency).toBe('quarterly');
     expect(inserts[0].cadence_owner).toBe('contract');
+    expect(syncLinePeriods).toHaveBeenCalledWith(expect.anything(), {
+      tenant: 'tenant-1', contractLineId: inserts[0].contract_line_id, sourceRunPrefix: 'api_contract_line_assign',
+    });
   });
 
   it("'client-period' bills that rate every client period", async () => {
@@ -727,5 +741,37 @@ describe('POST /contract-lines authors no contract, so it has no cycle to diverg
     // No owning client, so the quarterly frequency is kept as authored rather
     // than refused or normalized.
     expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'quarterly' });
+  });
+});
+
+
+describe.each(['update', 'updatePlan'] as const)('ContractLineService.%s period synchronization', (method) => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    { cadence_owner: 'contract' },
+    { billing_timing: 'advance' },
+    { start_date: '2026-12-01' },
+    { end_date: '2027-12-01' },
+  ])('synchronizes a period-shaping change in the write transaction: %j', async (patch) => {
+    const { trx } = await updateLine(patch, STORED_LINE, {}, method);
+    expect(syncLinePeriods).toHaveBeenCalledExactlyOnceWith(trx, {
+      tenant: 'tenant-1', contractLineId: 'line-1', sourceRunPrefix: 'api_contract_line_update',
+    });
+    expect(syncLineIssuances).toHaveBeenCalledExactlyOnceWith(trx, 'tenant-1', 'line-1');
+  });
+
+  it('synchronizes frequency changes on the contract schedule', async () => {
+    await updateLine({ billing_frequency: 'annually' }, { ...STORED_LINE, cadence_owner: 'contract' }, {}, method);
+    expect(syncLinePeriods).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { custom_rate: 95000, cadence_owner: 'client', billing_frequency: 'quarterly' },
+    { billing_frequency: 'monthly' },
+  ])('leaves periods untouched for a rate edit or client-period confirmation: %j', async (patch) => {
+    await updateLine(patch, STORED_LINE, {}, method);
+    expect(syncLinePeriods).not.toHaveBeenCalled();
+    expect(syncLineIssuances).not.toHaveBeenCalled();
   });
 });

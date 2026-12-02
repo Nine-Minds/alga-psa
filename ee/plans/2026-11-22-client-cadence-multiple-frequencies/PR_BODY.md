@@ -360,6 +360,25 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
+Latest REST scheduling correction: `ContractLineService.update` and `updatePlan`
+now synchronize recurring service periods and prepaid block issuances in the same
+transaction when cadence, timing, contract frequency or line dates change.
+Standalone template attachment and assignment cloning materialize the new live
+line before returning. Rate-only edits, repeated legacy values and confirmation
+of the client-period frequency label leave existing periods untouched. The
+create-with-lines path retains its existing whole-contract synchronization.
+
+The focused checks pass: **98 tests across 17 suites**, including 11 new real-DB
+cases in `contractLineService.recurringPeriods.db.test.ts` against the slot's
+`server_mc12` clone. They establish monthly-row retirement, quarterly period
+creation and 300.00 MRR for the 900.00 quarterly line, both copy resolutions on
+both copy routes, unchanged periods for unrelated edits and label confirmation,
+rollback on period-write failure, and no writes without a required copy choice.
+All DB fixtures roll back. Server TypeScript and `git diff --check` pass. No schema
+changed, so generated API artifacts did not need regeneration. No browser run,
+production access, external resource creation, push or CI monitoring this round.
+
+
 Latest merge-repair round (2026-12-02): removed committed conflict markers from
 the Hourly wizard step and draft-resume fixture, preserving both per-line/prepaid
 cadence handling and main's hourly minimum/rounding behavior. Supplied the

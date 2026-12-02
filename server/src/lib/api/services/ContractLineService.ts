@@ -100,8 +100,9 @@ import {
   resolveClientContractCurrency,
   updateClientContractAssignment,
 } from '@alga-psa/shared/billingClients';
-import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
-import { syncPrepaidBlockIssuancesForContract } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
+import { syncRecurringServicePeriodsForContract, syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
+import { syncPrepaidBlockIssuancesForContract, syncPrepaidBlockIssuancesForContractLine } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
+import { normalizeContractLineDate } from '@alga-psa/billing/lib/billing/contractLineWindow';
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
 import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';
@@ -607,6 +608,8 @@ export class ContractLineService extends BaseService<IContractLine> {
           );
         }
         
+        await this.syncUpdatedLinePeriods(trx, context, id, existingPlan, updatedPlan);
+
         // Transform null to undefined for compatibility
         const [withBlock] = await attachPrepaidBlocks(trx, context.tenant, [normalizeContractLineCompatibility(updatedPlan)]);
         return withBlock as unknown as IContractLine;
@@ -681,6 +684,8 @@ export class ContractLineService extends BaseService<IContractLine> {
           );
         }
         
+        await this.syncUpdatedLinePeriods(trx, context, id, existingPlan, updatedPlan);
+
         // Transform null to undefined for compatibility
         const [transformedPlan] = await attachPrepaidBlocks(trx, context.tenant, [normalizeContractLineCompatibility(updatedPlan)]);
         
@@ -688,6 +693,31 @@ export class ContractLineService extends BaseService<IContractLine> {
       });
     }
 
+
+  private async syncUpdatedLinePeriods(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    contractLineId: string,
+    before: IContractLine & { start_date?: unknown; end_date?: unknown },
+    after: IContractLine & { start_date?: unknown; end_date?: unknown },
+  ): Promise<void> {
+    // Match the line editor: pricing edits and confirmation of the ignored
+    // client-cadence frequency label leave the persisted ledger untouched.
+    const periodShapeChanged =
+      before.billing_timing !== after.billing_timing ||
+      resolveCadenceOwner(before.cadence_owner) !== resolveCadenceOwner(after.cadence_owner) ||
+      (before.billing_frequency !== after.billing_frequency && after.cadence_owner === 'contract') ||
+      normalizeContractLineDate(before.start_date) !== normalizeContractLineDate(after.start_date) ||
+      normalizeContractLineDate(before.end_date) !== normalizeContractLineDate(after.end_date);
+    if (periodShapeChanged) {
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId,
+        sourceRunPrefix: 'api_contract_line_update',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, contractLineId);
+    }
+  }
 
   /**
    * Delete contract line with cascade checks.
@@ -1778,9 +1808,20 @@ export class ContractLineService extends BaseService<IContractLine> {
   ): Promise<IContractLineMapping> {
     const { knex } = await this.getKnex();
 
-    return withTransaction(knex, async (trx) =>
-      this.addContractLineInTransaction(contractId, contractLineId, customRate, context, trx, divergentFrequencyResolution)
-    );
+    return withTransaction(knex, async (trx) => {
+      const line = await this.addContractLineInTransaction(
+        contractId, contractLineId, customRate, context, trx, divergentFrequencyResolution,
+      );
+      // Use the cloned live identity, not the source template line. The
+      // create-with-lines caller syncs its whole contract after all copies.
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: line.contract_line_id,
+        sourceRunPrefix: 'api_contract_line_attach',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, line.contract_line_id);
+      return line;
+    });
   }
 
   /**
@@ -2049,6 +2090,13 @@ export class ContractLineService extends BaseService<IContractLine> {
         effectiveDate: data.start_date,
         amounts: templateAmounts,
       });
+
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: newContractLineId,
+        sourceRunPrefix: 'api_contract_line_assign',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, newContractLineId);
 
       // Return response in legacy format for backwards compatibility
       const response = {
