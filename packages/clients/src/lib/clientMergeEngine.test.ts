@@ -349,7 +349,7 @@ function seed() {
     'credit_tracking', 'client_tax_settings', 'client_contracts', 'contracts',
     'client_portal_visibility_groups', 'billing_profile_contacts', 'client_merges', 'users',
     'client_portal_user_billing_profiles', 'document_associations', 'asset_associations',
-    'tag_mappings', 'tenant_external_entity_mappings',
+    'tag_mappings', 'tenant_external_entity_mappings', 'contact_groups',
   ]) {
     state[name] = [];
   }
@@ -618,6 +618,25 @@ describe('executeClientMerge', () => {
     // contact that still points at it.
     expect(moved).toMatchObject({ client_id: 'target', name: 'Site staff (Acme North)' });
     expect(table('contacts')[0]).toMatchObject({ client_id: 'target', portal_visibility_group_id: 'group-1' });
+  });
+
+  it('renames a colliding contact group and moves it with the client', async () => {
+    table('contact_groups').push(
+      { tenant: TENANT, group_id: 'cg-1', client_id: 'source', name: 'Front desk' },
+      { tenant: TENANT, group_id: 'cg-2', client_id: 'target', name: 'Front desk' },
+      { tenant: TENANT, group_id: 'cg-3', client_id: 'source', name: 'Managers' },
+    );
+
+    const result = await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+
+    expect(table('contact_groups').find((row) => row.group_id === 'cg-1'))
+      .toMatchObject({ client_id: 'target', name: 'Front desk (Acme North)' });
+    expect(table('contact_groups').find((row) => row.group_id === 'cg-3'))
+      .toMatchObject({ client_id: 'target', name: 'Managers' });
+    expect(result.counts['contact group']).toBe(2);
   });
 
   it('writes the contact-to-profile assignments the operator chose', async () => {
