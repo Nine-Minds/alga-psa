@@ -17,6 +17,7 @@ import { toISODate, toPlainDate } from "@alga-psa/core";
 import { loadClientInvoiceSchedule } from "./clientInvoiceSchedule";
 import { resolveUnitOfMeasure } from "@alga-psa/core/unitOfMeasure";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
+import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { assumptionKey } from "./syntheticActivity";
 import { simulationRefusal } from "./simulationRefusal";
 
@@ -240,6 +241,15 @@ export async function draftContractToScenario(
     enable_overtime: false,
     overtime_threshold: null,
     overtime_rate: null,
+    // The wizard's minimum/rounding fields are the LINE's terms (that is the
+    // column the wizard writes), so a draft simulates under the same
+    // precedence the engine bills a saved line under.
+    ...(type === "Hourly"
+      ? {
+          minimum_billable_time: hourlyMinutesOrNull(draft.minimum_billable_time),
+          round_up_to_nearest: hourlyMinutesOrNull(draft.round_up_to_nearest),
+        }
+      : {}),
     services,
   });
 

@@ -646,6 +646,8 @@
       "fixedInfoHeading": "O stawkach usług poniżej:",
       "minimumBillableTime": "Minimalny czas podlegający rozliczeniu (minuty)",
       "minutesValue": "{{count}} min",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania",
       "roundUpToNearest": "Zaokrąglij w górę do najbliższych (minuty)",
       "title": "Konfiguracja linii kontraktowej",
       "usageInfo": "Linie kontraktowe rozliczane według zużycia są konfigurowane osobno dla każdej usługi ze stawkami jednostkowymi.",
@@ -890,7 +892,13 @@
       "minimumBillableMinutes": "Minimalne minuty podlegające rozliczeniu",
       "roundUpToNearest": "Zaokrąglij w górę do najbliższych (minuty)",
       "servicesAndRates": "Usługi i stawki godzinowe",
-      "title": "Konfiguracja rozliczeń czasowych"
+      "summaryMinimum": "Min. {{count}} min",
+      "summaryNoMinimum": "Brak minimum",
+      "summaryNoRounding": "Brak zaokrąglania",
+      "summaryRounding": "Zaokrągla do {{count}} min",
+      "summaryVariesByService": "Zależnie od usługi",
+      "title": "Konfiguracja rozliczeń czasowych",
+      "zeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
     },
     "loading": "Ładowanie presetów linii kontraktowych...",
     "selection": {
@@ -1022,7 +1030,8 @@
     "startDateLabel": "Data rozpoczęcia wiersza",
     "endDateLabel": "Data zakończenia wiersza",
     "prepaidBlockTitle": "Blok przedpłacony",
-    "prepaidBlockDescription": "Ustaw rozmiar i cenę bloku. Cena domyślnie to godziny x stawka usługi i jest zapisywana jako jawna kwota."
+    "prepaidBlockDescription": "Ustaw rozmiar i cenę bloku. Cena domyślnie to godziny x stawka usługi i jest zapisywana jako jawna kwota.",
+    "hourlyTermsZeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
   },
   "pricingSchedules": {
     "list": {
@@ -1422,7 +1431,9 @@
       "unitRateFromCatalog": "Cena katalogowa w walucie klienta",
       "unitAmountLabel": "Kwota cykliczna:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Blok przedpłacony"
+      "prepaidBlockKind": "Blok przedpłacony",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania"
     },
     "editBasicsTitle": "Edytuj podstawy szablonu",
     "editGuidanceTitle": "Edytuj wskazówki szablonu",
@@ -1994,6 +2005,8 @@
         "everyMinutes": "Co {{count}} minut",
         "hours": "{{count}} godz.",
         "minutes": "{{count}} min",
+        "noMinimum": "Brak minimum",
+        "noRounding": "Brak zaokrąglania",
         "overageRatePerHour": "{{rate}}/godz.",
         "rolloverDisabled": "Wyłączone",
         "rolloverEnabled": "Włączone"
@@ -2161,7 +2174,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/godz.",
       "minimumTimeLabel": "Minimalny czas:",
       "roundUpLabel": "Zaokrąglij w górę:",
-      "minutesValue": "{{count}} min"
+      "minutesValue": "{{count}} min",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania"
     },
     "usage": {
       "badgeCount": {
@@ -2239,7 +2254,8 @@
     "fromTemplatePriceSet": "Ze stawek szablonu w {{currency}}",
     "noCurrencyAmount": "Brak kwoty w {{currency}}. Wprowadź ją, w przeciwnym razie umowa nie może zostać utworzona.",
     "overtimeRate": "Stawka za nadgodziny",
-    "bucketOverageRate": "Stawka za przekroczenie"
+    "bucketOverageRate": "Stawka za przekroczenie",
+    "hourlyTermsZeroHint": "Wprowadź 0, aby wyłączyć minimum i zaokrąglanie."
   },
   "templateWizard": {
     "title": {
@@ -2498,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimalny czas podlegający rozliczeniu:",
       "roundUpLabel": "Zaokrąglij w górę:",
-      "minutes": "{{count}} min"
+      "minutes": "{{count}} min",
+      "noMinimum": "Brak minimum",
+      "noRounding": "Brak zaokrąglania"
     },
     "usage": {
       "unitLabel": "Jednostka:"
@@ -2747,7 +2765,9 @@
         "discountValue": "Wartość rabatu",
         "includedHours": "Godziny w pakiecie",
         "includedUnits": "Jednostki w pakiecie",
+        "lineMinimumBillableMinutes": "Minimalne rozliczane minuty linii umowy",
         "lineName": "Nazwa linii kontraktowej",
+        "lineRoundUpMinutes": "Zaokrąglaj do minut linii umowy",
         "lineType": "Typ linii",
         "minimumBillableMinutes": "Minimalne rozliczane minuty",
         "minimumUsage": "Minimalne zużycie",
@@ -2771,8 +2791,11 @@
       },
       "fromServiceRates": "Ze stawek usługi",
       "hourlyRate": "Stawka godzinowa",
+      "hourlyMinimumOverriddenByLine": "Minimum linii umowy zastępuje minimum tej usługi.",
+      "hourlyRoundingOverriddenByLine": "Zaokrąglanie linii umowy zastępuje zaokrąglanie tej usługi.",
       "licenseSuffix": " · licencja",
       "lineCount": "{{count}} pozycji",
+      "lineHourlyTermsHint": "Dotyczą całej linii umowy. Pozostaw puste, aby użyć wartości poszczególnych usług; 0 oznacza brak minimum lub brak zaokrąglania.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "modified": "Zmodyfikowano",
       "newAdjustmentName": "Korekta jednorazowa",
@@ -2783,6 +2806,7 @@
       "overageRate": "Stawka za przekroczenie",
       "overtime": "nadgodziny",
       "placeholders": {
+        "fromServiceTerms": "z usług",
         "minimum": "wartość minimalna",
         "minimumMinutes": "minimalne minuty",
         "overtimeRate": "godzinowa stawka za nadgodziny",
@@ -2926,6 +2950,7 @@
       "recordInvalid": "Jeden z wybranych rekordów kreatora umowy nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Pasujący rekord kreatora umowy już istnieje.",
       "resumeUnsupportedShape": "Tej wersji roboczej nie można wznowić w kreatorze bez zmiany jej cen: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Tej wersji roboczej nie można wznowić w kreatorze bez zmiany jej cen: minimalny czas rozliczeniowy lub zaokrąglanie różni się w zależności od usługi w linii „{{lineName}}”.",
       "fixedLineNoService": "Linia stała „{{lineName}}\" ma kwotę cykliczną, ale nie ma usługi, na której można ją rozliczyć. Dodaj usługę przed zakończeniem.",
       "templateAmountsMissing": "Nie można utworzyć umowy w {{currency}}. Następujące kwoty nie mają wartości w {{currency}}: {{amounts}}. Wprowadź kwotę dla każdej z nich lub dodaj stawki w {{currency}} do szablonu.",
       "currencyPricingMissing": "Nie można utworzyć umowy w {{currency}}. Brak ceny w {{currency}} dla: {{services}}.",

@@ -31,6 +31,7 @@ import { ContractLineServiceConfigurationService } from './contractLineServiceCo
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { hasBundleFixedService, isUnitFixedService } from '../lib/fixedServiceBasis';
 import { normalizeContractLineDate, validateContractLineWindow } from '../lib/billing/contractLineWindow';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 export class ContractLinePresetDomainError extends Error {
     constructor(message: string) {
@@ -206,13 +207,13 @@ export async function copyPresetToContractLineInTransaction(
         ? overrides.minimum_billable_time
         : preset.minimum_billable_time !== undefined && preset.minimum_billable_time !== null
             ? preset.minimum_billable_time
-            : 15;
+            : DEFAULT_HOURLY_MINUTES;
 
     const roundUpToNearest = overrides?.round_up_to_nearest !== undefined
         ? overrides.round_up_to_nearest
         : preset.round_up_to_nearest !== undefined && preset.round_up_to_nearest !== null
             ? preset.round_up_to_nearest
-            : 15;
+            : DEFAULT_HOURLY_MINUTES;
 
     const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
         contract_line_name: preset.preset_name,
@@ -321,13 +322,13 @@ export async function copyPresetToContractLineInTransaction(
                     ? overrides.minimum_billable_time
                     : preset.minimum_billable_time !== undefined && preset.minimum_billable_time !== null
                         ? preset.minimum_billable_time
-                        : 15;
+                        : DEFAULT_HOURLY_MINUTES;
 
                 const roundUpToNearest = overrides?.round_up_to_nearest !== undefined
                     ? overrides.round_up_to_nearest
                     : preset.round_up_to_nearest !== undefined && preset.round_up_to_nearest !== null
                         ? preset.round_up_to_nearest
-                        : 15;
+                        : DEFAULT_HOURLY_MINUTES;
 
                 typeConfig = {
                     hourly_rate: baseConfig.custom_rate,
