@@ -134,7 +134,7 @@ describe('purchase-only co-managed overview', () => {
     expect(screen.getByText(/Un poste payant coûte 11,49\s€ par mois/)).toBeInTheDocument();
     expect(screen.getByText('Abonnement de base suspendu')).toBeInTheDocument();
     expect(screen.getByText('Achat en attente de vérification')).toBeInTheDocument();
-    expect(screen.getByText(/L’essai du poste se termine le 29\/11\/2026.*18:00:00\./)).toBeInTheDocument();
+    expect(screen.getByText(/L’essai du poste se termine le 29\/11\/2026.*18:00\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reprendre l’achat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Rétablir l’accès de base dans Compte' })).toHaveAttribute(
       'href', '/msp/account?seatTrialClient=pilot-client',
