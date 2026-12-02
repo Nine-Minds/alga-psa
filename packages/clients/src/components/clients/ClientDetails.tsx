@@ -11,7 +11,7 @@ import type { ISlaPolicy } from '@alga-psa/types';
 import { BillingCycleType } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { translateFieldValidation, validateClientNameField } from '@alga-psa/validation';
-import ClientContactsList from '../contacts/ClientContactsList';
+import ClientContactsTabsShell from '../contacts/ClientContactsTabsShell';
 import QuickAddContact from '../contacts/QuickAddContact';
 import { Text, Heading } from '@radix-ui/themes';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
@@ -1512,16 +1512,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       )
     },
     {
+      // Contacts owns its own Individuals / Groups tabs inside the focus view
+      // (like Billing does for Contracts / Tax rates), so the rail stays untouched.
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),
-      content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
-          <ClientContactsList
-            clientId={client.client_id}
-            client={client}
-          />
-        </div>
-      )
+      content: <ClientContactsTabsShell client={client} />
     },
     {
       id: 'documents',
