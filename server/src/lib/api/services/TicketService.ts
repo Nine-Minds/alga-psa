@@ -61,6 +61,7 @@ import {
   type BundleAttachFailure,
 } from '@alga-psa/tickets/actions/ticketBundleUtils';
 import { findPriorityBoardTypeProblem } from '@alga-psa/tickets/lib/ticketFieldReferences';
+import { contactGroupBelongsToClient } from '@alga-psa/shared/models/contactGroups';
 import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import {
   isBoardFieldRuleError,
@@ -2016,6 +2017,7 @@ export class TicketService extends BaseService<ITicket> {
           location_id: data.location_id,
           billing_profile_id: inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
+          contact_group_id: data.contact_group_id,
           status_id: data.status_id,
           category_id: data.category_id,
           subcategory_id: data.subcategory_id,
@@ -2254,6 +2256,13 @@ export class TicketService extends BaseService<ITicket> {
           delete (cleanedData as any)[key];
         }
       });
+      if (
+        cleanedData.client_id !== undefined &&
+        cleanedData.client_id !== currentTicket.client_id &&
+        cleanedData.contact_group_id === undefined
+      ) {
+        cleanedData.contact_group_id = null;
+      }
 
       // Close-rule override flags are request options, not ticket columns.
       const overrideCloseRules = (cleanedData as any).override_close_rules === true;
@@ -2357,7 +2366,25 @@ export class TicketService extends BaseService<ITicket> {
           ]);
         }
       }
-      
+
+      // A contact group is client-scoped: one of another client would fan the
+      // notification out to the wrong people, so refuse it (same rule as the
+      // web update paths).
+      if (cleanedData.contact_group_id) {
+        const clientId = cleanedData.client_id ?? currentTicket.client_id;
+        const groupBelongsToClient = await contactGroupBelongsToClient(
+          trx,
+          context.tenant,
+          cleanedData.contact_group_id,
+          clientId,
+        );
+        if (!groupBelongsToClient) {
+          throw new ValidationError('Validation failed', [
+            { path: ['contact_group_id'], message: 'Invalid contact group: Group does not belong to the selected client' }
+          ]);
+        }
+      }
+
       const statusChanged =
         !!cleanedData.status_id && cleanedData.status_id !== currentTicket.status_id;
 

@@ -34,6 +34,39 @@ describe('TicketModel Validation Logic', () => {
       expect(result).toEqual(validData);
     });
 
+    test('contact-groups: ticketFormSchema retains a supplied contact_group_id', () => {
+      const result = validateData(ticketFormSchema, {
+        title: 'Test Ticket',
+        board_id: '123e4567-e89b-12d3-a456-426614174000',
+        client_id: '123e4567-e89b-12d3-a456-426614174001',
+        contact_name_id: null,
+        contact_group_id: '123e4567-e89b-12d3-a456-426614174009',
+        status_id: '123e4567-e89b-12d3-a456-426614174002',
+        assigned_to: null,
+        priority_id: '123e4567-e89b-12d3-a456-426614174003',
+        description: 'Test description',
+        category_id: null,
+        subcategory_id: null,
+      });
+      expect(result.contact_group_id).toBe('123e4567-e89b-12d3-a456-426614174009');
+    });
+
+    test('contact-groups: ticketFormSchema rejects a non-UUID contact_group_id', () => {
+      expect(() => validateData(ticketFormSchema, {
+        title: 'Test Ticket',
+        board_id: '123e4567-e89b-12d3-a456-426614174000',
+        client_id: '123e4567-e89b-12d3-a456-426614174001',
+        contact_name_id: null,
+        contact_group_id: 'not-a-uuid',
+        status_id: '123e4567-e89b-12d3-a456-426614174002',
+        assigned_to: null,
+        priority_id: '123e4567-e89b-12d3-a456-426614174003',
+        description: 'Test description',
+        category_id: null,
+        subcategory_id: null,
+      })).toThrow('Contact group ID must be a valid UUID');
+    });
+
     test('should throw error for invalid UUID', () => {
       const invalidData = {
         title: 'Test Ticket',
@@ -66,6 +99,7 @@ describe('TicketModel Validation Logic', () => {
       const data = {
         title: 'Test Ticket',
         contact_name_id: '',
+        contact_group_id: '',
         category_id: '',
         subcategory_id: '',
         location_id: '',
@@ -78,6 +112,7 @@ describe('TicketModel Validation Logic', () => {
       expect(result).toEqual({
         title: 'Test Ticket',
         contact_name_id: null,
+        contact_group_id: null,
         category_id: null,
         subcategory_id: null,
         location_id: null,
