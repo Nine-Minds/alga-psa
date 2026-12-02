@@ -23,6 +23,8 @@ export type BucketUsageErrorCode =
     | 'MISSING_PLAN_SERVICE_CONFIG'
     /** The Bucket configuration row exists but its detail row does not. */
     | 'MISSING_BUCKET_CONFIG'
+    /** Recorded usage cannot be continued without overlapping another window. */
+    | 'BUCKET_USAGE_PERIOD_CONFLICT'
     /** The line's billing frequency has no period calculation. */
     | 'UNSUPPORTED_BILLING_FREQUENCY';
 
@@ -74,6 +76,8 @@ export const BUCKET_USAGE_ERROR_MESSAGES: Record<BucketUsageErrorCode, string> =
         'This contract line has no bucket configuration for this service. Re-save the bucket settings on the contract line.',
     MISSING_BUCKET_CONFIG:
         'This contract line’s bucket settings are incomplete. Re-save the bucket configuration on the contract line.',
+    BUCKET_USAGE_PERIOD_CONFLICT:
+        'The bucket period conflicts with recorded usage. Review this bucket’s historical usage periods before recording more usage.',
     UNSUPPORTED_BILLING_FREQUENCY:
         'Bucket billing does not support this contract line’s billing frequency. Set the line to monthly, quarterly, or annually.',
 };

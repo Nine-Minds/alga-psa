@@ -539,8 +539,7 @@ async function calculatePeriod(
             billingFrequency: billedFrequency,
             source: 'recurring_service_period',
             recurringScheduleKey: matchingRecurringServicePeriod.schedule_key,
-            // The canonical service period IS the window, whatever the stored
-            // label says; nothing to reconcile against the stored frequency.
+            // Recorded bucket windows still take precedence over this window.
             storedFrequencyWindow: null,
         };
     }
@@ -694,8 +693,9 @@ function previousPeriodStartFor(
  * window that covers the date is reused exactly as it stands, and while any
  * recorded row still overlaps the cycle's window the bucket keeps recording on
  * the stored frequency's window. The cycle's window applies from the first
- * window that collides with nothing — no usage moves, and no transition is
- * invented for a bucket that has history.
+ * window that collides with nothing. This check also runs after the stored
+ * frequency is confirmed as the client's cycle: the recorded dates, not the
+ * current frequency label, determine whether history needs protecting.
  */
 async function resolveRecordedUsageWindow(
     db: ReturnType<typeof tenantDb>,
@@ -703,7 +703,7 @@ async function resolveRecordedUsageWindow(
     bucketId: string,
     targetDate: Temporal.PlainDate,
     billedWindow: UsageWindow,
-    storedFrequencyWindow: UsageWindow,
+    storedFrequencyWindow: UsageWindow | null,
 ): Promise<{ reuse: IBucketUsage; window?: undefined } | { reuse?: undefined; window: UsageWindow }> {
     const overlappingRecords = await db.table('bucket_usage')
         .where({ tenant, bucket_id: bucketId })
@@ -725,8 +725,38 @@ async function resolveRecordedUsageWindow(
     }
 
     if (overlappingRecords.length > 0) {
-        console.debug(`[findOrCreateCurrentBucketUsageRecord] Bucket ${bucketId} has usage recorded across the billed window; keeping its established ${storedFrequencyWindow.billingFrequency} window`);
-        return { window: storedFrequencyWindow };
+        // A label confirmation may have erased the old frequency. Recover its
+        // window from recorded boundaries instead of opening the client period
+        // over existing usage (e.g. a quarter over January's monthly bucket).
+        let establishedWindow = storedFrequencyWindow;
+        if (!establishedWindow) {
+            const lastRecord = overlappingRecords[overlappingRecords.length - 1] as IBucketUsage;
+            const anchor = toPlainDate(lastRecord.period_start);
+            const end = toPlainDate(lastRecord.period_end);
+            const frequency = ['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']
+                .find((candidate) => derivePlanAnchorWindow(anchor, anchor, candidate)?.periodEnd.equals(end));
+            if (frequency) {
+                establishedWindow = derivePlanAnchorWindow(anchor, targetDate, frequency);
+            }
+        }
+
+        // Check the entire proposed window, including dates outside the billed
+        // window. Never create a second usage record over recorded minutes.
+        const conflicts = establishedWindow
+            ? await db.table('bucket_usage')
+                .where({ tenant, bucket_id: bucketId })
+                .andWhere('period_start', '<=', toISODate(establishedWindow.periodEnd))
+                .andWhere('period_end', '>=', toISODate(establishedWindow.periodStart))
+                .select('*')
+            : overlappingRecords;
+        if (!establishedWindow || conflicts.length > 0) {
+            throw new BucketUsageError(
+                'BUCKET_USAGE_PERIOD_CONFLICT',
+                `Cannot open a bucket usage period over recorded history for bucket ${bucketId}`,
+                { tenant, bucketId, date: toISODate(targetDate) },
+            );
+        }
+        return { window: establishedWindow };
     }
 
     return { window: billedWindow };
@@ -780,7 +810,7 @@ export async function findOrCreateCurrentBucketUsageRecord(
         );
     }
 
-    const { source, recurringScheduleKey } = periodInfo;
+    let { source, recurringScheduleKey } = periodInfo;
     let { periodStart, periodEnd, billingFrequency } = periodInfo;
 
     const db = tenantDb(trx, tenant);
@@ -799,22 +829,24 @@ export async function findOrCreateCurrentBucketUsageRecord(
         return existingRecord;
     }
 
-    // 3b. A preserved legacy mismatch recorded its usage on the stored
-    //     frequency's window; that identity is kept rather than recomputed.
-    if (periodInfo.storedFrequencyWindow) {
-        const recorded = await resolveRecordedUsageWindow(
-            db,
-            tenant,
-            draw.bucketId,
-            toPlainDate(date),
-            periodInfo,
-            periodInfo.storedFrequencyWindow,
-        );
-        if (recorded.reuse) {
-            return recorded.reuse;
-        }
-        ({ periodStart, periodEnd, billingFrequency } = recorded.window);
+    // 3b. History survives frequency confirmation and service-period changes.
+    const recorded = await resolveRecordedUsageWindow(
+        db,
+        tenant,
+        draw.bucketId,
+        toPlainDate(date),
+        periodInfo,
+        periodInfo.storedFrequencyWindow,
+    );
+    if (recorded.reuse) {
+        return recorded.reuse;
     }
+    if (!recorded.window.periodStart.equals(periodStart) || !recorded.window.periodEnd.equals(periodEnd)) {
+        // Rollover must follow the established usage cadence too.
+        source = 'plan_anchor';
+        recurringScheduleKey = null;
+    }
+    ({ periodStart, periodEnd, billingFrequency } = recorded.window);
 
     const periodStartISO = toISODate(periodStart);
     const periodEndISO = toISODate(periodEnd);

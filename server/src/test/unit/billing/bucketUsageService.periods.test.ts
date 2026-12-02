@@ -45,8 +45,9 @@ function matchRecordedBucketUsage(
         return Object.entries(first as Record<string, unknown>)
           .every(([column, expected]) => String((row as Record<string, unknown>)[column]) === String(expected));
       }
-      const column = String(first);
+      const column = String(first).split('.').at(-1)!;
       const left = String((row as Record<string, unknown>)[column]);
+      if (args.length === 2) return left === String(operator);
       const right = String(value);
       if (operator === "<=") return left <= right;
       if (operator === ">=") return left >= right;
@@ -565,7 +566,13 @@ describe("bucketUsageService period selection", () => {
   // period_start), so recomputing the window over such a row would either break
   // the insert — aborting the time entry save that reconciles the draw — or open
   // a second record across days already counted.
-  it("reuses the recorded quarterly usage window of a preserved mismatch instead of inserting the client month", async () => {
+  it.each([
+    { frequency: 'quarterly', month: '01', materialized: false },
+    { frequency: 'monthly', month: '01', materialized: false },
+    { frequency: 'monthly', month: '02', materialized: false },
+    { frequency: 'monthly', month: '03', materialized: false },
+    { frequency: 'monthly', month: '02', materialized: true },
+  ])("preserves recorded quarterly usage with $frequency stored in month $month (materialized: $materialized)", async ({ frequency, month, materialized }) => {
     const recordedQuarter = {
       usage_id: "usage-recorded-quarter",
       tenant: "test-tenant",
@@ -583,10 +590,12 @@ describe("bucketUsageService period selection", () => {
       cadenceOwner: "client",
       clientContractLineId: "plan-1",
       contractLineId: "plan-1",
-      billingFrequency: "quarterly",
+      billingFrequency: frequency,
       clientBillingCycle: "monthly",
       planStartDate: "2025-01-01",
-      currentRecurringPeriod: null,
+      currentRecurringPeriod: materialized ? {
+        schedule_key: 'schedule-client', service_period_start: '2025-02-01', service_period_end: '2025-03-01',
+      } : null,
       previousRecurringPeriod: null,
       previousBucketUsage: recordedQuarter,
       recordedBucketUsage: [recordedQuarter],
@@ -596,19 +605,32 @@ describe("bucketUsageService period selection", () => {
       trx,
       "client-1",
       "service-1",
-      "2025-01-15T00:00:00Z",
+      `2025-${month}-15T00:00:00Z`,
     );
 
     // The client month (2025-01-01 — 2025-01-31) collides with this row's
     // period_start, so the recorded window stands and its minutes stay on it.
     expect(record).toMatchObject({ usage_id: "usage-recorded-quarter", minutes_used: 900 });
     expect(state.insertedRecord).toBeNull();
+
+    // The draw callers record the new usage against the returned identity.
+    const update = buildBucketUsageUpdateTransaction({
+      currentUsage: { ...record, total_minutes: 2400 },
+    });
+    await updateBucketUsageMinutes(update.trx, record.usage_id, 60);
+    expect(update.state.updates).toEqual([
+      { tableName: 'bucket_usage', payload: { minutes_used: 960, overage_minutes: 0 } },
+    ]);
   });
 
   // The common direction of the same mismatch: lines that kept the "monthly"
   // default on a non-monthly client. February's recorded month sits inside the
   // client's quarter, so the quarter cannot be opened over it.
-  it("keeps recording a monthly-stored line on its established month while the client quarter overlaps recorded usage", async () => {
+  it.each([
+    { frequency: 'monthly', materialized: false },
+    { frequency: 'quarterly', materialized: false },
+    { frequency: 'quarterly', materialized: true },
+  ])("keeps established monthly usage while the client quarter overlaps history ($frequency stored, materialized: $materialized)", async ({ frequency, materialized }) => {
     const recordedJanuary = {
       usage_id: "usage-recorded-january",
       tenant: "test-tenant",
@@ -626,10 +648,12 @@ describe("bucketUsageService period selection", () => {
       cadenceOwner: "client",
       clientContractLineId: "plan-1",
       contractLineId: "plan-1",
-      billingFrequency: "monthly",
+      billingFrequency: frequency,
       clientBillingCycle: "quarterly",
       planStartDate: "2025-01-01",
-      currentRecurringPeriod: null,
+      currentRecurringPeriod: materialized ? {
+        schedule_key: 'schedule-client', service_period_start: '2025-01-01', service_period_end: '2025-04-01',
+      } : null,
       previousRecurringPeriod: null,
       previousBucketUsage: recordedJanuary,
       recordedBucketUsage: [recordedJanuary],
@@ -651,9 +675,28 @@ describe("bucketUsageService period selection", () => {
     expect(state.insertedRecord).toMatchObject({ rolled_over_minutes: 600 });
   });
 
+  it.each(['monthly', 'quarterly'])('refuses to open a period over irregular recorded history (%s stored)', async (frequency) => {
+    const recorded = {
+      usage_id: 'usage-recorded', tenant: 'test-tenant', client_id: 'client-1',
+      contract_line_id: 'plan-1', service_catalog_id: 'service-1', bucket_id: 'bucket-1',
+      period_start: '2025-02-20', period_end: '2025-02-28',
+      minutes_used: 900, overage_minutes: 0, rolled_over_minutes: 0,
+    };
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: 'client', clientContractLineId: 'plan-1', contractLineId: 'plan-1',
+      billingFrequency: frequency, clientBillingCycle: 'quarterly', planStartDate: '2025-01-01',
+      currentRecurringPeriod: null, previousRecurringPeriod: null,
+      previousBucketUsage: recorded, recordedBucketUsage: [recorded],
+    });
+    await expect(findOrCreateCurrentBucketUsageRecord(trx, 'client-1', 'service-1', '2025-02-10'))
+      .rejects.toMatchObject({ code: 'BUCKET_USAGE_PERIOD_CONFLICT' });
+    expect(state.insertedRecord).toBeNull();
+    expect(recorded.minutes_used).toBe(900);
+  });
+
   // Nothing recorded across the client's window: the mismatch has nothing to
   // preserve, so the cadence the line is billed on applies from here.
-  it("moves a preserved mismatch onto the client cycle once no recorded usage overlaps", async () => {
+  it.each(['quarterly', 'monthly'])("uses the client cycle once no recorded usage overlaps (%s stored)", async (frequency) => {
     const recordedQuarter = {
       usage_id: "usage-recorded-quarter",
       tenant: "test-tenant",
@@ -671,7 +714,7 @@ describe("bucketUsageService period selection", () => {
       cadenceOwner: "client",
       clientContractLineId: "plan-1",
       contractLineId: "plan-1",
-      billingFrequency: "quarterly",
+      billingFrequency: frequency,
       clientBillingCycle: "monthly",
       planStartDate: "2025-01-01",
       currentRecurringPeriod: null,
@@ -729,7 +772,7 @@ describe("bucketUsageService period selection", () => {
     );
 
     expect(record).toMatchObject({ period_start: "2025-02-01", period_end: "2025-02-28" });
-    expect(state.bucketUsageWhereCalls[1]).toEqual(
+    expect(state.bucketUsageWhereCalls.flat()).toEqual(
       expect.arrayContaining([
         // Quarterly would have asked for 2024-11-01.
         [expect.objectContaining({ period_start: "2025-01-01", period_end: "2025-01-31" })],
@@ -770,7 +813,7 @@ describe("bucketUsageService period selection", () => {
     );
 
     expect(record).toMatchObject({ period_start: "2024-12-15", period_end: "2025-03-14" });
-    expect(state.bucketUsageWhereCalls[1]).toEqual(
+    expect(state.bucketUsageWhereCalls.flat()).toEqual(
       expect.arrayContaining([
         [expect.objectContaining({ period_start: "2024-09-15", period_end: "2024-12-14" })],
       ]),

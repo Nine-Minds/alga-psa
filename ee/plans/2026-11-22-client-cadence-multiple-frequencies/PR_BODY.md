@@ -232,6 +232,27 @@ recording on its established window; the client's cycle applies from the first
 window that collides with nothing. Buckets with no history use the client's cycle
 immediately. No usage is rewritten and no migration runs.
 
+This protection also survives confirming a mismatch as the client's cycle and
+materializing service periods. Recorded dates remain authoritative after the old
+frequency label is gone. If the client period overlaps earlier usage without
+covering the entry date, the service continues the cadence evidenced by those
+recorded boundaries, retaining rollover on that cadence. It refuses a new window
+that would overlap recorded usage or whose historical cadence cannot be resolved.
+
+**The overview authorizes the owning client before reading billing details.**
+`billing:read` alone does not grant access to every client. An out-of-scope MSP
+caller receives a permission error before contract lines, the client cycle or the
+billing trace are loaded. Authorized client and template overviews retain their
+existing behavior.
+
+Review-fix validation: 141 tests passed across eight focused suites covering
+bucket periods and updates, time-entry error transport, overview permissions,
+audit authorization, cadence wiring and legacy line edits. The bucket regression
+first reproduced five failures, then passed with both stored and confirmed
+frequencies, including January–March draws and materialized periods. Shared and
+billing TypeScript checks passed. No browser walkthrough or database writes were
+needed for these service/action fixes.
+
 **The REST contract-line API now rejects (400) a requested `billing_frequency`
 that diverges from the client's cycle under client cadence. Previously that value
 was accepted and silently ignored by the engine.** Unrelated updates to existing

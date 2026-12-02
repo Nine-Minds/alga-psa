@@ -1171,6 +1171,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         currencyCode = contractRecord.currency_code;
       }
       clientId = contractRecord?.owner_client_id ?? null;
+      if (clientId) {
+        const clientScope = await createClientScopeContext(knex, tenant, user);
+        if (!await clientScope.permits('client', clientId)) {
+          return permissionError(
+            'Permission denied: Cannot view contracts for this client',
+            'msp/contracts:errors.contract.clientScopeDenied',
+          );
+        }
+      }
     }
 
     let contractLines: IContractLineOverview[] = [];
