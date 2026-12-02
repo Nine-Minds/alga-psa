@@ -2942,8 +2942,8 @@ export interface UpdateTicketInTransactionOptions {
    * Server-internal reason for `suppressContactNotifications`: a customer-visible
    * comment written on this same transaction carries the customer's copy of this
    * update (the composer's "status after posting" picker). It travels on the
-   * TICKET_UPDATED payload so the notification side drops the customer's copy only
-   * while that comment email can actually be sent. Deliberately absent from every
+   * TICKET_UPDATED payload as the pairing reason; suppression stays in force even
+   * if comment emails are disabled. Deliberately absent from every
    * public wrapper's option allowlist: a caller must not be able to claim a comment
    * carries a notification it is not sending.
    */
@@ -3575,13 +3575,12 @@ export async function updateTicketInTransaction(
     // line ("Morgan changed status from New to In Progress") rather than a
     // generic "ticket updated" entry. The curated diff includes resolved
     // labels for IDs where possible.
-    // Record the effective contact policy at submit time, using the same tenant
-    // gate as the subscriber. If comment emails are disabled, the update email
-    // is allowed through and this activity must not claim the comment notified them.
+    // Always record the event's contact suppression. The submission-time comment
+    // gate only selects the annotation: disabled comment emails mean a silent
+    // action, never a fallback update email. This is not a delivery receipt.
     const contactCopyCarriedByComment = contactNotificationCarriedByComment
       && await contactCommentEmailEnabled(trx, tenant);
     const notificationSuppressionDetails = suppressContactNotifications
-      && (!contactNotificationCarriedByComment || contactCopyCarriedByComment)
       ? {
           notification_suppression: {
             suppress_contact_notifications: true,
@@ -3945,11 +3944,8 @@ export async function addTicketCommentInTransaction(
   // "Don't notify the customer" checkbox) governs the status-change email, the
   // same way it does from the ticket info panel.
   //
-  // `contactNotificationCarriedByComment` says why that suppression is there,
-  // so it cannot turn into "no customer email at all": a tenant that switched
-  // comment emails off never sends the comment email this suppression stands
-  // in for, and the notification side then lets the status change notify the
-  // customer, exactly as the two-step flow did.
+  // `contactNotificationCarriedByComment` records the pairing reason. Disabled
+  // comment emails do not allow a fallback status-change email.
   const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
     ? {
         suppressContactNotifications: !effectiveIsInternal

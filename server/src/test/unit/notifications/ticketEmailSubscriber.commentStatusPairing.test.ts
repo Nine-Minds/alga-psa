@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { ticketStatusChangedEventPayloadSchema } from '@alga-psa/event-schemas/schemas/domain/ticketEventSchemas';
 import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail';
@@ -104,6 +104,9 @@ vi.mock('../../../lib/notifications/sendEventEmail', async (importOriginal) => (
   }),
   resolveEventEmailLocale: vi.fn(async () => 'en'),
 }));
+vi.mock('../../../lib/notifications/NotificationAccumulator', () => ({
+  NotificationAccumulator: { getInstance: () => ({ isReady: () => false }) },
+}));
 vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({
   EventEmailRetryQueue: {
     getInstance: () => ({ isReady: () => false, enqueue: vi.fn() }),
@@ -130,6 +133,7 @@ vi.mock('../../../lib/notifications/boardNotificationAudience', () => ({
 
 let handleStatusEmail: (event: any) => Promise<void>;
 let handleStatusAlert: (event: any, opts?: any) => Promise<void>;
+let handleTicketUpdated: (event: any) => Promise<void>;
 let handleTicketCommentAdded: (event: any) => Promise<void>;
 let handleAccumulatedTicketUpdates: (notification: any) => Promise<void>;
 
@@ -210,7 +214,7 @@ const internalSends = () => state.sends.filter((send) => send.to === 'tech@examp
 describe('a comment paired with a status change sends the customer one email', () => {
   beforeAll(async () => {
     ({
-      ticketEmailSubscriberTestHarness: { handleTicketCommentAdded, handleAccumulatedTicketUpdates, handleTicketStatusChanged: handleStatusEmail },
+      ticketEmailSubscriberTestHarness: { handleTicketUpdated, handleTicketCommentAdded, handleAccumulatedTicketUpdates, handleTicketStatusChanged: handleStatusEmail },
     } = await import('../../../lib/eventBus/subscribers/ticketEmailSubscriber'));
     ({ internalNotificationSubscriberTestHarness: { handleTicketStatusChanged: handleStatusAlert } } =
       await import('../../../lib/eventBus/subscribers/internalNotificationSubscriber'));
@@ -230,6 +234,10 @@ describe('a comment paired with a status change sends the customer one email', (
       comment_contact_email: null,
     };
     state.users = [{ user_id: AGENT, first_name: 'Jane', last_name: 'Smith', user_type: 'internal', email: 'tech@example.com' }];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('sends the contact exactly one comment email, whose status line is the new status', async () => {
@@ -360,33 +368,71 @@ describe('a comment paired with a status change sends the customer one email', (
     expect(internalSends()).toHaveLength(1);
   });
 
-  // One customer email, never zero: the paired suppression stands in for the
-  // comment email, so a tenant that switched comment emails off (the comment
-  // email never leaves the gate) must still hear about the status change -
-  // exactly what the two-step flow sent. A fresh tenant id because the
-  // notification gate is cached per (tenant, subtype).
-  it('sends the customer "Ticket Updated" when the tenant has comment emails switched off', async () => {
-    const TENANT_NO_COMMENT_EMAILS = '44444444-4444-4444-8444-444444444444';
+  // Expire the actual gate cache between comment delivery and the update flush.
+  // Neither direction of a settings change may reinterpret the paired event.
+  it.each([true, false])(
+    'keeps the update suppressed when comment emails start enabled=%s and settings change before flush',
+    async (initiallyEnabled) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-02T10:00:00Z'));
+      const tenantId = initiallyEnabled
+        ? '44444444-4444-4444-8444-444444444444'
+        : '55555555-5555-4555-8555-555555555555';
+      state.disabledSubtypeIds = initiallyEnabled ? [] : [SUBTYPE_IDS['Ticket Comment Added Client']];
+      await handleTicketCommentAdded({
+        id: `comment-settings-${initiallyEnabled}`,
+        eventType: 'TICKET_COMMENT_ADDED',
+        payload: {
+          tenantId,
+          ticketId: 'ticket-1',
+          actorUserId: AGENT,
+          comment: { id: 'comment-1', content: 'Please confirm.', author: 'Jane Smith', isInternal: false },
+        },
+      });
+      expect(contactSends()).toHaveLength(initiallyEnabled ? 1 : 0);
+      if (initiallyEnabled) {
+        expect(contactSends()[0].template).toBe('ticket-comment-added-client');
+        expect(contactSends()[0].context.ticket.metaLine).toContain(WAITING_STATUS);
+      }
+
+      state.disabledSubtypeIds = initiallyEnabled ? [SUBTYPE_IDS['Ticket Comment Added Client']] : [];
+      vi.setSystemTime(new Date('2026-12-02T10:00:31Z'));
+      const pairedUpdate = updateEvent(
+        { status_id: { old: 'status-open', new: 'status-waiting' } }, true,
+        { carriedByComment: true, tenantId },
+      );
+      await handleAccumulatedTicketUpdates(accumulated([pairedUpdate], 'ticket-1', tenantId));
+      expect(contactSends()).toHaveLength(initiallyEnabled ? 1 : 0);
+      expect(internalSends().some((send) => send.template === 'ticket-updated')).toBe(true);
+
+      // An unrelated change still notifies and lists only its own changes, even
+      // when the comment subtype has just been disabled.
+      state.sends.length = 0;
+      await handleAccumulatedTicketUpdates(accumulated([
+        pairedUpdate,
+        updateEvent({ title: { old: 'Printer is down', new: 'Printer on floor 3' } }, false, { tenantId }),
+      ], 'ticket-1', tenantId));
+      expect(contactSends()).toHaveLength(1);
+      expect(contactSends()[0].context.ticket.changeItems.map((item: { label: string }) => item.label)).toEqual(['Title']);
+      expect(internalSends()[0].context.ticket.changeItems).toHaveLength(2);
+    },
+  );
+
+  it.each(['accumulated', 'immediate'])('never falls back to Ticket Updated with disabled comment emails (%s)', async (delivery) => {
+    const tenantId = delivery === 'accumulated'
+      ? '66666666-6666-4666-8666-666666666666'
+      : '77777777-7777-4777-8777-777777777777';
     state.disabledSubtypeIds = [SUBTYPE_IDS['Ticket Comment Added Client']];
-
-    await handleAccumulatedTicketUpdates(
-      accumulated(
-        [
-          updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, {
-            carriedByComment: true,
-            tenantId: TENANT_NO_COMMENT_EMAILS,
-          }),
-        ],
-        'ticket-comment-emails-off',
-        TENANT_NO_COMMENT_EMAILS,
-      ),
+    const pairedUpdate = updateEvent(
+      { status_id: { old: 'status-open', new: 'status-waiting' } }, true,
+      { carriedByComment: true, tenantId },
     );
-
-    const toContact = contactSends();
-    expect(toContact).toHaveLength(1);
-    expect(toContact[0].template).toBe('ticket-updated-client');
-    // The status change the comment carried is the one line it lists.
-    expect(toContact[0].context.ticket.changeItems).toHaveLength(1);
+    if (delivery === 'accumulated') {
+      await handleAccumulatedTicketUpdates(accumulated([pairedUpdate], 'ticket-1', tenantId));
+    } else {
+      await handleTicketUpdated({ id: 'immediate-update', ...pairedUpdate });
+    }
+    expect(contactSends()).toEqual([]);
     expect(internalSends()).toHaveLength(1);
   });
 

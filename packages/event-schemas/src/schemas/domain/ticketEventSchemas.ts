@@ -118,7 +118,7 @@ export const ticketUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
     .boolean()
     .optional()
     .describe(
-      'Why contact notifications are suppressed: a customer-visible comment published in the same transaction carries the customer copy of this update. Consumers drop the customer copy only while that comment email can actually be sent',
+      'Why contact notifications are suppressed: a customer-visible comment published in the same transaction carries the customer copy of this update. Consumers preserve the explicit suppression even if comment-email settings change',
     ),
 }).describe('Payload for TICKET_UPDATED');
 

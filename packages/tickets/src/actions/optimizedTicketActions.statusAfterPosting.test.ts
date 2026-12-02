@@ -539,7 +539,7 @@ describe('status-after-posting: comment + status in one transaction', () => {
     });
   });
 
-  it('does not claim the comment notified the contact when the update email is the fallback', async () => {
+  it('records a silent action when comment emails are disabled, without an update fallback', async () => {
     const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
       callback(buildTrx({ commentEmailsDisabled: true })));
@@ -551,12 +551,14 @@ describe('status-after-posting: comment + status in one transaction', () => {
 
     const statusActivity = auditLogInserts.find((row) => row.event_type === 'TICKET_STATUS_CHANGED');
     expect(statusActivity).toBeDefined();
-    expect(JSON.parse(String(statusActivity?.details ?? '{}'))).not.toHaveProperty('notification_suppression');
-    // Keep the pairing reason on the event: the subscriber resolves it against
-    // the same gate and sends Ticket Updated when the comment cannot notify.
+    expect(JSON.parse(String(statusActivity?.details ?? '{}')).notification_suppression).toEqual({
+      suppress_contact_notifications: true,
+      suppress_internal_notifications: false,
+    });
+    // The event keeps its explicit suppression regardless of comment settings.
     expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
       eventType: 'TICKET_UPDATED',
-      payload: expect.objectContaining({ contactNotificationCarriedByComment: true }),
+      payload: expect.objectContaining({ contactNotificationCarriedByComment: true, suppressContactNotifications: true }),
     }));
   });
 

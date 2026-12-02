@@ -273,12 +273,7 @@ describe('ticketEmailSubscriber suppression policy', () => {
     });
   });
 
-  // A customer copy that a comment email carries: the suppression is
-  // conditional, not absolute. `contactNotificationCarriedByComment` says the
-  // comment email published with the update IS the customer's copy, so when
-  // that email cannot go out (a tenant with comment emails switched off), the
-  // update has to notify the customer itself - one submit must never notify
-  // them zero times where the two-step flow notified them once.
+  // Paired updates preserve explicit suppression regardless of comment settings.
   describe('a customer copy carried by a comment email', () => {
     const carriedStatusChange = {
       timestamp: '2026-12-01T12:00:00.000Z',
@@ -291,26 +286,14 @@ describe('ticketEmailSubscriber suppression policy', () => {
       },
     };
 
-    it('stays suppressed while the comment email goes out', () => {
-      expect(isContactSuppressedEvent(carriedStatusChange.payload, true)).toBe(true);
-      expect(splitAccumulatedChangesForContact([carriedStatusChange], true).contactFacingChanges).toHaveLength(0);
+    it('preserves the paired event’s suppression', () => {
+      expect(isContactSuppressedEvent(carriedStatusChange.payload)).toBe(true);
+      expect(splitAccumulatedChangesForContact([carriedStatusChange]).contactFacingChanges).toHaveLength(0);
       expect(
         shouldSendContactFacingTicketEmail(
-          resolveAccumulatedTicketNotificationSuppression([carriedStatusChange], true),
+          resolveAccumulatedTicketNotificationSuppression([carriedStatusChange]),
         ),
       ).toBe(false);
-    });
-
-    it('reaches the customer when the comment email cannot go out', () => {
-      expect(isContactSuppressedEvent(carriedStatusChange.payload, false)).toBe(false);
-      const { contactFacingChanges } = splitAccumulatedChangesForContact([carriedStatusChange], false);
-      expect(contactFacingChanges).toHaveLength(1);
-      expect(contactFacingChanges[0].changes).toEqual({ status_id: { old: 'status-1', new: 'status-2' } });
-      expect(
-        shouldSendContactFacingTicketEmail(
-          resolveAccumulatedTicketNotificationSuppression([carriedStatusChange], false),
-        ),
-      ).toBe(true);
     });
 
     it('leaves a plain ticked-checkbox suppression absolute', () => {
@@ -319,18 +302,16 @@ describe('ticketEmailSubscriber suppression policy', () => {
         payload: { ...carriedStatusChange.payload, contactNotificationCarriedByComment: false },
       };
 
-      expect(isContactSuppressedEvent(checkbox.payload, false)).toBe(true);
-      expect(splitAccumulatedChangesForContact([checkbox], false).contactFacingChanges).toHaveLength(0);
+      expect(isContactSuppressedEvent(checkbox.payload)).toBe(true);
+      expect(splitAccumulatedChangesForContact([checkbox]).contactFacingChanges).toHaveLength(0);
     });
 
-    it('keeps internal recipients notified either way', () => {
-      for (const commentCarriesContactCopy of [true, false]) {
-        expect(
-          shouldSendInternalTicketEmail(
-            resolveAccumulatedTicketNotificationSuppression([carriedStatusChange], commentCarriesContactCopy),
-          ),
-        ).toBe(true);
-      }
+    it('keeps internal recipients notified', () => {
+      expect(
+        shouldSendInternalTicketEmail(
+          resolveAccumulatedTicketNotificationSuppression([carriedStatusChange]),
+        ),
+      ).toBe(true);
     });
   });
 
