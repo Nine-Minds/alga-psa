@@ -122,20 +122,21 @@ export function captureTicketListView(live: TicketListLiveState): TicketViewSett
   return settings;
 }
 
-export function applyTicketListView(
-  settings: TicketViewSettingsEnvelope | null,
-  live: TicketListLiveState,
-  context: TicketListViewContext,
-): TicketListLiveState {
-  if (!settings) {
-    return context.baseline(live);
-  }
-
+/**
+ * The filter half of applying a named view: the filters (and sort) the list must
+ * be fetched with. Exported because the MSP tickets page resolves the opening
+ * view on the server, before its one list fetch, and must produce exactly what
+ * an apply in the browser would have produced.
+ */
+export function ticketListViewFilters(
+  settings: TicketViewSettingsEnvelope,
+  neutralFilters: Partial<ITicketListFilters>,
+): Partial<ITicketListFilters> {
   const storedFilters = (settings.filters ?? {}) as Partial<ITicketListFilters>;
   const sort = settings.sort ?? DEFAULT_SORT;
   const statusId = storedFilters.statusId ?? TICKET_STATUS_FILTER_OPEN;
-  const filters: Partial<ITicketListFilters> = {
-    ...context.neutralFilters(),
+  return {
+    ...neutralFilters,
     ...storedFilters,
     statusId,
     showOpenOnly: isTicketStatusOpenFilter(statusId),
@@ -144,11 +145,18 @@ export function applyTicketListView(
     sortBy: sort.by,
     sortDirection: sort.direction,
   };
+}
 
-  // Groups the view does not define fall through to the board it lands on —
-  // the same per-group replacement resolveTicketViewSettings uses.
-  const baseline = context.resolveBaselineForBoard(boardIdOf(filters));
-  const presentation: ResolvedTicketViewSettings = {
+/**
+ * The presentation half: columns and density. Groups the view does not define
+ * fall through to `baseline` — the board it lands on — which is the same
+ * per-group replacement resolveTicketViewSettings uses.
+ */
+export function ticketListViewPresentation(
+  settings: TicketViewSettingsEnvelope,
+  baseline: ResolvedTicketViewSettings,
+): ResolvedTicketViewSettings {
+  return {
     columnVisibility: settings.columns?.visibility
       ? resolveTicketColumnVisibility(settings.columns.visibility as Record<string, boolean>)
       : baseline.columnVisibility,
@@ -159,6 +167,22 @@ export function applyTicketListView(
     densityLevel: normalizeDensity(settings.density) ?? baseline.densityLevel,
     filters: baseline.filters,
   };
+}
+
+export function applyTicketListView(
+  settings: TicketViewSettingsEnvelope | null,
+  live: TicketListLiveState,
+  context: TicketListViewContext,
+): TicketListLiveState {
+  if (!settings) {
+    return context.baseline(live);
+  }
+
+  const filters = ticketListViewFilters(settings, context.neutralFilters());
+  const presentation = ticketListViewPresentation(
+    settings,
+    context.resolveBaselineForBoard(boardIdOf(filters)),
+  );
 
   return {
     filters,
