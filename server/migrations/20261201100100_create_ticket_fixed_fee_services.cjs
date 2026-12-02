@@ -50,6 +50,7 @@ exports.up = async function up(knex) {
 
 exports.config = { transaction: false };
 
-exports.down = async function down(knex) {
-  await knex.schema.dropTable('ticket_fixed_fee_services');
+// Forward-only: the release still serving during blue/green may read this table, so a rollback must not drop it.
+exports.down = async function down() {
+  throw new Error('create_ticket_fixed_fee_services is forward-only; drop the table in a later contract migration');
 };
