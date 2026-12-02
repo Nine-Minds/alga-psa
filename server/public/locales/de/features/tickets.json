@@ -3233,7 +3233,8 @@
     "externalSystemFallback": "ein externes System",
     "annotation": {
       "silentAll": "still — keine Benachrichtigungen",
-      "silentContact": "still — Kontakt nicht benachrichtigt"
+      "silentContact": "still — Kontakt nicht benachrichtigt",
+      "contactNotifiedInComment": "Kontakt im Kommentar benachrichtigt"
     },
     "events": {
       "created": "{{actor}} hat das Ticket erstellt",

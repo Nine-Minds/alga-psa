@@ -3379,7 +3379,8 @@
     "externalSystemFallback": "een extern systeem",
     "annotation": {
       "silentAll": "stil — geen meldingen",
-      "silentContact": "stil — contact niet geïnformeerd"
+      "silentContact": "stil — contact niet geïnformeerd",
+      "contactNotifiedInComment": "contact geïnformeerd in de opmerking"
     },
     "events": {
       "created": "{{actor}} heeft het ticket aangemaakt",

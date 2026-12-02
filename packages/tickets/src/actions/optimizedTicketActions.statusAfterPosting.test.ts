@@ -502,6 +502,62 @@ describe('status-after-posting: comment + status in one transaction', () => {
     expect(updatedEvent.payload).not.toHaveProperty('contactNotificationCarriedByComment');
   });
 
+  it("tells the activity timeline the customer heard the status change in the comment", async () => {
+    // The timeline renders `notification_suppression` as "silent — contact not
+    // notified". For this flow that sentence would be false, so the row carries
+    // the reason the customer's copy was dropped: the comment is their notice.
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+
+    await addTicketCommentWithCache(
+      'ticket-1',
+      '[{"type":"paragraph","content":"Reply"}]',
+      false, // public comment
+      false,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { statusId: 'status-open-2' },
+    );
+
+    const statusActivity = auditLogInserts.find(
+      (row) => row.event_type === 'TICKET_STATUS_CHANGED',
+    );
+    expect(statusActivity).toBeDefined();
+    expect(JSON.parse(String(statusActivity?.details ?? '{}')).notification_suppression).toEqual({
+      suppress_contact_notifications: true,
+      suppress_internal_notifications: false,
+      contact_notification_carried_by_comment: true,
+    });
+  });
+
+  it('leaves an internal note’s suppressed status change reading as genuinely silent', async () => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+
+    await addTicketCommentWithCache(
+      'ticket-1',
+      '[{"type":"paragraph","content":"Internal note"}]',
+      true, // internal note: nothing carries the customer's copy
+      false,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { statusId: 'status-open-2', suppressContactNotifications: true, suppressInternalNotifications: false },
+    );
+
+    const statusActivity = auditLogInserts.find(
+      (row) => row.event_type === 'TICKET_STATUS_CHANGED',
+    );
+    expect(statusActivity).toBeDefined();
+    expect(JSON.parse(String(statusActivity?.details ?? '{}')).notification_suppression).toEqual({
+      suppress_contact_notifications: true,
+      suppress_internal_notifications: false,
+    });
+  });
+
   it('refuses a status change scheduled together with the comment, with no writes', async () => {
     const { addTicketCommentInTransaction } = await import('./optimizedTicketActions');
     const trx = buildTrx({});

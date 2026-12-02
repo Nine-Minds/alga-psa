@@ -204,6 +204,7 @@ function notificationSuppressionAnnotation(activity: TicketActivityRow, t: Timel
     notification_suppression?: {
       suppress_contact_notifications?: unknown;
       suppress_internal_notifications?: unknown;
+      contact_notification_carried_by_comment?: unknown;
     };
   }).notification_suppression;
 
@@ -212,7 +213,11 @@ function notificationSuppressionAnnotation(activity: TicketActivityRow, t: Timel
   }
 
   if (suppression?.suppress_contact_notifications === true) {
-    return t('activityTimeline.annotation.silentContact', { defaultValue: 'silent — contact not notified' });
+    // Skipped only because the comment posted with this change ("status after
+    // posting") is the customer's notice for it: told once, not zero times.
+    return suppression.contact_notification_carried_by_comment === true
+      ? t('activityTimeline.annotation.contactNotifiedInComment', { defaultValue: 'contact notified in the comment' })
+      : t('activityTimeline.annotation.silentContact', { defaultValue: 'silent — contact not notified' });
   }
 
   return undefined;

@@ -3573,11 +3573,17 @@ export async function updateTicketInTransaction(
     // line ("Morgan changed status from New to In Progress") rather than a
     // generic "ticket updated" entry. The curated diff includes resolved
     // labels for IDs where possible.
+    // The reason rides along with the flags: the timeline reads them as "who was
+    // told", and a comment published on this same transaction already carries the
+    // customer's copy (TicketActivityTimeline.notificationSuppressionAnnotation).
     const notificationSuppressionDetails = suppressContactNotifications
       ? {
           notification_suppression: {
             suppress_contact_notifications: true,
             suppress_internal_notifications: suppressInternalNotifications,
+            ...(contactNotificationCarriedByComment
+              ? { contact_notification_carried_by_comment: true }
+              : {}),
           },
         }
       : undefined;

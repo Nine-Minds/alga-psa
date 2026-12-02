@@ -3401,7 +3401,8 @@
     "externalSystemFallback": "systemem zewnętrznym",
     "annotation": {
       "silentAll": "tryb cichy — bez powiadomień",
-      "silentContact": "tryb cichy — bez powiadomienia kontaktu"
+      "silentContact": "tryb cichy — bez powiadomienia kontaktu",
+      "contactNotifiedInComment": "kontakt powiadomiony w komentarzu"
     },
     "events": {
       "created": "{{actor}}: utworzono zgłoszenie",

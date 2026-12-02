@@ -3233,7 +3233,8 @@
     "externalSystemFallback": "ett externt system",
     "annotation": {
       "silentAll": "tyst – inga aviseringar",
-      "silentContact": "tyst – kontakten aviseras inte"
+      "silentContact": "tyst – kontakten aviseras inte",
+      "contactNotifiedInComment": "kontakten aviseras i kommentaren"
     },
     "events": {
       "created": "{{actor}} skapade ärendet",

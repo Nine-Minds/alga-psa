@@ -3379,7 +3379,8 @@
     "externalSystemFallback": "⟦ȧƞ ḗẋŧḗřƞȧŀ şẏşŧḗḿ⟧",
     "annotation": {
       "silentAll": "⟦şīŀḗƞŧ — ƞȯ ƞȯŧīƒīƈȧŧīȯƞş⟧",
-      "silentContact": "⟦şīŀḗƞŧ — ƈȯƞŧȧƈŧ ƞȯŧ ƞȯŧīƒīḗḓ⟧"
+      "silentContact": "⟦şīŀḗƞŧ — ƈȯƞŧȧƈŧ ƞȯŧ ƞȯŧīƒīḗḓ⟧",
+      "contactNotifiedInComment": "⟦ƈȯƞŧȧƈŧ ƞȯŧīƒīḗḓ īƞ ŧħḗ ƈȯḿḿḗƞŧ⟧"
     },
     "events": {
       "created": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħḗ ŧīƈķḗŧ⟧",

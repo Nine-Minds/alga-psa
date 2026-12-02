@@ -71,6 +71,31 @@ describe('TicketActivityTimeline silent annotations', () => {
     expect(entry.annotation).toBe('silent — no notifications');
   });
 
+  it('does not call a comment-carried status change silent', () => {
+    // "Status after posting": the customer's copy of this status change was
+    // dropped only because the comment posted with it is their notice. Saying
+    // "contact not notified" here would contradict the comment email that went
+    // out, on the very screen the composer lives on.
+    const [entry] = formatEntries([
+      activityEntry(
+        makeActivity({
+          event_type: 'TICKET_STATUS_CHANGED',
+          changes: { status_id: { old: 'In Progress', new: 'Waiting on Customer' } },
+          details: {
+            notification_suppression: {
+              suppress_contact_notifications: true,
+              suppress_internal_notifications: false,
+              contact_notification_carried_by_comment: true,
+            },
+          },
+        })
+      ),
+    ]);
+
+    expect(entry.title).toBe('Pat Agent changed the status');
+    expect(entry.annotation).toBe('contact notified in the comment');
+  });
+
   it('shows the visibility transition with localized labels in internal history', () => {
     const [entry] = formatEntries([activityEntry(makeActivity({
       event_type: 'TICKET_EXTERNAL_LINK_UPDATED', source: 'external_link',

@@ -3379,7 +3379,8 @@
     "externalSystemFallback": "un système externe",
     "annotation": {
       "silentAll": "silencieux — aucune notification",
-      "silentContact": "silencieux — contact non notifié"
+      "silentContact": "silencieux — contact non notifié",
+      "contactNotifiedInComment": "contact notifié dans le commentaire"
     },
     "events": {
       "created": "{{actor}} a créé le ticket",
