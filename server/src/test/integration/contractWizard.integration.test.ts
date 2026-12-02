@@ -56,6 +56,13 @@ function dateOnly(value: unknown): string | null {
   return null;
 }
 
+/** Inclusive calendar date -> the half-open boundary the day after it. */
+function dayAfter(dateOnlyValue: string): string {
+  const date = new Date(`${dateOnlyValue.slice(0, 10)}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
 vi.mock('server/src/lib/db', async () => {
   const actual = await vi.importActual<typeof import('server/src/lib/db')>('server/src/lib/db');
   return {
@@ -305,7 +312,10 @@ describe('createClientContractFromWizard', () => {
       return start !== null && end !== null && start < contractEnd && end > contractEnd;
     });
     expect(straddlingPeriod).toBeDefined();
-    expect(dateOnly(straddlingPeriod?.activity_window_end)).toBe(contractEnd);
+    // The assignment end date is its last active calendar day; the half-open
+    // activity window closes the day after, matching the assignment-end
+    // boundary used everywhere else (e.g. billingEngine's coverage window).
+    expect(dateOnly(straddlingPeriod?.activity_window_end)).toBe(dayAfter(contractEnd));
     expect(
       dateOnly(straddlingPeriod?.activity_window_start)! <
         dateOnly(straddlingPeriod?.activity_window_end)!,

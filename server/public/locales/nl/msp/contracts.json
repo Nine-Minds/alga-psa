@@ -1241,6 +1241,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Het verlengingsconcept \"{{draftName}}\" ({{draftDates}}) is gekoppeld aan {{contractName}}. Bij vervanging wordt dat concept ontkoppeld — het blijft een gewoon conceptcontract en voltooit deze verlenging niet meer — en wordt een nieuw concept gemaakt voor de aflopende looptijd.",
+        "title": "Verlengingsconcept vervangen?"
+      },
       "terminate": {
         "clientSuffix": " voor {{clientName}}",
         "message": "Weet u zeker dat u \"{{contractName}}\"{{clientSuffix}} wilt beëindigen?",
@@ -1252,6 +1256,17 @@
     },
     "errors": {
       "failedToFetch": "Klantcontracten ophalen is mislukt"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dagen sinds einde",
+        "endedOn": "Looptijd beëindigd"
+      },
+      "description": "Contracten met automatische verlenging waarvan de looptijd al is afgelopen. Ze worden niet automatisch verlengd of met terugwerkende kracht gefactureerd: maak een verlengingsconcept, pas de datums aan en activeer het, of bevestig de niet-verlenging.",
+      "title": "Verlopen contracten met automatische verlenging",
+      "lookback": "Looptijden die in de afgelopen {{days}} dagen zijn afgelopen.",
+      "truncated": "Alleen de {{shown}} meest recente worden weergegeven.",
+      "loadMore": "Volgende"
     },
     "loading": "Klantcontracten laden...",
     "po": {
@@ -1268,18 +1283,22 @@
     },
     "toasts": {
       "failedToActivate": "Contract activeren is mislukt",
+      "failedToCreateRenewalDraft": "Verlengingsconcept maken is mislukt",
       "failedToDelete": "Contract verwijderen is mislukt",
       "failedToMarkNonRenewing": "Verlenging markeren als niet-verlengend is mislukt",
       "failedToMarkRenewing": "Verlenging markeren als verlengend is mislukt",
       "failedToRestore": "Contract herstellen is mislukt",
       "failedToResumeDraft": "Concept hervatten is mislukt",
-      "failedToTerminate": "Contract beëindigen is mislukt"
+      "failedToTerminate": "Contract beëindigen is mislukt",
+      "renewalDraftStartsToday": "Deze termijn was al afgelopen, dus het verlengingsconcept begint vandaag ({{date}}) en niet de dag na de oude einddatum. Controleer de datums voordat u het activeert."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Verlengingsconcept maken",
         "markNonRenewing": "Markeren als niet-verlengend",
         "markRenewing": "Markeren als verlengend",
-        "openMenu": "Verlengingsacties openen"
+        "openMenu": "Verlengingsacties openen",
+        "replaceRenewalDraft": "Verlengingsconcept vervangen"
       },
       "columns": {
         "actions": "Acties",
@@ -1287,6 +1306,8 @@
         "contract": "Contract",
         "daysUntilDue": "Dagen tot vervaldatum",
         "decisionDue": "Beslissing verschuldigd",
+        "renewal": "Verlenging",
+        "renewalDraft": "Verlengingsconcept",
         "status": "Status",
         "type": "Type"
       },
@@ -1294,6 +1315,15 @@
       "empty": "Geen aankomende verlengingen voor het geselecteerde venster.",
       "filterAriaLabel": "Aankomende verlengingen filteren",
       "filterPlaceholder": "Aankomende verlengingen filteren...",
+      "openEnded": "onbepaalde tijd",
+      "overdueDays": "{{count}} dagen te laat",
+      "renewal": {
+        "auto": "Verlengt automatisch op {{date}}",
+        "manual": "Handmatig",
+        "none": "Geen",
+        "termMonths": "{{count}} mnd",
+        "until": "tot {{date}}"
+      },
       "status": {
         "completed": "Voltooid",
         "nonRenewing": "Niet-verlengend",
@@ -2891,7 +2921,8 @@
       "notAllowed": "Een van de contractwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht contractveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht contractveld: {{field}}.",
-      "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support."
+      "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support.",
+      "clientScopeDenied": "Toegang geweigerd: contracten van deze klant kunnen niet worden bijgewerkt"
     },
     "wizard": {
       "permissions": {
@@ -2915,7 +2946,8 @@
       "currencyPricingMissing": "Het contract kan niet in {{currency}} worden aangemaakt. Er is geen {{currency}}-prijs ingesteld voor: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" is geen geldige ISO 4217-valutacode",
       "templateCurrencyHasPriceSet": "Deze sjabloon heeft al een prijslijst in {{currency}}. Verwijder die voordat u {{currency}} als basisvaluta instelt.",
-      "standingTerms": "Dit concept bevat terugkerende kortingsvoorwaarden. Bewerk de tabbladen Regels en Kortingen om deze te behouden."
+      "standingTerms": "Dit concept bevat terugkerende kortingsvoorwaarden. Bewerk de tabbladen Regels en Kortingen om deze te behouden.",
+      "renewalDraftNotResumable": "Dit verlengingsconcept is gekopieerd van het contract dat het verlengt, dus de installatiewizard kan het niet wijzigen zonder de contractregels opnieuw op te bouwen. Controleer en activeer het op de contractpagina."
     },
     "pricingSchedule": {
       "endAfterEffective": "De einddatum moet na de ingangsdatum liggen",
@@ -2932,7 +2964,8 @@
         "read": "Toestemming geweigerd: de verlengingswachtrij kan niet worden gelezen",
         "update": "Toestemming geweigerd: de verlengingswachtrij kan niet worden bijgewerkt",
         "ownerOtherTenant": "Toestemming geweigerd: verlengingen kunnen niet worden toegewezen aan een gebruiker van een andere tenant.",
-        "contractOtherTenant": "Toestemming geweigerd: de verlenging kan niet worden voltooid met een contract van een andere tenant."
+        "contractOtherTenant": "Toestemming geweigerd: de verlenging kan niet worden voltooid met een contract van een andere tenant.",
+        "clientScope": "Toegang geweigerd: er kan geen verlengingsconcept voor deze klant worden gemaakt"
       },
       "clientContractIdRequired": "Contract-ID van de klant is verplicht.",
       "workItemNotFound": "Verlengingswerkitem niet gevonden. Mogelijk is het bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
@@ -2943,7 +2976,19 @@
       "ownerUnavailable": "De geselecteerde eigenaar van de verlenging is niet meer beschikbaar. Vernieuw de pagina en probeer het opnieuw.",
       "activatedContractIdRequired": "Contract-ID van de geactiveerde verlenging is verplicht.",
       "contractNotActive": "Het geactiveerde verlengingscontract is niet meer actief. Vernieuw de pagina en probeer het opnieuw.",
-      "manualRetryDueOnly": "Handmatig opnieuw proberen is alleen mogelijk voor vervallen verlengingscycli."
+      "manualRetryDueOnly": "Handmatig opnieuw proberen is alleen mogelijk voor vervallen verlengingscycli.",
+      "draftDatesNotComputable": "Dit contract heeft geen bruikbare looptijddatums, dus een verlengingsconcept kan niet worden gedateerd. Stel eerst de startdatum in.",
+      "draftSystemManaged": "Door het systeem beheerde standaardcontracten dienen alleen voor toewijzing en kunnen daarom niet worden verlengd.",
+      "draftStatusNotEligible": "Een verlengingsconcept kan alleen worden gemaakt zolang de verlenging openstaat.",
+      "activation": {
+        "startsBeforeSourceStart": "Het verlengingscontract begint op {{successorStart}}, op of voor de start van de aflopende looptijd ({{sourceStart}}). Pas de startdatum van het verlengingsconcept aan zodat deze na de verlengde looptijd valt.",
+        "assignmentActivationRequired": "Gebruik ‘Actief maken’ voor de toewijzing van het verlengingsconcept.",
+        "conflictingSuccessor": "Deze verlenging is gekoppeld aan een ander opvolgend contract of is al voltooid. Vernieuw de verlengingslijst en open het gekoppelde contract.",
+        "ambiguousSourceAssignment": "Meerdere oorspronkelijke toewijzingen komen overeen met deze verlenging. Koppel het concept aan één verlengingsitem voordat u het activeert.",
+        "sourceInvoicedPastBoundary": "Voor het aflopende contract bestaat al een factuur die dienstverlening vanaf {{successorStart}} dekt (factuur {{invoice}}). Pas de startdatum van het verlengingsconcept aan zodat deze na de gefactureerde periode begint.",
+        "successorAssignmentInactive": "Dit verlengingscontract heeft nog geen actieve klanttoewijzing. Zet de toewijzing op actief om de verlenging te voltooien.",
+        "notLinked": "Dat contract is niet de verlenging van dit contract. Vernieuw de pagina en probeer het opnieuw."
+      }
     }
   },
   "wizardFirstInvoice": {

@@ -1241,6 +1241,10 @@
       "status": "Estado"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "El borrador de renovación «{{draftName}}» ({{draftDates}}) está vinculado a {{contractName}}. Al reemplazarlo se desvincula ese borrador —permanece como un borrador de contrato normal y ya no completará esta renovación— y se crea un borrador nuevo para el plazo que está terminando.",
+        "title": "¿Reemplazar el borrador de renovación?"
+      },
       "terminate": {
         "clientSuffix": " para {{clientName}}",
         "message": "¿Está seguro de que desea rescindir \"{{contractName}}\"{{clientSuffix}}?",
@@ -1252,6 +1256,17 @@
     },
     "errors": {
       "failedToFetch": "No se pudieron recuperar los contratos del cliente"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Días desde el fin",
+        "endedOn": "Plazo finalizado"
+      },
+      "description": "Contratos con renovación automática cuyo plazo ya terminó. No se renuevan ni se facturan con efecto retroactivo de forma automática: cree un borrador de renovación, ajuste sus fechas y actívelo, o confirme la no renovación.",
+      "title": "Contratos con renovación automática vencidos",
+      "lookback": "Plazos que terminaron en los últimos {{days}} días.",
+      "truncated": "Solo se muestran los {{shown}} más recientes.",
+      "loadMore": "Siguiente"
     },
     "loading": "Cargando contratos del cliente...",
     "po": {
@@ -1268,18 +1283,22 @@
     },
     "toasts": {
       "failedToActivate": "No se pudo activar el contrato",
+      "failedToCreateRenewalDraft": "No se pudo crear el borrador de renovación",
       "failedToDelete": "No se pudo eliminar el contrato",
       "failedToMarkNonRenewing": "No se pudo marcar la renovación como no renovable",
       "failedToMarkRenewing": "No se pudo marcar la renovación como renovable",
       "failedToRestore": "No se pudo restaurar el contrato",
       "failedToResumeDraft": "No se pudo reanudar el borrador",
-      "failedToTerminate": "No se pudo rescindir el contrato"
+      "failedToTerminate": "No se pudo rescindir el contrato",
+      "renewalDraftStartsToday": "Este plazo ya había terminado, así que el borrador de renovación empieza hoy ({{date}}) y no el día siguiente a la fecha de fin anterior. Revise sus fechas antes de activarlo."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Crear borrador de renovación",
         "markNonRenewing": "Marcar como no renovable",
         "markRenewing": "Marcar como renovable",
-        "openMenu": "Abrir acciones de renovación"
+        "openMenu": "Abrir acciones de renovación",
+        "replaceRenewalDraft": "Reemplazar borrador de renovación"
       },
       "columns": {
         "actions": "Acciones",
@@ -1287,6 +1306,8 @@
         "contract": "Contrato",
         "daysUntilDue": "Días hasta el vencimiento",
         "decisionDue": "Decisión pendiente",
+        "renewal": "Renovación",
+        "renewalDraft": "Borrador de renovación",
         "status": "Estado",
         "type": "Tipo"
       },
@@ -1294,6 +1315,15 @@
       "empty": "No hay próximas renovaciones para la ventana seleccionada.",
       "filterAriaLabel": "Filtrar próximas renovaciones",
       "filterPlaceholder": "Filtrar próximas renovaciones...",
+      "openEnded": "sin fecha de fin",
+      "overdueDays": "{{count}} días de retraso",
+      "renewal": {
+        "auto": "Se renueva automáticamente el {{date}}",
+        "manual": "Manual",
+        "none": "Ninguna",
+        "termMonths": "{{count}} meses",
+        "until": "hasta {{date}}"
+      },
       "status": {
         "completed": "Completado",
         "nonRenewing": "No renovable",
@@ -2891,7 +2921,8 @@
       "notAllowed": "Uno de los valores del contrato no está permitido. Revise el formulario e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio del contrato.",
       "missingFieldNamed": "Falta un campo obligatorio del contrato: {{field}}.",
-      "deleteFailed": "Algo salió mal al eliminar este contrato. Indique la referencia {{ref}} al contactar con soporte."
+      "deleteFailed": "Algo salió mal al eliminar este contrato. Indique la referencia {{ref}} al contactar con soporte.",
+      "clientScopeDenied": "Permiso denegado: no puede actualizar los contratos de este cliente"
     },
     "wizard": {
       "permissions": {
@@ -2915,7 +2946,8 @@
       "currencyPricingMissing": "No se puede crear el contrato en {{currency}}. No hay precio en {{currency}} para: {{services}}.",
       "invalidTemplateCurrency": "«{{currency}}» no es un código de moneda ISO 4217 válido",
       "templateCurrencyHasPriceSet": "Esta plantilla ya tiene una lista de precios en {{currency}}. Elimínela antes de convertir {{currency}} en la moneda base.",
-      "standingTerms": "Este borrador tiene condiciones de descuento recurrentes. Edite las pestañas Líneas y Descuentos para conservarlas."
+      "standingTerms": "Este borrador tiene condiciones de descuento recurrentes. Edite las pestañas Líneas y Descuentos para conservarlas.",
+      "renewalDraftNotResumable": "Este borrador de renovación se copió del contrato que renueva, así que el asistente de configuración no puede editarlo sin reconstruir sus líneas de contrato. Revíselo y actívelo en la página del contrato."
     },
     "pricingSchedule": {
       "endAfterEffective": "La fecha de fin debe ser posterior a la fecha de entrada en vigor",
@@ -2932,7 +2964,8 @@
         "read": "Permiso denegado: no se puede leer la cola de renovaciones",
         "update": "Permiso denegado: no se puede actualizar la cola de renovaciones",
         "ownerOtherTenant": "Permiso denegado: no se pueden asignar renovaciones a un usuario de otro inquilino.",
-        "contractOtherTenant": "Permiso denegado: no se puede completar la renovación con un contrato de otro inquilino."
+        "contractOtherTenant": "Permiso denegado: no se puede completar la renovación con un contrato de otro inquilino.",
+        "clientScope": "Permiso denegado: no puede crear un borrador de renovación para este cliente"
       },
       "clientContractIdRequired": "Se requiere el id del contrato del cliente.",
       "workItemNotFound": "No se encontró el elemento de trabajo de renovación. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
@@ -2943,7 +2976,19 @@
       "ownerUnavailable": "El responsable de renovación seleccionado ya no está disponible. Actualice la página e inténtelo de nuevo.",
       "activatedContractIdRequired": "Se requiere el id del contrato de renovación activado.",
       "contractNotActive": "El contrato de renovación activado ya no está activo. Actualice la página e inténtelo de nuevo.",
-      "manualRetryDueOnly": "El reintento manual solo está disponible para los ciclos de renovación vencidos."
+      "manualRetryDueOnly": "El reintento manual solo está disponible para los ciclos de renovación vencidos.",
+      "draftDatesNotComputable": "Este contrato no tiene fechas de plazo utilizables, por lo que no se puede fechar un borrador de renovación. Primero establezca su fecha de inicio.",
+      "draftSystemManaged": "Los contratos predeterminados gestionados por el sistema solo sirven para la atribución, por lo que no se pueden renovar.",
+      "draftStatusNotEligible": "Un borrador de renovación solo se puede crear mientras la renovación está abierta.",
+      "activation": {
+        "startsBeforeSourceStart": "El contrato de renovación comienza el {{successorStart}}, en la fecha de inicio del plazo que vence o antes ({{sourceStart}}). Ajuste la fecha de inicio del borrador de renovación para que siga al plazo que renueva.",
+        "assignmentActivationRequired": "Utilice «Establecer como activo» en la asignación del borrador de renovación.",
+        "conflictingSuccessor": "Esta renovación está vinculada a otro contrato sucesor o ya se ha completado. Actualice la cola de renovaciones y abra el contrato vinculado.",
+        "ambiguousSourceAssignment": "Varias asignaciones de origen coinciden con esta renovación. Vincule el borrador a un único elemento de renovación antes de activarlo.",
+        "sourceInvoicedPastBoundary": "El contrato que vence ya tiene una factura que cubre servicio a partir del {{successorStart}} (factura {{invoice}}). Ajuste la fecha de inicio del borrador de renovación para que comience después del periodo facturado.",
+        "successorAssignmentInactive": "Este contrato de renovación aún no tiene una asignación de cliente activa. Active su asignación para completar la renovación.",
+        "notLinked": "Ese contrato no es la renovación de este contrato. Actualice la página e inténtelo de nuevo."
+      }
     }
   },
   "wizardFirstInvoice": {

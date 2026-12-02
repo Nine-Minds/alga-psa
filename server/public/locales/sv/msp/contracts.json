@@ -1241,6 +1241,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Förnyelseutkastet ”{{draftName}}” ({{draftDates}}) är kopplat till {{contractName}}. Att ersätta det kopplar bort utkastet — det blir ett vanligt avtalsutkast och slutför inte längre den här förnyelsen — och ett nytt utkast skapas för den avtalstid som nu tar slut.",
+        "title": "Ersätta förnyelseutkastet?"
+      },
       "terminate": {
         "clientSuffix": " för {{clientName}}",
         "message": "Vill du avsluta ”{{contractName}}”{{clientSuffix}}?",
@@ -1252,6 +1256,17 @@
     },
     "errors": {
       "failedToFetch": "Det gick inte att hämta kundavtal"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dagar sedan slutet",
+        "endedOn": "Avtalstiden slutade"
+      },
+      "description": "Avtal med automatisk förnyelse vars avtalstid redan har löpt ut. De förnyas inte och efterfaktureras inte automatiskt: skapa ett förnyelseutkast, justera datumen och aktivera det, eller bekräfta att avtalet inte förnyas.",
+      "title": "Förfallna avtal med automatisk förnyelse",
+      "lookback": "Avtalstider som löpte ut under de senaste {{days}} dagarna.",
+      "truncated": "Endast de {{shown}} senaste visas.",
+      "loadMore": "Nästa"
     },
     "loading": "Läser in kundavtal…",
     "po": {
@@ -1268,18 +1283,22 @@
     },
     "toasts": {
       "failedToActivate": "Det gick inte att aktivera avtalet",
+      "failedToCreateRenewalDraft": "Det gick inte att skapa förnyelseutkastet",
       "failedToDelete": "Det gick inte att radera avtalet",
       "failedToMarkNonRenewing": "Det gick inte att markera att förnyelsen inte ska genomföras",
       "failedToMarkRenewing": "Det gick inte att markera att förnyelsen ska genomföras",
       "failedToRestore": "Det gick inte att återställa avtalet",
       "failedToResumeDraft": "Det gick inte att återuppta utkastet",
-      "failedToTerminate": "Det gick inte att avsluta avtalet"
+      "failedToTerminate": "Det gick inte att avsluta avtalet",
+      "renewalDraftStartsToday": "Den här perioden hade redan löpt ut, så förnyelseutkastet börjar i dag ({{date}}) och inte dagen efter det gamla slutdatumet. Granska datumen innan du aktiverar det."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Skapa förnyelseutkast",
         "markNonRenewing": "Markera som ej förnyas",
         "markRenewing": "Markera som förnyas",
-        "openMenu": "Öppna förnyelseåtgärder"
+        "openMenu": "Öppna förnyelseåtgärder",
+        "replaceRenewalDraft": "Ersätt förnyelseutkast"
       },
       "columns": {
         "actions": "Åtgärder",
@@ -1287,6 +1306,8 @@
         "contract": "Avtal",
         "daysUntilDue": "Dagar till sista datum",
         "decisionDue": "Sista beslutsdatum",
+        "renewal": "Förnyelse",
+        "renewalDraft": "Förnyelseutkast",
         "status": "Status",
         "type": "Typ"
       },
@@ -1294,6 +1315,15 @@
       "empty": "Inga kommande förnyelser för det valda intervallet.",
       "filterAriaLabel": "Filtrera kommande förnyelser",
       "filterPlaceholder": "Filtrera kommande förnyelser…",
+      "openEnded": "tills vidare",
+      "overdueDays": "{{count}} dagar försenat",
+      "renewal": {
+        "auto": "Förnyas automatiskt {{date}}",
+        "manual": "Manuell",
+        "none": "Ingen",
+        "termMonths": "{{count}} mån",
+        "until": "till {{date}}"
+      },
       "status": {
         "completed": "Slutförd",
         "nonRenewing": "Förnyas inte",
@@ -2891,7 +2921,8 @@
       "notAllowed": "Ett av avtalsvärdena är inte tillåtet. Granska formuläret och försök igen.",
       "missingField": "Ett obligatoriskt avtalsfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt avtalsfält saknas: {{field}}.",
-      "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten."
+      "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten.",
+      "clientScopeDenied": "Åtkomst nekad: avtal för den här kunden kan inte uppdateras"
     },
     "wizard": {
       "permissions": {
@@ -2915,7 +2946,8 @@
       "currencyPricingMissing": "Avtalet kan inte skapas i {{currency}}. Inget pris i {{currency}} är angivet för: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" är inte en giltig ISO 4217-valutakod",
       "templateCurrencyHasPriceSet": "Den här mallen har redan en prislista i {{currency}}. Ta bort den innan {{currency}} blir basvaluta.",
-      "standingTerms": "Det här utkastet har löpande rabattvillkor. Redigera flikarna Rader och Rabatter för att bevara villkoren."
+      "standingTerms": "Det här utkastet har löpande rabattvillkor. Redigera flikarna Rader och Rabatter för att bevara villkoren.",
+      "renewalDraftNotResumable": "Det här förnyelseutkastet kopierades från avtalet det förnyar, så konfigurationsguiden kan inte ändra det utan att bygga om dess avtalsrader. Granska och aktivera det på avtalssidan."
     },
     "pricingSchedule": {
       "endAfterEffective": "Slutdatum måste vara efter datumet då ändringen börjar gälla",
@@ -2932,7 +2964,8 @@
         "read": "Åtkomst nekad: förnyelsekön kan inte läsas",
         "update": "Åtkomst nekad: förnyelsekön kan inte uppdateras",
         "ownerOtherTenant": "Åtkomst nekad: förnyelser kan inte tilldelas en användare från en annan organisation.",
-        "contractOtherTenant": "Åtkomst nekad: förnyelsen kan inte slutföras med ett avtal från en annan organisation."
+        "contractOtherTenant": "Åtkomst nekad: förnyelsen kan inte slutföras med ett avtal från en annan organisation.",
+        "clientScope": "Åtkomst nekad: det går inte att skapa ett förnyelseutkast för den här kunden"
       },
       "clientContractIdRequired": "Kundavtals-ID krävs.",
       "workItemNotFound": "Förnyelseposten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
@@ -2943,7 +2976,19 @@
       "ownerUnavailable": "Den valda förnyelseansvariga är inte längre tillgänglig. Ladda om sidan och försök igen.",
       "activatedContractIdRequired": "ID för det aktiverade förnyelseavtalet krävs.",
       "contractNotActive": "Det aktiverade förnyelseavtalet är inte längre aktivt. Ladda om sidan och försök igen.",
-      "manualRetryDueOnly": "Manuellt återförsök är bara tillgängligt för förnyelsecykler vars förnyelsedatum har nåtts."
+      "manualRetryDueOnly": "Manuellt återförsök är bara tillgängligt för förnyelsecykler vars förnyelsedatum har nåtts.",
+      "draftDatesNotComputable": "Det här avtalet har inga användbara avtalstidsdatum, så ett förnyelseutkast kan inte dateras. Ange först dess startdatum.",
+      "draftSystemManaged": "Systemhanterade standardavtal används bara för härledning och kan därför inte förnyas.",
+      "draftStatusNotEligible": "Ett förnyelseutkast kan bara skapas medan förnyelsen är öppen.",
+      "activation": {
+        "startsBeforeSourceStart": "Förnyelseavtalet börjar {{successorStart}}, på eller före startdatumet för avtalstiden som löper ut ({{sourceStart}}). Justera förnyelseutkastets startdatum så att det följer efter avtalstiden det förnyar.",
+        "assignmentActivationRequired": "Använd ”Ange som aktiv” för förnyelseutkastets tilldelning.",
+        "conflictingSuccessor": "Den här förnyelsen är kopplad till ett annat efterföljande avtal eller är redan slutförd. Uppdatera förnyelselistan och öppna det länkade avtalet.",
+        "ambiguousSourceAssignment": "Flera ursprungliga tilldelningar matchar den här förnyelsen. Koppla utkastet till ett enda förnyelseärende innan du aktiverar det.",
+        "sourceInvoicedPastBoundary": "Avtalet som löper ut har redan en faktura som täcker tjänster från och med {{successorStart}} (faktura {{invoice}}). Justera förnyelseutkastets startdatum så att det börjar efter den fakturerade perioden.",
+        "successorAssignmentInactive": "Det här förnyelseavtalet har ännu ingen aktiv kundtilldelning. Aktivera tilldelningen för att slutföra förnyelsen.",
+        "notLinked": "Det avtalet är inte förnyelsen av det här avtalet. Ladda om sidan och försök igen."
+      }
     }
   },
   "wizardFirstInvoice": {
