@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { readFileSync } from 'node:fs';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
 import type { MigrationJobDetails, MigrationJobState } from '../../../lib/migrations/types';
@@ -61,7 +61,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 const progress = { phase: 1, state: 'pending', plannedCount: 3, appliedCount: 1, skippedCount: 0, failedCount: 2 };
 const details = { migrationJobId: 'job-123', state: 'queued', sourceFileName: 'Customer.amp', configuration: {}, entityCounts: { contacts: progress, work_items: progress } } as unknown as MigrationJobDetails;
 const copy = (language = locale.language) => JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/settings.json`, 'utf8')).importExport.migration;
-const translator = () => useTranslation('msp/settings').t;
+const translator = (namespace = 'msp/settings') => renderHook(() => useTranslation(namespace)).result.current.t;
 const element = (id: string) => document.getElementById(id)!;
 
 beforeEach(() => {
@@ -148,7 +148,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
       for (const [slug] of seeded) {
         expect(screen.getByRole('option', { name: pack.quickAddAsset.assetTypes[slug] })).toHaveValue(slug);
       }
-      const tAssets = useTranslation('msp/assets').t;
+      const tAssets = translator('msp/assets');
       for (const [slug, name] of seeded) {
         expect(migrationAssetTypeLabel({ slug, name: `Tenant ${name}`, isBuiltin: true }, tAssets)).toBe(`Tenant ${name}`);
         expect(migrationAssetTypeLabel({ slug, name, isBuiltin: false }, tAssets)).toBe(name);
