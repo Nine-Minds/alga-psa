@@ -143,6 +143,12 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Per-seat recurring services (feature/contract-services-per-seat-recurring-quantities)
   // seed billing_cycle_alignment in their preset fixtures after the snapshot.
   'server/src/test/integration/contractServicesPerSeatPreset.integration.test.ts',
+  // Contract renewal automation (feature/contract_renewal_automation) seeds
+  // billing_cycle_alignment on cloned renewal-draft and auto-renewed contract
+  // fixtures; it landed after the pass-0 snapshot.
+  'packages/billing/tests/renewalDraftClone.db.test.ts',
+  'packages/jobs/tests/autoRenewalExtension.db.test.ts',
+  'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -422,6 +428,17 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/billing/src/services/accountingExportServicePeriods.ts',
   'server/src/test/integration/accounting/fixedLineMultiServicePeriods.integration.test.ts',
   'server/src/test/unit/accounting/accountingExportServicePeriods.test.ts',
+  // Contract renewal automation (feature/contract_renewal_automation) activates
+  // successor renewal drafts and splits the final cycle's remaining recurring
+  // service periods across the expiring and renewed contracts; it landed after
+  // the pass-0 snapshot.
+  'packages/billing/src/services/renewalActivationService.ts',
+  'packages/billing/src/services/renewalServicePeriodRemainder.ts',
+  'packages/billing/tests/renewalServicePeriodRemainder.test.ts',
+  'packages/billing/tests/renewalDraftClone.db.test.ts',
+  'packages/jobs/tests/autoRenewalExtension.db.test.ts',
+  'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
+  'server/src/test/unit/billing/renewalActivationCompletion.db.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the
