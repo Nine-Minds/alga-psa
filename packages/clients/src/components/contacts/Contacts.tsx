@@ -120,9 +120,13 @@ interface ContactsProps {
   initialPage?: ContactsPageData;
   clientId?: string;
   preSelectedClientId?: string;
+  /** True when a parent shell (the Individuals/Groups tabs) already shows the heading. */
+  hideHeading?: boolean;
+  /** True when the parent shell owns the page padding. */
+  contained?: boolean;
 }
 
-const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId }) => {
+const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId, hideHeading = false, contained = false }) => {
   const { t } = useTranslation('msp/contacts');
   const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
   const tagChoices = useListTagChoices('contact');
@@ -921,11 +925,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   }
 
   return (
-    <div className="p-6">
+    <div className={contained ? 'px-6 pb-6' : 'p-6'}>
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">
-            {t('contactsPage.heading', { defaultValue: 'Contacts' })}
-          </h1>
+          {hideHeading
+            ? <span aria-hidden="true" />
+            : (
+              <h1 className="text-2xl font-bold">
+                {t('contactsPage.heading', { defaultValue: 'Contacts' })}
+              </h1>
+            )}
           <div className="flex items-center gap-2">
             <Button
               id="new-contact-dialog-button"
