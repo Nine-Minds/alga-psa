@@ -212,3 +212,28 @@ normalization and its query inputs; rate resolution is untouched.
 `docs/evidence/alga-2026-0003120-draft/` is left alone.
 
 Do not push or merge the PR; Mission Control owns subsequent publication.
+
+## Bucket review correction handoff (2026-12-02)
+
+The two remaining bucket findings are corrected in the working tree: recorded
+allowances settle once in their closing service period, and the first window
+after a preserved allowance can recover rollover by its adjacent end boundary.
+See PR_BODY.md for the settlement semantics. All 108 focused tests pass across
+bucket periods, engine bucket timing, pure charge computation and charge
+resolution. Billing TypeScript checking passes; diff whitespace checks pass.
+No database, container or browser was used in this round.
+
+`git fetch origin main` succeeded and advanced the local tracking ref to
+`a41cb6a448`. It contains 45 commits absent from HEAD (`8b5f101fe0`), including
+merged ticket-charge work. None changes the bucket implementation or tests
+modified in this round. No merge is currently in progress; the earlier real
+two-parent merges remain intact.
+
+The requested staging/commit attempt failed before staging because the sandbox
+denied creation of
+`/Users/natalliabukhtsik/Desktop/projects/alga-psa/.git/worktrees/alga-psa-mc12/index.lock`.
+Per operator instruction, it was not retried. Mission Control must commit the
+eight changed files, then merge the fetched main on the host and run focused
+checks on any integration conflicts. The remaining merge could not be completed
+without the same prohibited index write. Nothing was pushed. The unrelated
+`docs/evidence/alga-2026-0003120-draft/` remains untracked and untouched.

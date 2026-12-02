@@ -731,7 +731,40 @@ describe("bucketUsageService period selection", () => {
     );
 
     expect(state.insertedRecord).toMatchObject({ period_start: "2025-05-01", period_end: "2025-05-31" });
-    expect(record).toMatchObject({ period_start: "2025-05-01", period_end: "2025-05-31" });
+    expect(record).toMatchObject({ period_start: "2025-05-01", period_end: "2025-05-31", rolled_over_minutes: 0 });
+  });
+
+  it.each([false, true])("carries the preserved quarter's unused 1500 minutes into April (materialized: %s)", async (materialized) => {
+    const recordedQuarter = {
+      usage_id: "usage-quarter", tenant: "test-tenant", client_id: "client-1",
+      contract_line_id: "plan-1", service_catalog_id: "service-1", bucket_id: "bucket-1",
+      period_start: "2025-01-01", period_end: "2025-03-31",
+      minutes_used: 900, overage_minutes: 0, rolled_over_minutes: 600,
+    };
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: "quarterly", clientBillingCycle: "monthly", planStartDate: "2025-01-01",
+      currentRecurringPeriod: materialized ? {
+        schedule_key: "schedule-client", service_period_start: "2025-04-01", service_period_end: "2025-05-01",
+      } : null,
+      previousRecurringPeriod: materialized ? {
+        schedule_key: "schedule-client", service_period_start: "2025-03-01", service_period_end: "2025-04-01",
+      } : null,
+      previousBucketUsage: recordedQuarter,
+      recordedBucketUsage: [recordedQuarter,
+        { ...recordedQuarter, bucket_id: "other-pool", minutes_used: 0 },
+        { ...recordedQuarter, tenant: "other-tenant", minutes_used: 0 },
+      ],
+    });
+    const april = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2025-04-01");
+    expect(april).toMatchObject({ period_start: "2025-04-01", period_end: "2025-04-30", rolled_over_minutes: 1500 });
+    expect(state.insertedRecord).toMatchObject({ rolled_over_minutes: 1500 });
+    // Only unused base allowance rolls; the prior 600 rollover never compounds.
+    const update = buildBucketUsageUpdateTransaction({ currentUsage: { ...april, total_minutes: 2400 } });
+    await updateBucketUsageMinutes(update.trx, april.usage_id, 4000);
+    expect(update.state.updates).toEqual([
+      { tableName: "bucket_usage", payload: { minutes_used: 4000, overage_minutes: 100 } },
+    ]);
   });
 
   it("steps a preserved quarterly client-cadence line back one client month for rollover", async () => {

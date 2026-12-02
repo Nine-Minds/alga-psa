@@ -242,6 +242,31 @@ covering the entry date, the service continues the cadence evidenced by those
 recorded boundaries, retaining rollover on that cadence. It refuses a new window
 that would overlap recorded usage or whose historical cadence cannot be resolved.
 
+**Preserved bucket allowances settle once, when their recorded window ends.**
+The invoice reader selects allowance rows whose inclusive end falls inside the
+selected service period's half-open boundaries. A January–March usage row thus
+settles in the March service period, including overage recorded in February;
+January and February do not bill that still-open allowance. The original usage
+dates and full allowance remain intact, and the March recurring record carries
+the invoice link. This avoids both dropping a quarterly row from every monthly
+invoice and charging its cumulative overage on every overlap. In the reverse
+transition, monthly allowances inside a quarterly service period settle
+independently, without pooling their unused allowances. April's rollover first
+uses the usual previous-period lookup, then accepts a recorded allowance ending
+March 31 even when it began January 1. A 2,400-minute quarter with 900 minutes used
+carries 1,500 minutes into April; prior rollover does not compound, and the
+fallback never carries allowance across an unrecorded gap. No stored usage or
+fixed-line amount changes.
+
+The bucket review corrections pass 108 tests across the focused bucket-period,
+engine bucket-timing, pure compute and charge-resolution suites. The engine
+regression evaluates the database reader's actual predicates across six monthly
+windows, with and without persisted timing, and asserts one 300.00 overage charge
+for a quarter with 2,700 used minutes and a 60.00/hour overage rate. April boundary
+tests cover materialized and fallback periods, pool/tenant isolation, and the
+resulting 100-minute overage after a 4,000-minute draw against 3,900 available.
+Billing TypeScript checking also passes (`tsc --noEmit --incremental false`).
+
 **The overview authorizes the owning client before reading billing details.**
 `billing:read` alone does not grant access to every client. An out-of-scope MSP
 caller receives a permission error before contract lines, the client cycle or the

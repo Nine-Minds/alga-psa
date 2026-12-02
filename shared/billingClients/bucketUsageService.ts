@@ -916,7 +916,18 @@ export async function findOrCreateCurrentBucketUsageRecord(
                 period_start: prevPeriodStartISO,
                 period_end: prevPeriodEndISO,
             })
-            .first<IBucketUsage | undefined>();
+            .first<IBucketUsage | undefined>()
+            // A preserved allowance can start on the old cadence. Its closing
+            // boundary, not a start derived from the new cadence, establishes
+            // adjacency. Do not carry allowance across an unrecorded gap.
+            ?? await db.table('bucket_usage')
+                .where({
+                    tenant,
+                    bucket_id: draw.bucketId,
+                    period_end: toISODate(periodStart.subtract({ days: 1 })),
+                })
+                .orderBy('period_start', 'desc')
+                .first<IBucketUsage | undefined>();
 
         if (previousRecord) {
             const totalMinutesInPeriod = draw.totalMinutes;
