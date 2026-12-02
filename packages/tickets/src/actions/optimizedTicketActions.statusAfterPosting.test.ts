@@ -38,11 +38,6 @@ vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
   assertActorMayAssign: vi.fn(async () => undefined),
 }));
 
-vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
-  publishTicketTransitionsAfterCommit: vi.fn(async () => []),
-  captureTicketTransitionSnapshot: vi.fn(async () => null),
-}));
-
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) =>
     action(currentUser, { tenant: currentUser.tenant }, ...args),
@@ -245,6 +240,7 @@ function makeUpdateResult(awaitValue: unknown, returningValue: unknown) {
 function buildTrx(params: {
   currentTicket?: Record<string, unknown>;
   tenantSettings?: Record<string, unknown>;
+  commentEmailsDisabled?: boolean;
 } = {}) {
   const currentTicket = { ...makeTicket(), ...(params.currentTicket ?? {}) };
 
@@ -279,6 +275,7 @@ function buildTrx(params: {
   };
 
   const statusesTable = {
+    select: () => ({ whereIn: async (_column: string, ids: string[]) => ids.map((id) => makeStatus(id)) }),
     where(whereArgs: Record<string, unknown>) {
       return {
         first: vi.fn(async () => {
@@ -317,6 +314,16 @@ function buildTrx(params: {
     }
     if (table === 'priorities') {
       return { where: vi.fn(() => ({ first: vi.fn(async () => ({ priority_name: 'Normal', is_from_itil_standard: false })) })) };
+    }
+    if (table === 'notification_settings') return { first: async () => undefined };
+    if (table === 'notification_subtypes') {
+      return { where: () => ({ first: async () => ({ id: 11, category_id: 1 }) }) };
+    }
+    if (table === 'tenant_notification_subtype_settings') {
+      return { where: () => ({ first: async () => ({ is_enabled: !params.commentEmailsDisabled }) }) };
+    }
+    if (table === 'tenant_notification_category_settings') {
+      return { where: () => ({ first: async () => undefined }) };
     }
     if (table === 'tenant_settings') {
       return { select: () => ({ first: async () => params.tenantSettings }) };
@@ -530,6 +537,44 @@ describe('status-after-posting: comment + status in one transaction', () => {
       suppress_internal_notifications: false,
       contact_notification_carried_by_comment: true,
     });
+  });
+
+  it('does not claim the comment notified the contact when the update email is the fallback', async () => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
+      callback(buildTrx({ commentEmailsDisabled: true })));
+
+    await addTicketCommentWithCache(
+      'ticket-1', 'Reply', false, false, false,
+      undefined, undefined, undefined, undefined, { statusId: 'status-open-2' },
+    );
+
+    const statusActivity = auditLogInserts.find((row) => row.event_type === 'TICKET_STATUS_CHANGED');
+    expect(statusActivity).toBeDefined();
+    expect(JSON.parse(String(statusActivity?.details ?? '{}'))).not.toHaveProperty('notification_suppression');
+    // Keep the pairing reason on the event: the subscriber resolves it against
+    // the same gate and sends Ticket Updated when the comment cannot notify.
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'TICKET_UPDATED',
+      payload: expect.objectContaining({ contactNotificationCarriedByComment: true }),
+    }));
+  });
+
+  it.each([false, true])('carries internal suppression=%s through the status transition publisher', async (suppressInternalNotifications) => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    await addTicketCommentWithCache(
+      'ticket-1', 'Internal note', true, false, false,
+      undefined, undefined, undefined, undefined,
+      { statusId: 'status-open-2', suppressContactNotifications: true, suppressInternalNotifications },
+    );
+
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'TICKET_STATUS_CHANGED',
+      payload: expect.objectContaining({
+        suppressContactNotifications: true,
+        suppressInternalNotifications,
+      }),
+    }));
   });
 
   it('leaves an internal note’s suppressed status change reading as genuinely silent', async () => {

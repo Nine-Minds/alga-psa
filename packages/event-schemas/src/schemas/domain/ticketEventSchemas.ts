@@ -135,6 +135,7 @@ export type TicketResponseStateChangedEventPayload = z.infer<
 >;
 
 export const ticketStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  ...notificationSuppressionPayloadFields,
   ticketId: ticketIdSchema,
   previousStatusId: statusIdSchema('Previous status ID'),
   newStatusId: statusIdSchema('New status ID'),

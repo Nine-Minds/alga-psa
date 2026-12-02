@@ -1,3 +1,8 @@
+import {
+  readNotificationGate,
+  contactCommentEmailEnabled as isContactCommentEmailEnabled,
+  type NotificationGate,
+} from '@alga-psa/notifications/lib/ticketEmailNotificationGate';
 import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { getEventBus } from '../index';
 import {
@@ -494,13 +499,6 @@ async function getCachedTicketForEmail(
  * (tenant, subtypeName) and reused across every recipient of a single event,
  * so a team-wide fan-out doesn't repeat four small lookups per recipient.
  */
-type NotificationGate =
-  | { kind: 'allowed'; subtype: { id: number; category_id: number } }
-  | { kind: 'globally-disabled' }
-  | { kind: 'subtype-missing' }
-  | { kind: 'subtype-disabled' }
-  | { kind: 'category-disabled'; categoryId: number };
-
 const NOTIFICATION_GATE_CACHE_TTL_MS = 30_000;
 const notificationGateCache = new Map<
   string,
@@ -519,39 +517,7 @@ async function resolveNotificationGate(
     return cached.value;
   }
 
-  const scopedDb = tenantDb(knex, tenantId);
-  const settings = await scopedDb.table('notification_settings').first();
-
-  let gate: NotificationGate;
-
-  if (settings && !settings.is_enabled) {
-    gate = { kind: 'globally-disabled' };
-  } else {
-    const subtype = await scopedDb.table('notification_subtypes')
-      .where({ name: subtypeName })
-      .first();
-
-    if (!subtype) {
-      gate = { kind: 'subtype-missing' };
-    } else {
-      const [subtypeSetting, categorySetting] = await Promise.all([
-        scopedDb.table('tenant_notification_subtype_settings')
-          .where({ subtype_id: subtype.id })
-          .first(),
-        scopedDb.table('tenant_notification_category_settings')
-          .where({ category_id: subtype.category_id })
-          .first(),
-      ]);
-
-      if (subtypeSetting && !subtypeSetting.is_enabled) {
-        gate = { kind: 'subtype-disabled' };
-      } else if (categorySetting && !categorySetting.is_enabled) {
-        gate = { kind: 'category-disabled', categoryId: subtype.category_id };
-      } else {
-        gate = { kind: 'allowed', subtype: { id: subtype.id, category_id: subtype.category_id } };
-      }
-    }
-  }
+  const gate = await readNotificationGate(knex, tenantId, subtypeName);
 
   notificationGateCache.set(key, { value: gate, expiresAt: now + NOTIFICATION_GATE_CACHE_TTL_MS });
   if (notificationGateCache.size > 256) {
@@ -571,11 +537,7 @@ async function resolveNotificationGate(
  * per-user preference and rate-limit steps of that send do not apply.
  */
 async function contactCommentEmailEnabled(knex: Knex, tenantId: string): Promise<boolean> {
-  const { subtype } = resolveTicketEmailTemplate('ticket-comment-added', 'Ticket Comment Added', 'client');
-  const gate = await resolveNotificationGate(knex, tenantId, subtype);
-  // A missing subtype row still sends (the gate's own documented fallback);
-  // every other non-allowed kind means nothing reaches the customer.
-  return gate.kind === 'allowed' || gate.kind === 'subtype-missing';
+  return isContactCommentEmailEnabled(knex, tenantId, resolveNotificationGate);
 }
 
 /**

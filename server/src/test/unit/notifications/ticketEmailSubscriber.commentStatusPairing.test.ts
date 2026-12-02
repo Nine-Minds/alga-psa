@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import { ticketStatusChangedEventPayloadSchema } from '@alga-psa/event-schemas/schemas/domain/ticketEventSchemas';
 import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail';
 
 // One action, one customer email: a customer-visible comment that carries a
@@ -15,6 +16,7 @@ import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail'
 
 const state = vi.hoisted(() => ({
   sends: [] as any[],
+  alerts: [] as any[],
   ticket: {} as Record<string, unknown>,
   commentRow: null as Record<string, unknown> | null,
   users: [] as Array<Record<string, unknown>>,
@@ -108,6 +110,26 @@ vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({
   },
 }));
 
+vi.mock('@alga-psa/notifications/actions', () => ({
+  createNotificationFromTemplateInternal: vi.fn(async (_db: unknown, params: unknown) => {
+    state.alerts.push(params);
+  }),
+}));
+vi.mock('@alga-psa/shared/lib/tickets/boardNotificationRules', () => ({
+  resolveBoardNotificationAudience: vi.fn(async () => ({
+    users: [{ userId: 'board-agent', email: 'board-agent@example.com', displayName: 'Board Agent' }],
+    addresses: [{ email: 'board-list@example.com' }],
+  })),
+}));
+vi.mock('@alga-psa/shared/lib/tickets/ticketAssignees', () => ({
+  getAllTicketAssignees: vi.fn(async () => ['user-agent']),
+}));
+vi.mock('../../../lib/notifications/boardNotificationAudience', () => ({
+  filterRecipientsWhoCanReadTicket: async (_db: unknown, _tenant: string, _ticket: string, recipients: unknown[]) => recipients,
+}));
+
+let handleStatusEmail: (event: any) => Promise<void>;
+let handleStatusAlert: (event: any, opts?: any) => Promise<void>;
 let handleTicketCommentAdded: (event: any) => Promise<void>;
 let handleAccumulatedTicketUpdates: (notification: any) => Promise<void>;
 
@@ -188,12 +210,15 @@ const internalSends = () => state.sends.filter((send) => send.to === 'tech@examp
 describe('a comment paired with a status change sends the customer one email', () => {
   beforeAll(async () => {
     ({
-      ticketEmailSubscriberTestHarness: { handleTicketCommentAdded, handleAccumulatedTicketUpdates },
+      ticketEmailSubscriberTestHarness: { handleTicketCommentAdded, handleAccumulatedTicketUpdates, handleTicketStatusChanged: handleStatusEmail },
     } = await import('../../../lib/eventBus/subscribers/ticketEmailSubscriber'));
+    ({ internalNotificationSubscriberTestHarness: { handleTicketStatusChanged: handleStatusAlert } } =
+      await import('../../../lib/eventBus/subscribers/internalNotificationSubscriber'));
   });
 
   beforeEach(() => {
     state.sends.length = 0;
+    state.alerts.length = 0;
     state.disabledSubtypeIds = [];
     state.ticket = ticketRow();
     state.commentRow = {
@@ -363,5 +388,32 @@ describe('a comment paired with a status change sends the customer one email', (
     // The status change the comment carried is the one line it lists.
     expect(toContact[0].context.ticket.changeItems).toHaveLength(1);
     expect(internalSends()).toHaveLength(1);
+  });
+
+  it.each([false, true])('board email and in-app recipients honor internal suppression=%s after schema parsing', async (suppressInternalNotifications) => {
+    const event = {
+      id: 'status-event',
+      payload: ticketStatusChangedEventPayloadSchema.parse({
+        tenantId: TENANT,
+        occurredAt: '2026-12-01T10:00:00.000Z',
+        ticketId: '00000000-0000-4000-8000-000000000001',
+        previousStatusId: '00000000-0000-4000-8000-000000000002',
+        newStatusId: '00000000-0000-4000-8000-000000000003',
+        suppressContactNotifications: true,
+        suppressInternalNotifications,
+      }),
+    };
+    await handleStatusEmail(event);
+    await handleStatusAlert(event, { db: fakeKnex, propagateErrors: true });
+
+    if (suppressInternalNotifications) {
+      expect(state.sends).toEqual([]);
+      expect(state.alerts).toEqual([]);
+    } else {
+      expect(state.sends.map((send) => send.to).sort()).toEqual(['board-agent@example.com', 'board-list@example.com']);
+      expect(state.sends.every((send) => send.template === 'ticket-board-status-entered')).toBe(true);
+      expect(state.alerts).toHaveLength(1);
+      expect(state.alerts[0]).toMatchObject({ user_id: 'board-agent', template_name: 'ticket-board-status-entered' });
+    }
   });
 });

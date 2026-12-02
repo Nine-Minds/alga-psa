@@ -81,6 +81,7 @@ export default defineConfig({
       { find: /^@alga-psa\/tags\/(.*)$/, replacement: path.resolve(__dirname, '../tags/src/$1') },
       { find: /^@alga-psa\/teams$/, replacement: path.resolve(__dirname, '../teams/src/index.ts') },
       { find: /^@alga-psa\/teams\/(.*)$/, replacement: path.resolve(__dirname, '../teams/src/$1') },
+      { find: /^@alga-psa\/notifications\/(.*)$/, replacement: path.resolve(__dirname, '../notifications/src/$1') },
       { find: /^@alga-psa\/tickets$/, replacement: path.resolve(__dirname, './src/index.ts') },
       { find: /^@alga-psa\/tickets\/(.*)$/, replacement: path.resolve(__dirname, './src/$1') },
       { find: /^@alga-psa\/user-composition$/, replacement: path.resolve(__dirname, '../user-composition/src/index.ts') },

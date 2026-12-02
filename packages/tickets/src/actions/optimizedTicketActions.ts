@@ -1,5 +1,6 @@
 'use server';
 
+import { contactCommentEmailEnabled } from '@alga-psa/notifications/lib/ticketEmailNotificationGate';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -3361,6 +3362,7 @@ export async function updateTicketInTransaction(
         escalated: updatedTicket.escalated,
       },
       actorUserId: isSystemActor || collaborator ? undefined : user.user_id,
+      statusChangedPayloadExtras: { suppressContactNotifications, suppressInternalNotifications },
     });
 
     // Build structured changes object with old/new values
@@ -3573,15 +3575,18 @@ export async function updateTicketInTransaction(
     // line ("Morgan changed status from New to In Progress") rather than a
     // generic "ticket updated" entry. The curated diff includes resolved
     // labels for IDs where possible.
-    // The reason rides along with the flags: the timeline reads them as "who was
-    // told", and a comment published on this same transaction already carries the
-    // customer's copy (TicketActivityTimeline.notificationSuppressionAnnotation).
+    // Record the effective contact policy at submit time, using the same tenant
+    // gate as the subscriber. If comment emails are disabled, the update email
+    // is allowed through and this activity must not claim the comment notified them.
+    const contactCopyCarriedByComment = contactNotificationCarriedByComment
+      && await contactCommentEmailEnabled(trx, tenant);
     const notificationSuppressionDetails = suppressContactNotifications
+      && (!contactNotificationCarriedByComment || contactCopyCarriedByComment)
       ? {
           notification_suppression: {
             suppress_contact_notifications: true,
             suppress_internal_notifications: suppressInternalNotifications,
-            ...(contactNotificationCarriedByComment
+            ...(contactCopyCarriedByComment
               ? { contact_notification_carried_by_comment: true }
               : {}),
           },
