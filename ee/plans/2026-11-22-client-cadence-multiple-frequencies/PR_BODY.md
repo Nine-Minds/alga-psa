@@ -816,3 +816,32 @@ the merged pin list. None of main's new commits adds a writer of
 authoring door. See [the merge record](INTEGRATION.md) for the ancestry and
 scope checks. No push, production access or new external resources in this
 round.
+
+
+## Backdated bucket history and localization review (2026-12-02)
+
+Recovered bucket anchors now work in both directions. Calendar-month offsets
+and anchor-derived boundaries keep January 15 in January when February's
+allowance already exists inside the client's quarter. The same calculation
+handles quarterly, semi-annual and annual history, including month-end and
+leap-day anchors. A recovered window must contain the requested usage date;
+recorded boundaries and the overlap refusal remain protected.
+
+The history-conflict error now carries one shared translation key through both
+time-entry and usage action boundaries. All supported language resources and
+both generated pseudo-locales contain its translation.
+
+Validation: the seven new period cases first reproduced six failures in the
+old helper (the forward case passed). After the fix, **155 distinct tests in
+seven focused suites passed**, covering bucket periods, bucket draws, engine
+settlement, charge computation, both action paths and real translation resources
+for every supported locale. Billing TypeScript checking passed; translation
+validation reported zero errors or warnings; `git diff --check` passed. No schema
+changed, so OpenAPI and MCP artifacts did not need regeneration. Earlier invoice
+and browser evidence is retained; no database or browser was used this round.
+
+Fetch and staging were denied by the sandbox at the parent checkout's
+`FETCH_HEAD` and `index.lock`, respectively. No retry or push was made. Mission
+Control must commit these review fixes and integrate main from the host. The
+tracking main still contains 45 commits absent from HEAD; their integration is
+not claimed. See INTEGRATION.md for the handoff.

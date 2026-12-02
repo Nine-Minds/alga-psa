@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Registro de uso não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "bucketUpdateFailed": "Não é possível atualizar o consumo do banco de horas para este registro de uso. Atualize a página e tente novamente.",
+      "bucketPeriodConflict": "O período do banco de horas se sobrepõe a um consumo já registrado. Revise os períodos de consumo anteriores deste banco antes de registrar mais consumo.",
       "invalidValue": "O registro de uso, cliente, serviço ou linha de contrato selecionado é inválido. Atualize a página e tente novamente.",
       "referenceMissing": "O cliente, serviço ou linha de contrato selecionado não é mais válido. Atualize a página e tente novamente.",
       "duplicate": "Já existe um registro de uso conflitante. Atualize a página e tente novamente.",

@@ -675,6 +675,41 @@ describe("bucketUsageService period selection", () => {
     expect(state.insertedRecord).toMatchObject({ rolled_over_minutes: 600 });
   });
 
+  it.each([
+    { anchor: '2025-02-01', end: '2025-02-28', target: '2025-01-15', start: '2025-01-01', expectedEnd: '2025-01-31' },
+    { anchor: '2025-02-01', end: '2025-02-28', target: '2025-03-15', start: '2025-03-01', expectedEnd: '2025-03-31' },
+    { anchor: '2025-02-01', end: '2025-02-28', target: '2025-01-31', start: '2025-01-01', expectedEnd: '2025-01-31' },
+    { anchor: '2025-03-31', end: '2025-04-29', target: '2025-03-30', start: '2025-02-28', expectedEnd: '2025-03-30' },
+    { anchor: '2025-04-01', end: '2025-06-30', target: '2025-03-15', start: '2025-01-01', expectedEnd: '2025-03-31' },
+    { anchor: '2025-07-01', end: '2025-12-31', target: '2025-06-15', start: '2025-01-01', expectedEnd: '2025-06-30' },
+    { anchor: '2024-02-29', end: '2025-02-27', target: '2024-01-15', start: '2023-02-28', expectedEnd: '2024-02-28' },
+  ])('recovers a history window containing $target from anchor $anchor', async ({ anchor, end, target, start, expectedEnd }) => {
+    const clientCycle = anchor === '2025-02-01' ? 'quarterly' : 'annually';
+    const recorded = {
+      usage_id: 'usage-recorded', tenant: 'test-tenant', client_id: 'client-1',
+      contract_line_id: 'plan-1', service_catalog_id: 'service-1', bucket_id: 'bucket-1',
+      period_start: anchor, period_end: end,
+      minutes_used: 900, overage_minutes: 0, rolled_over_minutes: 0,
+    };
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: 'client', clientContractLineId: 'plan-1', contractLineId: 'plan-1',
+      // Stored frequency already confirmed: recover the old cadence from history.
+      billingFrequency: clientCycle, clientBillingCycle: clientCycle, planStartDate: '2023-01-01',
+      currentRecurringPeriod: {
+        schedule_key: 'schedule-client', service_period_start: target.slice(0, 4) + '-01-01',
+        service_period_end: clientCycle === 'quarterly' ? '2025-04-01' : (Number(target.slice(0, 4)) + 1) + '-01-01',
+      },
+      previousRecurringPeriod: null,
+      previousBucketUsage: recorded, recordedBucketUsage: [recorded],
+    });
+
+    const result = await findOrCreateCurrentBucketUsageRecord(trx, 'client-1', 'service-1', target);
+    expect(result).toMatchObject({ period_start: start, period_end: expectedEnd });
+    expect(state.insertedRecord).toMatchObject({ period_start: start, period_end: expectedEnd });
+    expect(result.period_start <= target && target <= result.period_end).toBe(true);
+    expect(recorded).toMatchObject({ period_start: anchor, period_end: end, minutes_used: 900 });
+  });
+
   it.each(['monthly', 'quarterly'])('refuses to open a period over irregular recorded history (%s stored)', async (frequency) => {
     const recorded = {
       usage_id: 'usage-recorded', tenant: 'test-tenant', client_id: 'client-1',

@@ -91,6 +91,14 @@ export function bucketUsageErrorMessage(error: BucketUsageError): string {
     );
 }
 
+/** Shared translation metadata for both time-entry and usage action failures. */
+export function bucketUsageErrorMessageKey(error: BucketUsageError): string | undefined {
+    if (error.code === 'BUCKET_USAGE_PERIOD_CONFLICT') {
+        return 'msp/billing:errors.usage.bucketPeriodConflict';
+    }
+    return undefined;
+}
+
 export function isBucketUsageError(value: unknown): value is BucketUsageError {
     if (value instanceof BucketUsageError) {
         return true;

@@ -603,12 +603,23 @@ function derivePlanAnchorWindow(
     frequency: string,
 ): UsageWindow | null {
     const stepMonths = (monthsPerPeriod: number): UsageWindow => {
-        const monthsDiff = targetDate.since(planStartDate, { largestUnit: 'month' }).months;
-        const periodsDiff = Math.floor(monthsDiff / monthsPerPeriod);
-        const periodStart = planStartDate.add({ months: periodsDiff * monthsPerPeriod });
+        // Whole-month durations truncate toward zero before the anchor. Use
+        // calendar months, then compare the actual boundary to include dates
+        // before a recovered history anchor (including partial months).
+        const monthsDiff = (targetDate.year - planStartDate.year) * 12
+            + targetDate.month - planStartDate.month;
+        let periodsDiff = Math.floor(monthsDiff / monthsPerPeriod);
+        let periodStart = planStartDate.add({ months: periodsDiff * monthsPerPeriod });
+        if (Temporal.PlainDate.compare(periodStart, targetDate) > 0) {
+            periodsDiff -= 1;
+            periodStart = planStartDate.add({ months: periodsDiff * monthsPerPeriod });
+        }
+        // Derive both boundaries from the anchor: adding to a constrained
+        // February date would lose a month-end or leap-day anchor.
+        const nextPeriodStart = planStartDate.add({ months: (periodsDiff + 1) * monthsPerPeriod });
         return {
             periodStart,
-            periodEnd: periodStart.add({ months: monthsPerPeriod }).subtract({ days: 1 }),
+            periodEnd: nextPeriodStart.subtract({ days: 1 }),
             billingFrequency: frequency,
         };
     };
@@ -634,15 +645,8 @@ function derivePlanAnchorWindow(
         case 'semi-annually':
         case 'semi_annually':
             return stepMonths(6);
-        case 'annually': {
-            const yearsDiff = targetDate.since(planStartDate, { largestUnit: 'year' }).years;
-            const periodStart = planStartDate.add({ years: yearsDiff });
-            return {
-                periodStart,
-                periodEnd: periodStart.add({ years: 1 }).subtract({ days: 1 }),
-                billingFrequency: frequency,
-            };
-        }
+        case 'annually':
+            return stepMonths(12);
         default:
             return null;
     }
@@ -749,7 +753,10 @@ async function resolveRecordedUsageWindow(
                 .andWhere('period_end', '>=', toISODate(establishedWindow.periodStart))
                 .select('*')
             : overlappingRecords;
-        if (!establishedWindow || conflicts.length > 0) {
+        if (!establishedWindow
+            || Temporal.PlainDate.compare(establishedWindow.periodStart, targetDate) > 0
+            || Temporal.PlainDate.compare(targetDate, establishedWindow.periodEnd) > 0
+            || conflicts.length > 0) {
             throw new BucketUsageError(
                 'BUCKET_USAGE_PERIOD_CONFLICT',
                 `Cannot open a bucket usage period over recorded history for bucket ${bucketId}`,

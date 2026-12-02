@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { LOCALE_CONFIG } from '@alga-psa/core/lib/i18n/config';
+import {
+  BucketUsageError,
+  bucketUsageErrorMessage,
+  bucketUsageErrorMessageKey,
+} from '@alga-psa/shared/billingClients/bucketUsageErrors';
 
 const mocks = vi.hoisted(() => ({
   getServerTranslation: vi.fn(),
@@ -29,6 +35,31 @@ beforeEach(() => {
 });
 
 describe('localizeActionError', () => {
+  it.each(LOCALE_CONFIG.supportedLocales)('localizes bucket history conflicts with real %s resources', async (locale) => {
+    const { createInstance } = await import('i18next');
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const resource = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../../server/public/locales', locale, 'msp/billing.json'), 'utf8',
+    ));
+    const i18n = createInstance();
+    await i18n.init({ lng: locale, resources: { [locale]: { 'msp/billing': resource } } });
+    mocks.getServerTranslation.mockImplementation(async (_locale: unknown, ns: string) => ({
+      t: i18n.getFixedT(locale, ns),
+    }));
+    const error = new BucketUsageError('BUCKET_USAGE_PERIOD_CONFLICT', 'private bucket details');
+    const localized = await localizeActionError(actionError(
+      bucketUsageErrorMessage(error), bucketUsageErrorMessageKey(error),
+    ));
+
+    expect(resource.errors.usage.bucketPeriodConflict).toEqual(expect.any(String));
+    expect(resource.errors.usage.bucketPeriodConflict.length).toBeGreaterThan(0);
+    expect(localized.actionError).toBe(resource.errors.usage.bucketPeriodConflict);
+    expect(localized.messageKey).toBe('msp/billing:errors.usage.bucketPeriodConflict');
+    if (locale !== 'en') expect(localized.actionError).not.toBe(bucketUsageErrorMessage(error));
+    expect(await localizeActionError(localized)).toEqual(localized);
+  });
+
   it('leaves a key-less action error untouched', async () => {
     const payload = actionError('A client with this name already exists') as unknown;
 

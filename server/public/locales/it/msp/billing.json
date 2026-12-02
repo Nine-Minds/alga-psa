@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Record di utilizzo non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "bucketUpdateFailed": "Impossibile aggiornare il consumo del pacchetto ore per questo record di utilizzo. Aggiornare la pagina e riprovare.",
+      "bucketPeriodConflict": "Il periodo del pacchetto ore si sovrappone a un consumo già registrato. Controllare i periodi di consumo precedenti di questo pacchetto prima di registrare altro consumo.",
       "invalidValue": "Il record di utilizzo, il cliente, il servizio o la linea contrattuale selezionato non è valido. Aggiornare la pagina e riprovare.",
       "referenceMissing": "Il cliente, il servizio o la linea contrattuale selezionato non è più valido. Aggiornare la pagina e riprovare.",
       "duplicate": "Esiste già un record di utilizzo in conflitto. Aggiornare la pagina e riprovare.",

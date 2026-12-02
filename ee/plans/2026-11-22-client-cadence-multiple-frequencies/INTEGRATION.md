@@ -237,3 +237,31 @@ eight changed files, then merge the fetched main on the host and run focused
 checks on any integration conflicts. The remaining merge could not be completed
 without the same prohibited index write. Nothing was pushed. The unrelated
 `docs/evidence/alga-2026-0003120-draft/` remains untracked and untouched.
+
+
+## Backdated history/localization handoff (2026-12-02)
+
+Starting HEAD is `1675b6e067`, with no merge in progress and no tracked local
+changes. The earlier bucket settlement and rollover fixes are already committed.
+This round fixes the review's backward-anchor calculation and translates the
+new history-conflict error through both action paths. No cadence policy,
+rate-resolution or schema behavior changed.
+
+Validation: 155 distinct tests passed across seven focused suites, billing
+TypeScript checking passed, translation validation passed with no warnings,
+and diff whitespace checks passed. Existing reproduction/browser evidence was
+reused; no live app, database or container was used.
+
+`git fetch origin main` failed with Operation not permitted on
+`/Users/natalliabukhtsik/Desktop/projects/alga-psa/.git/worktrees/alga-psa-mc12/FETCH_HEAD`.
+The one staging/commit attempt failed before staging on `index.lock` in that
+same directory. Neither was retried. No merge was attempted without metadata
+write access. Mission Control must commit the finished working-tree fixes,
+then fetch/merge main and validate any integration changes on the host. The
+existing tracking ref is still 45 commits ahead of HEAD on its side; integration
+with those commits remains blocked, not complete.
+
+`git diff origin/main...HEAD --stat` still shows the reviewed 274-file card
+scope; this round adds only the bucket fixes, focused regressions, translations
+and these handoff notes. The unrelated evidence directory remains untracked
+and untouched. Nothing was pushed.

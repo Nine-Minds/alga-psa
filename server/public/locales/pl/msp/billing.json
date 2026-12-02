@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Nie znaleziono rekordu zużycia. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "bucketUpdateFailed": "Nie można zaktualizować zużycia pakietu godzin dla tego rekordu. Odśwież stronę i spróbuj ponownie.",
+      "bucketPeriodConflict": "Okres pakietu godzin nakłada się na już zarejestrowane zużycie. Sprawdź wcześniejsze okresy zużycia tego pakietu przed zarejestrowaniem kolejnego zużycia.",
       "invalidValue": "Wybrany rekord zużycia, klient, usługa lub linia umowy jest nieprawidłowy. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Wybrany klient, usługa lub linia umowy nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Istnieje już sprzeczny rekord zużycia. Odśwież stronę i spróbuj ponownie.",

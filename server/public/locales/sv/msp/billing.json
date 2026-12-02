@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Förbrukningsposten hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "bucketUpdateFailed": "Det gick inte att uppdatera timpottens förbrukning för denna förbrukningspost. Ladda om sidan och försök igen.",
+      "bucketPeriodConflict": "Timpottens period överlappar redan registrerad förbrukning. Granska timpottens tidigare förbrukningsperioder innan du registrerar mer förbrukning.",
       "invalidValue": "Den valda förbrukningsposten, kunden, tjänsten eller avtalsraden är ogiltig. Ladda om sidan och försök igen.",
       "referenceMissing": "Den valda kunden, tjänsten eller avtalsraden är inte längre giltig. Ladda om sidan och försök igen.",
       "duplicate": "Det finns redan en förbrukningspost som står i konflikt med denna. Ladda om sidan och försök igen.",

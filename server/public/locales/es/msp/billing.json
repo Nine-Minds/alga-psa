@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "No se encontró el registro de uso. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "bucketUpdateFailed": "No se puede actualizar el consumo de la bolsa de horas para este registro de uso. Actualice la página e inténtelo de nuevo.",
+      "bucketPeriodConflict": "El período de la bolsa de horas se superpone con un consumo ya registrado. Revise los períodos de consumo anteriores de esta bolsa antes de registrar más consumo.",
       "invalidValue": "El registro de uso, cliente, servicio o línea de contrato seleccionado no es válido. Actualice la página e inténtelo de nuevo.",
       "referenceMissing": "El cliente, servicio o línea de contrato seleccionado ya no es válido. Actualice la página e inténtelo de nuevo.",
       "duplicate": "Ya existe un registro de uso en conflicto. Actualice la página e inténtelo de nuevo.",

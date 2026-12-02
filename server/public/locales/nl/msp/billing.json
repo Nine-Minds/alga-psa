@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Verbruiksrecord niet gevonden. Mogelijk is het verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "bucketUpdateFailed": "Het verbruik van de urenbundel kan voor dit verbruiksrecord niet worden bijgewerkt. Vernieuw de pagina en probeer het opnieuw.",
+      "bucketPeriodConflict": "De periode van de urenbundel overlapt met reeds geregistreerd verbruik. Controleer de eerdere verbruiksperioden van deze urenbundel voordat u meer verbruik registreert.",
       "invalidValue": "Het geselecteerde verbruiksrecord, de klant, de service of de contractregel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "De geselecteerde klant, service of contractregel is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "Er bestaat al een conflicterend verbruiksrecord. Vernieuw de pagina en probeer het opnieuw.",
