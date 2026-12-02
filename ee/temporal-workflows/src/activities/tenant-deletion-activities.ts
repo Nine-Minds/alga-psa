@@ -628,6 +628,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'client_billing_profiles',
   'client_merges',
   'client_tax_id_migration_conflicts',
+  'contact_group_members',
+  'contact_groups',
   'clients',
   'contacts',
   'contact_email_type_definitions',
