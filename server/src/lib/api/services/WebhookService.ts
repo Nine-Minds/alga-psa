@@ -21,6 +21,9 @@ import {
   PayloadTransformation
 } from '../schemas/webhookSchemas';
 import { disallowedEventTypes } from '../../webhooks/eventRegistry';
+import { conditionFieldRootsForEntities, matchesEventFilter } from '../../webhooks/eventFilter';
+import { WEBHOOK_TAGGABLE_ENTITIES, isTaggableWebhookEntity } from '../../webhooks/entityTags';
+import { webhookEntityForEventType } from '../../webhooks/payloadFields';
 import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
 import { PaginatedResponse, SuccessResponse } from '../../types/api';
 import { validateTenantAccess } from '@alga-psa/validation';
@@ -140,6 +143,11 @@ export class WebhookService {
 
     // Validate event types
     this.assertEventTypesAllowed(data.event_types, []);
+
+    this.assertEventFilterEvaluable(
+      data.event_filter as Record<string, unknown> | undefined,
+      data.event_types
+    );
 
     const signingSecret = randomBytes(32).toString('base64url');
     const created = await webhookModel.insert({
@@ -270,6 +278,15 @@ export class WebhookService {
       this.assertEventTypesAllowed(
         requestedEventTypes,
         existing.eventTypes
+      );
+    }
+
+    // A written filter is checked against the event types it will run under
+    // (the new list when supplied, otherwise what the webhook already stores).
+    if (data.event_filter !== undefined) {
+      this.assertEventFilterEvaluable(
+        data.event_filter as Record<string, unknown> | null | undefined,
+        requestedEventTypes ?? existing.eventTypes
       );
     }
 
@@ -576,7 +593,7 @@ export class WebhookService {
     }
 
     // Check if event matches webhook filters
-    if (!this.eventMatchesFilters(event, (webhook.eventFilter ?? undefined) as EventFilter | undefined)) {
+    if (!(await this.eventMatchesFilters(event, (webhook.eventFilter ?? undefined) as EventFilter | undefined))) {
       return;
     }
 
@@ -939,6 +956,46 @@ export class WebhookService {
     }
   }
 
+  /**
+   * Reject an `event_filter` whose conditions or tags could never be evaluated
+   * for the subscribed events, instead of accepting it and delivering
+   * everything. Shape and operator/value coherence are already enforced by
+   * eventFilterSchema; this adds the part that needs the event types.
+   */
+  private assertEventFilterEvaluable(
+    eventFilter: Record<string, unknown> | null | undefined,
+    eventTypes: readonly string[]
+  ): void {
+    if (!eventFilter) return;
+
+    const entities = [...new Set(eventTypes.map(webhookEntityForEventType))];
+
+    const conditions = eventFilter.conditions;
+    if (Array.isArray(conditions) && conditions.length > 0) {
+      const roots = conditionFieldRootsForEntities(entities);
+      for (const condition of conditions) {
+        const field = (condition as { field?: unknown } | null)?.field;
+        if (typeof field !== 'string' || field.length === 0) {
+          throw new ValidationError('event_filter.conditions[].field is required');
+        }
+        if (!roots.has(field.split('.')[0])) {
+          throw new ValidationError(
+            `Unknown event_filter condition field "${field}" for the subscribed event types. `
+              + `Supported top-level fields: ${[...roots].sort().join(', ')}`
+          );
+        }
+      }
+    }
+
+    const tags = eventFilter.tags;
+    if (Array.isArray(tags) && tags.length > 0 && !entities.some(isTaggableWebhookEntity)) {
+      throw new ValidationError(
+        'event_filter.tags requires at least one subscribed taggable entity '
+          + `(${WEBHOOK_TAGGABLE_ENTITIES.join(', ')})`
+      );
+    }
+  }
+
   private createTestPayload(eventType: string): any {
     // Create appropriate test payload based on event type
     return {
@@ -980,29 +1037,22 @@ export class WebhookService {
     return performWebhookDeliveryRequest(config);
   }
 
-  private eventMatchesFilters(event: WebhookEvent, filter?: EventFilter): boolean {
-    if (!filter) return true;
-
-    // Check entity types
-    if (filter.entity_types && filter.entity_types.length > 0) {
-      if (!filter.entity_types.includes(event.entity_type)) {
-        return false;
-      }
-    }
-
-    // Check entity IDs
-    if (filter.entity_ids && filter.entity_ids.length > 0) {
-      if (!filter.entity_ids.includes(event.entity_id)) {
-        return false;
-      }
-    }
-
-    // Check conditions
-    if (filter.conditions && filter.conditions.length > 0) {
-      // Implementation would evaluate conditions against event data
-    }
-
-    return true;
+  /**
+   * Delegates to the shared evaluator so this API-layer path honours exactly
+   * the same entity_types / entity_ids / conditions / tags semantics as the
+   * eventBus subscribers. Conditions resolve against `current_data` (the
+   * delivered `data` payload) and tags come from `current_data.tags`.
+   */
+  private eventMatchesFilters(event: WebhookEvent, filter?: EventFilter): Promise<boolean> {
+    return matchesEventFilter(filter, {
+      entityType: event.entity_type,
+      candidateIds: [event.entity_id],
+      payload: event.current_data,
+      getTags: () => {
+        const tags = (event.current_data as Record<string, unknown> | undefined)?.tags;
+        return Array.isArray(tags) ? (tags as string[]) : [];
+      },
+    });
   }
 
   private async transformPayload(
