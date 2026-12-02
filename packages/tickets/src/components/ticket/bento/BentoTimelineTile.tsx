@@ -1151,6 +1151,8 @@ export function BentoTimelineTile({
           ) : null}
         </div>
       ) : null}
+      {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
+      {dataSource.capabilities.commentStatusChange ? (
       <div
         id={`${id}-composer-status-after-posting-options`}
         className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
@@ -1183,6 +1185,7 @@ export function BentoTimelineTile({
           />
         ) : null}
       </div>
+      ) : null}
     </div>
   );
 

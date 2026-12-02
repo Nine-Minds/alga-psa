@@ -983,7 +983,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             </Label>
           </div>
 
-          {!hideInternalTab && !readOnly && (
+          {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
+          {!hideInternalTab && !readOnly && dataSource.capabilities.commentStatusChange && (
             <div className="flex flex-wrap items-start gap-3">
               <div className="flex items-center gap-2">
                 <Label htmlFor={`${compId}-status-after-posting-select`}>

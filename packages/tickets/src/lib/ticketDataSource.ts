@@ -220,6 +220,14 @@ export interface TicketCapabilities {
   assetAdd: boolean;
   /** Edit and delete on the viewer's own comments. Reading and replying are unaffected. */
   commentOwnEdit: boolean;
+  /**
+   * The composer's "status after posting" picker: a status change that rides with the comment
+   * in one submit. Only a comment writer that carries `statusAfterPosting` can honour it; a
+   * source whose writer drops it (the co-managed shared conversation, which posts the message
+   * to the owning tenant and nothing else) leaves this off, so the picker never offers an
+   * intent the submit cannot keep.
+   */
+  commentStatusChange: boolean;
   /** Adding or removing a reaction. Existing reactions stay under `reactions`. */
   reactionToggle: boolean;
 }
@@ -259,6 +267,7 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   locationEdit: true,
   assetAdd: true,
   commentOwnEdit: true,
+  commentStatusChange: true,
   reactionToggle: true,
 });
 

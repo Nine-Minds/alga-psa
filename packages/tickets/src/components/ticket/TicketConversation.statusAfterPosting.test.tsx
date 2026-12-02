@@ -6,6 +6,9 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import TicketConversation from './TicketConversation';
+import { TicketDataSourceProvider } from './TicketDataSourceContext';
+import { nativeTicketDataSource } from '../../lib/nativeTicketDataSource';
+import { composeTicketDataSource, NATIVE_TICKET_CAPABILITIES } from '../../lib/ticketDataSource';
 
 type TicketConversationProps = React.ComponentProps<typeof TicketConversation>;
 
@@ -178,6 +181,12 @@ const statusAfterPostingOptions = [
   { value: 'status-closed', label: 'Closed', is_closed: true },
 ];
 
+// Stands in for a data source whose comment writer takes the message and nothing
+// else (the co-managed shared conversation); everything else stays native.
+const statuslessCommentDataSource = composeTicketDataSource(nativeTicketDataSource, {
+  capabilities: { ...NATIVE_TICKET_CAPABILITIES, commentStatusChange: false },
+});
+
 const defaultProps: TicketConversationProps = {
   id: 'ticket-conversation',
   ticket: { ticket_id: 'ticket-1', tenant: 'tenant-1' } as any,
@@ -257,6 +266,22 @@ describe('TicketConversation status-after-posting picker', () => {
     fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
 
     expect(container.querySelector(SELECT_ID)).toBeNull();
+  });
+
+  // The co-managed shared-ticket screen writes its comments through the shared
+  // conversation, which posts the message to the owning tenant and carries
+  // nothing else — no status can ride with it. There the picker must be absent,
+  // not offered and silently dropped.
+  it('is absent when the data source cannot carry a status with the comment', () => {
+    const { container } = render(
+      <TicketDataSourceProvider dataSource={statuslessCommentDataSource}>
+        <TicketConversation {...defaultProps} />
+      </TicketDataSourceProvider>
+    );
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+
+    expect(container.querySelector(SELECT_ID)).toBeNull();
+    expect(container.querySelectorAll(`[data-testid="${SUPPRESSION_TESTID}"]`)).toHaveLength(0);
   });
 
   it('passes the chosen open status through onAddNewComment on submit', async () => {

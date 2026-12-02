@@ -2232,8 +2232,17 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             const openStatusId = statusAfterPostingId && !isClosingStatusSelected ? statusAfterPostingId : null;
             // Scheduled comments skip both paths: the close (as before) and the
             // open-status pairing (the status would otherwise land before the
-            // comment is actually published).
-            const openStatusChangeRequested = Boolean(!schedule && openStatusId && ticket.status_id !== openStatusId);
+            // comment is actually published). A data source whose comment writer
+            // cannot carry `statusAfterPosting` (the co-managed shared
+            // conversation posts the message to the owning tenant and nothing
+            // else) offers no picker either, and must never be told the status
+            // moved: the optimistic update below is on the same gate.
+            const openStatusChangeRequested = Boolean(
+                !schedule
+                && openStatusId
+                && ticket.status_id !== openStatusId
+                && dataSource.capabilities.commentStatusChange
+            );
 
             // The resolution toggle is paired with an immediate close when a
             // close-status is selected and the ticket isn't already in that

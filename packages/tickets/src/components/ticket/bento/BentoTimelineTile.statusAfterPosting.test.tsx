@@ -5,8 +5,17 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BentoTimelineTile } from './BentoTimelineTile';
+import { TicketDataSourceProvider } from '../TicketDataSourceContext';
+import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
+import { composeTicketDataSource, NATIVE_TICKET_CAPABILITIES } from '../../../lib/ticketDataSource';
 
 type BentoTimelineTileProps = React.ComponentProps<typeof BentoTimelineTile>;
+
+// Stands in for a data source whose comment writer takes the message and nothing
+// else (the co-managed shared conversation); everything else stays native.
+const statuslessCommentDataSource = composeTicketDataSource(nativeTicketDataSource, {
+  capabilities: { ...NATIVE_TICKET_CAPABILITIES, commentStatusChange: false },
+});
 
 vi.mock('next/dynamic', () => ({
   default: () => ({ onContentChange }: { onContentChange: (content: unknown[]) => void }) => (
@@ -271,6 +280,21 @@ describe('BentoTimelineTile status-after-posting picker', () => {
 
     expect(audienceOptions()).not.toContain('shared_it');
     expect(audienceOptions()).toEqual(expect.arrayContaining(['requester', 'organization_private']));
+  });
+
+  // The co-managed shared-ticket screen posts through the shared conversation,
+  // which carries the message and nothing else, so the grid composer must not
+  // offer a status it cannot apply either.
+  it('is absent when the data source cannot carry a status with the comment', () => {
+    render(
+      <TicketDataSourceProvider dataSource={statuslessCommentDataSource}>
+        <BentoTimelineTile {...defaultProps} />
+      </TicketDataSourceProvider>
+    );
+    fireEvent.click(document.getElementById('ticket-timeline-add-comment-btn')!);
+
+    expect(document.getElementById(SELECT_ID)).toBeNull();
+    expect(document.getElementById('ticket-timeline-composer-status-after-posting-options')).toBeNull();
   });
 
   // One picker for the whole composer, exactly like the conversation view: the
