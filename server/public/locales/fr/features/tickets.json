@@ -142,6 +142,7 @@
       },
       "required": "Obligatoire",
       "itilCreateDisabled": "Tableau ITIL — création désactivée",
+      "itilCategoryCreateDisabled": "Tableau ITIL — création désactivée",
       "needsInterpretation": "Interprétation requise",
       "createNew": "Créer un nouvel élément",
       "mapToExisting": "Associer à un élément existant",
@@ -459,6 +460,8 @@
     "watchListUpdateFailed": "Échec de la mise à jour de la liste de surveillance",
     "loadAllContactsFailed": "Échec du chargement de tous les contacts",
     "contactUpdated": "Contact mis à jour avec succès",
+    "itilAssessmentUpdateFailed": "Échec de la mise à jour de l’impact et de l’urgence ITIL",
+    "itilAssessmentUpdated": "Impact et urgence ITIL mis à jour avec succès",
     "itilImpactUpdated": "Impact ITIL mis à jour avec succès",
     "itilUrgencyUpdated": "Urgence ITIL mise à jour avec succès",
     "itilImpactUpdateFailed": "Échec de la mise à jour de l'impact ITIL",
@@ -1294,7 +1297,9 @@
       "3": "Moyen\nUrgence (3)",
       "4": "Moyen-Faible\nUrgence (4)",
       "5": "Faible\nUrgence (5)"
-    }
+    },
+    "notAssessed": "Non évalué",
+    "priorityLabel": "Priorité :"
   },
   "info": {
     "saveTitle": "Enregistrer le titre",
@@ -1504,6 +1509,8 @@
       "copyEmpty": "Aucune catégorie sur ce tableau.",
       "copying": "Copie en cours…",
       "copyBoardTypeMismatch": "Les catégories de tickets ne peuvent être copiées qu’entre des tableaux du même type de catégorie.",
+      "standardBadge": "Standard",
+      "itilBoardNotice": "Ce tableau utilise les catégories ITIL standard. Elles ne peuvent pas être renommées, déplacées ni supprimées, et aucune autre catégorie ne peut être ajoutée à ce tableau.",
       "copyConflicts_one": "{{count}} catégorie ignorée a une catégorie parente différente sur le tableau cible.",
       "copyConflicts_other": "{{count}} catégories ignorées ont une catégorie parente différente sur le tableau cible.",
       "copyConflicts_few": "{{count}} catégories ignorées ont une catégorie parente différente sur le tableau cible.",
@@ -1833,6 +1840,9 @@
     "validateDeletionFailed": "Échec de la validation de la suppression. Veuillez réessayer.",
     "deleteTicketUnexpected": "Une erreur inattendue s'est produite lors de la suppression du ticket.",
     "action": {
+      "bundledAssignmentLocked": "Ce ticket est regroupé ; son affectation est verrouillée. Modifiez plutôt le ticket principal.",
+      "assigneeOutOfScope": "Cela laisserait un technicien informatique client sur une tâche hors de son périmètre. Ces techniciens travaillent uniquement sur les tickets de leur propre client, dans les tableaux partagés avec eux.",
+      "assigneeInvalid": "Un ou plusieurs agents sélectionnés ne peuvent pas être affectés. Choisissez des agents internes actifs et réessayez.",
       "ticketNotFound": "Ticket introuvable. Il a peut-être été supprimé ou déplacé. Veuillez actualiser la page et réessayer.",
       "ticketResourceNotFound": "Ressource du ticket introuvable. Veuillez actualiser la page et réessayer.",
       "agentAlreadyAssigned": "Cet utilisateur est déjà affecté comme intervenant supplémentaire.",
@@ -1869,7 +1879,9 @@
       "conflict": "Cette modification du ticket entre en conflit avec un enregistrement existant. Veuillez actualiser la page et réessayer.",
       "valueNotAllowed": "L’une des valeurs du ticket n’est pas autorisée. Veuillez vérifier le formulaire et réessayer.",
       "priorityItilBoardCustom": "La priorité « {{priority}} » est une priorité ITIL, mais le tableau « {{board}} » utilise des priorités personnalisées.",
-      "priorityCustomBoardItil": "La priorité « {{priority}} » est une priorité personnalisée, mais le tableau « {{board}} » utilise des priorités ITIL."
+      "priorityCustomBoardItil": "La priorité « {{priority}} » est une priorité personnalisée, mais le tableau « {{board}} » utilise des priorités ITIL.",
+      "impactUrgencyTogether": "L'impact et l'urgence doivent être définis ensemble sur un tableau qui utilise des priorités ITIL.",
+      "itilPriorityMissingForAssessment": "Le tableau « {{board}} » utilise des priorités ITIL, mais aucune ne correspond à cet impact et à cette urgence."
     },
     "board": {
       "invalidReference": "Le tableau, le statut ou la règle sélectionné n’est pas valide. Veuillez actualiser la page et réessayer.",
@@ -1885,7 +1897,12 @@
       "notificationEmailIsUser": "Règle de notification {{rule}} : {{address}} est l'adresse e-mail d'un utilisateur Alga. Choisissez plutôt l'utilisateur.",
       "notificationEmailIsContact": "Règle de notification {{rule}} : {{address}} appartient à un contact ou à un site d'un client et ne peut pas être destinataire.",
       "notificationEmailClientDomain": "Règle de notification {{rule}} : {{address}} se trouve sur le domaine e-mail d'un client et ne peut pas être destinataire.",
-      "notificationEmailInboundMailbox": "Règle de notification {{rule}} : {{address}} est une boîte de réception connectée et ne peut pas être destinataire."
+      "notificationEmailInboundMailbox": "Règle de notification {{rule}} : {{address}} est une boîte de réception connectée et ne peut pas être destinataire.",
+      "defaultPriorityMissing": "La priorité par défaut sélectionnée n’existe plus.",
+      "defaultPriorityNotTicket": "La priorité « {{priority}} » n’est pas une priorité de ticket.",
+      "defaultPriorityRequiresItil": "La priorité « {{priority}} » n’est pas une priorité ITIL et ne peut pas être la priorité par défaut de ce tableau.",
+      "defaultPriorityRequiresCustom": "La priorité « {{priority}} » est une priorité ITIL et ne peut pas être la priorité par défaut d’un tableau utilisant des priorités personnalisées.",
+      "itilPriorityNameCollision": "Impossible d’ajouter la priorité ITIL « {{priority}} », car une priorité porte déjà ce nom. Renommez la priorité existante et réessayez."
     },
     "material": {
       "invalidValue": "L’une des valeurs de matériel sélectionnées n’est pas valide. Veuillez actualiser la page et réessayer.",
@@ -1920,15 +1937,23 @@
       "missingFieldNamed": "Un champ obligatoire de la catégorie est manquant : {{field}}.",
       "referenceInvalid": "Le tableau ou la catégorie parente sélectionné n’est plus valide. Veuillez actualiser la page et réessayer.",
       "duplicate": "Une catégorie avec ces paramètres existe déjà.",
-      "invalidValue": "L’une des valeurs de la catégorie n’est pas valide. Veuillez actualiser la page et réessayer."
+      "invalidValue": "L’une des valeurs de la catégorie n’est pas valide. Veuillez actualiser la page et réessayer.",
+      "standardLocked": "Une catégorie ITIL standard ne peut pas être modifiée tant que son tableau utilise les catégories ITIL standard.",
+      "itilBoardOwnsItsSet": "Ce tableau utilise les catégories ITIL standard ; ajoutez la catégorie à un tableau disposant de ses propres catégories.",
+      "deleteDenied": "Accès refusé : impossible de supprimer les catégories de tickets"
     },
     "import": {
+      "saveRowFailed": "Impossible d’enregistrer cette ligne d’importation. Vérifiez les champs obligatoires et les références associées.",
+      "teamLeadMissingRow": "Ligne {{row}} : l’équipe « {{team}} » n’a pas de responsable",
+      "rowCreateFailed": "Ligne {{row}} : impossible de créer le ticket « {{title}} » : {{reason}}",
       "invalidValue": "L’une des valeurs de ticket importées n’est pas valide. Veuillez actualiser les données de référence et réessayer.",
       "conflict": "Un enregistrement d’import de tickets entre en conflit avec un enregistrement existant. Vérifiez les clients, contacts, statuts, priorités, catégories ou étiquettes en double.",
       "referenceMissing": "Un client, contact, tableau, statut, priorité, catégorie, équipe ou utilisateur référencé est introuvable. Actualisez les données de référence et réessayez.",
       "missingValue": "Une valeur d’import obligatoire est manquante.",
       "missingValueNamed": "Une valeur d’import obligatoire est manquante : {{field}}.",
-      "invalidForField": "L’une des valeurs importées n’est pas valide pour ce champ."
+      "invalidForField": "L’une des valeurs importées n’est pas valide pour ce champ.",
+      "boardFieldRow": "Ligne {{row}} : impossible d’importer « {{title}} » — {{reason}}",
+      "noBoardPriorityRow": "Ligne {{row}} : impossible d’importer « {{title}} » — aucune priorité ne correspond au tableau de destination"
     },
     "checklist": {
       "invalidReference": "L’élément de liste de contrôle, le modèle ou la règle sélectionné n’est pas valide. Veuillez actualiser la page et réessayer.",
@@ -1969,6 +1994,18 @@
       "actorNotAllowedMsp": "Vous ne pouvez pas transmettre ce ticket au MSP.",
       "unavailableMsp": "La transmission de tickets au MSP n'est pas disponible.",
       "unexpected": "Ce ticket n'a pas pu être transmis. Actualisez la liste pour voir où il en est, puis réessayez."
+    },
+    "boardFields": {
+      "priorityMissing": "La priorité sélectionnée n’existe plus",
+      "notTicketPriority": "La priorité « {{priority}} » n’est pas une priorité de ticket",
+      "subcategoryNeedsCategory": "Une sous-catégorie nécessite une catégorie",
+      "categoryMissing": "La catégorie sélectionnée n’existe plus",
+      "categoryIsChild": "La catégorie « {{category}} » est une sous-catégorie",
+      "subcategoryMissing": "La sous-catégorie sélectionnée n’existe plus",
+      "subcategoryWrongParent": "La sous-catégorie « {{subcategory}} » n’appartient pas à la catégorie sélectionnée",
+      "categoryBoardless": "La catégorie « {{category}} » n’appartient à aucun tableau",
+      "categoryWrongBoard": "La catégorie « {{category}} » n’appartient pas au tableau « {{board}} »",
+      "categoryWrongSelectedBoard": "La catégorie « {{category}} » n’appartient pas au tableau sélectionné"
     }
   },
   "ticketSection": {
@@ -2211,7 +2248,107 @@
       "overdueBy": "En retard de {{duration}}",
       "left": "{{duration}} restant",
       "noPolicy": "Aucune politique SLA applicable",
-      "pausedHint": "L'horloge est en pause tant que le ticket est dans un statut en pause."
+      "pausedHint": "L'horloge est en pause tant que le ticket est dans un statut en pause.",
+      "detail": {
+        "open": "Expliquer cette échéance",
+        "none": "aucune",
+        "notRated": "non évalué",
+        "notRecorded": "Non enregistré",
+        "notYet": "Pas encore",
+        "currentPolicy": "Politique du ticket aujourd'hui : {{name}}. Ses paramètres actuels peuvent différer de ceux avec lesquels cette horloge a fonctionné.",
+        "timesShownRecorded": "Les heures sont affichées en {{timezone}}, le fuseau horaire dans lequel cette horloge a fonctionné.",
+        "timesShownLocal": "Les heures sont affichées dans votre fuseau horaire ({{timezone}}). Le fuseau horaire dans lequel cette horloge a fonctionné n'a pas été enregistré.",
+        "discrepanciesTitle": "Le ticket et ses événements enregistrés ne concordent pas",
+        "gapsTitle": "Preuves historiques manquantes",
+        "noEvents": "Aucun événement n'a été enregistré.",
+        "loading": "Chargement des preuves enregistrées…",
+        "unavailable": "L'explication de l'échéance n'est pas disponible pour ce ticket.",
+        "loadFailed": "L'explication de l'échéance n'a pas pu être chargée. Vous n'avez peut-être pas accès à ce ticket.",
+        "close": "Fermer",
+        "title": {
+          "response": "Échéance de première réponse",
+          "resolution": "Échéance de résolution"
+        },
+        "section": {
+          "inputs": "Ce sur quoi l'horloge a fonctionné",
+          "clock": "Horloge",
+          "pauses": "Mises en pause",
+          "events": "Événements sources, du plus ancien au plus récent"
+        },
+        "field": {
+          "policy": "Politique",
+          "target": "Objectif",
+          "businessHours": "Heures ouvrables",
+          "timezone": "Fuseau horaire",
+          "inputsSource": "Enregistré par",
+          "started": "Démarrée",
+          "calculatedDue": "Échéance calculée",
+          "recordedDue": "Échéance sur le ticket",
+          "responded": "Première réponse",
+          "resolved": "Résolu",
+          "outcome": "Résultat"
+        },
+        "schedule": {
+          "always": "{{name}} — 24 h/24",
+          "closed": "fermé",
+          "holidays": "Jours fériés exclus : {{dates}}"
+        },
+        "outcome": {
+          "met": "Respecté",
+          "missed": "Manqué",
+          "completed": "Terminé, aucun objectif pour l'évaluer",
+          "running": "En cours",
+          "overdue": "En retard",
+          "paused": "En pause",
+          "no_target": "Aucun objectif"
+        },
+        "pause": {
+          "none": "Aucune pause n'a été enregistrée pendant que cette horloge fonctionnait.",
+          "closed": "En pause {{from}}, reprise {{to}}",
+          "open": "En pause {{from}}, non reprise",
+          "movedDeadline": "échéance repoussée de la même durée"
+        },
+        "eventDetail": {
+          "reason": "motif : {{reason}}",
+          "threshold": "{{percent}}% de l'objectif",
+          "due": "échéance {{time}}",
+          "paused": "en pause pendant {{duration}}",
+          "by": "par {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Aucun événement SLA n'a été enregistré pour ce ticket. Seules les valeurs stockées sur le ticket sont affichées.",
+          "start_event_missing": "Aucun événement enregistré ne montre comment cette échéance a été calculée. La politique, l'objectif et les heures ouvrables en vigueur ne sont pas connus.",
+          "policy_name_not_recorded": "Le nom de la politique en vigueur n'a pas été enregistré.",
+          "target_not_recorded": "L'objectif en vigueur n'a pas été enregistré.",
+          "schedule_not_recorded": "Les heures ouvrables et le fuseau horaire en vigueur n'ont pas été enregistrés. Cette horloge a démarré avant leur capture.",
+          "pause_history_missing": "Le ticket comporte du temps de pause, mais aucun événement de pause ou de reprise n'a été enregistré pour l'expliquer."
+        },
+        "discrepancy": {
+          "due_mismatch": "L'échéance sur le ticket ({{onTicket}}) diffère de celle à laquelle aboutissent les événements enregistrés ({{fromEvents}}).",
+          "outcome_mismatch": "Le résultat sur le ticket ({{onTicket}}) diffère de l'événement enregistré ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Le résultat sur le ticket ({{onTicket}}) diffère de ce que le worker du minuteur a enregistré ({{fromWorker}}).",
+          "policy_mismatch": "La politique du ticket n'est pas celle du dernier calcul d'échéance enregistré.",
+          "pause_open_in_events_only": "Les événements montrent une pause depuis {{pausedAt}} sans reprise, mais le ticket n'est pas en pause.",
+          "pause_on_ticket_only": "Le ticket est en pause depuis {{pausedAt}}, mais aucun événement de pause correspondant n'a été enregistré.",
+          "pause_total_mismatch": "Les pauses enregistrées totalisent {{fromEvents}}, mais le ticket stocke {{onTicket}} de temps de pause."
+        },
+        "event": {
+          "sla_started": "Horloge démarrée",
+          "sla_paused": "Horloge mise en pause",
+          "sla_resumed": "Horloge reprise",
+          "response_recorded": "Première réponse enregistrée",
+          "resolution_recorded": "Résolution enregistrée",
+          "resolution_failed": "Échec de l'enregistrement de la résolution",
+          "priority_changed": "Priorité modifiée, échéances recalculées",
+          "sla_policy_changed": "Politique modifiée, échéances recalculées",
+          "sla_policy_cleared": "Politique retirée",
+          "notification_sent": "Notification envoyée",
+          "ticket_escalated": "Ticket escaladé",
+          "sla_response_completed": "Le worker du minuteur a clôturé l'horloge de réponse",
+          "sla_resolution_completed": "Le worker du minuteur a clôturé l'horloge de résolution",
+          "self_healed_on_closed": "Le worker du minuteur a complété un ticket déjà fermé"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Ouvert par {{name}}",
@@ -3250,6 +3387,7 @@
     },
     "events": {
       "created": "{{actor}} a créé le ticket",
+      "boardFieldAdjusted": "{{actor}} a enregistré ce ticket avec les valeurs propres au tableau",
       "createdFromTemplateNamed": "{{actor}} a créé ce ticket à partir du modèle « {{templateName}} »",
       "createdFromTemplate": "{{actor}} a créé ce ticket à partir d’un modèle",
       "duplicatedFromNumber": "{{actor}} a créé ce ticket en dupliquant le ticket n° {{ticketNumber}}",
@@ -3319,6 +3457,7 @@
         "documentRemoved": "Document retiré",
         "inboundEmail": "E-mail entrant",
         "createdFromTemplate": "Créé à partir d’un modèle",
+        "boardFieldAdjusted": "Valeurs du tableau appliquées",
         "duplicatedFrom": "Créé par duplication",
         "duplicatedTo": "Dupliqué vers un autre ticket",
         "bundleReopened": "Groupe rouvert",
@@ -3368,6 +3507,10 @@
     "empty": {
       "noActivity": "Aucune activité pour le moment. Les nouveaux événements apparaîtront ici au fil des modifications du ticket.",
       "noMatches": "Aucune entrée ne correspond aux filtres actuels."
+    },
+    "boardFieldAdjusted": {
+      "none": "aucune",
+      "unknownValue": "une valeur qui n’existe plus"
     }
   },
   "bundle": {

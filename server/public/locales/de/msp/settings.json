@@ -269,6 +269,7 @@
         "sendInvitation": "Einladung konnte nicht gesendet werden",
         "sendInvitationManual": "Einladung konnte nicht gesendet werden. Sie können sie manuell aus der Benutzerliste senden.",
         "createClientPortalUser": "Kundenportal-Benutzer konnte nicht erstellt werden",
+        "portalRoleNotConfigured": "Für diese Organisation ist keine Kundenportalrolle konfiguriert. Konfigurieren Sie eine Kundenportalrolle und versuchen Sie es erneut.",
         "clipboardUnavailable": "Zwischenablage-API ist in diesem Browser nicht verfügbar.",
         "copyPortalLink": "Portal-Anmeldelink konnte nicht kopiert werden",
         "fillRequiredFields": "Bitte füllen Sie alle Pflichtfelder aus",
@@ -639,7 +640,8 @@
         "down": "Nach unten",
         "remove": "Entfernen",
         "addStatus": "Status hinzufügen",
-        "back": "Zurück zu Boards"
+        "back": "Zurück zu Boards",
+        "changeBoardType": "Board-Typ ändern"
       },
       "fields": {
         "boardName": {
@@ -672,6 +674,7 @@
           "label": "Standardpriorität",
           "placeholder": "Standardpriorität auswählen",
           "help": "Neue Tickets in diesem Board verwenden standardmäßig diese Priorität",
+          "mismatch": "Die gespeicherte Standardpriorität gehört nicht zu den Prioritäten dieses Boards und wird daher ignoriert. Wählen Sie eine Priorität für dieses Board.",
           "none": "Keine"
         },
         "slaPolicy": {
@@ -728,6 +731,12 @@
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",
           "help": "Neue Tickets, die über das Kundenportal eingereicht werden, landen auf diesem Board. Nur ein Board kann das Standard-Board sein."
+        },
+        "boardType": {
+          "label": "Board-Typ",
+          "itil": "Standardmäßige ITIL-Kategorien und -Prioritäten",
+          "custom": "Eigene Kategorien und Prioritäten dieses Arbeitsbereichs",
+          "mixed": "Kategorien: {{categories}}. Prioritäten: {{priorities}}."
         }
       },
       "dialog": {
@@ -751,7 +760,20 @@
         "importNewName": "Mit anderem Namen importieren:",
         "importWithOrder": "Mit Reihenfolge {{order}} importieren",
         "importWithResolutions": "Mit Auflösungen importieren",
-        "removesIntro": "Beim Löschen dieses Boards wird außerdem Folgendes entfernt:"
+        "removesIntro": "Beim Löschen dieses Boards wird außerdem Folgendes entfernt:",
+        "changeBoardTypeTitle": "Board-Typ ändern",
+        "changeBoardTypeConfirm": "Board-Typ ändern",
+        "changeBoardTypeLoading": "Inhalte dieses Boards werden geprüft…",
+        "changeBoardTypeToItil": "Board „{{board}}“ verwendet künftig die standardmäßigen ITIL-Kategorien und -Prioritäten.",
+        "changeBoardTypeToCustom": "Board „{{board}}“ verwendet künftig die eigenen Kategorien und Prioritäten dieses Arbeitsbereichs.",
+        "changeBoardTypeKeeps": "Auf dem Board wird nichts überschrieben. Folgende Einträge behalten eine Priorität, die das Board nicht mehr anbietet, und erfordern Aufmerksamkeit:",
+        "changeBoardTypeTickets": "{{count}} offene Tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} Standardwerte für eingehende E-Mails",
+        "changeBoardTypeTemplates": "{{count}} Ticketvorlagen",
+        "changeBoardTypeSchedules": "{{count}} wiederkehrende Zeitpläne",
+        "changeBoardTypeSlaNone": "Dieses Board hat keine SLA-Richtlinie, daher erhalten neue Tickets keine Fälligkeitstermine.",
+        "changeBoardTypeSlaNoTargets": "Die Richtlinie „{{policy}}“ hat keine Ziele für die Prioritäten dieses Boards, daher erhalten neue Tickets keine Fälligkeitstermine.",
+        "changeBoardTypeSlaOk": "Die Richtlinie „{{policy}}“ bleibt diesem Board zugewiesen."
       },
       "importTable": {
         "active": "Aktiv"
@@ -803,7 +825,10 @@
           "created": "Board erfolgreich erstellt",
           "updated": "Board erfolgreich aktualisiert",
           "deleted": "Board erfolgreich gelöscht",
-          "imported": "Boards erfolgreich importiert"
+          "imported": "Boards erfolgreich importiert",
+          "deletedWithCategories": "Board gelöscht. Gelöschte Kategorien: {{deletedCount}}. Für Tickets auf anderen Boards beibehaltene Kategorien: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Gelöschte ITIL-Prioritäten: {{count}}.",
+          "itilPrioritiesRetained": "Einige ITIL-Prioritäten wurden beibehalten, da sie noch verwendet werden."
         },
         "error": {
           "fetchFailed": "Boards konnten nicht geladen werden",
@@ -983,6 +1008,9 @@
         "cannedResponses_other": "Board-Textbausteine",
         "cannedResponses_few": "Board-Textbausteine",
         "cannedResponses_many": "Board-Textbausteine"
+      },
+      "errors": {
+        "noCustomPriorities": "Diese Organisation hat keine eigenen Ticketprioritäten. Daher kann ein Board nicht von den ITIL-Prioritäten umgestellt werden. Erstellen Sie zuerst eine Priorität."
       }
     },
     "priorities": {

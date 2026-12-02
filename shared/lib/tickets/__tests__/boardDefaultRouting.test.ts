@@ -10,7 +10,8 @@ vi.mock('../../../services/tickets/teamAssignmentCore', () => {
   return { assignTeamToTicketCore: vi.fn(), TeamAssignmentError };
 });
 
-import { applyBoardDefaultTeam } from '../boardDefaultRouting';
+import { tenantDb } from '@alga-psa/db';
+import { applyBoardDefaultTeam, resolveBoardDefaultRouting } from '../boardDefaultRouting';
 import { assignTeamToTicketCore, TeamAssignmentError } from '../../../services/tickets/teamAssignmentCore';
 
 describe('applyBoardDefaultTeam', () => {
@@ -28,4 +29,18 @@ describe('applyBoardDefaultTeam', () => {
     );
     warning.mockRestore();
   });
+  it('soft-fails a default team without a lead', async () => {
+    vi.mocked(assignTeamToTicketCore).mockRejectedValue(new TeamAssignmentError('team_lead_missing'));
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      await expect(applyBoardDefaultTeam({} as any, 'tenant', null, 'ticket', 'team', 'board')).resolves.toBeUndefined();
+      expect(warning).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason: 'team_lead_missing' }));
+    } finally { warning.mockRestore(); }
+  });
+
+  it('does not replace an explicit team lead with the board default user', async () => {
+    vi.mocked(tenantDb).mockReturnValue({ table: () => ({ where: () => ({ first: async () => ({ default_assigned_to: 'board-user', default_assigned_team_id: 'board-team' }) }) }) } as any);
+    await expect(resolveBoardDefaultRouting({} as any, 'tenant', { board_id: 'board', assigned_team_id: 'explicit-team' })).resolves.toEqual({});
+  });
+
 });

@@ -21,7 +21,7 @@
     "id": "T004",
     "featureIds": ["F007", "F008"],
     "description": "The contact writer ledger contract fails when an actor-initiated path inserts a contact without the command, and passes with REST create, ticket import and the workflow contact actions routed through it. One DB-backed case: workflow contacts.create with a restricted user actor is refused for an out-of-scope client.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",

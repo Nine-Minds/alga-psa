@@ -269,6 +269,7 @@
         "sendInvitation": "Failed to send invitation",
         "sendInvitationManual": "Failed to send invitation. You can send it manually from the user list.",
         "createClientPortalUser": "Failed to create client portal user",
+        "portalRoleNotConfigured": "No client portal role is configured for this organization. Configure a client portal role and try again.",
         "clipboardUnavailable": "Clipboard API is not available in this browser.",
         "copyPortalLink": "Failed to copy portal login link",
         "fillRequiredFields": "Please fill in all required fields",
@@ -639,7 +640,8 @@
         "down": "Down",
         "remove": "Remove",
         "addStatus": "Add Status",
-        "back": "Back to Boards"
+        "back": "Back to Boards",
+        "changeBoardType": "Change board type"
       },
       "fields": {
         "boardName": {
@@ -672,6 +674,7 @@
           "label": "Default Priority",
           "placeholder": "Select default priority",
           "help": "New tickets on this board will use this priority by default",
+          "mismatch": "The saved default priority is not one this board offers, so it is ignored. Choose a priority for this board.",
           "none": "None"
         },
         "slaPolicy": {
@@ -728,6 +731,12 @@
         "defaultBoard": {
           "label": "Default board for client portal tickets",
           "help": "New tickets submitted from the client portal land on this board. Only one board can be the default."
+        },
+        "boardType": {
+          "label": "Board type",
+          "itil": "Standard ITIL categories and priorities",
+          "custom": "This workspace's own categories and priorities",
+          "mixed": "Categories: {{categories}}. Priorities: {{priorities}}."
         }
       },
       "dialog": {
@@ -751,7 +760,20 @@
         "importNewName": "Import with different name:",
         "importWithOrder": "Import with order {{order}}",
         "importWithResolutions": "Import with Resolutions",
-        "removesIntro": "Deleting this board will also remove:"
+        "removesIntro": "Deleting this board will also remove:",
+        "changeBoardTypeTitle": "Change board type",
+        "changeBoardTypeConfirm": "Change board type",
+        "changeBoardTypeLoading": "Checking what is on this board…",
+        "changeBoardTypeToItil": "Board “{{board}}” will use the standard ITIL categories and priorities.",
+        "changeBoardTypeToCustom": "Board “{{board}}” will use this workspace’s own categories and priorities.",
+        "changeBoardTypeKeeps": "Nothing on the board is rewritten. These keep a priority the board will no longer offer, and need attention:",
+        "changeBoardTypeTickets": "{{count}} open tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} inbound email defaults",
+        "changeBoardTypeTemplates": "{{count}} ticket templates",
+        "changeBoardTypeSchedules": "{{count}} recurring schedules",
+        "changeBoardTypeSlaNone": "This board has no SLA policy, so new tickets get no due dates.",
+        "changeBoardTypeSlaNoTargets": "Policy “{{policy}}” has no targets for the priorities this board will use, so new tickets get no due dates.",
+        "changeBoardTypeSlaOk": "Policy “{{policy}}” stays assigned to this board."
       },
       "importTable": {
         "active": "Active"
@@ -803,7 +825,10 @@
           "created": "Board created successfully",
           "updated": "Board updated successfully",
           "deleted": "Board deleted successfully",
-          "imported": "Boards imported successfully"
+          "imported": "Boards imported successfully",
+          "deletedWithCategories": "Board deleted. Categories deleted: {{deletedCount}}. Categories kept for tickets on other boards: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "ITIL priorities deleted: {{count}}.",
+          "itilPrioritiesRetained": "Some ITIL priorities were kept because they are still in use."
         },
         "error": {
           "fetchFailed": "Failed to load boards",
@@ -983,6 +1008,9 @@
         "cannedResponses_other": "board canned responses",
         "cannedResponses_few": "board canned responses",
         "cannedResponses_many": "board canned responses"
+      },
+      "errors": {
+        "noCustomPriorities": "This tenant has no ticket priorities of its own, so a board cannot be switched away from the ITIL priorities. Create a priority first."
       }
     },
     "priorities": {

@@ -976,6 +976,9 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'tickets', deletion: 'ordered', export: { rank: 4 }, clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'contact_locations', deletion: 'ordered' },
   { table: 'client_locations', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
+  // Journal of the per-board ITIL category migration: it holds category ids with no foreign keys,
+  // so it is deleted just before the categories it remembers.
+  { table: 'itil_category_remap', deletion: 'ordered' },
   { table: 'categories', deletion: 'ordered' },
   { table: 'boards', deletion: 'ordered' },
   { table: 'statuses', deletion: 'ordered', references: [{ table: 'boards', column: 'board_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },

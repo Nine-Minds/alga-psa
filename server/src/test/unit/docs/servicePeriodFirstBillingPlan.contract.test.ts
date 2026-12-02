@@ -187,6 +187,10 @@ const servicePeriodPostInventoryRefs = new Set([
   // alga-2026-0002684: cadence Prepaid Block reads the client-cadence billed recurring periods.
   'shared/billingClients/billedClientCadenceRecurringPeriods.ts',
   'shared/billingClients/resolveFixedLineRate.ts',
+  // Recurring contract valuation derives the service period containing the
+  // valuation date so a monthly value is priced on the same window the engine
+  // bills; it reads the persisted boundaries when one exists.
+  'shared/billingClients/contractValuationPeriods.ts',
   // alga-2026-0002499: contract-scoped client-cadence billed-boundary regression test.
   'server/src/test/unit/billing/clientCadenceContractBoundary.regeneration.test.ts',
   // alga-2026-0002499: generation guard now reads the contract-scoped billed boundary.
@@ -308,7 +312,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/billing/tests/accounting/accountingExportValidation.rules.test.ts',
   'packages/billing/tests/automaticInvoices.groupedParentRows.test.tsx',
   'packages/billing/tests/recurringApprovalBlockers.servicePeriodBoundary.test.ts',
-  'packages/integrations/src/lib/xero/__tests__/xeroInvoiceMapping.test.ts',
+  'server/src/test/unit/accounting/xeroInvoiceMapping.test.ts',
   // Two-way Xero reconciliation fixtures persist export-line service periods;
   // this suite was introduced after the pass-0 snapshot.
   'server/src/test/integration/accounting/xeroInboundReconciliation.integration.test.ts',
@@ -398,7 +402,11 @@ const servicePeriodPostInventoryRefs = new Set([
   // with the single-transaction contract line save (alga-2026-0002714).
   'packages/billing/src/lib/billing/contractLineUpdate.ts',
   'packages/billing/src/actions/invoiceActions.ts',
-  'packages/billing/src/lib/billing/compute/contractInvoiceAdjustments.ts',
+  // The adjustment evaluator itself moved to shared/billingClients so recurring
+  // valuation and the simulator settle discounts through the same code as
+  // invoice generation; the compute module is now a re-export with no readers
+  // of its own.
+  'shared/billingClients/contractInvoiceAdjustments.ts',
   'packages/billing/src/lib/billing/compute/contractInvoiceAdjustments.test.ts',
   'packages/billing/src/services/contractInvoiceAdjustments.db.test.ts',
   'packages/billing/tests/partialPeriodInvoiceDescription.test.ts',

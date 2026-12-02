@@ -76,20 +76,6 @@ function isKnexTransaction(connection: Knex.Transaction | Knex | undefined): boo
   return Boolean(connection && 'commit' in connection && 'rollback' in connection);
 }
 
-function buildDefaultPhoneNumbers(phone?: string) {
-  const trimmedPhone = phone?.trim();
-  if (!trimmedPhone) {
-    return [];
-  }
-
-  return [{
-    phone_number: trimmedPhone,
-    canonical_type: 'work' as const,
-    is_default: true,
-    display_order: 0,
-  }];
-}
-
 function getDefaultPhoneNumber(contact: {
   default_phone_number?: string | null;
   phone_numbers: Array<{ is_default: boolean; phone_number: string }>;
@@ -137,25 +123,6 @@ export interface FindContactByEmailContext {
   ticketClientId?: string | null;
   ticketContactId?: string | null;
   defaultClientId?: string | null;
-}
-
-export interface CreateOrFindContactInput {
-  email: string;
-  name?: string;
-  client_id: string;
-  phone?: string;
-  title?: string;
-}
-
-export interface CreateOrFindContactOutput {
-  id: string;
-  name: string;
-  email: string;
-  client_id: string;
-  phone?: string;
-  title?: string;
-  created_at: string;
-  is_new: boolean;
 }
 
 export interface FindTicketByEmailThreadInput {
@@ -689,92 +656,6 @@ export async function resolveEffectiveInboundTicketDefaults(
       fallbackReason,
     };
   });
-}
-
-/**
- * Create or find contact by email and client
- */
-export async function createOrFindContact(
-  input: CreateOrFindContactInput,
-  tenant: string
-): Promise<CreateOrFindContactOutput> {
-  const { withAdminTransaction } = await import('@alga-psa/db');
-  const normalizedEmail = normalizeEmailAddress(input.email);
-
-  if (!normalizedEmail) {
-    throw new Error('Invalid email address');
-  }
-
-  const result = await withAdminTransaction(async (trx: Knex.Transaction) => {
-      // First try to find existing contact
-      const existingContact = await ContactModel.getContactByEmail(normalizedEmail, tenant, trx);
-
-      if (existingContact && existingContact.client_id === input.client_id) {
-        return {
-          id: existingContact.contact_name_id,
-          name: existingContact.full_name,
-          email: existingContact.email || normalizedEmail,
-          client_id: existingContact.client_id,
-          phone: getDefaultPhoneNumber(existingContact),
-          title: existingContact.role || undefined,
-          created_at: existingContact.created_at ? new Date(existingContact.created_at).toISOString() : new Date().toISOString(),
-          is_new: false
-        };
-      }
-
-      const createdContact = await ContactModel.createContact({
-        full_name: input.name || normalizedEmail,
-        email: normalizedEmail,
-        client_id: input.client_id,
-        phone_numbers: buildDefaultPhoneNumbers(input.phone),
-        role: input.title,
-      }, tenant, trx);
-
-      const createdAt = createdContact.created_at ? new Date(createdContact.created_at).toISOString() : new Date().toISOString();
-      return {
-        id: createdContact.contact_name_id,
-        name: createdContact.full_name,
-        email: createdContact.email || normalizedEmail,
-        client_id: createdContact.client_id || input.client_id,
-        phone: getDefaultPhoneNumber(createdContact),
-        title: createdContact.role || input.title,
-        created_at: createdAt,
-        is_new: true,
-        // carried out of the transaction so the event is published only after it commits
-        __created: createdContact,
-      };
-    });
-
-  const { __created, ...output } = result as typeof result & { __created?: any };
-  if (__created) {
-    // LEVERAGE: pattern contact-event-publish — CONTACT_CREATED after commit; withAdminTransaction does not flush registerAfterCommit hooks, so publish here.
-    await publishWorkflowEvent({
-      eventType: 'CONTACT_CREATED',
-      payload: buildContactCreatedPayload(contactCreatedParamsFor(__created, output.created_at)),
-      ctx: { tenantId: tenant, occurredAt: output.created_at },
-      idempotencyKey: `contact_created:${__created.contact_name_id}`,
-    }).catch((error) => {
-      console.warn('createOrFindContact: CONTACT_CREATED publish failed', { tenantId: tenant, contactId: __created.contact_name_id, error: error instanceof Error ? error.message : String(error) });
-    });
-  }
-  return output as CreateOrFindContactOutput;
-}
-
-function contactCreatedParamsFor(contact: any, createdAt: string): Parameters<typeof buildContactCreatedPayload>[0] {
-  return {
-    contactId: contact.contact_name_id,
-    clientId: contact.client_id,
-    fullName: contact.full_name,
-    email: contact.email ?? undefined,
-    primaryEmailCanonicalType: contact.primary_email_canonical_type ?? null,
-    primaryEmailCustomTypeId: contact.primary_email_custom_type_id ?? null,
-    primaryEmailType: contact.primary_email_type ?? null,
-    additionalEmailAddresses: contact.additional_email_addresses ?? [],
-    phoneNumbers: contact.phone_numbers ?? [],
-    defaultPhoneNumber: contact.default_phone_number || undefined,
-    defaultPhoneType: contact.default_phone_type || undefined,
-    createdAt,
-  };
 }
 
 // LEVERAGE: pattern contact-create-with-event
@@ -1345,6 +1226,11 @@ export async function createTicketFromEmail(
         }
       }
 
+      // R6: an inbound email has nobody to show a field error to, so a priority that does not fit
+      // the board falls back to the board's default rather than dropping the email. The decision
+      // and its trace belong to the create funnel, which records what was configured and what was
+      // used on the ticket's own activity; the defaults row that supplied it is badged in settings
+      // until an admin picks a fitting priority.
       // Use enhanced TicketModel with events and analytics
       const result = await TicketModel.createTicketWithRetry({
         title: ticketData.title,
@@ -1363,17 +1249,23 @@ export async function createTicketFromEmail(
         email_metadata: ticketData.email_metadata,
         attributes: ticketData.attributes ?? undefined,
         ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,
-      }, tenant, trx, {}, creationEvents, analyticsTracker, userId, 3);
+        // R6, the category half: a defaults row holding a category that is not the board's (or
+        // another ITIL board's copy of a standard one) must not drop the email — the model
+        // translates what it can and drops the rest.
+      }, tenant, trx, { boardFieldPolicy: 'fallback' }, creationEvents, analyticsTracker, userId, 3);
 
       // Shared creation may apply a board user or team lead. Use the persisted
       // assignment while retaining the publisher's transaction/outbox semantics.
       const createdTicket = await tenantDb(trx, tenant).table('tickets')
         .where({ ticket_id: result.ticket_id })
-        .first('assigned_to');
+        .first('assigned_to', 'priority_id');
       if (!createdTicket) {
         throw new Error('Created ticket could not be reloaded after insert.');
       }
       const finalAssignedTo = createdTicket.assigned_to;
+      // F147: the priority the ticket was saved with, which is the board's default whenever the
+      // configured one belonged to the other family.
+      const priorityId = createdTicket.priority_id as string | null;
 
       // Note: Event publishing failure should not prevent ticket creation
       if (finalAssignedTo) {
@@ -1437,7 +1329,9 @@ export async function createTicketFromEmail(
             title: ticketData.title,
             board_id: ticketData.board_id ?? null,
             status_id: ticketData.status_id ?? null,
-            priority_id: ticketData.priority_id ?? null,
+            // The priority the ticket was created with, not the one the defaults row asked for:
+            // this path falls back (R6), so the two differ whenever the board uses the other family.
+            priority_id: priorityId ?? null,
             assigned_to: assignedTo ?? null,
             client_id: ticketData.client_id ?? null,
             ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,
@@ -2004,40 +1898,5 @@ export async function getClientByIdForEmail(
         .first();
 
       return client || null;
-    });
-}
-
-/**
- * Create board from email data
- */
-export async function createBoardFromEmail(
-  boardData: {
-    board_name: string;
-    description?: string;
-    is_default?: boolean;
-  },
-  tenant: string
-): Promise<{ board_id: string; board_name: string }> {
-  const { withAdminTransaction } = await import('@alga-psa/db');
-
-  return await withAdminTransaction(async (trx: Knex.Transaction) => {
-      const boardId = uuidv4();
-
-      await tenantDb(trx, tenant).table('boards')
-        .insert({
-          board_id: boardId,
-          tenant,
-          board_name: boardData.board_name,
-          description: boardData.description || '',
-          is_default: boardData.is_default || false,
-          is_inactive: false,
-          created_at: new Date(),
-          updated_at: new Date()
-        });
-
-      return {
-        board_id: boardId,
-        board_name: boardData.board_name
-      };
     });
 }

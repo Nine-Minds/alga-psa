@@ -269,6 +269,7 @@
         "sendInvitation": "Nie udało się wysłać zaproszenia",
         "sendInvitationManual": "Nie udało się wysłać zaproszenia. Można je wysłać ręcznie z listy użytkowników.",
         "createClientPortalUser": "Nie udało się utworzyć użytkownika portalu klienta",
+        "portalRoleNotConfigured": "Dla tej organizacji nie skonfigurowano roli portalu klienta. Proszę skonfigurować rolę portalu klienta i spróbować ponownie.",
         "clipboardUnavailable": "Interfejs API schowka nie jest dostępny w tej przeglądarce.",
         "copyPortalLink": "Nie udało się skopiować linku logowania do portalu",
         "fillRequiredFields": "Wypełnij wszystkie wymagane pola",
@@ -639,7 +640,8 @@
         "down": "W dół",
         "remove": "Usuń",
         "addStatus": "Dodaj status",
-        "back": "Powrót do Tablic"
+        "back": "Powrót do Tablic",
+        "changeBoardType": "Zmień typ tablicy"
       },
       "fields": {
         "boardName": {
@@ -672,6 +674,7 @@
           "label": "Domyślny priorytet",
           "placeholder": "Wybierz domyślny priorytet",
           "help": "Nowe zgłoszenia na tej tablicy będą domyślnie korzystać z tego priorytetu",
+          "mismatch": "Zapisany priorytet domyślny nie należy do priorytetów tej tablicy, więc jest ignorowany. Wybierz priorytet dla tej tablicy.",
           "none": "Brak"
         },
         "slaPolicy": {
@@ -728,6 +731,12 @@
         "defaultBoard": {
           "label": "Domyślna tablica dla zgłoszeń z portalu klienta",
           "help": "Nowe zgłoszenia przesłane z portalu klienta trafiają na tę tablicę. Tylko jedna tablica może być domyślna."
+        },
+        "boardType": {
+          "label": "Typ tablicy",
+          "itil": "Standardowe kategorie i priorytety ITIL",
+          "custom": "Własne kategorie i priorytety tego obszaru roboczego",
+          "mixed": "Kategorie: {{categories}}. Priorytety: {{priorities}}."
         }
       },
       "dialog": {
@@ -751,7 +760,20 @@
         "importNewName": "Importuj z inną nazwą:",
         "importWithOrder": "Importuj z kolejnością {{order}}",
         "importWithResolutions": "Importuj z rozwiązaniami",
-        "removesIntro": "Usunięcie tej tablicy spowoduje również usunięcie:"
+        "removesIntro": "Usunięcie tej tablicy spowoduje również usunięcie:",
+        "changeBoardTypeTitle": "Zmień typ tablicy",
+        "changeBoardTypeConfirm": "Zmień typ tablicy",
+        "changeBoardTypeLoading": "Sprawdzanie zawartości tej tablicy…",
+        "changeBoardTypeToItil": "Tablica „{{board}}” będzie używać standardowych kategorii i priorytetów ITIL.",
+        "changeBoardTypeToCustom": "Tablica „{{board}}” będzie używać własnych kategorii i priorytetów tego obszaru roboczego.",
+        "changeBoardTypeKeeps": "Nic na tablicy nie zostaje nadpisane. Poniższe elementy zachowują priorytet, którego tablica nie będzie już oferować, i wymagają uwagi:",
+        "changeBoardTypeTickets": "otwarte zgłoszenia: {{count}}",
+        "changeBoardTypeInboundDefaults": "domyślne ustawienia poczty przychodzącej: {{count}}",
+        "changeBoardTypeTemplates": "szablony zgłoszeń: {{count}}",
+        "changeBoardTypeSchedules": "harmonogramy cykliczne: {{count}}",
+        "changeBoardTypeSlaNone": "Ta tablica nie ma zasady SLA, więc nowe zgłoszenia nie otrzymują terminów.",
+        "changeBoardTypeSlaNoTargets": "Zasada „{{policy}}” nie ma celów dla priorytetów, których będzie używać ta tablica, więc nowe zgłoszenia nie otrzymują terminów.",
+        "changeBoardTypeSlaOk": "Zasada „{{policy}}” pozostaje przypisana do tej tablicy."
       },
       "importTable": {
         "active": "Aktywna"
@@ -803,7 +825,10 @@
           "created": "Tablica została utworzona pomyślnie",
           "updated": "Tablica została zaktualizowana pomyślnie",
           "deleted": "Tablica została usunięta pomyślnie",
-          "imported": "Tablice zostały zaimportowane pomyślnie"
+          "imported": "Tablice zostały zaimportowane pomyślnie",
+          "deletedWithCategories": "Tablica usunięta. Usunięte kategorie: {{deletedCount}}. Kategorie zachowane dla zgłoszeń na innych tablicach: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Usunięte priorytety ITIL: {{count}}.",
+          "itilPrioritiesRetained": "Niektóre priorytety ITIL zostały zachowane, ponieważ są nadal używane."
         },
         "error": {
           "fetchFailed": "Nie udało się załadować tablic",
@@ -983,6 +1008,9 @@
         "cannedResponses_other": "gotowych odpowiedzi tablicy",
         "cannedResponses_few": "gotowe odpowiedzi tablicy",
         "cannedResponses_many": "gotowych odpowiedzi tablicy"
+      },
+      "errors": {
+        "noCustomPriorities": "Ta organizacja nie ma własnych priorytetów zgłoszeń, więc nie można wyłączyć priorytetów ITIL dla tablicy. Najpierw utwórz priorytet."
       }
     },
     "priorities": {

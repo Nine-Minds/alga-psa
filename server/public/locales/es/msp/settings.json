@@ -269,6 +269,7 @@
         "sendInvitation": "Error al enviar la invitación",
         "sendInvitationManual": "Error al enviar la invitación. Puede enviarla manualmente desde la lista de usuarios.",
         "createClientPortalUser": "Error al crear el usuario del portal del cliente",
+        "portalRoleNotConfigured": "No hay ningún rol del portal del cliente configurado para esta organización. Configure un rol del portal del cliente e inténtelo de nuevo.",
         "clipboardUnavailable": "La API del portapapeles no está disponible en este navegador.",
         "copyPortalLink": "Error al copiar el enlace de inicio de sesión del portal",
         "fillRequiredFields": "Complete todos los campos obligatorios",
@@ -639,7 +640,8 @@
         "down": "Bajar",
         "remove": "Eliminar",
         "addStatus": "Agregar estado",
-        "back": "Volver a Tableros"
+        "back": "Volver a Tableros",
+        "changeBoardType": "Cambiar el tipo de tablero"
       },
       "fields": {
         "boardName": {
@@ -672,6 +674,7 @@
           "label": "Prioridad predeterminada",
           "placeholder": "Seleccione la prioridad predeterminada",
           "help": "Los nuevos tickets en este tablero utilizarán esta prioridad de forma predeterminada",
+          "mismatch": "La prioridad predeterminada guardada no es una de las que ofrece este tablero, por lo que se ignora. Elija una prioridad para este tablero.",
           "none": "Ninguna"
         },
         "slaPolicy": {
@@ -728,6 +731,12 @@
         "defaultBoard": {
           "label": "Tablero predeterminado para tickets del portal del cliente",
           "help": "Los nuevos tickets enviados desde el portal del cliente se asignan a este tablero. Solo un tablero puede ser el predeterminado."
+        },
+        "boardType": {
+          "label": "Tipo de tablero",
+          "itil": "Categorías y prioridades ITIL estándar",
+          "custom": "Categorías y prioridades propias de este espacio de trabajo",
+          "mixed": "Categorías: {{categories}}. Prioridades: {{priorities}}."
         }
       },
       "dialog": {
@@ -751,7 +760,20 @@
         "importNewName": "Importar con un nombre diferente:",
         "importWithOrder": "Importar con orden {{order}}",
         "importWithResolutions": "Importar con resoluciones",
-        "removesIntro": "Al eliminar este tablero también se eliminará lo siguiente:"
+        "removesIntro": "Al eliminar este tablero también se eliminará lo siguiente:",
+        "changeBoardTypeTitle": "Cambiar el tipo de tablero",
+        "changeBoardTypeConfirm": "Cambiar el tipo de tablero",
+        "changeBoardTypeLoading": "Comprobando lo que hay en este tablero…",
+        "changeBoardTypeToItil": "El tablero «{{board}}» usará las categorías y prioridades ITIL estándar.",
+        "changeBoardTypeToCustom": "El tablero «{{board}}» usará las categorías y prioridades propias de este espacio de trabajo.",
+        "changeBoardTypeKeeps": "No se reescribe nada del tablero. Estos elementos conservan una prioridad que el tablero ya no ofrecerá y requieren su atención:",
+        "changeBoardTypeTickets": "{{count}} tickets abiertos",
+        "changeBoardTypeInboundDefaults": "{{count}} valores predeterminados de correo entrante",
+        "changeBoardTypeTemplates": "{{count}} plantillas de ticket",
+        "changeBoardTypeSchedules": "{{count}} programaciones recurrentes",
+        "changeBoardTypeSlaNone": "Este tablero no tiene política de SLA, por lo que los tickets nuevos no reciben fechas de vencimiento.",
+        "changeBoardTypeSlaNoTargets": "La política «{{policy}}» no tiene objetivos para las prioridades que usará este tablero, por lo que los tickets nuevos no reciben fechas de vencimiento.",
+        "changeBoardTypeSlaOk": "La política «{{policy}}» sigue asignada a este tablero."
       },
       "importTable": {
         "active": "Activo"
@@ -803,7 +825,10 @@
           "created": "Tablero creado correctamente",
           "updated": "Tablero actualizado correctamente",
           "deleted": "Tablero eliminado correctamente",
-          "imported": "Tableros importados correctamente"
+          "imported": "Tableros importados correctamente",
+          "deletedWithCategories": "Tablero eliminado. Categorías eliminadas: {{deletedCount}}. Categorías conservadas para tickets de otros tableros: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Prioridades ITIL eliminadas: {{count}}.",
+          "itilPrioritiesRetained": "Se conservaron algunas prioridades ITIL porque todavía están en uso."
         },
         "error": {
           "fetchFailed": "Error al cargar los tableros",
@@ -983,6 +1008,9 @@
         "cannedResponses_other": "respuestas predefinidas del tablero",
         "cannedResponses_few": "respuestas predefinidas del tablero",
         "cannedResponses_many": "respuestas predefinidas del tablero"
+      },
+      "errors": {
+        "noCustomPriorities": "Esta organización no tiene prioridades de ticket propias, por lo que no se puede cambiar un tablero para que deje de usar las prioridades ITIL. Cree primero una prioridad."
       }
     },
     "priorities": {

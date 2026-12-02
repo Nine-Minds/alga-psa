@@ -110,6 +110,7 @@
       },
       "required": "Erforderlich",
       "itilCreateDisabled": "ITIL-Board — Erstellen deaktiviert",
+      "itilCategoryCreateDisabled": "ITIL-Board — Erstellen deaktiviert",
       "needsInterpretation": "Interpretation erforderlich",
       "createNew": "Neu erstellen",
       "mapToExisting": "Vorhandenem Eintrag zuordnen",
@@ -427,6 +428,8 @@
     "watchListUpdateFailed": "Beobachtungsliste konnte nicht aktualisiert werden",
     "loadAllContactsFailed": "Alle Kontakte konnten nicht geladen werden",
     "contactUpdated": "Kontakt erfolgreich aktualisiert",
+    "itilAssessmentUpdateFailed": "ITIL-Auswirkung und -Dringlichkeit konnten nicht aktualisiert werden",
+    "itilAssessmentUpdated": "ITIL-Auswirkung und -Dringlichkeit erfolgreich aktualisiert",
     "itilImpactUpdated": "ITIL-Auswirkung erfolgreich aktualisiert",
     "itilUrgencyUpdated": "ITIL-Dringlichkeit erfolgreich aktualisiert",
     "itilImpactUpdateFailed": "ITIL-Auswirkung konnte nicht aktualisiert werden",
@@ -1182,7 +1185,9 @@
       "3": "Mittlere\nDringlichkeit (3)",
       "4": "Mittel-niedrige\nDringlichkeit (4)",
       "5": "Geringe\nDringlichkeit (5)"
-    }
+    },
+    "notAssessed": "Nicht bewertet",
+    "priorityLabel": "Priorität:"
   },
   "info": {
     "saveTitle": "Titel speichern",
@@ -1392,6 +1397,8 @@
       "copyEmpty": "Keine Kategorien auf diesem Board.",
       "copying": "Wird kopiert…",
       "copyBoardTypeMismatch": "Ticketkategorien können nur zwischen Boards mit demselben Kategorietyp kopiert werden.",
+      "standardBadge": "Standard",
+      "itilBoardNotice": "Dieses Board verwendet die Standard-ITIL-Kategorien. Sie können nicht umbenannt, verschoben oder gelöscht werden, und diesem Board kann keine weitere Kategorie hinzugefügt werden.",
       "copyConflicts_one": "{{count}} übersprungene Kategorie hat auf dem Zielboard eine andere übergeordnete Kategorie.",
       "copyConflicts_other": "{{count}} übersprungene Kategorien haben auf dem Zielboard eine andere übergeordnete Kategorie."
     },
@@ -1695,6 +1702,9 @@
     "validateDeletionFailed": "Die Löschung konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
     "deleteTicketUnexpected": "Beim Löschen des Tickets ist ein unerwarteter Fehler aufgetreten.",
     "action": {
+      "bundledAssignmentLocked": "Dieses Ticket ist gebündelt; die Zuweisung ist gesperrt. Aktualisieren Sie stattdessen das Hauptticket.",
+      "assigneeOutOfScope": "Dadurch würde einem Kunden-IT-Techniker Arbeit außerhalb seines Zuständigkeitsbereichs zugewiesen. Kunden-IT-Techniker bearbeiten nur Tickets ihres eigenen Kunden auf mit ihnen geteilten Boards.",
+      "assigneeInvalid": "Mindestens ein ausgewählter Agent kann nicht zugewiesen werden. Wählen Sie aktive interne Agenten und versuchen Sie es erneut.",
       "ticketNotFound": "Ticket nicht gefunden. Es wurde möglicherweise gelöscht oder verschoben. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "ticketResourceNotFound": "Ticket-Ressource nicht gefunden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "agentAlreadyAssigned": "Dieser Benutzer ist bereits als zusätzlicher Bearbeiter zugewiesen.",
@@ -1731,7 +1741,9 @@
       "conflict": "Diese Ticketänderung steht im Konflikt mit einem vorhandenen Datensatz. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "valueNotAllowed": "Einer der Ticketwerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "priorityItilBoardCustom": "Die Priorität ‚{{priority}}‘ ist eine ITIL-Priorität, aber das Board ‚{{board}}‘ verwendet benutzerdefinierte Prioritäten.",
-      "priorityCustomBoardItil": "Die Priorität ‚{{priority}}‘ ist eine benutzerdefinierte Priorität, aber das Board ‚{{board}}‘ verwendet ITIL-Prioritäten."
+      "priorityCustomBoardItil": "Die Priorität ‚{{priority}}‘ ist eine benutzerdefinierte Priorität, aber das Board ‚{{board}}‘ verwendet ITIL-Prioritäten.",
+      "impactUrgencyTogether": "Auswirkung und Dringlichkeit müssen auf einem Board mit ITIL-Prioritäten gemeinsam gesetzt werden.",
+      "itilPriorityMissingForAssessment": "Das Board ‚{{board}}‘ verwendet ITIL-Prioritäten, aber keine passt zu dieser Auswirkung und Dringlichkeit."
     },
     "board": {
       "invalidReference": "Das ausgewählte Board, der Status oder die Regel ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1747,7 +1759,12 @@
       "notificationEmailIsUser": "Benachrichtigungsregel {{rule}}: {{address}} ist die E-Mail-Adresse eines Alga-Benutzers. Wählen Sie stattdessen den Benutzer aus.",
       "notificationEmailIsContact": "Benachrichtigungsregel {{rule}}: {{address}} gehört zu einem Kundenkontakt oder Standort und kann kein Empfänger sein.",
       "notificationEmailClientDomain": "Benachrichtigungsregel {{rule}}: {{address}} befindet sich auf der E-Mail-Domain eines Kunden und kann kein Empfänger sein.",
-      "notificationEmailInboundMailbox": "Benachrichtigungsregel {{rule}}: {{address}} ist ein verbundenes Eingangspostfach und kann kein Empfänger sein."
+      "notificationEmailInboundMailbox": "Benachrichtigungsregel {{rule}}: {{address}} ist ein verbundenes Eingangspostfach und kann kein Empfänger sein.",
+      "defaultPriorityMissing": "Die ausgewählte Standardpriorität existiert nicht mehr.",
+      "defaultPriorityNotTicket": "Die Priorität „{{priority}}“ ist keine Ticketpriorität.",
+      "defaultPriorityRequiresItil": "Die Priorität „{{priority}}“ ist keine ITIL-Priorität und kann nicht als Standard für dieses Board verwendet werden.",
+      "defaultPriorityRequiresCustom": "Die Priorität „{{priority}}“ ist eine ITIL-Priorität und kann nicht als Standard für ein Board mit eigenen Prioritäten verwendet werden.",
+      "itilPriorityNameCollision": "Die ITIL-Priorität „{{priority}}“ kann nicht hinzugefügt werden, da bereits eine Priorität diesen Namen verwendet. Benennen Sie die vorhandene Priorität um und versuchen Sie es erneut."
     },
     "material": {
       "invalidValue": "Einer der ausgewählten Materialwerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1782,15 +1799,23 @@
       "missingFieldNamed": "Erforderliches Kategoriefeld fehlt: {{field}}.",
       "referenceInvalid": "Das ausgewählte Board oder die übergeordnete Kategorie ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "duplicate": "Eine Kategorie mit diesen Einstellungen existiert bereits.",
-      "invalidValue": "Einer der Kategoriewerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+      "invalidValue": "Einer der Kategoriewerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "standardLocked": "Eine Standard-ITIL-Kategorie kann nicht geändert werden, solange ihr Board die Standard-ITIL-Kategorien verwendet.",
+      "itilBoardOwnsItsSet": "Dieses Board verwendet die Standard-ITIL-Kategorien; fügen Sie die Kategorie stattdessen einem Board mit eigenen Kategorien hinzu.",
+      "deleteDenied": "Zugriff verweigert: Ticketkategorien können nicht gelöscht werden"
     },
     "import": {
+      "saveRowFailed": "Diese Importzeile konnte nicht gespeichert werden. Prüfen Sie die Pflichtfelder und zugeordneten Referenzen.",
+      "teamLeadMissingRow": "Zeile {{row}}: Das Team „{{team}}“ hat keine Teamleitung",
+      "rowCreateFailed": "Zeile {{row}}: Ticket „{{title}}“ konnte nicht erstellt werden: {{reason}}",
       "invalidValue": "Einer der importierten Ticketwerte ist ungültig. Bitte aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
       "conflict": "Ein Ticket-Importdatensatz steht im Konflikt mit einem vorhandenen Datensatz. Prüfen Sie doppelte Kunden, Kontakte, Status, Prioritäten, Kategorien oder Tags.",
       "referenceMissing": "Ein referenzierter Kunde, Kontakt, ein Board, Status, eine Priorität, Kategorie, ein Team oder Benutzer wurde nicht gefunden. Aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
       "missingValue": "Erforderlicher Importwert fehlt.",
       "missingValueNamed": "Erforderlicher Importwert fehlt: {{field}}.",
-      "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig."
+      "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig.",
+      "boardFieldRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — {{reason}}",
+      "noBoardPriorityRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — keine Priorität passt zum Zielboard"
     },
     "checklist": {
       "invalidReference": "Das ausgewählte Checklistenelement, die Vorlage oder die Regel ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1831,6 +1856,18 @@
       "actorNotAllowedMsp": "Sie können dieses Ticket nicht an den MSP übergeben.",
       "unavailableMsp": "Das Übergeben von Tickets an den MSP ist nicht verfügbar.",
       "unexpected": "Dieses Ticket konnte nicht übergeben werden. Aktualisieren Sie die Liste, um den Stand zu sehen, und versuchen Sie es erneut."
+    },
+    "boardFields": {
+      "priorityMissing": "Die ausgewählte Priorität existiert nicht mehr",
+      "notTicketPriority": "Die Priorität „{{priority}}“ ist keine Ticketpriorität",
+      "subcategoryNeedsCategory": "Eine Unterkategorie erfordert eine Kategorie",
+      "categoryMissing": "Die ausgewählte Kategorie existiert nicht mehr",
+      "categoryIsChild": "Die Kategorie „{{category}}“ ist eine Unterkategorie",
+      "subcategoryMissing": "Die ausgewählte Unterkategorie existiert nicht mehr",
+      "subcategoryWrongParent": "Die Unterkategorie „{{subcategory}}“ gehört nicht zur ausgewählten Kategorie",
+      "categoryBoardless": "Die Kategorie „{{category}}“ gehört zu keinem Board",
+      "categoryWrongBoard": "Die Kategorie „{{category}}“ gehört nicht zum Board „{{board}}“",
+      "categoryWrongSelectedBoard": "Die Kategorie „{{category}}“ gehört nicht zum ausgewählten Board"
     }
   },
   "ticketSection": {
@@ -2067,7 +2104,107 @@
       "overdueBy": "Überfällig um {{duration}}",
       "left": "{{duration}} übrig",
       "noPolicy": "Keine SLA-Richtlinie anwendbar",
-      "pausedHint": "Die Uhr ist pausiert, während das Ticket in einem pausierten Status wartet."
+      "pausedHint": "Die Uhr ist pausiert, während das Ticket in einem pausierten Status wartet.",
+      "detail": {
+        "open": "Diese Frist erklären",
+        "none": "keine",
+        "notRated": "nicht bewertet",
+        "notRecorded": "Nicht aufgezeichnet",
+        "notYet": "Noch nicht",
+        "currentPolicy": "Richtlinie am Ticket heute: {{name}}. Ihre aktuellen Einstellungen können von dem abweichen, womit diese Uhr lief.",
+        "timesShownRecorded": "Zeiten werden in {{timezone}} angezeigt, der Zeitzone, in der diese Uhr lief.",
+        "timesShownLocal": "Zeiten werden in Ihrer Zeitzone ({{timezone}}) angezeigt. Die Zeitzone, in der diese Uhr lief, wurde nicht aufgezeichnet.",
+        "discrepanciesTitle": "Das Ticket und seine aufgezeichneten Ereignisse stimmen nicht überein",
+        "gapsTitle": "Fehlende historische Nachweise",
+        "noEvents": "Es wurden keine Ereignisse aufgezeichnet.",
+        "loading": "Aufgezeichnete Nachweise werden geladen…",
+        "unavailable": "Die Fristerklärung ist für dieses Ticket nicht verfügbar.",
+        "loadFailed": "Die Fristerklärung konnte nicht geladen werden. Möglicherweise haben Sie keinen Zugriff auf dieses Ticket.",
+        "close": "Schließen",
+        "title": {
+          "response": "Frist für die erste Antwort",
+          "resolution": "Lösungsfrist"
+        },
+        "section": {
+          "inputs": "Womit die Uhr lief",
+          "clock": "Uhr",
+          "pauses": "Pausen",
+          "events": "Quellereignisse, älteste zuerst"
+        },
+        "field": {
+          "policy": "Richtlinie",
+          "target": "Ziel",
+          "businessHours": "Geschäftszeiten",
+          "timezone": "Zeitzone",
+          "inputsSource": "Aufgezeichnet durch",
+          "started": "Gestartet",
+          "calculatedDue": "Frist wie berechnet",
+          "recordedDue": "Frist am Ticket",
+          "responded": "Erste Antwort",
+          "resolved": "Gelöst",
+          "outcome": "Ergebnis"
+        },
+        "schedule": {
+          "always": "{{name}} — rund um die Uhr",
+          "closed": "geschlossen",
+          "holidays": "Ausgenommene Feiertage: {{dates}}"
+        },
+        "outcome": {
+          "met": "Eingehalten",
+          "missed": "Verfehlt",
+          "completed": "Abgeschlossen, kein Ziel zur Bewertung",
+          "running": "Läuft",
+          "overdue": "Überfällig",
+          "paused": "Pausiert",
+          "no_target": "Kein Ziel"
+        },
+        "pause": {
+          "none": "Während diese Uhr lief, wurden keine Pausen aufgezeichnet.",
+          "closed": "Pausiert {{from}}, fortgesetzt {{to}}",
+          "open": "Pausiert {{from}}, nicht fortgesetzt",
+          "movedDeadline": "Frist um dieselbe Zeit verschoben"
+        },
+        "eventDetail": {
+          "reason": "Grund: {{reason}}",
+          "threshold": "{{percent}}% des Ziels",
+          "due": "Frist {{time}}",
+          "paused": "pausiert für {{duration}}",
+          "by": "von {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Für dieses Ticket wurden keine SLA-Ereignisse aufgezeichnet. Es werden nur die am Ticket gespeicherten Werte angezeigt.",
+          "start_event_missing": "Kein aufgezeichnetes Ereignis zeigt, wie diese Frist berechnet wurde. Die geltende Richtlinie, das Ziel und die Geschäftszeiten sind nicht bekannt.",
+          "policy_name_not_recorded": "Der Name der geltenden Richtlinie wurde nicht aufgezeichnet.",
+          "target_not_recorded": "Das geltende Ziel wurde nicht aufgezeichnet.",
+          "schedule_not_recorded": "Die geltenden Geschäftszeiten und die Zeitzone wurden nicht aufgezeichnet. Diese Uhr startete, bevor sie erfasst wurden.",
+          "pause_history_missing": "Das Ticket enthält Pausenzeit, aber es wurden keine Pausen- oder Fortsetzungsereignisse aufgezeichnet, die sie erklären."
+        },
+        "discrepancy": {
+          "due_mismatch": "Die Frist am Ticket ({{onTicket}}) weicht von der ab, die sich aus den aufgezeichneten Ereignissen ergibt ({{fromEvents}}).",
+          "outcome_mismatch": "Das Ergebnis am Ticket ({{onTicket}}) weicht vom aufgezeichneten Ereignis ab ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Das Ergebnis am Ticket ({{onTicket}}) weicht von dem ab, was der Timer-Worker aufgezeichnet hat ({{fromWorker}}).",
+          "policy_mismatch": "Die Richtlinie am Ticket ist nicht die Richtlinie der letzten aufgezeichneten Fristberechnung.",
+          "pause_open_in_events_only": "Ereignisse zeigen eine Pause ab {{pausedAt}} ohne Fortsetzung, aber das Ticket ist nicht pausiert.",
+          "pause_on_ticket_only": "Das Ticket ist seit {{pausedAt}} pausiert, aber es wurde kein passendes Pausenereignis aufgezeichnet.",
+          "pause_total_mismatch": "Die aufgezeichneten Pausen ergeben {{fromEvents}}, aber das Ticket speichert {{onTicket}} Pausenzeit."
+        },
+        "event": {
+          "sla_started": "Uhr gestartet",
+          "sla_paused": "Uhr pausiert",
+          "sla_resumed": "Uhr fortgesetzt",
+          "response_recorded": "Erste Antwort aufgezeichnet",
+          "resolution_recorded": "Lösung aufgezeichnet",
+          "resolution_failed": "Aufzeichnen der Lösung fehlgeschlagen",
+          "priority_changed": "Priorität geändert, Fristen neu berechnet",
+          "sla_policy_changed": "Richtlinie geändert, Fristen neu berechnet",
+          "sla_policy_cleared": "Richtlinie entfernt",
+          "notification_sent": "Benachrichtigung gesendet",
+          "ticket_escalated": "Ticket eskaliert",
+          "sla_response_completed": "Timer-Worker hat die Antwortuhr geschlossen",
+          "sla_resolution_completed": "Timer-Worker hat die Lösungsuhr geschlossen",
+          "self_healed_on_closed": "Timer-Worker hat ein geschlossenes Ticket nachgetragen"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Geöffnet von {{name}}",
@@ -3104,6 +3241,7 @@
     },
     "events": {
       "created": "{{actor}} hat das Ticket erstellt",
+      "boardFieldAdjusted": "{{actor}} hat dieses Ticket mit den eigenen Werten des Boards gespeichert",
       "createdFromTemplateNamed": "{{actor}} hat dieses Ticket aus der Vorlage „{{templateName}}“ erstellt",
       "createdFromTemplate": "{{actor}} hat dieses Ticket aus einer Vorlage erstellt",
       "duplicatedFromNumber": "{{actor}} hat dieses Ticket als Duplikat von #{{ticketNumber}} erstellt",
@@ -3173,6 +3311,7 @@
         "documentRemoved": "Dokument entfernt",
         "inboundEmail": "Eingehende E-Mail",
         "createdFromTemplate": "Aus Vorlage erstellt",
+        "boardFieldAdjusted": "Board-Werte angewendet",
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
@@ -3222,6 +3361,10 @@
     "empty": {
       "noActivity": "Noch keine Aktivitäten. Neue Ereignisse erscheinen hier, wenn sich das Ticket ändert.",
       "noMatches": "Keine Einträge entsprechen den aktuellen Filtern."
+    },
+    "boardFieldAdjusted": {
+      "none": "keiner",
+      "unknownValue": "ein Wert, der nicht mehr existiert"
     }
   },
   "bundle": {

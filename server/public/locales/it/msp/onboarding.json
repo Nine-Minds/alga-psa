@@ -590,6 +590,7 @@
         "empty": "Questa bacheca ha già tutte le categorie standard."
       },
       "errors": {
+        "import": "Impossibile importare le categorie. Riprovi.",
         "missingParents": "Non è possibile importare le sottocategorie senza le relative categorie padre. Seleziona anche: {{parents}}",
         "duplicate": "La categoria esiste già in questa bacheca",
         "create": "Impossibile creare la categoria. Riprova.",

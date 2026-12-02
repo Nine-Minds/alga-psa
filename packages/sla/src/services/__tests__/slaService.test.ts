@@ -283,6 +283,28 @@ describe('slaService', () => {
   });
 
   describe('recordResolution', () => {
+    it.each([
+      ['2024-01-15T18:00:00.000Z', 'TICKET_SLA_STAGE_MET'],
+      ['2024-01-15T19:00:00.000Z', 'TICKET_SLA_STAGE_BREACHED'],
+    ])('builds completion from the locked SLA snapshot at %s', async (closedAt, eventType) => {
+      const trx = createAdvancedMockTrx();
+      trx.setData('tickets', {
+        sla_policy_id: POLICY_ID,
+        sla_started_at: '2024-01-15T09:00:00.000Z',
+        sla_resolution_due_at: '2024-01-15T18:00:00.000Z',
+        sla_resolution_at: null,
+        sla_total_pause_minutes: 60,
+      });
+      const result = await recordResolution(trx, TENANT_ID, TICKET_ID, new Date(closedAt), USER_ID);
+      expect(result.stageCompletionEvent).toMatchObject({
+        eventType,
+        payload: { ticketId: TICKET_ID, slaPolicyId: POLICY_ID, stage: 'resolution', targetAt: '2024-01-15T18:00:00.000Z' },
+        idempotencyKey: expect.stringContaining(closedAt),
+      });
+      expect(result.met).toBe(eventType === 'TICKET_SLA_STAGE_MET');
+      expect(trx.getCalls().filter(call => call.method === 'update' && call.table === 'tickets')[0].args[0]).toMatchObject({ sla_resolution_met: result.met });
+    });
+
     it('should record resolution and mark SLA as met when before due date', async () => {
       const trx = createAdvancedMockTrx();
 
@@ -404,6 +426,7 @@ describe('slaService', () => {
 
       expect(result.success).toBe(true);
       expect(result.met).toBeNull();
+      expect(result.stageCompletionEvent ?? null).toBeNull();
     });
 
     it('should return error if ticket not found', async () => {
@@ -440,6 +463,7 @@ describe('slaService', () => {
 
       expect(result.success).toBe(true);
       expect(result.met).toBeNull();
+      expect(result.stageCompletionEvent ?? null).toBeNull();
     });
 
     it('should log the resolution event to audit log', async () => {
