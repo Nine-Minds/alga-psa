@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCapability } from '@alga-psa/ui/hooks';
@@ -114,8 +114,9 @@ export default function CoManagedOverview({ initialClientId, purchasePool }: {
     </p>}
     <div className="space-y-2">
       <Label htmlFor="co-managed-overview-search">{t('coManaged.overview.search', { defaultValue: 'Search clients' })}</Label>
-      <Input id="co-managed-overview-search" type="search" maxLength={200} value={search}
-        onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+      <SearchInput id="co-managed-overview-search" className="w-full" maxLength={200} value={search}
+        onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+        onClear={() => { setSearch(''); setPage(1); }} />
     </div>
     {seatOpen && <CoManagedCombinedOverview search={search} admitted={admitted || seatCapability.admitted} />}
     {!seatOpen && <>

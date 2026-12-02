@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -409,11 +410,13 @@ export function StockOverview({
       {products.length > 0 && (
         <div className="flex items-center gap-3">
           <div className="w-72">
-            <Input
+            <SearchInput
               id="stock-overview-search"
               placeholder={t('stock.searchPlaceholder', 'Search products or SKU')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onClear={() => setSearch('')}
+              className="w-full h-9 text-sm"
             />
           </div>
           {/* "Needs attention" (not "low only"): the predicate keeps both low AND out. */}

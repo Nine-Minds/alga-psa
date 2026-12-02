@@ -2,19 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  AlertTriangle,
-  Boxes,
-  CheckCircle2,
-  DollarSign,
-  ExternalLink,
-  PackagePlus,
-  RefreshCw,
-  Search,
-  ShoppingCart,
-} from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, PackagePlus, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import type { UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -430,13 +421,13 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
           <div className="border-b border-[rgb(var(--color-border-100))] p-4">
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-                <Input
+                <SearchInput
                   id="kits-search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
+                  onClear={() => setSearch('')}
                   placeholder={t('kits.searchPlaceholder', { defaultValue: 'Search kits or SKUs' })}
-                  className="pl-9"
+                  className="w-full h-9 text-sm"
                 />
               </div>
               <CustomSelect

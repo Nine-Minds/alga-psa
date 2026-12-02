@@ -28,7 +28,7 @@ import { ResponseStateBadge } from '@alga-psa/ui/components';
 import { CategoryPicker } from '@alga-psa/tickets/components';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -740,7 +740,7 @@ export function TicketList() {
 
           <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 
-          <Input
+          <SearchInput
             id="client-portal-search-tickets-input"
             placeholder={t('filters.search')}
             value={searchQuery}
@@ -748,7 +748,11 @@ export function TicketList() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-[38px] min-w-[350px] text-sm"
+            onClear={() => {
+              setSearchQuery('');
+              setCurrentPage(1);
+            }}
+            className="h-[38px] min-w-[350px] text-sm w-full"
             containerClassName=""
           />
 

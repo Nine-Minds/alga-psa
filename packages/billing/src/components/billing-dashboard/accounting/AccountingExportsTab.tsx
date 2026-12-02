@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -784,13 +785,15 @@ export default function AccountingExportsTab(): React.JSX.Element {
               <Label htmlFor="accounting-export-client-search">
                 {t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client Search' })}
               </Label>
-              <Input
+              <SearchInput
                 id="accounting-export-client-search"
                 placeholder={t('accountingExports.createDialog.placeholders.clientSearch', {
                   defaultValue: 'Optional client name filter',
                 })}
                 value={clientSearch}
                 onChange={(e) => setClientSearch(e.target.value)}
+                onClear={() => setClientSearch('')}
+                className="w-full h-9 text-sm"
               />
             </div>
 
