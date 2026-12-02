@@ -2092,7 +2092,7 @@
         "one": "Serviço {{count}}",
         "other": "Serviços {{count}}"
       },
-      "monthlyBaseRate": "Taxa Básica Mensal:",
+      "baseRate": "Taxa básica recorrente:",
       "partialPeriodAdjustment": "Ajuste de período parcial:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2953,7 +2953,7 @@
     },
     "client": {
       "arrears": "Faturada em atraso pelo calendário de faturamento do cliente: a primeira fatura fica disponível em {{date}}, quando termina o período de faturamento do cliente que contém a data de início.",
-      "arrearsPartial": "Faturada em atraso pelo calendário de faturamento do cliente: a primeira fatura fica disponível em {{date}}, quando termina o período de faturamento do cliente que contém a data de início. Como a data de início cai no meio desse período, ela cobre {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Faturada em atraso pelo calendário de faturamento do cliente: a primeira fatura fica disponível em {{date}}, quando termina o período de faturamento do cliente que contém a data de início ({{cycleStart}} – {{cycleEnd}}). Como a data de início cai no meio desse período, a primeira fatura cobre apenas {{periodStart}} – {{periodEnd}}.",
       "advance": "Faturada antecipadamente pelo calendário de faturamento do cliente: a primeira fatura está disponível a partir de {{date}}, o início do período de faturamento do cliente que contém a data de início do contrato."
     }
   },

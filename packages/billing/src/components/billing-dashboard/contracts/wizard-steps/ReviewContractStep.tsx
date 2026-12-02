@@ -25,7 +25,7 @@ import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClient
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
 import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';
-import { useFormatClientBillingCycle } from '../ClientCadenceFrequencyNotice';
+import { useClientCadencePeriodRateLabel, useFormatClientBillingCycle } from '../ClientCadenceFrequencyNotice';
 import { FirstInvoiceNotice } from './FirstInvoiceNotice';
 import { fixedLineDisplayName } from './firstInvoiceLines';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -115,7 +115,16 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
 
   const currencyCode = data.currency_code || 'USD';
   const formatClientBillingCycle = useFormatClientBillingCycle();
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(data.client_billing_cycle);
   const fixedLines = meaningfulFixedLines(data.fixed_lines);
+  // A base rate is charged once per billing period, and which period that is
+  // depends on the cadence: under client cadence it is the CLIENT's cycle (the
+  // engine never reads the line frequency there), otherwise the line's own
+  // frequency. A fixed "Monthly" label told a quarterly client the wrong period.
+  const baseRatePeriodNote = (line: (typeof fixedLines)[number]) =>
+    (line.cadence_owner ?? data.cadence_owner ?? 'client') === 'client'
+      ? clientPeriodRateLabel
+      : formatBillingPeriod(line.billing_frequency ?? data.billing_frequency);
   const hasProductCadenceOverrides = data.product_services.some((product) => product.cadence_owner || product.billing_frequency);
   const previewForLine = (line: (typeof fixedLines)[number]) =>
     getRecurringAuthoringPreview({
@@ -573,12 +582,15 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           </div>
           <div className="space-y-2 text-sm">
             {(hasBundleFixedService(lineServices) || lineServices.length === 0) && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2" id={`review-fixed-line-${lineIndex}-base-rate`}>
                 <Coins className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
                 <span className="font-medium">
-                  {t('wizardReview.fixed.monthlyBaseRate', { defaultValue: 'Monthly Base Rate:' })}
+                  {t('wizardReview.fixed.baseRate', { defaultValue: 'Recurring Base Rate:' })}
                 </span>
                 <span>{formatMinorCurrency(line.base_rate)}</span>
+                <span className="text-xs text-[rgb(var(--color-text-400))]">
+                  {baseRatePeriodNote(line)}
+                </span>
               </div>
             )}
             <ul className="list-disc list-inside space-y-1 ml-2">

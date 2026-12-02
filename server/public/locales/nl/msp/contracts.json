@@ -2092,7 +2092,7 @@
         "one": "{{count}} dienst",
         "other": "{{count}} diensten"
       },
-      "monthlyBaseRate": "Maandelijks basistarief:",
+      "baseRate": "Terugkerend basistarief:",
       "partialPeriodAdjustment": "Aanpassing gedeeltelijke periode:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2953,7 +2953,7 @@
     },
     "client": {
       "arrears": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat eindigt.",
-      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat eindigt. Omdat de startdatum midden in die periode valt, dekt deze {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat ({{cycleStart}} – {{cycleEnd}}) eindigt. Omdat de startdatum midden in die periode valt, dekt de eerste factuur alleen {{periodStart}} – {{periodEnd}}.",
       "advance": "Vooraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar vanaf {{date}}, het begin van de factureringsperiode van de klant waarin de contractstartdatum valt."
     }
   },

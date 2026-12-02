@@ -2092,7 +2092,7 @@
         "one": "{{count}} Service",
         "other": "{{count}} Services"
       },
-      "monthlyBaseRate": "Monatlicher Grundtarif:",
+      "baseRate": "Wiederkehrender Grundtarif:",
       "partialPeriodAdjustment": "Teilperiodenanpassung:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2953,7 +2953,7 @@
     },
     "client": {
       "arrears": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält, endet.",
-      "arrearsPartial": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält, endet. Da das Startdatum mitten in diesem Zeitraum liegt, deckt sie {{periodStart}} – {{periodEnd}} ab.",
+      "arrearsPartial": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält ({{cycleStart}} – {{cycleEnd}}), endet. Da das Startdatum mitten in diesem Zeitraum liegt, deckt die erste Rechnung nur {{periodStart}} – {{periodEnd}} ab.",
       "advance": "Im Voraus nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist ab dem {{date}} verfügbar, dem Beginn des Abrechnungszeitraums des Kunden, der den Vertragsstart enthält."
     }
   },

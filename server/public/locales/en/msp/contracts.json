@@ -2092,7 +2092,7 @@
         "one": "{{count}} service",
         "other": "{{count}} services"
       },
-      "monthlyBaseRate": "Monthly Base Rate:",
+      "baseRate": "Recurring Base Rate:",
       "partialPeriodAdjustment": "Partial-Period Adjustment:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2953,7 +2953,7 @@
     },
     "client": {
       "arrears": "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends.",
-      "arrearsPartial": "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends. Because the start date falls partway through that period, it covers {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ({{cycleStart}} – {{cycleEnd}}) ends. Because the start date falls partway through that period, the first invoice covers {{periodStart}} – {{periodEnd}} only.",
       "advance": "Billed in advance on the client's billing schedule: the first invoice is available from {{date}}, the start of the client's billing period that contains the contract start date."
     }
   },

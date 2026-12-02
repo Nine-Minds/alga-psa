@@ -2092,7 +2092,7 @@
         "one": "{{count}} servizio",
         "other": "{{count}} servizi"
       },
-      "monthlyBaseRate": "Tariffa base mensile:",
+      "baseRate": "Tariffa base ricorrente:",
       "partialPeriodAdjustment": "Adeguamento periodo parziale:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2953,7 +2953,7 @@
     },
     "client": {
       "arrears": "Fatturata a posticipo secondo il calendario di fatturazione del cliente: la prima fattura sarà disponibile il {{date}}, alla fine del periodo di fatturazione del cliente che contiene la data di inizio.",
-      "arrearsPartial": "Fatturata a posticipo secondo il calendario di fatturazione del cliente: la prima fattura sarà disponibile il {{date}}, alla fine del periodo di fatturazione del cliente che contiene la data di inizio. Poiché la data di inizio cade a metà di quel periodo, copre {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Fatturata a posticipo secondo il calendario di fatturazione del cliente: la prima fattura sarà disponibile il {{date}}, alla fine del periodo di fatturazione del cliente che contiene la data di inizio ({{cycleStart}} – {{cycleEnd}}). Poiché la data di inizio cade a metà di quel periodo, la prima fattura copre solo {{periodStart}} – {{periodEnd}}.",
       "advance": "Fatturata in anticipo secondo il calendario di fatturazione del cliente: la prima fattura è disponibile dal {{date}}, l'inizio del periodo di fatturazione del cliente che comprende la data di inizio del contratto."
     }
   },

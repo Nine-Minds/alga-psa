@@ -2092,7 +2092,7 @@
         "one": "{{count}} servicio",
         "other": "{{count}} servicios"
       },
-      "monthlyBaseRate": "Tarifa base mensual:",
+      "baseRate": "Tarifa base recurrente:",
       "partialPeriodAdjustment": "Ajuste por período parcial:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2953,7 +2953,7 @@
     },
     "client": {
       "arrears": "Facturada a plazo vencido según el calendario de facturación del cliente: la primera factura estará disponible el {{date}}, cuando termine el período de facturación del cliente que contiene la fecha de inicio.",
-      "arrearsPartial": "Facturada a plazo vencido según el calendario de facturación del cliente: la primera factura estará disponible el {{date}}, cuando termine el período de facturación del cliente que contiene la fecha de inicio. Como la fecha de inicio cae a mitad de ese período, cubre {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Facturada a plazo vencido según el calendario de facturación del cliente: la primera factura estará disponible el {{date}}, cuando termine el período de facturación del cliente que contiene la fecha de inicio ({{cycleStart}} – {{cycleEnd}}). Como la fecha de inicio cae a mitad de ese período, la primera factura cubre solo {{periodStart}} – {{periodEnd}}.",
       "advance": "Facturada por anticipado según el calendario de facturación del cliente: la primera factura está disponible desde el {{date}}, el inicio del período de facturación del cliente que incluye la fecha de inicio del contrato."
     }
   },
