@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 import {
   advanceSeatTicketWork, liveSeatArrangement, recordTicketAssigneeChange, seatTicketWork, tenantDb, withTransaction,
@@ -181,6 +183,25 @@ const isTechnicianOf = async (sponsor: Sponsor, arrangementId: string, userId: s
 const isMspStaff = async (sponsor: Sponsor, userId: string): Promise<boolean> =>
   await activeInternalUser(sponsor, userId) && !await liveSeat(sponsor, userId);
 
+/** Caller holds the ticket lock and has admitted the handoff/arrangement end. */
+export async function reassignCoManagedSeatTicketPrincipal(
+  trx: Knex.Transaction,
+  tenant: string,
+  ticketId: string,
+  actorUserId: string,
+  ticket: { assigned_to: string | null; assigned_team_id?: string | null },
+  nextAssignedTo: string | null,
+): Promise<string | null> {
+  if (nextAssignedTo === ticket.assigned_to) return nextAssignedTo;
+  const sponsor = tenantDb(trx, tenant);
+  const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, nextAssignedTo);
+  await sponsor.table('tickets').where('ticket_id', ticketId)
+    .update({ assigned_to: nextAssignedTo, updated_by: actorUserId, updated_at: new Date() });
+  await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, ticketId, ticket.assigned_to, nextAssignedTo);
+  await finalizeResources(nextAssignedTo);
+  return nextAssignedTo;
+}
+
 const DIRECTIONS: Record<CoManagedSeatResponsibility, HandoffDirection> = {
   // Hand to MSP: asked by a technician of the ticket's client.
   msp: {
@@ -194,7 +215,7 @@ const DIRECTIONS: Record<CoManagedSeatResponsibility, HandoffDirection> = {
       const kept = ticket.assigned_to && !await liveSeat(sponsor, ticket.assigned_to) ? ticket.assigned_to : null;
       if (kept) return kept;
       // A default that no longer names MSP staff is skipped: the technician cannot repair the
-      // MSP's settings, and the ticket arrives unassigned on its board like any other.
+      // MSP's settings. Without a valid default the ticket becomes unassigned.
       const fallback = coManagedSeatHandoffDefaults(arrangement.handoff_defaults).assigned_to;
       return fallback && await isMspStaff(sponsor, fallback) ? fallback : null;
     },
@@ -284,7 +305,7 @@ async function recordHandoff(
   {
     const sponsor = tenantDb(trx, request.sponsorTenant);
     const ticket = await sponsor.table('tickets').where('ticket_id', request.ticketId).forUpdate()
-      .first('client_id', 'board_id', 'assigned_to');
+      .first('client_id', 'board_id', 'assigned_to', 'assigned_team_id');
 
     // Looked up under the ticket lock when the ticket exists, so a concurrent replay waits for the first attempt.
     const prior: ReceiptRow | undefined = await sponsor.table('co_managed_seat_ticket_handoffs')
@@ -312,13 +333,9 @@ async function recordHandoff(
     } catch {
       throw new CoManagedSeatHandoffError('ACTOR_NOT_ALLOWED');
     }
-    const assignedTo = await direction.assignee(context);
-
-    if (assignedTo !== ticket.assigned_to) {
-      // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, workflow triggers) are not reachable from a seat command. Notifications are: the handoff is announced after commit and seatNotifications resolves who is told by the assignment and board rules.
-      await sponsor.table('tickets').where('ticket_id', request.ticketId)
-        .update({ assigned_to: assignedTo, updated_by: request.actorUserId, updated_at: new Date() });
-    }
+    const assignedTo = await reassignCoManagedSeatTicketPrincipal(
+      trx, request.sponsorTenant, request.ticketId, request.actorUserId, ticket, await direction.assignee(context),
+    );
     const key = { tenant: request.sponsorTenant, ticket_id: request.ticketId };
     const revision = await advanceSeatTicketWork(sponsor, key, arrangement.arrangement_id, to, previous, true);
     // write-admission: exempt — append-only receipt of the handoff, written by its owning command under the ticket lock

@@ -22,6 +22,18 @@
       "types": "./src/seatArrangement.ts",
       "import": "./src/seatArrangement.ts"
     },
+    "./seatArrangementEnd": {
+      "types": "./src/seatArrangementEnd.ts",
+      "import": "./src/seatArrangementEnd.ts"
+    },
+    "./seatTicketHandoff": {
+      "types": "./src/seatTicketHandoff.ts",
+      "import": "./src/seatTicketHandoff.ts"
+    },
+    "./seatNotifications": {
+      "types": "./src/seatNotifications.ts",
+      "import": "./src/seatNotifications.ts"
+    },
     "./seatInvitation": {
       "types": "./src/seatInvitation.ts",
       "import": "./src/seatInvitation.ts"

@@ -19,7 +19,7 @@ beforeEach(async () => {
     CREATE TABLE priorities (tenant text, priority_id text, priority_name text, color text, item_type text, is_from_itil_standard integer, itil_priority_level integer, order_number integer);
     CREATE TABLE statuses (tenant text, status_id text, is_closed integer);
     CREATE TABLE tickets (tenant text, ticket_id text, master_ticket_id text, board_id text, ticket_number text, title text,
-      priority_id text, itil_impact integer, itil_urgency integer, assigned_to text, status_id text,
+      priority_id text, itil_impact integer, itil_urgency integer, assigned_to text, assigned_team_id text, status_id text,
       closed_at text, closed_by text, is_closed integer, updated_at text, updated_by text, status_changed_at text);
     CREATE TABLE ticket_bundle_settings (tenant text, master_ticket_id text, mode text);
     CREATE TABLE ticket_bundle_status_propagations (tenant text, propagation_id text, master_ticket_id text, child_ticket_id text,
