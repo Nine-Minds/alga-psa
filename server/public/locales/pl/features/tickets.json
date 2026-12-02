@@ -526,7 +526,8 @@
     "pastedImagesDeleted_few": "Usunięto {{count}} wklejone obrazy.",
     "pastedImagesDeleted_many": "Usunięto {{count}} wklejonych obrazów.",
     "sharedWorkspaceReadOnly": "Widzisz to zgłoszenie, ponieważ dotyczy urządzenia we wspólnym stanowisku. Tylko osoba, która je zgłosiła, może coś dodać.",
-    "loadPartyTagsFailed": "Nie udało się załadować tagów zgłaszającego i klienta"
+    "loadPartyTagsFailed": "Nie udało się załadować tagów zgłaszającego i klienta",
+    "contactGroupsLoadError": "Nie udało się załadować grup kontaktów."
   },
   "conversation": {
     "comments": "Komentarze",
@@ -1438,7 +1439,11 @@
     "unnamedUser": "Nieznany użytkownik",
     "billingProfile": "Profil rozliczeniowy",
     "billingProfileUnassigned": "Użyj profilu domyślnego",
-    "billingProfileHint": "Używany tylko wtedy, gdy żadna umowa nie przypisuje tej pracy do profilu."
+    "billingProfileHint": "Używany tylko wtedy, gdy żadna umowa nie przypisuje tej pracy do profilu.",
+    "contactGroup": "Grupa kontaktów",
+    "contactGroupAssigned": "Przypisana grupa",
+    "noContactGroup": "Nie wybrano grupy",
+    "selectContactGroup": "Wybierz grupę kontaktów"
   },
   "settings": {
     "categories": {
@@ -2443,7 +2448,12 @@
       "projectTasks": "Zadania projektu",
       "timeAndBilling": "Czas i rozliczenia",
       "useContactLocation": "Użyj lokalizacji kontaktu",
-      "remote": "Zdalny"
+      "remote": "Zdalny",
+      "contactGroup": "Grupa kontaktów",
+      "contactGroupAssigned": "Przypisana grupa",
+      "noContactGroup": "Brak",
+      "selectContactGroup": "Wybierz grupę kontaktów",
+      "editContactGroup": "Edytuj grupę kontaktów"
     },
     "timeline": {
       "subtitle": "Odpowiedzi, czas i zmiany systemowe w jednym miejscu",

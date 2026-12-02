@@ -515,6 +515,7 @@
     "scheduleOpenFailed": "De planner kon niet worden geopend",
     "sharedWorkspaceReadOnly": "U ziet dit ticket omdat het over een apparaat in een gedeelde werkplek gaat. Alleen degene die het heeft gemeld, kan er iets aan toevoegen.",
     "loadPartyTagsFailed": "Kon de tags van aanvrager en klant niet laden",
+    "contactGroupsLoadError": "Contactgroepen konden niet worden geladen.",
     "commentWithImagesDeleted_few": "Opmerking en {{count}} geplakte afbeeldingen succesvol verwijderd.",
     "commentWithImagesDeleted_many": "Opmerking en {{count}} geplakte afbeeldingen succesvol verwijderd.",
     "deleteCommentWithImages_few": "Deze opmerking bevat {{count}} geplakte afbeeldingen die als ticketdocumenten zijn geüpload. Alleen de opmerking verwijderen, of ook de geplakte afbeeldingen definitief verwijderen?",
@@ -1428,7 +1429,11 @@
     "unnamedUser": "Naamloze gebruiker",
     "billingProfile": "Facturatieprofiel",
     "billingProfileUnassigned": "Standaardprofiel gebruiken",
-    "billingProfileHint": "Wordt alleen gebruikt als geen enkel contract dit werk aan een profiel toewijst."
+    "billingProfileHint": "Wordt alleen gebruikt als geen enkel contract dit werk aan een profiel toewijst.",
+    "contactGroup": "Contactgroep",
+    "contactGroupAssigned": "Groep toegewezen",
+    "noContactGroup": "Geen groep geselecteerd",
+    "selectContactGroup": "Selecteer een contactgroep"
   },
   "settings": {
     "categories": {
@@ -2433,7 +2438,12 @@
       "useContactLocation": "Locatie van contactpersoon gebruiken",
       "remote": "Op afstand",
       "acrossEntries_few": "over {{count}} registraties",
-      "acrossEntries_many": "over {{count}} registraties"
+      "acrossEntries_many": "over {{count}} registraties",
+      "contactGroup": "Contactgroep",
+      "contactGroupAssigned": "Groep toegewezen",
+      "noContactGroup": "Geen",
+      "selectContactGroup": "Selecteer een contactgroep",
+      "editContactGroup": "Contactgroep bewerken"
     },
     "timeline": {
       "subtitle": "Reacties, tijd en systeemwijzigingen op één plek",

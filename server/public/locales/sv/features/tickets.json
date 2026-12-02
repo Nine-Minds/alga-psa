@@ -482,7 +482,8 @@
     "updateBillingProfileFailed": "Det gick inte att uppdatera faktureringsprofilen",
     "scheduleOpenFailed": "Det gick inte att öppna schemaläggaren",
     "sharedWorkspaceReadOnly": "Du ser det här ärendet eftersom det gäller en enhet i en delad arbetsplats. Bara den som skapade det kan lägga till något.",
-    "loadPartyTagsFailed": "Det gick inte att läsa in beställarens och kundens taggar"
+    "loadPartyTagsFailed": "Det gick inte att läsa in beställarens och kundens taggar",
+    "contactGroupsLoadError": "Det gick inte att läsa in kontaktgrupper."
   },
   "conversation": {
     "comments": "Kommentarer",
@@ -1316,7 +1317,11 @@
     "unnamedUser": "Användare utan namn",
     "billingProfile": "Faktureringsprofil",
     "billingProfileUnassigned": "Använd standardprofilen",
-    "billingProfileHint": "Används endast när inget avtal tilldelar arbetet till en profil."
+    "billingProfileHint": "Används endast när inget avtal tilldelar arbetet till en profil.",
+    "contactGroup": "Kontaktgrupp",
+    "contactGroupAssigned": "Grupp tilldelad",
+    "noContactGroup": "Ingen grupp vald",
+    "selectContactGroup": "Välj en kontaktgrupp"
   },
   "settings": {
     "categories": {
@@ -2287,7 +2292,12 @@
       "projectTasks": "Projektuppgifter",
       "timeAndBilling": "Tid och fakturering",
       "useContactLocation": "Använd kontaktens plats",
-      "remote": "Distans"
+      "remote": "Distans",
+      "contactGroup": "Kontaktgrupp",
+      "contactGroupAssigned": "Grupp tilldelad",
+      "noContactGroup": "Ingen",
+      "selectContactGroup": "Välj en kontaktgrupp",
+      "editContactGroup": "Redigera kontaktgrupp"
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",

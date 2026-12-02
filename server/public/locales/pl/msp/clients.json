@@ -361,6 +361,8 @@
       "retry": "Ponów"
     },
     "audits": "Audyty",
+    "individuals": "Osoby",
+    "groups": "Grupy",
     "submitServiceRequest": "Prześlij zgłoszenie usługi"
   },
   "clientCommandCenter": {
