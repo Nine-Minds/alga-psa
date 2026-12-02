@@ -10,6 +10,7 @@ import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnu
 import { useTemplateMoney } from '../../useTemplateMoney';
 import { draftToInput, minutesToHoursText } from '../../prepaidBlockConfigDraft';
 import { describeRollover } from '../../prepaidBlockLabels';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../../constants/billing';
 
 interface TemplateReviewContractStepProps {
   data: TemplateWizardData;
@@ -23,6 +24,11 @@ export function TemplateReviewContractStep({
   const formatBillingFrequency = useFormatBillingFrequency();
 
   const money = useTemplateMoney(data.currency_code);
+
+  // The terms the template's hourly lines will carry: a blank field is the shared
+  // default the server writes, an explicit 0 stays 0 ("none").
+  const effectiveMinimumBillableTime = data.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
+  const effectiveRoundUpToNearest = data.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
 
   const recurringPreview = getRecurringAuthoringPreview({
     cadenceOwner: data.cadence_owner,
@@ -313,30 +319,30 @@ export function TemplateReviewContractStep({
               </p>
             ) : (
               <>
-                {(data.minimum_billable_time || data.round_up_to_nearest) && (
-                  <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-3 mb-2 pb-2 border-b border-[rgb(var(--color-border-200))]">
-                    {data.minimum_billable_time ? (
-                      <span>
-                        {t('templateReview.hourly.minimumBillableTimeLabel', {
-                          defaultValue: 'Minimum billable time:',
-                        })}{' '}
-                        {t('templateReview.hourly.minutes', {
-                          count: data.minimum_billable_time,
+                {/* Always shown: the template's hourly lines bill under these terms whether or not
+                    the author typed anything, and an explicit 0 is "none", not "unset". */}
+                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-3 mb-2 pb-2 border-b border-[rgb(var(--color-border-200))]">
+                  <span id="template-review-hourly-minimum">
+                    {t('templateReview.hourly.minimumBillableTimeLabel', {
+                      defaultValue: 'Minimum billable time:',
+                    })}{' '}
+                    {effectiveMinimumBillableTime === 0
+                      ? t('templateReview.hourly.noMinimum', { defaultValue: 'No minimum' })
+                      : t('templateReview.hourly.minutes', {
+                          count: effectiveMinimumBillableTime,
                           defaultValue: '{{count}} minutes',
                         })}
-                      </span>
-                    ) : null}
-                    {data.round_up_to_nearest ? (
-                      <span>
-                        {t('templateReview.hourly.roundUpLabel', { defaultValue: 'Round up:' })}{' '}
-                        {t('templateReview.hourly.minutes', {
-                          count: data.round_up_to_nearest,
+                  </span>
+                  <span id="template-review-hourly-rounding">
+                    {t('templateReview.hourly.roundUpLabel', { defaultValue: 'Round up:' })}{' '}
+                    {effectiveRoundUpToNearest === 0
+                      ? t('templateReview.hourly.noRounding', { defaultValue: 'No rounding' })
+                      : t('templateReview.hourly.minutes', {
+                          count: effectiveRoundUpToNearest,
                           defaultValue: '{{count}} minutes',
                         })}
-                      </span>
-                    ) : null}
-                  </div>
-                )}
+                  </span>
+                </div>
                 {hourlyServices.map((service, index) => (
                   <div
                     key={`${service.service_id}-${index}`}

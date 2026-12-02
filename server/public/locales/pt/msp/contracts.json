@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Sobre as taxas de serviço abaixo:",
       "minimumBillableTime": "Tempo mínimo faturável (minutos)",
       "minutesValue": "{{count}} minutos",
+      "noMinimum": "Sem mínimo",
+      "noRounding": "Sem arredondamento",
       "roundUpToNearest": "Arredondar para o mais próximo (minutos)",
       "title": "Configuração da linha de contrato",
       "usageInfo": "As linhas de contrato baseadas no uso são configuradas por serviço com taxas unitárias.",
@@ -895,7 +897,13 @@
       "minimumBillableMinutes": "Minutos mínimos faturáveis",
       "roundUpToNearest": "Arredondar para o mais próximo (minutos)",
       "servicesAndRates": "Serviços e taxas horárias",
-      "title": "Configuração de cobrança por tempo"
+      "summaryMinimum": "Mín. {{count}} min",
+      "summaryNoMinimum": "Sem mínimo",
+      "summaryNoRounding": "Sem arredondamento",
+      "summaryRounding": "Arredonda para {{count}} min",
+      "summaryVariesByService": "Varia por serviço",
+      "title": "Configuração de cobrança por tempo",
+      "zeroHint": "Informe 0 para não aplicar mínimo nem arredondamento."
     },
     "loading": "Carregando predefinições de linha de contrato...",
     "selection": {
@@ -1027,7 +1035,8 @@
     "startDateLabel": "Data de início da linha",
     "endDateLabel": "Data de término da linha",
     "prepaidBlockTitle": "Bloco pré-pago",
-    "prepaidBlockDescription": "Defina o tamanho e o preço do bloco. O preço por predefinição é horas x tarifa do serviço e é guardado como valor explícito."
+    "prepaidBlockDescription": "Defina o tamanho e o preço do bloco. O preço por predefinição é horas x tarifa do serviço e é guardado como valor explícito.",
+    "hourlyTermsZeroHint": "Informe 0 para não aplicar mínimo nem arredondamento."
   },
   "pricingSchedules": {
     "list": {
@@ -1430,7 +1439,9 @@
       "unitRateFromCatalog": "Preço de catálogo na moeda do cliente",
       "unitAmountLabel": "Valor recorrente:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Bloco pré-pago"
+      "prepaidBlockKind": "Bloco pré-pago",
+      "noMinimum": "Sem mínimo",
+      "noRounding": "Sem arredondamento"
     },
     "editBasicsTitle": "Editar princípios básicos do modelo",
     "editGuidanceTitle": "Editar orientação do modelo",
@@ -1998,6 +2009,8 @@
         "everyMinutes": "A cada {{count}} minutos",
         "hours": "Horas {{count}}",
         "minutes": "{{count}} minutos",
+        "noMinimum": "Sem mínimo",
+        "noRounding": "Sem arredondamento",
         "overageRatePerHour": "{{rate}}/hora",
         "rolloverDisabled": "Desabilitado",
         "rolloverEnabled": "Habilitado"
@@ -2165,7 +2178,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/hora",
       "minimumTimeLabel": "Tempo Mínimo:",
       "roundUpLabel": "Arredondamento:",
-      "minutesValue": "{{count}} minutos"
+      "minutesValue": "{{count}} minutos",
+      "noMinimum": "Sem mínimo",
+      "noRounding": "Sem arredondamento"
     },
     "usage": {
       "badgeCount": {
@@ -2237,7 +2252,8 @@
     "fromTemplatePriceSet": "Das tarifas em {{currency}} do modelo",
     "noCurrencyAmount": "Sem valor em {{currency}}. Introduza um, caso contrário o contrato não pode ser criado.",
     "overtimeRate": "Tarifa de horas extra",
-    "bucketOverageRate": "Tarifa de excedente"
+    "bucketOverageRate": "Tarifa de excedente",
+    "hourlyTermsZeroHint": "Informe 0 para não aplicar mínimo nem arredondamento."
   },
   "templateWizard": {
     "title": {
@@ -2498,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Tempo mínimo faturável:",
       "roundUpLabel": "Resumindo:",
-      "minutes": "{{count}} minutos"
+      "minutes": "{{count}} minutos",
+      "noMinimum": "Sem mínimo",
+      "noRounding": "Sem arredondamento"
     },
     "usage": {
       "unitLabel": "Unidade:"
@@ -2754,7 +2772,9 @@
         "discountValue": "Valor do desconto",
         "includedHours": "Horas incluídas",
         "includedUnits": "Unidades incluídas",
+        "lineMinimumBillableMinutes": "Minutos mínimos faturáveis da linha de contrato",
         "lineName": "Nome da linha de contrato",
+        "lineRoundUpMinutes": "Arredondar para minutos da linha de contrato",
         "lineType": "Tipo de linha",
         "minimumBillableMinutes": "Minutos mínimos faturáveis",
         "minimumUsage": "Uso mínimo",
@@ -2778,8 +2798,11 @@
       },
       "fromServiceRates": "A partir das tarifas do serviço",
       "hourlyRate": "Tarifa por hora",
+      "hourlyMinimumOverriddenByLine": "O mínimo da linha de contrato substitui o mínimo deste serviço.",
+      "hourlyRoundingOverriddenByLine": "O arredondamento da linha de contrato substitui o arredondamento deste serviço.",
       "licenseSuffix": " · licença",
       "lineCount": "{{count}} linhas",
+      "lineHourlyTermsHint": "Valem para toda a linha de contrato. Deixe em branco para usar os valores de cada serviço; 0 significa sem mínimo ou sem arredondamento.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "modified": "Modificado",
       "newAdjustmentName": "Ajuste único",
@@ -2790,6 +2813,7 @@
       "overageRate": "Tarifa de excedente",
       "overtime": "horas extras",
       "placeholders": {
+        "fromServiceTerms": "dos serviços",
         "minimum": "mínimo",
         "minimumMinutes": "minutos mínimos",
         "overtimeRate": "tarifa de hora extra por hora",
@@ -2933,6 +2957,7 @@
       "recordInvalid": "Um dos registros selecionados do assistente de contrato não é mais válido. Atualize a página e tente novamente.",
       "duplicate": "Já existe um registro correspondente do assistente de contrato.",
       "resumeUnsupportedShape": "Este rascunho não pode ser retomado no assistente sem alterar os seus preços: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Este rascunho não pode ser retomado no assistente sem alterar os seus preços: o tempo mínimo faturável ou o arredondamento varia consoante o serviço na linha «{{lineName}}».",
       "fixedLineNoService": "A linha fixa \"{{lineName}}\" tem um valor recorrente mas nenhum serviço sobre o qual faturá-lo. Adicione um serviço antes de concluir.",
       "templateAmountsMissing": "Não é possível criar o contrato em {{currency}}. Os seguintes valores não têm montante em {{currency}}: {{amounts}}. Introduza um valor para cada um ou adicione tarifas em {{currency}} ao modelo.",
       "currencyPricingMissing": "Não é possível criar o contrato em {{currency}}. Não há preço em {{currency}} definido para: {{services}}.",

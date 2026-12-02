@@ -204,6 +204,7 @@ export default defineConfig({
       // Per-seat unit-rate rendering on the template detail page and the
       // currency-neutral template review step — listed for the same reason as above.
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.unitRate.test.tsx',
+      'src/components/billing-dashboard/contracts/ContractTemplateDetail.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.manageServices.test.tsx',
       'src/components/billing-dashboard/contracts/template-wizard/steps/TemplateReviewContractStep.unitRate.test.tsx',
       // Contract-line service rates are stored in minor units; the services list
@@ -212,6 +213,11 @@ export default defineConfig({
       // Live contract-line adornments (preset picker, bucket overlay) follow the contract currency.
       'src/components/billing-dashboard/contracts/ContractLineCurrency.adornments.test.tsx',
       'src/components/billing-dashboard/contracts/ContractLineCurrency.inputs.test.tsx',
+      // Hourly minimum/rounding must be stated wherever a line is created from.
+      'src/components/billing-dashboard/ContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/ContractLinePresetPicker.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/BucketPoolEditor.currency.test.tsx',
       // Wizard quantity input draft/commit behavior.
       'src/components/billing-dashboard/contracts/QuantityInput.test.tsx',
@@ -223,6 +229,9 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.fallback.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.clientCadence.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractWizard.templateErrors.test.tsx',
       // Template saves must stay valid upserts on Citus distributed tables.
       'src/models/templateSaveUpsert.citus.test.ts',

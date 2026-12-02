@@ -648,6 +648,8 @@
       "fixedInfoHeading": "⟦Ȧƀȯŭŧ şḗřṽīƈḗ řȧŧḗş ƀḗŀȯẇ:⟧",
       "minimumBillableTime": "⟦Ḿīƞīḿŭḿ Ɓīŀŀȧƀŀḗ Ŧīḿḗ (ḿīƞŭŧḗş)⟧",
       "minutesValue": "⟦{{count}} ḿīƞŭŧḗş⟧",
+      "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧",
       "roundUpToNearest": "⟦Řȯŭƞḓ Ŭƥ Ŧȯ Ƞḗȧřḗşŧ (ḿīƞŭŧḗş)⟧",
       "title": "⟦Ƈȯƞŧřȧƈŧ Ŀīƞḗ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧",
       "usageInfo": "⟦Ŭşȧɠḗ-ƀȧşḗḓ ƈȯƞŧřȧƈŧ ŀīƞḗş ȧřḗ ƈȯƞƒīɠŭřḗḓ ƥḗř şḗřṽīƈḗ ẇīŧħ ŭƞīŧ řȧŧḗş.⟧",
@@ -895,7 +897,13 @@
       "minimumBillableMinutes": "⟦Ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ḿīƞŭŧḗş⟧",
       "roundUpToNearest": "⟦Řȯŭƞḓ ŭƥ ŧȯ ƞḗȧřḗşŧ (ḿīƞŭŧḗş)⟧",
       "servicesAndRates": "⟦Şḗřṽīƈḗş & Ħȯŭřŀẏ Řȧŧḗş⟧",
-      "title": "⟦Ŧīḿḗ Ɓīŀŀīƞɠ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧"
+      "summaryMinimum": "⟦Ḿīƞ {{count}} ḿīƞ⟧",
+      "summaryNoMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "summaryNoRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧",
+      "summaryRounding": "⟦Řȯŭƞḓş ŧȯ {{count}} ḿīƞ⟧",
+      "summaryVariesByService": "⟦Ṽȧřīḗş ƀẏ şḗřṽīƈḗ⟧",
+      "title": "⟦Ŧīḿḗ Ɓīŀŀīƞɠ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧",
+      "zeroHint": "⟦Ḗƞŧḗř 0 ƒȯř ƞȯ ḿīƞīḿŭḿ ȯř ƞȯ řȯŭƞḓīƞɠ.⟧"
     },
     "loading": "⟦Ŀȯȧḓīƞɠ ƈȯƞŧřȧƈŧ ŀīƞḗ ƥřḗşḗŧş...⟧",
     "selection": {
@@ -1027,7 +1035,8 @@
     "startDateLabel": "⟦Ŀīƞḗ şŧȧřŧ ḓȧŧḗ⟧",
     "endDateLabel": "⟦Ŀīƞḗ ḗƞḓ ḓȧŧḗ⟧",
     "prepaidBlockTitle": "⟦Ƥřḗƥȧīḓ Ɓŀȯƈķ⟧",
-    "prepaidBlockDescription": "⟦Şḗŧ ŧħḗ ƀŀȯƈķ şīẑḗ ȧƞḓ ƥřīƈḗ. Ŧħḗ ƥřīƈḗ ḓḗƒȧŭŀŧş ŧȯ ħȯŭřş ẋ ŧħḗ şḗřṽīƈḗ řȧŧḗ ȧƞḓ īş şȧṽḗḓ ȧş ȧƞ ḗẋƥŀīƈīŧ ȧḿȯŭƞŧ.⟧"
+    "prepaidBlockDescription": "⟦Şḗŧ ŧħḗ ƀŀȯƈķ şīẑḗ ȧƞḓ ƥřīƈḗ. Ŧħḗ ƥřīƈḗ ḓḗƒȧŭŀŧş ŧȯ ħȯŭřş ẋ ŧħḗ şḗřṽīƈḗ řȧŧḗ ȧƞḓ īş şȧṽḗḓ ȧş ȧƞ ḗẋƥŀīƈīŧ ȧḿȯŭƞŧ.⟧",
+    "hourlyTermsZeroHint": "⟦Ḗƞŧḗř 0 ƒȯř ƞȯ ḿīƞīḿŭḿ ȯř ƞȯ řȯŭƞḓīƞɠ.⟧"
   },
   "pricingSchedules": {
     "list": {
@@ -1430,7 +1439,9 @@
       "unitRateFromCatalog": "⟦Ƈȧŧȧŀȯɠ ƥřīƈḗ īƞ ŧħḗ ƈŀīḗƞŧ'ş ƈŭřřḗƞƈẏ⟧",
       "unitAmountLabel": "⟦Řḗƈŭřřīƞɠ ȧḿȯŭƞŧ:⟧",
       "unitAmountValue": "⟦{{count}} × {{rate}} = {{amount}}⟧",
-      "prepaidBlockKind": "⟦Ƥřḗƥȧīḓ Ɓŀȯƈķ⟧"
+      "prepaidBlockKind": "⟦Ƥřḗƥȧīḓ Ɓŀȯƈķ⟧",
+      "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧"
     },
     "editBasicsTitle": "⟦Ḗḓīŧ Ŧḗḿƥŀȧŧḗ Ɓȧşīƈş⟧",
     "editGuidanceTitle": "⟦Ḗḓīŧ Ŧḗḿƥŀȧŧḗ Ɠŭīḓȧƞƈḗ⟧",
@@ -1998,6 +2009,8 @@
         "everyMinutes": "⟦Ḗṽḗřẏ {{count}} ḿīƞŭŧḗş⟧",
         "hours": "⟦{{count}} ħȯŭřş⟧",
         "minutes": "⟦{{count}} ḿīƞŭŧḗş⟧",
+        "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+        "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧",
         "overageRatePerHour": "⟦{{rate}}/ħȯŭř⟧",
         "rolloverDisabled": "⟦Ḓīşȧƀŀḗḓ⟧",
         "rolloverEnabled": "⟦Ḗƞȧƀŀḗḓ⟧"
@@ -2165,7 +2178,9 @@
       "serviceRateRow": "⟦{{serviceName}} - {{rate}}/ħȯŭř⟧",
       "minimumTimeLabel": "⟦Ḿīƞīḿŭḿ Ŧīḿḗ:⟧",
       "roundUpLabel": "⟦Řȯŭƞḓ Ŭƥ:⟧",
-      "minutesValue": "⟦{{count}} ḿīƞŭŧḗş⟧"
+      "minutesValue": "⟦{{count}} ḿīƞŭŧḗş⟧",
+      "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧"
     },
     "usage": {
       "badgeCount": {
@@ -2237,7 +2252,8 @@
     "fromTemplatePriceSet": "⟦Ƒřȯḿ ŧħḗ ŧḗḿƥŀȧŧḗ'ş {{currency}} řȧŧḗş⟧",
     "noCurrencyAmount": "⟦Ƞȯ {{currency}} ȧḿȯŭƞŧ. Ḗƞŧḗř ȯƞḗ ȯř ŧħḗ ƈȯƞŧřȧƈŧ ƈȧƞƞȯŧ ƀḗ ƈřḗȧŧḗḓ.⟧",
     "overtimeRate": "⟦Ȯṽḗřŧīḿḗ řȧŧḗ⟧",
-    "bucketOverageRate": "⟦Ȯṽḗřȧɠḗ řȧŧḗ⟧"
+    "bucketOverageRate": "⟦Ȯṽḗřȧɠḗ řȧŧḗ⟧",
+    "hourlyTermsZeroHint": "⟦Ḗƞŧḗř 0 ƒȯř ƞȯ ḿīƞīḿŭḿ ȯř ƞȯ řȯŭƞḓīƞɠ.⟧"
   },
   "templateWizard": {
     "title": {
@@ -2498,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "⟦Ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ŧīḿḗ:⟧",
       "roundUpLabel": "⟦Řȯŭƞḓ ŭƥ:⟧",
-      "minutes": "⟦{{count}} ḿīƞŭŧḗş⟧"
+      "minutes": "⟦{{count}} ḿīƞŭŧḗş⟧",
+      "noMinimum": "⟦Ƞȯ ḿīƞīḿŭḿ⟧",
+      "noRounding": "⟦Ƞȯ řȯŭƞḓīƞɠ⟧"
     },
     "usage": {
       "unitLabel": "⟦Ŭƞīŧ:⟧"
@@ -2749,7 +2767,9 @@
         "discountName": "⟦Ḓīşƈȯŭƞŧ ƞȧḿḗ⟧",
         "discountType": "⟦Ḓīşƈȯŭƞŧ ŧẏƥḗ⟧",
         "discountValue": "⟦Ḓīşƈȯŭƞŧ ṽȧŀŭḗ⟧",
+        "lineMinimumBillableMinutes": "⟦Ŀīƞḗ ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ḿīƞŭŧḗş⟧",
         "lineName": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ ƞȧḿḗ⟧",
+        "lineRoundUpMinutes": "⟦Ŀīƞḗ řȯŭƞḓ ŭƥ ŧȯ ḿīƞŭŧḗş⟧",
         "lineType": "⟦Ŀīƞḗ ŧẏƥḗ⟧",
         "minimumBillableMinutes": "⟦Ḿīƞīḿŭḿ ƀīŀŀȧƀŀḗ ḿīƞŭŧḗş⟧",
         "minimumUsage": "⟦Ḿīƞīḿŭḿ ŭşȧɠḗ⟧",
@@ -2773,8 +2793,11 @@
         "quarterly": "⟦Ɋŭȧřŧḗřŀẏ⟧",
         "semi-annually": "⟦Şḗḿī-ȧƞƞŭȧŀŀẏ⟧"
       },
+      "hourlyMinimumOverriddenByLine": "⟦Ŧħḗ ŀīƞḗ'ş ḿīƞīḿŭḿ řḗƥŀȧƈḗş ŧħīş şḗřṽīƈḗ'ş ḿīƞīḿŭḿ.⟧",
+      "hourlyRoundingOverriddenByLine": "⟦Ŧħḗ ŀīƞḗ'ş řȯŭƞḓīƞɠ řḗƥŀȧƈḗş ŧħīş şḗřṽīƈḗ'ş řȯŭƞḓīƞɠ.⟧",
       "licenseSuffix": "⟦ · ŀīƈḗƞşḗ⟧",
       "lineCount": "⟦{{count}} ŀīƞḗş⟧",
+      "lineHourlyTermsHint": "⟦Ŧħḗşḗ ƀīŀŀ ŧħḗ ẇħȯŀḗ ŀīƞḗ. Ŀḗȧṽḗ ƀŀȧƞķ ŧȯ ŭşḗ ḗȧƈħ şḗřṽīƈḗ'ş ȯẇƞ ŧḗřḿş; 0 ḿḗȧƞş ƞȯ ḿīƞīḿŭḿ ȯř ƞȯ řȯŭƞḓīƞɠ.⟧",
       "lineSummary": "⟦{{type}} · {{frequency}} · {{timing}} · {{services}}⟧",
       "oneService": "⟦1 şḗřṽīƈḗ⟧",
       "serviceCount": "⟦{{count}} şḗřṽīƈḗş⟧",
@@ -2788,6 +2811,7 @@
       "oneTime": "⟦ȯƞḗ-ŧīḿḗ⟧",
       "overtime": "⟦ȯṽḗřŧīḿḗ⟧",
       "placeholders": {
+        "fromServiceTerms": "⟦ƒřȯḿ şḗřṽīƈḗş⟧",
         "minimum": "⟦ḿīƞīḿŭḿ⟧",
         "minimumMinutes": "⟦ḿīƞīḿŭḿ ḿīƞŭŧḗş⟧",
         "overtimeRate": "⟦ȯṽḗřŧīḿḗ řȧŧḗ ƥḗř ħȯŭř⟧",
@@ -2933,6 +2957,7 @@
       "recordInvalid": "⟦Ȯƞḗ ȯƒ ŧħḗ şḗŀḗƈŧḗḓ ƈȯƞŧřȧƈŧ ẇīẑȧřḓ řḗƈȯřḓş īş ƞȯ ŀȯƞɠḗř ṽȧŀīḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "duplicate": "⟦Ȧ ḿȧŧƈħīƞɠ ƈȯƞŧřȧƈŧ ẇīẑȧřḓ řḗƈȯřḓ ȧŀřḗȧḓẏ ḗẋīşŧş.⟧",
       "resumeUnsupportedShape": "⟦Ŧħīş ḓřȧƒŧ ƈȧƞ'ŧ ƀḗ řḗşŭḿḗḓ īƞ ŧħḗ ẇīẑȧřḓ ẇīŧħȯŭŧ ƈħȧƞɠīƞɠ īŧş ƥřīƈīƞɠ: {{lines}}⟧",
+      "resumeHourlyTermsVaryByService": "⟦Ŧħīş ḓřȧƒŧ ƈȧƞ'ŧ ƀḗ řḗşŭḿḗḓ īƞ ŧħḗ ẇīẑȧřḓ ẇīŧħȯŭŧ ƈħȧƞɠīƞɠ īŧş ƥřīƈīƞɠ: ħȯŭřŀẏ ḿīƞīḿŭḿ ȯř řȯŭƞḓīƞɠ ṽȧřīḗş ƀẏ şḗřṽīƈḗ ȯƞ ŀīƞḗ \"{{lineName}}\".⟧",
       "fixedLineNoService": "⟦Ƒīẋḗḓ ŀīƞḗ \"{{lineName}}\" ħȧş ȧ řḗƈŭřřīƞɠ ȧḿȯŭƞŧ ƀŭŧ ƞȯ şḗřṽīƈḗ ŧȯ ƀīŀŀ īŧ ȯƞ. Ȧḓḓ ȧ şḗřṽīƈḗ ƀḗƒȯřḗ ƒīƞīşħīƞɠ.⟧",
       "templateAmountsMissing": "⟦Ƈȧƞƞȯŧ ƈřḗȧŧḗ ƈȯƞŧřȧƈŧ īƞ {{currency}}. Ŧħḗ ƒȯŀŀȯẇīƞɠ ȧḿȯŭƞŧş ħȧṽḗ ƞȯ {{currency}} ṽȧŀŭḗ: {{amounts}}. Ḗƞŧḗř ȧƞ ȧḿȯŭƞŧ ƒȯř ḗȧƈħ, ȯř ȧḓḓ {{currency}} řȧŧḗş ŧȯ ŧħḗ ŧḗḿƥŀȧŧḗ.⟧",
       "currencyPricingMissing": "⟦Ƈȧƞƞȯŧ ƈřḗȧŧḗ ƈȯƞŧřȧƈŧ īƞ {{currency}}. Ƞȯ {{currency}} ƥřīƈḗ īş şḗŧ ƒȯř: {{services}}.⟧",

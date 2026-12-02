@@ -24,6 +24,7 @@ import {
 } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getUnsupportedRecurringAuthoringCombinationMessage } from '@shared/billingClients/recurringAuthoringValidation';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 
 
@@ -584,11 +585,11 @@ export const createCustomContractLine = withAuth(async (
 
             // 2. Create the contract line
             const minBillableTime = input.contract_line_type === 'Hourly'
-                ? (input.minimum_billable_time ?? 15)
+                ? (input.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES)
                 : undefined;
 
             const roundUpToNearest = input.contract_line_type === 'Hourly'
-                ? (input.round_up_to_nearest ?? 15)
+                ? (input.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES)
                 : undefined;
             // The dialog's Billing Frequency is only authored when the line bills
             // on the contract's own schedule; under the client's schedule the

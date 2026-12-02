@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Über die Servicetarife unten:",
       "minimumBillableTime": "Minimale abrechenbare Zeit (Minuten)",
       "minutesValue": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung",
       "roundUpToNearest": "Aufrunden auf (Minuten)",
       "title": "Vertragslinienkonfiguration",
       "usageInfo": "Nutzungsbasierte Vertragslinien werden pro Service mit Einheitstarifen konfiguriert.",
@@ -895,7 +897,13 @@
       "minimumBillableMinutes": "Minimale abrechenbare Minuten",
       "roundUpToNearest": "Auf nächstes (Minuten) aufrunden",
       "servicesAndRates": "Services & Stundensätze",
-      "title": "Konfiguration der Zeitabrechnung"
+      "summaryMinimum": "Mind. {{count}} Min.",
+      "summaryNoMinimum": "Kein Minimum",
+      "summaryNoRounding": "Keine Rundung",
+      "summaryRounding": "Rundet auf {{count}} Min.",
+      "summaryVariesByService": "Je Service unterschiedlich",
+      "title": "Konfiguration der Zeitabrechnung",
+      "zeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
     },
     "loading": "Vertragslinien-Vorlagenbausteine werden geladen...",
     "selection": {
@@ -1027,7 +1035,8 @@
     "startDateLabel": "Startdatum der Zeile",
     "endDateLabel": "Enddatum der Zeile",
     "prepaidBlockTitle": "Prepaid-Block",
-    "prepaidBlockDescription": "Legen Sie Blockgröße und Preis fest. Der Preis ist standardmäßig Stunden x Leistungssatz und wird als expliziter Betrag gespeichert."
+    "prepaidBlockDescription": "Legen Sie Blockgröße und Preis fest. Der Preis ist standardmäßig Stunden x Leistungssatz und wird als expliziter Betrag gespeichert.",
+    "hourlyTermsZeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
   },
   "pricingSchedules": {
     "list": {
@@ -1430,7 +1439,9 @@
       "unitRateFromCatalog": "Katalogpreis in der Währung des Kunden",
       "unitAmountLabel": "Wiederkehrender Betrag:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid-Block"
+      "prepaidBlockKind": "Prepaid-Block",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "editBasicsTitle": "Vorlagengrundlagen bearbeiten",
     "editGuidanceTitle": "Vorlagenhinweise bearbeiten",
@@ -1998,6 +2009,8 @@
         "everyMinutes": "Alle {{count}} Minuten",
         "hours": "{{count}} Stunden",
         "minutes": "{{count}} Minuten",
+        "noMinimum": "Kein Minimum",
+        "noRounding": "Keine Rundung",
         "overageRatePerHour": "{{rate}}/Stunde",
         "rolloverDisabled": "Deaktiviert",
         "rolloverEnabled": "Aktiviert"
@@ -2165,7 +2178,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/Stunde",
       "minimumTimeLabel": "Minimale Zeit:",
       "roundUpLabel": "Aufrunden:",
-      "minutesValue": "{{count}} Minuten"
+      "minutesValue": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "usage": {
       "badgeCount": {
@@ -2237,7 +2252,8 @@
     "fromTemplatePriceSet": "Aus den {{currency}}-Preisen der Vorlage",
     "noCurrencyAmount": "Kein Betrag in {{currency}}. Geben Sie einen ein, sonst kann der Vertrag nicht erstellt werden.",
     "overtimeRate": "Überstundentarif",
-    "bucketOverageRate": "Überschreitungstarif"
+    "bucketOverageRate": "Überschreitungstarif",
+    "hourlyTermsZeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
   },
   "templateWizard": {
     "title": {
@@ -2498,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimale abrechenbare Zeit:",
       "roundUpLabel": "Aufrunden:",
-      "minutes": "{{count}} Minuten"
+      "minutes": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "usage": {
       "unitLabel": "Einheit:"
@@ -2754,7 +2772,9 @@
         "discountValue": "Rabattwert",
         "includedHours": "Inklusivstunden",
         "includedUnits": "Inklusiveinheiten",
+        "lineMinimumBillableMinutes": "Minimal abrechenbare Minuten der Vertragslinie",
         "lineName": "Name der Vertragslinie",
+        "lineRoundUpMinutes": "Aufrunden auf Minuten der Vertragslinie",
         "lineType": "Linientyp",
         "minimumBillableMinutes": "Minimal abrechenbare Minuten",
         "minimumUsage": "Mindestnutzung",
@@ -2778,8 +2798,11 @@
       },
       "fromServiceRates": "Aus Servicepreisen",
       "hourlyRate": "Stundensatz",
+      "hourlyMinimumOverriddenByLine": "Das Minimum der Vertragslinie ersetzt das Minimum dieses Services.",
+      "hourlyRoundingOverriddenByLine": "Die Aufrundung der Vertragslinie ersetzt die Aufrundung dieses Services.",
       "licenseSuffix": " · Lizenz",
       "lineCount": "{{count}} Positionen",
+      "lineHourlyTermsHint": "Diese gelten für die gesamte Vertragslinie. Leer lassen, um die Werte der einzelnen Services zu verwenden; 0 bedeutet kein Minimum bzw. keine Aufrundung.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "modified": "Geändert",
       "newAdjustmentName": "Einmalige Korrektur",
@@ -2790,6 +2813,7 @@
       "overageRate": "Überschreitungssatz",
       "overtime": "Überstunden",
       "placeholders": {
+        "fromServiceTerms": "aus Services",
         "minimum": "Minimum",
         "minimumMinutes": "Mindestminuten",
         "overtimeRate": "Überstundensatz pro Stunde",
@@ -2933,6 +2957,7 @@
       "recordInvalid": "Einer der ausgewählten Datensätze des Vertragsassistenten ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "duplicate": "Ein passender Datensatz des Vertragsassistenten existiert bereits.",
       "resumeUnsupportedShape": "Dieser Entwurf kann im Assistenten nicht fortgesetzt werden, ohne seine Preise zu ändern: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Dieser Entwurf kann im Assistenten nicht fortgesetzt werden, ohne seine Preise zu ändern: Das Stundenminimum oder die Aufrundung variiert je nach Service in der Vertragslinie „{{lineName}}“.",
       "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu.",
       "templateAmountsMissing": "Der Vertrag kann nicht in {{currency}} erstellt werden. Für folgende Beträge gibt es keinen Wert in {{currency}}: {{amounts}}. Geben Sie für jeden einen Betrag ein oder ergänzen Sie {{currency}}-Preise in der Vorlage.",
       "currencyPricingMissing": "Der Vertrag kann nicht in {{currency}} erstellt werden. Für folgende Services ist kein Preis in {{currency}} hinterlegt: {{services}}.",

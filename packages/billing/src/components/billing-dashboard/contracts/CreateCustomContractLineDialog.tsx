@@ -32,6 +32,8 @@ import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceC
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
 import { ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 import { PrepaidBlockConfigFields } from './PrepaidBlockConfigFields';
 import {
@@ -125,9 +127,11 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
   const [prepaidBlockDraft, setPrepaidBlockDraft] = useState<PrepaidBlockConfigDraft>(emptyPrepaidBlockDraft());
 
-  // Hourly plan state
-  const [minimumBillableTime, setMinimumBillableTime] = useState<number | undefined>(undefined);
-  const [roundUpToNearest, setRoundUpToNearest] = useState<number | undefined>(undefined);
+  // Hourly plan state. Prefilled with the shared default so the terms the line
+  // will bill under are on screen; a cleared field is an explicit 0 ("none"),
+  // never a silent 15.
+  const [minimumBillableTime, setMinimumBillableTime] = useState<number>(DEFAULT_HOURLY_MINUTES);
+  const [roundUpToNearest, setRoundUpToNearest] = useState<number>(DEFAULT_HOURLY_MINUTES);
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -362,8 +366,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           billing_cycle_alignment: billingCycleAlignment,
         } : {}),
         ...(planType === 'Hourly' || planType === 'PrepaidBlock' ? {
-          minimum_billable_time: minimumBillableTime ?? 15,
-          round_up_to_nearest: roundUpToNearest ?? 15,
+          minimum_billable_time: minimumBillableTime,
+          round_up_to_nearest: roundUpToNearest,
         } : {}),
         ...(prepaidBlockInput ? { prepaid_block: prepaidBlockInput } : {}),
       };
@@ -405,8 +409,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     setBaseRateInput('');
     setEnableProration(false);
     setBillingCycleAlignment('start');
-    setMinimumBillableTime(undefined);
-    setRoundUpToNearest(undefined);
+    setMinimumBillableTime(DEFAULT_HOURLY_MINUTES);
+    setRoundUpToNearest(DEFAULT_HOURLY_MINUTES);
     setPrepaidBlockDraft(emptyPrepaidBlockDraft());
     setFixedServices([]);
     setHourlyServices([]);
@@ -620,9 +624,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               <Input
                 id="minimum-billable-time"
                 type="number"
-                value={minimumBillableTime || ''}
-                onChange={(e) => setMinimumBillableTime(parseInt(e.target.value) || undefined)}
-                placeholder="15"
+                value={minimumBillableTime}
+                onChange={(e) => setMinimumBillableTime(wholeMinutes(e.target.value))}
                 min="0"
                 step="15"
                 onWheel={(e) => (e.target as HTMLInputElement).blur()}
@@ -640,14 +643,18 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               <Input
                 id="round-up-to-nearest"
                 type="number"
-                value={roundUpToNearest || ''}
-                onChange={(e) => setRoundUpToNearest(parseInt(e.target.value) || undefined)}
-                placeholder="15"
+                value={roundUpToNearest}
+                onChange={(e) => setRoundUpToNearest(wholeMinutes(e.target.value))}
                 min="0"
                 step="15"
                 onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
               />
+              <p className="text-xs text-muted-foreground">
+                {t('createCustomLine.hourlyTermsZeroHint', {
+                  defaultValue: 'Enter 0 for no minimum or no rounding.',
+                })}
+              </p>
             </div>
           </>
         )}

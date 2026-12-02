@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Informazioni sulle tariffe dei servizi di seguito:",
       "minimumBillableTime": "Tempo minimo fatturabile (minuti)",
       "minutesValue": "{{count}} minuti",
+      "noMinimum": "Nessun minimo",
+      "noRounding": "Nessun arrotondamento",
       "roundUpToNearest": "Arrotonda per eccesso al più vicino (minuti)",
       "title": "Configurazione della linea contrattuale",
       "usageInfo": "Le linee contrattuali basate su utilizzo sono configurate per servizio con tariffe unitarie.",
@@ -895,7 +897,13 @@
       "minimumBillableMinutes": "Minuti minimi fatturabili",
       "roundUpToNearest": "Arrotonda per eccesso al più vicino (minuti)",
       "servicesAndRates": "Servizi e tariffe orarie",
-      "title": "Configurazione fatturazione a tempo"
+      "summaryMinimum": "Min. {{count}} min",
+      "summaryNoMinimum": "Nessun minimo",
+      "summaryNoRounding": "Nessun arrotondamento",
+      "summaryRounding": "Arrotonda a {{count}} min",
+      "summaryVariesByService": "Variabile per servizio",
+      "title": "Configurazione fatturazione a tempo",
+      "zeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
     },
     "loading": "Caricamento preimpostazioni della linea contrattuale...",
     "selection": {
@@ -1027,7 +1035,8 @@
     "startDateLabel": "Data di inizio riga",
     "endDateLabel": "Data di fine riga",
     "prepaidBlockTitle": "Blocco prepagato",
-    "prepaidBlockDescription": "Imposta dimensione e prezzo del blocco. Il prezzo predefinito è ore x tariffa del servizio e viene salvato come importo esplicito."
+    "prepaidBlockDescription": "Imposta dimensione e prezzo del blocco. Il prezzo predefinito è ore x tariffa del servizio e viene salvato come importo esplicito.",
+    "hourlyTermsZeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
   },
   "pricingSchedules": {
     "list": {
@@ -1430,7 +1439,9 @@
       "unitRateFromCatalog": "Prezzo di catalogo nella valuta del cliente",
       "unitAmountLabel": "Importo ricorrente:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Blocco prepagato"
+      "prepaidBlockKind": "Blocco prepagato",
+      "noMinimum": "Nessun minimo",
+      "noRounding": "Nessun arrotondamento"
     },
     "editBasicsTitle": "Modifica nozioni di base del modello",
     "editGuidanceTitle": "Modifica indicazioni del modello",
@@ -1998,6 +2009,8 @@
         "everyMinutes": "Ogni {{count}} minuti",
         "hours": "{{count}} ore",
         "minutes": "{{count}} minuti",
+        "noMinimum": "Nessun minimo",
+        "noRounding": "Nessun arrotondamento",
         "overageRatePerHour": "{{rate}}/ora",
         "rolloverDisabled": "Disabilitato",
         "rolloverEnabled": "Abilitato"
@@ -2165,7 +2178,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/ora",
       "minimumTimeLabel": "Tempo minimo:",
       "roundUpLabel": "Arrotondamento per eccesso:",
-      "minutesValue": "{{count}} minuti"
+      "minutesValue": "{{count}} minuti",
+      "noMinimum": "Nessun minimo",
+      "noRounding": "Nessun arrotondamento"
     },
     "usage": {
       "badgeCount": {
@@ -2237,7 +2252,8 @@
     "fromTemplatePriceSet": "Dalle tariffe in {{currency}} del modello",
     "noCurrencyAmount": "Nessun importo in {{currency}}. Ne inserisca uno, altrimenti il contratto non può essere creato.",
     "overtimeRate": "Tariffa straordinari",
-    "bucketOverageRate": "Tariffa di superamento"
+    "bucketOverageRate": "Tariffa di superamento",
+    "hourlyTermsZeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
   },
   "templateWizard": {
     "title": {
@@ -2498,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Tempo minimo fatturabile:",
       "roundUpLabel": "Arrotondamento per eccesso:",
-      "minutes": "{{count}} minuti"
+      "minutes": "{{count}} minuti",
+      "noMinimum": "Nessun minimo",
+      "noRounding": "Nessun arrotondamento"
     },
     "usage": {
       "unitLabel": "Unità:"
@@ -2754,7 +2772,9 @@
         "discountValue": "Valore dello sconto",
         "includedHours": "Ore incluse",
         "includedUnits": "Unità incluse",
+        "lineMinimumBillableMinutes": "Minuti minimi fatturabili della linea contrattuale",
         "lineName": "Nome della linea contrattuale",
+        "lineRoundUpMinutes": "Arrotonda ai minuti della linea contrattuale",
         "lineType": "Tipo di linea",
         "minimumBillableMinutes": "Minuti minimi fatturabili",
         "minimumUsage": "Utilizzo minimo",
@@ -2778,8 +2798,11 @@
       },
       "fromServiceRates": "Dalle tariffe del servizio",
       "hourlyRate": "Tariffa oraria",
+      "hourlyMinimumOverriddenByLine": "Il minimo della linea contrattuale sostituisce il minimo di questo servizio.",
+      "hourlyRoundingOverriddenByLine": "L'arrotondamento della linea contrattuale sostituisce l'arrotondamento di questo servizio.",
       "licenseSuffix": " · licenza",
       "lineCount": "{{count}} righe",
+      "lineHourlyTermsHint": "Valgono per l'intera linea contrattuale. Lasciare vuoto per usare i valori di ciascun servizio; 0 significa nessun minimo o nessun arrotondamento.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "modified": "Modificato",
       "newAdjustmentName": "Rettifica una tantum",
@@ -2790,6 +2813,7 @@
       "overageRate": "Tariffa di superamento",
       "overtime": "straordinari",
       "placeholders": {
+        "fromServiceTerms": "dai servizi",
         "minimum": "minimo",
         "minimumMinutes": "minuti minimi",
         "overtimeRate": "tariffa straordinari oraria",
@@ -2933,6 +2957,7 @@
       "recordInvalid": "Uno dei record selezionati della procedura guidata del contratto non è più valido. Aggiornare la pagina e riprovare.",
       "duplicate": "Esiste già un record corrispondente della procedura guidata del contratto.",
       "resumeUnsupportedShape": "Questa bozza non può essere ripresa nella procedura guidata senza modificarne i prezzi: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Questa bozza non può essere ripresa nella procedura guidata senza modificarne i prezzi: il tempo minimo fatturabile o l'arrotondamento varia in base al servizio nella linea «{{lineName}}».",
       "fixedLineNoService": "La riga fissa \"{{lineName}}\" ha un importo ricorrente ma nessun servizio su cui fatturarlo. Aggiungi un servizio prima di terminare.",
       "templateAmountsMissing": "Impossibile creare il contratto in {{currency}}. I seguenti importi non hanno un valore in {{currency}}: {{amounts}}. Inserisca un importo per ciascuno o aggiunga tariffe in {{currency}} al modello.",
       "currencyPricingMissing": "Impossibile creare il contratto in {{currency}}. Nessun prezzo in {{currency}} è impostato per: {{services}}.",

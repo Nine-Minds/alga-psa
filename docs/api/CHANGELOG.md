@@ -2,6 +2,37 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-01 — Ticket team assignment follows one rule on every write path
+
+**Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`
+
+Team assignment used to be applied only by `PUT`/`DELETE /api/v1/tickets/{id}/team`. Other writes changed `assigned_to` and the additional agents directly, so a ticket's team could go stale. The same team rule now runs on REST, the web app, inbound webhook updates, CSV import, bundle propagation, co-managed handoffs, Teams sync and user deactivation.
+
+**Changes:**
+
+- `PUT /api/v1/tickets/{id}` now accepts `assigned_team_id` (uuid or `null`). `POST /api/v1/tickets` already accepted it and now applies the same rule.
+- Supplying a team keeps an explicit or existing `assigned_to`. Otherwise the team lead becomes the assignee. Active team members are added as additional agents.
+- A team without a lead is refused with `400` ("The selected team does not have a team lead"). An unknown team returns `404`.
+- `"assigned_team_id": null` clears the team and keeps the assignee and additional agents.
+- **Behavior change:** setting `assigned_to` to `null` without supplying `assigned_team_id` in the same request now also removes the team and all additional agents. Send the team id alongside the cleared assignee to keep the team.
+- An explicit `assigned_team_id` on create takes precedence over the board's default-assignee routing.
+- A bundled child whose master syncs updates refuses a team-only patch that would fill its locked assignee, the same as a direct `assigned_to` change.
+- `TICKET_ASSIGNED` is published from REST and inbound-webhook writes when the write supplies a team, carrying `assignedTeamId`. On REST it suppresses contact and internal notifications, because `TICKET_UPDATED` already notifies the resolved assignee and resources.
+
+## 2026-12-01 — Board kind, per-board ITIL categories and board type switch
+
+**Affected endpoints:** `POST /api/v1/boards`, `PUT /api/v1/boards/{id}`, `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`, `POST /api/v1/tickets/from-asset`
+
+Board create, update, delete and type switch now run through the same lifecycle as the settings screen. The board-field rules are described in full in `docs/itil/itil-integration.md`.
+
+**Changes:**
+
+- `category_type` and `priority_type` must be equal (`custom` or `itil`). A create or update that would leave them different is refused with `400`. A board that already holds a mixed pair keeps accepting other edits.
+- Changing both kinds on `PUT /api/v1/boards/{id}` is a board type switch. Switching to `itil` seeds the ITIL priorities if missing and the board's own copy of the standard categories. Switching to `custom` requires at least one custom ticket priority. The board's default priority is re-settled for the new kind. No ticket, inbound default, template, schedule or SLA assignment changes.
+- Every ITIL board created over REST gets its own copy of the 35 standard categories and, on AlgaPSA tenants, the "ITIL Standard" SLA policy if the tenant has none (assigned unless the board already has a policy). Previously categories were shared tenant-wide and only the first ITIL board worked correctly.
+- `display_itil_impact` and `display_itil_urgency` are still accepted on board create and update for compatibility but are no longer persisted.
+- Ticket writes check that `category_id` belongs to the ticket's board and `subcategory_id` is its child, and refuse a mismatch with `400`. A standard category id from another ITIL board is translated to this board's copy first. The checks only run when the write changes the priority, category, subcategory or board.
+
 ## 2026-11-28 — Invoice finalize and apply-credit derive status from recorded payments
 
 **Affected endpoints:** `POST /api/v1/invoices/{id}/finalize`, `POST /api/v1/invoices/{id}/credit`

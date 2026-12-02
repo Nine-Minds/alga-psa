@@ -32,6 +32,8 @@ import {
   writeTemplatePriceSet,
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { cloneTemplateDefaultDiscounts } from '../lib/billing/utils/templateClone';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
+import { resolveHourlyMinutes, resolveHourlyMinutesOrNull, resolveLineHourlyMinutes } from '../lib/billing/compute/hourlyTerms';
 import {
   toStoredDiscountValue,
   validateDiscountInput,
@@ -1067,8 +1069,8 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
       const hourlyPlanId = createdHourlyLine.contract_line_id!;
       createdContractLineIds.push(hourlyPlanId);
@@ -1116,8 +1118,8 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
           overtime_rate: null,
           overtime_threshold: null,
@@ -1161,8 +1163,8 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
       const blockPlanId = blockLine.contract_line_id!;
       createdContractLineIds.push(blockPlanId);
@@ -1204,8 +1206,8 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
           overtime_rate: null,
           overtime_threshold: null,
@@ -2260,8 +2262,8 @@ async function runClientContractWizardSave(
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Hourly',
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         contract_id: contractId,
         display_order: nextDisplayOrder,
         custom_rate: null,
@@ -2292,8 +2294,8 @@ async function runClientContractWizardSave(
 
         await planServiceConfigService.upsertPlanServiceHourlyConfiguration(hourlyPlanId, service.service_id, {
           hourly_rate: normalizedHourlyRate,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         }, user);
 
         if (service.bucket_overlay) {
@@ -2406,8 +2408,8 @@ async function runClientContractWizardSave(
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Hourly',
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         contract_id: contractId,
         display_order: nextDisplayOrder,
         custom_rate: null,
@@ -2436,8 +2438,8 @@ async function runClientContractWizardSave(
         });
         await planServiceConfigService.upsertPlanServiceHourlyConfiguration(blockLineId, service.service_id, {
           hourly_rate: normalizedHourlyRate,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         }, user);
       }
 
@@ -3484,8 +3486,10 @@ export const getDraftContractForResume = withAuth(async (
           pricing_basis: fixedTypeConfig?.pricing_basis ?? null,
           unit_rate: fixedTypeConfig?.base_rate != null ? Math.round(Number(fixedTypeConfig.base_rate)) : null,
           resolved_rate: resolvedRate ?? null,
-          minimum_billable_time: hourlyCfg?.minimum_billable_time != null ? Number(hourlyCfg.minimum_billable_time) : null,
-          round_up_to_nearest: hourlyCfg?.round_up_to_nearest != null ? Number(hourlyCfg.round_up_to_nearest) : null,
+          // The terms this member bills under, resolved line-first like the engine,
+          // so the fidelity diff below compares what bills against what the wizard shows.
+          minimum_billable_time: resolveHourlyMinutes(line.minimum_billable_time, hourlyCfg?.minimum_billable_time),
+          round_up_to_nearest: resolveHourlyMinutes(line.round_up_to_nearest, hourlyCfg?.round_up_to_nearest),
           unit_of_measure: usageCfg?.unit_of_measure || service.unit_of_measure || null,
           bucket: bucketOverlayFromConfig(bucketConfig) ?? null,
         };
@@ -3517,16 +3521,17 @@ export const getDraftContractForResume = withAuth(async (
           service.default_rate
         );
 
-        const minimumBillable =
-          hourlyConfig && hourlyConfig.minimum_billable_time != null
-            ? Number(hourlyConfig.minimum_billable_time)
-            : minimumBillableTime;
-        const roundUp =
-          hourlyConfig && hourlyConfig.round_up_to_nearest != null
-            ? Number(hourlyConfig.round_up_to_nearest)
-            : roundUpToNearest;
-        minimumBillableTime = minimumBillable;
-        roundUpToNearest = roundUp;
+        // Resumed terms are the ones the line bills under: the line's own value
+        // (an explicit 0 included), else the per-service copy — the engine's
+        // precedence, not the per-service copy alone. When neither side states
+        // a term the field stays unset, so the wizard shows the authoring
+        // default and finishing cannot silently switch the line to raw minutes.
+        minimumBillableTime =
+          resolveHourlyMinutesOrNull(line.minimum_billable_time, hourlyConfig?.minimum_billable_time) ??
+          minimumBillableTime;
+        roundUpToNearest =
+          resolveHourlyMinutesOrNull(line.round_up_to_nearest, hourlyConfig?.round_up_to_nearest) ??
+          roundUpToNearest;
 
         hourlyServices.push({
           cadence_owner: line.cadence_owner,
@@ -3672,7 +3677,8 @@ export const getDraftContractForResume = withAuth(async (
       const centsOrNull = (value: unknown): number | null =>
         value != null && Number.isFinite(Number(value)) ? Math.round(Number(value)) : null;
 
-      templateLineEdits = detailedLines.map((line, index) => {
+      templateLineEdits = [];
+      for (const [index, line] of detailedLines.entries()) {
         const members = servicesByLineId.get(line.contract_line_id) ?? [];
         const templateLineId = templateLineRows[index].template_line_id;
         const edit: ClientTemplateLineEditInput = {
@@ -3701,12 +3707,36 @@ export const getDraftContractForResume = withAuth(async (
         if (line.contract_line_type === 'Fixed') {
           edit.fixed_base_rate = line.rate != null ? Math.round(Number(line.rate)) : null;
         }
+        if (line.contract_line_type === 'Hourly') {
+          // The replacement line must bill under the saved line's terms, including
+          // explicit zero. A single line override cannot represent differing
+          // inherited service terms; refuse resume rather than silently reprice.
+          // Only Hourly members state these terms: an Hourly line can also carry a
+          // standalone Bucket member, whose config says nothing about them, so it
+          // must not read as "0 minutes" and make an unvarying line look mixed.
+          // Same filter as the contract page's reader (ContractLines.tsx).
+          const hourlyConfigs = members
+            .filter(({ configuration }) => configuration?.configuration_type === 'Hourly')
+            .map(({ typeConfig }) => isHourlyConfig(typeConfig) ? typeConfig : null);
+          edit.minimum_billable_time = resolveLineHourlyMinutes(
+            line.minimum_billable_time, hourlyConfigs.map((config) => config?.minimum_billable_time),
+          );
+          edit.round_up_to_nearest = resolveLineHourlyMinutes(
+            line.round_up_to_nearest, hourlyConfigs.map((config) => config?.round_up_to_nearest),
+          );
+          if (edit.minimum_billable_time === null || edit.round_up_to_nearest === null) {
+            const lineName = line.contract_line_name ?? '';
+            return actionError(
+              `This draft can't be resumed in the wizard without changing its pricing: hourly minimum or rounding varies by service on line "${lineName}".`,
+              'msp/contracts:errors.wizard.resumeHourlyTermsVaryByService',
+              { lineName },
+            );
+          }
+        }
         edit.services = members.map(({ service, configuration, typeConfig }) => {
           let rate: number | null = null;
           if (line.contract_line_type === 'Hourly' && isHourlyConfig(typeConfig)) {
             rate = typeConfig.hourly_rate != null ? Math.round(Number(typeConfig.hourly_rate)) : null;
-            edit.minimum_billable_time = typeConfig.minimum_billable_time ?? null;
-            edit.round_up_to_nearest = typeConfig.round_up_to_nearest ?? null;
           } else if (line.contract_line_type === 'Usage' && isUsageConfig(typeConfig)) {
             rate = typeConfig.base_rate != null ? Math.round(Number(typeConfig.base_rate)) : null;
           } else if (line.contract_line_type === 'Fixed') {
@@ -3739,8 +3769,8 @@ export const getDraftContractForResume = withAuth(async (
               : {}),
           };
         });
-        return edit;
-      });
+        templateLineEdits.push(edit);
+      }
     }
   }
 

@@ -192,6 +192,39 @@ function Harness({
 
 describe("contract simulator ScenarioPanel", () => {
   it.each([
+    { minimum: null, rounding: null },
+    { minimum: 0, rounding: null },
+    { minimum: null, rounding: 0 },
+    { minimum: 0, rounding: 0 },
+    { minimum: 30, rounding: 10 },
+  ])("identifies only overridden hourly terms ($minimum/$rounding)", ({ minimum, rounding }) => {
+    render(<Harness initialLines={[{
+      ...initialLine,
+      contract_line_type: "Hourly",
+      minimum_billable_time: minimum,
+      round_up_to_nearest: rounding,
+      services: [{
+        ...usageService,
+        configuration: {
+          configuration_type: "Hourly",
+          hourly_rate: 12000,
+          minimum_billable_time: 15,
+          round_up_to_nearest: 10,
+          user_type_rates: [],
+        },
+      }],
+    }]} />);
+    fireEvent.click(screen.getByText("Edit rules"));
+
+    const minimumHint = screen.queryByText("The line's minimum replaces this service's minimum.");
+    const roundingHint = screen.queryByText("The line's rounding replaces this service's rounding.");
+    if (minimum !== null) expect(minimumHint).toBeVisible();
+    else expect(minimumHint).not.toBeInTheDocument();
+    if (rounding !== null) expect(roundingHint).toBeVisible();
+    else expect(roundingHint).not.toBeInTheDocument();
+  });
+
+  it.each([
     ['percentage', 0.1, 90000, 95000],
     ['fixed', 10000, 90000, 90000],
   ] as const)("settles a saved %s line discount after selecting all lines and back", (discountType, value, allLinesNet, oneLineNet) => {

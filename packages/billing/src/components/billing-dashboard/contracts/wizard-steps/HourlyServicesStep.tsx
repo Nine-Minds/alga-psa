@@ -18,6 +18,8 @@ import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/buck
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
 import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
+import { wholeMinutes } from '../../../../lib/billing/compute/hourlyTerms';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
 
 interface HourlyServicesStepProps {
@@ -128,6 +130,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
   };
 
   const formatBillingFrequency = useFormatBillingFrequency();
+<<<<<<< HEAD
   // The frequency lives on each line, and a resumed line's own value is what the
   // save writes, so the group control reads and writes those lines. A Prepaid
   // Block entry states its own frequency too, and the block editor offers no
@@ -139,6 +142,12 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
     contractFrequency: data.billing_frequency,
     lines: [...data.hourly_services, ...(data.prepaid_block_drafts ?? [])],
   });
+=======
+  // The wizard prefills both fields, so these are what the created lines will
+  // bill under; an untouched wizard state still has the shared default.
+  const effectiveMinimumBillableTime = data.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
+  const effectiveRoundUpToNearest = data.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
+>>>>>>> origin/main
   const hasAlternateBillingFrequency =
     alternateBillingFrequency !== undefined &&
     alternateBillingFrequency !== data.billing_frequency;
@@ -185,7 +194,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             value={data.minimum_billable_time ?? ''}
             onChange={(event) =>
               updateData({
-                minimum_billable_time: Math.max(0, Number(event.target.value) || 0),
+                minimum_billable_time: wholeMinutes(event.target.value),
               })
             }
             placeholder={t('wizardHourly.minimumBillableTime.placeholder', { defaultValue: '15' })}
@@ -208,7 +217,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             value={data.round_up_to_nearest ?? ''}
             onChange={(event) =>
               updateData({
-                round_up_to_nearest: Math.max(0, Number(event.target.value) || 0),
+                round_up_to_nearest: wholeMinutes(event.target.value),
               })
             }
             placeholder={t('wizardHourly.roundUpToNearest.placeholder', { defaultValue: '15' })}
@@ -432,6 +441,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                 <strong>{t('wizardHourly.summary.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {data.hourly_services.length}
               </p>
+<<<<<<< HEAD
               {data.minimum_billable_time !== undefined && (
                 <p>
                   <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum Time:' })}</strong>{' '}
@@ -451,6 +461,28 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                 </p>
               )}
               {hasAlternateBillingFrequency && alternateBillingFrequency && (
+=======
+              {/* An explicit 0 is "none", not "0 minutes": say what will bill. */}
+              <p>
+                <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum Time:' })}</strong>{' '}
+                {effectiveMinimumBillableTime === 0
+                  ? t('wizardHourly.summary.values.noMinimum', { defaultValue: 'No minimum' })
+                  : t('wizardHourly.summary.values.minutes', {
+                      defaultValue: '{{count}} minutes',
+                      count: effectiveMinimumBillableTime,
+                    })}
+              </p>
+              <p>
+                <strong>{t('wizardHourly.summary.labels.roundUp', { defaultValue: 'Round Up:' })}</strong>{' '}
+                {effectiveRoundUpToNearest === 0
+                  ? t('wizardHourly.summary.values.noRounding', { defaultValue: 'No rounding' })
+                  : t('wizardHourly.summary.values.everyMinutes', {
+                      defaultValue: 'Every {{count}} minutes',
+                      count: effectiveRoundUpToNearest,
+                    })}
+              </p>
+              {hasAlternateBillingFrequency && data.hourly_billing_frequency && (
+>>>>>>> origin/main
                 <p>
                   <strong>
                     {t('wizardHourly.summary.labels.alternateFrequency', {

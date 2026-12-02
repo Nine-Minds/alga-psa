@@ -43,6 +43,10 @@ import type {
   ClientTemplateLineEditInput,
   ClientTemplateLinesView,
 } from '@alga-psa/billing/actions/contractWizardActions';
+import {
+  resolveLineHourlyMinutes,
+  wholeMinutes,
+} from '@alga-psa/billing/lib/billing/compute/hourlyTerms';
 
 interface TemplateLinesStepProps {
   view: ClientTemplateLinesView | null;
@@ -58,6 +62,26 @@ interface TemplateLinesStepProps {
  * template line id) that are applied on top of the faithful clone. Anything
  * left untouched is copied from the template as-is.
  */
+/**
+ * What the cloned line will bill under: the template line's own value (an
+ * explicit 0 included), else the per-service template configuration's copy —
+ * the engine's precedence. A wizard-built template stores the terms per
+ * service and leaves the line null, so reading the line alone showed nothing.
+ * null means the services disagree and no single number is honest.
+ */
+function effectiveTemplateMinutes(
+  line: ClientTemplateLinesView['lines'][number],
+  field: 'minimum_billable_time' | 'round_up_to_nearest',
+): number | null {
+  return resolveLineHourlyMinutes(
+    line[field],
+    // A member that clones no hourly configuration — a standalone time pool on
+    // the line — projects null and states nothing about these terms. Counting
+    // it as "0 minutes" would make an unvarying line read as "varies".
+    line.services.map((service) => service[field]).filter((value) => value != null),
+  );
+}
+
 /** A template line keeps its own timing (cloned as-is); the wizard only displays it. */
 function useFormatTemplateLineTiming() {
   const { t } = useTranslation('msp/contracts');
@@ -445,47 +469,54 @@ function TemplateLinesBody({
             )}
 
             {line.line_type === 'Hourly' && (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor={`tpl-line-min-${lineId}`}>
-                    {t('wizardTemplateLines.minimumBillableTime', { defaultValue: 'Minimum billable time (minutes)' })}
-                  </Label>
-                  <Input
-                    id={`tpl-line-min-${lineId}`}
-                    type="number"
-                    min="0"
-                    value={
-                      (edit.minimum_billable_time !== undefined
-                        ? edit.minimum_billable_time
-                        : line.minimum_billable_time) ?? ''
-                    }
-                    onChange={(event) =>
-                      patchLine(lineId, {
-                        minimum_billable_time: Math.max(0, Number(event.target.value) || 0),
-                      })
-                    }
-                  />
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor={`tpl-line-min-${lineId}`}>
+                      {t('wizardTemplateLines.minimumBillableTime', { defaultValue: 'Minimum billable time (minutes)' })}
+                    </Label>
+                    <Input
+                      id={`tpl-line-min-${lineId}`}
+                      type="number"
+                      min="0"
+                      value={
+                        (edit.minimum_billable_time !== undefined
+                          ? edit.minimum_billable_time
+                          : effectiveTemplateMinutes(line, 'minimum_billable_time')) ?? ''
+                      }
+                      onChange={(event) =>
+                        patchLine(lineId, {
+                          minimum_billable_time: wholeMinutes(event.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor={`tpl-line-round-${lineId}`}>
+                      {t('wizardTemplateLines.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
+                    </Label>
+                    <Input
+                      id={`tpl-line-round-${lineId}`}
+                      type="number"
+                      min="0"
+                      value={
+                        (edit.round_up_to_nearest !== undefined
+                          ? edit.round_up_to_nearest
+                          : effectiveTemplateMinutes(line, 'round_up_to_nearest')) ?? ''
+                      }
+                      onChange={(event) =>
+                        patchLine(lineId, {
+                          round_up_to_nearest: wholeMinutes(event.target.value),
+                        })
+                      }
+                    />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor={`tpl-line-round-${lineId}`}>
-                    {t('wizardTemplateLines.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
-                  </Label>
-                  <Input
-                    id={`tpl-line-round-${lineId}`}
-                    type="number"
-                    min="0"
-                    value={
-                      (edit.round_up_to_nearest !== undefined
-                        ? edit.round_up_to_nearest
-                        : line.round_up_to_nearest) ?? ''
-                    }
-                    onChange={(event) =>
-                      patchLine(lineId, {
-                        round_up_to_nearest: Math.max(0, Number(event.target.value) || 0),
-                      })
-                    }
-                  />
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t('wizardTemplateLines.hourlyTermsZeroHint', {
+                    defaultValue: 'Enter 0 for no minimum or no rounding.',
+                  })}
+                </p>
               </div>
             )}
 
@@ -586,6 +617,30 @@ function TemplateLinesBody({
   );
 }
 
+/**
+ * The two terms as the review states them, in the same words the quick-add
+ * preset row uses: "Min 30 min · Rounds to 10 min", an explicit 0 as "No
+ * minimum" / "No rounding", and services that disagree as "Varies by service".
+ */
+function templateHourlyTermsSummary(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  minutes: { minimum: number | null; roundUp: number | null },
+): string {
+  const varies = () =>
+    t('addLines.hourlyConfig.summaryVariesByService', { defaultValue: 'Varies by service' });
+  const minimum = minutes.minimum === null
+    ? varies()
+    : minutes.minimum === 0
+      ? t('addLines.hourlyConfig.summaryNoMinimum', { defaultValue: 'No minimum' })
+      : t('addLines.hourlyConfig.summaryMinimum', { defaultValue: 'Min {{count}} min', count: minutes.minimum });
+  const rounding = minutes.roundUp === null
+    ? varies()
+    : minutes.roundUp === 0
+      ? t('addLines.hourlyConfig.summaryNoRounding', { defaultValue: 'No rounding' })
+      : t('addLines.hourlyConfig.summaryRounding', { defaultValue: 'Rounds to {{count}} min', count: minutes.roundUp });
+  return `${minimum} · ${rounding}`;
+}
+
 /** Compact read-only summary used on the review step in template mode. */
 export function TemplateLinesReview({
   view,
@@ -656,6 +711,20 @@ export function TemplateLinesReview({
                     {describeTemplateAmountField(t, ref)}: {money(amount as number)}
                   </div>
                 ))}
+              {/* The terms the cloned line will bill time under, always stated:
+                  the line's own value, else the template's per-service copy. */}
+              {line.line_type === 'Hourly' && (
+                <div className="text-muted-foreground" id={`tpl-line-review-hourly-${line.template_line_id}`}>
+                  {templateHourlyTermsSummary(t, {
+                    minimum: edit?.minimum_billable_time !== undefined
+                      ? edit.minimum_billable_time
+                      : effectiveTemplateMinutes(line, 'minimum_billable_time'),
+                    roundUp: edit?.round_up_to_nearest !== undefined
+                      ? edit.round_up_to_nearest
+                      : effectiveTemplateMinutes(line, 'round_up_to_nearest'),
+                  })}
+                </div>
+              )}
             </li>
           );
         })}

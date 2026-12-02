@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Om tjänstetaxorna nedan:",
       "minimumBillableTime": "Minsta debiterbara tid (minuter)",
       "minutesValue": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning",
       "roundUpToNearest": "Avrunda uppåt till närmaste (minuter)",
       "title": "Avtalsradsinställningar",
       "usageInfo": "Förbrukningsbaserade avtalsrader konfigureras per tjänst med enhetstaxor.",
@@ -895,7 +897,13 @@
       "minimumBillableMinutes": "Minsta debiterbara antal minuter",
       "roundUpToNearest": "Avrunda uppåt till närmaste (minuter)",
       "servicesAndRates": "Tjänster och timtaxor",
-      "title": "Inställningar för tidsdebitering"
+      "summaryMinimum": "Minst {{count}} min",
+      "summaryNoMinimum": "Inget minimum",
+      "summaryNoRounding": "Ingen avrundning",
+      "summaryRounding": "Avrundar till {{count}} min",
+      "summaryVariesByService": "Varierar per tjänst",
+      "title": "Inställningar för tidsdebitering",
+      "zeroHint": "Ange 0 för inget minimum eller ingen avrundning."
     },
     "loading": "Läser in förinställningar för avtalsrader…",
     "selection": {
@@ -1027,7 +1035,8 @@
     "startDateLabel": "Radens startdatum",
     "endDateLabel": "Radens slutdatum",
     "prepaidBlockTitle": "Förbetalt block",
-    "prepaidBlockDescription": "Ange blockets storlek och pris. Priset är som standard timmar x tjänstens pris och sparas som ett uttryckligt belopp."
+    "prepaidBlockDescription": "Ange blockets storlek och pris. Priset är som standard timmar x tjänstens pris och sparas som ett uttryckligt belopp.",
+    "hourlyTermsZeroHint": "Ange 0 för inget minimum eller ingen avrundning."
   },
   "pricingSchedules": {
     "list": {
@@ -1430,7 +1439,9 @@
       "unitRateFromCatalog": "Katalogpris i kundens valuta",
       "unitAmountLabel": "Återkommande belopp:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Förbetalt block"
+      "prepaidBlockKind": "Förbetalt block",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "editBasicsTitle": "Redigera mallens grunduppgifter",
     "editGuidanceTitle": "Redigera mallens vägledning",
@@ -1998,6 +2009,8 @@
         "everyMinutes": "Intervall: {{count}} min",
         "hours": "{{count}} h",
         "minutes": "{{count}} min",
+        "noMinimum": "Inget minimum",
+        "noRounding": "Ingen avrundning",
         "overageRatePerHour": "{{rate}}/timme",
         "rolloverDisabled": "Inaktiverad",
         "rolloverEnabled": "Aktiverad"
@@ -2165,7 +2178,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/timme",
       "minimumTimeLabel": "Minsta tid:",
       "roundUpLabel": "Avrunda uppåt:",
-      "minutesValue": "{{count}} min"
+      "minutesValue": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "usage": {
       "badgeCount": {
@@ -2237,7 +2252,8 @@
     "fromTemplatePriceSet": "Från mallens {{currency}}-priser",
     "noCurrencyAmount": "Inget belopp i {{currency}}. Ange ett, annars kan avtalet inte skapas.",
     "overtimeRate": "Övertidspris",
-    "bucketOverageRate": "Överskridandepris"
+    "bucketOverageRate": "Överskridandepris",
+    "hourlyTermsZeroHint": "Ange 0 för inget minimum eller ingen avrundning."
   },
   "templateWizard": {
     "title": {
@@ -2498,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minsta debiterbara tid:",
       "roundUpLabel": "Avrunda uppåt:",
-      "minutes": "{{count}} min"
+      "minutes": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "usage": {
       "unitLabel": "Enhet:"
@@ -2749,7 +2767,9 @@
         "discountName": "Rabattnamn",
         "discountType": "Rabattyp",
         "discountValue": "Rabattvärde",
+        "lineMinimumBillableMinutes": "Minsta debiterbara antal minuter för avtalsraden",
         "lineName": "Avtalsradsnamn",
+        "lineRoundUpMinutes": "Avrunda uppåt till minuter för avtalsraden",
         "lineType": "Radtyp",
         "minimumBillableMinutes": "Minsta debiterbara antal minuter",
         "minimumUsage": "Minsta förbrukning",
@@ -2773,8 +2793,11 @@
         "quarterly": "Kvartalsvis",
         "semi-annually": "Halvårsvis"
       },
+      "hourlyMinimumOverriddenByLine": "Avtalsradens minimum ersätter minimum för denna tjänst.",
+      "hourlyRoundingOverriddenByLine": "Avtalsradens avrundning ersätter avrundningen för denna tjänst.",
       "licenseSuffix": " · licens",
       "lineCount": "Rader: {{count}}",
+      "lineHourlyTermsHint": "De gäller hela avtalsraden. Lämna tomt för att använda varje tjänsts egna värden; 0 betyder inget minimum eller ingen avrundning.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "oneService": "1 tjänst",
       "serviceCount": "Tjänster: {{count}}",
@@ -2788,6 +2811,7 @@
       "oneTime": "engångsdebitering",
       "overtime": "övertid",
       "placeholders": {
+        "fromServiceTerms": "från tjänster",
         "minimum": "minimivärde",
         "minimumMinutes": "minsta antal minuter",
         "overtimeRate": "övertidstaxa per timme",
@@ -2933,6 +2957,7 @@
       "recordInvalid": "En av de valda posterna i avtalsguiden är inte längre giltig. Ladda om sidan och försök igen.",
       "duplicate": "En matchande post finns redan i avtalsguiden.",
       "resumeUnsupportedShape": "Det här utkastet kan inte återupptas i guiden utan att dess priser ändras: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Det här utkastet kan inte återupptas i guiden utan att dess priser ändras: minsta debiterbara tid eller avrundning varierar mellan tjänsterna på raden ”{{lineName}}”.",
       "fixedLineNoService": "Den fasta raden \"{{lineName}}\" har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför.",
       "templateAmountsMissing": "Avtalet kan inte skapas i {{currency}}. Följande belopp saknar värde i {{currency}}: {{amounts}}. Ange ett belopp för varje eller lägg till {{currency}}-priser i mallen.",
       "currencyPricingMissing": "Avtalet kan inte skapas i {{currency}}. Inget pris i {{currency}} är angivet för: {{services}}.",
