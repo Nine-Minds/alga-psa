@@ -1,12 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { computeColumnFit, getColumnLayout } from '@alga-psa/ui/components/dataTableColumnFit';
 
 import { ACTIVITY_TIMELINE_COLUMN_SIZES } from './TicketActivityTimeline';
 
-// The activity drawer is 72rem wide; the panel's own padding (p-6), the content's
-// pr-8 and the timeline's p-2 leave this much for the table. 48rem is the width the
-// drawer used before, kept here as the narrowest case the fit must still survive.
+// The activity drawer is clamped between 48rem and 72rem (see TicketDetails); the
+// panel's own padding (p-6), the content's pr-8 and the timeline's p-2 leave this
+// much of each end for the table. Both ends are real widths the fit has to survive:
+// the ceiling on a wide window, the floor on a narrow one.
 const CONTAINER_AT_72REM = 72 * 16 - 48 - 32 - 16;
 const CONTAINER_AT_48REM = 48 * 16 - 48 - 32 - 16;
 
@@ -50,5 +53,17 @@ describe('TicketActivityTimeline column fit', () => {
     for (const other of ['occurredAt', 'source', 'actor', 'key']) {
       expect(eventWidth).toBeGreaterThan(sizeOverrides[other] ?? 0);
     }
+  });
+
+  it('asks for that room without letting the drawer leave the viewport', () => {
+    // Source pin: Drawer puts `width` straight onto a `fixed right-0` panel as an
+    // inline width/maxWidth pair and clamps nothing, so a bare 72rem hangs its left
+    // edge off screen — unreachable, since a fixed element gets no scrollbar — on
+    // every window narrower than 1152px. The vw term keeps it on screen and the
+    // 48rem floor keeps the fit above at its narrowest pinned case.
+    const source = fs.readFileSync(path.resolve(__dirname, 'TicketDetails.tsx'), 'utf8');
+    const activityDrawer = source.slice(source.indexOf('id="ticket-activity-log-drawer"'));
+    const width = /width="([^"]+)"/.exec(activityDrawer)?.[1];
+    expect(width).toBe('clamp(48rem, 92vw, 72rem)');
   });
 });

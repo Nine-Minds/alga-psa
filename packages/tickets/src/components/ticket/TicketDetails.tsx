@@ -5300,8 +5300,12 @@ const handleClose = () => {
                 isOpen={isActivityLogDrawerOpen}
                 onClose={() => setIsActivityLogDrawerOpen(false)}
                 // Five columns: at 48rem the Event column shrinks to its minimum and
-                // clips each row's description mid-sentence.
-                width="72rem"
+                // clips each row's description mid-sentence, so the drawer takes up to
+                // 72rem. Drawer applies `width` inline on a `fixed right-0` panel with
+                // no clamp of its own, so a fixed 72rem would hang off the left edge of
+                // any window under ~1150px; the vw term keeps it on screen and the 48rem
+                // floor keeps every column visible (see TicketActivityTimeline.columnFit).
+                width="clamp(48rem, 92vw, 72rem)"
             >
                 <div className="space-y-4 pr-8">
                     <div className="flex items-center gap-2">
