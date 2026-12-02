@@ -1,0 +1,50 @@
+[
+  {
+    "id": "T001",
+    "description": "Base PR #4290 integration verification: rebased/merged branch passes previously failing Server unit shard 2 plus targeted serialized-material delivery, asset association, SWR cache refresh, unwindDeliveredAsset, and Citus migration tests",
+    "featureIds": ["F001"],
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed migration & material core: add and edit unbilled ticket materials across billable (with custom and $0 rate override), non_billable, and contract_covered (with active client contract) modes; verify persisted columns, stock consumption with unit cogs_cost, rejection of positive rate on non-billable/contract-covered, and rejection of inactive or foreign-client contract_id",
+    "featureIds": ["F002", "F004", "F005", "F007"],
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed billing exclusion: verify non_billable and contract_covered ticket materials are excluded from billingEngine recurring invoice generation, getTicketBillableItems, generateTicketInvoice, validateManualInvoiceSourceLinks, and atomic claimTicketChargeSources, while billable materials (including explicit $0 override) remain billable and delete/restock still restores stock and unwinds the delivered asset on unbilled non-billable/contract-covered rows",
+    "featureIds": ["F005", "F006"],
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed serialized asset ownership & ticket delivery: deliver a serialized unit via ticket material with product default_asset_ownership='msp' and with an explicit per-delivery override; verify asset is created under the client with the expected ownership, auto-generated Unique Asset Tag, PR #4290 default spec metadata, stock_unit backlink, and ticket asset_associations link",
+    "featureIds": ["F003", "F008", "F009", "F010"],
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed sales order fulfillment ownership: fulfill a serialized sales order line with default_asset_ownership and with an explicit asset_ownership override; verify delivered asset receives the resolved ownership and preserves actual unit cogs_cost",
+    "featureIds": ["F003", "F008", "F009", "F010"],
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "description": "REST API & OpenAPI parity: POST and GET /api/v1/tickets/{id}/materials accept, validate, and return billing_mode, contract_id, asset_ownership, and rate >= 0, rejecting invalid mode/rate/contract combinations with 400 and field path, and OpenAPI registry schemas include the new fields",
+    "featureIds": ["F005", "F010", "F012"],
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "description": "UI component tests for TicketMaterialsCard, TicketChargeTable, TicketChargeEditDialog, QuickAddProduct, and SalesOrderDetail: verify billing mode switching, contract picker visibility, editable CurrencyInput override vs locked $0.00 (add & edit), unbilled total excluding non-billable/contract-covered rows while keeping TicketFixedFeeServicesCard unchanged, product default_asset_ownership selector, and SO fulfill ownership picker",
+    "featureIds": ["F011", "F013", "F014", "F015"],
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "description": "DB-backed Inventory Dashboard unbilled query: verify queryUnbilled excludes fulfilled $0.00 sales orders (both from-stock and drop-ship) from Needs attention while continuing to surface fulfilled sales orders with positive uninvoiced amounts",
+    "featureIds": ["F016"],
+    "implemented": false
+  }
+]
