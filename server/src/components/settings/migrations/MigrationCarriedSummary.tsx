@@ -5,6 +5,7 @@ import type { PreflightCarriedSummary } from '@/lib/migrations/types';
 
 interface MigrationCarriedSummaryProps {
   carried: PreflightCarriedSummary | null | undefined;
+  retained?: boolean;
 }
 
 /**
@@ -13,36 +14,37 @@ interface MigrationCarriedSummaryProps {
  * see it in the plan) and after it (so the results say what was kept).
  * Rendered only when the package stages tickets or comments.
  */
-const MigrationCarriedSummary = ({ carried }: MigrationCarriedSummaryProps): React.JSX.Element | null => {
+const MigrationCarriedSummary = ({ carried, retained = false }: MigrationCarriedSummaryProps): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
   if (!carried) {
     return null;
   }
 
+  const section = retained ? 'carried' : 'sourceHistory';
   const entries: Array<{ key: string; label: string; value: number }> = [
     {
       key: 'ticketCreatedAt',
-      label: t('importExport.migration.carried.ticketCreatedAt', { defaultValue: 'Tickets keeping their original open date' }),
+      label: t(`importExport.migration.${section}.ticketCreatedAt`, { defaultValue: retained ? 'Tickets keeping their original open date' : 'Tickets with an opening date' }),
       value: carried.ticketsWithCreatedAt,
     },
     {
       key: 'ticketClosedAt',
-      label: t('importExport.migration.carried.ticketClosedAt', { defaultValue: 'Tickets keeping their original close date' }),
+      label: t(`importExport.migration.${section}.ticketClosedAt`, { defaultValue: retained ? 'Tickets keeping their original close date' : 'Tickets with a closing date' }),
       value: carried.ticketsWithClosedAt,
     },
     {
       key: 'ticketSourceNumber',
-      label: t('importExport.migration.carried.ticketSourceNumber', { defaultValue: 'Tickets keeping the source system number' }),
+      label: t(`importExport.migration.${section}.ticketSourceNumber`, { defaultValue: retained ? 'Tickets keeping the source system number' : 'Tickets with a source number' }),
       value: carried.ticketsWithSourceNumber,
     },
     {
       key: 'commentCreatedAt',
-      label: t('importExport.migration.carried.commentCreatedAt', { defaultValue: 'Comments keeping their original date' }),
+      label: t(`importExport.migration.${section}.commentCreatedAt`, { defaultValue: retained ? 'Comments keeping their original date' : 'Comments with a date' }),
       value: carried.commentsWithCreatedAt,
     },
     {
       key: 'commentAuthor',
-      label: t('importExport.migration.carried.commentAuthor', { defaultValue: 'Comments keeping a named author' }),
+      label: t(`importExport.migration.${section}.commentAuthor`, { defaultValue: retained ? 'Comments keeping a named author' : 'Comments with author information' }),
       value: carried.commentsWithResolvableAuthor,
     },
   ];
@@ -50,12 +52,12 @@ const MigrationCarriedSummary = ({ carried }: MigrationCarriedSummaryProps): Rea
   return (
     <div className="space-y-2">
       <h4 className="text-sm font-medium text-foreground">
-        {t('importExport.migration.carried.title', { defaultValue: 'History carried over' })}
+        {t(`importExport.migration.${section}.title`, { defaultValue: retained ? 'History retained' : 'History in the source package' })}
       </h4>
       <p className="text-sm text-muted-foreground">
-        {t('importExport.migration.carried.description', {
+        {t(`importExport.migration.${section}.description`, {
           defaultValue:
-            'Imported tickets and comments keep these from the source system. A record whose dates cannot be applied still imports, with a warning, using the import time instead.',
+            retained ? 'Counts verified against saved records for this import, including records reused on a re-run. Failed or discarded values are excluded.' : 'Source-package counts before applying. Invalid dates or conflicting numbers may not be retained; review the warnings and results.',
         })}
       </p>
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

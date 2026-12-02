@@ -4008,7 +4008,7 @@ const handleClose = () => {
             labels={ticketOriginLabels}
             size="sm"
             className="flex-shrink-0"
-            systemLabel={originExternalLink?.display.label ?? null}
+            systemLabel={originExternalLink?.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : originExternalLink?.display.label ?? null}
         />
     );
 

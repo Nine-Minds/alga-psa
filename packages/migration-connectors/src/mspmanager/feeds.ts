@@ -83,6 +83,7 @@ export const MSPMANAGER_FEEDS: readonly MspManagerFeed[] = [
       Manufacturer: 'manufacturer',
       ModelNumber: 'model',
       PurchaseDate: 'purchase_date',
+      WarrantyExpiryDate: 'warranty_ends_on',
     },
     // IP/MAC/OS/CPU/RAM and the rest of the inventory columns stay unmapped on
     // purpose: the engine preserves them as custom field values, which the

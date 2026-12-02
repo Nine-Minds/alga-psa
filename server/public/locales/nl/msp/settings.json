@@ -2607,8 +2607,8 @@
         "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de acht vermelde feeds met hun originele namen."
       },
       "carried": {
-        "title": "Overgenomen geschiedenis",
-        "description": "Geïmporteerde tickets en opmerkingen nemen deze gegevens over uit het bronsysteem. Een record waarvan de datums niet toegepast kunnen worden, wordt alsnog geïmporteerd — met een waarschuwing en het tijdstip van de import.",
+        "title": "Behouden geschiedenis",
+        "description": "Aantallen gecontroleerd aan de hand van opgeslagen records van deze import, inclusief hergebruikte records bij herhaling. Mislukte of verworpen waarden tellen niet mee.",
         "ticketCreatedAt": "Tickets met hun oorspronkelijke openingsdatum",
         "ticketClosedAt": "Tickets met hun oorspronkelijke afsluitdatum",
         "ticketSourceNumber": "Tickets met het nummer uit het bronsysteem",
@@ -2832,6 +2832,25 @@
         "defaultCategory": "Standaardcategorie",
         "category": "Categorie",
         "subcategory": "Subcategorie"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Selecteer een doelbord binnen deze tenant.",
+        "BOARD_STATUS_INVALID": "De geselecteerde status is ongeldig voor het doelbord. Selecteer deze opnieuw.",
+        "BOARD_PRIORITY_INVALID": "De geselecteerde prioriteit is ongeldig voor het doelbord. Selecteer deze opnieuw.",
+        "BOARD_CATEGORY_INVALID": "De geselecteerde categorie is ongeldig voor het doelbord. Selecteer deze opnieuw.",
+        "BOARD_SUBCATEGORY_INVALID": "De subcategorie moet bij de geselecteerde categorie op het doelbord horen.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "De ticketdatums kunnen niet worden behouden: ze moeten geldig, niet toekomstig, chronologisch en in overeenstemming met de gekoppelde status zijn. De importtijd wordt gebruikt.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "De reactiedatum kan niet worden behouden: deze moet geldig, niet toekomstig en op of na de werkelijke openingsdatum van het ticket zijn. De importtijd wordt gebruikt.",
+        "SOURCE_NUMBER_CONFLICT": "Het oorspronkelijke ticketnummer conflicteert met een bestaande koppeling. Het ticket is zonder dat nummer geïmporteerd."
+      },
+      "sourceHistory": {
+        "title": "Geschiedenis in het bronpakket",
+        "description": "Aantallen vóór het importeren. Ongeldige datums of conflicterende nummers worden mogelijk niet behouden; bekijk de waarschuwingen en resultaten.",
+        "ticketCreatedAt": "Tickets met openingsdatum",
+        "ticketClosedAt": "Tickets met sluitingsdatum",
+        "ticketSourceNumber": "Tickets met bronnummer",
+        "commentCreatedAt": "Reacties met datum",
+        "commentAuthor": "Reacties met auteursgegevens"
       }
     },
     "jobDetails": {

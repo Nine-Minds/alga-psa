@@ -1,5 +1,7 @@
 'use client';
 
+import { translateMigrationMessage } from './migrationMessages';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -346,7 +348,7 @@ const IssueList = ({
                 </span>
               )}
             </div>
-            <p className="mt-1 break-words text-sm text-foreground">{issue.message}</p>
+            <p className="mt-1 break-words text-sm text-foreground">{translateMigrationMessage(issue.message, t)}</p>
             {issue.sampleRecordIds && issue.sampleRecordIds.length > 0 && (
               <p className="mt-1 break-all text-xs text-muted-foreground">
                 {t('importExport.migration.preflight.sampleRecords', { defaultValue: 'Sample records:' })} {issue.sampleRecordIds.join(', ')}

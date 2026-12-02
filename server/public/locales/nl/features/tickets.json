@@ -2616,7 +2616,8 @@
       "internal": "Alleen intern",
       "shared": "Zichtbaar in het klantenportaal",
       "help": "Klanten met toegang tot dit ticket kunnen deze link zien. Het delen van de link geeft geen toegang tot het externe systeem."
-    }
+    },
+    "previousPsa": "Vorige PSA"
   },
   "smartSearch": {
     "run": "Slim zoeken",

@@ -1,3 +1,5 @@
+import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
+import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { validateTicketBoardConfiguration } from '../ticketBoardConfiguration';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { randomUUID } from 'node:crypto';
@@ -404,8 +406,8 @@ export class TicketMigrationApplier implements EntityApplier {
     // not claim it was raised at import time. `silentTicketCreation` below is
     // what the model requires before it will backdate: no SLA start, no
     // TICKET_CREATED, no notifications.
-    const enteredAt = carriedTimestamp(record.created_at);
-    const closedAt = carriedTimestamp(record.closed_at);
+    const enteredAt = carriedTimestamp(record.created_at) ?? record.created_at?.trim();
+    const closedAt = carriedTimestamp(record.closed_at) ?? record.closed_at?.trim();
     const historical = enteredAt
       ? { entered_at: enteredAt, ...(closedAt ? { closed_at: closedAt } : {}) }
       : undefined;
@@ -440,7 +442,7 @@ export class TicketMigrationApplier implements EntityApplier {
         if (!message.startsWith(HISTORICAL_TICKET_ERROR_PREFIX)) throw error;
         await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
         warnings.push(
-          `Source dates could not be carried (${message}); the ticket was imported with the import time as its creation time.`
+          'TICKET_SOURCE_DATES_UNUSABLE'
         );
         created = await create(baseInput);
       }
@@ -469,6 +471,11 @@ export class TicketMigrationApplier implements EntityApplier {
     if (sourceNumber) {
       warnings.push(...(await recordSourceTicketNumber(trx, context, created.ticket_id, sourceNumber)));
     }
+
+    // Silent imports bypass event subscribers. Index in the ledger transaction
+    // so a committed ticket is immediately searchable without emitting events.
+    const searchDoc = await ticketIndexer.loadOne(trx, context.tenant, created.ticket_id);
+    if (searchDoc) await upsertSearchDoc(trx, searchDoc);
 
     return {
       targetEntityType: this.targetEntityType,
@@ -516,7 +523,7 @@ export class TicketCommentMigrationApplier implements EntityApplier {
       ? await carriedCommentAuthor(trx, context, authorName, record.author_organization ?? null)
       : undefined;
 
-    const createdAt = carriedTimestamp(record.created_at);
+    const createdAt = carriedTimestamp(record.created_at) ?? record.created_at?.trim();
     const commentInput = {
       ticket_id: ticketId,
       content: record.body,
@@ -557,7 +564,7 @@ export class TicketCommentMigrationApplier implements EntityApplier {
         if (!message.startsWith(HISTORICAL_COMMENT_ERROR_PREFIX)) throw error;
         await trx.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`);
         warnings.push(
-          `Source comment date could not be carried (${message}); the comment was imported with the import time as its date.`
+          'COMMENT_SOURCE_DATE_UNUSABLE'
         );
         created = await create();
       }
@@ -694,6 +701,7 @@ export class AssetMigrationApplier implements EntityApplier {
       contact_name_id: assigneeContactId,
       serial_number: record.serial_number ?? undefined,
       purchase_date: record.purchase_date ?? undefined,
+      warranty_end_date: record.warranty_ends_on ?? undefined,
       // Manufacturer and model are first-class columns (FR-A4), not attributes.
       manufacturer: record.manufacturer ?? null,
       model: record.model ?? null,

@@ -2607,8 +2607,8 @@
         "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die acht angegebenen Feeds mit ihren Originalnamen."
       },
       "carried": {
-        "title": "Übernommener Verlauf",
-        "description": "Importierte Tickets und Kommentare übernehmen diese Angaben aus dem Quellsystem. Ein Datensatz, dessen Daten nicht übernommen werden können, wird dennoch importiert — mit einer Warnung und der Importzeit.",
+        "title": "Übernommene Historie",
+        "description": "Anhand gespeicherter Datensätze dieses Imports geprüft, einschließlich bei Wiederholungen wiederverwendeter Datensätze. Fehlgeschlagene oder verworfene Werte sind ausgeschlossen.",
         "ticketCreatedAt": "Tickets mit übernommenem ursprünglichem Eröffnungsdatum",
         "ticketClosedAt": "Tickets mit übernommenem ursprünglichem Abschlussdatum",
         "ticketSourceNumber": "Tickets mit übernommener Nummer aus dem Quellsystem",
@@ -2832,6 +2832,25 @@
         "defaultCategory": "Standardkategorie",
         "category": "Kategorie",
         "subcategory": "Unterkategorie"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Wählen Sie ein Ziel-Board in diesem Mandanten.",
+        "BOARD_STATUS_INVALID": "Der gewählte Status ist für das Ziel-Board ungültig. Wählen Sie ihn erneut.",
+        "BOARD_PRIORITY_INVALID": "Die gewählte Priorität ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_CATEGORY_INVALID": "Die gewählte Kategorie ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_SUBCATEGORY_INVALID": "Die Unterkategorie muss zur gewählten Kategorie auf dem Ziel-Board gehören.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Die Ticketdaten können nicht übernommen werden: Sie müssen gültig, nicht zukünftig, chronologisch und mit dem zugeordneten Status vereinbar sein. Stattdessen wird die Importzeit verwendet.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "Das Kommentardatum kann nicht übernommen werden: Es muss gültig, nicht zukünftig und frühestens das tatsächliche Eröffnungsdatum des Tickets sein. Stattdessen wird die Importzeit verwendet.",
+        "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert."
+      },
+      "sourceHistory": {
+        "title": "Historie im Quellpaket",
+        "description": "Anzahlen vor dem Import. Ungültige Daten oder widersprüchliche Nummern werden möglicherweise nicht übernommen. Prüfen Sie Warnungen und Ergebnisse.",
+        "ticketCreatedAt": "Tickets mit Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit Quellnummer",
+        "commentCreatedAt": "Kommentare mit Datum",
+        "commentAuthor": "Kommentare mit Autorenangaben"
       }
     },
     "jobDetails": {

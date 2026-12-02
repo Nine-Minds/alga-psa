@@ -20,6 +20,6 @@ export async function loadTicketBoardChoices(knex: Knex, tenant: string, boardId
 }
 
 export async function validateTicketBoardConfiguration(knex: Knex, tenant: string, config: TicketMigrationConfiguration): Promise<string[]> {
-  if (!config.boardId || !(await loadBoard(knex, tenant, config.boardId))) return ['Select a destination board in this tenant.'];
+  if (!config.boardId || !(await loadBoard(knex, tenant, config.boardId))) return ['BOARD_REQUIRED'];
   return ticketBoardSelectionErrors(config, await loadTicketBoardChoices(knex, tenant, config.boardId));
 }

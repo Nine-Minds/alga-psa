@@ -330,6 +330,12 @@ export async function getMigrationPreflightReport(
   return new MigrationReportService(knex, tenant).getPreflightReport(migrationJobId);
 }
 
+export async function getMigrationRetainedHistory(migrationJobId: string) {
+  const { tenant } = await requirePermission('read');
+  const { knex } = await createTenantKnex(tenant);
+  return new MigrationReportService(knex, tenant).getRetainedHistory(migrationJobId);
+}
+
 export async function getMigrationOutcomeSummary(
   migrationJobId: string
 ): Promise<MigrationOutcomeSummary[]> {

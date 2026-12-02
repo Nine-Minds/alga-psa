@@ -1,3 +1,4 @@
+import { predictHistoryIssues } from './historyPlanning';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
@@ -57,7 +58,7 @@ export class MigrationPlanner {
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
 
     const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
-    issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts)));
+    issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts, configuration)));
 
     const skipCounts = await this.identityMappedCounts(migrationJobId);
     const blockedCounts = await this.blockedCounts(migrationJobId);
@@ -140,44 +141,30 @@ export class MigrationPlanner {
     };
   }
 
-  /**
-   * Source dates the ticket model will refuse (in the future, closed before
-   * opened, a closure time with no closure). Those records still import — the
-   * applier retries them without the backdate — so this is advisory.
-   */
+  /** Use the write-time rules, including the effective opening date on re-runs. */
   private async checkCarriedDates(
     migrationJobId: string,
-    stagedCounts: Partial<Record<AmpEntityType, number>>
+    stagedCounts: Partial<Record<AmpEntityType, number>>,
+    configuration: MigrationJobConfiguration,
   ): Promise<PreflightIssue[]> {
-    if ((stagedCounts.tickets ?? 0) === 0) return [];
+    if (!(stagedCounts.tickets || stagedCounts.ticket_comments)) return [];
     const db = tenantDb(this.knex, this.tenant);
-    // Only RFC 3339 values are cast; AMP validation guarantees the shape, and
-    // the guard keeps a hand-edited staging row from failing the whole dry run.
-    const instant = (column: string) =>
-      `CASE WHEN payload ->> '${column}' ~ '^\\d{4}-\\d{2}-\\d{2}T' THEN (payload ->> '${column}')::timestamptz END`;
-    const unusable = () =>
-      db
-        .table('migration_staged_records')
-        .where({ migration_job_id: migrationJobId, entity_type: 'tickets' })
-        .whereRaw(`COALESCE(BTRIM(payload ->> 'created_at'), '') <> ''`)
-        .where((query) =>
-          query
-            .whereRaw(`${instant('created_at')} > now()`)
-            .orWhereRaw(`${instant('closed_at')} > now()`)
-            .orWhereRaw(`${instant('closed_at')} < ${instant('created_at')}`)
-        );
-
-    const rows = await unusable().orderBy('package_record_id').limit(SAMPLE_LIMIT).select('package_record_id');
-    if (rows.length === 0) return [];
-    const total = Number((await unusable().count({ count: '*' }).first())?.count ?? rows.length);
-    return [{
-      severity: 'warning',
-      code: 'TICKET_SOURCE_DATES_UNUSABLE',
-      message: `${total} ticket(s) carry source dates that cannot be applied (in the future, or closed before they were opened); they will import with the import time as their creation time.`,
-      entityType: 'tickets',
-      recordCount: total,
-      sampleRecordIds: rows.map((row: { package_record_id: string }) => row.package_record_id),
-    }];
+    const tickets = await db.table('migration_staged_records as s')
+      .leftJoin('migration_identity_mappings as m', function () {
+        this.on('m.tenant', 's.tenant').andOn('m.namespace', 's.namespace')
+          .andOn('m.entity_type', 's.entity_type').andOn('m.source_record_id', 's.source_record_id');
+      })
+      .leftJoin('tickets as t', function () {
+        this.on('t.tenant', 's.tenant').andOn('t.ticket_id', 'm.target_entity_id');
+      })
+      .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'tickets' })
+      .select('s.package_record_id', 's.payload', 't.entered_at as existingEnteredAt');
+    const comments = await db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'ticket_comments' })
+      .select('package_record_id', 'payload');
+    const statuses = await db.table('statuses').where({ status_type: 'ticket' }).select('status_id', 'is_closed');
+    return predictHistoryIssues(tickets, comments, configuration.tickets,
+      new Map(statuses.map((status) => [status.status_id, status.is_closed === true])));
   }
 
   private async stagedCountsByEntity(

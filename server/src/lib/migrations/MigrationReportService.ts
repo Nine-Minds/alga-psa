@@ -6,6 +6,7 @@ import type {
   MigrationOutcomeSummary,
   MigrationSkipProvenance,
   PreflightResult,
+  PreflightCarriedSummary,
 } from './types';
 import { SKU_MATCH_WARNING_PREFIX } from './types';
 
@@ -30,6 +31,32 @@ export class MigrationReportService {
       return null;
     }
     return (typeof row.summary === 'string' ? JSON.parse(row.summary) : row.summary) as PreflightResult;
+  }
+
+  /** Count persisted history, never the plan's promises. Failed rows contribute nothing. */
+  async getRetainedHistory(migrationJobId: string): Promise<PreflightCarriedSummary> {
+    const db = tenantDb(this.knex, this.tenant);
+    const outcomes = await db.table('migration_record_outcomes as o')
+      .join('migration_staged_records as s', function () {
+        this.on('s.tenant', 'o.tenant').andOn('s.migration_staged_record_id', 'o.migration_staged_record_id');
+      })
+      .leftJoin('tickets as t', function () {
+        this.on('t.tenant', 'o.tenant').andOn('t.ticket_id', 'o.target_entity_id').andOnVal('s.entity_type', 'tickets');
+      })
+      .leftJoin('external_entity_links as l', function () {
+        this.on('l.tenant', 'o.tenant').andOn('l.entity_id', 't.ticket_id')
+          .andOnVal('l.entity_type', 'ticket').andOnVal('l.relationship', 'origin');
+      })
+      .leftJoin('comments as c', function () {
+        this.on('c.tenant', 'o.tenant').andOn('c.comment_id', 'o.target_entity_id').andOnVal('s.entity_type', 'ticket_comments');
+      })
+      .where('o.migration_job_id', migrationJobId)
+      .whereIn('s.entity_type', ['tickets', 'ticket_comments'])
+      .distinctOn('o.migration_staged_record_id')
+      .orderBy('o.migration_staged_record_id').orderBy('o.attempt', 'desc').orderBy('o.created_at', 'desc')
+      .select('s.entity_type', 's.payload', 'o.action', 't.entered_at', 't.closed_at',
+        'l.external_id', 'c.created_at as comment_created_at', 'c.contact_id', 'c.actor_display_name');
+    return summarizeRetainedHistory(outcomes);
   }
 
   async getOutcomeSummary(migrationJobId: string): Promise<MigrationOutcomeSummary[]> {
@@ -243,4 +270,27 @@ export class MigrationReportService {
       ...rows.map((row) => headers.map((header) => escape(row[header])).join(',')),
     ].join('\n');
   }
+}
+
+/** Compare instants rather than timestamp spellings (UTC and offsets are equivalent). */
+export function summarizeRetainedHistory(rows: Array<Record<string, any>>): PreflightCarriedSummary {
+  const result: PreflightCarriedSummary = { ticketsWithCreatedAt: 0, ticketsWithClosedAt: 0,
+    ticketsWithSourceNumber: 0, commentsWithCreatedAt: 0, commentsWithResolvableAuthor: 0 };
+  const sameDate = (source: unknown, saved: unknown) => Boolean(source && saved)
+    && Number.isFinite(new Date(source as string).getTime())
+    && new Date(source as string).getTime() === new Date(saved as string).getTime();
+  for (const row of rows) {
+    if (row.action === 'failed') continue;
+    const source = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+    if (row.entity_type === 'tickets') {
+      if (sameDate(source.created_at, row.entered_at)) result.ticketsWithCreatedAt++;
+      if (sameDate(source.closed_at, row.closed_at)) result.ticketsWithClosedAt++;
+      if (source.source_ticket_number?.trim() && source.source_ticket_number.trim() === row.external_id) result.ticketsWithSourceNumber++;
+    } else {
+      if (sameDate(source.created_at, row.comment_created_at)) result.commentsWithCreatedAt++;
+      if (row.comment_created_at && ((source.author_package_record_id && row.contact_id)
+        || (source.author_name?.trim() && source.author_name.trim() === row.actor_display_name))) result.commentsWithResolvableAuthor++;
+    }
+  }
+  return result;
 }

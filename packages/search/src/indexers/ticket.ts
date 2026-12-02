@@ -56,13 +56,14 @@ function toSearchDoc(tenant: string, row: TicketSearchRow): SearchDoc {
 function baseTicketQuery(knex: Knex, tenant: string) {
   const query = createTenantScopedIndexerQuery<TicketSearchRow>(knex, 'tickets as t', 't', tenant);
   tenantJoinIndexerTable(knex, tenant, query, 'clients as c', 'c.client_id', 't.client_id', { type: 'left' });
-  // One generic join, no special case per source: any origin link carries the
-  // id the ticket had in the system it came from. At most one row per ticket
+  // Shared ticket search documents may be returned to clients. Only public
+  // origin identifiers can be included in any searchable/displayed field.
+  // At most one row per ticket
   // (external_entity_links_origin_unique).
   tenantJoinIndexerTable(knex, tenant, query, 'external_entity_links as oel', 'oel.entity_id', 't.ticket_id', {
     type: 'left',
     on: (join) => {
-      join.andOnVal('oel.entity_type', 'ticket').andOnVal('oel.relationship', 'origin');
+      join.andOnVal('oel.entity_type', 'ticket').andOnVal('oel.relationship', 'origin').andOnVal('oel.portal_visible', true);
     },
   });
 

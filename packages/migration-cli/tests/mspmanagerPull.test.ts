@@ -31,7 +31,7 @@ feedSizes.TicketsNotes = 71;
 const nextLinkFeeds = new Set<string>(['TicketsResponses']);
 
 beforeAll(async () => {
-  workDir = await mkdtemp(join(tmpdir(), 'mspm-pull-test-'));
+  workDir = await mkdtemp(join(tmpdir(), 'mspm-pull-test-mc5-'));
   server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     requests.push({
@@ -143,7 +143,7 @@ describe('mspmanager pull', () => {
     await pull('headers');
     for (const entry of requests) {
       expect(entry.apiKey).toBe(API_KEY);
-      expect(entry.authorization).toBe(`Bearer ${API_KEY}`);
+      expect(entry.authorization).toBeUndefined();
       expect(entry.url).not.toContain(API_KEY);
     }
   });
@@ -181,6 +181,46 @@ describe('mspmanager pull', () => {
           new Response(JSON.stringify({ items: [] }), { status: 200 })) as unknown as typeof fetch,
       })
     ).rejects.toThrow(/did not return an OData "value" array/);
+  });
+
+  it.each([
+    'https://untrusted.example/odata/Customers?$skip=30',
+    '//untrusted.example/odata/Customers?$skip=30',
+    '../outside/Customers?$skip=30',
+  ])('refuses authenticated pagination outside the endpoint: %s', async (nextLink) => {
+    const calls: string[] = [];
+    const outDir = join(workDir, `untrusted-${calls.length}-${encodeURIComponent(nextLink)}`);
+    await expect(pullMspManagerFeeds({ outDir, baseUrl, auth: { kind: 'apiKey', apiKey: API_KEY },
+      fetchImpl: (async (url, init) => {
+        calls.push(String(url));
+        expect(init?.redirect).toBe('error');
+        return new Response(JSON.stringify({ value: [{ Id: 'one' }], '@odata.nextLink': nextLink }));
+      }) as typeof fetch,
+    })).rejects.toThrow(/trusted API endpoint/);
+    expect(calls).toHaveLength(1);
+    expect(await readdir(outDir)).toEqual([]);
+  });
+
+  it('never forwards credentials on HTTP redirects', async () => {
+    let redirectedRequests = 0;
+    const destination = createServer((_request, response) => { redirectedRequests++; response.end('{}'); });
+    await new Promise<void>((resolve) => destination.listen(0, '127.0.0.1', resolve));
+    const address = destination.address() as import('node:net').AddressInfo;
+    const redirector = createServer((_request, response) => {
+      response.writeHead(302, { location: `http://127.0.0.1:${address.port}/odata/Customers` });
+      response.end();
+    });
+    await new Promise<void>((resolve) => redirector.listen(0, '127.0.0.1', resolve));
+    try {
+      const port = (redirector.address() as import('node:net').AddressInfo).port;
+      await expect(pullMspManagerFeeds({ outDir: join(workDir, 'redirect'),
+        baseUrl: `http://127.0.0.1:${port}/odata`, auth: { kind: 'apiKey', apiKey: API_KEY },
+      })).rejects.toThrow();
+      expect(redirectedRequests).toBe(0);
+      expect(await readdir(join(workDir, 'redirect'))).toEqual([]);
+    } finally {
+      await Promise.all([destination, redirector].map((stub) => new Promise<void>((resolve) => stub.close(() => resolve()))));
+    }
   });
 
   it('rejects a non-positive page size rather than looping', async () => {

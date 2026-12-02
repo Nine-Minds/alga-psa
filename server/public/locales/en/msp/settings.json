@@ -2607,8 +2607,8 @@
         "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames."
       },
       "carried": {
-        "title": "History carried over",
-        "description": "Imported tickets and comments keep these from the source system. A record whose dates cannot be applied still imports, with a warning, using the import time instead.",
+        "title": "History retained",
+        "description": "Counts verified against saved records for this import, including records reused on a re-run. Failed or discarded values are excluded.",
         "ticketCreatedAt": "Tickets keeping their original open date",
         "ticketClosedAt": "Tickets keeping their original close date",
         "ticketSourceNumber": "Tickets keeping the source system number",
@@ -2832,6 +2832,25 @@
         "defaultCategory": "Default category",
         "category": "Category",
         "subcategory": "Subcategory"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Select a destination board in this tenant.",
+        "BOARD_STATUS_INVALID": "The selected status is not valid for the destination board. Select it again.",
+        "BOARD_PRIORITY_INVALID": "The selected priority is not valid for the destination board. Select it again.",
+        "BOARD_CATEGORY_INVALID": "The selected category is not valid for the destination board. Select it again.",
+        "BOARD_SUBCATEGORY_INVALID": "The selected subcategory must belong to the selected category on the destination board.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Source ticket dates cannot be retained: they must be valid, not in the future, ordered from opening to closure, and consistent with the mapped open or closed status. The import uses the current time instead.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
+        "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number."
+      },
+      "sourceHistory": {
+        "title": "History in the source package",
+        "description": "Source-package counts before applying. Invalid dates or conflicting numbers may not be retained; review the warnings and results.",
+        "ticketCreatedAt": "Tickets with an opening date",
+        "ticketClosedAt": "Tickets with a closing date",
+        "ticketSourceNumber": "Tickets with a source number",
+        "commentCreatedAt": "Comments with a date",
+        "commentAuthor": "Comments with author information"
       }
     },
     "jobDetails": {

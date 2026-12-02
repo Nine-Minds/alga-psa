@@ -70,7 +70,7 @@ export function ExternalLinkFields({
   const { t } = useTranslation('features/tickets');
 
   const systemOptions = useMemo(() => {
-    const optionFor = (system: ExternalSystemOption) => ({ value: system.key, label: system.label });
+    const optionFor = (system: ExternalSystemOption) => ({ value: system.key, label: system.key === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : system.label });
     const builtIns = systems.filter((system) => !system.isCustom).map(optionFor);
     const customs = systems.filter((system) => system.isCustom).map(optionFor);
     const options: { value: string; label: string; disabled?: boolean }[] = [];

@@ -118,17 +118,18 @@ export interface PreflightEntityPlan {
 
 /**
  * What the package carries over besides the records themselves, counted before
- * anything is applied: an operator can see whether the import will keep ticket
- * history or flatten it. Absent on a report written before this existed.
+ * anything is applied. These are source-package counts, not retention claims.
+ * The results service separately measures retained values in destination rows.
+ * Absent on a report written before this existed.
  */
 export interface PreflightCarriedSummary {
-  /** Staged tickets whose source opening time will be kept. */
+  /** Tickets carrying a source opening time. */
   ticketsWithCreatedAt: number;
-  /** Staged tickets whose source closure time will be kept. */
+  /** Tickets carrying a source closure time. */
   ticketsWithClosedAt: number;
   /** Staged tickets carrying the source system's own ticket number. */
   ticketsWithSourceNumber: number;
-  /** Staged comments whose source timestamp will be kept. */
+  /** Comments carrying a source timestamp. */
   commentsWithCreatedAt: number;
   /** Staged comments whose author can be shown (matched contact or source name). */
   commentsWithResolvableAuthor: number;

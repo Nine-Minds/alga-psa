@@ -1,5 +1,7 @@
 'use client';
 
+import { translateMigrationMessage } from './migrationMessages';
+
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -190,7 +192,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       setSaveSucceeded(true);
       await onSaved();
     } catch (error) {
-      setSaveError(migrationErrorMessage(error, t('importExport.migration.configure.errors.save', { defaultValue: 'Failed to save the configuration.' })));
+      setSaveError(translateMigrationMessage(migrationErrorMessage(error, t('importExport.migration.configure.errors.save', { defaultValue: 'Failed to save the configuration.' })), t));
     } finally {
       setIsSaving(false);
     }

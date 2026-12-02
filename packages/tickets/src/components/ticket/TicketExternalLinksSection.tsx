@@ -461,6 +461,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         ) : (
           <div className="space-y-1">
             {ticketLevelLinks.map((link) => {
+              const systemLabel = link.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : link.display.label;
               const labelText = link.realm
                 ? `${link.realm}/${link.external_id}`
                 : link.external_id;
@@ -478,12 +479,12 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                         href={link.display.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`${link.title ?? link.display.label} · ${labelText}`}
+                        title={`${link.title ?? systemLabel} · ${labelText}`}
                         className="flex max-w-full flex-col text-sm text-primary-600 hover:underline dark:text-primary-400"
                       >
-                        <span className="truncate font-medium">{link.title ?? link.display.label}</span>
+                        <span className="truncate font-medium">{link.title ?? systemLabel}</span>
                         <span className="truncate text-[rgb(var(--color-text-600))]">
-                          {link.title ? `${link.display.label} · ${labelText}` : labelText}
+                          {link.title ? `${systemLabel} · ${labelText}` : labelText}
                         </span>
                       </a>
                     ) : (
@@ -494,9 +495,9 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                           'No URL available for this reference',
                         )}
                       >
-                        <span className="truncate font-medium">{link.title ?? link.display.label}</span>
+                        <span className="truncate font-medium">{link.title ?? systemLabel}</span>
                         <span className="truncate text-[rgb(var(--color-text-600))]">
-                          {link.title ? `${link.display.label} · ${labelText}` : labelText}
+                          {link.title ? `${systemLabel} · ${labelText}` : labelText}
                         </span>
                       </span>
                     )}

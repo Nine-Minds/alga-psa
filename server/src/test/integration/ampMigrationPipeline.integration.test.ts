@@ -14,6 +14,8 @@ import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/res
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { convertSpreadsheets, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
+import { runSearchPage } from '@alga-psa/search/query';
+import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
 import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -1580,6 +1582,18 @@ describe('AMP migration pipeline integration', () => {
    * history useful — the dates, who wrote each comment, and the number the
    * source system showed a human.
    */
+  it('carries the native asset warranty date into a built-in asset type', async () => {
+    const fixture = await createFixture();
+    const rows = legacySampleRows();
+    rows.assets![0].warranty_ends_on = '2027-04-15';
+    const job = await stageAndConfigure(fixture, buildPackage('warranty', rows));
+    expect((await new MigrationPlanner(db, fixture.tenantId).preflight(job)).state).toBe('ready');
+    const applied = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(job, fixture.ownerUserId);
+    expect(applied.failed).toBe(0);
+    const asset = await tenantTable(fixture.tenantId, 'assets').where({ name: 'Edge Firewall' }).first();
+    expect(new Date(asset.warranty_end_date).toISOString().slice(0, 10)).toBe('2027-04-15');
+  }, HOOK_TIMEOUT);
+
   describe('carried ticket history', () => {
     const NS = 'fixture:instance-1';
 
@@ -1722,8 +1736,8 @@ describe('AMP migration pipeline integration', () => {
       expect(new Date(ticket.entered_at).toISOString()).not.toBe(future);
 
       const warnings = await outcomeWarnings(fixture.tenantId, migrationJobId, 'tickets');
-      expect(warnings.join(' ')).toMatch(/Source dates could not be carried/);
-      expect(warnings.join(' ')).toMatch(/must not be in the future/);
+      expect(warnings.join(' ')).toBe('TICKET_SOURCE_DATES_UNUSABLE');
+      expect((await new MigrationReportService(db, fixture.tenantId).getRetainedHistory(migrationJobId)).ticketsWithCreatedAt).toBe(0);
     }, HOOK_TIMEOUT);
 
     it('warns at preflight about source dates it will not be able to apply', async () => {
@@ -1876,13 +1890,12 @@ describe('AMP migration pipeline integration', () => {
       const comment = await tenantTable(fixture.tenantId, 'comments').first();
       expect(new Date(comment.created_at).getFullYear()).not.toBe(2024);
       const warnings = await outcomeWarnings(fixture.tenantId, migrationJobId, 'ticket_comments');
-      expect(warnings.join(' ')).toMatch(/Source comment date could not be carried/);
-      expect(warnings.join(' ')).toMatch(/before the ticket entered_at/);
+      expect(warnings.join(' ')).toBe('COMMENT_SOURCE_DATE_UNUSABLE');
     }, HOOK_TIMEOUT);
 
     it('records the source ticket number as the imported ticket\'s origin, and indexes it for search', async () => {
       const fixture = await createFixture();
-      await applyHistory(
+      const { migrationJobId } = await applyHistory(
         fixture,
         'source-number',
         historyRows({
@@ -1906,16 +1919,28 @@ describe('AMP migration pipeline integration', () => {
         // The manifest's source system, so the badge says where it came from.
         realm: 'fixture',
         url: null,
-        portal_visible: false,
+        portal_visible: true,
       });
       // Alga's own number is untouched by the source number.
       expect(ticket.ticket_number).not.toBe('SR-77421');
 
+      expect(await new MigrationReportService(db, fixture.tenantId).getRetainedHistory(migrationJobId)).toMatchObject({ ticketsWithCreatedAt: 1, ticketsWithSourceNumber: 1 });
+      // Exercise the persisted search path immediately after apply; no backfill or event.
+      const page = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'] });
+      expect(page.hits.map((hit) => hit.id)).toContain(ticket.ticket_id);
       const doc = await ticketIndexer.loadOne(db, fixture.tenantId, ticket.ticket_id);
       expect(doc?.subtitle).toContain('SR-77421');
       expect(doc?.metadata).toMatchObject({ identifier: ticket.ticket_number, originIdentifier: 'SR-77421' });
       const batch = await ticketIndexer.loadBatch(db, fixture.tenantId, null, 50);
       expect(batch.find((entry) => entry.objectId === ticket.ticket_id)?.subtitle).toContain('SR-77421');
+      // A private origin cannot enter any shared search field or query result.
+      await tenantTable(fixture.tenantId, 'external_entity_links').where({ entity_id: ticket.ticket_id }).update({ portal_visible: false });
+      const privateDoc = await ticketIndexer.loadOne(db, fixture.tenantId, ticket.ticket_id);
+      expect(JSON.stringify(privateDoc)).not.toContain('SR-77421');
+      await upsertSearchDoc(db, privateDoc!);
+      const hiddenPage = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'] });
+      expect(hiddenPage.hits).toEqual([]);
+
     }, HOOK_TIMEOUT);
 
     it('records the close-rule bypass for a ticket imported already closed on a gated board', async () => {
@@ -2024,7 +2049,7 @@ describe('AMP migration pipeline integration', () => {
       // had nothing to carry.
       const warnings = await outcomeWarnings(fixture.tenantId, migrationJobId, 'ticket_comments');
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toMatch(/Source comment date could not be carried/);
+      expect(warnings[0]).toBe('COMMENT_SOURCE_DATE_UNUSABLE');
     }, HOOK_TIMEOUT);
 
     it('re-running a carried-history import changes nothing', async () => {

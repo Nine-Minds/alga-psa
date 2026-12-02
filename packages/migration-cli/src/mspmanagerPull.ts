@@ -34,10 +34,9 @@ export const MSPMANAGER_PULL_FEEDS = [
 export const MSPMANAGER_DEFAULT_BASE_URL = 'https://api.mspmanager.com/odata';
 
 /**
- * The OpenAPI document caps `$top` at 10/20/30 depending on the endpoint, so
- * the largest value every endpoint accepts is the page size. Paging follows
- * the service's own `@odata.nextLink` when it sends one, which makes the page
- * size an upper bound rather than a contract.
+ * Default to 30, one of the documented `$top` choices. The caller can lower
+ * this for an endpoint with a smaller limit. Prefer the service's own
+ * `@odata.nextLink` when supplied; page size is an upper bound, not a contract.
  */
 export const MSPMANAGER_PAGE_SIZE = 30;
 
@@ -125,12 +124,10 @@ function prompt(question: string, secret: boolean): Promise<string> {
 /** The one place a credential becomes a header. */
 function authHeaders(auth: MspManagerAuth): Record<string, string> {
   if (auth.kind === 'apiKey') {
-    // The OpenAPI document declares an apiKey scheme in the header; N-able's
-    // user guide documents Basic for Excel/Power BI. Both are sent so a key
-    // works whichever one the tenant has enabled.
+    // Send only the configured authentication mechanism. Do not guess a
+    // second scheme or duplicate the secret into another header.
     return {
       'X-API-Key': auth.apiKey,
-      Authorization: `Bearer ${auth.apiKey}`,
     };
   }
   const encoded = Buffer.from(`${auth.username}:${auth.password}`, 'utf8').toString('base64');
@@ -145,6 +142,18 @@ export async function pullMspManagerFeeds(
   options: MspManagerPullOptions
 ): Promise<MspManagerPullResult> {
   const baseUrl = (options.baseUrl ?? MSPMANAGER_DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const trustedEndpoint = new URL(`${baseUrl}/`);
+  if (!['https:', 'http:'].includes(trustedEndpoint.protocol) || trustedEndpoint.username || trustedEndpoint.password) {
+    throw new Error('MSP Manager endpoint must be an HTTP(S) URL without embedded credentials.');
+  }
+  const trustedUrl = (value: string): string => {
+    const next = new URL(value, trustedEndpoint);
+    if (next.origin !== trustedEndpoint.origin || !next.pathname.startsWith(trustedEndpoint.pathname)
+      || next.username || next.password) {
+      throw new Error('MSP Manager pagination left the trusted API endpoint; pull stopped.');
+    }
+    return next.toString();
+  };
   const pageSize = options.pageSize ?? MSPMANAGER_PAGE_SIZE;
   if (!Number.isInteger(pageSize) || pageSize < 1) {
     throw new Error(`Page size must be a positive whole number; received ${String(pageSize)}.`);
@@ -169,7 +178,9 @@ export async function pullMspManagerFeeds(
         throw new Error(`Feed ${feed} did not finish paging after ${MAX_PAGES_PER_FEED} pages; aborting.`);
       }
       // GET only. The pull never mutates the source account.
-      const response = await doFetch(url, { method: 'GET', headers, redirect: 'follow' });
+      // Refuse redirects before fetch can forward credentials. Operators can
+      // explicitly configure a canonical endpoint if the service has moved.
+      const response = await doFetch(trustedUrl(url), { method: 'GET', headers, redirect: 'error' });
       if (!response.ok) {
         // The URL is echoed without query credentials (there are none) and the
         // body is not, in case the service reflects the request.
@@ -190,7 +201,7 @@ export async function pullMspManagerFeeds(
       const nextLink = typeof payload['@odata.nextLink'] === 'string' ? payload['@odata.nextLink'] : null;
       if (nextLink) {
         // A relative nextLink is resolved against the service root.
-        url = new URL(nextLink, `${baseUrl}/`).toString();
+        url = trustedUrl(nextLink);
       } else if (page.length === pageSize) {
         // No nextLink and a full page: page by $skip until a short page ends it.
         url = `${baseUrl}/${feed}?$top=${pageSize}&$skip=${records.length}`;

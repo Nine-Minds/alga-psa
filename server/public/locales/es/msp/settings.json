@@ -2608,7 +2608,7 @@
       },
       "carried": {
         "title": "Historial conservado",
-        "description": "Los tickets y comentarios importados conservan estos datos del sistema de origen. Un registro cuyas fechas no se puedan aplicar se importa igualmente, con una advertencia, usando la hora de la importación.",
+        "description": "Recuentos verificados con los registros guardados de esta importación, incluidos los reutilizados al repetirla. Se excluyen valores fallidos o descartados.",
         "ticketCreatedAt": "Tickets que conservan su fecha de apertura original",
         "ticketClosedAt": "Tickets que conservan su fecha de cierre original",
         "ticketSourceNumber": "Tickets que conservan el número del sistema de origen",
@@ -2832,6 +2832,25 @@
         "defaultCategory": "Categoría predeterminada",
         "category": "Categoría",
         "subcategory": "Subcategoría"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Seleccione un tablero de destino en este tenant.",
+        "BOARD_STATUS_INVALID": "El estado seleccionado no es válido para el tablero de destino. Selecciónelo de nuevo.",
+        "BOARD_PRIORITY_INVALID": "La prioridad seleccionada no es válida para el tablero de destino. Selecciónela de nuevo.",
+        "BOARD_CATEGORY_INVALID": "La categoría seleccionada no es válida para el tablero de destino. Selecciónela de nuevo.",
+        "BOARD_SUBCATEGORY_INVALID": "La subcategoría debe pertenecer a la categoría seleccionada en el tablero de destino.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "No se pueden conservar las fechas del ticket: deben ser válidas, no futuras, cronológicas y coherentes con el estado asignado. Se usará la hora de importación.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "No se puede conservar la fecha del comentario: debe ser válida, no futura y posterior o igual a la apertura efectiva del ticket. Se usará la hora de importación.",
+        "SOURCE_NUMBER_CONFLICT": "El número del ticket de origen entra en conflicto con un enlace existente. El ticket se importó sin ese número."
+      },
+      "sourceHistory": {
+        "title": "Historial del paquete de origen",
+        "description": "Recuentos antes de importar. Es posible que no se conserven fechas inválidas o números en conflicto; revise las advertencias y los resultados.",
+        "ticketCreatedAt": "Tickets con fecha de apertura",
+        "ticketClosedAt": "Tickets con fecha de cierre",
+        "ticketSourceNumber": "Tickets con número de origen",
+        "commentCreatedAt": "Comentarios con fecha",
+        "commentAuthor": "Comentarios con información del autor"
       }
     },
     "jobDetails": {

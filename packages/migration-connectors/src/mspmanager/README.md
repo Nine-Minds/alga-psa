@@ -35,8 +35,8 @@ other feeds in the same directory.
 | `PhoneMain` | `phone` |
 | `StartDate` | `created_at` (the client's tenure, not the import time) |
 
-`EmailDomain`, `ReferenceId` and `AccountingRefName` are preserved as custom
-field values.
+`EmailDomain`, `ReferenceId` and `AccountingRefName` are preserved in
+`extension_json`.
 
 ### Locations → locations
 
@@ -80,8 +80,9 @@ phone number, and a real mobile number should not vanish silently.
 | `Manufacturer` | `manufacturer` |
 | `ModelNumber` | `model` |
 | `PurchaseDate` | `purchase_date` |
+| `WarrantyExpiryDate` | `warranty_ends_on` (native asset warranty end date) |
 
-`WarrantyExpiryDate`, IP/MAC addresses, operating system, CPU, RAM and the rest
+IP/MAC addresses, operating system, CPU, RAM and the rest
 of the inventory columns are preserved as custom field values.
 
 ### TicketsView → tickets
@@ -107,7 +108,9 @@ The **view**, not the plain `Tickets` entity: only the view carries
 
 `TicketNumber` is the number the customer quotes. Alga keeps its own
 `ticket_number` and records the MSP Manager one beside it, where it shows on
-the imported ticket and is findable by search.
+the imported ticket and is findable by search immediately after apply. Imported
+source-number links are portal-visible; private origin links created by other
+writers are excluded from the shared search document.
 
 ### TicketsNotes + TicketsResponses → ticket_comments
 
@@ -160,3 +163,9 @@ never the bytes), technician users, knowledge base items (some are passwords or
 credentials, which this connector never reads), service items, bills, invoices,
 projects, and queues with their assigned technicians. The connector descriptor
 carries the same list for the operator-facing UI.
+
+Preflight reports the source package's available history and warns about dates
+that fail the same rules used by ticket/comment creation. Results count values
+verified against saved destination records, excluding rejected dates, conflicting
+numbers and failed rows. Silent imports update the search index in the same
+transaction as the ticket and identity ledger; they emit no ticket events.

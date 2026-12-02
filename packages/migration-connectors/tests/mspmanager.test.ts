@@ -27,7 +27,7 @@ const EXPECTED_COUNTS = {
 let workDir: string;
 
 beforeAll(async () => {
-  workDir = await mkdtemp(join(tmpdir(), 'amp-mspmanager-test-'));
+  workDir = await mkdtemp(join(tmpdir(), 'amp-mspmanager-test-mc5-'));
 });
 
 afterAll(async () => {
@@ -78,11 +78,31 @@ describe('mspmanager-odata', () => {
     expect(report.conformant).toBe(true);
   });
 
+  it('matches a UserId-only author through an exported user email to a contact', async () => {
+    const inputDir = join(workDir, 'user-contact');
+    await mkdir(inputDir);
+    for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
+      const data = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8'));
+      if (feed === 'Users') data.value.push({ UserId: 'contact-user', EmailAddress: 'DANA.REYES@northwind-dental.example', DisplayName: 'Lookup identity' });
+      if (feed === 'TicketsNotes') { data.value[1].UserId = 'contact-user'; data.value[1].FromAddress = null; }
+      await writeFile(join(inputDir, `${feed}.json`), JSON.stringify(data));
+    }
+    const { outputPath } = await produce(inputDir, 'user-contact');
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const note = reader.allRows('ticket_comments').find((row) => row.body === 'It did it again this morning, around 8:40.');
+      expect(note?.author_package_record_id).toBe('contacts-c1111111-1111-4111-8111-111111111111');
+      expect(note?.author_name).toBeNull();
+      expect(reader.allRows('contacts')).toHaveLength(2);
+    } finally { reader.close(); }
+  });
+
   it('wires customers, locations, contacts, tickets, comments and assets together', async () => {
     const { outputPath } = await produce(fixturesDir, 'wiring');
     const reader = new AmpSqliteReader(outputPath);
     try {
       const organizations = reader.allRows('organizations');
+      expect(JSON.parse(organizations[0].extension_json as string)).toMatchObject({ ReferenceId: 'CUST-0001' });
       const locations = reader.allRows('locations');
       const contacts = reader.allRows('contacts');
       const tickets = reader.allRows('tickets');
@@ -116,6 +136,7 @@ describe('mspmanager-odata', () => {
       expect(workstation?.manufacturer).toBe('ExampleCorp');
       expect(workstation?.model).toBe('EX-7000');
       expect(workstation?.purchase_date).toBe('2023-02-14');
+      expect(workstation?.warranty_ends_on).toBe('2026-02-14');
       // A date-only column keeps the calendar date as written, never shifted.
       const firewall = assets.find((row) => row.name === 'DEPOT-EDGE-FW');
       expect(firewall?.purchase_date).toBe('2024-06-30');
@@ -125,6 +146,7 @@ describe('mspmanager-odata', () => {
       const workstationFields = customFields
         .filter((row) => row.entity_package_record_id === workstation?.package_record_id)
         .map((row) => row.field_name);
+      expect(workstationFields).not.toContain('WarrantyExpiryDate');
       expect(workstationFields).toEqual(
         expect.arrayContaining(['IpAddress', 'MacAddress', 'OperatingSystem', 'Cpu', 'RamMb'])
       );

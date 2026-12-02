@@ -93,7 +93,7 @@ never hold a credential. Three properties it keeps:
 | Option | Meaning |
 | --- | --- |
 | `--base-url <url>` | OData service root (default `https://api.mspmanager.com/odata`) |
-| `--page-size <n>` | Records per request (default 30, the largest `$top` the API documents) |
+| `--page-size <n>` | Records per request (default 30; lower it if your endpoint requires a smaller page) |
 
 Credentials come from `MSPMANAGER_API_KEY`, or `MSPMANAGER_USERNAME` with
 `MSPMANAGER_PASSWORD` (the Basic route N-able documents for Excel and Power
@@ -104,3 +104,9 @@ says so rather than failing silently.
 ```bash
 MSPMANAGER_API_KEY=… npx alga-migrate mspmanager pull ./mspm-dump
 ```
+
+Authenticated pagination is restricted to the configured API origin and base
+path. Redirects are refused before credentials can be forwarded; configure the
+canonical endpoint explicitly if the service has moved. API-key mode sends
+`X-API-Key` only; Basic mode sends the Basic authorization header. Credentials
+are never added to dump metadata.

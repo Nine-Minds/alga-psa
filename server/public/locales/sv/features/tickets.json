@@ -2470,7 +2470,8 @@
       "internal": "Endast internt",
       "shared": "Synlig i kundportalen",
       "help": "Kunder med åtkomst till det här ärendet kan se länken. Att dela länken ger inte åtkomst till det externa systemet."
-    }
+    },
+    "previousPsa": "Tidigare PSA"
   },
   "smartSearch": {
     "run": "Smart sökning",

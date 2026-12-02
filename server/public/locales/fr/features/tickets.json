@@ -2616,7 +2616,8 @@
       "internal": "Interne uniquement",
       "shared": "Visible dans le portail client",
       "help": "Les clients ayant accès à ce ticket peuvent voir ce lien. Le partage du lien ne donne pas accès au système externe."
-    }
+    },
+    "previousPsa": "PSA précédent"
   },
   "smartSearch": {
     "run": "Recherche intelligente",

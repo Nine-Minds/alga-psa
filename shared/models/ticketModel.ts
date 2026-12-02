@@ -1,3 +1,4 @@
+import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
  * Shared Ticket Model - Core business logic for ticket operations
@@ -744,48 +745,13 @@ export function buildTicketCreateRow(
  * Message prefix for historical-input failures; the field path is embedded so
  * API callers can map the error to a 400 with a field path.
  */
-export const HISTORICAL_TICKET_ERROR_PREFIX = 'Invalid historical ticket';
-
-function historicalTicketError(field: 'entered_at' | 'closed_at' | 'closed_by' | 'historical', message: string): Error {
-  return new Error(`${HISTORICAL_TICKET_ERROR_PREFIX} [${field}]: ${message}`);
-}
+export { HISTORICAL_TICKET_ERROR_PREFIX } from '../lib/tickets/historicalTicket';
 
 /** Same contract for the comment side, so an importer can retry without the backdate. */
 export const HISTORICAL_COMMENT_ERROR_PREFIX = 'Invalid historical comment';
 
 function historicalCommentError(violation: HistoricalCommentViolation): Error {
   return new Error(`${HISTORICAL_COMMENT_ERROR_PREFIX} [${violation.field}]: ${violation.message}`);
-}
-
-/**
- * Checks the date invariants of `historical` that do not depend on the status.
- * Returns the parsed instants.
- */
-function validateHistoricalDates(
-  historical: HistoricalTicketInput,
-  now: Date,
-): { enteredAt: Date; closedAt: Date | null } {
-  const enteredAt = new Date(historical.entered_at);
-  if (Number.isNaN(enteredAt.getTime())) {
-    throw historicalTicketError('entered_at', 'entered_at must be a valid datetime');
-  }
-  if (enteredAt.getTime() > now.getTime()) {
-    throw historicalTicketError('entered_at', 'entered_at must not be in the future');
-  }
-  let closedAt: Date | null = null;
-  if (historical.closed_at) {
-    closedAt = new Date(historical.closed_at);
-    if (Number.isNaN(closedAt.getTime())) {
-      throw historicalTicketError('closed_at', 'closed_at must be a valid datetime');
-    }
-    if (closedAt.getTime() > now.getTime()) {
-      throw historicalTicketError('closed_at', 'closed_at must not be in the future');
-    }
-    if (closedAt.getTime() < enteredAt.getTime()) {
-      throw historicalTicketError('closed_at', 'closed_at must not be before entered_at');
-    }
-  }
-  return { enteredAt, closedAt };
 }
 
 // =============================================================================
@@ -1233,15 +1199,7 @@ export class TicketModel {
         .where({ status_id: cleanedInput.status_id })
         .first('is_closed');
       historicalStatusIsClosed = status?.is_closed === true;
-      if (historicalStatusIsClosed && !historical.closed_at) {
-        throw historicalTicketError('closed_at', 'closed_at is required when status_id is a closed status');
-      }
-      if (!historicalStatusIsClosed && (historical.closed_at || historical.closed_by)) {
-        throw historicalTicketError(
-          historical.closed_at ? 'closed_at' : 'closed_by',
-          'closed_at and closed_by are only allowed when status_id is a closed status'
-        );
-      }
+      validateHistoricalStatus(historical, historicalStatusIsClosed);
     }
 
     // Single numbering entry point: applies the tenant's prefix, padding and

@@ -46,7 +46,8 @@ export async function recordSourceTicketNumber(
   sourceNumber: string,
 ): Promise<string[]> {
   const candidate = {
-    portal_visible: false,
+    // Source numbers are customer-facing; other private links stay private.
+    portal_visible: true,
     entity_type: 'ticket' as const,
     entity_id: ticketId,
     ticket_id: ticketId,
@@ -63,7 +64,7 @@ export async function recordSourceTicketNumber(
   } catch (error) {
     if (error instanceof ExternalLinkValidationError) {
       return [
-        `Source ticket number "${sourceNumber}" could not be recorded (${error.message}); the ticket was imported without it.`,
+        'SOURCE_NUMBER_CONFLICT',
       ];
     }
     throw error;

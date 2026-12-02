@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { predictHistoryIssues } from '@/lib/migrations/historyPlanning';
+import { summarizeRetainedHistory } from '@/lib/migrations/MigrationReportService';
+import { translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
+
+const now = new Date('2026-01-01T00:00:00Z');
+const config = { boardId: 'board', defaultRequesterClientId: 'client', statusMapping: { Open: 'open', Closed: 'closed' }, priorityMapping: {} };
+const statuses = new Map([['open', false], ['closed', true]]);
+const ticket = (payload: Record<string, unknown>, existingEnteredAt?: string) => ({ package_record_id: 'ticket', payload, existingEnteredAt });
+const comment = (created_at: string) => ({ package_record_id: 'comment', payload: { ticket_package_record_id: 'ticket', created_at } });
+
+describe('history preflight uses model invariants', () => {
+  it.each([
+    { created_at: '2024-01-01T00:00:00Z', status_name: 'Closed' },
+    { created_at: '2024-01-01T00:00:00Z', closed_at: '2024-02-01T00:00:00Z', status_name: 'Open' },
+    { created_at: '2027-01-01T00:00:00Z', status_name: 'Open' },
+    { created_at: '2024-01-01T00:00:00Z', closed_at: '2023-01-01T00:00:00Z', status_name: 'Closed' },
+    { created_at: 'invalid', status_name: 'Open' },
+  ])('predicts ticket fallback and its effect on comment dates: %j', (source) => {
+    const issues = predictHistoryIssues([ticket(source)], [comment('2025-01-01T00:00:00Z')], config, statuses, now);
+    expect(issues.map((issue) => issue.code)).toEqual(['TICKET_SOURCE_DATES_UNUSABLE', 'COMMENT_SOURCE_DATE_UNUSABLE']);
+    expect(issues.every((issue) => issue.recordCount === 1)).toBe(true);
+  });
+
+  it('uses mapped defaults as well as explicit source status mappings', () => {
+    expect(predictHistoryIssues([ticket({ created_at: '2024-01-01T00:00:00Z' })], [],
+      { ...config, defaultStatusId: 'closed' }, statuses, now)[0].code).toBe('TICKET_SOURCE_DATES_UNUSABLE');
+  });
+
+  it('accepts valid open/closed history and comments at the opening boundary', () => {
+    for (const source of [
+      { created_at: '2024-01-01T00:00:00Z', status_name: 'Open' },
+      { created_at: '2024-01-01T00:00:00Z', status_name: 'Closed', closed_at: '2024-02-01T00:00:00Z' },
+    ]) expect(predictHistoryIssues([ticket(source)], [comment(source.created_at)], config, statuses, now)).toEqual([]);
+  });
+
+  it.each(['2027-01-01T00:00:00Z', '2023-12-31T23:59:59Z'])('warns for invalid comment bounds: %s', (date) => {
+    expect(predictHistoryIssues([ticket({ created_at: '2024-01-01T00:00:00Z', status_name: 'Open' })], [comment(date)], config, statuses, now))
+      .toMatchObject([{ code: 'COMMENT_SOURCE_DATE_UNUSABLE', sampleRecordIds: ['comment'] }]);
+  });
+
+  it('uses the existing destination opening date on identity-mapped re-runs', () => {
+    expect(predictHistoryIssues([ticket({ created_at: '2023-01-01T00:00:00Z' }, '2025-01-01T00:00:00Z')],
+      [comment('2024-01-01T00:00:00Z')], config, statuses, now)).toMatchObject([{ code: 'COMMENT_SOURCE_DATE_UNUSABLE' }]);
+  });
+});
+
+describe('retained history counts and translated warnings', () => {
+  it('excludes failures and discarded values, including a conflicting number', () => {
+    const payload = { created_at: '2024-01-01T00:00:00Z', closed_at: '2024-02-01T00:00:00Z', source_ticket_number: 'OLD-123' };
+    const kept = { action: 'created', entity_type: 'tickets', payload, entered_at: payload.created_at, closed_at: payload.closed_at, external_id: 'OLD-123' };
+    const summary = summarizeRetainedHistory([
+      kept, { ...kept, action: 'failed' },
+      { ...kept, entered_at: now, closed_at: null, external_id: null },
+      { action: 'created', entity_type: 'ticket_comments', payload: { created_at: payload.created_at, author_name: 'Writer' }, comment_created_at: payload.created_at, actor_display_name: 'Writer' },
+      { action: 'created', entity_type: 'ticket_comments', payload: { created_at: payload.created_at, author_name: 'Writer' }, comment_created_at: now, actor_display_name: null },
+    ]);
+    expect(summary).toEqual({ ticketsWithCreatedAt: 1, ticketsWithClosedAt: 1, ticketsWithSourceNumber: 1, commentsWithCreatedAt: 1, commentsWithResolvableAuthor: 1 });
+    expect(summarizeRetainedHistory([{ ...kept, action: 'skipped', entered_at: '2023-12-31T19:00:00-05:00' }]).ticketsWithCreatedAt).toBe(1);
+  });
+
+  it('translates machine codes at the UI boundary, including multiple board errors', () => {
+    const t = (key: string) => `translated:${key}`;
+    expect(translateMigrationMessage('BOARD_STATUS_INVALID BOARD_PRIORITY_INVALID', t)).toBe(
+      'translated:importExport.migration.messages.BOARD_STATUS_INVALID translated:importExport.migration.messages.BOARD_PRIORITY_INVALID');
+    expect(translateMigrationMessage('COMMENT_SOURCE_DATE_UNUSABLE', t)).toBe('translated:importExport.migration.messages.COMMENT_SOURCE_DATE_UNUSABLE');
+    expect(translateMigrationMessage('Existing unrelated diagnostic', t)).toBe('Existing unrelated diagnostic');
+  });
+});

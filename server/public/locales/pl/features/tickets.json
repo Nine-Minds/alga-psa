@@ -2626,7 +2626,8 @@
       "internal": "Tylko wewnętrznie",
       "shared": "Widoczny w portalu klienta",
       "help": "Klienci z dostępem do tego zgłoszenia mogą zobaczyć ten link. Udostępnienie linku nie przyznaje dostępu do systemu zewnętrznego."
-    }
+    },
+    "previousPsa": "Poprzedni PSA"
   },
   "smartSearch": {
     "run": "Inteligentne wyszukiwanie",

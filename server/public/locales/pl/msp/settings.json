@@ -2612,7 +2612,7 @@
       },
       "carried": {
         "title": "Zachowana historia",
-        "description": "Zaimportowane zgłoszenia i komentarze zachowują te dane z systemu źródłowego. Rekord, którego dat nie da się zastosować, zostanie zaimportowany mimo to — z ostrzeżeniem i godziną importu.",
+        "description": "Liczby sprawdzone względem zapisanych rekordów tego importu, w tym rekordów użytych ponownie. Wartości błędne lub odrzucone są wykluczone.",
         "ticketCreatedAt": "Zgłoszenia z zachowaną pierwotną datą otwarcia",
         "ticketClosedAt": "Zgłoszenia z zachowaną pierwotną datą zamknięcia",
         "ticketSourceNumber": "Zgłoszenia z zachowanym numerem z systemu źródłowego",
@@ -2840,6 +2840,25 @@
         "defaultCategory": "Domyślna kategoria",
         "category": "Kategoria",
         "subcategory": "Podkategoria"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Wybierz tablicę docelową w tej organizacji.",
+        "BOARD_STATUS_INVALID": "Wybrany status jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
+        "BOARD_PRIORITY_INVALID": "Wybrany priorytet jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
+        "BOARD_CATEGORY_INVALID": "Wybrana kategoria jest nieprawidłowa dla tablicy docelowej. Wybierz ją ponownie.",
+        "BOARD_SUBCATEGORY_INVALID": "Podkategoria musi należeć do wybranej kategorii na tablicy docelowej.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Nie można zachować dat zgłoszenia: muszą być poprawne, nie przyszłe, chronologiczne i zgodne z przypisanym statusem. Zostanie użyty czas importu.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "Nie można zachować daty komentarza: musi być poprawna, nie przyszła i nie wcześniejsza niż faktyczna data otwarcia zgłoszenia. Zostanie użyty czas importu.",
+        "SOURCE_NUMBER_CONFLICT": "Numer zgłoszenia źródłowego koliduje z istniejącym łączem. Zgłoszenie zostało zaimportowane bez tego numeru."
+      },
+      "sourceHistory": {
+        "title": "Historia w pakiecie źródłowym",
+        "description": "Liczby przed importem. Nieprawidłowe daty lub kolidujące numery mogą nie zostać zachowane; sprawdź ostrzeżenia i wyniki.",
+        "ticketCreatedAt": "Zgłoszenia z datą otwarcia",
+        "ticketClosedAt": "Zgłoszenia z datą zamknięcia",
+        "ticketSourceNumber": "Zgłoszenia z numerem źródłowym",
+        "commentCreatedAt": "Komentarze z datą",
+        "commentAuthor": "Komentarze z danymi autora"
       }
     },
     "jobDetails": {

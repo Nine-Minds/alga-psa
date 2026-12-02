@@ -2607,8 +2607,8 @@
         "mspFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os oito feeds indicados com os nomes originais."
       },
       "carried": {
-        "title": "Histórico preservado",
-        "description": "Os tickets e comentários importados preservam estes dados do sistema de origem. Um registro cujas datas não possam ser aplicadas é importado de todo modo, com um aviso, usando a hora da importação.",
+        "title": "Histórico mantido",
+        "description": "Contagens verificadas nos registos guardados desta importação, incluindo os reutilizados numa nova execução. Valores com falhas ou descartados são excluídos.",
         "ticketCreatedAt": "Tickets que preservam a data de abertura original",
         "ticketClosedAt": "Tickets que preservam a data de fechamento original",
         "ticketSourceNumber": "Tickets que preservam o número do sistema de origem",
@@ -2832,6 +2832,25 @@
         "defaultCategory": "Categoria padrão",
         "category": "Categoria",
         "subcategory": "Subcategoria"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Selecione um quadro de destino neste tenant.",
+        "BOARD_STATUS_INVALID": "O estado selecionado não é válido para o quadro de destino. Selecione-o novamente.",
+        "BOARD_PRIORITY_INVALID": "A prioridade selecionada não é válida para o quadro de destino. Selecione-a novamente.",
+        "BOARD_CATEGORY_INVALID": "A categoria selecionada não é válida para o quadro de destino. Selecione-a novamente.",
+        "BOARD_SUBCATEGORY_INVALID": "A subcategoria deve pertencer à categoria selecionada no quadro de destino.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "As datas do ticket não podem ser mantidas: devem ser válidas, não futuras, cronológicas e compatíveis com o estado associado. Será usada a hora da importação.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "A data do comentário não pode ser mantida: deve ser válida, não futura e igual ou posterior à abertura efetiva do ticket. Será usada a hora da importação.",
+        "SOURCE_NUMBER_CONFLICT": "O número do ticket de origem está em conflito com um link existente. O ticket foi importado sem esse número."
+      },
+      "sourceHistory": {
+        "title": "Histórico no pacote de origem",
+        "description": "Contagens antes da importação. Datas inválidas ou números em conflito podem não ser mantidos; consulte os avisos e resultados.",
+        "ticketCreatedAt": "Tickets com data de abertura",
+        "ticketClosedAt": "Tickets com data de fecho",
+        "ticketSourceNumber": "Tickets com número de origem",
+        "commentCreatedAt": "Comentários com data",
+        "commentAuthor": "Comentários com informações do autor"
       }
     },
     "jobDetails": {

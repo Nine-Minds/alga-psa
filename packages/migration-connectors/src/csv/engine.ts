@@ -52,6 +52,8 @@ export interface EntityRowsInput {
   /** Source column header -> canonical AMP column. */
   mapping: Record<string, string>;
   transformValue?: CsvValueTransform;
+  /** Connector-selected source metadata stored as extensions instead of custom fields. */
+  extensionColumns?: readonly string[];
   /**
    * ISO 4217 code whose minor-unit exponent is used for a money cell whose
    * currency cell is blank (the tenant's currency, resolved by the caller).
@@ -208,7 +210,7 @@ export function buildEntityRows(
     // Name every header that did not map, once per file, so the operator can
     // see a dropped client column before apply instead of after.
     for (const header of input.headers) {
-      if (Object.prototype.hasOwnProperty.call(mapping, header)) {
+      if (Object.prototype.hasOwnProperty.call(mapping, header) || input.extensionColumns?.includes(header)) {
         continue;
       }
       diagnostics.push({
@@ -419,7 +421,7 @@ export function buildEntityRows(
       record.external_identifier_namespace = namespace;
 
       for (const [header, value] of leftover) {
-        if (header === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY) continue;
+        if (header === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || input.extensionColumns?.includes(header)) continue;
         const valueJson = JSON.stringify(value);
         if (Buffer.byteLength(valueJson, 'utf8') > AMP_LIMITS.extensionJsonBytes) {
           warn('CSV_CUSTOM_FIELD_TOO_LARGE', `unmapped column "${header}" exceeds the ${AMP_LIMITS.extensionJsonBytes}-byte custom field value limit and was dropped.`);
@@ -433,7 +435,7 @@ export function buildEntityRows(
           value_json: valueJson,
         });
       }
-      const extensionValues = new Map([...leftover].filter(([key]) => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY));
+      const extensionValues = new Map([...leftover].filter(([key]) => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || input.extensionColumns?.includes(key)));
       if (assumedCurrency !== undefined) {
         extensionValues.set(AMP_ASSUMED_CURRENCY_EXTENSION_KEY, assumedCurrency);
       }

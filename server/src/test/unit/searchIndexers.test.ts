@@ -326,6 +326,7 @@ describe('search entity indexers', () => {
     expect(queryBuilder.leftJoin).toHaveBeenCalledWith('external_entity_links as oel', expect.any(Function));
     expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.entity_type', 'ticket');
     expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.relationship', 'origin');
+    expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.portal_visible', true);
     expect(doc).toMatchObject({
       objectType: 'ticket',
       objectId: 'ticket-1',

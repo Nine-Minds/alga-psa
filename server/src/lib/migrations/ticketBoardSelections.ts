@@ -12,12 +12,12 @@ export function ticketBoardSelectionErrors(config: TicketMigrationConfiguration,
     ['status', [config.defaultStatusId, ...Object.values(config.statusMapping ?? {})], choices.statuses],
     ['priority', [config.defaultPriorityId, ...Object.values(config.priorityMapping ?? {})], choices.priorities],
   ] as const) {
-    if (values.some((id) => id && !valid.some((row) => row.id === id))) errors.push(`The selected ${kind} is not valid for the destination board. Select it again.`);
+    if (values.some((id) => id && !valid.some((row) => row.id === id))) errors.push(`BOARD_${kind.toUpperCase()}_INVALID`);
   }
   const pairs = [{ categoryId: config.defaultCategoryId, subcategoryId: config.defaultSubcategoryId }, ...Object.values(config.categoryMapping ?? {})];
   for (const pair of pairs) {
-    if (pair.categoryId && !choices.categories.some((row) => row.id === pair.categoryId && !row.parentId)) errors.push('The selected category is not valid for the destination board. Select it again.');
-    if (pair.subcategoryId && !choices.categories.some((row) => row.id === pair.subcategoryId && row.parentId === pair.categoryId)) errors.push('The selected subcategory must belong to the selected category on the destination board.');
+    if (pair.categoryId && !choices.categories.some((row) => row.id === pair.categoryId && !row.parentId)) errors.push('BOARD_CATEGORY_INVALID');
+    if (pair.subcategoryId && !choices.categories.some((row) => row.id === pair.subcategoryId && row.parentId === pair.categoryId)) errors.push('BOARD_SUBCATEGORY_INVALID');
   }
   return [...new Set(errors)];
 }

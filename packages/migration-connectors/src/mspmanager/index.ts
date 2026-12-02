@@ -35,7 +35,7 @@ const DERIVED = {
   authorName: '__AuthorName',
 } as const;
 
-const DATE_ONLY_TARGETS = new Set(['purchase_date']);
+const DATE_ONLY_TARGETS = new Set(['purchase_date', 'warranty_ends_on']);
 const TIMESTAMP_TARGETS = new Set(['created_at', 'updated_at', 'closed_at']);
 const BODY_TARGETS = new Set(['body', 'description']);
 
@@ -125,6 +125,7 @@ export const mspManagerODataConnector: AmpConnector = {
         headers: prepared.headers,
         rows: prepared.rows,
         mapping: prepared.mapping,
+        extensionColumns: feed.entityType === 'organizations' ? ['EmailDomain', 'ReferenceId', 'AccountingRefName'] : undefined,
         transformValue: transformMspManagerValue(file.label, extraDiagnostics, feed.entityType),
       });
     }
@@ -281,12 +282,13 @@ function deriveRow(
   const isInternal = feed.feed === 'TicketsResponses' ? '0' : (row.IsPrivate ?? '').trim() || '0';
 
   const fromAddress = (row.FromAddress ?? '').trim();
-  const contactId = fromAddress ? context.contactsByEmail.get(fromAddress.toLowerCase()) : undefined;
+  const user = context.users.get((row.UserId ?? '').trim().toLowerCase());
+  const contactId = (fromAddress ? context.contactsByEmail.get(fromAddress.toLowerCase()) : undefined)
+    ?? (user?.email ? context.contactsByEmail.get(user.email.toLowerCase()) : undefined);
   if (contactId) {
     return { [DERIVED.isInternal]: isInternal, [DERIVED.authorContactId]: contactId };
   }
 
-  const user = context.users.get((row.UserId ?? '').trim().toLowerCase());
   const authorName =
     (user?.name ?? '').trim() ||
     (row.FromDisplay ?? '').trim() ||

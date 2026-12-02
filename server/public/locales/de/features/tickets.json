@@ -2470,7 +2470,8 @@
       "internal": "Nur intern",
       "shared": "Im Kundenportal sichtbar",
       "help": "Kunden mit Zugriff auf dieses Ticket können diesen Link sehen. Das Teilen des Links gewährt keinen Zugriff auf das externe System."
-    }
+    },
+    "previousPsa": "Vorheriges PSA"
   },
   "smartSearch": {
     "run": "Intelligente Suche",
