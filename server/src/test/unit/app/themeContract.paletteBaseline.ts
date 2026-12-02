@@ -342,7 +342,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/contacts/ContactsSkeleton.tsx', 25],
   ['packages/clients/src/components/contacts/PortalBillingProfileAccess.tsx', 1],
   ['packages/clients/src/components/contacts/QuickAddContact.tsx', 7],
-  ['packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx', 12],
   ['packages/clients/src/components/contacts/bento/useContactEditDrawer.tsx', 3],
   ['packages/clients/src/components/contacts/bento/useContactQuickViewDrawer.tsx', 3],
   ['packages/clients/src/components/contacts/panels/ContactNotesPanel.tsx', 9],

@@ -110,6 +110,7 @@ const READ_ALLOW_LIST = new Map([
   ['packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', DISPLAY_JOIN],
   ['packages/clients/src/actions/clientPulseActions.ts', DISPLAY_JOIN],
   ['packages/clients/src/actions/contact-actions/contactBentoActions.ts', DISPLAY_JOIN],
+  ['packages/clients/src/actions/contact-actions/contactGroupBentoActions.ts', DISPLAY_JOIN],
   ['packages/co-managed/src/sharedTicketDetails.ts', DISPLAY_JOIN],
   ['packages/co-managed/src/sharedWorkRead.ts', DISPLAY_JOIN],
   ['packages/co-managed/src/ticketQueue.ts', DISPLAY_JOIN],

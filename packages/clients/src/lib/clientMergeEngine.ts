@@ -621,7 +621,7 @@ async function readContracts(
  * dropped: a moved contact still points at its group, and deleting it would
  * make `getClientContactVisibilityContext` throw for that contact.
  */
-function planVisibilityGroupRenames(
+function planGroupRenames(
   sourceGroups: Array<{ group_id: string; name: string }>,
   targetGroupNames: string[],
   sourceClientName: string,
@@ -776,7 +776,7 @@ export async function previewClientMerge(
       suggestedChoice: 'original',
       suggestedCutoverDate: suggestedCutover,
     })),
-    visibilityGroupRenames: planVisibilityGroupRenames(
+    visibilityGroupRenames: planGroupRenames(
       sourceGroups as Array<{ group_id: string; name: string }>,
       (targetGroups as Array<{ name: string }>).map((group) => group.name),
       source.clientName,
@@ -1071,7 +1071,7 @@ export async function executeClientMerge(
   const targetGroups = await scoped(trx, tenant, 'client_portal_visibility_groups')
     .where({ client_id: target.clientId })
     .select('name');
-  const renames = planVisibilityGroupRenames(
+  const renames = planGroupRenames(
     sourceGroups as Array<{ group_id: string; name: string }>,
     (targetGroups as Array<{ name: string }>).map((group) => group.name),
     source.clientName,
@@ -1082,6 +1082,28 @@ export async function executeClientMerge(
       .update({ name: rename.to });
   }
   counts['visibility group'] = await scoped(trx, tenant, 'client_portal_visibility_groups')
+    .where({ client_id: source.clientId })
+    .update({ client_id: target.clientId });
+
+  // Contact groups share the per-client unique-name rule, and their members
+  // move with the contacts, so they follow the same rename-then-move path.
+  const sourceContactGroups = await scoped(trx, tenant, 'contact_groups')
+    .where({ client_id: source.clientId })
+    .select('group_id', 'name');
+  const targetContactGroups = await scoped(trx, tenant, 'contact_groups')
+    .where({ client_id: target.clientId })
+    .select('name');
+  const contactGroupRenames = planGroupRenames(
+    sourceContactGroups as Array<{ group_id: string; name: string }>,
+    (targetContactGroups as Array<{ name: string }>).map((group) => group.name),
+    source.clientName,
+  );
+  for (const rename of contactGroupRenames) {
+    await scoped(trx, tenant, 'contact_groups')
+      .where({ group_id: rename.groupId })
+      .update({ name: rename.to });
+  }
+  counts['contact group'] = await scoped(trx, tenant, 'contact_groups')
     .where({ client_id: source.clientId })
     .update({ client_id: target.clientId });
 
