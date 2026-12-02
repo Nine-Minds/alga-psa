@@ -34,12 +34,16 @@ exports.up = async function up(knex) {
     WHERE conname = 'tickets_tenant_contact_group_id_foreign'
   `);
   if (fk.rows.length === 0) {
-    await knex.schema.alterTable('tickets', (table) => {
-      table
-        .foreign(['tenant', 'contact_group_id'])
-        .references(['tenant', 'group_id'])
-        .inTable('contact_groups');
-    });
+    // NOT VALID skips the scan of existing tickets while holding the lock;
+    // 20261202120100_validate_tickets_contact_group_fk validates it under a
+    // SHARE UPDATE EXCLUSIVE lock.
+    await knex.raw(`
+      ALTER TABLE tickets
+      ADD CONSTRAINT tickets_tenant_contact_group_id_foreign
+      FOREIGN KEY (tenant, contact_group_id)
+      REFERENCES contact_groups (tenant, group_id)
+      NOT VALID
+    `);
   }
 };
 

@@ -20,6 +20,7 @@ import {
     IClient,
     IClientLocation,
     IContact,
+    IContactGroup,
     IUser,
     IUserWithRoles,
     ITeam,
@@ -90,6 +91,7 @@ import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
 import TicketNavigation from './TicketNavigation';
 import LayoutToggle from './bento/LayoutToggle';
 import TicketBentoLayout from './bento/TicketBentoLayout';
+import { useTicketContactGroups } from '../../hooks/useTicketContactGroups';
 import type { TicketDetailLayout } from '../../actions/ticketLayoutPreference';
 import TicketOriginBadge from '../TicketOriginBadge';
 import SeatResponsibilitySlot from './SeatResponsibilitySlot';
@@ -711,6 +713,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         setDocuments(initialDocuments);
     }, [initialDocuments]);
     const [client, setClient] = useState<IClient | null>(initialClient);
+    const { groups: contactGroups, error: contactGroupsError } = useTicketContactGroups(client?.client_id);
+    useEffect(() => {
+      if (contactGroupsError) {
+        toast.error(t('messages.contactGroupsLoadError', 'Unable to load contact groups.'), {
+          id: 'ticket-contact-groups-load-error',
+        });
+      }
+    }, [contactGroupsError, t]);
     const [contactInfo, setContactInfo] = useState<IContact | null>(initialContactInfo);
     // The requester or client can be changed in place; the chips follow the new party (see the hook).
     const displayTags = usePartyDisplayTags({
@@ -4789,6 +4799,7 @@ const handleClose = () => {
                     contactInfo={contactInfo}
                     displayTags={displayTags}
                     client={client}
+                    contactGroups={contactGroups}
                     onContactClick={handleContactClick}
                     onClientClick={handleClientClick}
                     onChangeContact={handleContactChange}
@@ -5013,6 +5024,7 @@ const handleClose = () => {
                                     canCreateContact={bootstrap?.canCreateContact}
                                     ticket={ticket}
                                 client={client}
+                                contactGroups={contactGroups}
                                 contactInfo={contactInfo}
                                 displayTags={displayTags}
                                 createdByUser={createdByUser}
@@ -5041,6 +5053,7 @@ const handleClose = () => {
                                 clientFilterState={clientFilterState}
                                 clientTypeFilter={clientTypeFilter}
                                 onChangeContact={handleContactChange}
+                                onChangeContactGroup={(groupId) => handleSelectChange('contact_group_id', groupId)}
                                 onChangeClient={handleClientChange}
                                 onChangeLocation={handleLocationChange}
                                 onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}

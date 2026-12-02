@@ -22,6 +22,7 @@ import type {
   IClient,
   IComment,
   IContact,
+  IContactGroup,
   ITicket,
   ITicketResource,
   IUser,
@@ -201,6 +202,7 @@ export interface TicketBentoLayoutProps {
   // Description caption / contact
   createdByUser?: IUser | null;
   contactInfo?: IContact | null;
+  contactGroups?: IContactGroup[];
   client?: IClient | null;
   /** Requester and client chip tags for the viewer (display rules). */
   displayTags?: PartyDisplayTags;
@@ -363,8 +365,11 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   } = useQuickAddClient();
   const effectiveClientId = props.client?.client_id ?? ticket.client_id ?? undefined;
   const canEditContact = Boolean(props.onChangeContact) && Boolean(effectiveClientId) && !screenReadOnly && !frozenFieldSet.has('contact_name_id');
+  const canEditContactGroup = Boolean(effectiveClientId) && !screenReadOnly && !frozenFieldSet.has('contact_group_id');
   const [contactEditOpen, setContactEditOpen] = React.useState(false);
   const [selectedContactId, setSelectedContactId] = React.useState<string | null>(null);
+  const [contactGroupEditOpen, setContactGroupEditOpen] = React.useState(false);
+  const [selectedContactGroupId, setSelectedContactGroupId] = React.useState<string | null>(ticket.contact_group_id ?? null);
   const [pickerContacts, setPickerContacts] = React.useState<IContact[]>(props.contacts ?? []);
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = React.useState(false);
 
@@ -399,6 +404,10 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   React.useEffect(() => {
     setPickerContacts(props.contacts ?? []);
   }, [props.contacts]);
+
+  React.useEffect(() => {
+    setSelectedContactGroupId(ticket.contact_group_id ?? null);
+  }, [ticket.contact_group_id]);
 
   const openContactEditor = React.useCallback(() => {
     setSelectedContactId(props.contactInfo?.contact_name_id ?? null);
@@ -808,6 +817,66 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 ) : null}
               </div>
             ) : null}
+            <div className="pt-1 border-t border-[rgb(var(--color-border-100))]">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[rgb(var(--color-text-400))]">{t('bento.tiles.contactGroup', 'Contact group')}</span>
+                <span className="min-w-0 truncate font-medium">
+                  {props.contactGroups?.find((group) => group.group_id === ticket.contact_group_id)?.name
+                    ?? (ticket.contact_group_id
+                      ? t('bento.tiles.contactGroupAssigned', 'Group assigned')
+                      : t('bento.tiles.noContactGroup', 'None'))}
+                </span>
+                {canEditContactGroup ? (
+                  <button
+                    id={`${id}-edit-contact-group-button`}
+                    type="button"
+                    aria-label={t('bento.tiles.editContactGroup', 'Edit contact group')}
+                    className="ml-auto text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-700))]"
+                    onClick={() => {
+                      setSelectedContactGroupId(ticket.contact_group_id ?? null);
+                      setContactGroupEditOpen((open) => !open);
+                    }}
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
+              {contactGroupEditOpen ? (
+                <div className="mt-1.5 space-y-2">
+                  <ContactPicker
+                    id={`${id}-contact-group-picker`}
+                    contacts={[]}
+                    value=""
+                    onValueChange={() => undefined}
+                    groups={props.contactGroups ?? []}
+                    contactGroupId={selectedContactGroupId}
+                    onContactGroupChange={setSelectedContactGroupId}
+                    clientId={effectiveClientId}
+                    placeholder={t('bento.tiles.selectContactGroup', 'Select a contact group')}
+                  />
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      {...withDataAutomationId({ id: `${id}-contact-group-cancel` })}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setContactGroupEditOpen(false)}
+                    >
+                      {t('bento.tiles.cancel', 'Cancel')}
+                    </Button>
+                    <Button
+                      {...withDataAutomationId({ id: `${id}-contact-group-save` })}
+                      size="sm"
+                      onClick={() => {
+                        void props.onSelectChange('contact_group_id', selectedContactGroupId);
+                        setContactGroupEditOpen(false);
+                      }}
+                    >
+                      {t('bento.tiles.save', 'Save')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
             {/* Location and billing profile: both are ticket fields the list
                 layout has always shown, and both decide where the work is done
                 and who is charged for it, so the grid layout shows them too. */}
