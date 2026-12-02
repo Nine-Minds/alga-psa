@@ -44,6 +44,7 @@ export async function recordSourceTicketNumber(
   context: ApplierContext,
   ticketId: string,
   sourceNumber: string,
+  sourceNamespace: string,
 ): Promise<string[]> {
   const candidate = {
     // Source numbers are customer-facing; other private links stay private.
@@ -53,7 +54,9 @@ export async function recordSourceTicketNumber(
     ticket_id: ticketId,
     system: PSA_IMPORT_EXTERNAL_SYSTEM_KEY,
     external_id: sourceNumber,
-    external_parent_id: null,
+    // The ledger namespace identifies the source account independently of a run.
+    // Realm alone is not part of external-link uniqueness.
+    external_parent_id: JSON.stringify([context.sourceSystem ?? null, sourceNamespace]),
     realm: context.sourceSystem ?? null,
     url: null,
     title: null,

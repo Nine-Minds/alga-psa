@@ -2575,6 +2575,7 @@
       "externalId": "ID externo",
       "externalIdPlaceholder": "p. ej., 42 o 1234567890",
       "realm": "Ámbito",
+      "sourceSystem": "Sistema de origen",
       "url": "URL",
       "urlOptional": "Anulación opcional",
       "urlRequired": "https://...",

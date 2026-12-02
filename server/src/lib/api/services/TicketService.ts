@@ -1,3 +1,4 @@
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
@@ -99,7 +100,7 @@ import {
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
 import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError } from '../middleware/apiMiddleware';
 import { locationAddressSql } from './locationAddressSql';
-import { inboundSenderLabel } from './ticketCommentAuthor';
+import { inboundSenderLabel, retainedCommentAuthorLabel } from './ticketCommentAuthor';
 import { hasPermission } from '../../auth/rbac';
 import { TicketModel, CreateTicketInput, HISTORICAL_TICKET_ERROR_PREFIX } from '@shared/models/ticketModel';
 import { historicalCommentViolation } from '@shared/lib/tickets/historicalComment';
@@ -692,13 +693,13 @@ export class TicketService extends BaseService<ITicket> {
 
     // A hidden response field cannot be probed through the matching set or total.
     const predicateGuard = await createPredicateGuard(knex, context, 'ticket');
-    dataQuery = this.applyTicketFilters(dataQuery, filters, knex, context.tenant, predicateGuard);
-    countQuery = this.applyTicketFilters(countQuery, filters, knex, context.tenant, predicateGuard);
+    const clientVisibility = await this.resolveClientTicketVisibility(context);
+    dataQuery = this.applyTicketFilters(dataQuery, filters, knex, context.tenant, predicateGuard, Boolean(clientVisibility));
+    countQuery = this.applyTicketFilters(countQuery, filters, knex, context.tenant, predicateGuard, Boolean(clientVisibility));
 
     // Client-portal scope: same-client AND visibility-board predicates on both
     // the data and count builders, before limit/offset. Kept separate from the
     // controller-supplied kernel predicate (an OR-group), never merged into it.
-    const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
       dataQuery = this.applyClientTicketScope(dataQuery, clientVisibility);
       countQuery = this.applyClientTicketScope(countQuery, clientVisibility);
@@ -2946,12 +2947,14 @@ export class TicketService extends BaseService<ITicket> {
           ticket_id: comment.ticket_id,
           markdown_content: comment.markdown_content || null,
           author_type: comment.author_type,
+          actor_display_name: comment.actor_display_name ?? null,
+          actor_organization_name: comment.actor_organization_name ?? null,
           is_internal: comment.is_internal,
           is_resolution: comment.is_resolution,
           created_at: comment.created_at,
           updated_at: comment.updated_at,
           created_by: comment.user_id ?? null,
-          created_by_name: comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
+          created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
           author_contact_id: comment.author_contact_id || comment.contact_id || null,
           author_contact_name: comment.author_contact_name || null,
           // Threading fields (mobile threaded comments) — explicitly enumerated
@@ -2979,7 +2982,7 @@ export class TicketService extends BaseService<ITicket> {
         markdown_content: comment.markdown_content || null,
         comment_html: renderTicketRichTextHtml(comment.note),
         created_by: comment.user_id ?? null,
-        created_by_name: comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
+        created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
         created_by_avatar_url: comment.user_id ? (avatarMap[comment.user_id] ?? null) : null,
         author_contact_id: comment.author_contact_id || comment.contact_id || null,
         author_contact_name: comment.author_contact_name || null,
@@ -3518,11 +3521,17 @@ export class TicketService extends BaseService<ITicket> {
 
     // Apply search query
     const searchFields = searchData.fields || ['title', 'ticket_number'];
-    guard.search(query, searchFields.map((field) => field === 'client_name'
+    const searchColumns = guard.columns(searchFields.map((field) => field === 'client_name'
       ? { column: 'comp.client_name', field }
       : field === 'contact_name'
         ? { column: 'cont.full_name', field }
-        : { column: `t.${field}`, field }), searchData.query);
+        : { column: `t.${field}`, field }));
+    const searchOrigin = searchFields.includes('ticket_number') && guard.readable('source_ticket_number');
+    if (!searchColumns.length && !searchOrigin) query.whereRaw('1 = 0');
+    else query.where((match) => {
+      for (const column of searchColumns) match.orWhereILike(column, `%${searchData.query}%`);
+      if (searchOrigin) match.orWhereExists(ticketOriginSearch(knex, context.tenant, `%${searchData.query}%`, Boolean(clientVisibility)));
+    });
 
     // Execute query
     const tickets = await query
@@ -3675,7 +3684,7 @@ export class TicketService extends BaseService<ITicket> {
   /**
    * Apply ticket-specific filters
    */
-  private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard): Knex.QueryBuilder {
+  private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard, publicOnly = false): Knex.QueryBuilder {
     const scopedDb = tenantDb(knex, tenant);
 
     // external_system + external_id must match the SAME external-link row when
@@ -3774,12 +3783,14 @@ export class TicketService extends BaseService<ITicket> {
         case 'search': {
           const searchColumns = guard.columns(this.searchableFields.map((field) => ({ column: `t.${field}`, field })));
           const searchClient = guard.readable('client_name');
-          if (searchColumns.length === 0 && !searchClient) {
+          const searchOrigin = guard.readable('source_ticket_number');
+          if (searchColumns.length === 0 && !searchClient && !searchOrigin) {
             query.whereRaw('1 = 0');
             break;
           }
           query.where((subQuery) => {
             searchColumns.forEach((column) => subQuery.orWhereILike(column, `%${value}%`));
+            if (searchOrigin) subQuery.orWhereExists(ticketOriginSearch(knex, tenant, `%${value}%`, publicOnly));
             if (searchClient) {
               subQuery.orWhereExists(
                 scopedDb.subquery('clients as c')

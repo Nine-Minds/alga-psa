@@ -11,7 +11,7 @@ interface HistoryRow {
 /** Predict the same best-effort date fallback used by the ordinary appliers. */
 export function predictHistoryIssues(
   tickets: HistoryRow[], comments: HistoryRow[], config: TicketMigrationConfiguration | undefined,
-  statuses: Map<string, boolean>, now = new Date(),
+  statuses: Map<string, boolean>, now = new Date(), boardDefaultStatusId?: string | null,
 ): PreflightIssue[] {
   const issues: PreflightIssue[] = [];
   const effectiveOpening = new Map<string, Date | string>();
@@ -29,7 +29,7 @@ export function predictHistoryIssues(
       try {
         const historical = { entered_at: record.created_at, closed_at: record.closed_at };
         const dates = validateHistoricalDates(historical, now);
-        const statusId = record.status_name ? config?.statusMapping[record.status_name] : config?.defaultStatusId;
+        const statusId = record.status_name ? config?.statusMapping[record.status_name] : config?.defaultStatusId || boardDefaultStatusId;
         // Missing mappings are separately blocking; do not guess a status.
         if (statusId && statuses.has(statusId)) validateHistoricalStatus(historical, statuses.get(statusId)!);
         enteredAt = dates.enteredAt;

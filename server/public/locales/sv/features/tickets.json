@@ -2429,6 +2429,7 @@
       "externalId": "Externt ID",
       "externalIdPlaceholder": "t.ex. 42 eller 1234567890",
       "realm": "Realm",
+      "sourceSystem": "Källsystem",
       "url": "URL",
       "urlOptional": "Valfri åsidosättning",
       "urlRequired": "https://...",

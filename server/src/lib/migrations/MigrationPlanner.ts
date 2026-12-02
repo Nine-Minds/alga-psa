@@ -1,3 +1,4 @@
+import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { predictHistoryIssues } from './historyPlanning';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
@@ -163,8 +164,11 @@ export class MigrationPlanner {
       .where({ migration_job_id: migrationJobId, entity_type: 'ticket_comments' })
       .select('package_record_id', 'payload');
     const statuses = await db.table('statuses').where({ status_type: 'ticket' }).select('status_id', 'is_closed');
+    const boardDefaultStatusId = configuration.tickets?.boardId
+      ? await withTransaction(this.knex, (trx) => TicketModel.getDefaultStatusId(this.tenant, trx, configuration.tickets!.boardId))
+      : null;
     return predictHistoryIssues(tickets, comments, configuration.tickets,
-      new Map(statuses.map((status) => [status.status_id, status.is_closed === true])));
+      new Map(statuses.map((status) => [status.status_id, status.is_closed === true])), new Date(), boardDefaultStatusId);
   }
 
   private async stagedCountsByEntity(

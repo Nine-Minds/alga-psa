@@ -2575,6 +2575,7 @@
       "externalId": "Externe ID",
       "externalIdPlaceholder": "bv. 42 of 1234567890",
       "realm": "Domein",
+      "sourceSystem": "Bronsysteem",
       "url": "URL",
       "urlOptional": "Optionele overschrijving",
       "urlRequired": "https://...",

@@ -13,6 +13,6 @@ it('carries the destination capability through the action response to the editor
   const systems = await listExternalSystems();
   expect(Array.isArray(systems)).toBe(true);
   if (!Array.isArray(systems)) throw new Error('Expected external system choices');
-  expect(systems.find(system => system.key === 'psa_import')).toMatchObject({ allowTextIdentity: true });
+  expect(systems.find(system => system.key === 'psa_import')).toMatchObject({ allowTextIdentity: true, realmLabelKey: 'externalLinks.fields.sourceSystem' });
   expect(systems.find(system => system.key === 'hudu')?.allowTextIdentity).not.toBe(true);
 });

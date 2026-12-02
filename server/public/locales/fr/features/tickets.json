@@ -2575,6 +2575,7 @@
       "externalId": "ID externe",
       "externalIdPlaceholder": "p. ex. 42 ou 1234567890",
       "realm": "Domaine",
+      "sourceSystem": "Système source",
       "url": "URL",
       "urlOptional": "Remplacement facultatif",
       "urlRequired": "https://...",

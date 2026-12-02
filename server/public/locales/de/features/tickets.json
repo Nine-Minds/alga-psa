@@ -2429,6 +2429,7 @@
       "externalId": "Externe ID",
       "externalIdPlaceholder": "z. B. 42 oder 1234567890",
       "realm": "Bereich",
+      "sourceSystem": "Quellsystem",
       "url": "URL",
       "urlOptional": "Optionale Überschreibung",
       "urlRequired": "https://...",

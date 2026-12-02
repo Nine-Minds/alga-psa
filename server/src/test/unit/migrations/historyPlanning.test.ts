@@ -27,6 +27,15 @@ describe('history preflight uses model invariants', () => {
       { ...config, defaultStatusId: 'closed' }, statuses, now)[0].code).toBe('TICKET_SOURCE_DATES_UNUSABLE');
   });
 
+  it('uses the implicit board default and warns about dependent comment date loss', () => {
+    const dated = ticket({ created_at: '2024-01-01T00:00:00Z', closed_at: '2024-02-01T00:00:00Z' });
+    expect(predictHistoryIssues([dated], [comment('2024-01-02T00:00:00Z')], config, statuses, now, 'open')
+      .map(issue => issue.code)).toEqual(['TICKET_SOURCE_DATES_UNUSABLE', 'COMMENT_SOURCE_DATE_UNUSABLE']);
+    expect(predictHistoryIssues([dated], [], config, statuses, now, 'closed')).toEqual([]);
+    expect(predictHistoryIssues([dated], [], { ...config, defaultStatusId: 'closed' }, statuses, now, 'open')).toEqual([]);
+    expect(predictHistoryIssues([ticket({ ...dated.payload, status_name: 'Closed' })], [], config, statuses, now, 'open')).toEqual([]);
+  });
+
   it('accepts valid open/closed history and comments at the opening boundary', () => {
     for (const source of [
       { created_at: '2024-01-01T00:00:00Z', status_name: 'Open' },

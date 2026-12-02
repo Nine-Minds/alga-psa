@@ -1,5 +1,6 @@
 'use server';
 
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { revalidatePath } from 'next/cache';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
@@ -717,6 +718,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       throw new Error('Permission denied: Cannot view tickets');
     }
 
+    const readable = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
     // Search for tickets on the same board with open status, not already bundled
     const facade = tenantDb(trx, tenant);
     let query = facade
@@ -748,7 +750,8 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       .whereNull('t.master_ticket_id') // Not already bundled
       .andWhere((builder) => {
         builder.where('t.ticket_number', 'ilike', `%${data.searchQuery}%`)
-          .orWhere('t.title', 'ilike', `%${data.searchQuery}%`);
+          .orWhere('t.title', 'ilike', `%${data.searchQuery}%`)
+          .orWhereExists(ticketOriginSearch(trx, tenant, `%${data.searchQuery}%`));
       })
       .orderBy('t.entered_at', 'desc')
       .limit(data.limit);
@@ -758,6 +761,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       query = query.andWhereNot('t.ticket_id', data.excludeTicketId);
     }
 
+    readable.apply(query, 't');
     const tickets = await query;
     return tickets;
   });

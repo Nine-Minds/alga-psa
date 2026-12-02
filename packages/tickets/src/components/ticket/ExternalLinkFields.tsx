@@ -105,7 +105,9 @@ export function ExternalLinkFields({
     if (!selectedSystem) return null;
     const needsRealm = selectedSystem.urlTemplate?.includes('{realm}') ?? false;
     if (!selectedSystem.realmLabel && !needsRealm) return null;
-    return { label: selectedSystem.realmLabel ?? t('externalLinks.fields.realm', 'Realm') };
+    return { label: selectedSystem.realmLabelKey
+      ? t(selectedSystem.realmLabelKey, selectedSystem.realmLabel ?? 'Realm')
+      : selectedSystem.realmLabel ?? t('externalLinks.fields.realm', 'Realm') };
   }, [selectedSystem, t]);
 
   const previewHref = useMemo(

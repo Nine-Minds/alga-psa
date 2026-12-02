@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseSpreadsheet, type ParsedSheet } from '../csv/index';
 
@@ -33,9 +32,15 @@ export async function readFeedFile(
   feed: string,
   expectedColumns: readonly string[],
 ): Promise<FeedFile | null> {
-  for (const candidate of feedFileCandidates(feed)) {
+  const entries = await readdir(inputDir, { withFileTypes: true });
+  const candidates = entries.filter((entry) => entry.isFile() && FEED_EXTENSIONS.some(
+    (extension) => entry.name.toLowerCase() === `${feed.toLowerCase()}${extension}`,
+  )).map((entry) => entry.name).sort();
+  if (candidates.length > 1) {
+    throw new Error(`MSP Manager feed ${feed} has duplicate files: ${candidates.join(', ')}. Keep one export per feed.`);
+  }
+  for (const candidate of candidates) {
     const path = join(inputDir, candidate);
-    if (!existsSync(path)) continue;
     if (candidate.toLowerCase().endsWith('.json')) {
       return { label: candidate, ...parseODataJson(await readFile(path, 'utf8'), path, expectedColumns) };
     }
@@ -43,11 +48,6 @@ export async function readFeedFile(
     return { label: candidate, ...canonicalizeSheet(sheet, expectedColumns) };
   }
   return null;
-}
-
-function feedFileCandidates(feed: string): string[] {
-  const names = [feed, feed.toLowerCase()];
-  return [...new Set(names)].flatMap((name) => FEED_EXTENSIONS.map((extension) => `${name}${extension}`));
 }
 
 /**

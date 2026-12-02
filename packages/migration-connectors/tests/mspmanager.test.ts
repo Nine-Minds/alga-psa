@@ -242,7 +242,7 @@ describe('mspmanager-odata', () => {
         csvHeaders.join(','),
         ...payload.value.map((row) => headers.map((header) => cell(row[header])).join(',')),
       ];
-      await writeFile(join(csvDir, `${feed.toLowerCase()}.csv`), `${lines.join('\n')}\n`, 'utf8');
+      await writeFile(join(csvDir, `${feed.toUpperCase()}.CSV`), `${lines.join('\n')}\n`, 'utf8');
     }
 
     const { outputPath, rowCounts } = await produce(csvDir, 'csv');
@@ -257,6 +257,17 @@ describe('mspmanager-odata', () => {
     } finally {
       reader.close();
     }
+  });
+
+  it('reads mixed-case JSON filenames and rejects ambiguous feed exports', async () => {
+    const inputDir = join(workDir, 'mixed-case');
+    await mkdir(inputDir);
+    for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
+      await writeFile(join(inputDir, `${feed.toUpperCase()}.JsOn`), await readFile(join(fixturesDir, `${feed}.json`)));
+    }
+    expect((await produce(inputDir, 'mixed-case')).rowCounts).toEqual(EXPECTED_COUNTS);
+    await writeFile(join(inputDir, 'customers.csv'), 'CustomerId,CustomerName\n');
+    await expect(produce(inputDir, 'duplicates')).rejects.toThrow(/Customers has duplicate files.*Keep one export per feed/);
   });
 
   it('refuses a dump directory that is missing a feed, naming it', async () => {

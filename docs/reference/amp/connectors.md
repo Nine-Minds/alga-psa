@@ -159,7 +159,9 @@ Notable mapping decisions:
   renamed its statuses keeps the name its techs recognise.
 - `TicketNumber` travels as `source_ticket_number`; AlgaPSA keeps its own
   `ticket_number` and records the old one beside it. Retained identities display
-  without a URL and can be found in MSP and client portal ticket searches.
+  without a URL and can be found in MSP, client portal, mobile/REST, bundle,
+  and co-managed ticket searches. Numbers are scoped to their source system
+  and source account; the same number from another account remains usable.
   Portal visibility controls inclusion in shared search; editing, hiding, or
   removing an origin refreshes the ticket search document.
 - A note or response whose `FromAddress` matches an exported contact is

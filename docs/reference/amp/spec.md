@@ -94,6 +94,9 @@ a column never changes the digest of a package that does not carry it.
 Added in 2.1: `tickets.source_ticket_number`, the source system's own human
 ticket number. It is not Alga's `ticket_number`, which stays under model
 control; a consumer records it as the imported ticket's origin identity.
+The existing-tenant importer scopes this identity by source system and the
+record's external identifier namespace (source account), stored together in
+`external_parent_id`. Equal numbers from unrelated sources do not collide.
 Validation errors use stable codes from `AMP_ERROR_CODES`, including
 `AMP_UNSUPPORTED_VERSION`, `AMP_INVALID_PACKAGE_STRUCTURE`, `AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`,
 `AMP_INVALID_REFERENCE`, and `AMP_HASH_MISMATCH`.

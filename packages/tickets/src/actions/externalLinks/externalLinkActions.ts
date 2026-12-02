@@ -93,6 +93,7 @@ export interface ExternalSystemOption {
   urlTemplate?: string;
   allowTextIdentity?: boolean;
   realmLabel?: string;
+  realmLabelKey?: string;
   originCategory: string;
   isCustom: boolean;
   url_template: string | null;
@@ -486,6 +487,7 @@ export const listExternalSystems = withAuth(
         urlTemplate: definition.urlTemplate,
         allowTextIdentity: definition.allowTextIdentity,
         realmLabel: definition.realmLabel,
+        realmLabelKey: definition.realmLabelKey,
         originCategory: definition.originCategory,
         isCustom: customKeys.has(definition.key),
         url_template: rows.find((row) => row.key === definition.key)?.url_template ?? null,

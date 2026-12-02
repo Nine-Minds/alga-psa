@@ -469,7 +469,7 @@ export class TicketMigrationApplier implements EntityApplier {
 
     const sourceNumber = carriedSourceNumber(record.source_ticket_number);
     if (sourceNumber) {
-      warnings.push(...(await recordSourceTicketNumber(trx, context, created.ticket_id, sourceNumber)));
+      warnings.push(...(await recordSourceTicketNumber(trx, context, created.ticket_id, sourceNumber, record.external_identifier_namespace)));
     }
 
     // Silent imports bypass event subscribers. Index in the ledger transaction
