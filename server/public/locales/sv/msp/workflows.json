@@ -741,6 +741,7 @@
       "pauseTitle": "Aktivt: nya händelser startar körningar. Klicka för att pausa.",
       "pausedBadge": "Pausat",
       "activeBadge": "Aktivt",
+      "autoPausedTitle": "Pausades automatiskt efter {{rate}} % fel ({{failed}} av {{finished}} körningar). Klicka för att aktivera det.",
       "runPausedReason": "Pausat: återuppta arbetsflödet för att köra det.",
       "pauseTitleDate": "Aktivt: körningar startar på de datum som arbetsflödet bevakar. Klicka för att pausa.",
       "resumeTitleDate": "Pausat: bevakade datum startar inga körningar. Klicka för att aktivera det.",
@@ -1273,6 +1274,7 @@
       "autoPauseFailureRate": "Pausa automatiskt vid hög felfrekvens",
       "failureRateThreshold": "Tröskelvärde för felfrekvens",
       "minRunsBeforeAutoPause": "Minsta antal körningar före automatisk paus",
+      "autoPausedNotice": "Pausades automatiskt efter {{rate}} % fel ({{failed}} av {{finished}} körningar).",
       "resizeHint": "Dra för att ändra storlek. Dubbelklicka för att göra bredare eller smalare."
     },
     "trigger": {
