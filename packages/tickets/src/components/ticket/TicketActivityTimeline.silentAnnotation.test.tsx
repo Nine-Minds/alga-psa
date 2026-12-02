@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { TicketActivityRow, TicketTimelineEntry } from '@alga-psa/shared/lib/ticketActivity';
 
@@ -104,6 +106,14 @@ describe('TicketActivityTimeline silent annotations', () => {
     }))], (visible) => visible ? 'Geteilt' : 'Intern');
     expect(entry.subtitle).toBe('Intern → Geteilt');
     expect(entry.actor).toBe('Pat Agent');
+  });
+
+  it('repeats the annotation in the expanded details panel', () => {
+    // Source pin: the row's pill is the first answer, but the Event column clips it
+    // when the drawer is narrow, and the payload under it carries only raw flags —
+    // so "who was told" has to be readable in the panel as well.
+    const source = fs.readFileSync(path.resolve(__dirname, 'TicketActivityTimeline.tsx'), 'utf8');
+    expect(source).toContain('{selectedEntry.annotation}');
   });
 
   it('does not annotate normal activity rows', () => {

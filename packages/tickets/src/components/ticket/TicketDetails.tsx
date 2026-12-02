@@ -5299,7 +5299,9 @@ const handleClose = () => {
                 id="ticket-activity-log-drawer"
                 isOpen={isActivityLogDrawerOpen}
                 onClose={() => setIsActivityLogDrawerOpen(false)}
-                width="48rem"
+                // Five columns: at 48rem the Event column shrinks to its minimum and
+                // clips each row's description mid-sentence.
+                width="72rem"
             >
                 <div className="space-y-4 pr-8">
                     <div className="flex items-center gap-2">
