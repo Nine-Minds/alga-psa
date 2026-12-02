@@ -18,6 +18,11 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 import { resolveDocumentEntityContext } from '@alga-psa/ee-stubs/services/documentAssistContextService';
+// The stub cannot import the rule module (an @alga-psa/shared import there closes
+// the ee-stubs -> shared project cycle), so it folds the cadence spellings
+// itself. This test owns the agreement: every alias shared folds is driven
+// through the reader below.
+import { CADENCE_SPELLING_ALIASES } from '@shared/billingClients/clientCadenceFrequencyRule';
 
 type ContractLineRow = {
   cadence_owner: string | null;
@@ -126,6 +131,22 @@ describe('document-assist contract billing fact', () => {
     });
     expect(context).toContain('Billing: monthly');
   });
+
+  // An alias the stub does not fold reads as two cadences for one contract, and
+  // the context then says nothing about its billing at all.
+  it.each(Object.entries(CADENCE_SPELLING_ALIASES))(
+    'reads a %s line as %s, like the shared cadence table', async (alias, canonical) => {
+      const context = await contractContext({
+        headerFrequency: 'monthly',
+        ownerBillingCycle: canonical,
+        lines: [
+          { cadence_owner: 'contract', billing_frequency: alias },
+          { cadence_owner: 'client', billing_frequency: null },
+        ],
+      });
+      expect(context).toContain(`Billing: ${canonical}`);
+    },
+  );
 
   it.each([
     ['mixed schedules', 'monthly', [

@@ -1,9 +1,31 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
-// Pure module (no imports of its own), so naming the one cadence rule here adds
-// no package edge back into @alga-psa/shared — and the context cannot drift from
-// what the screens and the engine say.
-import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
+
+/**
+ * Cadence spellings this file folds, kept in step with
+ * `CADENCE_SPELLING_ALIASES` in `@alga-psa/shared/billingClients/clientCadenceFrequencyRule`.
+ *
+ * The rule itself is not imported: this is the CE stub package, and any import
+ * of @alga-psa/shared closes an `ee-stubs -> shared` project cycle (shared
+ * dynamically imports `@ee/...`), which the circular-dependency gate rejects.
+ * The RMM alert stubs and the co-managed action stubs declare their shapes
+ * locally for the same reason. `documentAssistContractCadence.test.ts` drives
+ * every alias in shared's table through this file, so the copy cannot drift.
+ */
+const CADENCE_SPELLING_ALIASES: Readonly<Record<string, string>> = {
+  annual: 'annually',
+  semiannually: 'semi-annually',
+  semi_annually: 'semi-annually',
+  'semi-annual': 'semi-annually',
+  bi_weekly: 'bi-weekly',
+};
+
+function canonicalCadenceName(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return null;
+  return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
+}
 
 const MAX_ENTITY_CONTEXT_CHARS = 12000;
 const MAX_COMMENTS = 20;
@@ -230,14 +252,26 @@ async function resolveContractBilledCadence(
     .select('cadence_owner', 'billing_frequency') as
     Array<{ cadence_owner?: string | null; billing_frequency?: string | null }>;
 
-  const cadence = resolveEffectiveContractCadence({
-    contractCadenceFrequencies: lineRows
-      .filter((line) => (line.cadence_owner ?? 'client') !== 'client')
-      .map((line) => line.billing_frequency),
-    hasClientCadenceLines: lineRows.some((line) => (line.cadence_owner ?? 'client') === 'client'),
-    clientBillingCycle: owner?.billing_cycle ?? null,
-  });
-  return cadence.status === 'single' ? cadence.cadence : null;
+  // Mirrors `resolveEffectiveContractCadence`: a client-cadence line bills on
+  // the owning client's cycle, a contract-cadence line on its own frequency,
+  // and only an agreed cadence is stated — lines that disagree, or a client
+  // cadence with no known cycle, name no frequency at all.
+  const clientCycle = canonicalCadenceName(owner?.billing_cycle);
+  const followsClient = (line: { cadence_owner?: string | null }) => (line.cadence_owner ?? 'client') === 'client';
+  const hasClientCadenceLines = lineRows.some(followsClient);
+  if (hasClientCadenceLines && clientCycle === null) return null;
+
+  const cadences = new Set<string>();
+  for (const line of lineRows) {
+    if (followsClient(line)) continue;
+    const canonical = canonicalCadenceName(line.billing_frequency);
+    if (canonical !== null) cadences.add(canonical);
+  }
+  if (hasClientCadenceLines && clientCycle !== null) cadences.add(clientCycle);
+
+  if (cadences.size !== 1) return null;
+  const [cadence] = [...cadences];
+  return cadence;
 }
 
 async function resolveContract(knex: Knex, entityId: string, tenant: string): Promise<string | null> {
