@@ -90,7 +90,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
   return <Card id={prefix}>
     <CardHeader className="gap-4 space-y-0 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-primary-600))]" aria-hidden>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-text-900))]" aria-hidden>
           <UserPlus className="h-5 w-5" />
         </div>
         <div className="min-w-0 space-y-2">
