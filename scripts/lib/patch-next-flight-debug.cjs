@@ -11,8 +11,11 @@ const READABLE = 'destroy: function (asyncId) {\n            pendingOperations.d
 const READABLE_FIXED = 'destroy: function (asyncId) {\n            var retired = pendingOperations.get(asyncId);\n            if (retired) {\n              retired.previous = null;\n              retired.awaited = null;\n            }\n            pendingOperations.delete(asyncId);\n          }';
 
 function patchFlightDebugSource(source, filename) {
-  const before = filename.includes('/react-server-dom-') ? READABLE : MINIFIED;
-  const after = filename.includes('/react-server-dom-') ? READABLE_FIXED : MINIFIED_FIXED;
+  // Normalize separators so the variant check works on Windows too, where
+  // path.join yields backslash paths and '/react-server-dom-' never matched.
+  const posixName = filename.split(path.win32.sep).join('/');
+  const before = posixName.includes('/react-server-dom-') ? READABLE : MINIFIED;
+  const after = posixName.includes('/react-server-dom-') ? READABLE_FIXED : MINIFIED_FIXED;
   if (source.split(after).length === 2 && !source.includes(before)) return source;
   if (source.split(before).length !== 2 || source.includes(after)) {
     throw new Error(`React Flight dev tracker changed in ${filename}; revalidate the ancestry repair.`);
