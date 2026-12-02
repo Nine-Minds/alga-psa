@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn(),
   authorizedDocument: vi.fn(),
+  assertEntityAssociationAllowed: vi.fn(),
+  documentAssociationCreateAllowed: vi.fn(),
+  insertDocument: vi.fn(),
+  createAssociation: vi.fn(),
   contentReads: 0,
   writes: [] as Array<{ table: string; operation: string; value: unknown }>,
   storedContent: {
@@ -18,6 +22,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@alga-psa/auth', () => ({
   hasPermission: mocks.hasPermission,
   withAuth: (action: Function) => action,
+}));
+
+vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
+  isDocumentAssociationCreateAllowed: mocks.documentAssociationCreateAllowed,
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -58,8 +66,17 @@ vi.mock('../src/actions/documentActions', () => ({
   getAuthorizedDocumentById: mocks.authorizedDocument,
 }));
 
-vi.mock('../src/models/document', () => ({ default: {} }));
-vi.mock('@alga-psa/documents/models/documentAssociation', () => ({ default: {} }));
+vi.mock('../src/lib/entityAssociationPolicy', () => ({
+  assertEntityAssociationAllowed: mocks.assertEntityAssociationAllowed,
+}));
+vi.mock('../src/lib/assetAssociationAuthorization', () => ({
+  authorizeAssetAssociationWrite: vi.fn(),
+}));
+vi.mock('../src/lib/seatDocumentHome', () => ({
+  seatHomeClientForUnattachedDocument: vi.fn(),
+}));
+vi.mock('../src/models/document', () => ({ default: { insert: mocks.insertDocument } }));
+vi.mock('@alga-psa/documents/models/documentAssociation', () => ({ default: { create: mocks.createAssociation } }));
 vi.mock('../src/cache/CacheFactory', () => ({ CacheFactory: { getPreviewCache: () => ({ delete: vi.fn() }) } }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/workflow-streams', () => ({ buildDocumentAssociatedPayload: vi.fn() }));
@@ -71,7 +88,7 @@ vi.mock('../src/actions/documentActionErrors', () => ({
   documentActionErrorFrom: () => null,
 }));
 
-import { getBlockContent, updateBlockContent } from '../src/actions/documentBlockContentActions';
+import { createBlockDocument, getBlockContent, updateBlockContent } from '../src/actions/documentBlockContentActions';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 
 const user = { user_id: 'user-1', tenant: 'tenant-a', user_type: 'internal' } as any;
@@ -88,6 +105,10 @@ describe('documents block content authorization', () => {
     };
     mocks.redactedFields = [];
     mocks.hasPermission.mockResolvedValue(true);
+    mocks.assertEntityAssociationAllowed.mockResolvedValue(undefined);
+    mocks.documentAssociationCreateAllowed.mockResolvedValue(true);
+    mocks.insertDocument.mockImplementation(async (_trx: unknown, document: { document_id: string }) => document);
+    mocks.createAssociation.mockResolvedValue({ association_id: 'association-1' });
     mocks.authorizedDocument.mockImplementation(async () => {
       const authorizedDocument: Record<string, unknown> = {
         document_id: 'document-1', tenant: 'tenant-a', content: 'document content',
@@ -95,6 +116,36 @@ describe('documents block content authorization', () => {
       for (const field of mocks.redactedFields) delete authorizedDocument[field];
       return authorizedDocument;
     });
+  });
+
+  it('creates a group document after association authorization succeeds', async () => {
+    const result = await invoke(createBlockDocument, user, { tenant: 'tenant-a' }, {
+      document_name: 'Group document', block_data: {}, entityId: 'group-1', entityType: 'contact_group',
+    });
+
+    expect(result).toMatchObject({ document_id: expect.any(String), content_id: 'new-content' });
+    expect(mocks.assertEntityAssociationAllowed).toHaveBeenCalledWith(
+      expect.anything(), 'tenant-a', user, 'contact_group', 'group-1',
+    );
+    expect(mocks.documentAssociationCreateAllowed).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      tenant: 'tenant-a', targets: [{ entityType: 'contact_group', entityId: 'group-1' }],
+    }));
+    expect(mocks.createAssociation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      entity_type: 'contact_group', entity_id: 'group-1', tenant: 'tenant-a',
+    }));
+  });
+
+  it('does not create a group document when association authorization denies it', async () => {
+    mocks.documentAssociationCreateAllowed.mockResolvedValue(false);
+
+    const result = await invoke(createBlockDocument, user, { tenant: 'tenant-a' }, {
+      document_name: 'Forbidden group document', block_data: {}, entityId: 'group-1', entityType: 'contact_group',
+    });
+
+    expect(result).toMatchObject({ permissionError: expect.any(String) });
+    expect(mocks.insertDocument).not.toHaveBeenCalled();
+    expect(mocks.createAssociation).not.toHaveBeenCalled();
+    expect(mocks.writes).toHaveLength(0);
   });
 
   it('does not read or disclose stored block content when the authorizer redacts content', async () => {
