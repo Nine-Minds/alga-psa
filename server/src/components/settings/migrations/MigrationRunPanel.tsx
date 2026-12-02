@@ -11,7 +11,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { cancelMigrationJob } from '@/lib/migrations/migrationActions';
 import { MIGRATION_PHASE_ORDER, type MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationEntityLabel, migrationErrorMessage, migrationProgressStateLabel } from './migrationUi';
+import { migrationEntityLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationProgressStateLabel } from './migrationUi';
 
 interface MigrationRunPanelProps {
   details: MigrationJobDetails;
@@ -28,7 +28,7 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
   const { t } = useTranslation('msp/settings');
   const [isCancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<MigrationDisplayError | null>(null);
 
   const handleCancel = useCallback(async () => {
     setIsCancelling(true);
@@ -38,11 +38,11 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
       setCancelDialogOpen(false);
       await onStateChanged();
     } catch (error) {
-      setCancelError(migrationErrorMessage(error, t('importExport.migration.run.cancelError', { defaultValue: 'Failed to request cancellation.' }), t));
+      setCancelError({ error, key: 'importExport.migration.run.cancelError', defaultValue: 'Failed to request cancellation.' });
     } finally {
       setIsCancelling(false);
     }
-  }, [details.migrationJobId, onStateChanged, t]);
+  }, [details.migrationJobId, onStateChanged]);
 
   const stagedEntities = MIGRATION_PHASE_ORDER.flatMap((entityType: AmpEntityType) => {
     const progress = details.entityCounts[entityType];
@@ -78,7 +78,7 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
 
       {cancelError && (
         <Alert variant="destructive">
-          <AlertDescription>{cancelError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(cancelError, t)}</AlertDescription>
         </Alert>
       )}
 

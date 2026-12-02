@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -29,7 +29,8 @@ import {
   migrationCreatedNothing,
   migrationEntityLabel,
   migrationTargetEntityLabel,
-  migrationErrorMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
   migrationSkipSentence,
 } from './migrationUi';
 
@@ -51,22 +52,18 @@ interface MigrationResultsPanelProps {
  */
 const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
   const [summary, setSummary] = useState<MigrationOutcomeSummary[]>([]);
   const [isLoadingSummary, setIsLoadingSummary] = useState(true);
-  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<MigrationDisplayError | null>(null);
 
   const [entityFilter, setEntityFilter] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [records, setRecords] = useState<MigrationOutcomeRecord[]>([]);
   const [isLoadingRecords, setIsLoadingRecords] = useState(true);
-  const [recordsError, setRecordsError] = useState<string | null>(null);
+  const [recordsError, setRecordsError] = useState<MigrationDisplayError | null>(null);
   const [skipProvenance, setSkipProvenance] = useState<MigrationSkipProvenance | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<MigrationDisplayError | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +78,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       })
       .catch((error) => {
         if (!cancelled) {
-          setSummaryError(migrationErrorMessage(error, tRef.current('importExport.migration.results.errors.loadSummary', { defaultValue: 'Failed to load the outcome summary.' }), tRef.current));
+          setSummaryError({ error, key: 'importExport.migration.results.errors.loadSummary', defaultValue: 'Failed to load the outcome summary.' });
         }
       })
       .finally(() => {
@@ -131,7 +128,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       })
       .catch((error) => {
         if (!cancelled) {
-          setRecordsError(migrationErrorMessage(error, tRef.current('importExport.migration.results.errors.loadRecords', { defaultValue: 'Failed to load outcome records.' }), tRef.current));
+          setRecordsError({ error, key: 'importExport.migration.results.errors.loadRecords', defaultValue: 'Failed to load outcome records.' });
         }
       })
       .finally(() => {
@@ -152,11 +149,11 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       const csv = await getMigrationReportCsv(details.migrationJobId, 'outcome');
       downloadTextFile(`migration-outcome-${details.migrationJobId}.csv`, csv, 'text/csv');
     } catch (error) {
-      setDownloadError(migrationErrorMessage(error, t('importExport.migration.results.errors.downloadCsv', { defaultValue: 'Failed to download the outcome CSV.' }), t));
+      setDownloadError({ error, key: 'importExport.migration.results.errors.downloadCsv', defaultValue: 'Failed to download the outcome CSV.' });
     } finally {
       setIsDownloading(false);
     }
-  }, [details.migrationJobId, t]);
+  }, [details.migrationJobId]);
 
   const entityFilterOptions = useMemo(
     () =>
@@ -242,13 +239,13 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       )}
       {downloadError && (
         <Alert variant="destructive">
-          <AlertDescription>{downloadError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(downloadError, t)}</AlertDescription>
         </Alert>
       )}
 
       {summaryError ? (
         <Alert variant="destructive">
-          <AlertDescription>{summaryError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(summaryError, t)}</AlertDescription>
         </Alert>
       ) : isLoadingSummary ? (
         <div className="flex h-24 items-center justify-center">
@@ -309,7 +306,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
 
         {recordsError ? (
           <Alert variant="destructive">
-            <AlertDescription>{recordsError}</AlertDescription>
+            <AlertDescription>{migrationDisplayErrorMessage(recordsError, t)}</AlertDescription>
           </Alert>
         ) : isLoadingRecords ? (
           <div className="flex h-24 items-center justify-center">

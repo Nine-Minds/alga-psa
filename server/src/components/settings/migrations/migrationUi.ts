@@ -395,6 +395,18 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
   }
 };
 
+/** Keep error state untranslated so existing errors follow locale changes. */
+export interface MigrationDisplayError {
+  error?: unknown;
+  key: string;
+  defaultValue: string;
+  values?: Record<string, unknown>;
+}
+
+export function migrationDisplayErrorMessage(error: MigrationDisplayError, translate: MigrationTranslate): string {
+  return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
+}
+
 /** Known action failures are localized; unknown server diagnostics stay intact. */
 export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
   if (!(error instanceof Error) || !error.message) return fallback;
@@ -412,6 +424,25 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
     }
   }
   return error.message;
+}
+
+const BUILTIN_ASSET_TYPE_NAMES: Record<string, string> = {
+  workstation: 'Workstation',
+  network_device: 'Network Device',
+  server: 'Server',
+  mobile_device: 'Mobile Device',
+  printer: 'Printer',
+  unknown: 'Unknown',
+};
+
+/** Reuse msp/assets copy only for unchanged seeded names, preserving tenant names. */
+export function migrationAssetTypeLabel(
+  assetType: { slug: string; name: string; isBuiltin: boolean },
+  translate: MigrationTranslate
+): string {
+  if (!assetType.isBuiltin || !Object.hasOwn(BUILTIN_ASSET_TYPE_NAMES, assetType.slug)
+    || assetType.name !== BUILTIN_ASSET_TYPE_NAMES[assetType.slug]) return assetType.name;
+  return translate(`quickAddAsset.assetTypes.${assetType.slug}`, { defaultValue: assetType.name });
 }
 
 export interface MigrationUploadErrorCopy {

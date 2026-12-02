@@ -11,9 +11,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createInstance } = await import('i18next');
   const en = (await import('../../../../public/locales/en/msp/settings.json')).default;
   const fr = (await import('../../../../public/locales/fr/msp/settings.json')).default;
+  const enAssets = (await import('../../../../public/locales/en/msp/assets.json')).default;
+  const frAssets = (await import('../../../../public/locales/fr/msp/assets.json')).default;
   const i18n = createInstance();
-  await i18n.init({ resources: { en: { settings: en }, fr: { settings: fr } }, fallbackLng: 'en' });
-  return { useTranslation: () => ({ t: i18n.getFixedT(locale.language, 'settings') }) };
+  await i18n.init({ resources: { en: { 'msp/settings': en, 'msp/assets': enAssets }, fr: { 'msp/settings': fr, 'msp/assets': frAssets } }, fallbackLng: 'en' });
+  return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace) }) };
 });
 
 const actions = vi.hoisted(() => ({ getOptions: vi.fn(), saveConfiguration: vi.fn() }));

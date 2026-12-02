@@ -48,15 +48,20 @@ For customer workspace exports and installation imports, see [Workspace import](
 ## UI localization and diagnostic limits
 
 The AMP UI in Settings > Imports & Exports and the workspace export screen uses
-`msp/settings` and `msp/licensing`. German, Latin American Spanish, French,
-Italian, Dutch, Polish, Brazilian Portuguese, and Swedish cover the UI labels,
+`msp/settings` and `msp/licensing`, with built-in asset type labels reused from
+`msp/assets`. German, Latin American Spanish, French, Italian, Dutch, Polish,
+Brazilian Portuguese, and Swedish cover the UI labels,
 job and entity progress states, lifecycle steps, all AMP entities, native target
 entity labels, custom field kinds, and run/cancel controls. Identifiers, source
 headers, user-defined names, and downloaded report data remain unchanged.
+Only unchanged seeded asset type names are translated; tenant overrides and
+custom type names retain their original text and saved slugs.
 
 Known action failures are translated at the presentation boundary, including
-permission failures and operations disallowed in a known job state. Preflight
-messages are translated where their codes and structured fields retain the full
+permission failures and operations disallowed in a known job state. Errors
+already on screen follow language changes without repeating requests or
+resetting configuration edits. Preflight messages are translated where their
+codes and structured fields retain the full
 meaning: fixed configuration failures, SKU matches, unresolved vendor products,
 orphan records, missing location addresses, and missing required custom fields.
 The unknown-table upload diagnostic is translated using its `table` field.

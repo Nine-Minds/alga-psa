@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -14,7 +14,7 @@ import {
   type MigrationConfigurationOptions,
 } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationErrorMessage, migrationFieldKindLabel } from './migrationUi';
+import { migrationAssetTypeLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationFieldKindLabel } from './migrationUi';
 
 export function seedCustomAssetFieldMappings(
   mapping: Record<string, string>,
@@ -56,13 +56,10 @@ interface MigrationConfigurePanelProps {
  */
 const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  // Error copy reads the latest translator through a ref: depending on `t` would reseed
-  // the form from the saved configuration whenever the namespace loads, dropping edits.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t: tAssets } = useTranslation('msp/assets');
   const [options, setOptions] = useState<MigrationConfigurationOptions | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
 
   const [boardId, setBoardId] = useState('');
   const [defaultRequesterClientId, setDefaultRequesterClientId] = useState('');
@@ -75,7 +72,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   const [productServiceTypeId, setProductServiceTypeId] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<MigrationDisplayError | null>(null);
   const [saveSucceeded, setSaveSucceeded] = useState(false);
 
   useEffect(() => {
@@ -105,7 +102,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.configure.errors.loadOptions', { defaultValue: 'Failed to load configuration options.' }), tRef.current));
+          setLoadError({ error, key: 'importExport.migration.configure.errors.loadOptions', defaultValue: 'Failed to load configuration options.' });
         }
       })
       .finally(() => {
@@ -138,8 +135,8 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     [options]
   );
   const assetTypeOptions = useMemo(
-    () => (options?.assetTypes ?? []).map((assetType) => ({ value: assetType.slug, label: assetType.name })),
-    [options]
+    () => (options?.assetTypes ?? []).map((assetType) => ({ value: assetType.slug, label: migrationAssetTypeLabel(assetType, tAssets) })),
+    [options, tAssets]
   );
   // Default clients are picked by server search; the panel never loads the tenant's client list.
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
@@ -181,7 +178,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       setSaveSucceeded(true);
       await onSaved();
     } catch (error) {
-      setSaveError(migrationErrorMessage(error, t('importExport.migration.configure.errors.save', { defaultValue: 'Failed to save the configuration.' }), t));
+      setSaveError({ error, key: 'importExport.migration.configure.errors.save', defaultValue: 'Failed to save the configuration.' });
     } finally {
       setIsSaving(false);
     }
@@ -201,7 +198,6 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     options,
     priorityMapping,
     statusMapping,
-    t,
   ]);
 
   if (isLoading) {
@@ -215,7 +211,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   if (loadError || !options) {
     return (
       <Alert variant="destructive">
-        <AlertDescription>{loadError ?? t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
+        <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
       </Alert>
     );
   }
@@ -414,7 +410,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
 
       {saveError && (
         <Alert variant="destructive">
-          <AlertDescription>{saveError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(saveError, t)}</AlertDescription>
         </Alert>
       )}
       {saveSucceeded && !saveError && (

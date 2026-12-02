@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -19,7 +19,8 @@ import {
   formatMigrationTimestamp,
   migrationEntityLabel,
   migrationDiagnosticMessage,
-  migrationErrorMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
 } from './migrationUi';
 
 interface MigrationPreflightPanelProps {
@@ -35,16 +36,12 @@ interface MigrationPreflightPanelProps {
  */
 const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflightPanelProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
   const [report, setReport] = useState<PreflightResult | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
   const [isPreflighting, setIsPreflighting] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<MigrationDisplayError | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
@@ -60,7 +57,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.preflight.errors.loadReport', { defaultValue: 'Failed to load the preflight report.' }), tRef.current));
+          setLoadError({ error, key: 'importExport.migration.preflight.errors.loadReport', defaultValue: 'Failed to load the preflight report.' });
         }
       })
       .finally(() => {
@@ -82,12 +79,12 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       setReport(result);
       await onStateChanged();
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.runFailed', { defaultValue: 'Preflight failed to run.' }), t));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.runFailed', defaultValue: 'Preflight failed to run.' });
       await onStateChanged();
     } finally {
       setIsPreflighting(false);
     }
-  }, [details.migrationJobId, onStateChanged, t]);
+  }, [details.migrationJobId, onStateChanged]);
 
   const handleRunMigration = useCallback(async () => {
     setIsExecuting(true);
@@ -96,11 +93,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       await executeMigrationJob(details.migrationJobId);
       await onStateChanged();
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.startMigration', { defaultValue: 'Failed to start the migration.' }), t));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.startMigration', defaultValue: 'Failed to start the migration.' });
     } finally {
       setIsExecuting(false);
     }
-  }, [details.migrationJobId, onStateChanged, t]);
+  }, [details.migrationJobId, onStateChanged]);
 
   const handleDownloadCsv = useCallback(async () => {
     setIsDownloading(true);
@@ -109,11 +106,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       const csv = await getMigrationReportCsv(details.migrationJobId, 'preflight');
       downloadTextFile(`preflight-${details.migrationJobId}.csv`, csv, 'text/csv');
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadCsv', { defaultValue: 'Failed to download the preflight CSV.' }), t));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.downloadCsv', defaultValue: 'Failed to download the preflight CSV.' });
     } finally {
       setIsDownloading(false);
     }
-  }, [details.migrationJobId, t]);
+  }, [details.migrationJobId]);
 
   const handleDownloadJson = useCallback(async () => {
     setIsDownloading(true);
@@ -126,11 +123,11 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
         'application/json'
       );
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadJson', { defaultValue: 'Failed to download the preflight JSON.' }), t));
+      setActionError({ error, key: 'importExport.migration.preflight.errors.downloadJson', defaultValue: 'Failed to download the preflight JSON.' });
     } finally {
       setIsDownloading(false);
     }
-  }, [details.migrationJobId, t]);
+  }, [details.migrationJobId]);
 
   const blockingIssues = useMemo(
     () => (report?.issues ?? []).filter((issue) => issue.severity === 'blocking'),
@@ -175,12 +172,12 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
 
       {actionError && (
         <Alert variant="destructive">
-          <AlertDescription>{actionError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(actionError, t)}</AlertDescription>
         </Alert>
       )}
       {loadError && (
         <Alert variant="destructive">
-          <AlertDescription>{loadError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
         </Alert>
       )}
 

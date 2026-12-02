@@ -7,7 +7,7 @@ import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
 import type { MigrationJobDetails, MigrationJobState } from '../../../lib/migrations/types';
 import {
   MIGRATION_FIELD_KINDS, MIGRATION_STATE_BADGES, MIGRATION_STEPS, MIGRATION_TARGET_ENTITIES,
-  migrationDiagnosticMessage, migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
+  migrationAssetTypeLabel, migrationDiagnosticMessage, migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
   migrationOutcomeBadge, migrationProgressStateLabel, migrationStateBadge, migrationStepLabel,
   migrationTargetEntityLabel,
 } from '../../../components/settings/migrations/migrationUi';
@@ -18,19 +18,20 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createInstance } = await import('i18next');
   const { readFileSync } = await import('node:fs');
   const i18n = createInstance();
-  const resources = Object.fromEntries(['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'].map(language => [language, {
-    settings: JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/settings.json`, 'utf8')),
+  const resources = Object.fromEntries(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'].map(language => [language, {
+    'msp/settings': JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/settings.json`, 'utf8')),
+    'msp/assets': JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/assets.json`, 'utf8')),
   }]));
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
-  return { useTranslation: () => ({ t: i18n.getFixedT(locale.language, 'settings') }) };
+  return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace) }) };
 });
-const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn() }));
+const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn() }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   cancelMigrationJob: actions.cancel, getMigrationOutcomeSummary: actions.summary,
   getMigrationOutcomeRecords: actions.records, getMigrationSkipProvenance: actions.provenance,
   listMigrationJobs: actions.jobs, getMigrationJobDetails: actions.details,
   getMigrationConfigurationOptions: actions.options, getMigrationPreflightReport: actions.preflight,
-  saveMigrationConfiguration: vi.fn(), executeMigrationJob: vi.fn(), preflightMigrationJob: vi.fn(), getMigrationReportCsv: vi.fn(),
+  saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options, value, onValueChange, placeholder }: any) => (
   <select id={id} value={value} onChange={event => onValueChange(event.target.value)}>
@@ -64,7 +65,9 @@ const translator = () => useTranslation('msp/settings').t;
 const element = (id: string) => document.getElementById(id)!;
 
 beforeEach(() => {
+  vi.resetAllMocks();
   locale.language = 'fr';
+  actions.options.mockResolvedValue({ stagedEntityTypes: [], assetTypes: [], packageAssetTypeNames: [], packageAssetCustomFields: [] });
   actions.cancel.mockResolvedValue(undefined);
   actions.summary.mockResolvedValue([{ entityType: 'work_items', created: 1, skipped: 0, failed: 0 }]);
   actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'work_items', action: 'created', targetEntityType: 'project_tasks', targetEntityId: 'TARGET-123', errors: [] }]);
@@ -93,6 +96,41 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     for (const kind of Object.keys(MIGRATION_FIELD_KINDS) as (keyof typeof MIGRATION_FIELD_KINDS)[]) expect(migrationFieldKindLabel(kind, t)).toBe(pack.customFields.kinds[kind]);
     expect(migrationEntityLabel('future_entity', t)).toBe('future_entity');
     expect(migrationTargetEntityLabel('future_target', t)).toBe('future_target');
+  });
+
+
+  it('localizes seeded asset types while preserving tenant names, edits and saved slugs', async () => {
+    const seeded = [
+      ['workstation', 'Workstation'], ['network_device', 'Network Device'], ['server', 'Server'],
+      ['mobile_device', 'Mobile Device'], ['printer', 'Printer'], ['unknown', 'Unknown'],
+    ];
+    const assetTypes = seeded.map(([slug, name]) => ({ slug, name, isBuiltin: true, fields: [] }));
+    const configuration = { assets: { assetTypeMapping: { Source: 'workstation' } } };
+    actions.options.mockResolvedValue({ stagedEntityTypes: ['assets'], assetTypes, packageAssetTypeNames: ['Source'], packageAssetCustomFields: [] });
+    const onSaved = vi.fn();
+    const view = render(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={onSaved} />);
+    await screen.findByRole('button', { name: copy().configure.save });
+    const checkLabels = () => {
+      const pack = JSON.parse(readFileSync(`${process.cwd()}/public/locales/${locale.language}/msp/assets.json`, 'utf8'));
+      for (const [slug] of seeded) {
+        expect(screen.getByRole('option', { name: pack.quickAddAsset.assetTypes[slug] })).toHaveValue(slug);
+      }
+      const tAssets = useTranslation('msp/assets').t;
+      for (const [slug, name] of seeded) {
+        expect(migrationAssetTypeLabel({ slug, name: `Tenant ${name}`, isBuiltin: true }, tAssets)).toBe(`Tenant ${name}`);
+        expect(migrationAssetTypeLabel({ slug, name, isBuiltin: false }, tAssets)).toBe(name);
+      }
+      expect(migrationAssetTypeLabel({ slug: 'future_type', name: 'Future Type', isBuiltin: true }, tAssets)).toBe('Future Type');
+    };
+    checkLabels();
+    fireEvent.change(element('amp-config-asset-type-mapping-0-select'), { target: { value: 'printer' } });
+    locale.language = language === 'fr' ? 'de' : 'fr';
+    view.rerender(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={onSaved} />);
+    checkLabels();
+    expect(element('amp-config-asset-type-mapping-0-select')).toHaveValue('printer');
+    expect(actions.options).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: copy().configure.save }));
+    await waitFor(() => expect(actions.save).toHaveBeenCalledExactlyOnceWith('job-123', expect.objectContaining({ assets: { assetTypeMapping: { Source: 'printer' }, customFieldMapping: {} } })));
   });
 
   it('renders progress, all headings, waiting copy and the cancel interaction without changing arguments', async () => {
@@ -201,4 +239,101 @@ it('keeps the presentation target map aligned with native workspace targets', ()
   for (const [, entity, table] of mappingSource.matchAll(/  (\w+): \{ table: '(\w+)'/g)) {
     expect(MIGRATION_TARGET_ENTITIES[table as keyof typeof MIGRATION_TARGET_ENTITIES]).toBe(entity);
   }
+});
+
+describe.each([
+  ['fallback', null],
+  ['known action error', new Error('Permission denied for imports & exports')],
+] as const)('displayed %s follows language switches', (_kind, failure) => {
+  const expected = (key: string) => translator()(failure ? 'importExport.migration.errors.permissionDenied' : `importExport.migration.${key}`);
+
+  it.each([
+    ['configuration', 'options', 'configure.errors.loadOptions'],
+    ['preflight', 'preflight', 'preflight.errors.loadReport'],
+    ['results summary', 'summary', 'results.errors.loadSummary'],
+    ['results records', 'records', 'results.errors.loadRecords'],
+    ['home', 'jobs', 'errors.loadJobs'],
+    ['detail', 'details', 'errors.loadJob'],
+  ] as const)('updates the %s load error without refetching', async (panel, action, key) => {
+    locale.language = 'en';
+    actions[action].mockRejectedValue(failure);
+    const content = panel === 'configuration' ? <MigrationConfigurePanel details={details} onSaved={vi.fn()} />
+      : panel === 'preflight' ? <MigrationPreflightPanel details={details} onStateChanged={vi.fn()} />
+      : panel.startsWith('results') ? <MigrationResultsPanel details={{ ...details, state: 'completed' }} />
+      : panel === 'home' ? <MigrationJobsHome onSelectJob={vi.fn()} />
+      : <MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />;
+    const view = render(content);
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected(key));
+    const calls = Object.fromEntries(Object.entries(actions).map(([name, mock]) => [name, mock.mock.calls.length]));
+    locale.language = 'fr';
+    view.rerender(React.cloneElement(content));
+    expect(screen.getByRole('alert')).toHaveTextContent(expected(key));
+    for (const [name, mock] of Object.entries(actions)) expect(mock).toHaveBeenCalledTimes(calls[name]);
+  });
+
+  it.each([
+    ['cancel', 'cancel', 'run.cancelError', 'amp-cancel-migration-button'],
+    ['save', 'save', 'configure.errors.save', 'amp-save-configuration-button'],
+    ['preflight', 'runPreflight', 'preflight.errors.runFailed', 'amp-run-preflight-button'],
+    ['execute', 'execute', 'preflight.errors.startMigration', 'amp-run-migration-button'],
+    ['preflight CSV', 'csv', 'preflight.errors.downloadCsv', 'amp-download-preflight-csv-button'],
+    ['preflight JSON', 'preflight', 'preflight.errors.downloadJson', 'amp-download-preflight-json-button'],
+    ['outcome CSV', 'csv', 'results.errors.downloadCsv', 'amp-download-outcome-csv-button'],
+  ] as const)('updates the %s action error without repeating the action', async (panel, action, key, buttonId) => {
+    locale.language = 'en';
+    actions.preflight.mockResolvedValue({ plan: [], issues: [] });
+    const onStateChanged = vi.fn();
+    const content = panel === 'cancel' ? <MigrationRunPanel details={details} onStateChanged={onStateChanged} />
+      : panel === 'save' ? <MigrationConfigurePanel details={details} onSaved={onStateChanged} />
+      : panel === 'outcome CSV' ? <MigrationResultsPanel details={{ ...details, state: 'completed' }} />
+      : <MigrationPreflightPanel details={{ ...details, state: 'ready' }} onStateChanged={onStateChanged} />;
+    const view = render(content);
+    await waitFor(() => expect(element(buttonId)).toBeEnabled());
+    // Let the initial fetch finish before making the JSON download fail.
+    if (panel !== 'cancel' && panel !== 'save' && panel !== 'outcome CSV') await screen.findByRole('button', { name: copy().preflight.downloadJson });
+    actions[action].mockRejectedValueOnce(failure);
+    fireEvent.click(element(buttonId));
+    if (panel === 'cancel') fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy().run.cancel }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected(key));
+    const calls = Object.fromEntries(Object.entries(actions).map(([name, mock]) => [name, mock.mock.calls.length]));
+    locale.language = 'fr';
+    view.rerender(React.cloneElement(content));
+    expect(screen.getByRole('alert')).toHaveTextContent(expected(key));
+    for (const [name, mock] of Object.entries(actions)) expect(mock).toHaveBeenCalledTimes(calls[name]);
+    if (panel === 'cancel') expect(actions.cancel).toHaveBeenCalledExactlyOnceWith('job-123');
+  });
+});
+
+it('updates the state inside an existing cancellation error on a language switch', async () => {
+  locale.language = 'en';
+  actions.cancel.mockRejectedValueOnce(new Error('Job in state completed cannot be cancelled.'));
+  const onStateChanged = vi.fn();
+  const view = render(<MigrationRunPanel details={details} onStateChanged={onStateChanged} />);
+  fireEvent.click(element('amp-cancel-migration-button'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy().run.cancel }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(translator()('importExport.migration.errors.cancelState', { state: copy().states.completed }));
+  locale.language = 'fr';
+  view.rerender(<MigrationRunPanel details={details} onStateChanged={onStateChanged} />);
+  expect(screen.getByRole('alert')).toHaveTextContent(translator()('importExport.migration.errors.cancelState', { state: copy().states.completed }));
+  expect(actions.cancel).toHaveBeenCalledExactlyOnceWith('job-123');
+  expect(onStateChanged).not.toHaveBeenCalled();
+});
+
+it('updates an upload error without resubmitting the file', async () => {
+  locale.language = 'en';
+  const fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  const view = render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  await screen.findByText('Customer.amp');
+  fireEvent.click(screen.getByRole('button', { name: copy().actions.upload }));
+  fireEvent.change(element('amp-package-file-input'), { target: { files: [new File(['amp'], 'Customer.amp')] } });
+  fireEvent.click(screen.getByRole('button', { name: copy().upload.submit }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy().errors.permissionDenied);
+  locale.language = 'fr';
+  view.rerender(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  expect(screen.getByRole('alert')).toHaveTextContent(copy().errors.permissionDenied);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(actions.jobs).toHaveBeenCalledOnce();
+  expect(onSelectJob).not.toHaveBeenCalled();
 });
