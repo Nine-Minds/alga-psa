@@ -19,6 +19,7 @@ import { searchUsersForMentions } from '@alga-psa/user-composition/actions/searc
 import { getContactsByClient, getClientLocations, getContactEffectiveLocation, getClientById } from '../actions/clientLookupActions';
 import { getTicketFormData } from '../actions/ticketFormActions';
 import { getTicketDuplicateSource } from '../actions/ticketActions';
+import { useTicketContactGroups } from '../hooks/useTicketContactGroups';
 import { getTicketTemplateForCreate, listTicketTemplatesForCreate } from '../actions/ticketTemplateActions';
 import type { TicketDuplicateSource } from '../lib/ticketDuplicate';
 import { getTicketCategoriesByBoard, BoardCategoryData } from '../actions/ticketCategoryActions';
@@ -271,9 +272,18 @@ export function QuickAddTicket({
   const [statusId, setStatusId] = useState('');
   const [priorityId, setPriorityId] = useState('');
   const [clientId, setClientId] = useState(prefilledClient?.id || '');
+  const { groups: contactGroups, error: contactGroupsError } = useTicketContactGroups(clientId);
+  useEffect(() => {
+    if (contactGroupsError) {
+      toast.error(t('messages.contactGroupsLoadError', 'Unable to load contact groups.'), {
+        id: 'quick-add-contact-groups-load-error',
+      });
+    }
+  }, [contactGroupsError, t]);
   // Name of the selected client, used for the {{client}} template title token (no full client list is loaded).
   const [selectedClientName, setSelectedClientName] = useState<string | null>(prefilledClient?.name ?? null);
   const [contactId, setContactId] = useState(prefilledContact?.id || null);
+  const [contactGroupId, setContactGroupId] = useState<string | null>(null);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const latestClientSelectionRef = useRef<string | null>(null);
@@ -737,6 +747,7 @@ export function QuickAddTicket({
     // Assets are picked from the client's own list, so the previous client's selection no longer applies.
     setExtraAssetIds([]);
     setContactId(null);
+    setContactGroupId(null);
     setPendingDefaultContactId(null);
     // The location belongs to the client that was selected before.
     applyLocation(null, null);
@@ -849,6 +860,7 @@ export function QuickAddTicket({
     setAssignedTo(source.assigned_to ?? '');
     setAssignedToWasEdited(source.assigned_to != null);
     setAssignedTeamId(source.assigned_team_id ?? null);
+    setContactGroupId(source.contact_group_id ?? null);
     setTempAdditionalAgents(
       source.additional_agents.map((agent) => ({
         user_id: agent.user_id,
@@ -1342,6 +1354,9 @@ export function QuickAddTicket({
       if (contactId) {
         formData.append('contact_name_id', contactId);
       }
+      if (contactGroupId) {
+        formData.append('contact_group_id', contactGroupId);
+      }
 
       if (locationId) {
         formData.append('location_id', locationId);
@@ -1800,6 +1815,12 @@ export function QuickAddTicket({
                       }
                       buttonWidth="full"
                       onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
+                      groups={contactGroups}
+                      contactGroupId={contactGroupId}
+                      onContactGroupChange={(groupId) => {
+                        setContactGroupId(groupId);
+                        clearErrorIfSubmitted();
+                      }}
                     />
                   )}
                   {clientId && (

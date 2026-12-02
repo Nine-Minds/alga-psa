@@ -5,7 +5,7 @@ import { ticketCreatorName } from './ticketCreatorName';
 import React, { useState, useEffect, useRef } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
 import { useTicketDataSource } from './TicketDataSourceContext';
-import { ITicket, ITimeSheet, ITimePeriod, ITimePeriodView, ITimeEntry, IAgentSchedule, IClient, IClientLocation, IContact } from '@alga-psa/types'; // Added IClient and IClientLocation
+import { ITicket, ITimeSheet, ITimePeriod, ITimePeriodView, ITimeEntry, IAgentSchedule, IClient, IClientLocation, IContact, IContactGroup } from '@alga-psa/types';
 import { IUserWithRoles, ITeam } from '@alga-psa/types';
 import { ITicketResource } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
@@ -75,6 +75,7 @@ interface TicketPropertiesProps {
   userId: string;
   tenant: string;
   contacts: any[];
+  contactGroups?: IContactGroup[];
   locations?: IClientLocation[];
   clientFilterState: 'all' | 'active' | 'inactive';
   clientTypeFilter: 'all' | 'company' | 'individual';
@@ -90,6 +91,7 @@ interface TicketPropertiesProps {
   onAddAgent: (userId: string) => Promise<void>;
   onRemoveAgent: (assignmentId: string) => Promise<void>;
   onChangeContact: (contactId: string | null) => void;
+  onChangeContactGroup?: (groupId: string | null) => Promise<void> | void;
   onChangeClient: (clientId: string) => void;
   onChangeLocation?: (locationId: string | null) => void;
   /**
@@ -160,6 +162,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   userId,
   tenant,
   contacts,
+  contactGroups = [],
   locations = [],
   clientFilterState,
   clientTypeFilter,
@@ -173,6 +176,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   onAddAgent,
   onRemoveAgent,
   onChangeContact,
+  onChangeContactGroup,
   onChangeClient,
   onChangeLocation,
   onChangeBillingProfile,
@@ -222,6 +226,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const { formatDate, locale, dateFormat } = useFormatters();
   const liveTicketTimerEnabled = isLiveTicketTimerEnabled ?? isBoardLiveTicketTimerEnabled(board);
   const [showContactPicker, setShowContactPicker] = useState(false);
+  const [showContactGroupPicker, setShowContactGroupPicker] = useState(false);
   const [showClientPicker, setShowClientPicker] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
@@ -230,6 +235,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const isProcessingAgentsRef = useRef(false);
   const [contactFilterState, setContactFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
+  const [selectedContactGroupId, setSelectedContactGroupId] = useState<string | null>(null);
   const [pickerContacts, setPickerContacts] = useState<IContact[]>(contacts);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
@@ -259,10 +265,12 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   // Register unsaved changes for contact, client, and location pickers
   // Popup triggers if picker is open AND a different selection is made (but not yet saved)
   const hasUnsavedContactChanges = showContactPicker && selectedContactId !== null && selectedContactId !== (contactInfo?.contact_name_id ?? '');
+  const hasUnsavedContactGroupChanges = showContactGroupPicker && selectedContactGroupId !== (ticket.contact_group_id ?? null);
   const hasUnsavedClientChanges = showClientPicker && selectedClientId !== null && selectedClientId !== ticket.client_id;
   const hasUnsavedLocationChanges = showLocationPicker && selectedLocationId !== null && selectedLocationId !== ticket.location_id;
 
   useRegisterUnsavedChanges(`ticket-properties-contact-${id}`, hasUnsavedContactChanges);
+  useRegisterUnsavedChanges(`ticket-properties-contact-group-${id}`, hasUnsavedContactGroupChanges);
   useRegisterUnsavedChanges(`ticket-properties-client-${id}`, hasUnsavedClientChanges);
   useRegisterUnsavedChanges(`ticket-properties-location-${id}`, hasUnsavedLocationChanges);
 
@@ -734,6 +742,69 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 {requesterLocation.name}
               </p>
             ) : null}
+            <div className="mt-2 border-t border-[rgb(var(--color-border-100))] pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h5 className="text-sm font-medium">{t('properties.contactGroup', 'Contact group')}</h5>
+                  <p className="truncate text-sm text-[rgb(var(--color-text-600))]">
+                    {contactGroups.find((group) => group.group_id === ticket.contact_group_id)?.name
+                      ?? (ticket.contact_group_id
+                        ? t('properties.contactGroupAssigned', 'Group assigned')
+                        : t('properties.noContactGroup', 'No group selected'))}
+                  </p>
+                </div>
+                {onChangeContactGroup && client?.client_id && !isFieldFrozen('contact_group_id') && (
+                  <Button
+                    {...withDataAutomationId({ id: `${id}-edit-contact-group-btn` })}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedContactGroupId(ticket.contact_group_id ?? null);
+                      setShowContactGroupPicker((open) => !open);
+                    }}
+                    className="p-1 h-auto"
+                  >
+                    <Edit2 className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
+              {showContactGroupPicker && (
+                <div className="mt-2 space-y-2">
+                  <ContactPicker
+                    id={`${id}-contact-group-picker`}
+                    contacts={[]}
+                    value=""
+                    onValueChange={() => undefined}
+                    groups={contactGroups}
+                    contactGroupId={selectedContactGroupId}
+                    onContactGroupChange={setSelectedContactGroupId}
+                    clientId={client?.client_id}
+                    placeholder={t('properties.selectContactGroup', 'Select a contact group')}
+                  />
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      {...withDataAutomationId({ id: `${id}-cancel-contact-group-btn` })}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowContactGroupPicker(false)}
+                    >
+                      {t('actions.cancel', 'Cancel')}
+                    </Button>
+                    <Button
+                      {...withDataAutomationId({ id: `${id}-save-contact-group-btn` })}
+                      variant="default"
+                      size="sm"
+                      onClick={() => {
+                        void onChangeContactGroup?.(selectedContactGroupId);
+                        setShowContactGroupPicker(false);
+                      }}
+                    >
+                      {t('actions.save', 'Save')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
             {suggestedContactLocationId ? (
               <button
                 {...withDataAutomationId({ id: `${id}-contact-use-location` })}

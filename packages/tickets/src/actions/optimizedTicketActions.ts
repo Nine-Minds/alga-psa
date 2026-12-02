@@ -79,6 +79,7 @@ import { Knex } from 'knex';
 import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
 import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
 import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
+import { assertContactGroupBelongsToClient } from '@alga-psa/shared/models/contactGroups';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
@@ -3121,6 +3122,13 @@ export async function updateTicketInTransaction(
     const nextTeamId = validatedData.assigned_team_id ?? null;
     const updateData = { ...validatedData };
     delete updateData.assigned_team_id;
+    if (
+      updateData.client_id !== undefined &&
+      updateData.client_id !== currentTicket.client_id &&
+      !('contact_group_id' in updateData)
+    ) {
+      updateData.contact_group_id = null;
+    }
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it
@@ -3138,6 +3146,17 @@ export async function updateTicketInTransaction(
     }
     if ('subcategory_id' in updateData && !updateData.subcategory_id) {
       updateData.subcategory_id = null;
+    }
+    if ('contact_group_id' in updateData && !updateData.contact_group_id) {
+      updateData.contact_group_id = null;
+    }
+
+    // A contact group is client-scoped: one of another client would fan the
+    // notification out to the wrong people, so refuse it (same rule as the
+    // location and billing-profile checks on the other update paths).
+    if ('contact_group_id' in updateData && updateData.contact_group_id) {
+      const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
+      await assertContactGroupBelongsToClient(trx, tenant, updateData.contact_group_id, clientId);
     }
 
     // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
