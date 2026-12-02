@@ -2826,7 +2826,7 @@
         "uploading": "Uploaden…",
         "submit": "Uploaden",
         "tableCaption": "(tabel: {{table}})",
-        "recordCaption": "(record: {{recordId}})"
+        "recordCaption": "(gegevensrecord: {{recordId}})"
       },
       "detail": {
         "source": "Bron: {{system}}",
