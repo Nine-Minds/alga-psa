@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { ListOrdered } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -89,9 +90,17 @@ export default function CoManagedOverview({ initialClientId, purchasePool }: {
   ];
 
   return <div id="co-managed-overview" className="min-w-0 space-y-4">
-    <header>
-      <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.title')}</h1>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.description')}</p>
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.title')}</h1>
+        <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.description')}</p>
+      </div>
+      {admitted && <Button id="co-managed-overview-sla-priorities" variant="outline" size="sm" asChild>
+        <Link href="/msp/co-management/sla">
+          <ListOrdered className="mr-2 h-4 w-4" aria-hidden="true" />
+          {t('coManaged.overview.slaPriorities', { defaultValue: 'SLA priority mappings' })}
+        </Link>
+      </Button>}
     </header>
     {!admitted && <p id="co-managed-overview-readonly" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
       {t('coManaged.overview.readOnly', { defaultValue: 'Co-managed IT is read-only for this workspace. Existing relationships are shown; new setup is not available.' })}
@@ -100,11 +109,6 @@ export default function CoManagedOverview({ initialClientId, purchasePool }: {
     {!seatOpen && !purchasePool && capacity && <p id="co-managed-overview-capacity" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
       {t('coManaged.overview.capacity', { allocated: capacity.allocated, count: capacity.capacity,
         defaultValue: '{{allocated}} of {{count}} co-managed seats allocated.' })}
-    </p>}
-    {admitted && <p>
-      <Link id="co-managed-overview-sla-priorities" className="text-primary underline" href="/msp/co-management/sla">
-        {t('coManaged.overview.slaPriorities', { defaultValue: 'SLA priority mappings' })}
-      </Link>
     </p>}
     {admitted && initialClientId && <p>
       <Link id="co-managed-overview-selected-client" className="text-primary underline"
