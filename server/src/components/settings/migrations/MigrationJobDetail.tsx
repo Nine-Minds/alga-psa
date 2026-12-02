@@ -34,7 +34,7 @@ interface MigrationJobDetailProps {
 }
 
 const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
+  const { t, i18n } = useTranslation('msp/settings');
   const [details, setDetails] = useState<MigrationJobDetails | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
@@ -144,7 +144,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 ? t('importExport.migration.detail.source', { defaultValue: 'Source: {{system}}', system: details.sourceSystem })
                 : t('importExport.migration.detail.sourceNotDeclared', { defaultValue: 'Source system not declared' })}
               {details.producer ? ` · ${t('importExport.migration.detail.producer', { defaultValue: 'Producer: {{producer}}', producer: details.producer })}` : ''}
-              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt) })}`}
+              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
             </CardDescription>
           </div>
           <Button id="amp-back-to-jobs-button" variant="outline" onClick={onBack} className="w-full md:w-auto">

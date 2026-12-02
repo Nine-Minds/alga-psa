@@ -35,7 +35,7 @@ interface MigrationPreflightPanelProps {
  * blocking issues always disable the run button.
  */
 const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflightPanelProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
+  const { t, i18n } = useTranslation('msp/settings');
   const [report, setReport] = useState<PreflightResult | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(true);
   const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
@@ -196,7 +196,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
               <h4 className="text-sm font-medium text-foreground">
                 {t('importExport.migration.preflight.plan', { defaultValue: 'Plan' })}
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  {t('importExport.migration.preflight.preflightedAt', { defaultValue: 'Preflighted {{timestamp}}', timestamp: formatMigrationTimestamp(report.preflightedAt) })}
+                  {t('importExport.migration.preflight.preflightedAt', { defaultValue: 'Preflighted {{timestamp}}', timestamp: formatMigrationTimestamp(report.preflightedAt, i18n.language) })}
                 </span>
               </h4>
               <div className="flex gap-2">

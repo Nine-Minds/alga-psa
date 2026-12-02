@@ -34,7 +34,7 @@ interface MigrationJobsHomeProps {
 }
 
 const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
+  const { t, i18n } = useTranslation('msp/settings');
   const [jobs, setJobs] = useState<MigrationJobSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
@@ -126,7 +126,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
                       <TableCell>
                         <JobEntitySummary job={job} />
                       </TableCell>
-                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt)}</TableCell>
+                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt, i18n.language)}</TableCell>
                     </TableRow>
                   );
                 })}

@@ -23,7 +23,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     'msp/assets': JSON.parse(readFileSync(`${process.cwd()}/public/locales/${language}/msp/assets.json`, 'utf8')),
   }]));
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
-  return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace) }) };
+  return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
 const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn() }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
@@ -98,6 +98,39 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     expect(migrationTargetEntityLabel('future_target', t)).toBe('future_target');
   });
 
+
+  it('formats every timestamp with the application locale on an en-US host', async () => {
+    const timestamp = '2026-12-02T08:45:00Z';
+    const expectedLocale = language === 'es' ? 'es-419' : language === 'pt' ? 'pt-BR' : language;
+    const nativeFormat = Date.prototype.toLocaleString;
+    const expected = nativeFormat.call(new Date(timestamp), expectedLocale);
+    const format = vi.spyOn(Date.prototype, 'toLocaleString').mockImplementation(function (this: Date, locale, options) {
+      return nativeFormat.call(this, locale ?? 'en-US', options);
+    });
+    const dated = { ...details, state: 'completed' as const, createdAt: timestamp, completedAt: timestamp };
+    actions.jobs.mockResolvedValue([dated]);
+    actions.details.mockResolvedValue(dated);
+    actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [] });
+    actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [] }]);
+    try {
+      render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+      expect(await screen.findByText(expected)).toBeTruthy();
+      cleanup();
+      render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+      expect(await screen.findByText(new RegExp(copy().detail.uploaded.replace('{{timestamp}}', '').trim()))).toHaveTextContent(expected);
+      cleanup();
+      render(<MigrationPreflightPanel details={dated} onStateChanged={vi.fn()} />);
+      expect(await screen.findByText(translator()('importExport.migration.preflight.preflightedAt', { timestamp: expected }))).toBeTruthy();
+      cleanup();
+      render(<MigrationResultsPanel details={dated} />);
+      expect(await screen.findByText(translator()('importExport.migration.results.finishedAt', { timestamp: expected }))).toBeTruthy();
+      expect(await screen.findByText(expected)).toBeTruthy();
+      expect(format.mock.calls.length).toBeGreaterThanOrEqual(5);
+      for (const [locale] of format.mock.calls) expect(locale).toBe(expectedLocale);
+    } finally {
+      format.mockRestore();
+    }
+  });
 
   it('localizes seeded asset types while preserving tenant names, edits and saved slugs', async () => {
     const seeded = [

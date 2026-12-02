@@ -360,12 +360,13 @@ export function downloadTextFile(fileName: string, contents: string, mimeType: s
   URL.revokeObjectURL(url);
 }
 
-export function formatMigrationTimestamp(value: string | null | undefined): string {
+export function formatMigrationTimestamp(value: string | null | undefined, locale: string): string {
   if (!value) {
     return '—';
   }
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString();
+  const intlLocale = ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(intlLocale);
 }
 
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {

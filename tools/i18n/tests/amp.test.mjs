@@ -11,6 +11,19 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'];
 const read = path => JSON.parse(readFileSync(join(root, path), 'utf8'));
 const amp = (locale, namespace) => {
+  if (namespace === 'controls') {
+    const common = read(`server/public/locales/${locale}/common.json`);
+    const clients = read(`server/public/locales/${locale}/msp/clients.json`);
+    return {
+      clearSelection: common.form.clearSelection,
+      selected: common.form.selected,
+      loadError: common.messages.loadError,
+      searchClients: common.pickers.searchClients,
+      noClientsFound: common.pickers.noClientsFound,
+      inactive: clients.common.states.inactive,
+      ...Object.fromEntries(['activeClients', 'inactiveClients', 'allClients', 'allTypes', 'companies', 'individuals', 'filterByStatus', 'filterByType', 'clientTypes'].map(key => [key, clients.clientsPage[key]])),
+    };
+  }
   const pack = read(`server/public/locales/${locale}/msp/${namespace}.json`);
   return namespace === 'settings' ? pack.importExport.migration : pack.coManaged.ampExport;
 };
@@ -24,7 +37,7 @@ for (const locale of locales) {
     const glossary = read(`tools/i18n/${locale}/glossary.json`);
     const forbidden = forbiddenMatchers(glossary, glossary.dialect);
     const allowed = allowlistMatchers(glossary, glossary.dialect);
-    for (const namespace of ['settings', 'licensing']) {
+    for (const namespace of ['settings', 'licensing', 'controls']) {
       const source = collectLeaves(amp('en', namespace));
       const target = collectLeaves(amp(locale, namespace));
       const baseKeys = leaves => [...new Set([...leaves.keys()].map(key => key.replace(pluralPattern, '')))].sort();
@@ -56,7 +69,7 @@ for (const locale of locales) {
 }
 
 for (const locale of ['xx', 'yy']) test(`AMP ${locale} matches the repository pseudo-locale generator`, () => {
-  for (const namespace of ['settings', 'licensing']) {
+  for (const namespace of ['settings', 'licensing', 'controls']) {
     const target = collectLeaves(amp(locale, namespace));
     for (const [key, value] of collectLeaves(amp('en', namespace))) assert.equal(target.get(key), pseudoString(value, locale), `${locale}:${key}`);
   }

@@ -56,6 +56,11 @@ entity labels, custom field kinds, and run/cancel controls. Identifiers, source
 headers, user-defined names, and downloaded report data remain unchanged.
 Only unchanged seeded asset type names are translated; tenant overrides and
 custom type names retain their original text and saved slugs.
+Shared dropdown clear actions and client picker search, empty states, filters
+and known client types use `common` and `msp/clients` translations. Loaded client
+labels follow language changes without repeating searches. AMP timestamps use
+the selected application locale (es-419 and pt-BR for Spanish and Portuguese),
+while preserving the viewer’s timezone.
 
 Known action failures are translated at the presentation boundary, including
 permission failures and operations disallowed in a known job state. Errors

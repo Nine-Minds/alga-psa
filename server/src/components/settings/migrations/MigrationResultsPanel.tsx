@@ -51,7 +51,7 @@ interface MigrationResultsPanelProps {
  * plus a filterable drill-down into individual outcome records.
  */
 const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
+  const { t, i18n } = useTranslation('msp/settings');
   const [summary, setSummary] = useState<MigrationOutcomeSummary[]>([]);
   const [isLoadingSummary, setIsLoadingSummary] = useState(true);
   const [summaryError, setSummaryError] = useState<MigrationDisplayError | null>(null);
@@ -183,7 +183,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
           <h3 className="text-sm font-semibold text-foreground">{t('importExport.migration.results.title', { defaultValue: 'Results' })}</h3>
           <p className="text-sm text-muted-foreground">
             {details.completedAt
-              ? t('importExport.migration.results.finishedAt', { defaultValue: 'Finished {{timestamp}}.', timestamp: formatMigrationTimestamp(details.completedAt) })
+              ? t('importExport.migration.results.finishedAt', { defaultValue: 'Finished {{timestamp}}.', timestamp: formatMigrationTimestamp(details.completedAt, i18n.language) })
               : t('importExport.migration.results.noLongerRunning', { defaultValue: 'The job is no longer running.' })}{' '}
             {skipSentence ?? ''}
           </p>
@@ -365,7 +365,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                             )}
                           </TableCell>
                           <TableCell className="text-right text-sm">
-                            {formatMigrationTimestamp(record.createdAt)}
+                            {formatMigrationTimestamp(record.createdAt, i18n.language)}
                           </TableCell>
                         </TableRow>
                       );
