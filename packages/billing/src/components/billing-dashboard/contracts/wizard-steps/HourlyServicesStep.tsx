@@ -130,7 +130,6 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
   };
 
   const formatBillingFrequency = useFormatBillingFrequency();
-<<<<<<< HEAD
   // The frequency lives on each line, and a resumed line's own value is what the
   // save writes, so the group control reads and writes those lines. A Prepaid
   // Block entry states its own frequency too, and the block editor offers no
@@ -142,12 +141,10 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
     contractFrequency: data.billing_frequency,
     lines: [...data.hourly_services, ...(data.prepaid_block_drafts ?? [])],
   });
-=======
   // The wizard prefills both fields, so these are what the created lines will
   // bill under; an untouched wizard state still has the shared default.
   const effectiveMinimumBillableTime = data.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
   const effectiveRoundUpToNearest = data.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
->>>>>>> origin/main
   const hasAlternateBillingFrequency =
     alternateBillingFrequency !== undefined &&
     alternateBillingFrequency !== data.billing_frequency;
@@ -441,27 +438,6 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                 <strong>{t('wizardHourly.summary.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {data.hourly_services.length}
               </p>
-<<<<<<< HEAD
-              {data.minimum_billable_time !== undefined && (
-                <p>
-                  <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum Time:' })}</strong>{' '}
-                  {t('wizardHourly.summary.values.minutes', {
-                    defaultValue: '{{count}} minutes',
-                    count: data.minimum_billable_time,
-                  })}
-                </p>
-              )}
-              {data.round_up_to_nearest !== undefined && (
-                <p>
-                  <strong>{t('wizardHourly.summary.labels.roundUp', { defaultValue: 'Round Up:' })}</strong>{' '}
-                  {t('wizardHourly.summary.values.everyMinutes', {
-                    defaultValue: 'Every {{count}} minutes',
-                    count: data.round_up_to_nearest,
-                  })}
-                </p>
-              )}
-              {hasAlternateBillingFrequency && alternateBillingFrequency && (
-=======
               {/* An explicit 0 is "none", not "0 minutes": say what will bill. */}
               <p>
                 <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum Time:' })}</strong>{' '}
@@ -481,8 +457,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                       count: effectiveRoundUpToNearest,
                     })}
               </p>
-              {hasAlternateBillingFrequency && data.hourly_billing_frequency && (
->>>>>>> origin/main
+              {hasAlternateBillingFrequency && alternateBillingFrequency && (
                 <p>
                   <strong>
                     {t('wizardHourly.summary.labels.alternateFrequency', {

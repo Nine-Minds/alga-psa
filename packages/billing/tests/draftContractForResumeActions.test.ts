@@ -139,13 +139,10 @@ const makeKnex = (rows: {
     });
     builder.pluck = vi.fn(async () => []);
     builder.select = vi.fn(async () => {
-<<<<<<< HEAD
       if (table === 'contract_line_prepaid_blocks') {
         return rows.contract_line_prepaid_blocks ?? [];
       }
-=======
       if (table === 'contract_template_lines') return rows.contract_template_lines ?? [];
->>>>>>> origin/main
       if (table !== 'service_catalog_mode_defaults') {
         return [];
       }

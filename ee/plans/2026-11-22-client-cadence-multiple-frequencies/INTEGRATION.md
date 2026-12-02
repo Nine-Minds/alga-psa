@@ -1,7 +1,49 @@
 # Normal merge resolution: cadence and main
 
-All merges are **committed**. This record supersedes the earlier "awaiting a host
-commit" handoff.
+The recorded merges are **committed**. The latest repair and newly fetched main
+need a host handoff; see the 2026-12-02 entry below.
+
+## 2026-12-02: repair committed conflict markers
+
+The starting HEAD, `ed25381fc4`, is a two-parent merge of `c63f3634be` and
+`3949e8fd23`. There was no MERGE_HEAD or unmerged index entry, but two files
+contained committed conflict markers:
+
+- `HourlyServicesStep.tsx`: retain the per-line/prepaid alternate-frequency
+  resolver and main's effective hourly minimum/rounding values. Keep main's
+  zero/default wording and the cadence branch's resolved-frequency summary.
+- `draftContractForResumeActions.test.ts`: retain both the prepaid-block and
+  template-line query fixtures.
+
+Main's new hourly-copy case in `contractLineService.clientOwnedMutation.test.ts`
+also needed the destination client-cycle query fixture already present in its
+fixed-line sibling. It now exercises the copy with both cadence validation and
+explicit zero hourly terms.
+
+Validation: 18 focused suites passed across billing and server, including hourly
+defaults, alternate frequencies, prepaid resume, template choices, Quick Add
+notices, legacy action/REST edits, cycle-change confirmation, review rate labels,
+and first-invoice dates/copy. Billing application and tooling-test typechecks pass.
+Working-tree `git diff --check` and `git diff origin/main --check` pass.
+
+Fetched main is `de456807e7`, two commits beyond the integrated main parent:
+`ebd542f831` (co-managed seat presentation/diagnostics) and `de456807e7` (version
+bump). Their eight paths do not overlap this card's 267-path branch diff.
+Engine code and `ClientService.ts` remain identical to main; monthly valuation
+changes remain confined to effective frequency and its query inputs.
+
+**Host handoff:** Git staging/commit failed because the sandbox cannot create
+`/Users/natalliabukhtsik/Desktop/projects/alga-psa/.git/worktrees/alga-psa-mc12/index.lock`.
+No retry or broader permission was requested. Commit the five modified files,
+then merge fetched `origin/main` normally; do not reset or rebuild the branch.
+The repair is verified but remains unstaged. No push was attempted.
+
+Read-only verification of the card database `server_mc12` confirms
+`hatter@wonderland.com` already has the MSP Admin role, so no role write is needed.
+No browser was driven, no external resources were created, and the untracked
+`docs/evidence/alga-2026-0003120-draft/` directory was left untouched. Existing
+slot reproduction and successful browser evidence remain the prior ledger's
+evidence, not newly rerun checks.
 
 ## Recorded ancestry
 

@@ -339,6 +339,21 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
+Latest merge-repair round (2026-12-02): removed committed conflict markers from
+the Hourly wizard step and draft-resume fixture, preserving both per-line/prepaid
+cadence handling and main's hourly minimum/rounding behavior. Supplied the
+destination-cycle query fixture in main's new REST hourly-copy test. Eighteen
+focused suites pass, as do billing's application and tooling-test typechecks.
+The review rate-label and first-invoice-copy suites were explicitly run through
+the server configuration, which includes those colocated tests.
+
+Git metadata writes are sandbox-blocked, so these verified repairs await a host
+commit. Fetched main `de456807e7` has two additional, non-overlapping commits to
+merge from the host; the existing merges remain intact. See
+[the current handoff](INTEGRATION.md). The slot's sign-in account
+`hatter@wonderland.com` already has MSP Admin access (confirmed read-only);
+no database write, browser walkthrough, external resource or push this round.
+
 Latest round: the browser check's one reported regression, in the wizard's last
 two screens.
 

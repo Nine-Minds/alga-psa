@@ -590,6 +590,20 @@ describe('ContractLineService client-owned mutation paths', () => {
         return builder;
       }
 
+      // The cadence policy reads the destination cycle before copying the
+      // hourly terms, just as it does in the fixed-line case above.
+      if (table === 'contracts as ct') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return { billing_cycle: 'monthly' };
+          },
+        };
+        return builder;
+      }
+
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 
