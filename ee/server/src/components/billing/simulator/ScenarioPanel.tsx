@@ -13,6 +13,10 @@ import {
   isAdvanceTimingAllowedForLineType,
   resolveEffectiveBillingTiming,
 } from "@alga-psa/shared/billingClients/contractLineTimingRule";
+import {
+  hourlyMinutesOrNull,
+  wholeMinutes,
+} from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useCurrencyFormat } from "@alga-psa/ui/lib";
 import type {
@@ -869,6 +873,78 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       </span>
                     )}
                   </div>
+                  {line.contract_line_type === "Hourly" && (
+                    <>
+                      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                        <label className={fieldLabelClass}>
+                          {t(
+                            "contractSimulator.scenario.fields.lineMinimumBillableMinutes",
+                            {
+                              defaultValue: "Line minimum billable minutes",
+                            },
+                          )}
+                          <input
+                            aria-label={t(
+                              "contractSimulator.scenario.fields.lineMinimumBillableMinutes",
+                              {
+                                defaultValue: "Line minimum billable minutes",
+                              },
+                            )}
+                            type="number"
+                            min={0}
+                            className={fieldClass}
+                            placeholder={t(
+                              "contractSimulator.scenario.placeholders.fromServiceTerms",
+                              { defaultValue: "from services" },
+                            )}
+                            value={line.minimum_billable_time ?? ""}
+                            onChange={(event) =>
+                              updateLine(line.key, (draft) => {
+                                draft.minimum_billable_time =
+                                  event.target.value === ""
+                                    ? null
+                                    : wholeMinutes(event.target.value);
+                              })
+                            }
+                          />
+                        </label>
+                        <label className={fieldLabelClass}>
+                          {t(
+                            "contractSimulator.scenario.fields.lineRoundUpMinutes",
+                            { defaultValue: "Line round up to minutes" },
+                          )}
+                          <input
+                            aria-label={t(
+                              "contractSimulator.scenario.fields.lineRoundUpMinutes",
+                              { defaultValue: "Line round up to minutes" },
+                            )}
+                            type="number"
+                            min={0}
+                            className={fieldClass}
+                            placeholder={t(
+                              "contractSimulator.scenario.placeholders.fromServiceTerms",
+                              { defaultValue: "from services" },
+                            )}
+                            value={line.round_up_to_nearest ?? ""}
+                            onChange={(event) =>
+                              updateLine(line.key, (draft) => {
+                                draft.round_up_to_nearest =
+                                  event.target.value === ""
+                                    ? null
+                                    : wholeMinutes(event.target.value);
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+                      <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                        {t("contractSimulator.scenario.lineHourlyTermsHint", {
+                          defaultValue:
+                            "These bill the whole line. Leave blank to use each service's own terms; 0 means no minimum or no rounding.",
+                        })}
+                      </p>
+                    </>
+                  )}
                   {line.enable_overtime && (
                     <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                       <label className={fieldLabelClass}>
@@ -1174,6 +1250,32 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </label>
                           </div>
                         )}
+                        {config.configuration_type === "Hourly" &&
+                          hourlyMinutesOrNull(line.minimum_billable_time) !==
+                            null && (
+                            <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                              {t(
+                                "contractSimulator.scenario.hourlyMinimumOverriddenByLine",
+                                {
+                                  defaultValue:
+                                    "The line's minimum replaces this service's minimum.",
+                                },
+                              )}
+                            </p>
+                          )}
+                        {config.configuration_type === "Hourly" &&
+                          hourlyMinutesOrNull(line.round_up_to_nearest) !==
+                            null && (
+                            <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                              {t(
+                                "contractSimulator.scenario.hourlyRoundingOverriddenByLine",
+                                {
+                                  defaultValue:
+                                    "The line's rounding replaces this service's rounding.",
+                                },
+                              )}
+                            </p>
+                          )}
                         {config.configuration_type === "Usage" && (
                           <div className="mt-1.5 space-y-1.5">
                             <div className="grid grid-cols-2 gap-1.5">

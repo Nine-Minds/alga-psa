@@ -646,6 +646,8 @@
       "fixedInfoHeading": "About service rates below:",
       "minimumBillableTime": "Minimum Billable Time (minutes)",
       "minutesValue": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding",
       "roundUpToNearest": "Round Up To Nearest (minutes)",
       "title": "Contract Line Configuration",
       "usageInfo": "Usage-based contract lines are configured per service with unit rates.",
@@ -890,7 +892,13 @@
       "minimumBillableMinutes": "Minimum billable minutes",
       "roundUpToNearest": "Round up to nearest (minutes)",
       "servicesAndRates": "Services & Hourly Rates",
-      "title": "Time Billing Configuration"
+      "summaryMinimum": "Min {{count}} min",
+      "summaryNoMinimum": "No minimum",
+      "summaryNoRounding": "No rounding",
+      "summaryRounding": "Rounds to {{count}} min",
+      "summaryVariesByService": "Varies by service",
+      "title": "Time Billing Configuration",
+      "zeroHint": "Enter 0 for no minimum or no rounding."
     },
     "loading": "Loading contract line presets...",
     "selection": {
@@ -1022,7 +1030,8 @@
     "startDateLabel": "Line start date",
     "endDateLabel": "Line end date",
     "prepaidBlockTitle": "Prepaid Block",
-    "prepaidBlockDescription": "Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount."
+    "prepaidBlockDescription": "Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.",
+    "hourlyTermsZeroHint": "Enter 0 for no minimum or no rounding."
   },
   "pricingSchedules": {
     "list": {
@@ -1422,7 +1431,9 @@
       "unitRateFromCatalog": "Catalog price in the client's currency",
       "unitAmountLabel": "Recurring amount:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid Block"
+      "prepaidBlockKind": "Prepaid Block",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "editBasicsTitle": "Edit Template Basics",
     "editGuidanceTitle": "Edit Template Guidance",
@@ -1990,6 +2001,8 @@
         "everyMinutes": "Every {{count}} minutes",
         "hours": "{{count}} hours",
         "minutes": "{{count}} minutes",
+        "noMinimum": "No minimum",
+        "noRounding": "No rounding",
         "overageRatePerHour": "{{rate}}/hour",
         "rolloverDisabled": "Disabled",
         "rolloverEnabled": "Enabled"
@@ -2157,7 +2170,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/hour",
       "minimumTimeLabel": "Minimum Time:",
       "roundUpLabel": "Round Up:",
-      "minutesValue": "{{count}} minutes"
+      "minutesValue": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "usage": {
       "badgeCount": {
@@ -2229,7 +2244,8 @@
     "fromTemplatePriceSet": "From the template's {{currency}} rates",
     "noCurrencyAmount": "No {{currency}} amount. Enter one or the contract cannot be created.",
     "overtimeRate": "Overtime rate",
-    "bucketOverageRate": "Overage rate"
+    "bucketOverageRate": "Overage rate",
+    "hourlyTermsZeroHint": "Enter 0 for no minimum or no rounding."
   },
   "templateWizard": {
     "title": {
@@ -2488,7 +2504,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimum billable time:",
       "roundUpLabel": "Round up:",
-      "minutes": "{{count}} minutes"
+      "minutes": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "usage": {
       "unitLabel": "Unit:"
@@ -2732,7 +2750,9 @@
         "discountName": "Discount name",
         "discountType": "Discount type",
         "discountValue": "Discount value",
+        "lineMinimumBillableMinutes": "Line minimum billable minutes",
         "lineName": "Contract line name",
+        "lineRoundUpMinutes": "Line round up to minutes",
         "lineType": "Line type",
         "minimumBillableMinutes": "Minimum billable minutes",
         "minimumUsage": "Minimum usage",
@@ -2756,8 +2776,11 @@
         "quarterly": "Quarterly",
         "semi-annually": "Semi-annually"
       },
+      "hourlyMinimumOverriddenByLine": "The line's minimum replaces this service's minimum.",
+      "hourlyRoundingOverriddenByLine": "The line's rounding replaces this service's rounding.",
       "licenseSuffix": " · license",
       "lineCount": "{{count}} lines",
+      "lineHourlyTermsHint": "These bill the whole line. Leave blank to use each service's own terms; 0 means no minimum or no rounding.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "oneService": "1 service",
       "serviceCount": "{{count}} services",
@@ -2771,6 +2794,7 @@
       "oneTime": "one-time",
       "overtime": "overtime",
       "placeholders": {
+        "fromServiceTerms": "from services",
         "minimum": "minimum",
         "minimumMinutes": "minimum minutes",
         "overtimeRate": "overtime rate per hour",
@@ -2916,6 +2940,7 @@
       "recordInvalid": "One of the selected contract wizard records is no longer valid. Please refresh and try again.",
       "duplicate": "A matching contract wizard record already exists.",
       "resumeUnsupportedShape": "This draft can't be resumed in the wizard without changing its pricing: {{lines}}",
+      "resumeHourlyTermsVaryByService": "This draft can't be resumed in the wizard without changing its pricing: hourly minimum or rounding varies by service on line \"{{lineName}}\".",
       "fixedLineNoService": "Fixed line \"{{lineName}}\" has a recurring amount but no service to bill it on. Add a service before finishing.",
       "templateAmountsMissing": "Cannot create contract in {{currency}}. The following amounts have no {{currency}} value: {{amounts}}. Enter an amount for each, or add {{currency}} rates to the template.",
       "currencyPricingMissing": "Cannot create contract in {{currency}}. No {{currency}} price is set for: {{services}}.",

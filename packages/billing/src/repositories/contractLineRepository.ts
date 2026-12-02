@@ -32,6 +32,8 @@ import {
   type TemplateAmountSlotKind,
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveClonedRate } from '../lib/billing/pricing/resolveFixedLineRate';
+import { hourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import { resolveUsageMeasurementRevision } from '../lib/billing/usageMeasurementTransitions';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from '@alga-psa/shared/billingClients/fixedMemberRate';
 
@@ -47,6 +49,9 @@ export type DetailedContractLine = IContractLineMapping & {
   start_date?: string | null;
   end_date?: string | null;
   billing_cycle_alignment?: 'start' | 'end' | 'prorated';
+  /** The line's own hourly terms; null = the per-service copy applies. */
+  minimum_billable_time?: number | null;
+  round_up_to_nearest?: number | null;
 };
 
 type TenantScopedKnex = Knex | Knex.Transaction;
@@ -166,6 +171,8 @@ export async function fetchDetailedContractLines(
         'lines.invoice_line_subtitle',
         'lines.line_type as contract_line_type',
         'lines.billing_frequency',
+        'lines.minimum_billable_time',
+        'lines.round_up_to_nearest',
         'fixed.base_rate as default_rate',
         'fixed.enable_proration as template_enable_proration',
         'fixed.billing_cycle_alignment as template_billing_cycle_alignment',
@@ -185,6 +192,10 @@ export async function fetchDetailedContractLines(
       invoice_line_description: row.invoice_line_description ?? null,
       invoice_line_subtitle: row.invoice_line_subtitle ?? null,
       billing_frequency: row.billing_frequency,
+      // The line's own hourly terms; null means the per-service copy applies.
+      // Readers resolve line-first like the engine, so they have to be carried.
+      minimum_billable_time: hourlyMinutesOrNull(row.minimum_billable_time),
+      round_up_to_nearest: hourlyMinutesOrNull(row.round_up_to_nearest),
       rate:
         row.custom_rate !== undefined && row.custom_rate !== null
           ? Number(row.custom_rate)
@@ -224,6 +235,8 @@ export async function fetchDetailedContractLines(
       'cl.billing_frequency',
       'cl.enable_proration',
       'cl.billing_cycle_alignment',
+      'cl.minimum_billable_time',
+      'cl.round_up_to_nearest',
     ])
     .orderBy('cl.display_order', 'asc');
 
@@ -240,6 +253,10 @@ export async function fetchDetailedContractLines(
       invoice_line_description: row.invoice_line_description ?? null,
       invoice_line_subtitle: row.invoice_line_subtitle ?? null,
       billing_frequency: row.billing_frequency,
+      // Same as the template branch: the line-level terms the engine bills
+      // first, so a reader resolving line-first sees the stored value.
+      minimum_billable_time: hourlyMinutesOrNull(row.minimum_billable_time),
+      round_up_to_nearest: hourlyMinutesOrNull(row.round_up_to_nearest),
       rate: row.custom_rate !== undefined && row.custom_rate !== null ? Number(row.custom_rate) : null,
       enable_proration: row.enable_proration ?? false,
       start_date: row.start_date ?? null,
@@ -1159,11 +1176,11 @@ export async function cloneTemplateLineToContract(
         const hourlyMinimum =
           edits.minimum_billable_time !== undefined
             ? edits.minimum_billable_time
-            : templateHourly?.minimum_billable_time ?? templateLine.minimum_billable_time ?? 15;
+            : templateHourly?.minimum_billable_time ?? templateLine.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
         const hourlyRoundUp =
           edits.round_up_to_nearest !== undefined
             ? edits.round_up_to_nearest
-            : templateHourly?.round_up_to_nearest ?? templateLine.round_up_to_nearest ?? 15;
+            : templateHourly?.round_up_to_nearest ?? templateLine.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
 
         // Overtime precedence: edit > resolved slot amount > the line's resolved
         // overtime rate (same fallback the template columns had).
@@ -1678,6 +1695,13 @@ export interface TemplateLineServiceView {
   /** Any `service_prices` row exists for this service in the client's currency. */
   has_currency_price: boolean;
   unit_of_measure: string | null;
+  /**
+   * Per-service hourly terms (Hourly lines). These are what the cloned line
+   * bills under when the template line itself carries none — which is the
+   * usual case for a wizard-built template — so the wizard shows them.
+   */
+  minimum_billable_time: number | null;
+  round_up_to_nearest: number | null;
 }
 
 export interface TemplateLinePoolView {
@@ -1773,6 +1797,16 @@ export async function fetchTemplateLineViews(
             .where('config_id', configuration.config_id)
             .first()
         : undefined;
+      const hourly = configuration && lineType === 'Hourly'
+        ? await tenantScopedTable(knex, tenant, 'contract_template_line_service_hourly_config')
+            .where('config_id', configuration.config_id)
+            .first('minimum_billable_time', 'round_up_to_nearest')
+        : undefined;
+      // Match cloneTemplateLineToContract's authoring fallback. Legacy templates
+      // can have a base Hourly configuration without its typed row; cloning
+      // creates that row with defaults. No base configuration means no clone.
+      const clonesHourly = configuration &&
+        ((configuration.configuration_type ?? lineType) === 'Hourly' || hourly);
       const currencyRate =
         lineType === 'Fixed'
           ? rates.modeDefaults.get(service.service_id) ?? null
@@ -1789,6 +1823,12 @@ export async function fetchTemplateLineViews(
         bucket_overage_rate: field('legacy_bucket_overage_rate', ids),
         has_currency_price: rates.pricedServiceIds.has(service.service_id) || currencyRate !== null,
         unit_of_measure: usage?.unit_of_measure ?? catalogRow?.unit_of_measure ?? null,
+        minimum_billable_time: clonesHourly
+          ? hourlyMinutesOrNull(hourly?.minimum_billable_time ?? line.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES)
+          : null,
+        round_up_to_nearest: clonesHourly
+          ? hourlyMinutesOrNull(hourly?.round_up_to_nearest ?? line.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES)
+          : null,
       });
     }
 
