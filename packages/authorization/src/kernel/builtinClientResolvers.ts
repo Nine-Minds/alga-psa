@@ -28,6 +28,7 @@ const phaseProjectHop = { column: 'project_id', table: 'projects', parentColumn:
 const ownedBy = {
   client: { table: 'clients', idColumn: 'client_id', clientColumn },
   contact: { table: 'contacts', idColumn: 'contact_name_id', clientColumn },
+  contactGroup: { table: 'contact_groups', idColumn: 'group_id', clientColumn },
   ticket: { table: 'tickets', idColumn: 'ticket_id', clientColumn },
   project: { table: 'projects', idColumn: 'project_id', clientColumn },
   projectTask: {
@@ -83,6 +84,7 @@ export const BUILTIN_CLIENT_RESOLVERS: Readonly<Record<string, Entries>> = {
   document_entity: entries({
     client: ownedBy.client,
     contact: ownedBy.contact,
+    contact_group: ownedBy.contactGroup,
     ticket: ownedBy.ticket,
     asset: ownedBy.asset,
     contract: ownedBy.contract,

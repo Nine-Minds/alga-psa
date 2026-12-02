@@ -45,6 +45,16 @@ describe('parentVisibleViaChildClients', () => {
     expect(bindings).toEqual(expect.arrayContaining(['ticket', 'client-a', 'client-b']));
   });
 
+  it('scopes contact-group document associations through the group client and tenant', () => {
+    const hook = parentVisibleViaChildClients(documentParent, documentRefs);
+    const { sql, bindings } = db('documents as d').modify((q) => hook(q, ['client-a'])).toSQL().toNative();
+
+    expect(sql).toContain('from "contact_groups" as "p0"');
+    expect(sql).toContain('"p0"."tenant" = "document_associations_scope"."tenant"');
+    expect(sql).toContain('"p0"."group_id" = "document_associations_scope"."entity_id"');
+    expect(bindings).toEqual(expect.arrayContaining(['contact_group', 'client-a']));
+  });
+
   it('denies, without a subquery, when the client set is empty', () => {
     const hook = parentVisibleViaChildClients(documentParent, documentRefs);
     const { sql } = db('documents as d').modify((q) => hook(q, [])).toSQL().toNative();
