@@ -1840,6 +1840,9 @@
     "validateDeletionFailed": "No se pudo validar la eliminación. Inténtelo de nuevo.",
     "deleteTicketUnexpected": "Se produjo un error inesperado al eliminar el ticket.",
     "action": {
+      "bundledAssignmentLocked": "Este ticket está agrupado; la asignación está bloqueada. Actualice el ticket principal.",
+      "assigneeOutOfScope": "Esto dejaría a un técnico de TI del cliente con trabajo fuera de su ámbito. Estos técnicos solo trabajan en tickets de su propio cliente, en tableros compartidos con ellos.",
+      "assigneeInvalid": "No se pueden asignar uno o más agentes seleccionados. Seleccione agentes internos activos e inténtelo de nuevo.",
       "ticketNotFound": "Ticket no encontrado. Es posible que se haya eliminado o movido. Actualice la página e inténtelo de nuevo.",
       "ticketResourceNotFound": "Recurso del ticket no encontrado. Actualice la página e inténtelo de nuevo.",
       "agentAlreadyAssigned": "Este usuario ya está asignado como agente adicional.",
@@ -1940,6 +1943,9 @@
       "deleteDenied": "Permiso denegado: no se pueden eliminar categorías de tickets"
     },
     "import": {
+      "saveRowFailed": "No se pudo guardar esta fila de importación. Compruebe los campos obligatorios y las referencias asignadas.",
+      "teamLeadMissingRow": "Fila {{row}}: el equipo \"{{team}}\" no tiene responsable",
+      "rowCreateFailed": "Fila {{row}}: No se pudo crear el ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Uno de los valores de ticket importados no es válido. Actualice los datos de referencia e inténtelo de nuevo.",
       "conflict": "Un registro de importación de tickets entra en conflicto con un registro existente. Revise clientes, contactos, estados, prioridades, categorías o etiquetas duplicados.",
       "referenceMissing": "No se encontró un cliente, contacto, tablero, estado, prioridad, categoría, equipo o usuario referenciado. Actualice los datos de referencia e inténtelo de nuevo.",

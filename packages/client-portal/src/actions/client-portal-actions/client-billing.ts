@@ -33,7 +33,7 @@ import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
-import { computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
+import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
 import {
   actionError,
@@ -1429,7 +1429,10 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
       const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
       const query = db.table('hour_blocks as hb');
       db.tenantJoin(query, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
-      db.tenantJoin(query, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      query.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
+      });
       db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const rows = await query
         .where({ 'hb.client_id': clientId, 'hb.status': 'active' })
@@ -1523,7 +1526,11 @@ export const getClientHourBlockBurnHistory = withAuth(async (user, { tenant }): 
       db.tenantJoin(query, 'time_entries as te', 'hba.time_entry_id', 'te.entry_id', { type: 'left' });
       db.tenantJoin(query, 'tickets as tk', 'te.work_item_id', 'tk.ticket_id', { type: 'left' });
       db.tenantJoin(query, 'project_tasks as pt', 'te.work_item_id', 'pt.task_id', { type: 'left' });
-      db.tenantJoin(query, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      // Burn history belongs to the owner on the entry's work date, even after renewal.
+      query.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, trx.raw('te.work_date::text'), 'contract_line_id'));
+      });
       db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const rows = await query
         .where({ 'hb.client_id': clientId })

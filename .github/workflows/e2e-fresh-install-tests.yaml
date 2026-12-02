@@ -1692,9 +1692,8 @@ jobs:
         timeout-minutes: 3
         run: node --test scripts/tests/development-runtime-permissions.test.mjs
 
-      # The setup chain shares the owned, expiring quarantine (scripts/lib/quarantine.json)
-      # and must not fail the job carrying other browser gates. Readiness records a missing
-      # Teams verdict as quarantined-failing and re-arms when the entry expires.
+      # The setup chain shares a job with other browser gates. Readiness enforces
+      # the Teams verdict separately, including when a setup failure prevents it.
       - name: Start explicit Teams development configuration
         id: teams_development_server
         if: ${{ !cancelled() && steps.shard.outputs.teams == 'true' && steps.capture_creds.outcome == 'success' }}

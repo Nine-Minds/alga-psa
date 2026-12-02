@@ -1232,6 +1232,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Der Verlängerungsentwurf „{{draftName}}“ ({{draftDates}}) ist mit {{contractName}} verknüpft. Beim Ersetzen wird diese Verknüpfung aufgehoben – der Entwurf bleibt als gewöhnlicher Vertragsentwurf bestehen und schließt diese Verlängerung nicht mehr ab – und es wird ein neuer Entwurf für die endende Laufzeit erstellt.",
+        "title": "Verlängerungsentwurf ersetzen?"
+      },
       "terminate": {
         "clientSuffix": " für {{clientName}}",
         "message": "Möchten Sie \"{{contractName}}\"{{clientSuffix}} wirklich beenden?",
@@ -1243,6 +1247,17 @@
     },
     "errors": {
       "failedToFetch": "Kundenverträge konnten nicht abgerufen werden"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Tage seit Ende",
+        "endedOn": "Laufzeit endete"
+      },
+      "description": "Verträge mit automatischer Verlängerung, deren Laufzeit bereits endete. Sie werden nicht automatisch verlängert oder nachberechnet: Erstellen Sie einen Verlängerungsentwurf, passen Sie dessen Daten an und aktivieren Sie ihn, oder bestätigen Sie die Nichtverlängerung.",
+      "title": "Abgelaufene Verträge mit automatischer Verlängerung",
+      "lookback": "Laufzeiten, die in den letzten {{days}} Tagen endeten.",
+      "truncated": "Es werden nur die letzten {{shown}} angezeigt.",
+      "loadMore": "Weiter"
     },
     "loading": "Kundenverträge werden geladen...",
     "po": {
@@ -1259,18 +1274,22 @@
     },
     "toasts": {
       "failedToActivate": "Vertrag konnte nicht aktiviert werden",
+      "failedToCreateRenewalDraft": "Verlängerungsentwurf konnte nicht erstellt werden",
       "failedToDelete": "Vertrag konnte nicht gelöscht werden",
       "failedToMarkNonRenewing": "Verlängerung konnte nicht als nicht verlängernd markiert werden",
       "failedToMarkRenewing": "Verlängerung konnte nicht als verlängernd markiert werden",
       "failedToRestore": "Vertrag konnte nicht wiederhergestellt werden",
       "failedToResumeDraft": "Entwurf konnte nicht fortgesetzt werden",
-      "failedToTerminate": "Vertrag konnte nicht beendet werden"
+      "failedToTerminate": "Vertrag konnte nicht beendet werden",
+      "renewalDraftStartsToday": "Diese Laufzeit war bereits beendet, daher beginnt der Verlängerungsentwurf heute ({{date}}) und nicht am Tag nach dem alten Enddatum. Prüfen Sie die Daten, bevor Sie ihn aktivieren."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Verlängerungsentwurf erstellen",
         "markNonRenewing": "Als nicht verlängernd markieren",
         "markRenewing": "Als verlängernd markieren",
-        "openMenu": "Verlängerungsaktionen öffnen"
+        "openMenu": "Verlängerungsaktionen öffnen",
+        "replaceRenewalDraft": "Verlängerungsentwurf ersetzen"
       },
       "columns": {
         "actions": "Aktionen",
@@ -1278,6 +1297,8 @@
         "contract": "Vertrag",
         "daysUntilDue": "Tage bis zur Fälligkeit",
         "decisionDue": "Entscheidung fällig",
+        "renewal": "Verlängerung",
+        "renewalDraft": "Verlängerungsentwurf",
         "status": "Status",
         "type": "Typ"
       },
@@ -1285,6 +1306,15 @@
       "empty": "Keine bevorstehenden Verlängerungen für den ausgewählten Zeitraum.",
       "filterAriaLabel": "Bevorstehende Verlängerungen filtern",
       "filterPlaceholder": "Bevorstehende Verlängerungen filtern...",
+      "openEnded": "unbefristet",
+      "overdueDays": "{{count}} Tage überfällig",
+      "renewal": {
+        "auto": "Verlängert sich automatisch am {{date}}",
+        "manual": "Manuell",
+        "none": "Keine",
+        "termMonths": "{{count}} Mon.",
+        "until": "bis {{date}}"
+      },
       "status": {
         "completed": "Abgeschlossen",
         "nonRenewing": "Nicht verlängernd",
@@ -2867,7 +2897,8 @@
       "notAllowed": "Einer der Vertragswerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "missingField": "Erforderliches Vertragsfeld fehlt.",
       "missingFieldNamed": "Erforderliches Vertragsfeld fehlt: {{field}}.",
-      "deleteFailed": "Beim Löschen dieses Vertrags ist ein Fehler aufgetreten. Nennen Sie dem Support die Referenz {{ref}}."
+      "deleteFailed": "Beim Löschen dieses Vertrags ist ein Fehler aufgetreten. Nennen Sie dem Support die Referenz {{ref}}.",
+      "clientScopeDenied": "Zugriff verweigert: Verträge dieses Kunden können nicht aktualisiert werden"
     },
     "wizard": {
       "permissions": {
@@ -2890,7 +2921,8 @@
       "currencyPricingMissing": "Der Vertrag kann nicht in {{currency}} erstellt werden. Für folgende Services ist kein Preis in {{currency}} hinterlegt: {{services}}.",
       "invalidTemplateCurrency": "„{{currency}}“ ist kein gültiger ISO-4217-Währungscode",
       "templateCurrencyHasPriceSet": "Diese Vorlage hat bereits eine Preisliste in {{currency}}. Löschen Sie sie, bevor {{currency}} die Basiswährung wird.",
-      "standingTerms": "Dieser Entwurf enthält dauerhafte Rabattbedingungen. Bearbeiten Sie die Registerkarten Positionen und Rabatte, um diese Bedingungen beizubehalten."
+      "standingTerms": "Dieser Entwurf enthält dauerhafte Rabattbedingungen. Bearbeiten Sie die Registerkarten Positionen und Rabatte, um diese Bedingungen beizubehalten.",
+      "renewalDraftNotResumable": "Dieser Verlängerungsentwurf wurde aus dem verlängerten Vertrag kopiert; der Einrichtungsassistent kann ihn nicht bearbeiten, ohne seine Vertragslinien neu aufzubauen. Prüfen und aktivieren Sie ihn auf der Vertragsseite."
     },
     "pricingSchedule": {
       "endAfterEffective": "Das Enddatum muss nach dem Gültigkeitsdatum liegen",
@@ -2907,7 +2939,8 @@
         "read": "Berechtigung verweigert: Verlängerungswarteschlange kann nicht gelesen werden",
         "update": "Berechtigung verweigert: Verlängerungswarteschlange kann nicht aktualisiert werden",
         "ownerOtherTenant": "Berechtigung verweigert: Verlängerungen können keinem Benutzer eines anderen Mandanten zugewiesen werden.",
-        "contractOtherTenant": "Berechtigung verweigert: Die Verlängerung kann nicht mit einem Vertrag eines anderen Mandanten abgeschlossen werden."
+        "contractOtherTenant": "Berechtigung verweigert: Die Verlängerung kann nicht mit einem Vertrag eines anderen Mandanten abgeschlossen werden.",
+        "clientScope": "Zugriff verweigert: Für diesen Kunden kann kein Verlängerungsentwurf erstellt werden"
       },
       "clientContractIdRequired": "Die Vertrags-ID des Kunden ist erforderlich.",
       "workItemNotFound": "Verlängerungsvorgang nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -2918,7 +2951,19 @@
       "ownerUnavailable": "Der ausgewählte Verantwortliche für die Verlängerung ist nicht mehr verfügbar. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "activatedContractIdRequired": "Die ID des aktivierten Verlängerungsvertrags ist erforderlich.",
       "contractNotActive": "Der aktivierte Verlängerungsvertrag ist nicht mehr aktiv. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "manualRetryDueOnly": "Ein manueller Wiederholungsversuch ist nur für fällige Verlängerungszyklen möglich."
+      "manualRetryDueOnly": "Ein manueller Wiederholungsversuch ist nur für fällige Verlängerungszyklen möglich.",
+      "draftDatesNotComputable": "Dieser Vertrag hat keine verwertbaren Laufzeitdaten, daher kann ein Verlängerungsentwurf nicht datiert werden. Legen Sie zuerst das Startdatum fest.",
+      "draftSystemManaged": "Systemverwaltete Standardverträge dienen nur der Zuordnung und können daher nicht verlängert werden.",
+      "draftStatusNotEligible": "Ein Verlängerungsentwurf kann nur erstellt werden, solange die Verlängerung offen ist.",
+      "activation": {
+        "startsBeforeSourceStart": "Der Verlängerungsvertrag beginnt am {{successorStart}}, also am oder vor dem Beginn der auslaufenden Laufzeit ({{sourceStart}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es auf die verlängerte Laufzeit folgt.",
+        "assignmentActivationRequired": "Verwenden Sie „Auf aktiv setzen“ für die Zuordnung des Verlängerungsentwurfs.",
+        "conflictingSuccessor": "Dieser Verlängerungsvorgang ist mit einem anderen Folgevertrag verknüpft oder bereits abgeschlossen. Aktualisieren Sie die Verlängerungsliste und öffnen Sie den verknüpften Vertrag.",
+        "ambiguousSourceAssignment": "Mehrere ursprüngliche Zuordnungen passen zu dieser Verlängerung. Verknüpfen Sie den Entwurf vor der Aktivierung mit genau einem Verlängerungsvorgang.",
+        "sourceInvoicedPastBoundary": "Für den auslaufenden Vertrag gibt es bereits eine Rechnung, die Leistungen ab dem {{successorStart}} abdeckt (Rechnung {{invoice}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es nach dem abgerechneten Zeitraum beginnt.",
+        "successorAssignmentInactive": "Dieser Verlängerungsvertrag hat noch keine aktive Kundenzuweisung. Setzen Sie die Zuweisung auf aktiv, um die Verlängerung abzuschließen.",
+        "notLinked": "Dieser Vertrag ist nicht die Verlängerung dieses Vertrags. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+      }
     }
   },
   "wizardFirstInvoice": {

@@ -1232,6 +1232,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "O rascunho de renovação «{{draftName}}» ({{draftDates}}) está ligado a {{contractName}}. Ao substituí-lo, esse rascunho é desligado — permanece como um rascunho de contrato comum e deixa de concluir esta renovação — e é criado um novo rascunho para o prazo que está a terminar.",
+        "title": "Substituir o rascunho de renovação?"
+      },
       "terminate": {
         "clientSuffix": "para {{clientName}}",
         "message": "Tem certeza de que deseja encerrar \"{{contractName}}\"{{clientSuffix}}?",
@@ -1243,6 +1247,17 @@
     },
     "errors": {
       "failedToFetch": "Falha ao buscar contratos de cliente"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dias desde o fim",
+        "endedOn": "Prazo terminado"
+      },
+      "description": "Contratos com renovação automática cujo prazo já terminou. Não são renovados nem faturados retroativamente de forma automática: crie um rascunho de renovação, ajuste as datas e ative-o, ou confirme a não renovação.",
+      "title": "Contratos com renovação automática expirados",
+      "lookback": "Prazos que terminaram nos últimos {{days}} dias.",
+      "truncated": "Apenas os {{shown}} mais recentes são listados.",
+      "loadMore": "Próximo"
     },
     "loading": "Carregando contratos de cliente...",
     "po": {
@@ -1259,18 +1274,22 @@
     },
     "toasts": {
       "failedToActivate": "Falha ao ativar o contrato",
+      "failedToCreateRenewalDraft": "Não foi possível criar o rascunho de renovação",
       "failedToDelete": "Falha ao excluir contrato",
       "failedToMarkNonRenewing": "Falha ao marcar a renovação como não renovável",
       "failedToMarkRenewing": "Falha ao marcar a renovação como renovada",
       "failedToRestore": "Falha ao restaurar o contrato",
       "failedToResumeDraft": "Falha ao retomar o rascunho",
-      "failedToTerminate": "Não foi possível rescindir o contrato"
+      "failedToTerminate": "Não foi possível rescindir o contrato",
+      "renewalDraftStartsToday": "Este prazo já havia terminado, portanto o rascunho de renovação começa hoje ({{date}}) e não no dia seguinte à data de fim anterior. Revise as datas antes de ativá-lo."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Criar rascunho de renovação",
         "markNonRenewing": "Marcar como não renovável",
         "markRenewing": "Marca renovando",
-        "openMenu": "Ações de renovação abertas"
+        "openMenu": "Ações de renovação abertas",
+        "replaceRenewalDraft": "Substituir rascunho de renovação"
       },
       "columns": {
         "actions": "Ações",
@@ -1278,6 +1297,8 @@
         "contract": "Contrato",
         "daysUntilDue": "Dias até o vencimento",
         "decisionDue": "Decisão vencida",
+        "renewal": "Renovação",
+        "renewalDraft": "Rascunho de renovação",
         "status": "Status",
         "type": "Tipo"
       },
@@ -1285,6 +1306,15 @@
       "empty": "Não há renovações futuras para a janela selecionada.",
       "filterAriaLabel": "Filtre as próximas renovações",
       "filterPlaceholder": "Filtrar as próximas renovações...",
+      "openEnded": "sem data de fim",
+      "overdueDays": "{{count}} dias em atraso",
+      "renewal": {
+        "auto": "Renova automaticamente em {{date}}",
+        "manual": "Manual",
+        "none": "Nenhuma",
+        "termMonths": "{{count}} meses",
+        "until": "até {{date}}"
+      },
       "status": {
         "completed": "Concluído",
         "nonRenewing": "Não renovável",
@@ -2867,7 +2897,8 @@
       "notAllowed": "Um dos valores do contrato não é permitido. Revise o formulário e tente novamente.",
       "missingField": "Falta um campo obrigatório do contrato.",
       "missingFieldNamed": "Falta um campo obrigatório do contrato: {{field}}.",
-      "deleteFailed": "Algo deu errado ao excluir este contrato. Informe a referência {{ref}} ao contatar o suporte."
+      "deleteFailed": "Algo deu errado ao excluir este contrato. Informe a referência {{ref}} ao contatar o suporte.",
+      "clientScopeDenied": "Permissão negada: não é possível atualizar os contratos deste cliente"
     },
     "wizard": {
       "permissions": {
@@ -2890,7 +2921,8 @@
       "currencyPricingMissing": "Não é possível criar o contrato em {{currency}}. Não há preço em {{currency}} definido para: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" não é um código de moeda ISO 4217 válido",
       "templateCurrencyHasPriceSet": "Este modelo já tem uma tabela de preços em {{currency}}. Elimine-a antes de tornar {{currency}} a moeda base.",
-      "standingTerms": "Este rascunho contém condições de desconto recorrentes. Edite os separadores Linhas e Descontos para as preservar."
+      "standingTerms": "Este rascunho contém condições de desconto recorrentes. Edite os separadores Linhas e Descontos para as preservar.",
+      "renewalDraftNotResumable": "Este rascunho de renovação foi copiado do contrato que ele renova, portanto o assistente de configuração não pode editá-lo sem reconstruir as linhas do contrato. Revise-o e ative-o na página do contrato."
     },
     "pricingSchedule": {
       "endAfterEffective": "A data de término deve ser posterior à data de vigência",
@@ -2907,7 +2939,8 @@
         "read": "Permissão negada: não é possível ler a fila de renovações",
         "update": "Permissão negada: não é possível atualizar a fila de renovações",
         "ownerOtherTenant": "Permissão negada: não é possível atribuir renovações a um usuário de outro tenant.",
-        "contractOtherTenant": "Permissão negada: não é possível concluir a renovação com um contrato de outro tenant."
+        "contractOtherTenant": "Permissão negada: não é possível concluir a renovação com um contrato de outro tenant.",
+        "clientScope": "Permissão negada: não é possível criar um rascunho de renovação para este cliente"
       },
       "clientContractIdRequired": "O id do contrato do cliente é obrigatório.",
       "workItemNotFound": "Item de trabalho de renovação não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
@@ -2918,7 +2951,19 @@
       "ownerUnavailable": "O responsável de renovação selecionado não está mais disponível. Atualize a página e tente novamente.",
       "activatedContractIdRequired": "O id do contrato de renovação ativado é obrigatório.",
       "contractNotActive": "O contrato de renovação ativado não está mais ativo. Atualize a página e tente novamente.",
-      "manualRetryDueOnly": "A nova tentativa manual só está disponível para ciclos de renovação vencidos."
+      "manualRetryDueOnly": "A nova tentativa manual só está disponível para ciclos de renovação vencidos.",
+      "draftDatesNotComputable": "Este contrato não tem datas de prazo utilizáveis, portanto não é possível definir as datas de um rascunho de renovação. Defina primeiro a data de início.",
+      "draftSystemManaged": "Os contratos padrão gerenciados pelo sistema servem apenas para atribuição, portanto não podem ser renovados.",
+      "draftStatusNotEligible": "Um rascunho de renovação só pode ser criado enquanto a renovação estiver aberta.",
+      "activation": {
+        "startsBeforeSourceStart": "O contrato de renovação começa em {{successorStart}}, na data de início do prazo que está terminando ou antes dela ({{sourceStart}}). Ajuste a data de início do rascunho de renovação para que ela venha depois do prazo renovado.",
+        "assignmentActivationRequired": "Use «Definir como ativo» na atribuição do rascunho de renovação.",
+        "conflictingSuccessor": "Esta renovação está vinculada a outro contrato sucessor ou já foi concluída. Atualize a fila de renovações e abra o contrato vinculado.",
+        "ambiguousSourceAssignment": "Mais de uma atribuição de origem corresponde a esta renovação. Vincule o rascunho a um único item de renovação antes de ativá-lo.",
+        "sourceInvoicedPastBoundary": "O contrato que está terminando já tem uma fatura que cobre serviços a partir de {{successorStart}} (fatura {{invoice}}). Ajuste a data de início do rascunho de renovação para que comece após o período faturado.",
+        "successorAssignmentInactive": "Este contrato de renovação ainda não tem uma atribuição de cliente ativa. Ative a atribuição para concluir a renovação.",
+        "notLinked": "Esse contrato não é a renovação deste contrato. Atualize a página e tente novamente."
+      }
     }
   },
   "wizardFirstInvoice": {

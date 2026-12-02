@@ -275,7 +275,7 @@ const installPersistedRecurringExecutionHarness = (
     }),
   );
 
-  (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
+  const knex: any = vi.fn().mockImplementation((tableName: string) => {
     if (tableName === "clients") {
       return buildQuery({
         client_id: "client-1",
@@ -288,6 +288,11 @@ const installPersistedRecurringExecutionHarness = (
 
     return buildQuery(null);
   });
+  // The hour-block draw/coverage lookups resolve the block's owner on the
+  // work date through blockOwnerAtDate, which wraps its COALESCE in
+  // knex.raw — unneeded before the owner could change mid-term.
+  knex.raw = vi.fn().mockImplementation((sql: string, bindings?: any[]) => ({ sql, bindings }));
+  (engine as any).knex = knex;
 };
 
 describe("BillingEngine billing timing", () => {

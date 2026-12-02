@@ -79,6 +79,29 @@ export function unwrapAssetActionResult<T>(value: T | AssetActionError): T {
 
 export function assetActionErrorFrom(error: unknown): AssetActionError | null {
   if (error && typeof error === 'object') {
+    const assignment = error as { name?: string; kind?: string; code?: string; reason?: string };
+    if (assignment.code === 'HUMAN_WORK_ASSIGNEE_INVALID') {
+      return assignment.reason === 'seat_out_of_scope'
+        ? actionError(
+            "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
+            'msp/assets:errors.asset.assigneeOutOfScope',
+          )
+        : actionError(
+            'One or more selected agents cannot be assigned. Choose active internal agents and try again.',
+            'msp/assets:errors.asset.assigneeInvalid',
+          );
+    }
+    if (assignment.name === 'TeamAssignmentError') {
+      if (assignment.kind === 'team_lead_missing') {
+        return actionError(
+          'The selected team does not have a team lead. Choose another team or assign a lead first.',
+          'msp/assets:errors.asset.teamLeadNotFound',
+        );
+      }
+      if (assignment.kind === 'team_not_found') {
+        return actionError('Team not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.teamNotFound');
+      }
+    }
     if ((error as { code?: unknown }).code === 'ASSET_TAG_CONFLICT') {
       return assetValidationError([{
         code: 'custom', path: ['asset_tag'],

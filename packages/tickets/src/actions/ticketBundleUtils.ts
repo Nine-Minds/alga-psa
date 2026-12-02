@@ -1,8 +1,10 @@
 'use server';
 
 import type { Knex } from 'knex';
+import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { v4 as uuidv4 } from 'uuid';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import { prepareTicketFieldPatch, type TicketFieldPatchState } from '@alga-psa/shared/lib/tickets/boardFieldRules';
@@ -1150,10 +1152,37 @@ interface DerivedBundleChildRow extends TicketFieldPatchState {
   status_id: string | null;
   is_closed: boolean;
   assigned_to: string | null;
+  assigned_team_id: string | null;
   priority_id: string | null;
   closed_at: string | null;
   closed_by: string | null;
   propagation_id: string | null;
+}
+
+/** Detach child resource foreign keys before the bulk principal write. */
+async function prepareChildResourceReassignments(
+  trx: Knex.Transaction,
+  tenant: string,
+  children: ReadonlyArray<{ ticket_id?: unknown; assigned_to?: unknown; assigned_team_id?: unknown }>,
+  written: Record<string, unknown>,
+  actorUserId: string,
+): Promise<() => Promise<void>> {
+  const finalizers: Array<() => Promise<void>> = [];
+  if (written.assigned_to !== undefined) {
+    for (const child of children) {
+      if ((child.assigned_to ?? null) === written.assigned_to) continue;
+      finalizers.push(await prepareTicketResourceReassignment(
+        trx, tenant, child.ticket_id as string,
+        child.assigned_to as string | null, written.assigned_to as string | null,
+      ));
+    }
+  }
+  return async () => {
+    for (const finalize of finalizers) await finalize();
+    for (const child of children) {
+      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined);
+    }
+  };
 }
 
 /** R3/R4/R6: prepare each child's patch, retaining its priority on a refused copy. */
@@ -1223,11 +1252,17 @@ async function readStatusIsClosed(
  * independently closed child is never dragged back into the affected set by a
  * non-boundary master status stamp. The affected/unaffected split is derived
  * from this in memory.
+ *
+ * `lock`: a propagation that writes these rows takes them `FOR UPDATE OF t` (the
+ * propagation table is on the nullable side of the join and cannot be locked), in
+ * ticket order so two propagations queue in the same order. The read-only preview
+ * takes no lock: it must not hold the children while a picker is open.
  */
 async function deriveBundleChildren(
   trx: Knex.Transaction,
   tenant: string,
-  masterId: string
+  masterId: string,
+  options: { lock?: boolean } = {}
 ): Promise<DerivedBundleChildRow[]> {
   const db = tenantDb(trx, tenant);
   const withPropagation = db.tenantJoin(
@@ -1244,13 +1279,14 @@ async function deriveBundleChildren(
     }
   );
 
-  const rows = await withPropagation
+  const selected = withPropagation
     .select(
       't.ticket_id',
       't.ticket_number',
       't.title',
       't.status_id',
       't.assigned_to',
+      't.assigned_team_id',
       't.priority_id',
       't.board_id',
       't.itil_impact',
@@ -1260,7 +1296,10 @@ async function deriveBundleChildren(
       't.is_closed',
       'p.propagation_id'
     )
-    .where({ 't.master_ticket_id': masterId });
+    .where({ 't.master_ticket_id': masterId })
+    .orderBy('t.ticket_id', 'asc');
+
+  const rows = await (options.lock ? selected.forUpdate('t') : selected);
 
   return rows.map((row: Record<string, unknown>) => ({
     ticket_id: String(row.ticket_id),
@@ -1269,6 +1308,7 @@ async function deriveBundleChildren(
     status_id: (row.status_id as string | null) ?? null,
     is_closed: Boolean(row.is_closed),
     assigned_to: (row.assigned_to as string | null) ?? null,
+    assigned_team_id: (row.assigned_team_id as string | null) ?? null,
     priority_id: (row.priority_id as string | null) ?? null,
     board_id: (row.board_id as string | null) ?? null,
     itil_impact: (row.itil_impact as number | null) ?? null,
@@ -1462,7 +1502,9 @@ export async function propagateBundleMasterStatus(
 
     const childRows = await tenantScopedTable(trx, 'tickets', ctx.tenant)
       .where({ master_ticket_id: masterId })
-      .select(['ticket_id', 'board_id', 'itil_impact', 'itil_urgency', 'status_id', 'assigned_to', 'priority_id', 'closed_at', 'closed_by', 'is_closed']);
+      .select(['ticket_id', 'board_id', 'itil_impact', 'itil_urgency', 'status_id', 'assigned_to', 'assigned_team_id', 'priority_id', 'closed_at', 'closed_by', 'is_closed'])
+      .orderBy('ticket_id', 'asc')
+      .forUpdate();
 
     // `tickets.is_closed` is authoritative. A closed child keeps its status on
     // a non-boundary master change; stamping the master's (open) status onto it
@@ -1479,7 +1521,7 @@ export async function propagateBundleMasterStatus(
     const childPublishes = childRows
       .map((child: Record<string, unknown>) => ({
         ticketId: child.ticket_id as string,
-        updatedFields: diffTicketFields(child, fieldsForChild(child)),
+        updatedFields: diffTicketFields(child, { ...fieldsForChild(child), ...(propagateFields.assigned_to === null && child.assigned_to && child.assigned_team_id ? { assigned_team_id: null } : {}) }),
       }))
       .filter((publish: { ticketId: string; updatedFields: string[] }) => publish.updatedFields.length > 0);
 
@@ -1492,6 +1534,7 @@ export async function propagateBundleMasterStatus(
       );
     }
 
+    const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, childRows, propagateFields, ctx.user.user_id);
     for (const group of groupChildPatches(patches)) {
       await tenantScopedTable(trx, 'tickets', ctx.tenant)
         .whereIn('ticket_id', group.ids)
@@ -1503,6 +1546,7 @@ export async function propagateBundleMasterStatus(
           updated_at: updatedAt,
         });
     }
+    await finalizeChildResources();
     await recordChildAssigneeChanges(trx, ctx.tenant, childRows, propagateFields);
 
     for (const before of childSnapshots.values()) {
@@ -1535,7 +1579,7 @@ export async function propagateBundleMasterStatus(
     };
   }
 
-  const children = await deriveBundleChildren(trx, ctx.tenant, masterId);
+  const children = await deriveBundleChildren(trx, ctx.tenant, masterId, { lock: true });
   const affected =
     crossesBoundary === 'close'
       ? children.filter((child) => !child.is_closed)
@@ -1586,7 +1630,10 @@ export async function propagateBundleMasterStatus(
       ticketId: child.ticket_id,
       updatedFields: diffTicketFields(
         child as unknown as Record<string, unknown>,
-        propagateForChild(child.ticket_id)
+        {
+          ...propagateForChild(child.ticket_id),
+          ...(propagate.assigned_to === null && child.assigned_to && child.assigned_team_id ? { assigned_team_id: null } : {}),
+        }
       ),
     }))
     .filter((publish) => publish.updatedFields.length > 0);
@@ -1596,12 +1643,14 @@ export async function propagateBundleMasterStatus(
     propagateSnapshots.set(childId, await captureTicketTransitionSnapshot(trx, ctx.tenant, childId));
   }
 
+  const finalizeChildResources = await prepareChildResourceReassignments(trx, ctx.tenant, affected, propagate, ctx.user.user_id);
   for (const { fields, ids } of groupChildPatches(patches)) {
     await tenantScopedTable(trx, 'tickets', ctx.tenant)
       .whereIn('ticket_id', ids)
       // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
       .update({ ...fields, ...ticketStatusClockPatch(trx, fields.status_id as string | null | undefined) });
   }
+  await finalizeChildResources();
   await recordChildAssigneeChanges(trx, ctx.tenant, affected, propagate);
 
   for (const before of propagateSnapshots.values()) {
