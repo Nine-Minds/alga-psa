@@ -19,7 +19,8 @@
       "select": "Selecteren",
       "update": "Bijwerken",
       "uploadCsv": "CSV uploaden",
-      "view": "Bekijken"
+      "view": "Bekijken",
+      "done": "Gereed"
     },
     "states": {
       "active": "Actief",
@@ -90,7 +91,11 @@
         "description": "Kies welke kolommen worden opgenomen bij het afdrukken van contactpersonen."
       }
     },
-    "shareTooltip": "Afdrukken, importeren en exporteren"
+    "shareTooltip": "Afdrukken, importeren en exporteren",
+    "tabs": {
+      "individuals": "Individuele contacten",
+      "groups": "Groepen"
+    }
   },
   "contactDetails": {
     "title": "Contactdetails",
@@ -1023,6 +1028,10 @@
       "importLocationUnknown": "{{name}} kan niet worden geïmporteerd: de locatie ‘{{location}}’ bestaat niet voor die klant",
       "importLocationNoClient": "{{name}} kan niet worden geïmporteerd: locaties vereisen een klant op dezelfde regel",
       "emailInUse": "Dit e-mailadres is al in gebruik."
+    },
+    "contactGroup": {
+      "notFound": "Contactgroep niet gevonden",
+      "duplicateName": "Er bestaat al een groep met deze naam voor deze klant"
     }
   },
   "portal": {
@@ -1116,6 +1125,97 @@
       "title": "Klant wijzigen?",
       "message": "Hiermee worden {{count}} locatiekoppeling(en) verwijderd. Locaties horen bij een klant en kunnen het contact niet volgen.",
       "confirm": "Klant wijzigen"
+    }
+  },
+  "clientContactGroupsList": {
+    "errors": {
+      "load": "Groepen kunnen niet worden geladen. Probeer het opnieuw."
+    },
+    "actions": {
+      "expand": "Leden weergeven",
+      "openMenu": "Menu openen",
+      "quickView": "Snelweergave",
+      "editGroup": "Groep bewerken",
+      "deleteGroup": "Groep verwijderen",
+      "addGroup": "Groep toevoegen"
+    },
+    "table": {
+      "name": "Groepsnaam",
+      "members": "Leden",
+      "created": "Aangemaakt",
+      "description": "Omschrijving",
+      "client": "Klant"
+    },
+    "empty": {
+      "members": "Nog geen leden."
+    },
+    "filter": {
+      "active": "Actieve groepen",
+      "inactive": "Inactieve groepen",
+      "all": "Alle groepen",
+      "searchPlaceholder": "Groepen zoeken..."
+    },
+    "delete": {
+      "title": "Groep verwijderen",
+      "prompt": "\"{{name}}\" verwijderen? Leden worden niet verwijderd, alleen de groep en het lidmaatschap."
+    },
+    "edit": {
+      "title": "Groepsleden bewerken",
+      "remove": "Verwijderen",
+      "addLabel": "Contacten toevoegen",
+      "addBtn": "Toevoegen aan groep"
+    },
+    "create": {
+      "title": "Contactgroep toevoegen",
+      "nameLabel": "Groepsnaam",
+      "descriptionLabel": "Omschrijving",
+      "membersLabel": "Leden",
+      "nameRequired": "Groepsnaam is verplicht.",
+      "failed": "Groep maken mislukt."
+    }
+  },
+  "contactGroupDetail": {
+    "backToGroups": "Terug naar groepen",
+    "memberCount_one": "{{count}} lid",
+    "memberCount_other": "{{count}} leden",
+    "clientFallback": "Klant",
+    "created": "Aangemaakt op {{date}}",
+    "edit": {
+      "title": "Groep bewerken",
+      "inactiveLabel": "Groep als inactief markeren",
+      "failed": "Kan de groep niet bijwerken."
+    },
+    "members": {
+      "title": "Leden",
+      "manage": "Leden beheren",
+      "addFirst": "Leden toevoegen",
+      "failed": "Kan de leden niet wijzigen."
+    },
+    "tickets": {
+      "title": "Tickets",
+      "empty": "Nog geen tickets voor deze groep of de leden"
+    },
+    "relatedWork": {
+      "empty": "Nog geen projecten of offertes voor leden"
+    },
+    "documents": {
+      "title": "Documenten",
+      "dialogTitle": "Groepsdocumenten"
+    },
+    "notes": {
+      "title": "Notities",
+      "empty": "Nog geen notities",
+      "lastUpdated": "Laatst bijgewerkt: {{date}}",
+      "saveSuccess": "Notities opgeslagen",
+      "saveFailed": "Kan notities niet opslaan"
+    }
+  },
+  "contactGroupsPage": {
+    "heading": "Groepen",
+    "searchPlaceholder": "Groepen en klanten zoeken...",
+    "create": {
+      "clientLabel": "Klant",
+      "clientRequired": "Selecteer eerst een klant."
     }
   }
 }

@@ -524,7 +524,8 @@
     "pastedImagesDeleted_few": "{{count}} immagini incollate eliminate.",
     "pastedImagesDeleted_many": "{{count}} immagini incollate eliminate.",
     "sharedWorkspaceReadOnly": "Vedi questo ticket perché riguarda un dispositivo di una postazione condivisa. Solo chi lo ha aperto può aggiungere contenuti.",
-    "loadPartyTagsFailed": "Impossibile caricare i tag del richiedente e del cliente"
+    "loadPartyTagsFailed": "Impossibile caricare i tag del richiedente e del cliente",
+    "contactGroupsLoadError": "Impossibile caricare i gruppi di contatti."
   },
   "conversation": {
     "comments": "Commenti",
@@ -1428,7 +1429,11 @@
     "unnamedUser": "Utente senza nome",
     "billingProfile": "Profilo di fatturazione",
     "billingProfileUnassigned": "Usa il profilo predefinito",
-    "billingProfileHint": "Usato solo quando nessun contratto assegna questo lavoro a un profilo."
+    "billingProfileHint": "Usato solo quando nessun contratto assegna questo lavoro a un profilo.",
+    "contactGroup": "Gruppo di contatti",
+    "contactGroupAssigned": "Gruppo assegnato",
+    "noContactGroup": "Nessun gruppo selezionato",
+    "selectContactGroup": "Seleziona un gruppo di contatti"
   },
   "settings": {
     "categories": {
@@ -2433,7 +2438,12 @@
       "projectTasks": "Attività di progetto",
       "timeAndBilling": "Tempo e fatturazione",
       "useContactLocation": "Usa la sede del contatto",
-      "remote": "Remota"
+      "remote": "Remota",
+      "contactGroup": "Gruppo di contatti",
+      "contactGroupAssigned": "Gruppo assegnato",
+      "noContactGroup": "Nessuno",
+      "selectContactGroup": "Seleziona un gruppo di contatti",
+      "editContactGroup": "Modifica gruppo di contatti"
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",

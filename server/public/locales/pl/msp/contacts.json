@@ -19,7 +19,8 @@
       "select": "Wybierz",
       "update": "Zaktualizuj",
       "uploadCsv": "Wyślij CSV",
-      "view": "Wyświetl"
+      "view": "Wyświetl",
+      "done": "Gotowe"
     },
     "states": {
       "active": "Aktywny",
@@ -92,7 +93,11 @@
         "description": "Wybierz, które kolumny dołączyć podczas drukowania kontaktów."
       }
     },
-    "shareTooltip": "Drukuj, importuj i eksportuj"
+    "shareTooltip": "Drukuj, importuj i eksportuj",
+    "tabs": {
+      "individuals": "Kontakty indywidualne",
+      "groups": "Grupy"
+    }
   },
   "contactDetails": {
     "title": "Szczegóły kontaktu",
@@ -1037,6 +1042,10 @@
       "importLocationUnknown": "Nie można zaimportować {{name}}: lokalizacja „{{location}}” nie istnieje dla tego klienta",
       "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu",
       "emailInUse": "Ten adres e-mail jest już używany."
+    },
+    "contactGroup": {
+      "notFound": "Nie znaleziono grupy kontaktów",
+      "duplicateName": "Grupa o tej nazwie już istnieje dla tego klienta"
     }
   },
   "portal": {
@@ -1132,6 +1141,99 @@
       "title": "Zmienić klienta?",
       "message": "Spowoduje to usunięcie {{count}} powiązania(-ń) z lokalizacjami. Lokalizacje należą do klienta, więc nie mogą przejść z kontaktem.",
       "confirm": "Zmień klienta"
+    }
+  },
+  "clientContactGroupsList": {
+    "errors": {
+      "load": "Nie udało się wczytać grup. Spróbuj ponownie."
+    },
+    "actions": {
+      "expand": "Pokaż członków",
+      "openMenu": "Otwórz menu",
+      "quickView": "Szybki podgląd",
+      "editGroup": "Edytuj grupę",
+      "deleteGroup": "Usuń grupę",
+      "addGroup": "Dodaj grupę"
+    },
+    "table": {
+      "name": "Nazwa grupy",
+      "members": "Członkowie",
+      "created": "Utworzono",
+      "description": "Opis",
+      "client": "Klient"
+    },
+    "empty": {
+      "members": "Brak członków."
+    },
+    "filter": {
+      "active": "Aktywne grupy",
+      "inactive": "Nieaktywne grupy",
+      "all": "Wszystkie grupy",
+      "searchPlaceholder": "Szukaj grup..."
+    },
+    "delete": {
+      "title": "Usuń grupę",
+      "prompt": "Usunąć „{{name}}”? Członkowie nie zostaną usunięci, tylko grupa i członkostwo."
+    },
+    "edit": {
+      "title": "Edytuj członków grupy",
+      "remove": "Usuń",
+      "addLabel": "Dodaj kontakty",
+      "addBtn": "Dodaj do grupy"
+    },
+    "create": {
+      "title": "Dodaj grupę kontaktów",
+      "nameLabel": "Nazwa grupy",
+      "descriptionLabel": "Opis",
+      "membersLabel": "Członkowie",
+      "nameRequired": "Nazwa grupy jest wymagana.",
+      "failed": "Nie udało się utworzyć grupy."
+    }
+  },
+  "contactGroupDetail": {
+    "backToGroups": "Wróć do grup",
+    "memberCount_one": "{{count}} członek",
+    "memberCount_few": "{{count}} członków",
+    "memberCount_many": "{{count}} członka",
+    "memberCount_other": "{{count}} członków",
+    "clientFallback": "Klient",
+    "created": "Utworzono {{date}}",
+    "edit": {
+      "title": "Edytuj grupę",
+      "inactiveLabel": "Oznacz grupę jako nieaktywną",
+      "failed": "Nie udało się zaktualizować grupy."
+    },
+    "members": {
+      "title": "Członkowie",
+      "manage": "Zarządzaj członkami",
+      "addFirst": "Dodaj członków",
+      "failed": "Nie udało się zmienić członków."
+    },
+    "tickets": {
+      "title": "Zgłoszenia",
+      "empty": "Brak zgłoszeń dla tej grupy lub jej członków"
+    },
+    "relatedWork": {
+      "empty": "Brak projektów i ofert członków"
+    },
+    "documents": {
+      "title": "Dokumenty",
+      "dialogTitle": "Dokumenty grupy"
+    },
+    "notes": {
+      "title": "Notatki",
+      "empty": "Brak notatek",
+      "lastUpdated": "Ostatnio zaktualizowano: {{date}}",
+      "saveSuccess": "Notatki zapisane",
+      "saveFailed": "Nie udało się zapisać notatek"
+    }
+  },
+  "contactGroupsPage": {
+    "heading": "Grupy",
+    "searchPlaceholder": "Szukaj grup i klientów...",
+    "create": {
+      "clientLabel": "Klient",
+      "clientRequired": "Najpierw wybierz klienta."
     }
   }
 }

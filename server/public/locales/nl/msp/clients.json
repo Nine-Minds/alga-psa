@@ -331,6 +331,8 @@
       "retry": "Opnieuw proberen"
     },
     "audits": "Audits",
+    "individuals": "Individuen",
+    "groups": "Groepen",
     "submitServiceRequest": "Serviceaanvraag indienen"
   },
   "clientCommandCenter": {
