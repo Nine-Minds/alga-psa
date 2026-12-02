@@ -8,6 +8,7 @@ import {
   webhookResponseSchema,
 } from '../webhookSchemas';
 import { WEBHOOK_EVENT_NAMES } from '../../../webhooks/eventRegistry';
+import { WEBHOOK_PAYLOAD_ENTITIES } from '../../../webhooks/payloadFields';
 
 describe('webhookEventTypeSchema', () => {
   it('accepts ticket.comment.added', () => {
@@ -158,6 +159,15 @@ describe('eventFilterSchema', () => {
     const result = condition('in', 'not-an-array');
     expect(result.success).toBe(false);
     expect(result.error!.issues.map((i) => i.path.join('.'))).toContain('conditions.0.value');
+  });
+
+  it('accepts only known payload entities in entity_types', () => {
+    expect(parse({ entity_types: [...WEBHOOK_PAYLOAD_ENTITIES] }).success).toBe(true);
+    // Delivery compares these against the event's entity, so a near-miss would
+    // mute the webhook: reject it instead of accepting it.
+    for (const bogus of ['tickets', 'Ticket', 'ticket.created', 'time', '']) {
+      expect(parse({ entity_types: [bogus] }).success, bogus).toBe(false);
+    }
   });
 
   it('is enforced through createWebhookSchema and updateWebhookSchema', () => {

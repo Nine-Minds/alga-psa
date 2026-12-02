@@ -21,9 +21,8 @@ import {
   PayloadTransformation
 } from '../schemas/webhookSchemas';
 import { disallowedEventTypes } from '../../webhooks/eventRegistry';
-import { conditionFieldRootsForEntities, matchesEventFilter } from '../../webhooks/eventFilter';
-import { WEBHOOK_TAGGABLE_ENTITIES, isTaggableWebhookEntity } from '../../webhooks/entityTags';
-import { webhookEntityForEventType } from '../../webhooks/payloadFields';
+import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { unevaluableEventFilterReason } from '../../webhooks/eventFilterValidation';
 import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
 import { PaginatedResponse, SuccessResponse } from '../../types/api';
 import { validateTenantAccess } from '@alga-psa/validation';
@@ -281,11 +280,18 @@ export class WebhookService {
       );
     }
 
-    // A written filter is checked against the event types it will run under
-    // (the new list when supplied, otherwise what the webhook already stores).
-    if (data.event_filter !== undefined) {
+    // The filter is checked against the event types it will run under: a
+    // written filter against the new list when one is supplied, and the stored
+    // filter whenever the event types themselves change - otherwise narrowing
+    // the subscription alone could walk the row into a filter that can never
+    // match (a tags filter left on a quote-only webhook, a condition field the
+    // remaining entities do not carry) and mute it with no error. An update
+    // that touches neither is left alone.
+    const writesEventFilter = data.event_filter !== undefined;
+    if (writesEventFilter || requestedEventTypes) {
       this.assertEventFilterEvaluable(
-        data.event_filter as Record<string, unknown> | null | undefined,
+        (writesEventFilter ? data.event_filter : existing.eventFilter) as
+          Record<string, unknown> | null | undefined,
         requestedEventTypes ?? existing.eventTypes
       );
     }
@@ -957,42 +963,19 @@ export class WebhookService {
   }
 
   /**
-   * Reject an `event_filter` whose conditions or tags could never be evaluated
-   * for the subscribed events, instead of accepting it and delivering
-   * everything. Shape and operator/value coherence are already enforced by
-   * eventFilterSchema; this adds the part that needs the event types.
+   * Reject an `event_filter` whose entity_types, conditions or tags could never
+   * match for the subscribed events, instead of accepting it and then silently
+   * delivering nothing (or everything). Shape and operator/value coherence are
+   * already enforced by eventFilterSchema; this adds the part that needs the
+   * event types, shared with the settings-UI save path.
    */
   private assertEventFilterEvaluable(
     eventFilter: Record<string, unknown> | null | undefined,
     eventTypes: readonly string[]
   ): void {
-    if (!eventFilter) return;
-
-    const entities = [...new Set(eventTypes.map(webhookEntityForEventType))];
-
-    const conditions = eventFilter.conditions;
-    if (Array.isArray(conditions) && conditions.length > 0) {
-      const roots = conditionFieldRootsForEntities(entities);
-      for (const condition of conditions) {
-        const field = (condition as { field?: unknown } | null)?.field;
-        if (typeof field !== 'string' || field.length === 0) {
-          throw new ValidationError('event_filter.conditions[].field is required');
-        }
-        if (!roots.has(field.split('.')[0])) {
-          throw new ValidationError(
-            `Unknown event_filter condition field "${field}" for the subscribed event types. `
-              + `Supported top-level fields: ${[...roots].sort().join(', ')}`
-          );
-        }
-      }
-    }
-
-    const tags = eventFilter.tags;
-    if (Array.isArray(tags) && tags.length > 0 && !entities.some(isTaggableWebhookEntity)) {
-      throw new ValidationError(
-        'event_filter.tags requires at least one subscribed taggable entity '
-          + `(${WEBHOOK_TAGGABLE_ENTITIES.join(', ')})`
-      );
+    const reason = unevaluableEventFilterReason(eventFilter, eventTypes);
+    if (reason) {
+      throw new ValidationError(reason);
     }
   }
 

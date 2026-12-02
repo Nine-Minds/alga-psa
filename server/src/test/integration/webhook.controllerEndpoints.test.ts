@@ -212,6 +212,22 @@ describe('webhook controller endpoints (T036)', () => {
       expect(webhookModelState.insertMock).not.toHaveBeenCalled();
     });
 
+    it('rejects an unknown entity in entity_types at the schema layer', async () => {
+      const response = await postCreate(createBody({ entity_types: ['tickets'] }));
+
+      expect(response.status).toBe(400);
+      expect(webhookModelState.insertMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects an entity_types entry no subscribed event type produces', async () => {
+      const response = await postCreate(createBody({ entity_types: ['project'] }));
+
+      expect(response.status).toBe(400);
+      const body = await response.json();
+      expect(body.error.message).toContain('entity_types');
+      expect(webhookModelState.insertMock).not.toHaveBeenCalled();
+    });
+
     it('rejects an operator/value mismatch at the schema layer', async () => {
       const response = await postCreate(
         createBody({ conditions: [{ field: 'status_name', operator: 'in', value: 'Open' }] }),
@@ -282,6 +298,22 @@ describe('webhook controller endpoints (T036)', () => {
       });
 
       expect(response.status).toBe(400);
+      expect(webhookModelState.updateMock).not.toHaveBeenCalled();
+    });
+
+    it('re-checks the stored filter when only event_types change', async () => {
+      webhookModelState.getByIdMock.mockResolvedValue({
+        tenant: TENANT,
+        webhookId: WEBHOOK_ID,
+        eventTypes: ['ticket.updated', 'quote.sent'],
+        eventFilter: { tags: ['vip'] },
+      });
+
+      const response = await putUpdate({ event_types: ['quote.sent'] });
+
+      expect(response.status).toBe(400);
+      const body = await response.json();
+      expect(body.error.message).toContain('taggable');
       expect(webhookModelState.updateMock).not.toHaveBeenCalled();
     });
 

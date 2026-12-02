@@ -4,7 +4,7 @@ import {
   EVENT_FILTER_DESCRIPTIONS,
   EVENT_FILTER_OPERATORS,
 } from '../../../webhooks/eventFilter';
-import { WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
+import { WEBHOOK_PAYLOAD_ENTITIES, WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY } from '../../../webhooks/payloadFields';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import type { ApiResponseSpec } from '../types';
 
@@ -141,7 +141,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     zOpenApi
       .object({
         entity_types: zOpenApi
-          .array(zOpenApi.enum(Object.keys(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY) as [string, ...string[]]))
+          .array(zOpenApi.enum(WEBHOOK_PAYLOAD_ENTITIES as unknown as [string, ...string[]]))
           .optional()
           .describe(EVENT_FILTER_DESCRIPTIONS.entityTypes),
         entity_ids: zOpenApi

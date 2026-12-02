@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 import { verifyWebhookSignature as verifyAlgaWebhookSignature } from '../../webhooks/sign';
-import { payloadFieldsByEntitySchema } from '../../webhooks/payloadFields';
+import { payloadFieldsByEntitySchema, WEBHOOK_PAYLOAD_ENTITIES } from '../../webhooks/payloadFields';
 import { EVENT_FILTER_DESCRIPTIONS, EVENT_FILTER_OPERATORS } from '../../webhooks/eventFilter';
 import { WEBHOOK_EVENT_NAMES } from '../../webhooks/eventRegistry';
 import { 
@@ -165,8 +165,17 @@ const eventFilterConditionSchema = z.object({
   }
 });
 
+/**
+ * A payload entity an `event_filter.entity_types` entry may name. Delivery
+ * compares these against the event's entity, so an unknown name would mute the
+ * webhook; WebhookService additionally rejects a name that none of the
+ * subscribed event types produces.
+ */
+export const webhookPayloadEntitySchema = z.enum(WEBHOOK_PAYLOAD_ENTITIES);
+
 export const eventFilterSchema = z.object({
-  entity_types: z.array(z.string()).optional().describe(EVENT_FILTER_DESCRIPTIONS.entityTypes),
+  entity_types: z.array(webhookPayloadEntitySchema).optional()
+    .describe(EVENT_FILTER_DESCRIPTIONS.entityTypes),
   entity_ids: z.array(uuidSchema).optional().describe(EVENT_FILTER_DESCRIPTIONS.entityIds),
   conditions: z.array(eventFilterConditionSchema).optional()
     .describe(EVENT_FILTER_DESCRIPTIONS.conditions),
