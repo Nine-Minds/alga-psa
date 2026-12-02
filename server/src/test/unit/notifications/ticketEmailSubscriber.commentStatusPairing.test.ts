@@ -150,16 +150,17 @@ function ticketRow(overrides: Record<string, unknown> = {}) {
 function updateEvent(
   changes: Record<string, { old?: unknown; new?: unknown }>,
   suppressContactNotifications: boolean,
-  options: { carriedByComment?: boolean; tenantId?: string } = {},
+  options: { carriedByComment?: boolean; tenantId?: string; userId?: string } = {},
 ) {
+  const actor = options.userId ?? AGENT;
   return {
     timestamp: '2026-12-01T10:00:00.000Z',
-    userId: AGENT,
+    userId: actor,
     eventType: 'TICKET_UPDATED',
     payload: {
       tenantId: options.tenantId ?? TENANT,
       ticketId: 'ticket-1',
-      userId: AGENT,
+      userId: actor,
       changes,
       suppressContactNotifications,
       ...(options.carriedByComment ? { contactNotificationCarriedByComment: true } : {}),
@@ -272,6 +273,43 @@ describe('a comment paired with a status change sends the customer one email', (
     expect(toAgent[0].context.ticket.changeItems).toHaveLength(2);
     expect(toAgent[0].context.ticket.updateCount).toBe(2);
     expect(toAgent[0].subject).toBe('Ticket Updated: Printer is down (2 updates)');
+  });
+
+  it('names only the agents whose changes the contact can see in "Updated by"', async () => {
+    // Two agents in one accumulation window: Jane's status change rode with her
+    // customer reply (so the contact never hears about it), Bob renamed the
+    // ticket loudly. The contact's copy lists Title only, so its byline must
+    // read Bob alone — naming Jane there tells the customer she did something
+    // the email does not show.
+    const OTHER_AGENT = 'user-other';
+    state.users.push({
+      user_id: OTHER_AGENT,
+      first_name: 'Bob',
+      last_name: 'Loud',
+      user_type: 'internal',
+      email: 'bob@example.com',
+    });
+
+    await handleAccumulatedTicketUpdates(
+      accumulated([
+        updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, { carriedByComment: true }),
+        updateEvent(
+          { title: { old: 'Printer is down', new: 'Printer is down on floor 3' } },
+          false,
+          { userId: OTHER_AGENT },
+        ),
+      ], 'ticket-two-agents'),
+    );
+
+    const toContact = contactSends();
+    expect(toContact).toHaveLength(1);
+    expect(toContact[0].context.ticket.changeItems.map((item: { label: string }) => item.label)).toEqual(['Title']);
+    expect(toContact[0].context.ticket.updatedBy).toBe('Bob Loud');
+
+    // Internal recipients see both changes, so both names belong in theirs.
+    const toAgent = internalSends();
+    expect(toAgent).toHaveLength(1);
+    expect(toAgent[0].context.ticket.updatedBy).toBe('Jane Smith, Bob Loud');
   });
 
   // An internal note sends the customer no comment email, so the checkbox from

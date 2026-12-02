@@ -2578,6 +2578,12 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     const contactFormattedChanges = contactChangesAreAllChanges ? formattedChanges : renderChangeGroupsHtml(contactChangeGroups);
 
     const updatedByDisplay = await resolveUpdatedByDisplay(db, tenantId, accumulatedChanges);
+    // "Updated by" has to name the same people the copy's change list does: an agent
+    // whose only change in the batch was suppressed for the contact (a status that rode
+    // with a customer reply) is not in the contact's list and must not be in its byline.
+    const contactUpdatedByDisplay = contactChangesAreAllChanges
+      ? updatedByDisplay
+      : await resolveUpdatedByDisplay(db, tenantId, contactFacingChanges);
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -2626,6 +2632,7 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
         changes: contactFormattedChanges,
         changeItems: contactChangeItems,
         updateCount: contactFacingChanges.length,
+        updatedBy: contactUpdatedByDisplay,
         url,
       },
     });
