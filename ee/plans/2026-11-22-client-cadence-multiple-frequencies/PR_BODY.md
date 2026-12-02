@@ -178,12 +178,26 @@ name.** `contract_lines.billing_frequency` is free text and the product stores
 several spellings of one word: the contract-cadence materializer schedules
 `annual` and `semiannually` beside `annually` and `semi-annually`, and the
 wizard submits the short ones. The shared rule's `canonicalCadenceName` now
-folds them, so contract-anniversary cadence keeps working exactly as before
-(this card's Boundaries leave it alone) and an `annual` line on an `annually`
-client is no longer read as a mismatch. One consequence in reports: a
-**contract**-cadence line stored `annual` or `semiannually` was normalized to
-monthly — its full yearly amount counted as one month's revenue — and is now
-divided by 12 or 6, matching the single invoice the engine raises per period.
+folds them — plus `semi-annual`, which the repo's other cadence vocabulary
+(`cadenceVocabulary.ts`) already folded, so that a `semi-annual` intent is no
+longer refused by a message naming *semi-annually* as the way out — so
+contract-anniversary cadence keeps working exactly as before (this card's
+Boundaries leave it alone) and an `annual` line on an `annually` client is no
+longer read as a mismatch.
+
+One consequence in reports: a **contract**-cadence line stored `annual` or
+`semiannually` was normalized to monthly — its full yearly amount counted as one
+month's revenue — and is now divided by 12 or 6, matching the single invoice the
+engine raises per period. This applies to **all three** readers, which now share
+one spelling fold: the MRR dashboard and contract overview
+(`contractMonthlyValue.ts`), and the two registered contract reports
+`contracts.revenue` ("Total Monthly Revenue") and `contracts.expiration`
+("expiring contracts revenue"). Those two aggregate in SQL and previously folded
+spellings by hand (`'_'`→`'-'` only), which left `annual` and `semiannually` at
+their full rate; they would otherwise have reported 12x/6x the monthly value this
+card gives the same row elsewhere. Both the SQL fold and the mismatch-audit fold
+are now generated from the single alias table (`canonicalCadenceSql`), so a
+spelling folded in JS but not in SQL cannot drift back.
 
 **Bucket periods of a preserved mismatch follow the client's cycle.** When no
 materialized service period matches, the bucket service derived the usage window —

@@ -30,7 +30,15 @@ const cases = [
   ['client', 'monthly', 'weekly', 389700],
   ['client', 'monthly', 'bi-weekly', 195000],
   ['client', 'monthly', 'semi_annually', 15000],
+  ['client', 'monthly', 'bi_weekly', 195000],
   ['contract', 'annually', 'monthly', 7500],
+  // Alias spellings the contract-cadence materializer admits to its sweep, so
+  // the engine really does raise one invoice a year / half-year for them. The
+  // hand-written fold this report used to carry folded only '_' to '-' and
+  // valued them as monthly: 12x/6x what contractMonthlyValue reports.
+  ['contract', 'annual', 'monthly', 7500],
+  ['contract', 'semiannually', 'monthly', 15000],
+  ['contract', 'semi-annual', 'monthly', 15000],
 ] as const;
 
 for (const [report, metricId] of [
