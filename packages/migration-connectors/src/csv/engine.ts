@@ -27,6 +27,8 @@ export interface CsvConversionDiagnostic {
   severity: 'info' | 'warning';
   code: string;
   message: string;
+  /** Structured context for translated browser diagnostics; message remains useful to CLI callers. */
+  params?: Record<string, string | number>;
   entityType?: AmpEntityType;
   sourceRow?: number;
 }
@@ -218,6 +220,7 @@ export function buildEntityRows(
         code: 'CSV_UNMAPPED_COLUMN',
         message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
         entityType,
+        params: { feed: label, column: header },
       });
     }
 
@@ -225,13 +228,15 @@ export function buildEntityRows(
 
     input.rows.forEach((row, index) => {
       const sourceRow = index + 1;
-      const warn = (code: string, message: string): void => {
+      let diagnosticColumn = '';
+      const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
           severity: 'warning',
           code,
           message: `${label} row ${sourceRow}: ${message}`,
           entityType,
           sourceRow,
+          params: { feed: label, column: diagnosticColumn, ...params },
         });
       };
 
@@ -257,6 +262,7 @@ export function buildEntityRows(
       const leftover = new Map<string, string>();
       let carriedClientName: string | undefined;
       for (const [header, value] of values) {
+        diagnosticColumn = header;
         const target = Object.prototype.hasOwnProperty.call(mapping, header) ? mapping[header] : undefined;
         if (!target) {
           leftover.set(header, value);
@@ -403,7 +409,8 @@ export function buildEntityRows(
         const missingColumns = anyOfMissing && anyOf ? [...missing, ...anyOf] : missing;
         warn(
           'CSV_MISSING_REQUIRED',
-          `required column(s) ${missingColumns.join(', ')} are missing; the row was skipped.`
+          `required column(s) ${missingColumns.join(', ')} are missing; the row was skipped.`,
+          { columns: missingColumns.join(', ') }
         );
         return;
       }
@@ -463,6 +470,7 @@ export function buildEntityRows(
           `${label}: source_record_id was not mapped for ${derivedRowIds} row(s); ` +
           '1-based data row numbers were used. Keep this export file unchanged so the derived ids stay stable.',
         entityType,
+        params: { feed: label, count: derivedRowIds },
       });
     }
   }
@@ -534,6 +542,7 @@ function rewriteReferences(
               `any ${reference.targetTable} source_record_id; the value was left as-is.`,
             entityType,
             sourceRow,
+            params: { feed: label, column: reference.column, value, target: reference.targetTable },
           });
         }
       }

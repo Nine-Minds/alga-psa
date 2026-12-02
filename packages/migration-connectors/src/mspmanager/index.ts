@@ -338,6 +338,7 @@ function transformMspManagerValue(
         diagnostics.push({
           severity: 'info',
           code: 'MSPM_RICH_TEXT_FLATTENED',
+          params: { feed: label },
           message: `${label}: rich-text bodies were converted to plain text; formatting and inline images are not carried.`,
           entityType,
         });

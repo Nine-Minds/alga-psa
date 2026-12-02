@@ -2604,7 +2604,8 @@
         "mspFilesInvalid": "Selecteer de acht niet-lege bestanden met hun originele namen.",
         "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
         "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
-        "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de acht vermelde feeds met hun originele namen."
+        "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de acht vermelde feeds met hun originele namen.",
+        "mspAccountInvalid": "Gebruik 1–80 letters, cijfers, punten, underscores of koppeltekens, beginnend met een letter of cijfer."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -2820,7 +2821,9 @@
         "source": "Importbron",
         "generic": "AMP-pakket of algemene CSV/XLSX",
         "instructions": "Selecteer alle acht MSP Manager-bestanden samen: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Behoud de originele namen met .csv, .xlsx of .json. Datums, ticketnummers, auteurs en zichtbaarheid van opmerkingen blijven behouden.",
-        "omissions": "Users levert alleen auteursnamen; er worden geen Alga-gebruikers aangemaakt. Tijdregistraties, bijlagen, kennisbankitems (inclusief inloggegevens), diensten, facturen, projecten, wachtrijen en technicustoewijzingen worden niet geïmporteerd."
+        "omissions": "Users levert alleen auteursnamen; er worden geen Alga-gebruikers aangemaakt. Tijdregistraties, bijlagen, kennisbankitems (inclusief inloggegevens), diensten, facturen, projecten, wachtrijen en technicustoewijzingen worden niet geïmporteerd.",
+        "accountLabel": "Sleutel van bronaccount",
+        "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
       "boardMapping": {
         "selectBoard": "Selecteer een bord om de geldige statussen, prioriteiten en categorieën te zien.",
@@ -2851,6 +2854,20 @@
         "ticketSourceNumber": "Tickets met bronnummer",
         "commentCreatedAt": "Reacties met datum",
         "commentAuthor": "Reacties met auteursgegevens"
+      },
+      "conversion": {
+        "row": "Rij {{row}}",
+        "invalidValue": "Ongeldige waarde in {{column}}; de waarde is weggelaten.",
+        "emptyRichText": "De opgemaakte tekst bevat geen leesbare tekst en is weggelaten.",
+        "richText": "Opgemaakte tekst is omgezet naar platte tekst. Opmaak en ingesloten afbeeldingen worden niet meegenomen.",
+        "noUsers": "De Users-export ontbreekt. Auteurs gebruiken de naam of het adres van de afzender van elke notitie.",
+        "emptyRow": "De lege rij is overgeslagen.",
+        "missingRequired": "Verplichte velden ontbreken: {{columns}}. De rij is overgeslagen.",
+        "duplicate": "Een herhaalde bronrecord-ID is overgeslagen.",
+        "unmapped": "Kolom {{column}} is behouden als aangepaste veldwaarde.",
+        "unresolved": "Verwijzing {{column}} komt niet overeen met een geëxporteerd record. Los dit op vóór het importeren.",
+        "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
+        "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten."
       }
     },
     "jobDetails": {

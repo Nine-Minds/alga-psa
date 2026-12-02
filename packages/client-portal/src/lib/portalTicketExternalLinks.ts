@@ -25,8 +25,11 @@ export async function loadPortalTicketExternalLinks(
   return rows.flatMap((row) => {
     const definition = resolveExternalSystem(systems, row.system);
     const url = renderExternalLinkUrl(definition, row);
-    // Unresolvable/unsafe legacy destinations are not useful portal links.
-    if (!url || !definition) return [];
-    return [{ label: `${definition.label} · ${row.external_id}`, url }];
+    // Only explicitly supported text identities may omit a destination.
+    // Do not turn unsafe or incomplete legacy links into visible records.
+    if (!definition || (!url && !(definition.allowTextIdentity && !row.url))) return [];
+    return [{ label: `${definition.label} · ${row.external_id}`, url,
+      ...(definition.labelKey ? { labelKey: definition.labelKey, externalId: row.external_id } : {}),
+    }];
   });
 }

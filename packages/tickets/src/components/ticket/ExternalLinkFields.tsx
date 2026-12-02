@@ -164,7 +164,7 @@ export function ExternalLinkFields({
           onChange={(event) => onChange({ url: event.target.value })}
           disabled={disabled}
           placeholder={
-            selectedSystem?.urlTemplate
+            (selectedSystem?.urlTemplate || selectedSystem?.allowTextIdentity)
               ? t('externalLinks.fields.urlOptional', 'Optional override')
               : t('externalLinks.fields.urlRequired', 'https://...')
           }

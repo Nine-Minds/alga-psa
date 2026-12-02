@@ -5,6 +5,14 @@ import type { MigrationUploadErrorCode } from './migrationUploadErrors';
 import { MAX_MIGRATION_PACKAGE_BYTES } from './types';
 
 export const MSP_MANAGER_FEEDS = ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users'] as const;
+/** Stable across re-exports and independent of the package checksum. GUID source
+ * ids share this account namespace; a different account gets an explicit key. */
+export function mspManagerImportNamespace(tenant: string, account = 'default'): string {
+  const key = account.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(key)) throw new MspManagerUploadError('AMP_MSP_ACCOUNT_INVALID');
+  return `upload:${tenant}:account:${key}`;
+}
+
 export interface FeedUpload { name: string; size: number }
 export class MspManagerUploadError extends Error {
   constructor(public readonly code: MigrationUploadErrorCode, public readonly files: string[] = []) { super(code); }
@@ -58,7 +66,7 @@ export async function receiveMspManagerFiles(body: ReadableStream<Uint8Array>, f
       hashes.push([file.name, hash.digest('hex')]);
     }
     if (pending.length || !(await reader.read()).done) throw new MspManagerUploadError('AMP_UPLOAD_SIZE_MISMATCH');
-    // Selection order cannot change the identity namespace on a re-upload.
+    // Content fingerprint only: never use this as the source-account identity.
     return createHash('sha256').update(JSON.stringify(hashes.sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
   } finally { await reader.cancel(); reader.releaseLock(); }
 }

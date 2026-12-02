@@ -82,7 +82,8 @@ function baseTicketQuery(knex: Knex, tenant: string) {
 
 export const ticketIndexer: EntityIndexer = {
   objectType: 'ticket',
-  sourceEvents: ['TICKET_CREATED', 'TICKET_UPDATED', 'TICKET_CLOSED', 'TICKET_ASSIGNED', 'TICKET_DELETED'],
+  sourceEvents: ['TICKET_CREATED', 'TICKET_UPDATED', 'TICKET_CLOSED', 'TICKET_ASSIGNED', 'TICKET_DELETED',
+    'TICKET_EXTERNAL_LINK_ADDED', 'TICKET_EXTERNAL_LINK_UPDATED', 'TICKET_EXTERNAL_LINK_REMOVED'],
 
   async loadOne(knex: Knex, tenant: string, id: string): Promise<SearchDoc | null> {
     const row = await baseTicketQuery(knex, tenant)

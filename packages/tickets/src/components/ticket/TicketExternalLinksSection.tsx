@@ -299,10 +299,8 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         return;
       }
     }
-    // The saved link must resolve to a clickable destination: an explicit URL,
-    // or a template with every placeholder it needs (e.g. a realm). This blocks
-    // a GitHub link with neither realm nor URL, same as the server.
-    if (selectedSystem && !previewHref) {
+    // Match the server destination contract, including retained text identities.
+    if (selectedSystem && !previewHref && !(selectedSystem.allowTextIdentity && !form.url.trim())) {
       setDialogError(
         t(
           'externalLinks.errors.urlRequired',

@@ -91,6 +91,7 @@ export interface ExternalSystemOption {
   label: string;
   icon: string;
   urlTemplate?: string;
+  allowTextIdentity?: boolean;
   realmLabel?: string;
   originCategory: string;
   isCustom: boolean;
@@ -322,8 +323,8 @@ export const updateExternalLink = withAuth(
         if (patch.last_synced_at !== undefined) updates.last_synced_at = patch.last_synced_at;
         if (patch.metadata !== undefined) updates.metadata = patch.metadata;
 
-        // An update must not leave the link without a clickable destination —
-        // notably clearing the only explicit URL on a template-less system.
+        // Apply the registry destination contract on edits as well as creates.
+        // Retained source identities may have no URL.
         const systems = await loadTenantExternalSystems(trx, tenant);
         assertLinkDestination(resolveExternalSystem(systems, existing.system), {
           external_id: existing.external_id,
@@ -483,6 +484,7 @@ export const listExternalSystems = withAuth(
         label: definition.label,
         icon: definition.icon,
         urlTemplate: definition.urlTemplate,
+        allowTextIdentity: definition.allowTextIdentity,
         realmLabel: definition.realmLabel,
         originCategory: definition.originCategory,
         isCustom: customKeys.has(definition.key),

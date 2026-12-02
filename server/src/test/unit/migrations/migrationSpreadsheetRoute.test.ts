@@ -261,7 +261,7 @@ describe('migration upload routes', () => {
 
 /** Synthetic public fixtures only; exercise the browser's multi-file wire format
  * through the real connector and inspect the package handed to staging. */
-async function nativeFeedRequest(options: { omit?: string; duplicate?: boolean; unknown?: boolean; reverse?: boolean } = {}) {
+async function nativeFeedRequest(options: { omit?: string; duplicate?: boolean; unknown?: boolean; reverse?: boolean; crlf?: boolean; corrected?: boolean; account?: string } = {}) {
   const { readFile } = await import('node:fs/promises');
   const { resolve } = await import('node:path');
   const { MSP_MANAGER_FEEDS } = await import('@/lib/migrations/mspManagerUpload');
@@ -277,8 +277,13 @@ async function nativeFeedRequest(options: { omit?: string; duplicate?: boolean; 
   if (options.duplicate) files.push({ ...files[0], name: 'customers.JSON' });
   if (options.unknown) files.push({ name: 'Tickets.csv', data: 'wrong' });
   if (options.reverse) files.reverse();
+  for (const file of files) {
+    if (options.crlf) file.data = file.data.replaceAll('\n', '\r\n');
+    if (options.corrected && file.name === 'Users.csv') file.data = file.data.replaceAll('Alex', 'Avery');
+  }
   const body = files.map((file) => file.data).join('');
   return new Request('http://localhost:3105/api/migrations/spreadsheet', { method: 'POST', headers: {
+    ...(options.account === undefined ? {} : { 'x-amp-source-account': options.account }),
     'x-amp-source': 'mspmanager-odata', 'x-amp-file-size': String(Buffer.byteLength(body)),
     'x-amp-feed-files': JSON.stringify(files.map((file) => ({ name: file.name, size: Buffer.byteLength(file.data) }))),
   }, body });
@@ -318,6 +323,33 @@ describe('MSP Manager browser conversion', () => {
     expect(new Set(data.ticket_comments.map((row) => row.is_internal))).toEqual(new Set([0, 1]));
     expect((await POST(await nativeFeedRequest({ reverse: true }))).status).toBe(201);
     expect(packages[1]).toEqual(data);
+  });
+  it('keeps ledger identities across changed line endings and corrected users, but isolates source accounts', async () => {
+    const { AmpSqliteReader } = await import('@alga-psa/migration-sdk');
+    const packages: Record<string, any[]>[] = [];
+    hoisted.staged.mockImplementation(async (path: string) => {
+      const reader = new AmpSqliteReader(path);
+      try { packages.push(Object.fromEntries(['organizations', 'locations', 'contacts', 'assets', 'tickets', 'ticket_comments'].map(table => [table, reader.allRows(table as never)]))); }
+      finally { reader.close(); }
+    });
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    for (const options of [{}, { crlf: true }, { corrected: true }, { account: 'second-account' }]) {
+      expect((await POST(await nativeFeedRequest(options))).status).toBe(201);
+    }
+    const identities = (data: Record<string, any[]>) => Object.fromEntries(Object.entries(data).map(([table, rows]) => [table, rows.map(row => [row.external_identifier_namespace, row.source_record_id])]));
+    expect(identities(packages[1])).toEqual(identities(packages[0]));
+    expect(identities(packages[2])).toEqual(identities(packages[0]));
+    expect(packages[2].ticket_comments.some(row => row.author_name === 'Avery Burke')).toBe(true);
+    expect(identities(packages[3])).not.toEqual(identities(packages[0]));
+    expect(hoisted.insert.mock.calls[2][0].package_sha256).not.toBe(hoisted.insert.mock.calls[0][0].package_sha256);
+  });
+  it('validates and canonicalizes source-account identity independently of content', async () => {
+    const { mspManagerImportNamespace } = await import('@/lib/migrations/mspManagerUpload');
+    expect(mspManagerImportNamespace('tenant-1', ' Primary ')).toBe(mspManagerImportNamespace('tenant-1', 'primary'));
+    expect(mspManagerImportNamespace('tenant-2')).not.toBe(mspManagerImportNamespace('tenant-1'));
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    expect((await POST(await nativeFeedRequest({ account: '../bad' }))).status).toBe(400);
+    expect(hoisted.insert).not.toHaveBeenCalled();
   });
   it.each([
     [{ omit: 'Users' }, 'AMP_MSP_FEED_MISSING', 'Users'],

@@ -2198,7 +2198,15 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
       const searchTerm = `%${validatedFilters.searchQuery}%`;
       query = query.where(function(this: any) {
         this.where('t.title', 'ilike', searchTerm)
-            .orWhere('t.ticket_number', 'ilike', searchTerm);
+            .orWhere('t.ticket_number', 'ilike', searchTerm)
+            .orWhereExists(
+              tenantScopedTable(trx, 'external_entity_links as origin', tenant)
+                .select('origin.link_id')
+                .whereRaw('origin.tenant = t.tenant')
+                .whereRaw('origin.entity_id = t.ticket_id')
+                .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+                .where('origin.external_id', 'ilike', searchTerm)
+            );
       });
     }
 

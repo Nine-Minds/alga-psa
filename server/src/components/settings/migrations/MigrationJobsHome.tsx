@@ -1,5 +1,7 @@
 'use client';
 
+import { translateConversionDiagnostic, type ConversionDiagnostic } from './migrationConversionMessages';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -204,13 +206,14 @@ interface UploadPackageDialogProps {
 const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialogProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   const [source, setSource] = useState('generic');
+  const [sourceAccount, setSourceAccount] = useState('default');
   const [feedFiles, setFeedFiles] = useState<File[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [rejectionDiagnostics, setRejectionDiagnostics] = useState<AmpDiagnostic[] | null>(null);
-  const [stageDiagnostics, setStageDiagnostics] = useState<Array<{ code: string; message: string }> | null>(null);
+  const [stageDiagnostics, setStageDiagnostics] = useState<ConversionDiagnostic[] | null>(null);
   const [stagedJobId, setStagedJobId] = useState<string | null>(null);
 
   const resetUploadState = useCallback(() => {
@@ -263,7 +266,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
           'x-amp-file-size': String(mspManager ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size),
           'x-amp-file-name': encodeURIComponent(file?.name ?? 'MSP-Manager'),
           ...(spreadsheet ? { 'x-amp-entity-type': entityType } : {}),
-          ...(mspManager ? { 'x-amp-source': source, 'x-amp-feed-files': JSON.stringify(feedFiles.map(({ name, size }) => ({ name, size }))) } : {}),
+          ...(mspManager ? { 'x-amp-source': source, 'x-amp-source-account': sourceAccount, 'x-amp-feed-files': JSON.stringify(feedFiles.map(({ name, size }) => ({ name, size }))) } : {}),
         },
         body: mspManager ? new Blob(feedFiles) : file,
       });
@@ -299,7 +302,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
     } finally {
       setIsUploading(false);
     }
-  }, [entityType, file, feedFiles, source, onUploaded, t]);
+  }, [entityType, file, feedFiles, source, sourceAccount, onUploaded, t]);
 
   return (
     <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
@@ -312,6 +315,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
           ]} />
           {source === 'mspmanager-odata' && <>
             <p className="text-sm">{t('importExport.migration.mspManager.instructions')}</p>
+            <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
+            <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading}
+              onChange={(event) => setSourceAccount(event.target.value)} />
+            <p className="text-xs text-muted-foreground">{t('importExport.migration.mspManager.accountHelp')}</p>
             <p className="text-xs text-muted-foreground">{t('importExport.migration.mspManager.omissions')}</p>
           </>}
           <div className="space-y-2">
@@ -393,7 +400,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                       <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
                         {diagnostic.code}
                       </Badge>
-                      <span className="break-words">{diagnostic.message}</span>
+                      <span className="break-words">{source === 'mspmanager-odata' ? translateConversionDiagnostic(diagnostic, t) : diagnostic.message}</span>
                     </li>
                   ))}
                 </ul>

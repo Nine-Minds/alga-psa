@@ -2604,7 +2604,8 @@
         "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",
         "mspFeedMissing": "Fehlende Feeds: {{files}}. Ergänzen Sie diese Dateien und wählen Sie den vollständigen Satz erneut aus.",
         "mspFeedDuplicate": "Doppelte Feeds: {{files}}. Wählen Sie auch bei verschiedenen Formaten nur eine Datei pro Feed aus.",
-        "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die acht angegebenen Feeds mit ihren Originalnamen."
+        "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die acht angegebenen Feeds mit ihren Originalnamen.",
+        "mspAccountInvalid": "Verwenden Sie 1–80 Buchstaben, Ziffern, Punkte, Unterstriche oder Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -2820,7 +2821,9 @@
         "source": "Importquelle",
         "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
         "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten.",
-        "omissions": "Users liefert nur Autorennamen; es werden keine Alga-Benutzer erstellt. Zeiteinträge, Anhänge, Wissensdatenbankeinträge (einschließlich Zugangsdaten), Leistungen, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen werden nicht importiert."
+        "omissions": "Users liefert nur Autorennamen; es werden keine Alga-Benutzer erstellt. Zeiteinträge, Anhänge, Wissensdatenbankeinträge (einschließlich Zugangsdaten), Leistungen, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen werden nicht importiert.",
+        "accountLabel": "Schlüssel des Quellkontos",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben MSP Manager-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
       "boardMapping": {
         "selectBoard": "Wählen Sie ein Board aus, um dessen gültige Status, Prioritäten und Kategorien zu sehen.",
@@ -2851,6 +2854,20 @@
         "ticketSourceNumber": "Tickets mit Quellnummer",
         "commentCreatedAt": "Kommentare mit Datum",
         "commentAuthor": "Kommentare mit Autorenangaben"
+      },
+      "conversion": {
+        "row": "Zeile {{row}}",
+        "invalidValue": "Ungültiger Wert in {{column}}; der Wert wurde ausgelassen.",
+        "emptyRichText": "Der formatierte Text enthält keinen lesbaren Inhalt und wurde ausgelassen.",
+        "richText": "Formatierte Texte wurden in Klartext umgewandelt. Formatierung und eingebettete Bilder werden nicht übernommen.",
+        "noUsers": "Der Users-Export fehlt. Als Autoren werden Absendername oder Adresse der jeweiligen Notiz verwendet.",
+        "emptyRow": "Die leere Zeile wurde übersprungen.",
+        "missingRequired": "Pflichtfelder fehlen: {{columns}}. Die Zeile wurde übersprungen.",
+        "duplicate": "Eine wiederholte Quelldatensatz-ID wurde übersprungen.",
+        "unmapped": "Spalte {{column}} wurde als benutzerdefinierter Feldwert beibehalten.",
+        "unresolved": "Der Verweis {{column}} entspricht keinem exportierten Datensatz. Beheben Sie dies vor dem Import.",
+        "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
+        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
       }
     },
     "jobDetails": {

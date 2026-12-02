@@ -280,6 +280,10 @@ export interface MigrationUploadErrorCopy {
  * the closed code set so a new code cannot be added without user-facing copy.
  */
 const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUploadErrorCopy> = {
+  AMP_MSP_ACCOUNT_INVALID: {
+    key: 'importExport.migration.errors.mspAccountInvalid',
+    defaultValue: 'Use 1–80 letters, digits, dots, underscores or hyphens for the source account key, starting with a letter or digit.',
+  },
   AMP_MSP_FILES_INVALID: {
     key: 'importExport.migration.errors.mspFilesInvalid',
     defaultValue: "Select the eight non-empty feed files with their original filenames.",

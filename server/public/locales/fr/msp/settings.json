@@ -2604,7 +2604,8 @@
         "mspFilesInvalid": "Sélectionnez les huit fichiers non vides avec leurs noms d’origine.",
         "mspFeedMissing": "Flux manquants : {{files}}. Ajoutez ces fichiers et sélectionnez à nouveau l’ensemble complet.",
         "mspFeedDuplicate": "Flux en double : {{files}}. Sélectionnez un seul fichier par flux, même si les formats diffèrent.",
-        "mspFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les huit flux indiqués avec leurs noms d’origine."
+        "mspFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les huit flux indiqués avec leurs noms d’origine.",
+        "mspAccountInvalid": "Utilisez 1 à 80 lettres, chiffres, points, tirets bas ou tirets, en commençant par une lettre ou un chiffre."
       },
       "carried": {
         "title": "Historique conservé",
@@ -2820,7 +2821,9 @@
         "source": "Source de l’import",
         "generic": "Paquet AMP ou CSV/XLSX générique",
         "instructions": "Sélectionnez ensemble les huit fichiers MSP Manager : Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses et Users. Conservez leurs noms et les extensions .csv, .xlsx ou .json. Les dates, numéros de tickets, auteurs et visibilités des commentaires sont conservés.",
-        "omissions": "Users fournit uniquement les noms des auteurs ; aucun utilisateur Alga n’est créé. Les temps saisis, pièces jointes, éléments de base de connaissances (dont les identifiants), services, factures, projets, files et affectations de techniciens ne sont pas importés."
+        "omissions": "Users fournit uniquement les noms des auteurs ; aucun utilisateur Alga n’est créé. Les temps saisis, pièces jointes, éléments de base de connaissances (dont les identifiants), services, factures, projets, files et affectations de techniciens ne sont pas importés.",
+        "accountLabel": "Clé du compte source",
+        "accountHelp": "Réutilisez cette clé pour chaque export du même compte MSP Manager, y compris les corrections. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
       },
       "boardMapping": {
         "selectBoard": "Sélectionnez un tableau pour voir ses statuts, priorités et catégories valides.",
@@ -2851,6 +2854,20 @@
         "ticketSourceNumber": "Tickets avec numéro source",
         "commentCreatedAt": "Commentaires avec date",
         "commentAuthor": "Commentaires avec informations sur l’auteur"
+      },
+      "conversion": {
+        "row": "Ligne {{row}}",
+        "invalidValue": "Valeur non valide dans {{column}} ; elle a été omise.",
+        "emptyRichText": "Le texte enrichi ne contient aucun texte lisible et a été omis.",
+        "richText": "Les textes enrichis ont été convertis en texte brut. La mise en forme et les images intégrées ne sont pas conservées.",
+        "noUsers": "L’export Users est absent. Les auteurs utilisent le nom ou l’adresse de l’expéditeur de chaque note.",
+        "emptyRow": "La ligne vide a été ignorée.",
+        "missingRequired": "Champs obligatoires manquants : {{columns}}. La ligne a été ignorée.",
+        "duplicate": "Un identifiant source répété a été ignoré.",
+        "unmapped": "La colonne {{column}} a été conservée comme valeur de champ personnalisé.",
+        "unresolved": "La référence {{column}} ne correspond à aucun enregistrement exporté. Corrigez-la avant l’importation.",
+        "rowIds": "Les identifiants source manquaient pour {{count}} lignes. Les numéros de ligne ont été utilisés ; conservez l’export inchangé.",
+        "tooLarge": "Une valeur dépassait la taille autorisée et a été omise."
       }
     },
     "jobDetails": {

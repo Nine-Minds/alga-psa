@@ -12,6 +12,17 @@ The connector itself never touches the network. `alga-migrate mspmanager pull
 Excel or Power BI — the route N-able documents for reporting — work too: save
 each feed as CSV or XLSX under the feed's name.
 
+## Browser import
+
+In **Settings → Migrations**, upload the complete set using the **N-able MSP
+Manager** source. No terminal or prebuilt AMP package is required. Keep the
+same **Source account key** for subsequent exports, including corrected files;
+changing it means a different source account. File checksums describe package
+content separately from the ledger identity, so equivalent or corrected exports
+do not duplicate existing source GUIDs. Existing imported records are skipped,
+not updated. Conversion warnings are translated in the browser using diagnostic
+codes and structured feed, row, and column context; CLI messages remain readable.
+
 ## Expected files
 
 One file per feed, named after the feed with a `.json`, `.csv` or `.xlsx`

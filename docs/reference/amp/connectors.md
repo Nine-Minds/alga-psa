@@ -119,7 +119,14 @@ terminal, header renaming, or prebuilt AMP package is required. Missing,
 duplicate (including different formats of the same feed), and unknown files
 are rejected before staging. The combined upload uses the AMP size limit;
 temporary source files are removed after conversion, including failed uploads.
-Re-selecting the same files in a different order retains the import identity.
+The **Source account key** defaults to `default`. Reuse it for every export from
+that MSP Manager account; choose a different key only for a different source
+account. Identity is the destination tenant, source account key, entity type,
+and source GUID, independently of the file checksum. Reordered files, changed
+line endings, and corrected lookup data therefore retain the ledger identity.
+Previously imported records are skipped, not updated; the package checksum
+records content separately. Keys are case-insensitive and accept 1–80 ASCII
+letters, digits, dots, underscores, or hyphens, starting with a letter or digit.
 
 Choose the destination board before mapping ticket statuses, priorities, and
 categories. Statuses and categories belong to that board; priorities follow its
@@ -151,7 +158,10 @@ Notable mapping decisions:
 - `TicketCustomStatusName` wins over `TicketStatusName`, so a tenant that
   renamed its statuses keeps the name its techs recognise.
 - `TicketNumber` travels as `source_ticket_number`; AlgaPSA keeps its own
-  `ticket_number` and records the old one beside it.
+  `ticket_number` and records the old one beside it. Retained identities display
+  without a URL and can be found in MSP and client portal ticket searches.
+  Portal visibility controls inclusion in shared search; editing, hiding, or
+  removing an origin refreshes the ticket search document.
 - A note or response whose `FromAddress` matches an exported contact is
   attributed to that contact; otherwise its author's name is carried as text
   from the `Users` feed. No Alga user is ever created or guessed.

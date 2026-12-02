@@ -289,6 +289,12 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         .select(trx.raw("COALESCE(json_agg(json_build_object('user_id', uu.user_id, 'name', CONCAT(uu.first_name, ' ', uu.last_name), 'role', 'staff')), '[]'::json)"))
         .as('additional_agents');
 
+      const sourceNumber = scopedDb.table('external_entity_links as origin')
+        .select('origin.external_id')
+        .whereRaw('origin.tenant = t.tenant')
+        .whereRaw('origin.entity_id = t.ticket_id')
+        .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+        .as('source_ticket_number');
       let query = scopedDb.table('tickets as t');
       scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
@@ -326,6 +332,7 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         db.raw("CONCAT(u.first_name, ' ', u.last_name) as entered_by_name"),
         db.raw("CONCAT(au.first_name, ' ', au.last_name) as assigned_to_name"),
         'tm.team_name as assigned_team_name',
+        sourceNumber,
         additionalAgentCountSubquery,
         additionalAgentsSubquery.as('additional_agents')
       )

@@ -29,6 +29,7 @@ it('uploads the complete native set in one request and opens the staged job', as
   render(<MigrationJobsHome onSelectJob={onSelectJob} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   selectSource('mspmanager-odata');
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'primary-account' } });
   expect(document.getElementById('amp-package-file-input')).toHaveAttribute('multiple');
   expect(document.getElementById('amp-spreadsheet-entity')).toBeNull();
   const files = feeds.map(feed => new File(['Header\nValue'], `${feed}.csv`, { type: 'text/csv' }));
@@ -38,6 +39,7 @@ it('uploads the complete native set in one request and opens the staged job', as
   const [url, request] = fetch.mock.calls[0];
   expect(url).toBe('/api/migrations/spreadsheet');
   expect(request.headers['x-amp-source']).toBe('mspmanager-odata');
+  expect(request.headers['x-amp-source-account']).toBe('primary-account');
   expect(JSON.parse(request.headers['x-amp-feed-files'])).toEqual(files.map(({ name, size }) => ({ name, size })));
   expect(request.body.size).toBe(files.reduce((sum, file) => sum + file.size, 0));
 });
@@ -67,4 +69,19 @@ it.each([['contacts.csv', '/api/migrations/spreadsheet'], ['export.amp', '/api/m
   expect(fetch.mock.calls[0][0]).toBe(path);
   expect(fetch.mock.calls[0][1].body).toBe(file);
   expect(fetch.mock.calls[0][1].headers['x-amp-source']).toBeUndefined();
+});
+
+it('renders conversion diagnostics from codes and parameters instead of connector English prose', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'needs_configuration', conversionDiagnostics: [
+    { code: 'MSPM_RICH_TEXT_FLATTENED', message: 'DO NOT DISPLAY RAW ENGLISH', params: { feed: 'TicketsNotes.csv' } },
+    { code: 'CSV_MISSING_REQUIRED', message: 'DO NOT DISPLAY RAW ENGLISH', sourceRow: 4, params: { feed: 'TicketsView.csv', columns: 'title' } },
+  ] }) }));
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource('mspmanager-odata');
+  chooseFiles(feeds.map(feed => new File(['Header'], `${feed}.csv`)));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  expect(await screen.findByText(/TicketsNotes.csv: Rich-text bodies were converted/)).toBeInTheDocument();
+  expect(screen.getByText(/TicketsView.csv · Row 4: Required fields are missing: title/)).toBeInTheDocument();
+  expect(screen.queryByText(/DO NOT DISPLAY/)).toBeNull();
 });

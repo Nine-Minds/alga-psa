@@ -2608,7 +2608,8 @@
         "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",
         "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
         "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
-        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko ośmiu wymienionych źródeł z oryginalnymi nazwami."
+        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko ośmiu wymienionych źródeł z oryginalnymi nazwami.",
+        "mspAccountInvalid": "Użyj od 1 do 80 liter, cyfr, kropek, podkreśleń lub łączników, zaczynając od litery lub cyfry."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2828,7 +2829,9 @@
         "source": "Źródło importu",
         "generic": "Pakiet AMP lub ogólny CSV/XLSX",
         "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane.",
-        "omissions": "Users dostarcza tylko nazwy autorów; nie tworzy użytkowników Alga. Wpisy czasu, załączniki, elementy bazy wiedzy (w tym dane logowania), usługi, faktury, projekty, kolejki i przypisania techników nie są importowane."
+        "omissions": "Users dostarcza tylko nazwy autorów; nie tworzy użytkowników Alga. Wpisy czasu, załączniki, elementy bazy wiedzy (w tym dane logowania), usługi, faktury, projekty, kolejki i przypisania techników nie są importowane.",
+        "accountLabel": "Klucz konta źródłowego",
+        "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "boardMapping": {
         "selectBoard": "Wybierz tablicę, aby zobaczyć jej dozwolone statusy, priorytety i kategorie.",
@@ -2859,6 +2862,20 @@
         "ticketSourceNumber": "Zgłoszenia z numerem źródłowym",
         "commentCreatedAt": "Komentarze z datą",
         "commentAuthor": "Komentarze z danymi autora"
+      },
+      "conversion": {
+        "row": "Wiersz {{row}}",
+        "invalidValue": "Nieprawidłowa wartość w {{column}}; wartość została pominięta.",
+        "emptyRichText": "Tekst sformatowany nie zawiera czytelnej treści i został pominięty.",
+        "richText": "Tekst sformatowany przekonwertowano na zwykły tekst. Formatowanie i obrazy osadzone nie są przenoszone.",
+        "noUsers": "Brak eksportu Users. Autorzy używają nazwy lub adresu nadawcy z każdej notatki.",
+        "emptyRow": "Pusty wiersz został pominięty.",
+        "missingRequired": "Brak wymaganych pól: {{columns}}. Wiersz został pominięty.",
+        "duplicate": "Powtórzony identyfikator rekordu źródłowego został pominięty.",
+        "unmapped": "Kolumnę {{column}} zachowano jako wartość pola niestandardowego.",
+        "unresolved": "Odwołanie {{column}} nie odpowiada żadnemu wyeksportowanemu rekordowi. Popraw je przed importem.",
+        "rowIds": "Brak identyfikatorów źródłowych dla {{count}} wierszy. Użyto numerów wierszy; nie zmieniaj eksportu.",
+        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
       }
     },
     "jobDetails": {

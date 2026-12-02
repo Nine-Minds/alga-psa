@@ -15,7 +15,7 @@ import {
   logMigrationUploadFailure,
   migrationUploadErrorCode,
 } from '@/lib/migrations/migrationUploadErrors';
-import { MspManagerUploadError, validateMspManagerFiles, receiveMspManagerFiles, type FeedUpload } from '@/lib/migrations/mspManagerUpload';
+import { MspManagerUploadError, mspManagerImportNamespace, validateMspManagerFiles, receiveMspManagerFiles, type FeedUpload } from '@/lib/migrations/mspManagerUpload';
 import { spreadsheetImportNamespace } from '@/lib/migrations/spreadsheetNamespace';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_MAX_PACKAGE_BYTES } from '../upload/route';
@@ -30,8 +30,12 @@ export async function POST(request: Request) {
   if (!user?.tenant || !(await hasPermission(user, 'import_export', 'manage'))) return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
   const mspManager = request.headers.get('x-amp-source') === 'mspmanager-odata';
   let feedFiles: FeedUpload[] = [];
+  let mspNamespace: string | undefined;
   if (mspManager) {
-    try { feedFiles = validateMspManagerFiles(JSON.parse(request.headers.get('x-amp-feed-files') ?? 'null')); }
+    try {
+      mspNamespace = mspManagerImportNamespace(user.tenant, request.headers.get('x-amp-source-account') ?? 'default');
+      feedFiles = validateMspManagerFiles(JSON.parse(request.headers.get('x-amp-feed-files') ?? 'null'));
+    }
     catch (error) { return NextResponse.json({ error: error instanceof MspManagerUploadError ? error.code : 'AMP_MSP_FILES_INVALID', files: error instanceof MspManagerUploadError ? error.files : [] }, { status: 400 }); }
   }
   const encodedName = request.headers.get('x-amp-file-name'); const name = mspManager ? 'MSP-Manager' : encodedName ? decodeURIComponent(encodedName) : '';
@@ -55,9 +59,9 @@ export async function POST(request: Request) {
     return await runWithTenant(user.tenant, async () => {
       let conversionDiagnostics: unknown[] = [];
       if (mspManager) {
-        const sourceHash = await receiveMspManagerFiles(request.body as ReadableStream<Uint8Array>, feedFiles, directory);
+        await receiveMspManagerFiles(request.body as ReadableStream<Uint8Array>, feedFiles, directory);
         const { mspManagerODataConnector } = await import('@alga-psa/migration-connectors');
-        const conversion = await mspManagerODataConnector.produce({ inputDir: directory, outputPath, namespace: `upload:${user.tenant}:${sourceHash}` });
+        const conversion = await mspManagerODataConnector.produce({ inputDir: directory, outputPath, namespace: mspNamespace! });
         conversionDiagnostics = conversion.diagnostics ?? [];
       } else {
         await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));

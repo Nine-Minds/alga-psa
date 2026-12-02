@@ -2604,7 +2604,8 @@
         "mspFilesInvalid": "Selecione os oito arquivos não vazios com os nomes originais.",
         "mspFeedMissing": "Feeds ausentes: {{files}}. Adicione esses arquivos e selecione novamente o conjunto completo.",
         "mspFeedDuplicate": "Feeds duplicados: {{files}}. Selecione apenas um arquivo por feed, mesmo com formatos diferentes.",
-        "mspFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os oito feeds indicados com os nomes originais."
+        "mspFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os oito feeds indicados com os nomes originais.",
+        "mspAccountInvalid": "Use de 1 a 80 letras, dígitos, pontos, sublinhados ou hífens, começando com uma letra ou um dígito."
       },
       "carried": {
         "title": "Histórico mantido",
@@ -2820,7 +2821,9 @@
         "source": "Origem da importação",
         "generic": "Pacote AMP ou CSV/XLSX genérico",
         "instructions": "Selecione juntos os oito arquivos do MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantenha os nomes originais com .csv, .xlsx ou .json. Datas, números dos tickets, autores e visibilidade dos comentários são preservados.",
-        "omissions": "Users fornece apenas nomes de autores; nenhum usuário Alga é criado. Registros de tempo, anexos, itens da base de conhecimento (incluindo credenciais), serviços, faturas, projetos, filas e atribuições de técnicos não são importados."
+        "omissions": "Users fornece apenas nomes de autores; nenhum usuário Alga é criado. Registros de tempo, anexos, itens da base de conhecimento (incluindo credenciais), serviços, faturas, projetos, filas e atribuições de técnicos não são importados.",
+        "accountLabel": "Chave da conta de origem",
+        "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do MSP Manager, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
       },
       "boardMapping": {
         "selectBoard": "Selecione um quadro para ver seus status, prioridades e categorias válidos.",
@@ -2851,6 +2854,20 @@
         "ticketSourceNumber": "Tickets com número de origem",
         "commentCreatedAt": "Comentários com data",
         "commentAuthor": "Comentários com informações do autor"
+      },
+      "conversion": {
+        "row": "Linha {{row}}",
+        "invalidValue": "Valor inválido em {{column}}; o valor foi omitido.",
+        "emptyRichText": "O texto formatado não contém texto legível e foi omitido.",
+        "richText": "Os textos formatados foram convertidos em texto simples. A formatação e as imagens incorporadas não são mantidas.",
+        "noUsers": "A exportação Users está ausente. Os autores usam o nome ou endereço do remetente de cada nota.",
+        "emptyRow": "A linha vazia foi ignorada.",
+        "missingRequired": "Faltam campos obrigatórios: {{columns}}. A linha foi ignorada.",
+        "duplicate": "Um ID de registro de origem repetido foi ignorado.",
+        "unmapped": "A coluna {{column}} foi mantida como valor de campo personalizado.",
+        "unresolved": "A referência {{column}} não corresponde a um registro exportado. Corrija-a antes de importar.",
+        "rowIds": "Faltavam IDs de origem para {{count}} linhas. Foram usados números de linha; mantenha a exportação inalterada.",
+        "tooLarge": "Um valor excedeu o tamanho permitido e foi omitido."
       }
     },
     "jobDetails": {

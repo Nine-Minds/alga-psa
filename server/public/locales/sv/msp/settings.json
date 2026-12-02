@@ -2604,7 +2604,8 @@
         "mspFilesInvalid": "Välj de åtta icke-tomma filerna med deras originalnamn.",
         "mspFeedMissing": "Flöden saknas: {{files}}. Lägg till dessa filer och välj hela uppsättningen igen.",
         "mspFeedDuplicate": "Dubbla flöden: {{files}}. Välj bara en fil per flöde, även om formaten skiljer sig åt.",
-        "mspFeedUnknown": "Okända filer: {{files}}. Använd bara de åtta angivna flödena med deras originalnamn."
+        "mspFeedUnknown": "Okända filer: {{files}}. Använd bara de åtta angivna flödena med deras originalnamn.",
+        "mspAccountInvalid": "Använd 1–80 bokstäver, siffror, punkter, understreck eller bindestreck, med en bokstav eller siffra först."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -2820,7 +2821,9 @@
         "source": "Importkälla",
         "generic": "AMP-paket eller generell CSV/XLSX",
         "instructions": "Välj alla åtta MSP Manager-filer tillsammans: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses och Users. Behåll originalnamnen med .csv, .xlsx eller .json. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras.",
-        "omissions": "Users tillhandahåller bara författarnamn; inga Alga-användare skapas. Tidposter, bilagor, kunskapsbasinnehåll (inklusive inloggningsuppgifter), tjänster, fakturor, projekt, köer och teknikertilldelningar importeras inte."
+        "omissions": "Users tillhandahåller bara författarnamn; inga Alga-användare skapas. Tidposter, bilagor, kunskapsbasinnehåll (inklusive inloggningsuppgifter), tjänster, fakturor, projekt, köer och teknikertilldelningar importeras inte.",
+        "accountLabel": "Nyckel för källkonto",
+        "accountHelp": "Återanvänd nyckeln för varje export från samma MSP Manager-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
       },
       "boardMapping": {
         "selectBoard": "Välj en tavla för att se giltiga statusar, prioriteter och kategorier.",
@@ -2851,6 +2854,20 @@
         "ticketSourceNumber": "Ärenden med källnummer",
         "commentCreatedAt": "Kommentarer med datum",
         "commentAuthor": "Kommentarer med författaruppgifter"
+      },
+      "conversion": {
+        "row": "Rad {{row}}",
+        "invalidValue": "Ogiltigt värde i {{column}}; värdet utelämnades.",
+        "emptyRichText": "Den formaterade texten innehåller ingen läsbar text och utelämnades.",
+        "richText": "Formaterad text har konverterats till oformaterad text. Formatering och infogade bilder överförs inte.",
+        "noUsers": "Users-exporten saknas. Författare använder avsändarens namn eller adress från varje anteckning.",
+        "emptyRow": "Den tomma raden hoppades över.",
+        "missingRequired": "Obligatoriska fält saknas: {{columns}}. Raden hoppades över.",
+        "duplicate": "Ett upprepat källpost-ID hoppades över.",
+        "unmapped": "Kolumnen {{column}} behölls som ett anpassat fältvärde.",
+        "unresolved": "Referensen {{column}} matchar ingen exporterad post. Åtgärda den före importen.",
+        "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
+        "tooLarge": "Ett värde överskred tillåten storlek och utelämnades."
       }
     },
     "jobDetails": {

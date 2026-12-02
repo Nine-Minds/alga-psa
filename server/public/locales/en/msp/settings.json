@@ -2604,7 +2604,8 @@
         "mspFilesInvalid": "Select the eight non-empty feed files with their original filenames.",
         "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
         "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
-        "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames."
+        "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+        "mspAccountInvalid": "Use 1–80 letters, digits, dots, underscores or hyphens, starting with a letter or digit."
       },
       "carried": {
         "title": "History retained",
@@ -2820,7 +2821,9 @@
         "source": "Import source",
         "generic": "AMP package or generic CSV/XLSX",
         "instructions": "Select all eight MSP Manager feed files together: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses and Users. Use their original names with .csv, .xlsx or .json extensions. Dates, ticket numbers, comment authors and visibility are preserved.",
-        "omissions": "Users supplies author names only; no Alga users are created. Time entries, attachments, knowledge base items (including credentials), service items, bills, invoices, projects, queues and technician assignments are not imported."
+        "omissions": "Users supplies author names only; no Alga users are created. Time entries, attachments, knowledge base items (including credentials), service items, bills, invoices, projects, queues and technician assignments are not imported.",
+        "accountLabel": "Source account key",
+        "accountHelp": "Reuse this key for every export from the same MSP Manager account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
       "boardMapping": {
         "selectBoard": "Select a board to see its valid statuses, priorities and categories.",
@@ -2851,6 +2854,20 @@
         "ticketSourceNumber": "Tickets with a source number",
         "commentCreatedAt": "Comments with a date",
         "commentAuthor": "Comments with author information"
+      },
+      "conversion": {
+        "row": "Row {{row}}",
+        "invalidValue": "Invalid value in {{column}}; the value was omitted.",
+        "emptyRichText": "The rich-text body contains no readable text; it was omitted.",
+        "richText": "Rich-text bodies were converted to plain text. Formatting and inline images are not carried.",
+        "noUsers": "The Users feed is missing. Authors use the sender name or address from each note.",
+        "emptyRow": "The empty row was skipped.",
+        "missingRequired": "Required fields are missing: {{columns}}. The row was skipped.",
+        "duplicate": "A repeated source record ID was skipped.",
+        "unmapped": "Column {{column}} was retained as a custom field value.",
+        "unresolved": "Reference {{column}} does not match an exported record. Resolve it before applying.",
+        "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
+        "tooLarge": "A value exceeded the allowed size and was omitted."
       }
     },
     "jobDetails": {

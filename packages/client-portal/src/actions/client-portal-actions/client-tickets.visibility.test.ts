@@ -263,6 +263,7 @@ describe('client portal ticket visibility enforcement', () => {
   });
 
   it('T008: client portal ticket list applies the assigned visibility group boards', async () => {
+    const originQuery = makeChainable();
     const ticketsBuilder = makeListBuilder([
       {
         ticket_id: TICKET_1,
@@ -285,6 +286,7 @@ describe('client portal ticket visibility enforcement', () => {
 
           // Additional-agent subqueries are built via tenantDb(trx, tenant)
           // .table('ticket_resources as tr' | 'ticket_resources as tr2').
+          if (table === 'external_entity_links as origin') return originQuery;
           if (table === 'ticket_resources as tr' || table === 'ticket_resources as tr2') {
             return makeChainable();
           }
@@ -309,6 +311,9 @@ describe('client portal ticket visibility enforcement', () => {
 
     const { getClientTickets } = await import('./client-tickets');
     await getClientTickets('all');
+    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.tenant = t.tenant');
+    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.entity_id = t.ticket_id');
+    expect(originQuery.where).toHaveBeenCalledWith({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true });
 
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsBuilder,
@@ -318,6 +323,7 @@ describe('client portal ticket visibility enforcement', () => {
   });
 
   it('T009: client portal ticket list stays unrestricted when no visibility group is assigned', async () => {
+    const originQuery = makeChainable();
     const ticketsBuilder = makeListBuilder([]);
 
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
@@ -333,6 +339,7 @@ describe('client portal ticket visibility enforcement', () => {
 
           // Additional-agent subqueries are built via tenantDb(trx, tenant)
           // .table('ticket_resources as tr' | 'ticket_resources as tr2').
+          if (table === 'external_entity_links as origin') return originQuery;
           if (table === 'ticket_resources as tr' || table === 'ticket_resources as tr2') {
             return makeChainable();
           }
@@ -357,6 +364,9 @@ describe('client portal ticket visibility enforcement', () => {
 
     const { getClientTickets } = await import('./client-tickets');
     await getClientTickets('all');
+    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.tenant = t.tenant');
+    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.entity_id = t.ticket_id');
+    expect(originQuery.where).toHaveBeenCalledWith({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true });
 
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsBuilder,
