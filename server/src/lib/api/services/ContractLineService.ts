@@ -2253,6 +2253,14 @@ export class ContractLineService extends BaseService<IContractLine> {
       if (data.copy_configurations) {
         await this.copyPlanConfigurations(data.source_contract_line_id, newPlan.contract_line_id, context, trx);
       }
+
+      // The copy retains the source contract and active state. Persist its own
+      // invoice schedule before committing that live identity.
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: newPlan.contract_line_id,
+        sourceRunPrefix: 'api_contract_line_copy',
+      });
       
       return addHateoasLinks(newPlan, this.generatePlanLinks(newPlan.contract_line_id, context)) as ContractLineResponse;
     });

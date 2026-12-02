@@ -572,7 +572,8 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
 
   const copy = async (resolution?: 'contract-cadence' | 'client-period') => {
     const inserts: Array<Record<string, unknown>> = [];
-    const service = await serviceWithTrx(makeNewLineTrx({ inserts, sourceLine: STORED_LINE }));
+    const trx = makeNewLineTrx({ inserts, sourceLine: STORED_LINE });
+    const service = await serviceWithTrx(trx);
     const run = () =>
       service.copyPlan(
         {
@@ -584,7 +585,7 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
         } as any,
         { tenant: 'tenant-1', userId: 'user-1' } as any,
       );
-    return { run, inserts };
+    return { run, inserts, trx };
   };
 
   it('refuses copying a legacy mismatched line without an answer, writing nothing', async () => {
@@ -597,6 +598,7 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
       authoredFrequency: 'quarterly',
     });
     expect(inserts).toHaveLength(0);
+    expect(syncLinePeriods).not.toHaveBeenCalled();
   });
 
   it("keeps the authored frequency on the contract's own schedule when asked", async () => {
@@ -611,6 +613,17 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
 
     await run();
     expect(inserts[0]).toMatchObject({ cadence_owner: 'client', billing_frequency: 'monthly' });
+  });
+
+  it.each(['contract-cadence', 'client-period'] as const)('synchronizes the new identity in the copy transaction for %s', async (resolution) => {
+    const { run, inserts, trx } = await copy(resolution);
+    await run();
+    expect(inserts[0].contract_line_id).not.toBe(STORED_LINE.contract_line_id);
+    expect(syncLinePeriods).toHaveBeenCalledExactlyOnceWith(trx, {
+      tenant: 'tenant-1',
+      contractLineId: inserts[0].contract_line_id,
+      sourceRunPrefix: 'api_contract_line_copy',
+    });
   });
 });
 

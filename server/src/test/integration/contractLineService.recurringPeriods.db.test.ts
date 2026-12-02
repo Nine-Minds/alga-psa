@@ -5,6 +5,8 @@ import { runWithTenant } from '@alga-psa/db';
 import { ContractLineService } from '../../lib/api/services/ContractLineService';
 import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { getContractMonthlyFixedValuesByContract } from '@shared/billingClients/contractMonthlyValue';
+import { getClientCadenceRateImpact } from '@shared/billingClients/clientCadenceLineFrequency';
+import { listUnmaterializedClientCadenceWindowLineIds } from '@alga-psa/billing/lib/billing/clientCadenceWindowMaterialization';
 
 // Uses the same opt-in connection as billingFrequencyClientCadence.db.test.ts
 // and the workspace DB lane. Every fixture and REST mutation is rolled back.
@@ -192,9 +194,85 @@ describe.runIf(enabled)('REST cadence resolution persists its invoicing schedule
     }
   });
 
+  const copyPlan = (resolution?: 'contract-cadence' | 'client-period') => scoped(() => service.copyPlan({
+    source_contract_line_id: lineId, new_contract_line_name: 'Copied quarterly 900',
+    copy_services: false, copy_configurations: false, divergent_frequency_resolution: resolution,
+  }, context()));
+
+  it.each(['contract-cadence', 'client-period'] as const)('persists invoice-selectable periods for a live REST copy resolved as %s', async (resolution) => {
+    const source = await trx('contract_lines').where({ tenant, contract_line_id: lineId }).first();
+    const copy = await copyPlan(resolution);
+    expect(copy.contract_line_id).not.toBe(lineId);
+    expect(await trx('contract_lines').where({ tenant, contract_line_id: copy.contract_line_id }).first())
+      .toMatchObject({ contract_id: contractId, is_active: true, custom_rate: source.custom_rate });
+    if (resolution === 'contract-cadence') {
+      await expectQuarterlySchedule(copy.contract_line_id);
+    } else {
+      const periods = await activeRows(copy.contract_line_id);
+      expect(periods.length).toBeGreaterThan(0);
+      for (const period of periods) {
+        expect(period.cadence_owner).toBe('client');
+        expect(period.schedule_key).toBeTruthy();
+        expect(period.period_key).toBeTruthy();
+        const from = new Date(period.service_period_start);
+        const to = new Date(period.service_period_end);
+        expect((to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth()).toBe(1);
+      }
+      const window = periods[0];
+      expect(await listUnmaterializedClientCadenceWindowLineIds({
+        knex: trx, tenant, clientId,
+        windowStart: new Date(window.invoice_window_start).toISOString(),
+        windowEnd: new Date(window.invoice_window_end).toISOString(),
+      })).toEqual([]);
+    }
+    expect(await trx('contract_lines').where({ tenant, contract_line_id: lineId }).first()).toEqual(source);
+  });
+
+  it.each(['contract-cadence', 'client-period'] as const)('rolls back the live REST copy if %s period persistence fails', async (resolution) => {
+    const beforeLines = await trx('contract_lines').where({ tenant }).orderBy('contract_line_id');
+    const beforePeriods = await trx('recurring_service_periods').where({ tenant }).orderBy('record_id');
+    vi.mocked((service as any).getKnex).mockResolvedValue({
+      knex: {
+        transaction: (callback: (requestTrx: Knex.Transaction) => Promise<unknown>) =>
+          trx.transaction(async (requestTrx) => {
+            const query = requestTrx.client.query.bind(requestTrx.client);
+            vi.spyOn(requestTrx.client, 'query').mockImplementation((connection, statement: any) => {
+              if (/^(insert into|update) "recurring_service_periods"/i.test(statement.sql)) {
+                return Promise.reject(new Error('copy period persistence failed'));
+              }
+              return query(connection, statement);
+            });
+            return callback(requestTrx);
+          }),
+      },
+    });
+    await expect(copyPlan(resolution)).rejects.toThrow('copy period persistence failed');
+    expect(await trx('contract_lines').where({ tenant }).orderBy('contract_line_id')).toEqual(beforeLines);
+    expect(await trx('recurring_service_periods').where({ tenant }).orderBy('record_id')).toEqual(beforePeriods);
+  });
+
+  it.each([
+    { label: 'expired assignment', assignmentEnd: '2026-11-30', lineEnd: null, count: 0 },
+    { label: 'ended line', assignmentEnd: null, lineEnd: '2026-11-30', count: 0 },
+    { label: 'inclusive assignment end', assignmentEnd: '2026-12-02', lineEnd: null, count: 1 },
+    { label: 'exclusive line end', assignmentEnd: null, lineEnd: '2026-12-02', count: 0 },
+    { label: 'future starts', assignmentEnd: null, lineEnd: null, futureStart: '2027-01-01', count: 1 },
+  ])('rate-impact confirmation handles $label', async ({ assignmentEnd, lineEnd, futureStart, count }) => {
+    await trx('client_contracts').where({ tenant, client_contract_id: assignmentId }).update({
+      end_date: assignmentEnd, start_date: futureStart ?? '2026-01-01',
+    });
+    await trx('contract_lines').where({ tenant, contract_line_id: lineId }).update({
+      end_date: lineEnd, start_date: futureStart ?? '2026-01-01',
+    });
+    const impact = await getClientCadenceRateImpact(trx, { tenant, clientId, asOfDate: '2026-12-02' });
+    expect(impact.clientCadenceLineCount).toBe(count);
+    expect(impact.exampleLinePeriodCents).toBe(count ? 90000 : null);
+  });
+
   it('writes neither a copy nor periods when the frequency choice is missing', async () => {
     const beforeLines = await trx('contract_lines').where({ tenant }).orderBy('contract_line_id');
     const beforePeriods = await trx('recurring_service_periods').where({ tenant }).orderBy('record_id');
+    await expect(copyPlan()).rejects.toMatchObject({ choiceRequired: true });
     await expect(scoped(() => service.addContractLine(contractId, templateLineId, undefined, context())))
       .rejects.toMatchObject({ choiceRequired: true });
     await expect(scoped(() => service.assignPlanToClient({

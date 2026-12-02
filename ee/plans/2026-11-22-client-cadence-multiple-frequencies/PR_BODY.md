@@ -98,7 +98,10 @@ contract-anniversary schedules are unchanged. There is no data migration.
   and explains that rates do not scale. That count and its example amount come
   from the engine's live lines (assignment, contract and line active), so the
   confirmation never promises that a dormant fee will charge its full amount
-  every new period. The transaction refreshes only line frequencies matching the
+  every new period. Expired assignments and ended lines are excluded at the
+  change boundary (today for an immediate change); future-start coverage stays
+  eligible. Assignment ends are inclusive and line ends are half-open, matching
+  billing eligibility. The transaction refreshes only line frequencies matching the
   previous client cycle — across every client-cadence line, dormant ones
   included, so reactivating one never resurrects a stale cycle label; legacy
   mismatches are not rewritten. Because that preview now states contract
@@ -295,6 +298,19 @@ Copy/template/assignment routes accept
 `divergent_frequency_resolution: 'contract-cadence' | 'client-period'`; an unresolved
 divergent copy returns 400 describing the choices before writing. Ownerless legacy
 `plan_templates` copies are checked when attached to a client-owned contract.
+The REST `copyPlan` route retains the source contract and active state, so it
+now synchronizes the new line's recurring service periods in the copy transaction
+after copying its services and configuration. Both frequency resolutions create
+persisted invoice schedules; a scheduling failure rolls back the copied line.
+
+Focused review validation: 124 tests passed across nine suites, including 20
+database cases on the card's `server_mc12` clone. Copy tests assert persisted
+quarterly/monthly periods, client-window materialization coverage, unchanged
+source identity, rollback on period-write failure, and no writes without a
+frequency choice. Rate-impact cases cover expired assignments, ended lines,
+inclusive assignment ends, exclusive line ends, and future starts. All fixture
+transactions were rolled back; no test tenants remain.
+Server typechecking passed with a 16 GB Node heap, and `git diff --check` passed.
 
 REST write paths that author a contract-cadence frequency the contract schedule
 cannot materialize (weekly, bi-weekly) now answer 400 with code

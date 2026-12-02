@@ -112,15 +112,16 @@ export async function listClientCadenceLinesForClient(
  * that tells the MSP what the new cycle will bill, nor be offered as the example
  * amount.
  *
- * The assignment date window is deliberately NOT applied: a cycle change is
- * about what this client will be charged from now on, and an assignment that
- * starts next month bills on the new cycle when it does. Readers that state what
- * a line charges TODAY use {@link listLiveClientCadenceLineIds} instead.
+ * Future starts remain eligible: they will bill on the new cycle. Coverage
+ * that has already ended at the change boundary (today for an immediate cycle
+ * change) does not. Readers that state what a line charges TODAY use
+ * {@link listLiveClientCadenceLineIds} instead.
  */
 export async function listLiveClientCadenceLinesForClient(
   conn: Knex | Knex.Transaction,
-  params: { tenant: string; clientId: string },
+  params: { tenant: string; clientId: string; asOfDate?: string },
 ): Promise<ClientCadenceLineRow[]> {
+  const asOfDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
   const db = tenantDb(conn, params.tenant);
   const query = db.table('client_contracts as cc');
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cc.contract_id');
@@ -129,6 +130,13 @@ export async function listLiveClientCadenceLinesForClient(
   // DISTINCT: a contract assigned to the same client more than once would
   // otherwise count its lines twice.
   return (await whereLiveClientCadenceRecurringLine(query.andWhere('cc.client_id', params.clientId))
+    .andWhere((builder) => {
+      builder.whereNull('cc.end_date').orWhere('cc.end_date', '>=', asOfDate);
+    })
+    // Assignment ends are inclusive; authored line ends are half-open.
+    .andWhere((builder) => {
+      builder.whereNull('cl.end_date').orWhere('cl.end_date', '>', asOfDate);
+    })
     .distinct()
     .select({
       contract_line_id: 'cl.contract_line_id',
@@ -182,7 +190,7 @@ export async function listLiveClientCadenceLineIds(
  */
 export async function getClientCadenceRateImpact(
   conn: Knex | Knex.Transaction,
-  params: { tenant: string; clientId: string },
+  params: { tenant: string; clientId: string; asOfDate?: string },
 ): Promise<{ clientCadenceLineCount: number; exampleLinePeriodCents: number | null }> {
   const lines = await listLiveClientCadenceLinesForClient(conn, params);
   const perPeriodLines = lines.filter((line) => line.contract_line_type === 'Fixed'

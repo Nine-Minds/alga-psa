@@ -35,7 +35,9 @@ vi.mock('../../../shared/billingClients/contractMonthlyValue', () => ({
 
 import { getClientCadenceRateImpact } from '../../../shared/billingClients/clientCadenceLineFrequency';
 
-const impact = () => getClientCadenceRateImpact({} as any, { tenant: 'tenant-1', clientId: 'client-1' });
+const impact = (asOfDate?: string) => getClientCadenceRateImpact({} as any, {
+  tenant: 'tenant-1', clientId: 'client-1', asOfDate,
+});
 
 describe('client cycle change per-period fees', () => {
   beforeEach(() => {
@@ -96,5 +98,21 @@ describe('client cycle change per-period fees', () => {
     }
     // One row per line even when a contract is assigned to the client twice.
     expect(mocks.predicates).toContainEqual(['distinct']);
+  });
+
+  it('excludes ended coverage at the change boundary without excluding future starts', async () => {
+    await impact('2026-12-02');
+    expect(mocks.predicates).toContainEqual(['whereNull', 'cc.end_date']);
+    expect(mocks.predicates).toContainEqual(['orWhere', 'cc.end_date', '>=', '2026-12-02']);
+    expect(mocks.predicates).toContainEqual(['whereNull', 'cl.end_date']);
+    expect(mocks.predicates).toContainEqual(['orWhere', 'cl.end_date', '>', '2026-12-02']);
+    expect(mocks.predicates.some(([, column]) => column === 'cc.start_date' || column === 'cl.start_date')).toBe(false);
+  });
+
+  it('uses today for an immediate cycle change', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await impact();
+    expect(mocks.predicates).toContainEqual(['orWhere', 'cc.end_date', '>=', today]);
+    expect(mocks.predicates).toContainEqual(['orWhere', 'cl.end_date', '>', today]);
   });
 });
