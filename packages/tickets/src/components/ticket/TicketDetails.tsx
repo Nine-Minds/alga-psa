@@ -127,24 +127,15 @@ import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
 import { persistResolutionComment } from './resolutionCommentPersistence';
+import {
+    useAddTicketComment,
+    type AddTicketCommentHandler,
+    type TicketCommentStatusAfterPosting,
+} from './useAddTicketComment';
 
 interface PendingCommentDelete {
     commentId: string;
     imageDocuments: CommentImageDocumentReference[];
-}
-
-/**
- * A non-closing status change paired with a comment in one submit (the
- * composer's "status after posting" picker). The server forces
- * `suppressContactNotifications: true` for a customer-visible comment — the
- * comment email is the customer's one email for the action — and otherwise
- * honors the checkbox value an internal note carries.
- */
-export interface TicketCommentStatusAfterPosting {
-    statusId: string;
-    suppressContactNotifications?: boolean;
-    suppressInternalNotifications?: boolean;
-    propagateToChildren?: boolean;
 }
 
 const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
@@ -232,21 +223,13 @@ interface TicketDetailsProps {
         changes: Record<string, unknown>,
         options?: Partial<TicketNotificationSuppressionValue> & { propagateToChildren?: boolean }
     ) => Promise<boolean>;
-    onAddComment?: (
-        content: string,
-        isInternal: boolean,
-        isResolution: boolean,
-        closesTicket?: boolean,
-        schedule?: { publishAt: string; timeZone: string } | null,
-        emailRecipients?: CommentEmailRecipientsPayload,
-        audienceId?: ComposerAudience | null,
-        /**
-         * A non-closing status change the comment carries in the same submit (the
-         * composer's "status after posting" picker). Absent for a closing status —
-         * that still goes through `closesTicket` and the resolution-close path.
-         */
-        statusAfterPosting?: TicketCommentStatusAfterPosting,
-    ) => Promise<boolean>;
+    /**
+     * How a new comment is published. Omitted by every drawer host, which then
+     * gets {@link useAddTicketComment} — the very same single server call the
+     * ticket page's container supplies here, so a comment and the status it
+     * carries are always one write and a host cannot opt out of it.
+     */
+    onAddComment?: AddTicketCommentHandler;
     onUpdateDescription?: (content: string) => Promise<boolean>;
     /**
      * Additive notification fired after a user edit was saved successfully (field change,
@@ -2173,6 +2156,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         setIsDeletingComment(false);
     }, []);
 
+    // Publishing a comment is one server call — the comment and any status it
+    // carries on the same transaction — for every host of this screen. A host
+    // that supplies no `onAddComment` (all of the drawers) gets the identical
+    // write through this hook; there is no two-write path left to fall into.
+    const addCommentThroughDataSource = useAddTicketComment({ ticketId: ticket.ticket_id ?? '' });
+    const publishComment: AddTicketCommentHandler = onAddComment ?? addCommentThroughDataSource;
+
     const handleAddNewComment = async (
         isInternal: boolean,
         isResolution: boolean,
@@ -2253,202 +2243,116 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 isResolution && closeStatusId && ticket.status_id !== closeStatusId
             );
 
-            // Use the optimized handler if provided
-            if (onAddComment) {
-                // A non-closing status change rides with the comment in one submit.
-                // Confirm it the same way a direct status-select change would —
-                // close rules never apply (it isn't closing), but a boundary-crossing
-                // reopen can still cross a sync-mode bundle's propagation boundary.
-                let propagationDecision: { proceed: boolean; propagateToChildren?: boolean } = { proceed: true };
-                if (openStatusChangeRequested) {
-                    propagationDecision = await confirmStatusChange(openStatusId!);
-                    if (!propagationDecision.proceed) {
-                        return false;
-                    }
-                }
-
-                const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = openStatusChangeRequested
-                    ? {
-                        statusId: openStatusId!,
-                        // A customer-visible comment is the customer's one email for this
-                        // action, so the paired status-change email is always suppressed
-                        // for the customer — never the checkbox's call. An internal note
-                        // carries no comment email to the customer, so the checkbox (same
-                        // one the ticket info panel uses) governs the status-change email.
-                        suppressContactNotifications: isInternal
-                            ? Boolean(options?.suppressContactNotifications)
-                            : true,
-                        suppressInternalNotifications: isInternal
-                            ? Boolean(options?.suppressInternalNotifications)
-                            : false,
-                        propagateToChildren: propagationDecision.propagateToChildren,
-                    }
-                    : undefined;
-
-                const confirmed = await onAddComment(
-                    JSON.stringify(newCommentContent),
-                    isInternal,
-                    isResolution,
-                    willCloseTicket,
-                    schedule,
-                    emailRecipients,
-                    audienceId,
-                    statusAfterPosting,
-                );
-                // An unconfirmed publish (rejected or unknown outcome) has already been
-                // reported by the handler; keep the composer and its draft intact.
-                if (!confirmed) {
-                    return false;
-                }
-                await refreshTicketDocuments();
-
-                // Optimistically update the response state in UI to match server behavior:
-                // - Internal note: no change
-                // - Client-visible comment from internal user (MSP portal): awaiting client
-                if (!isInternal && !schedule && responseStateTrackingEnabled) {
-                    setTicket((prev: any) => ({
-                        ...prev,
-                        response_state: 'awaiting_client'
-                    }));
-                }
-
-                // Refresh comments to ensure immediate UI update
-                if (ticket.ticket_id) {
-                    try {
-                        const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
-                        if (isReturnedActionError(updatedComments)) {
-                            handleTicketActionError(updatedComments, t('messages.loadCommentsFailed', 'Failed to load comments'));
-                        } else {
-                            setConversations(updatedComments);
-                        }
-                    } catch (e) {
-                        console.error('Failed to refresh comments after add:', e);
-                    }
-                }
-
-                // If this was a resolution note and a closed status was selected, close the ticket.
-                if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
-                    await closeTicketForResolution(closeStatusId, options);
-                } else if (openStatusChangeRequested) {
-                    // The comment and the status landed together on the server's own
-                    // transaction (see statusAfterPosting above); mirror the new status
-                    // locally instead of re-fetching the whole ticket. "Updated by/at"
-                    // moves with it, the same way a status change from the info panel
-                    // refreshes both.
-                    setTicket((prev: any) => ({
-                        ...prev,
-                        status_id: openStatusId,
-                        updated_at: new Date().toISOString(),
-                    }));
-                    setUpdatedByUser(localActor);
-                    setActivityLogRefreshKey((value) => value + 1);
-                }
-
-                // Reset the comment input
-                setNewCommentContent([{
-                    type: "paragraph",
-                    props: {
-                        textAlignment: "left",
-                        backgroundColor: "default",
-                        textColor: "default"
-                    },
-                    content: [{
-                        type: "text",
-                        text: "",
-                        styles: {}
-                    }]
-                }]);
-                // Remount the uncontrolled composer editor so the typed text
-                // clears from view; resetting newCommentContent state alone does
-                // not, since the editor only reads initialContent on mount.
-                setEditorKey((k) => k + 1);
-
-                onSaved?.();
-                return true;
-            } else {
-                // Use the regular createComment action for MSP portal
-                if (ticket.ticket_id && userId) {
-                    // Call the regular comment creation action
-                    const newComment = await createComment({
-                        ticket_id: ticket.ticket_id,
-                        note: JSON.stringify(newCommentContent),
-                        is_internal: isInternal,
-                        is_resolution: isResolution,
-                        user_id: userId,
-                        author_type: 'internal', // Will be overridden based on user type in the action
-                        ...(schedule ? {
-                            scheduled_publish_at: schedule.publishAt,
-                            scheduled_publish_tz: schedule.timeZone,
-                        } : {}),
-                        // See email-subscriber suppression note above.
-                        ...(willCloseTicket ? { metadata: { closes_ticket: true } } : {}),
-                        ...(audienceId ? { collaboration_audience: audienceId } : {})
-                    }, emailRecipients);
-                    if (isReturnedActionError(newComment)) {
-                        handleTicketActionError(newComment, t('messages.addCommentFailed', 'Failed to add comment'));
-                        return false;
-                    }
-                    
-                    if (newComment) {
-                        await refreshTicketDocuments();
-                        // Refresh comments after adding
-                        const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
-                        if (isReturnedActionError(updatedComments)) {
-                            handleTicketActionError(updatedComments, t('messages.loadCommentsFailed', 'Failed to load comments'));
-                            return false;
-                        }
-                        setConversations(updatedComments);
-
-                        if (isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
-                            setTicket((prev: any) => ({ ...prev, response_state: null }));
-                            if (options?.suppressContactNotifications) {
-                                await handleBatchSaveChanges({ status_id: closeStatusId }, options);
-                            } else {
-                                await handleSelectChange('status_id', closeStatusId);
-                            }
-                        } else if (openStatusChangeRequested) {
-                            // This legacy branch is not reached by any production screen
-                            // (every host supplies onAddComment above); the comment and the
-                            // status land in two separate writes here, so the comment
-                            // email's status line is only guaranteed fresh on the optimized
-                            // seam, not on this fallback.
-                            const forcedSuppression: TicketNotificationSuppressionValue = isInternal
-                                ? {
-                                    suppressContactNotifications: Boolean(options?.suppressContactNotifications),
-                                    suppressInternalNotifications: Boolean(options?.suppressInternalNotifications),
-                                }
-                                : { suppressContactNotifications: true, suppressInternalNotifications: false };
-                            await handleBatchSaveChanges({ status_id: openStatusId }, forcedSuppression);
-                        }
-
-                        // Reset the comment input
-                        setNewCommentContent([{
-                            type: "paragraph",
-                            props: {
-                                textAlignment: "left",
-                                backgroundColor: "default",
-                                textColor: "default"
-                            },
-                            content: [{
-                                type: "text",
-                                text: "",
-                                styles: {}
-                            }]
-                        }]);
-                        // See note above: remount the composer editor to clear the view.
-                        setEditorKey((k) => k + 1);
-                        console.log("New note added successfully");
-                        onSaved?.();
-                        return true;
-                    } else {
-                        console.error('Failed to add comment');
-                        return false;
-                    }
-                } else {
-                    console.error('Ticket ID is missing');
+            // A non-closing status change rides with the comment in one submit.
+            // Confirm it the same way a direct status-select change would —
+            // close rules never apply (it isn't closing), but a boundary-crossing
+            // reopen can still cross a sync-mode bundle's propagation boundary.
+            let propagationDecision: { proceed: boolean; propagateToChildren?: boolean } = { proceed: true };
+            if (openStatusChangeRequested) {
+                propagationDecision = await confirmStatusChange(openStatusId!);
+                if (!propagationDecision.proceed) {
                     return false;
                 }
             }
+
+            const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = openStatusChangeRequested
+                ? {
+                    statusId: openStatusId!,
+                    // A customer-visible comment is the customer's one email for this
+                    // action, so the paired status-change email is always suppressed
+                    // for the customer — never the checkbox's call. An internal note
+                    // carries no comment email to the customer, so the checkbox (same
+                    // one the ticket info panel uses) governs the status-change email.
+                    suppressContactNotifications: isInternal
+                        ? Boolean(options?.suppressContactNotifications)
+                        : true,
+                    suppressInternalNotifications: isInternal
+                        ? Boolean(options?.suppressInternalNotifications)
+                        : false,
+                    propagateToChildren: propagationDecision.propagateToChildren,
+                }
+                : undefined;
+
+            const confirmed = await publishComment(
+                JSON.stringify(newCommentContent),
+                isInternal,
+                isResolution,
+                willCloseTicket,
+                schedule,
+                emailRecipients,
+                audienceId,
+                statusAfterPosting,
+            );
+            // An unconfirmed publish (rejected or unknown outcome) has already been
+            // reported by the handler; keep the composer and its draft intact.
+            if (!confirmed) {
+                return false;
+            }
+            await refreshTicketDocuments();
+
+            // Optimistically update the response state in UI to match server behavior:
+            // - Internal note: no change
+            // - Client-visible comment from internal user (MSP portal): awaiting client
+            if (!isInternal && !schedule && responseStateTrackingEnabled) {
+                setTicket((prev: any) => ({
+                    ...prev,
+                    response_state: 'awaiting_client'
+                }));
+            }
+
+            // Refresh comments to ensure immediate UI update
+            if (ticket.ticket_id) {
+                try {
+                    const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
+                    if (isReturnedActionError(updatedComments)) {
+                        handleTicketActionError(updatedComments, t('messages.loadCommentsFailed', 'Failed to load comments'));
+                    } else {
+                        setConversations(updatedComments);
+                    }
+                } catch (e) {
+                    console.error('Failed to refresh comments after add:', e);
+                }
+            }
+
+            // If this was a resolution note and a closed status was selected, close the ticket.
+            if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
+                await closeTicketForResolution(closeStatusId, options);
+            } else if (openStatusChangeRequested) {
+                // The comment and the status landed together on the server's own
+                // transaction (see statusAfterPosting above); mirror the new status
+                // locally instead of re-fetching the whole ticket. "Updated by/at"
+                // moves with it, the same way a status change from the info panel
+                // refreshes both.
+                setTicket((prev: any) => ({
+                    ...prev,
+                    status_id: openStatusId,
+                    updated_at: new Date().toISOString(),
+                }));
+                setUpdatedByUser(localActor);
+                setActivityLogRefreshKey((value) => value + 1);
+            }
+
+            // Reset the comment input
+            setNewCommentContent([{
+                type: "paragraph",
+                props: {
+                    textAlignment: "left",
+                    backgroundColor: "default",
+                    textColor: "default"
+                },
+                content: [{
+                    type: "text",
+                    text: "",
+                    styles: {}
+                }]
+            }]);
+            // Remount the uncontrolled composer editor so the typed text
+            // clears from view; resetting newCommentContent state alone does
+            // not, since the editor only reads initialContent on mount.
+            setEditorKey((k) => k + 1);
+
+            onSaved?.();
+            return true;
         } catch (error) {
             console.error("Error adding new note:", error);
             handleTicketActionError(error, t('messages.addCommentFailed', 'Failed to add comment'));

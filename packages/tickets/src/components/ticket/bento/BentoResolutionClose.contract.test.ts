@@ -44,9 +44,15 @@ describe('resolution comment close contract', () => {
     const details = read('../TicketDetails.tsx');
     const tile = read('./BentoTimelineTile.tsx');
 
-    expect(details).toContain('metadata: { closes_ticket: true }');
-    expect(details).toContain("await handleSelectChange('status_id', closeStatusId)");
+    // There is one way to publish a comment: the single call that writes the
+    // comment and any status it carries. The close pairing rides on it as
+    // `willCloseTicket` (the server stamps the comment's closes_ticket
+    // metadata), and the close itself is still the shared status update.
+    expect(details).toContain('const confirmed = await publishComment(');
+    expect(details).toContain('willCloseTicket,');
+    expect(details).toContain('await closeTicketForResolution(closeStatusId, options)');
     expect(details).toContain('await handleBatchSaveChanges({ status_id: closeStatusId }, options)');
+    expect(details).toContain("await handleSelectChange('status_id', closeStatusId)");
     expect(tile).toContain('const success = await onAddNewComment(');
     // A closed pick always shows the suppression control, so its value is what
     // the send forwards (an unticked box forwards {false,false}, which the
