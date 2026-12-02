@@ -347,7 +347,7 @@ describe('ContractLines arrears first-invoice hint', () => {
       clientId="client-1"
     />);
     const badge = await screen.findByTestId('contract-line-frequency-mismatch-line-1');
-    expect(badge.textContent).toBe('Authored semi-annually — bills every monthly');
+    expect(badge.textContent).toBe('Authored semi-annually — bills once per monthly period');
     expect(badge.textContent).not.toContain('semi_annually');
   });
 

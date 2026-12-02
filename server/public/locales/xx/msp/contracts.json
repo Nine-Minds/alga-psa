@@ -806,7 +806,7 @@
     "invoiceText": {
       "subtitleLabel": "⟦Īƞṽȯīƈḗ şŭƀŧīŧŀḗ⟧"
     },
-    "frequencyMismatch": "⟦Ȧŭŧħȯřḗḓ {{frequency}} — ƀīŀŀş ḗṽḗřẏ {{cycle}}⟧"
+    "frequencyMismatch": "⟦Ȧŭŧħȯřḗḓ {{frequency}} — ƀīŀŀş ȯƞƈḗ ƥḗř {{cycle}} ƥḗřīȯḓ⟧"
   },
   "contractLineEdit": {
     "actions": {

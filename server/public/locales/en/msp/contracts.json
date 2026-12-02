@@ -806,7 +806,7 @@
     "invoiceText": {
       "subtitleLabel": "Invoice subtitle"
     },
-    "frequencyMismatch": "Authored {{frequency}} — bills every {{cycle}}"
+    "frequencyMismatch": "Authored {{frequency}} — bills once per {{cycle}} period"
   },
   "contractLineEdit": {
     "actions": {

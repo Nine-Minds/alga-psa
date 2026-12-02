@@ -1530,7 +1530,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             data-testid={`contract-line-frequency-mismatch-${line.contract_line_id}`}
                           >
                             {t('contractLines.frequencyMismatch', {
-                              defaultValue: 'Authored {{frequency}} — bills every {{cycle}}',
+                              defaultValue: 'Authored {{frequency}} — bills once per {{cycle}} period',
                               frequency: formatClientBillingCycle(line.billing_frequency),
                               cycle: formatClientBillingCycle(clientBillingCycle),
                             })}

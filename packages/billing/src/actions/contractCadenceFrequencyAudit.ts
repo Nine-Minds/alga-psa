@@ -120,7 +120,7 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
   // touches the contract or line flags — so the row's own flags would report a
   // line nobody is being invoiced for as billing today. The mismatch still shows
   // — it would bill on the client's schedule once it is live — but with no
-  // asserted amount and without the "bills every ..." wording.
+  // asserted amount and without the "bills once per ..." wording.
   const liveLineIds = await listLiveClientCadenceLineIds(knex, {
     tenant,
     contractLineIds: rows.map((row) => row.contract_line_id),

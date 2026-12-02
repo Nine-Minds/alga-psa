@@ -112,8 +112,8 @@ export function ContractCadenceFrequencyAuditPanel() {
                   // not cover today — charges nothing, so the row says what it
                   // WOULD bill instead of what it does.
                   defaultValue: row.isCurrentlyBilling
-                    ? '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills every {{cycle}}'
-                    : '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, would bill every {{cycle}}',
+                    ? '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills once per {{cycle}} period'
+                    : '{{client}} — {{contract}} / {{line}}: authored {{frequency}}, would bill once per {{cycle}} period',
                 })}
               </Link>
               <p>

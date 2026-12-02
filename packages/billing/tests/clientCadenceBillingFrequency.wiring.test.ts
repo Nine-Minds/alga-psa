@@ -240,7 +240,7 @@ describe('client-cadence frequency: every write path is wired', () => {
   // invoice window, and neither deactivating an assignment nor dating one in the
   // future touches the contract or line flags, so the mismatch query's own flags
   // cannot tell a dormant configuration from a current charge. The row stays
-  // listed; the amount and the "bills every ..." wording do not.
+  // listed; the amount and the "bills once per ..." wording do not.
   // Behaviour: contractCadenceFrequencyAudit.authorization.test.ts.
   it('the audit separates dormant configuration from current billing', () => {
     const source = read('../src/actions/contractCadenceFrequencyAudit.ts');

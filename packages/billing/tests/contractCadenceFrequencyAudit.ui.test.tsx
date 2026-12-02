@@ -43,7 +43,7 @@ it('shows the billed amount comparison and lets the operator read every mismatch
   expect(screen.getAllByRole('link')).toHaveLength(7);
 });
 // Dormant configuration is not current billing: a line whose client assignment
-// was deactivated keeps its mismatch, but claiming it "bills every monthly" at
+// was deactivated keeps its mismatch, but claiming it "bills once per monthly period" at
 // 900.00 names a charge nobody is receiving.
 it('says what a dormant line would bill, with no amount', async () => {
   list.mockReset().mockResolvedValue({
@@ -51,9 +51,12 @@ it('says what a dormant line would bill, with no amount', async () => {
     totalCount: 1,
   });
   render(<ContractCadenceFrequencyAuditPanel />);
-  expect(await screen.findByRole('link', { name: 'Acme — Contract 0 / Support: authored quarterly, would bill every monthly' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'Acme — Contract 0 / Support: authored quarterly, would bill once per monthly period' })).toBeTruthy();
   expect(screen.getByText(/Not billing today/)).toBeTruthy();
-  expect(screen.queryByText(/per monthly period/)).toBeNull();
+  // No amount is asserted for a line nobody is being invoiced for: the row says
+  // what it WOULD bill, and the currency appears nowhere.
+  expect(screen.queryByText(/GBP/)).toBeNull();
+  expect(screen.queryByText(/monthly value/)).toBeNull();
 });
 it('keeps the current page and allows retry when loading the rest fails', async () => {
   render(<ContractCadenceFrequencyAuditPanel />);
