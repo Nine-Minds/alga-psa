@@ -1,3 +1,6 @@
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { dropTicketTeamOnUnassignment, assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
+import { assertImplicitTeamAssignmentUnlocked } from '../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
  * Shared Ticket Model - Core business logic for ticket operations
@@ -613,7 +616,7 @@ const CREATE_TICKET_FIELD_HANDLING: { [K in keyof CreateTicketInput]-?: TicketCr
   },
   status_id: { kind: 'column', column: 'status_id' },
   assigned_to: { kind: 'column', column: 'assigned_to' },
-  assigned_team_id: { kind: 'column', column: 'assigned_team_id' },
+  assigned_team_id: { kind: 'excluded', reason: 'applied through the team assignment core after insert' },
   priority_id: { kind: 'column', column: 'priority_id' },
   category_id: { kind: 'column', column: 'category_id' },
   subcategory_id: { kind: 'column', column: 'subcategory_id' },
@@ -1277,10 +1280,16 @@ export class TicketModel {
     // Insert the ticket
     await tenantDb(trx, tenant).table('tickets').insert(dbData);
 
+    // Initialize the creator's seat responsibility before team routing can
+    // advance its revision. Both bookkeeping calls may write the same work row.
+    await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
+
     // Apply the team through the same core used by explicit team assignment.
     // This stays in the creation transaction and precedes TICKET_CREATED so
     // subscribers observe the final routing. Stale defaults are soft failures.
-    if (boardDefaults.defaultTeamId) {
+    if (cleanedInput.assigned_team_id) {
+      cleanedInput.assigned_to = await assignTeamToTicketCore(trx, tenant, userId ?? null, ticketId, cleanedInput.assigned_team_id);
+    } else if (boardDefaults.defaultTeamId) {
       await applyBoardDefaultTeam(
         trx, tenant, userId ?? null, ticketId, boardDefaults.defaultTeamId, cleanedInput.board_id!,
       );
@@ -1303,9 +1312,6 @@ export class TicketModel {
         occurredAt: enteredAt,
       });
     }
-
-    // A ticket a seat technician raises for their own client starts with client IT. Nothing is written for any other creator.
-    await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
 
     // Bring ticket_watchers in line with the initial attributes.watch_list (inbound To/Cc,
     // board defaults); the mirror is then rewritten from the table.
@@ -1509,11 +1515,12 @@ export class TicketModel {
 
     const validatedData = validation.data;
 
-    // Get current ticket state
+    // Serialize the assignment snapshot with its mutation, including team drops.
     const db = tenantDb(trx, tenant);
 
     const currentTicket = await db.table('tickets')
       .where({ ticket_id: ticketId })
+      .forUpdate()
       .first();
 
     if (!currentTicket) {
@@ -1521,7 +1528,11 @@ export class TicketModel {
     }
 
     // Clean up the data before update
+    const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+    const nextTeamId = validatedData.assigned_team_id ?? null;
+    await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
+    delete updateData.assigned_team_id;
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;
     const isBoardChange =
       'board_id' in updateData &&
@@ -1589,6 +1600,10 @@ export class TicketModel {
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
 
+    let finalizeResourceReassignment = reassigning
+      ? await prepareTicketResourceReassignment(trx, tenant, ticketId, currentTicket.assigned_to, updateData.assigned_to)
+      : null;
+
     // Update the ticket
     const [updatedTicket] = await db.table('tickets')
       .where({ ticket_id: ticketId })
@@ -1603,15 +1618,44 @@ export class TicketModel {
       throw new Error('Ticket not found or update failed');
     }
 
+    // A null intermediate principal may still resolve an explicitly supplied team.
+    // Keep detached resources until then; explicit principals finalize before seat cleanup.
+    if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      finalizeResourceReassignment = null;
+    }
+
     if ('assigned_to' in updateData && (updateData.assigned_to ?? null) !== (currentTicket.assigned_to ?? null)) {
       // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
       await recordTicketAssigneeChange(trx, tenant, ticketId);
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if ((await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket)).assigneeCleared) {
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
+
+    // Clearing a principal drops its team unless this patch explicitly supplies one.
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, input.updated_by ?? userId ?? null, ticketId, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, input.updated_by ?? userId ?? null, ticketId, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+      Object.assign(updatedTicket, await db.table('tickets').where({ ticket_id: ticketId }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+    }
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      // Settle placement after explicit team resolution and resource finalization.
+      await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    }
+
+    const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
 
     // Publish update event if publisher provided
     if (eventPublisher) {
@@ -1620,7 +1664,7 @@ export class TicketModel {
           tenantId: tenant,
           ticketId: ticketId,
           userId: userId,
-          changes: buildTicketModelChanges(currentTicket, updateData),
+          changes: buildTicketModelChanges(currentTicket, finalChanges),
           metadata: {
             updated_fields: Object.keys(updateData)
           }
@@ -1649,105 +1693,6 @@ export class TicketModel {
       } catch (error) {
         console.error('Failed to track ticket update analytics:', error);
       }
-    }
-
-    return updatedTicket;
-  }
-
-  /**
-   * Handle assignment changes with ticket_resources table management
-   * This is the complex assignment logic extracted from server actions
-   */
-  static async updateTicketWithAssignmentChange(
-    ticketId: string,
-    updateData: UpdateTicketInput,
-    tenant: string,
-    trx: Knex.Transaction
-  ): Promise<any> {
-    const db = tenantDb(trx, tenant);
-
-    // Get current ticket state
-    const currentTicket = await db.table('tickets')
-      .where({ ticket_id: ticketId })
-      .first();
-
-    if (!currentTicket) {
-      throw new Error('Ticket not found');
-    }
-
-    // Check if we're updating the assigned_to field
-    const isChangingAssignment = 'assigned_to' in updateData &&
-                                updateData.assigned_to !== currentTicket.assigned_to;
-
-    if (!isChangingAssignment) {
-      // Regular update without changing assignment
-      return this.updateTicket(ticketId, updateData, tenant, trx);
-    }
-
-    // Handle the complex assignment change logic from server actions
-    // Step 1: Delete any ticket_resources where the new assigned_to is an additional_user_id
-    // to avoid constraint violations after the update
-    await db.table('ticket_resources')
-      .where({
-        ticket_id: ticketId,
-        additional_user_id: updateData.assigned_to
-      })
-      .delete();
-    
-    // Step 2: Get existing resources with the old assigned_to value
-    const existingResources = await db.table('ticket_resources')
-      .where({
-        ticket_id: ticketId,
-        assigned_to: currentTicket.assigned_to
-      })
-      .select('*');
-      
-    // Step 3: Store resources for recreation, excluding those that would violate constraints
-    // Explicitly type to avoid never[] inference
-    const resourcesToRecreate: any[] = [];
-    for (const resource of existingResources) {
-      // Skip resources where additional_user_id would equal the new assigned_to
-      if (resource.additional_user_id !== updateData.assigned_to) {
-        // Clone the resource but exclude the primary key fields
-        const { assignment_id, ...resourceData } = resource;
-        resourcesToRecreate.push(resourceData);
-      }
-    }
-    
-    // Step 4: Delete the existing resources with the old assigned_to
-    if (existingResources.length > 0) {
-      await db.table('ticket_resources')
-        .where({
-          ticket_id: ticketId,
-          assigned_to: currentTicket.assigned_to
-        })
-        .delete();
-    }
-    
-    // Step 5: Update the ticket with the new assigned_to
-    const [updatedTicket] = await db.table('tickets')
-      .where({ ticket_id: ticketId })
-      .update({
-        ...updateData,
-        ...ticketStatusClockPatch(trx, updateData.status_id),
-        ...ticketUpdateStamp(trx, updateData.updated_by ?? null)
-      })
-      .returning('*');
-      
-    // Step 6: Re-create the resources with the new assigned_to
-    for (const resourceData of resourcesToRecreate) {
-      await db.table('ticket_resources').insert({
-        ...resourceData,
-        assigned_to: updateData.assigned_to
-      });
-    }
-
-    // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-    await recordTicketAssigneeChange(trx, tenant, ticketId);
-
-    // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if (updatedTicket && (await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket)).assigneeCleared) {
-      updatedTicket.assigned_to = null;
     }
 
     return updatedTicket;

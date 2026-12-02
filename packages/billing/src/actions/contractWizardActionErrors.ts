@@ -1,5 +1,6 @@
 import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
@@ -90,6 +91,13 @@ export function contractWizardActionErrorFrom(error: unknown): ContractWizardAct
 
   if (isClientCadenceFrequencyNotAllowedError(error)) {
     return clientCadenceFrequencyActionError(error);
+  }
+
+  // Finalizing a resumed renewal draft completes the renewal; its refusals are the
+  // operator's to act on (adjust the draft's dates), not internal errors.
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
   }
 
   if (!(error instanceof Error)) return null;

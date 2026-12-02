@@ -686,7 +686,8 @@
       "duplicate": "Cette affectation de contrat du client existe déjà.",
       "missingField": "Un champ obligatoire du contrat client est manquant.",
       "missingFieldNamed": "Un champ obligatoire du contrat client est manquant : {{field}}.",
-      "alreadyActiveScheduled": "Ce contrat est déjà actif et commence le {{startDate}} ; il n’y a rien à activer."
+      "alreadyActiveScheduled": "Ce contrat est déjà actif et commence le {{startDate}} ; il n’y a rien à activer.",
+      "clientScopeDenied": "Accès refusé : vous ne pouvez pas modifier les affectations de contrat de ce client"
     },
     "cycle": {
       "cannotCreateNext": "Impossible de créer le prochain cycle de facturation pour le moment"

@@ -538,8 +538,9 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               // team in state), so switching teams is a straight call — no dialog.
               props.onAssignTeam?.(newTeamId);
             } else if (currentTeamId && !selectedTeamIds.includes(currentTeamId)) {
-              // Selection cleared / team pill removed → drop assignment, keep agents.
-              props.onRemoveTeamAssignment?.('keep_all');
+              // Match the ticket screen: remove implicit team members while
+              // retaining explicitly selected support agents and the principal.
+              props.onRemoveTeamAssignment?.('remove_all');
             }
           }}
           onValuesChange={async (newUserIds) => {

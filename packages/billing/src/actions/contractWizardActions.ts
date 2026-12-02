@@ -25,6 +25,7 @@ import {
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
+import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -100,6 +101,7 @@ import {
 import { createBucketPoolInTransaction } from './bucketPoolActions';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
+import { completeRenewalActivation } from '../services/renewalActivationService';
 import {
   upsertContractLinePrepaidBlockInTransaction,
   upsertTemplateLinePrepaidBlockInTransaction,
@@ -1602,7 +1604,7 @@ async function runClientContractWizardSave(
       const existing = await tenantDb(trx, tenant).table('contracts')
         .where({ contract_id: existingContractId })
         .andWhere((builder) => builder.whereNull('is_template').orWhere('is_template', false))
-        .first('contract_id', 'status');
+        .first('contract_id', 'status', 'renewal_of_contract_id');
 
       if (!existing) {
         throw new Error('Draft contract not found');
@@ -1610,6 +1612,20 @@ async function runClientContractWizardSave(
 
       if (existing.status !== 'draft') {
         throw new Error('Only draft contracts can be updated via the wizard');
+      }
+
+      // A renewal draft is a clone of a LIVE contract, and this save deletes its assignment
+      // and every line below and rebuilds them from the wizard's smaller model. Refusing it
+      // here too (not only where the wizard LOADS a draft) means calling the save directly
+      // cannot throw the clone away: nothing has been written at this point.
+      if (
+        typeof existing.renewal_of_contract_id === 'string' &&
+        existing.renewal_of_contract_id.length > 0
+      ) {
+        return actionError(
+          'This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.',
+          'msp/contracts:errors.wizard.renewalDraftNotResumable',
+        );
       }
 
       // The wizard rebuilds assignments and lines. Once standing terms exist,
@@ -2544,6 +2560,17 @@ async function runClientContractWizardSave(
         sourceRunPrefix: 'contract_wizard_save',
       });
       await syncPrepaidBlockIssuancesForContract(trx, tenant, contractId);
+
+      if (existingContractId) {
+        // Finalizing a resumed draft is one of the ways a renewal draft goes live (the
+        // header UPDATE above preserves renewal_of_contract_id): same shared completion
+        // as the other activation paths, in this transaction. A non-renewal draft is a
+        // no-op there.
+        await completeRenewalActivation(trx, tenant, {
+          activatedContractId: contractId,
+          actorUserId: typeof user?.user_id === 'string' ? user.user_id : null,
+        });
+      }
     }
 
     createdForWorkflow = {
@@ -2727,6 +2754,9 @@ function presetCopyActionErrorFrom(error: unknown): ContractWizardActionError | 
 function quickAddActionErrorFrom(error: unknown): ContractWizardActionError | null {
   const presetRefusal = presetCopyActionErrorFrom(error);
   if (presetRefusal) return presetRefusal;
+  if (error instanceof RenewalAssignmentActivationRequiredError) {
+    return actionError(error.message, 'msp/contracts:errors.renewals.activation.assignmentActivationRequired');
+  }
   if (error instanceof ClientContractError || error instanceof ContractUpdateError) {
     return actionError(error.message);
   }
@@ -2869,7 +2899,7 @@ export const saveQuickAddContract = withAuth(async (
         status: saveAsActive ? 'active' : 'draft',
         currency_code:
           current.currency_code ?? (await resolveClientContractCurrency(trx, tenant, submission.client_id)),
-      });
+      }, user.user_id);
 
       const createdContractLineIds = await copyPresetLinesInTransaction(
         trx, user, tenant, editingContractId, presetLines, copiedLineAnalytics,
@@ -3253,6 +3283,17 @@ export const getDraftContractForResume = withAuth(async (
 
   if (contract.status !== 'draft') {
     return actionError('Contract is not a draft', 'msp/contracts:errors.wizard.notDraft');
+  }
+
+  // A renewal draft is a clone of a LIVE contract (renewalsQueueActions), and Finish Setup
+  // deletes every line and rebuilds the draft from the wizard's smaller model — usage
+  // tiers, measurement mode, the Prepaid Block overlay and negotiated rates included. The
+  // successor is reviewed and activated on the contract page instead.
+  if (typeof contract.renewal_of_contract_id === 'string' && contract.renewal_of_contract_id.length > 0) {
+    return actionError(
+      'This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.',
+      'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    );
   }
 
   const clientContract = await tenantDb(knex, tenant).table('client_contracts')

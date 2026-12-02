@@ -16,7 +16,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth:
     (fn: any) =>
     (...args: any[]) =>
-      fn({ id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/getCurrentUser', () => ({
@@ -113,6 +113,7 @@ const makeKnex = (rows: {
       }
       return builder;
     });
+    builder.pluck = vi.fn(async () => []);
     builder.select = vi.fn(async () => {
       if (table === 'contract_line_prepaid_blocks') {
         return rows.contract_line_prepaid_blocks ?? [];
@@ -655,6 +656,44 @@ describe('getDraftContractForResume action', () => {
     });
   });
 
+  // A renewal draft is a clone of the live contract it renews. Finish Setup deletes every line
+  // and rebuilds the draft from the wizard's smaller model (and re-clones the template for a
+  // template-derived draft), which would silently drop usage tiers, the Prepaid Block overlay
+  // and negotiated rates. The wizard refuses it instead; the contract page is where it is
+  // reviewed and activated.
+  it('refuses to resume a renewal draft in the wizard', async () => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'renewal-draft-1',
+        contract_name: 'Gold Support (Renewal Draft)',
+        contract_description: null,
+        status: 'draft',
+        billing_frequency: 'monthly',
+        currency_code: 'USD',
+        renewal_of_contract_id: 'contract-1',
+      },
+      client_contracts: {
+        contract_id: 'renewal-draft-1',
+        client_id: 'client-1',
+        start_date: '2027-01-01T00:00:00.000Z',
+        end_date: '2027-12-31T00:00:00.000Z',
+        po_required: false,
+        po_number: null,
+        po_amount: null,
+        template_contract_id: null,
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    fetchDetailedContractLines.mockResolvedValue([]);
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    await expect(getDraftContractForResume('renewal-draft-1')).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    });
+    // Refused before it reads any line: nothing can be rebuilt from it.
+    expect(fetchDetailedContractLines).not.toHaveBeenCalled();
+  });
+
   it('user without contract create permission cannot resume drafts (T063)', async () => {
     vi.mocked(hasPermission).mockImplementation((_user, _domain, action) => action !== 'create');
     createTenantKnex.mockResolvedValue({ knex: makeKnex({ contracts: null, client_contracts: null }) });
@@ -922,5 +961,72 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
     expect(result.messageKey).toBe('msp/contracts:errors.wizard.permissions.resumeContracts');
     expect(result.fixed_lines).toBeUndefined();
     expect(clientScopePermits).toHaveBeenCalledWith('client', 'client-1');
+  });
+});
+
+/**
+ * The save side of the same rule. Refusing a renewal draft only where the wizard LOADS a
+ * draft still left the finalize/save path open to a direct call, and that path deletes the
+ * assignment and every line of an existing draft before rebuilding it from the wizard's
+ * smaller model — which would throw the live clone (usage tiers, the Prepaid Block overlay,
+ * negotiated rates, lines added after the source contract was created) away.
+ */
+describe('createClientContractFromWizard: a renewal draft is not rebuilt', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasPermission).mockReturnValue(true);
+  });
+
+  const submission = {
+    client_id: 'client-1',
+    contract_name: 'Gold Support (Renewal Draft)',
+    billing_frequency: 'monthly',
+    currency_code: 'USD',
+    start_date: '2027-01-01',
+    end_date: '2027-12-31',
+    contract_id: 'renewal-draft-1',
+  } as any;
+
+  it('refuses the save and writes nothing', async () => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'renewal-draft-1',
+        status: 'draft',
+        renewal_of_contract_id: 'contract-1',
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+
+    const { createClientContractFromWizard } = await import('../src/actions/contractWizardActions');
+    const result = await createClientContractFromWizard(submission, { isDraft: false });
+
+    expect(result).toMatchObject({
+      messageKey: 'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    });
+    // Refused before the rebuild reads this draft's value or deletes a single row.
+    expect(getContractMonthlyFixedValuesByContract).not.toHaveBeenCalled();
+    const touchedTables = (knex as any).mock.calls.map((call: unknown[]) => call[0]);
+    expect(touchedTables).not.toContain('contract_lines');
+    expect(touchedTables).not.toContain('client_contracts');
+  });
+
+  it('still rebuilds an ordinary draft that renews nothing', async () => {
+    const knex = makeKnex({
+      contracts: { contract_id: 'draft-1', status: 'draft', renewal_of_contract_id: null },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+
+    const { createClientContractFromWizard } = await import('../src/actions/contractWizardActions');
+    // The gate lets this draft through to the rebuild, which reads its monthly value and
+    // then runs the delete the fake knex does not implement: the refusal is the renewal
+    // draft's alone.
+    await expect(
+      createClientContractFromWizard({ ...submission, contract_id: 'draft-1' }, { isDraft: false }),
+    ).rejects.toThrow(/delete is not a function/);
+    expect(getContractMonthlyFixedValuesByContract).toHaveBeenCalledWith(
+      expect.anything(),
+      'tenant-1',
+      ['draft-1'],
+    );
   });
 });

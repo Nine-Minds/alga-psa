@@ -1,3 +1,4 @@
+import { assignmentEndExclusive } from './assignmentEndBoundary';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -513,7 +514,9 @@ async function computeClientCadenceRegeneration(
       billedBoundaryEnd,
       fallbackStart: materializedAt,
     });
-    const assignmentEnd = normalizeDateOnlyValue(obligation.end_date);
+    const assignmentEnd = normalizeDateOnlyValue(
+      assignmentEndExclusive(normalizeDateOnlyValue(obligation.end_date)),
+    );
     const lineEnd = normalizeDateOnlyValue(obligation.line_end_date);
     const obligationEnd = assignmentEnd && lineEnd
       ? (compareIsoDateOnly(lineEnd, assignmentEnd) < 0 ? lineEnd : assignmentEnd)

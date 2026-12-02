@@ -1702,6 +1702,9 @@
     "validateDeletionFailed": "Det gick inte att validera raderingen. Försök igen.",
     "deleteTicketUnexpected": "Ett oväntat fel uppstod när ärendet skulle raderas.",
     "action": {
+      "bundledAssignmentLocked": "Det här ärendet är grupperat; tilldelningen är låst. Uppdatera huvudärendet i stället.",
+      "assigneeOutOfScope": "Detta skulle ge en kunds IT-tekniker arbete utanför sitt ansvarsområde. Dessa tekniker arbetar endast med sin egen kunds ärenden, på tavlor som delas med dem.",
+      "assigneeInvalid": "En eller flera valda agenter kan inte tilldelas. Välj aktiva interna agenter och försök igen.",
       "ticketNotFound": "Ärendet hittades inte. Det kan ha raderats eller flyttats. Ladda om sidan och försök igen.",
       "ticketResourceNotFound": "Ärenderesursen hittades inte. Ladda om sidan och försök igen.",
       "agentAlreadyAssigned": "Den här användaren är redan tilldelad som ytterligare handläggare.",
@@ -1802,6 +1805,9 @@
       "deleteDenied": "Åtkomst nekad: det går inte att ta bort ärendekategorier"
     },
     "import": {
+      "saveRowFailed": "Det gick inte att spara denna importrad. Kontrollera obligatoriska fält och mappade referenser.",
+      "teamLeadMissingRow": "Rad {{row}}: teamet ”{{team}}” har ingen teamledare",
+      "rowCreateFailed": "Rad {{row}}: det gick inte att skapa ärendet ”{{title}}”: {{reason}}",
       "invalidValue": "Ett av de importerade ärendevärdena är ogiltigt. Uppdatera referensdata och försök igen.",
       "conflict": "En post i ärendeimporten står i konflikt med en befintlig post. Granska dubbletter av kunder, kontakter, statusar, prioriteter, kategorier eller taggar.",
       "referenceMissing": "En refererad kund, kontakt, tavla, status, prioritet, kategori, team eller användare hittades inte. Uppdatera referensdata och försök igen.",

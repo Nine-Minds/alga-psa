@@ -11,7 +11,7 @@ import { ITag } from '@alga-psa/types';
 import { buildCreateTicketHref } from '../lib/createTicketRoute';
 import { createTicketActionsColumn } from './ticketActionsColumn';
 import BatchDuplicateTicketDialog from './ticket/BatchDuplicateTicketDialog';
-import { useTicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
+import { useTicketTemplatePermissions, type TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
 import { CategoryPicker } from './CategoryPicker';
 import { BoardFilterPicker, NO_BOARD_VALUE } from './BoardFilterPicker';
 import BoardTabStrip from './BoardTabStrip';
@@ -87,7 +87,8 @@ import {
   ListToolbarSurface,
   useDebouncedValue,
 } from '@alga-psa/ui/components/ListToolbar';
-import { useTagPermissions } from '@alga-psa/tags/hooks';
+import { useSeedTags, useTagPermissions } from '@alga-psa/tags/hooks';
+import type { TagPermissions } from '@alga-psa/tags/context';
 import { LabelPrintDialog } from '@alga-psa/ui/components';
 import { IBoard, IClient, IContact, IUser, ITeam } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -268,6 +269,22 @@ interface TicketingDashboardProps {
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
   /** App-owned slot rendered between the board tabs and the list. */
   listCallout?: React.ReactNode;
+  /**
+   * Toolbar and header lookups the page's server component already made. Each
+   * one that arrives skips its mount-time server action; each one that does not
+   * is fetched here exactly as before. Refreshes (a filter change, a tag edit)
+   * are unaffected.
+   */
+  initialFilterLocations?: WhereLocationOption[];
+  /** The client the server loaded the locations for (null = tenant-wide). */
+  initialFilterLocationsClientId?: string | null;
+  initialBoardStats?: Record<string, BoardListStats> | null;
+  initialBoardIdentities?: BoardIdentity[] | null;
+  /** Presentation gate on the save/reset view items; the actions enforce it too. */
+  initialCanManageViewDefaults?: boolean;
+  initialTemplatePermissions?: TicketTemplatePermissions | null;
+  initialAllTags?: ITag[] | null;
+  initialTagPermissions?: TagPermissions | null;
 }
 
 
@@ -410,6 +427,14 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   columnSizing,
   onColumnSizingChange,
   listCallout,
+  initialFilterLocations,
+  initialFilterLocationsClientId = null,
+  initialBoardStats,
+  initialBoardIdentities,
+  initialCanManageViewDefaults,
+  initialTemplatePermissions,
+  initialAllTags,
+  initialTagPermissions,
 }) => {
   const BUNDLE_VIEW_STORAGE_KEY = 'tickets_bundle_view';
   const router = useRouter();
@@ -481,6 +506,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const seatHandoffDirection = seatServed ? seatHandoffDirectionByServer : undefined;
   // These followed the browser locale, so a German UI printed American dates.
   const { locale, dateFormat, formatDate } = useFormatters();
+  // Offer the provider what the page loaded on the server, before anything in
+  // this subtree can ask for it — then pre-fetch tag permissions as before, so
+  // a screen that was given nothing behaves exactly as it did.
+  useSeedTags(initialAllTags, initialTagPermissions ? { ticket: initialTagPermissions } : undefined);
   // Pre-fetch tag permissions to prevent individual API calls
   useTagPermissions(['ticket']);
 
@@ -634,7 +663,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
 
   // Gates the row menu's "Create template from ticket" item; the server action is authoritative.
-  const templatePermissions = useTicketTemplatePermissions();
+  const templatePermissions = useTicketTemplatePermissions(initialTemplatePermissions);
 
   // The only way out of this route. Announcing the departure *before* the push
   // is the point: the container mirrors filter state into the URL, and a write
@@ -676,8 +705,18 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   // The filtered client's locations, or every active tenant location grouped by client when no
   // client narrows the list. Both Location filters share the one list.
-  const [whereLocationOptions, setWhereLocationOptions] = useState<WhereLocationOption[]>([]);
+  const [whereLocationOptions, setWhereLocationOptions] = useState<WhereLocationOption[]>(initialFilterLocations ?? []);
+  // The scope the server's options are for, while they are still what state
+  // holds. Cleared on the first fetch of our own, so coming back to that scope
+  // loads it again rather than showing another client's locations.
+  const serverLocationScopeRef = useRef<string | null | undefined>(
+    initialFilterLocations ? initialFilterLocationsClientId : undefined
+  );
   useEffect(() => {
+    if (serverLocationScopeRef.current !== undefined && serverLocationScopeRef.current === scopedClientId) {
+      return;
+    }
+    serverLocationScopeRef.current = undefined;
     let cancelled = false;
     (async () => {
       try {
@@ -883,8 +922,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   // Board tab strip: open-ticket counts are decoration, so they load out of band
   // and the tabs render without pills until (or unless) the stats arrive.
-  const [boardStats, setBoardStats] = useState<Record<string, BoardListStats> | null>(null);
+  const [boardStats, setBoardStats] = useState<Record<string, BoardListStats> | null>(initialBoardStats ?? null);
   useEffect(() => {
+    if (initialBoardStats) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -900,14 +940,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialBoardStats]);
 
   // Board identity (manager, SLA policy) for the header. Loaded out of band
   // alongside the stats, for the same reason: the header's identity is the part
   // that must be instant, and its ownership line is decoration that can arrive a
   // beat later without the header ever looking broken.
-  const [boardIdentities, setBoardIdentities] = useState<Record<string, BoardIdentity> | null>(null);
+  const [boardIdentities, setBoardIdentities] = useState<Record<string, BoardIdentity> | null>(
+    () => (initialBoardIdentities
+      ? Object.fromEntries(initialBoardIdentities.map(row => [row.boardId, row]))
+      : null)
+  );
   useEffect(() => {
+    if (initialBoardIdentities) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -920,11 +965,12 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [initialBoardIdentities]);
 
   // Presentation-only gate on the save/reset items; the actions enforce it too.
-  const [canManageViewDefaults, setCanManageViewDefaults] = useState(false);
+  const [canManageViewDefaults, setCanManageViewDefaults] = useState(initialCanManageViewDefaults === true);
   useEffect(() => {
+    if (initialCanManageViewDefaults !== undefined) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -935,7 +981,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [initialCanManageViewDefaults]);
 
   const [isSavingView, setIsSavingView] = useState(false);
 

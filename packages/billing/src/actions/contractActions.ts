@@ -31,6 +31,7 @@ import {
 } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isProtectedContractLineCadenceError } from '../lib/billing/contractLineUpdate';
+import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
@@ -38,6 +39,7 @@ import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/bi
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth/withAuth';
@@ -83,6 +85,13 @@ function contractActionErrorFrom(error: unknown, permissionMessageKey?: string):
   }
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+  }
+
+  // A header edit that takes a renewal draft live completes the renewal; its refusals are
+  // the operator's to act on (adjust the draft's dates).
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
   }
 
   if (error instanceof ContractActionDomainError || error instanceof ContractScopeError) {
@@ -652,6 +661,19 @@ export const updateContract = withAuth(async (
 
       const updatedTemplate = await ContractTemplateModel.update(contractId, templateUpdates, tenant);
       return mapTemplateToContract(updatedTemplate);
+    }
+
+    // Client-scope gate: this update can take a renewal draft live, which re-owns the expiring
+    // term's prepaid blocks and re-materializes its service periods for the owning client. A
+    // subject that may not see that client may not do that to it.
+    if (currentContract.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, tenant, user);
+      if (!await clientScope.permits('client', currentContract.owner_client_id)) {
+        return permissionError(
+          'Permission denied: Cannot update contracts for this client',
+          'msp/contracts:errors.contract.clientScopeDenied',
+        );
+      }
     }
 
     try {

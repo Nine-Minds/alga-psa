@@ -686,7 +686,8 @@
       "duplicate": "To przypisanie umowy klienta już istnieje.",
       "missingField": "Brakuje wymaganego pola umowy klienta.",
       "missingFieldNamed": "Brakuje wymaganego pola umowy klienta: {{field}}.",
-      "alreadyActiveScheduled": "Ta umowa jest już aktywna i rozpoczyna się {{startDate}}; nie ma nic do aktywacji."
+      "alreadyActiveScheduled": "Ta umowa jest już aktywna i rozpoczyna się {{startDate}}; nie ma nic do aktywacji.",
+      "clientScopeDenied": "Brak uprawnień: nie można zmieniać przypisań umów tego klienta"
     },
     "cycle": {
       "cannotCreateNext": "Nie można teraz utworzyć następnego cyklu rozliczeniowego"

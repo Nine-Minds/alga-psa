@@ -686,7 +686,8 @@
       "duplicate": "Deze contracttoewijzing van de klant bestaat al.",
       "missingField": "Er ontbreekt een verplicht veld van het klantcontract.",
       "missingFieldNamed": "Er ontbreekt een verplicht veld van het klantcontract: {{field}}.",
-      "alreadyActiveScheduled": "Dit contract is al actief en begint op {{startDate}}; er is niets om te activeren."
+      "alreadyActiveScheduled": "Dit contract is al actief en begint op {{startDate}}; er is niets om te activeren.",
+      "clientScopeDenied": "Toegang geweigerd: contracttoewijzingen van deze klant kunnen niet worden gewijzigd"
     },
     "cycle": {
       "cannotCreateNext": "De volgende factuurcyclus kan momenteel niet worden aangemaakt"

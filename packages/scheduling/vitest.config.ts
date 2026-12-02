@@ -40,6 +40,7 @@ export default defineConfig({
       'tests/timeEntryDialog.operationalMode.test.tsx',
       'tests/timeEntryEditForm.operationalMode.test.tsx',
       'tests/timeSheetHeader.operationalMode.test.tsx',
+      'tests/timePeriodList.settingsLink.test.tsx',
       'tests/workItemDrawer.adHocAssignees.test.tsx',
     ],
     // 20s, matching the other heavy action-layer packages (billing, tickets,
