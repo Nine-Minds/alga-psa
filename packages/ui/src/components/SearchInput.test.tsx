@@ -3,10 +3,30 @@ import React, { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SearchInput } from './SearchInput';
+import * as automation from '../ui-reflection/useAutomationIdAndRegister';
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('SearchInput', () => {
+  it('keeps the caller DOM id independent of reflection registration', () => {
+    vi.spyOn(automation, 'useAutomationIdAndRegister').mockReturnValue({
+      automationIdProps: { id: 'registered-search', 'data-automation-id': 'registered-search' },
+      updateMetadata: vi.fn(),
+      updateActions: vi.fn(),
+    });
+    render(<>
+      <label htmlFor="records-search">Search records</label>
+      <SearchInput id="records-search" />
+    </>);
+
+    const input = screen.getByLabelText('Search records');
+    expect(document.getElementById('records-search')).toBe(input);
+    expect(input).toHaveAttribute('data-automation-id', 'records-search');
+  });
+
   it('cancels a pending debounced search when cleared', async () => {
     vi.useFakeTimers();
     const onSearch = vi.fn();

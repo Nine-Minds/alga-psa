@@ -99,7 +99,7 @@ export function SearchInput({
         value={value}
         onChange={handleChange}
         ref={ref}
-        {...withDataAutomationId({ id: textProps.id })}
+        {...withDataAutomationId({ id: id ?? textProps.id })}
         {...props}
       />
       <div className="pointer-events-none absolute left-3 top-1/2 transform -translate-y-1/2" aria-hidden="true">
