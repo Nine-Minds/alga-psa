@@ -19,6 +19,7 @@ import { MAX_MIGRATION_PACKAGE_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSu
 import {
   formatMigrationTimestamp,
   migrationEntityLabel,
+  migrationDiagnosticMessage,
   migrationErrorMessage,
   migrationOutcomeBadge,
   migrationUploadErrorCopy,
@@ -50,7 +51,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
     try {
       setJobs(await listMigrationJobs());
     } catch (error) {
-      setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJobs', { defaultValue: 'Failed to load migration jobs.' })));
+      setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJobs', { defaultValue: 'Failed to load migration jobs.' }), tRef.current));
     } finally {
       setIsLoading(false);
     }
@@ -171,6 +172,7 @@ const MigrationsEmptyState = (): React.JSX.Element => {
 };
 
 const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
   const parts = MIGRATION_PHASE_ORDER.flatMap((entityType: AmpEntityType) => {
     const progress = job.entityCounts[entityType];
     return progress ? [{ entityType, progress }] : [];
@@ -184,10 +186,10 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
       {parts.map(({ entityType, progress }) => (
         <span key={entityType} className="whitespace-nowrap">
-          <span className="font-medium text-foreground">{migrationEntityLabel(entityType)}</span>{' '}
+          <span className="font-medium text-foreground">{migrationEntityLabel(entityType, t)}</span>{' '}
           {progress.appliedCount}/{progress.plannedCount}
           {progress.failedCount > 0 && (
-            <span className="text-destructive"> ({progress.failedCount} failed)</span>
+            <span className="text-destructive"> ({t('importExport.migration.home.failedCount', { defaultValue: '{{count}} failed', count: progress.failedCount })})</span>
           )}
         </span>
       ))}
@@ -352,9 +354,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                         {diagnostic.code}
                       </Badge>
                       <span className="break-words">
-                        {diagnostic.message}
-                        {diagnostic.table ? ` (table: ${diagnostic.table})` : ''}
-                        {diagnostic.recordId ? ` (record: ${diagnostic.recordId})` : ''}
+                        {migrationDiagnosticMessage(diagnostic, t)}
+                        {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}
+                        {diagnostic.recordId ? ` ${t('importExport.migration.upload.recordCaption', { defaultValue: '(record: {{recordId}})', recordId: diagnostic.recordId })}` : ''}
                       </span>
                     </li>
                   ))}
@@ -375,7 +377,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                       <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
                         {diagnostic.code}
                       </Badge>
-                      <span className="break-words">{diagnostic.message}</span>
+                      <span className="break-words">{migrationDiagnosticMessage(diagnostic, t)}</span>
                     </li>
                   ))}
                 </ul>

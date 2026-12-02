@@ -124,7 +124,7 @@ describe('custom asset field configuration defaults', () => {
     expect(screen.getByText('Aucun exemple · 1 enregistrement')).toBeInTheDocument();
     expect(screen.getByText('2 · 2 enregistrements')).toBeInTheDocument();
     expect(screen.getByText('Champs obligatoires non associés : Count')).toBeInTheDocument();
-    expect(screen.getAllByRole('option', { name: 'Count · number · obligatoire' })).toHaveLength(2);
+    expect(screen.getAllByRole('option', { name: 'Count · Nombre · obligatoire' })).toHaveLength(2);
     fireEvent.change(elementById('amp-config-asset-fields-door_access-0-select'), { target: { value: 'count' } });
     fireEvent.change(elementById('amp-config-asset-fields-door_access-1-select'), { target: { value: 'count' } });
     expect(screen.getByText('Un champ personnalisé est associé plusieurs fois. Choisissez une destination unique pour chaque source.')).toBeInTheDocument();

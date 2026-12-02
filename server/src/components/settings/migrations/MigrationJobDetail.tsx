@@ -15,7 +15,7 @@ import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
 import {
   MIGRATION_STEPS,
-  MIGRATION_STEP_LABELS,
+  migrationStepLabel,
   formatMigrationTimestamp,
   isMigrationStateTransient,
   migrationErrorMessage,
@@ -62,7 +62,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
       return next;
     } catch (error) {
       if (isMountedRef.current) {
-        setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJob', { defaultValue: 'Failed to load the migration job.' })));
+        setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJob', { defaultValue: 'Failed to load the migration job.' }), tRef.current));
       }
       return null;
     } finally {
@@ -229,7 +229,7 @@ const MigrationStepper = ({
               }`}
             >
               <span className="text-xs tabular-nums">{index + 1}</span>
-              {MIGRATION_STEP_LABELS[step]}
+              {migrationStepLabel(step, t)}
             </button>
           </li>
         );

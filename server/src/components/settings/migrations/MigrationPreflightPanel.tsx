@@ -18,6 +18,7 @@ import {
   downloadTextFile,
   formatMigrationTimestamp,
   migrationEntityLabel,
+  migrationDiagnosticMessage,
   migrationErrorMessage,
 } from './migrationUi';
 
@@ -59,7 +60,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.preflight.errors.loadReport', { defaultValue: 'Failed to load the preflight report.' })));
+          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.preflight.errors.loadReport', { defaultValue: 'Failed to load the preflight report.' }), tRef.current));
         }
       })
       .finally(() => {
@@ -81,7 +82,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       setReport(result);
       await onStateChanged();
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.runFailed', { defaultValue: 'Preflight failed to run.' })));
+      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.runFailed', { defaultValue: 'Preflight failed to run.' }), t));
       await onStateChanged();
     } finally {
       setIsPreflighting(false);
@@ -95,7 +96,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       await executeMigrationJob(details.migrationJobId);
       await onStateChanged();
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.startMigration', { defaultValue: 'Failed to start the migration.' })));
+      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.startMigration', { defaultValue: 'Failed to start the migration.' }), t));
     } finally {
       setIsExecuting(false);
     }
@@ -108,7 +109,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       const csv = await getMigrationReportCsv(details.migrationJobId, 'preflight');
       downloadTextFile(`preflight-${details.migrationJobId}.csv`, csv, 'text/csv');
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadCsv', { defaultValue: 'Failed to download the preflight CSV.' })));
+      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadCsv', { defaultValue: 'Failed to download the preflight CSV.' }), t));
     } finally {
       setIsDownloading(false);
     }
@@ -125,7 +126,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
         'application/json'
       );
     } catch (error) {
-      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadJson', { defaultValue: 'Failed to download the preflight JSON.' })));
+      setActionError(migrationErrorMessage(error, t('importExport.migration.preflight.errors.downloadJson', { defaultValue: 'Failed to download the preflight JSON.' }), t));
     } finally {
       setIsDownloading(false);
     }
@@ -244,7 +245,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                     report.plan.map((entityPlan) => (
                       <TableRow key={entityPlan.entityType}>
                         <TableCell className="font-medium text-foreground">
-                          {migrationEntityLabel(entityPlan.entityType)}
+                          {migrationEntityLabel(entityPlan.entityType, t)}
                         </TableCell>
                         <TableCell className="text-right">{entityPlan.stagedCount}</TableCell>
                         <TableCell className="text-right">{entityPlan.toCreate}</TableCell>
@@ -334,7 +335,7 @@ const IssueList = ({
               </Badge>
               {issue.entityType && (
                 <Badge variant="outline" size="sm">
-                  {migrationEntityLabel(issue.entityType)}
+                  {migrationEntityLabel(issue.entityType, t)}
                 </Badge>
               )}
               {typeof issue.recordCount === 'number' && (
@@ -343,7 +344,7 @@ const IssueList = ({
                 </span>
               )}
             </div>
-            <p className="mt-1 break-words text-sm text-foreground">{issue.message}</p>
+            <p className="mt-1 break-words text-sm text-foreground">{migrationDiagnosticMessage(issue, t)}</p>
             {issue.sampleRecordIds && issue.sampleRecordIds.length > 0 && (
               <p className="mt-1 break-all text-xs text-muted-foreground">
                 {t('importExport.migration.preflight.sampleRecords', { defaultValue: 'Sample records:' })} {issue.sampleRecordIds.join(', ')}

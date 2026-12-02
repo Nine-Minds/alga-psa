@@ -14,7 +14,7 @@ import {
   type MigrationConfigurationOptions,
 } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationErrorMessage } from './migrationUi';
+import { migrationErrorMessage, migrationFieldKindLabel } from './migrationUi';
 
 export function seedCustomAssetFieldMappings(
   mapping: Record<string, string>,
@@ -105,7 +105,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.configure.errors.loadOptions', { defaultValue: 'Failed to load configuration options.' })));
+          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.configure.errors.loadOptions', { defaultValue: 'Failed to load configuration options.' }), tRef.current));
         }
       })
       .finally(() => {
@@ -181,7 +181,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       setSaveSucceeded(true);
       await onSaved();
     } catch (error) {
-      setSaveError(migrationErrorMessage(error, t('importExport.migration.configure.errors.save', { defaultValue: 'Failed to save the configuration.' })));
+      setSaveError(migrationErrorMessage(error, t('importExport.migration.configure.errors.save', { defaultValue: 'Failed to save the configuration.' }), t));
     } finally {
       setIsSaving(false);
     }
@@ -325,7 +325,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             const sourceRows = options.packageAssetCustomFields.filter((field) => Object.entries(assetTypeMapping).some(([sourceType, targetSlug]) => targetSlug === slug && sourceType === field.assetTypeName));
             const sourceNames = [...new Set(sourceRows.map((field) => field.fieldName))];
             const mapping = customFieldMapping[slug] ?? {};
-            const targets = type.fields.map((field) => ({ value: field.key, label: `${field.label} · ${field.kind}${field.required ? ` · ${t('importExport.migration.customFields.required')}` : ''}` }));
+            const targets = type.fields.map((field) => ({ value: field.key, label: `${field.label} · ${migrationFieldKindLabel(field.kind, t)}${field.required ? ` · ${t('importExport.migration.customFields.required')}` : ''}` }));
             const duplicateTargets = Object.values(mapping).filter(Boolean).filter((key, index, values) => values.indexOf(key) !== index);
             const missingRequired = type.fields.filter((field) => field.required && !Object.values(mapping).includes(field.key));
             return <section key={slug} className="space-y-3 rounded-md border border-border p-4">
