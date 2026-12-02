@@ -331,6 +331,8 @@
       "retry": "Försök igen"
     },
     "audits": "Inventeringar",
+    "individuals": "Individer",
+    "groups": "Grupper",
     "submitServiceRequest": "Skicka in servicebegäran"
   },
   "clientCommandCenter": {

@@ -331,6 +331,8 @@
       "retry": "Retry"
     },
     "audits": "Audits",
+    "individuals": "Individuals",
+    "groups": "Groups",
     "submitServiceRequest": "Submit service request"
   },
   "clientCommandCenter": {

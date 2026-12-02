@@ -331,6 +331,8 @@
       "retry": "Erneut versuchen"
     },
     "audits": "Inventuren",
+    "individuals": "Einzelpersonen",
+    "groups": "Gruppen",
     "submitServiceRequest": "Serviceanfrage einreichen"
   },
   "clientCommandCenter": {

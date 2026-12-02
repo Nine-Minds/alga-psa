@@ -184,7 +184,9 @@
     "boards": "Boards",
     "inactiveSuffix": "(Inactive)",
     "searchClients": "Search clients...",
-    "noClientsFound": "No clients found."
+    "noClientsFound": "No clients found.",
+    "contactGroupsSection": "Groups",
+    "contactGroupMemberCount": "{{count}} members"
   },
   "serviceTypeSelect": {
     "placeholder": "Select service type...",

@@ -184,7 +184,9 @@
     "boards": "Tavlor",
     "inactiveSuffix": "(Inaktiv)",
     "searchClients": "Sök kunder…",
-    "noClientsFound": "Inga kunder hittades."
+    "noClientsFound": "Inga kunder hittades.",
+    "contactGroupsSection": "Grupper",
+    "contactGroupMemberCount": "{{count}} medlemmar"
   },
   "serviceTypeSelect": {
     "placeholder": "Välj tjänstetyp…",
