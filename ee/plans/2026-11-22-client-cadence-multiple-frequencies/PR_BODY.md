@@ -162,6 +162,18 @@ contract-anniversary schedules are unchanged. There is no data migration.
   period label only by finding "month" in it, so a weekly or bi-weekly client
   read "1 1 week" in a translated screen. The period now travels as structure
   (unit plus count) and the quantity column renders it through locale keys.
+- **The wizard review step names the period it is about to bill.** Its fixed-line
+  rate was labelled "Monthly Base Rate" whatever the cadence, so a quarterly
+  client was told a 900.00 line is a monthly rate on the last screen before
+  saving — the confusion this card exists to remove, on a surface only reachable
+  now that non-monthly client cycles are authorable here. It reads "Recurring
+  Base Rate" with the period beside it: the client's cycle under client cadence,
+  the line's own frequency under contract cadence. The partial-first-period
+  sentence (review step and the post-save confirmation) also names the client
+  billing period it clips: "the billing period containing the start date
+  (10/01 – 12/31) ends … covers 12/01 – 12/31 only", because an unnamed quarter
+  whose coverage ends 12/31 reads as a plain month from a 12/01 start. The dates
+  were already the engine's; only the wording was ambiguous.
 
 ## Deployment and API compatibility
 
@@ -327,7 +339,27 @@ gap repair, billed-through readers, anchors and cycle-change fallback rules.
 
 ## Validation
 
-Latest round: the two reported findings, each fixed where the behaviour is owned.
+Latest round: the browser check's one reported regression, in the wizard's last
+two screens.
+
+- The review step's fixed-line rate label was the hardcoded
+  `wizardReview.fixed.monthlyBaseRate`; it is now `wizardReview.fixed.baseRate`
+  with the effective period beside the amount (client cycle under client
+  cadence, line frequency under contract cadence), in all nine locales plus the
+  regenerated pseudo-locales. Four cases in
+  `ReviewContractStep.baseRateCadence.test.tsx` cover a quarterly client, an
+  unknown cycle, contract cadence and a per-line frequency.
+- The partial-first-period sentence was checked against the engine before it was
+  reworded: for a 2026-12-01 start on a quarterly client, `resolveFirstInvoiceDate`
+  returns invoice 2027-01-01 covering 2026-12-01 – 2026-12-31 inside the
+  2026-10-01 – 2026-12-31 quarter, which is correct — the sentence simply never
+  named that quarter, so the clipped coverage read as a +1-month calculation. The
+  result now carries `schedulePeriodEndInclusive` and the copy names the period;
+  two cases pin the quarterly dates (`firstInvoiceDate.test.ts`,
+  `FirstInvoiceNotice.test.tsx`). No date math changed.
+
+Round before that: the two reported findings, each fixed where the behaviour is
+owned.
 
 - A cadence refusal reached the browser as `[object Object]`. The refusal's
   interpolation carries cadence names as `{ messageKey, defaultValue }` labels so
@@ -352,7 +384,7 @@ Latest round: the two reported findings, each fixed where the behaviour is owned
   Four UI cases cover both dialogs, the loading state and the readable-cycle
   case, plus a German case against the real resource file.
 
-Round before: the two suites this branch had turned red, both now green on a
+Earlier round: the two suites this branch had turned red, both now green on a
 freshly migrated database (**35 tests**, up one from the 34 the base passed).
 
 - `server/src/test/integration/contractWizard.integration.test.ts` (PR-gating,
