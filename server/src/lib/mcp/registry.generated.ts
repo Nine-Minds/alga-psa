@@ -40647,8 +40647,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
@@ -41502,8 +41501,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
