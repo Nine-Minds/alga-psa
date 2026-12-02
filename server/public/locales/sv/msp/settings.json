@@ -2600,7 +2600,11 @@
         "unknown": "Uppladdningen misslyckades. Försök igen.",
         "loadJobs": "Det gick inte att läsa in migreringsjobben.",
         "loadJob": "Det gick inte att läsa in migreringsjobbet.",
-        "jobNotFound": "Migreringsjobbet hittades inte."
+        "jobNotFound": "Migreringsjobbet hittades inte.",
+        "mspFilesInvalid": "Välj de åtta icke-tomma filerna med deras originalnamn.",
+        "mspFeedMissing": "Flöden saknas: {{files}}. Lägg till dessa filer och välj hela uppsättningen igen.",
+        "mspFeedDuplicate": "Dubbla flöden: {{files}}. Välj bara en fil per flöde, även om formaten skiljer sig åt.",
+        "mspFeedUnknown": "Okända filer: {{files}}. Använd bara de åtta angivna flödena med deras originalnamn."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". Den här vyn uppdateras automatiskt.",
         "rejectedBody": "Paketet avvisades under granskningen. Inget mellanlagrades och inget kommer att importeras från det. Åtgärda paketet i källsystemet och ladda upp ett nytt.",
         "rejectionDetails": "Information om avvisningen"
+      },
+      "mspManager": {
+        "source": "Importkälla",
+        "generic": "AMP-paket eller generell CSV/XLSX",
+        "instructions": "Välj alla åtta MSP Manager-filer tillsammans: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses och Users. Behåll originalnamnen med .csv, .xlsx eller .json. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras.",
+        "omissions": "Users tillhandahåller bara författarnamn; inga Alga-användare skapas. Tidposter, bilagor, kunskapsbasinnehåll (inklusive inloggningsuppgifter), tjänster, fakturor, projekt, köer och teknikertilldelningar importeras inte."
+      },
+      "boardMapping": {
+        "selectBoard": "Välj en tavla för att se giltiga statusar, prioriteter och kategorier.",
+        "reset": "Tavlan har ändrats. Välj mappningar och standardvärden för statusar, prioriteter och kategorier igen.",
+        "defaultStatusId": "Standardstatus för ärenden utan källstatus",
+        "defaultPriorityId": "Standardprioritet för ärenden utan källprioritet",
+        "categories": "Kategorimappning",
+        "categoryHint": "Valfritt. Omappade källkategorier finns kvar i ärendets attribut.",
+        "defaultCategory": "Standardkategori",
+        "category": "Kategori",
+        "subcategory": "Underkategori"
       }
     },
     "jobDetails": {

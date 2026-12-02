@@ -2600,7 +2600,11 @@
         "unknown": "De upload is mislukt. Probeer het opnieuw.",
         "loadJobs": "Migratieachtergrondtaken konden niet worden geladen.",
         "loadJob": "De migratieachtergrondtaak kon niet worden geladen.",
-        "jobNotFound": "Migratieachtergrondtaak niet gevonden."
+        "jobNotFound": "Migratieachtergrondtaak niet gevonden.",
+        "mspFilesInvalid": "Selecteer de acht niet-lege bestanden met hun originele namen.",
+        "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
+        "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
+        "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de acht vermelde feeds met hun originele namen."
       },
       "carried": {
         "title": "Overgenomen geschiedenis",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". Deze weergave wordt automatisch vernieuwd.",
         "rejectedBody": "Dit pakket is tijdens de inspectie afgewezen; er zijn geen records klaargezet en er wordt niets uit geïmporteerd. Corrigeer het pakket in het bronsysteem en upload een nieuw pakket.",
         "rejectionDetails": "Details van de afwijzing"
+      },
+      "mspManager": {
+        "source": "Importbron",
+        "generic": "AMP-pakket of algemene CSV/XLSX",
+        "instructions": "Selecteer alle acht MSP Manager-bestanden samen: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Behoud de originele namen met .csv, .xlsx of .json. Datums, ticketnummers, auteurs en zichtbaarheid van opmerkingen blijven behouden.",
+        "omissions": "Users levert alleen auteursnamen; er worden geen Alga-gebruikers aangemaakt. Tijdregistraties, bijlagen, kennisbankitems (inclusief inloggegevens), diensten, facturen, projecten, wachtrijen en technicustoewijzingen worden niet geïmporteerd."
+      },
+      "boardMapping": {
+        "selectBoard": "Selecteer een bord om de geldige statussen, prioriteiten en categorieën te zien.",
+        "reset": "Bord gewijzigd. Selecteer de koppelingen en standaardwaarden voor statussen, prioriteiten en categorieën opnieuw.",
+        "defaultStatusId": "Standaardstatus voor tickets zonder bronstatus",
+        "defaultPriorityId": "Standaardprioriteit voor tickets zonder bronprioriteit",
+        "categories": "Categoriekoppeling",
+        "categoryHint": "Optioneel. Niet-gekoppelde broncategorieën blijven in de ticketkenmerken staan.",
+        "defaultCategory": "Standaardcategorie",
+        "category": "Categorie",
+        "subcategory": "Subcategorie"
       }
     },
     "jobDetails": {

@@ -2600,7 +2600,11 @@
         "unknown": "The upload failed. Please try again.",
         "loadJobs": "Failed to load migration jobs.",
         "loadJob": "Failed to load the migration job.",
-        "jobNotFound": "Migration job not found."
+        "jobNotFound": "Migration job not found.",
+        "mspFilesInvalid": "Select the eight non-empty feed files with their original filenames.",
+        "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
+        "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
+        "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames."
       },
       "carried": {
         "title": "History carried over",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". This view refreshes automatically.",
         "rejectedBody": "This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.",
         "rejectionDetails": "Rejection details"
+      },
+      "mspManager": {
+        "source": "Import source",
+        "generic": "AMP package or generic CSV/XLSX",
+        "instructions": "Select all eight MSP Manager feed files together: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses and Users. Use their original names with .csv, .xlsx or .json extensions. Dates, ticket numbers, comment authors and visibility are preserved.",
+        "omissions": "Users supplies author names only; no Alga users are created. Time entries, attachments, knowledge base items (including credentials), service items, bills, invoices, projects, queues and technician assignments are not imported."
+      },
+      "boardMapping": {
+        "selectBoard": "Select a board to see its valid statuses, priorities and categories.",
+        "reset": "Board changed. Select the status, priority and category mappings and defaults again.",
+        "defaultStatusId": "Default status for tickets without a source status",
+        "defaultPriorityId": "Default priority for tickets without a source priority",
+        "categories": "Category mapping",
+        "categoryHint": "Optional. Unmapped source category names remain in the ticket attributes.",
+        "defaultCategory": "Default category",
+        "category": "Category",
+        "subcategory": "Subcategory"
       }
     },
     "jobDetails": {

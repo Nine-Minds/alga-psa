@@ -8,6 +8,7 @@ import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AssetTypeField } from '@alga-psa/types';
+import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { MigrationReportService } from './MigrationReportService';
 import {
@@ -75,8 +76,8 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
 
 export interface MigrationConfigurationOptions {
   boards: Array<{ id: string; name: string }>;
-  statuses: Array<{ id: string; name: string }>;
-  priorities: Array<{ id: string; name: string }>;
+  ticketChoicesByBoard: Record<string, TicketBoardChoices>;
+  packageCategoryNames: string[];
   assetTypes: Array<{ slug: string; name: string; isBuiltin: boolean; fields: AssetTypeField[] }>;
   serviceTypes: Array<{ id: string; name: string }>;
   users: Array<{ id: string; name: string }>;
@@ -116,14 +117,8 @@ export async function loadMigrationConfigurationOptions(
   };
 
   // Clients are picked by server search in the panel, so they are not listed here.
-  const [boards, statuses, priorities, assetTypes, serviceTypes, users, stagedTypes] = await Promise.all([
+  const [boards, assetTypes, serviceTypes, users, stagedTypes] = await Promise.all([
     db.table('boards').select('board_id', 'board_name').orderBy('board_name'),
-    db
-      .table('statuses')
-      .where({ status_type: 'ticket' })
-      .select('status_id', 'name')
-      .orderBy('order_number'),
-    db.table('priorities').select('priority_id', 'priority_name').orderBy('order_number'),
     db.table('asset_type_registry').select('slug', 'name', 'is_builtin', 'fields_schema').orderBy('name'),
     db.table('service_types').where({ is_active: true }).select('id', 'name').orderBy('name'),
     db
@@ -137,10 +132,11 @@ export async function loadMigrationConfigurationOptions(
       .distinct('entity_type'),
   ]);
 
-  const [packageStatusNames, packagePriorityNames, packageAssetTypeNames] = await Promise.all([
+  const [packageStatusNames, packagePriorityNames, packageAssetTypeNames, packageCategoryNames] = await Promise.all([
     distinctPayloadValues('tickets', 'status_name'),
     distinctPayloadValues('tickets', 'priority_name'),
     distinctPayloadValues('assets', 'asset_type_name'),
+    distinctPayloadValues('tickets', 'category_name'),
   ]);
   const customFieldQuery = await knex.raw(`
     SELECT s.payload->>'asset_type_name' AS "assetTypeName", field.key AS "fieldName",
@@ -153,8 +149,8 @@ export async function loadMigrationConfigurationOptions(
 
   return {
     boards: boards.map((row) => ({ id: row.board_id, name: row.board_name })),
-    statuses: statuses.map((row) => ({ id: row.status_id, name: row.name })),
-    priorities: priorities.map((row) => ({ id: row.priority_id, name: row.priority_name })),
+    ticketChoicesByBoard: Object.fromEntries(await Promise.all(boards.map(async (board) => [board.board_id, await loadTicketBoardChoices(knex, tenant, board.board_id)]))),
+    packageCategoryNames,
     assetTypes: assetTypes.map((row) => ({
       slug: row.slug,
       name: row.name,
@@ -193,6 +189,11 @@ export async function saveMigrationConfiguration(
   }
   if (['queued', 'applying', 'completed', 'completed_with_errors'].includes(job.state)) {
     throw new Error(`Configuration cannot change while the job is ${job.state}.`);
+  }
+
+  if (configuration.tickets) {
+    const errors = await validateTicketBoardConfiguration(knex, tenant, configuration.tickets);
+    if (errors.length) throw new Error(errors.join(' '));
   }
 
   await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({

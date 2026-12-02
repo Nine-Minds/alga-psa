@@ -2600,7 +2600,11 @@
         "unknown": "Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
         "loadJobs": "Migrationsjobs konnten nicht geladen werden.",
         "loadJob": "Der Migrationsjob konnte nicht geladen werden.",
-        "jobNotFound": "Migrationsjob nicht gefunden."
+        "jobNotFound": "Migrationsjob nicht gefunden.",
+        "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",
+        "mspFeedMissing": "Fehlende Feeds: {{files}}. Ergänzen Sie diese Dateien und wählen Sie den vollständigen Satz erneut aus.",
+        "mspFeedDuplicate": "Doppelte Feeds: {{files}}. Wählen Sie auch bei verschiedenen Formaten nur eine Datei pro Feed aus.",
+        "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die acht angegebenen Feeds mit ihren Originalnamen."
       },
       "carried": {
         "title": "Übernommener Verlauf",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". Diese Ansicht wird automatisch aktualisiert.",
         "rejectedBody": "Dieses Paket wurde bei der Prüfung abgelehnt; es wurden keine Daten bereitgestellt und es werden keine Daten daraus importiert. Korrigieren Sie das Paket im Quellsystem und laden Sie ein neues hoch.",
         "rejectionDetails": "Details zur Ablehnung"
+      },
+      "mspManager": {
+        "source": "Importquelle",
+        "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
+        "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten.",
+        "omissions": "Users liefert nur Autorennamen; es werden keine Alga-Benutzer erstellt. Zeiteinträge, Anhänge, Wissensdatenbankeinträge (einschließlich Zugangsdaten), Leistungen, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen werden nicht importiert."
+      },
+      "boardMapping": {
+        "selectBoard": "Wählen Sie ein Board aus, um dessen gültige Status, Prioritäten und Kategorien zu sehen.",
+        "reset": "Board geändert. Wählen Sie Zuordnungen und Standardwerte für Status, Prioritäten und Kategorien erneut aus.",
+        "defaultStatusId": "Standardstatus für Tickets ohne Quellstatus",
+        "defaultPriorityId": "Standardpriorität für Tickets ohne Quellpriorität",
+        "categories": "Kategoriezuordnung",
+        "categoryHint": "Optional. Nicht zugeordnete Quellkategorien bleiben in den Ticketattributen erhalten.",
+        "defaultCategory": "Standardkategorie",
+        "category": "Kategorie",
+        "subcategory": "Unterkategorie"
       }
     },
     "jobDetails": {

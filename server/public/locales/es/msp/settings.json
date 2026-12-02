@@ -2600,7 +2600,11 @@
         "unknown": "La carga falló. Inténtelo de nuevo.",
         "loadJobs": "No se pudieron cargar los trabajos de migración.",
         "loadJob": "No se pudo cargar el trabajo de migración.",
-        "jobNotFound": "No se encontró el trabajo de migración."
+        "jobNotFound": "No se encontró el trabajo de migración.",
+        "mspFilesInvalid": "Seleccione los ocho archivos no vacíos con sus nombres originales.",
+        "mspFeedMissing": "Faltan fuentes: {{files}}. Añada estos archivos y seleccione de nuevo el conjunto completo.",
+        "mspFeedDuplicate": "Fuentes duplicadas: {{files}}. Seleccione solo un archivo por fuente, aunque los formatos sean distintos.",
+        "mspFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo las ocho fuentes indicadas con sus nombres originales."
       },
       "carried": {
         "title": "Historial conservado",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". Esta vista se actualiza automáticamente.",
         "rejectedBody": "Este paquete se rechazó durante la inspección; no se preparó ningún registro ni se importará nada de él. Corrija el paquete en el sistema de origen y suba uno nuevo.",
         "rejectionDetails": "Detalles del rechazo"
+      },
+      "mspManager": {
+        "source": "Origen de importación",
+        "generic": "Paquete AMP o CSV/XLSX genérico",
+        "instructions": "Seleccione juntos los ocho archivos de MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses y Users. Conserve sus nombres y las extensiones .csv, .xlsx o .json. Se conservan las fechas, números de ticket, autores y visibilidad de los comentarios.",
+        "omissions": "Users solo proporciona nombres de autores; no se crean usuarios de Alga. No se importan registros de tiempo, adjuntos, artículos de conocimiento (incluidas credenciales), servicios, facturas, proyectos, colas ni asignaciones de técnicos."
+      },
+      "boardMapping": {
+        "selectBoard": "Seleccione un tablero para ver sus estados, prioridades y categorías válidos.",
+        "reset": "Se cambió el tablero. Vuelva a seleccionar las asignaciones y valores predeterminados de estados, prioridades y categorías.",
+        "defaultStatusId": "Estado predeterminado para tickets sin estado de origen",
+        "defaultPriorityId": "Prioridad predeterminada para tickets sin prioridad de origen",
+        "categories": "Asignación de categorías",
+        "categoryHint": "Opcional. Las categorías de origen sin asignar permanecen en los atributos del ticket.",
+        "defaultCategory": "Categoría predeterminada",
+        "category": "Categoría",
+        "subcategory": "Subcategoría"
       }
     },
     "jobDetails": {

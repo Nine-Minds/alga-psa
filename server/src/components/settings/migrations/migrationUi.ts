@@ -280,6 +280,23 @@ export interface MigrationUploadErrorCopy {
  * the closed code set so a new code cannot be added without user-facing copy.
  */
 const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUploadErrorCopy> = {
+  AMP_MSP_FILES_INVALID: {
+    key: 'importExport.migration.errors.mspFilesInvalid',
+    defaultValue: "Select the eight non-empty feed files with their original filenames.",
+  },
+  AMP_MSP_FEED_MISSING: {
+    key: 'importExport.migration.errors.mspFeedMissing',
+    defaultValue: "Missing feeds: {{files}}. Add these files and select the complete set again.",
+  },
+  AMP_MSP_FEED_DUPLICATE: {
+    key: 'importExport.migration.errors.mspFeedDuplicate',
+    defaultValue: "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
+  },
+  AMP_MSP_FEED_UNKNOWN: {
+    key: 'importExport.migration.errors.mspFeedUnknown',
+    defaultValue: "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+  },
+
   IMPORT_EXPORT_PERMISSION_DENIED: {
     key: 'importExport.migration.errors.permissionDenied',
     defaultValue: 'You do not have permission to import or export data.',

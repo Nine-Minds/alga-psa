@@ -203,6 +203,8 @@ interface UploadPackageDialogProps {
 
 const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialogProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
+  const [source, setSource] = useState('generic');
+  const [feedFiles, setFeedFiles] = useState<File[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
@@ -213,6 +215,8 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
 
   const resetUploadState = useCallback(() => {
     setFile(null);
+    setFeedFiles([]);
+    setSource('generic');
     setUploadError(null);
     setRejectionDiagnostics(null);
     setStageDiagnostics(null);
@@ -236,10 +240,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
   }, [onUploaded, resetUploadState, stagedJobId]);
 
   const handleUpload = useCallback(async () => {
-    if (!file) {
+    const mspManager = source === 'mspmanager-odata';
+    if (!file && !mspManager) {
       return;
     }
-    if (file.size > MAX_MIGRATION_PACKAGE_BYTES) {
+    if ((mspManager ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size) > MAX_MIGRATION_PACKAGE_BYTES) {
       setUploadError(t('importExport.migration.upload.tooLarge', { defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', megabytes: MAX_PACKAGE_MEGABYTES }));
       return;
     }
@@ -250,21 +255,22 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
     setStageDiagnostics(null);
     setStagedJobId(null);
     try {
-      const spreadsheet = /\.(csv|xlsx)$/i.test(file.name);
+      const spreadsheet = mspManager || /\.(csv|xlsx)$/i.test(file!.name);
       const response = await fetch(spreadsheet ? '/api/migrations/spreadsheet' : '/api/migrations/upload', {
         method: 'POST',
         headers: {
-          'content-type': file.type || 'application/vnd.alga.amp+zip',
-          'x-amp-file-size': String(file.size),
-          'x-amp-file-name': encodeURIComponent(file.name),
+          'content-type': file?.type || 'application/vnd.alga.amp+zip',
+          'x-amp-file-size': String(mspManager ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size),
+          'x-amp-file-name': encodeURIComponent(file?.name ?? 'MSP-Manager'),
           ...(spreadsheet ? { 'x-amp-entity-type': entityType } : {}),
+          ...(mspManager ? { 'x-amp-source': source, 'x-amp-feed-files': JSON.stringify(feedFiles.map(({ name, size }) => ({ name, size }))) } : {}),
         },
-        body: file,
+        body: mspManager ? new Blob(feedFiles) : file,
       });
       const result = await response.json();
       if (!response.ok) {
         const copy = migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : '');
-        setUploadError(t(copy.key, { defaultValue: copy.defaultValue }));
+        setUploadError(t(copy.key, { defaultValue: copy.defaultValue, files: Array.isArray(result.files) ? result.files.join(', ') : '' }));
         return;
       }
       if (result.state === 'rejected') {
@@ -293,21 +299,33 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
     } finally {
       setIsUploading(false);
     }
-  }, [entityType, file, onUploaded, t]);
+  }, [entityType, file, feedFiles, source, onUploaded, t]);
 
   return (
     <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
       <DialogContent>
         <div className="space-y-4">
+          <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
+          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value); }} options={[
+            { value: 'generic', label: t('importExport.migration.mspManager.generic') },
+            { value: 'mspmanager-odata', label: 'N-able MSP Manager' },
+          ]} />
+          {source === 'mspmanager-odata' && <>
+            <p className="text-sm">{t('importExport.migration.mspManager.instructions')}</p>
+            <p className="text-xs text-muted-foreground">{t('importExport.migration.mspManager.omissions')}</p>
+          </>}
           <div className="space-y-2">
             <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
             <Input
               id="amp-package-file-input"
               type="file"
-              accept=".amp,.csv,.xlsx"
+              key={source}
+              multiple={source === 'mspmanager-odata'}
+              accept={source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
               disabled={isUploading}
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
+                setFeedFiles(Array.from(event.target.files ?? []));
                 setUploadError(null);
                 setRejectionDiagnostics(null);
                 setStageDiagnostics(null);
@@ -318,7 +336,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
               {t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: MAX_PACKAGE_MEGABYTES })}
             </p>
           </div>
-          {file && /\.(csv|xlsx)$/i.test(file.name) && (
+          {source === 'generic' && file && /\.(csv|xlsx)$/i.test(file.name) && (
             <div className="space-y-2">
               <Label htmlFor="amp-spreadsheet-entity">{t('importExport.migration.upload.entityLabel', { defaultValue: 'Spreadsheet records represent' })}</Label>
               <CustomSelect id="amp-spreadsheet-entity" value={entityType} onValueChange={(value) => setEntityType(value as AmpEntityType)} disabled={isUploading} options={[
@@ -396,7 +414,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                 ? t('importExport.migration.actions.close', { defaultValue: 'Close' })
                 : t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
-            <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={!file || isUploading}>
+            <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={(source === 'mspmanager-odata' ? feedFiles.length === 0 : !file) || isUploading}>
               {isUploading ? (
                 <span className="flex items-center gap-2">
                   <Spinner size="sm" />

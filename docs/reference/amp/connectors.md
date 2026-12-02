@@ -110,6 +110,25 @@ entries, agreements, invoices, and attachments are declared omissions.
 
 ### `mspmanager-odata`
 
+In **Settings → Migrations → Upload package**, choose **N-able MSP Manager**
+and select all eight native feed files together. The browser accepts CSV, XLSX,
+and OData JSON using the feed names below, including `Users` for author lookup.
+It converts the set server-side through this connector, preserving cross-feed
+references, then opens the ordinary Configure → Preflight → Apply flow. No
+terminal, header renaming, or prebuilt AMP package is required. Missing,
+duplicate (including different formats of the same feed), and unknown files
+are rejected before staging. The combined upload uses the AMP size limit;
+temporary source files are removed after conversion, including failed uploads.
+Re-selecting the same files in a different order retains the import identity.
+
+Choose the destination board before mapping ticket statuses, priorities, and
+categories. Statuses and categories belong to that board; priorities follow its
+custom/ITIL family. Subcategories must belong to the selected parent. Changing
+boards clears these selections, including defaults. Saved selections are
+checked again on save, preflight, and apply. Unmapped source category names
+remain in ticket attributes. Generic single-entity CSV/XLSX and AMP uploads
+remain available under the other import-source option.
+
 Converts a directory of saved N-able MSP Manager feeds (`Customers`,
 `Locations`, `Contacts`, `AssetsView`, `TicketsView`, `TicketsNotes`,
 `TicketsResponses`, `Users`) into one package. The feed and column tables are

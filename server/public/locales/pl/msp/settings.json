@@ -2604,7 +2604,11 @@
         "unknown": "Przesyłanie nie powiodło się. Spróbuj ponownie.",
         "loadJobs": "Nie udało się załadować zadań migracji w tle.",
         "loadJob": "Nie udało się załadować zadania migracji w tle.",
-        "jobNotFound": "Nie znaleziono zadania migracji w tle."
+        "jobNotFound": "Nie znaleziono zadania migracji w tle.",
+        "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",
+        "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
+        "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
+        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko ośmiu wymienionych źródeł z oryginalnymi nazwami."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2819,6 +2823,23 @@
         "inspectingRefresh": ". Ten widok odświeża się automatycznie.",
         "rejectedBody": "Ten pakiet został odrzucony podczas sprawdzania; nie przygotowano żadnych danych i nic nie zostanie z niego zaimportowane. Popraw pakiet w systemie źródłowym i prześlij nowy.",
         "rejectionDetails": "Szczegóły odrzucenia"
+      },
+      "mspManager": {
+        "source": "Źródło importu",
+        "generic": "Pakiet AMP lub ogólny CSV/XLSX",
+        "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane.",
+        "omissions": "Users dostarcza tylko nazwy autorów; nie tworzy użytkowników Alga. Wpisy czasu, załączniki, elementy bazy wiedzy (w tym dane logowania), usługi, faktury, projekty, kolejki i przypisania techników nie są importowane."
+      },
+      "boardMapping": {
+        "selectBoard": "Wybierz tablicę, aby zobaczyć jej dozwolone statusy, priorytety i kategorie.",
+        "reset": "Zmieniono tablicę. Ponownie wybierz mapowania i wartości domyślne statusów, priorytetów i kategorii.",
+        "defaultStatusId": "Domyślny status zgłoszeń bez statusu źródłowego",
+        "defaultPriorityId": "Domyślny priorytet zgłoszeń bez priorytetu źródłowego",
+        "categories": "Mapowanie kategorii",
+        "categoryHint": "Opcjonalnie. Niezmapowane kategorie źródłowe pozostają w atrybutach zgłoszenia.",
+        "defaultCategory": "Domyślna kategoria",
+        "category": "Kategoria",
+        "subcategory": "Podkategoria"
       }
     },
     "jobDetails": {

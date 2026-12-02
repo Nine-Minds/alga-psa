@@ -22,15 +22,16 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   saveMigrationConfiguration: actions.saveConfiguration,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ id, options, value, onValueChange, placeholder, allowClear }: {
+  default: ({ id, options, value, onValueChange, placeholder, allowClear, disabled }: {
     id: string;
     options: SelectOption[];
     value: string;
     onValueChange: (value: string) => void;
     placeholder?: string;
     allowClear?: boolean;
+    disabled?: boolean;
   }) => (
-    <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
+    <select disabled={disabled} id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
       <option value="">{allowClear ? "Don't import" : placeholder}</option>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
@@ -185,5 +186,84 @@ describe('custom asset field configuration defaults', () => {
     expect(savedConfiguration.assets.customFieldMapping.door_access['__proto__']).toBe('proto_value');
     expect(savedConfiguration.assets.customFieldMapping.door_access).toMatchObject({ NewColumn: 'count' });
     expect(Object.prototype.hasOwnProperty.call(savedConfiguration.assets.customFieldMapping.door_access, 'OldColumn')).toBe(false);
+  });
+});
+
+
+describe('board-scoped ticket mappings', () => {
+  const choices = (board: string) => ({
+    statuses: [{ id: `status-${board}`, name: `Status ${board}` }],
+    priorities: [{ id: `priority-${board}`, name: `Priority ${board}` }],
+    categories: [
+      { id: `category-${board}`, name: `Category ${board}`, parentId: null },
+      { id: `other-${board}`, name: `Other ${board}`, parentId: null },
+      { id: `sub-${board}`, name: `Sub ${board}`, parentId: `category-${board}` },
+    ],
+  });
+  const details = (tickets?: Record<string, unknown>) => ({ migrationJobId: 'job-board', configuration: tickets ? { tickets } : {} }) as MigrationJobDetails;
+  const setup = () => {
+    actions.getOptions.mockResolvedValue({
+      boards: [{ id: 'a', name: 'Board A' }, { id: 'b', name: 'Board B' }],
+      ticketChoicesByBoard: { a: choices('a'), b: choices('b') },
+      packageStatusNames: ['Open'], packagePriorityNames: ['Normal'], packageCategoryNames: ['Support'],
+      users: [], assetTypes: [], packageAssetTypeNames: [], packageAssetCustomFields: [], stagedEntityTypes: ['tickets'],
+    });
+    actions.saveConfiguration.mockResolvedValue(undefined);
+  };
+  const change = (id: string, value: string) => fireEvent.change(elementById(id), { target: { value } });
+  const value = (id: string) => (elementById(id) as HTMLSelectElement).value;
+  const optionValues = (id: string) => Array.from((elementById(id) as HTMLSelectElement).options).map((option) => option.value);
+
+  it('requires a board, scopes defaults and rows, resets selections on switching, then persists and reloads', async () => {
+    setup();
+    const view = render(<MigrationConfigurePanel details={details()} onSaved={vi.fn()} />);
+    await screen.findByRole('button', { name: 'Save configuration' });
+    expect(elementById('amp-config-status-mapping-0-select')).toBeDisabled();
+    expect(optionValues('amp-config-defaultStatusId')).toEqual(['']);
+    change('amp-config-board-select', 'a');
+    expect(optionValues('amp-config-status-mapping-0-select')).toEqual(['', 'status-a']);
+    expect(optionValues('amp-config-defaultPriorityId')).toEqual(['', 'priority-a']);
+    change('amp-config-status-mapping-0-select', 'status-a');
+    change('amp-config-priority-mapping-0-select', 'priority-a');
+    change('amp-config-defaultStatusId', 'status-a');
+    change('amp-config-category-1', 'category-a');
+    expect(optionValues('amp-config-subcategory-1')).toEqual(['', 'sub-a']);
+    change('amp-config-subcategory-1', 'sub-a');
+    change('amp-config-category-1', 'other-a');
+    expect(value('amp-config-subcategory-1')).toBe('');
+    expect(optionValues('amp-config-subcategory-1')).toEqual(['']);
+    change('amp-config-board-select', 'b');
+    expect(value('amp-config-status-mapping-0-select')).toBe('');
+    expect(value('amp-config-priority-mapping-0-select')).toBe('');
+    expect(value('amp-config-defaultStatusId')).toBe('');
+    expect(value('amp-config-category-1')).toBe('');
+    expect(optionValues('amp-config-status-mapping-0-select')).toEqual(['', 'status-b']);
+    expect(optionValues('amp-config-category-1')).toEqual(['', 'category-b', 'other-b']);
+    expect(screen.getByText(/Board changed/)).toBeInTheDocument();
+    change('amp-config-status-mapping-0-select', 'status-b');
+    change('amp-config-priority-mapping-0-select', 'priority-b');
+    change('amp-config-defaultStatusId', 'status-b');
+    change('amp-config-category-1', 'category-b');
+    change('amp-config-subcategory-1', 'sub-b');
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() => expect(actions.saveConfiguration).toHaveBeenCalled());
+    const saved = actions.saveConfiguration.mock.calls[0][1];
+    expect(saved.tickets).toMatchObject({ boardId: 'b', defaultStatusId: 'status-b', statusMapping: { Open: 'status-b' }, priorityMapping: { Normal: 'priority-b' }, categoryMapping: { Support: { categoryId: 'category-b', subcategoryId: 'sub-b' } } });
+    expect(JSON.stringify(saved)).not.toContain('status-a');
+    view.rerender(<MigrationConfigurePanel details={details(saved.tickets)} onSaved={vi.fn()} />);
+    await waitFor(() => expect(value('amp-config-subcategory-1')).toBe('sub-b'));
+    expect(value('amp-config-status-mapping-0-select')).toBe('status-b');
+  });
+
+  it('drops incompatible saved defaults and mappings when reference data has changed', async () => {
+    setup();
+    render(<MigrationConfigurePanel details={details({ boardId: 'b', statusMapping: { Open: 'status-a' }, priorityMapping: { Normal: 'priority-a' }, defaultStatusId: 'status-a', categoryMapping: { Support: { categoryId: 'category-a', subcategoryId: 'sub-a' } } })} onSaved={vi.fn()} />);
+    await screen.findByRole('button', { name: 'Save configuration' });
+    expect(value('amp-config-status-mapping-0-select')).toBe('');
+    expect(value('amp-config-defaultStatusId')).toBe('');
+    expect(value('amp-config-category-1')).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() => expect(actions.saveConfiguration).toHaveBeenCalled());
+    expect(actions.saveConfiguration.mock.calls[0][1].tickets.statusMapping).toEqual({});
   });
 });

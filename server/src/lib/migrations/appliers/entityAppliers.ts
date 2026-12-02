@@ -1,3 +1,4 @@
+import { validateTicketBoardConfiguration } from '../ticketBoardConfiguration';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
@@ -359,17 +360,27 @@ export class TicketMigrationApplier implements EntityApplier {
       locationId = resolved ?? undefined;
     }
 
-    const statusId = record.status_name ? ticketConfig.statusMapping[record.status_name] : undefined;
+    const statusId = record.status_name ? ticketConfig.statusMapping[record.status_name] : ticketConfig.defaultStatusId ?? undefined;
     if (record.status_name && !statusId) {
       throw new Error(`Source status "${record.status_name}" is not mapped.`);
     }
     const priorityId = record.priority_name
       ? ticketConfig.priorityMapping[record.priority_name]
-      : undefined;
+      : ticketConfig.defaultPriorityId ?? undefined;
     if (record.priority_name && !priorityId) {
       throw new Error(`Source priority "${record.priority_name}" is not mapped.`);
     }
 
+    const category = (record.category_name && ticketConfig.categoryMapping?.[record.category_name]) || { categoryId: ticketConfig.defaultCategoryId, subcategoryId: ticketConfig.defaultSubcategoryId };
+    // Recheck the selected values after preflight, without traversing every
+    // source mapping again for every ticket in a large migration.
+    const boardErrors = await validateTicketBoardConfiguration(trx, context.tenant, {
+      boardId: ticketConfig.boardId, defaultRequesterClientId: clientId,
+      statusMapping: {}, priorityMapping: {}, defaultStatusId: statusId,
+      defaultPriorityId: priorityId, defaultCategoryId: category.categoryId,
+      defaultSubcategoryId: category.subcategoryId,
+    });
+    if (boardErrors.length) throw new Error(boardErrors.join(' '));
     const warnings: string[] = [];
     const baseInput = {
       title: record.title,
@@ -377,6 +388,8 @@ export class TicketMigrationApplier implements EntityApplier {
       board_id: ticketConfig.boardId,
       status_id: statusId,
       priority_id: priorityId,
+      category_id: category.categoryId ?? undefined,
+      subcategory_id: category.subcategoryId ?? undefined,
       client_id: clientId,
       contact_id: contactId,
       location_id: locationId,
@@ -402,7 +415,7 @@ export class TicketMigrationApplier implements EntityApplier {
         input,
         context.tenant,
         trx,
-        // R6: a mapped priority that does not fit the board becomes the board's default (R7).
+        // Keep the import's R6 default policy; explicit selections were checked above.
         { boardFieldPolicy: 'fallback' },
         silentTicketCreation('data migration'),
         undefined,

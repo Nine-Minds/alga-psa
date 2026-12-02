@@ -2600,7 +2600,11 @@
         "unknown": "O upload falhou. Tente novamente.",
         "loadJobs": "Não foi possível carregar os trabalhos de migração.",
         "loadJob": "Não foi possível carregar o trabalho de migração.",
-        "jobNotFound": "Trabalho de migração não encontrado."
+        "jobNotFound": "Trabalho de migração não encontrado.",
+        "mspFilesInvalid": "Selecione os oito arquivos não vazios com os nomes originais.",
+        "mspFeedMissing": "Feeds ausentes: {{files}}. Adicione esses arquivos e selecione novamente o conjunto completo.",
+        "mspFeedDuplicate": "Feeds duplicados: {{files}}. Selecione apenas um arquivo por feed, mesmo com formatos diferentes.",
+        "mspFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os oito feeds indicados com os nomes originais."
       },
       "carried": {
         "title": "Histórico preservado",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". Esta visualização é atualizada automaticamente.",
         "rejectedBody": "Este pacote foi rejeitado durante a inspeção; nenhum registro foi preparado e nada será importado dele. Corrija o pacote no sistema de origem e envie um novo.",
         "rejectionDetails": "Detalhes da rejeição"
+      },
+      "mspManager": {
+        "source": "Origem da importação",
+        "generic": "Pacote AMP ou CSV/XLSX genérico",
+        "instructions": "Selecione juntos os oito arquivos do MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantenha os nomes originais com .csv, .xlsx ou .json. Datas, números dos tickets, autores e visibilidade dos comentários são preservados.",
+        "omissions": "Users fornece apenas nomes de autores; nenhum usuário Alga é criado. Registros de tempo, anexos, itens da base de conhecimento (incluindo credenciais), serviços, faturas, projetos, filas e atribuições de técnicos não são importados."
+      },
+      "boardMapping": {
+        "selectBoard": "Selecione um quadro para ver seus status, prioridades e categorias válidos.",
+        "reset": "Quadro alterado. Selecione novamente os mapeamentos e padrões de status, prioridades e categorias.",
+        "defaultStatusId": "Status padrão para tickets sem status de origem",
+        "defaultPriorityId": "Prioridade padrão para tickets sem prioridade de origem",
+        "categories": "Mapeamento de categorias",
+        "categoryHint": "Opcional. Categorias de origem não mapeadas permanecem nos atributos do ticket.",
+        "defaultCategory": "Categoria padrão",
+        "category": "Categoria",
+        "subcategory": "Subcategoria"
       }
     },
     "jobDetails": {

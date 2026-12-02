@@ -2600,7 +2600,11 @@
         "unknown": "Caricamento non riuscito. Riprova.",
         "loadJobs": "Impossibile caricare i job di migrazione.",
         "loadJob": "Impossibile caricare il job di migrazione.",
-        "jobNotFound": "Job di migrazione non trovato."
+        "jobNotFound": "Job di migrazione non trovato.",
+        "mspFilesInvalid": "Seleziona gli otto file non vuoti con i nomi originali.",
+        "mspFeedMissing": "Feed mancanti: {{files}}. Aggiungi questi file e seleziona di nuovo il gruppo completo.",
+        "mspFeedDuplicate": "Feed duplicati: {{files}}. Seleziona un solo file per feed, anche se i formati sono diversi.",
+        "mspFeedUnknown": "File non riconosciuti: {{files}}. Usa solo gli otto feed elencati con i nomi originali."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". Questa vista si aggiorna automaticamente.",
         "rejectedBody": "Questo pacchetto è stato rifiutato durante l'ispezione; non è stato preparato alcun record e non verrà importato nulla dal pacchetto. Correggi il pacchetto nel sistema di origine e caricane uno nuovo.",
         "rejectionDetails": "Dettagli del rifiuto"
+      },
+      "mspManager": {
+        "source": "Origine importazione",
+        "generic": "Pacchetto AMP o CSV/XLSX generico",
+        "instructions": "Seleziona insieme gli otto file MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantieni i nomi originali con estensione .csv, .xlsx o .json. Date, numeri dei ticket, autori e visibilità dei commenti vengono conservati.",
+        "omissions": "Users fornisce solo i nomi degli autori; non vengono creati utenti Alga. Non vengono importati registrazioni orarie, allegati, elementi della knowledge base (incluse credenziali), servizi, fatture, progetti, code e assegnazioni dei tecnici."
+      },
+      "boardMapping": {
+        "selectBoard": "Seleziona una bacheca per vedere stati, priorità e categorie validi.",
+        "reset": "Bacheca modificata. Seleziona di nuovo le mappature e i valori predefiniti di stati, priorità e categorie.",
+        "defaultStatusId": "Stato predefinito per ticket senza stato di origine",
+        "defaultPriorityId": "Priorità predefinita per ticket senza priorità di origine",
+        "categories": "Mappatura categorie",
+        "categoryHint": "Facoltativo. Le categorie di origine non mappate restano negli attributi del ticket.",
+        "defaultCategory": "Categoria predefinita",
+        "category": "Categoria",
+        "subcategory": "Sottocategoria"
       }
     },
     "jobDetails": {

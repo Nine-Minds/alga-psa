@@ -21,6 +21,12 @@ export type MigrationJobState =
 /** Operator-supplied ticket reference data. Required when tickets are staged. */
 export interface TicketMigrationConfiguration {
   boardId: string;
+  defaultStatusId?: string | null;
+  defaultPriorityId?: string | null;
+  defaultCategoryId?: string | null;
+  defaultSubcategoryId?: string | null;
+  /** Optional category mapping; unmapped source names remain in ticket attributes. */
+  categoryMapping?: Record<string, { categoryId?: string | null; subcategoryId?: string | null }>;
   /** Source status_name → tenant status_id. Every staged status name must map. */
   statusMapping: Record<string, string>;
   /** Source priority_name → tenant priority_id. Every staged priority name must map. */

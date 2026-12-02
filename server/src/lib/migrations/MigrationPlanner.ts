@@ -1,3 +1,4 @@
+import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -259,6 +260,9 @@ export class MigrationPlanner {
       return issues;
     }
 
+    for (const message of await validateTicketBoardConfiguration(this.knex, this.tenant, ticketConfig)) {
+      issues.push({ severity: 'blocking', code: 'CONFIG_TICKET_BOARD_MISMATCH', message, entityType: 'tickets' });
+    }
     const board = await db.table('boards').where({ board_id: ticketConfig.boardId }).first();
     if (!board) {
       issues.push({
@@ -301,7 +305,7 @@ export class MigrationPlanner {
         unmappedCode: 'TICKET_STATUS_UNMAPPED',
         missingTargetCode: 'CONFIG_STATUS_NOT_FOUND',
         label: 'status',
-        targetFilter: (query) => query.where({ status_type: 'ticket' }),
+        targetFilter: (query) => query.where({ status_type: 'ticket', board_id: ticketConfig.boardId }),
       }))
     );
     issues.push(

@@ -33,7 +33,7 @@ export interface AmpConnector {
     inputDir: string;
     outputPath: string;
     namespace: string;
-  }): Promise<{ manifest: AmpManifest; rowCounts: Record<string, number> }>;
+  }): Promise<{ manifest: AmpManifest; rowCounts: Record<string, number>; diagnostics?: Array<{ code: string; message: string }> }>;
 }
 
 /** Every connector shipped by this package. */

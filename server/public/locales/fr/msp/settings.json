@@ -2600,7 +2600,11 @@
         "unknown": "Le téléversement a échoué. Veuillez réessayer.",
         "loadJobs": "Impossible de charger les tâches de migration en arrière-plan.",
         "loadJob": "Impossible de charger la tâche de migration en arrière-plan.",
-        "jobNotFound": "Tâche de migration en arrière-plan introuvable."
+        "jobNotFound": "Tâche de migration en arrière-plan introuvable.",
+        "mspFilesInvalid": "Sélectionnez les huit fichiers non vides avec leurs noms d’origine.",
+        "mspFeedMissing": "Flux manquants : {{files}}. Ajoutez ces fichiers et sélectionnez à nouveau l’ensemble complet.",
+        "mspFeedDuplicate": "Flux en double : {{files}}. Sélectionnez un seul fichier par flux, même si les formats diffèrent.",
+        "mspFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les huit flux indiqués avec leurs noms d’origine."
       },
       "carried": {
         "title": "Historique conservé",
@@ -2811,6 +2815,23 @@
         "inspectingRefresh": ". Cette vue s’actualise automatiquement.",
         "rejectedBody": "Ce paquet a été rejeté lors de l’inspection ; aucun enregistrement n’a été préparé et aucune donnée n’en sera importée. Corrigez le paquet dans le système source et téléversez-en un nouveau.",
         "rejectionDetails": "Détails du rejet"
+      },
+      "mspManager": {
+        "source": "Source de l’import",
+        "generic": "Paquet AMP ou CSV/XLSX générique",
+        "instructions": "Sélectionnez ensemble les huit fichiers MSP Manager : Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses et Users. Conservez leurs noms et les extensions .csv, .xlsx ou .json. Les dates, numéros de tickets, auteurs et visibilités des commentaires sont conservés.",
+        "omissions": "Users fournit uniquement les noms des auteurs ; aucun utilisateur Alga n’est créé. Les temps saisis, pièces jointes, éléments de base de connaissances (dont les identifiants), services, factures, projets, files et affectations de techniciens ne sont pas importés."
+      },
+      "boardMapping": {
+        "selectBoard": "Sélectionnez un tableau pour voir ses statuts, priorités et catégories valides.",
+        "reset": "Tableau modifié. Sélectionnez à nouveau les correspondances et valeurs par défaut des statuts, priorités et catégories.",
+        "defaultStatusId": "Statut par défaut des tickets sans statut source",
+        "defaultPriorityId": "Priorité par défaut des tickets sans priorité source",
+        "categories": "Correspondance des catégories",
+        "categoryHint": "Facultatif. Les catégories source non associées restent dans les attributs du ticket.",
+        "defaultCategory": "Catégorie par défaut",
+        "category": "Catégorie",
+        "subcategory": "Sous-catégorie"
       }
     },
     "jobDetails": {
