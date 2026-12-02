@@ -53,6 +53,7 @@ import {
   WorkflowRunStepModelV2,
   WorkflowRunWaitModelV2,
   WorkflowRuntimeEventModelV2,
+  type WorkflowDefinitionRecord,
   type WorkflowDefinitionVersionRecord,
   type WorkflowScheduleStateRecord,
 } from '@alga-psa/workflows/persistence';
@@ -2090,6 +2091,19 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
     return throwHttpError(404, 'Not found');
   }
   const nextIsPaused = parsed.isPaused ?? current.is_paused ?? false;
+  const nextAutoPauseOnFailure = parsed.autoPauseOnFailure ?? current.auto_pause_on_failure ?? false;
+
+  // Auto-pause counts only runs started after the window opens. Resuming clears the
+  // recorded reason and reopens the window, so the failures that paused the workflow
+  // cannot pause it again; enabling the toggle opens it too, so failures that predate
+  // the setting never trip it the moment it is switched on.
+  const isResuming = (current.is_paused ?? false) && !nextIsPaused;
+  const isEnablingAutoPause = !(current.auto_pause_on_failure ?? false) && nextAutoPauseOnFailure;
+  const autoPauseStateReset: Partial<WorkflowDefinitionRecord> = isResuming
+    ? { auto_pause_eval_from: new Date().toISOString(), auto_paused_at: null, auto_pause_details: null }
+    : isEnablingAutoPause
+      ? { auto_pause_eval_from: new Date().toISOString() }
+      : {};
 
   const updated = await WorkflowDefinitionModelV2.update(knex, tenant, parsed.workflowId, {
     ...(parsed.key ? { key: parsed.key.trim() } : {}),
@@ -2097,10 +2111,11 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
     is_paused: nextIsPaused,
     // undefined keeps the stored value; null clears it (e.g. an emptied concurrency limit means unlimited).
     concurrency_limit: parsed.concurrencyLimit !== undefined ? parsed.concurrencyLimit : current.concurrency_limit ?? null,
-    auto_pause_on_failure: parsed.autoPauseOnFailure ?? current.auto_pause_on_failure ?? false,
+    auto_pause_on_failure: nextAutoPauseOnFailure,
     failure_rate_threshold: parsed.failureRateThreshold !== undefined ? parsed.failureRateThreshold : current.failure_rate_threshold ?? null,
     failure_rate_min_runs: parsed.failureRateMinRuns !== undefined ? parsed.failureRateMinRuns : current.failure_rate_min_runs ?? null,
     retention_policy_override: parsed.retentionPolicyOverride ?? current.retention_policy_override ?? null,
+    ...autoPauseStateReset,
     updated_by: user.user_id
   });
 
@@ -2128,7 +2143,9 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
       concurrencyLimit: parsed.concurrencyLimit,
       autoPauseOnFailure: parsed.autoPauseOnFailure,
       failureRateThreshold: parsed.failureRateThreshold,
-      failureRateMinRuns: parsed.failureRateMinRuns
+      failureRateMinRuns: parsed.failureRateMinRuns,
+      autoPauseEvalFrom: autoPauseStateReset.auto_pause_eval_from,
+      autoPauseCleared: isResuming ? true : undefined
     },
     details: {
       retentionPolicyOverride: parsed.retentionPolicyOverride ?? null
