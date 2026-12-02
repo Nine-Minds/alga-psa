@@ -49,7 +49,9 @@ export const EVENT_FILTER_DESCRIPTIONS = {
     + 'absent or empty part is not a restriction. Filters are evaluated against the full event payload, before '
     + 'the per-subscriber payload_fields allowlist, so narrowing the delivered payload never widens the filter.',
   entityTypes:
-    'Deliver only for these payload entities (ticket, project, client, contact, client_location, quote).',
+    'Deliver only for these payload entities (ticket, project, client, contact, client_location, quote). An '
+    + 'entity that none of the subscribed event_types produces is rejected with 400, since such a filter could '
+    + 'never match.',
   entityIds:
     'Deliver only when the event names one of these ids: the record itself or, where the event declares one, '
     + 'its parent (a contact or client location event also matches its client_id, a quote event its client_id).',
@@ -64,17 +66,20 @@ export const EVENT_FILTER_DESCRIPTIONS = {
     + 'string-with-string (lexicographic, so ISO-8601 timestamps order correctly) and fail on mixed types, '
     + 'in/not_in test membership of the supplied array by strict equality. A value whose type the operator '
     + 'cannot use is rejected with 400. The opt-in payload sections `comments`, `phases` and `task_counts` are '
-    + 'hydrated after filtering and cannot be used as condition fields.',
+    + 'hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several '
+    + 'entities a condition therefore also blocks the entities whose payload has no such field.',
   conditionField:
     'Dot-path into the event `data` payload. The first segment must be a payload field of a subscribed entity.',
   conditionOperator: 'Comparison to apply. See the conditions description for exact per-operator semantics.',
   conditionValue:
-    'Right-hand side. in/not_in need a non-empty array of scalars; greater_than/less_than a number or string; '
-    + 'contains/not_contains a string or number; equals/not_equals a string, number, boolean or null.',
+    'Right-hand side, required for every operator. in/not_in need a non-empty array of scalars; '
+    + 'greater_than/less_than a number or string; contains/not_contains a string or number; equals/not_equals a '
+    + 'string, number, boolean or null.',
   tags:
     'Deliver only when the entity carries at least one of these tags (any-of, compared case-insensitively). '
     + 'Only ticket, project, client and contact records are taggable; a tags filter on a webhook that subscribes '
-    + 'to nothing taggable is rejected with 400, and an entity with no tags never matches.',
+    + 'to nothing taggable is rejected with 400, and an entity with no tags never matches. A deletion event '
+    + 'never matches a tags filter, because the record\'s tags are already gone when it is delivered.',
 } as const;
 
 export interface EventFilterCondition {

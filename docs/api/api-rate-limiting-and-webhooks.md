@@ -765,6 +765,8 @@ Signature, verification, delivery semantics, retry, and outbound rate limits app
 
 Filters are evaluated against the full event payload, before the per-subscriber `payload_fields` allowlist is applied, so narrowing the delivered payload never widens the filter. You can filter on a field you do not receive.
 
+A filter that could never match is rejected with `400` rather than accepted and left to mute the webhook silently: an unknown entity in `entity_types`, an entity no subscribed event produces, an unknown condition field, a `value` whose type the operator cannot use, or a `tags` filter with nothing taggable subscribed. The same check runs when you change `event_types` on an existing webhook, so narrowing a subscription away from its stored filter fails loudly instead of quietly stopping delivery.
+
 ```json
 {
   "event_types": ["ticket.created", "ticket.status_changed"],
@@ -785,7 +787,7 @@ Filters are evaluated against the full event payload, before the per-subscriber 
 
 The opt-in sections `comments`, `phases`, and `task_counts` are hydrated after filtering and cannot be used as condition fields.
 
-A field the event did not carry fails the condition — including `not_equals`, `not_contains`, and `not_in`. A filter never delivers on data that is absent.
+A field the event did not carry fails the condition — including `not_equals`, `not_contains`, and `not_in`. A filter never delivers on data that is absent. On a webhook subscribed to several entities, a condition therefore also blocks the entities whose payload has no such field: a `board_id` condition on a webhook subscribed to both `ticket.*` and `client.*` stops every client event. Use one webhook per entity when you need per-entity conditions.
 
 #### Operators
 
@@ -803,6 +805,14 @@ Comparisons never coerce types; a mismatch fails rather than guessing. The reque
 `tags` matches when the entity carries at least one of the listed tags, compared case-insensitively. Only `ticket`, `project`, `client`, and `contact` records are taggable; a `tags` filter on a webhook that subscribes to nothing taggable (a `client_location`- or `quote`-only webhook) is rejected with `400`, and an entity with no tags never matches.
 
 Tag lookups are lazy: a webhook without a `tags` filter never pays for one, and ticket and project-task deliveries reuse the tag set already in the payload.
+
+A deletion event (`ticket.deleted`, `client.deleted`, and the `client.deleted` a merge emits for the source client) never matches a `tags` filter: the record's tags are gone by the time the event is delivered.
+
+#### Editing a filtered webhook in the UI
+
+Settings → Security → Webhooks edits only the entity id list (its "Ticket Filter"). `entity_types`, `conditions`, and `tags` are API-only and are preserved when an admin saves the webhook there, so a UI edit cannot silently widen delivery. To change them, send a `PUT /api/v1/webhooks/{id}` with the `event_filter` you want.
+
+Because that screen cannot show those parts, it does not block a save that makes them unmatchable (unticking every ticket event on a webhook whose conditions are about tickets, for example). The save goes through with the filter intact and the server logs a warning naming the webhook and the reason; the webhook delivers nothing until the filter is updated through the API.
 
 ### Signature Headers
 
