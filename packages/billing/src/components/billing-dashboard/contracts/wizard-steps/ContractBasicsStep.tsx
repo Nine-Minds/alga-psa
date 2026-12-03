@@ -13,7 +13,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ContractWizardData } from '../ContractWizard';
 import { BillingTimingField } from '../BillingTimingField';
 import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
-import { useBillingClient } from '../../../../hooks/useBillingClient';
+import type { UseBillingClientResult } from '../../../../hooks/useBillingClient';
 import { CURRENCY_OPTIONS, getCurrencySymbol, currencyFractionDigits } from '@alga-psa/core';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -57,6 +57,7 @@ type TemplateOption = {
 
 interface ContractBasicsStepProps {
   data: ContractWizardData;
+  billingClient: UseBillingClientResult;
   updateData: (data: Partial<ContractWizardData>) => void;
   templates: TemplateOption[];
   isLoadingTemplates: boolean;
@@ -76,6 +77,7 @@ const parseLocalYMD = (ymd?: string): Date | undefined => {
 
 export function ContractBasicsStep({
   data,
+  billingClient,
   updateData,
   templates,
   isLoadingTemplates,
@@ -90,7 +92,7 @@ export function ContractBasicsStep({
   const formatBillingFrequency = useFormatBillingFrequency();
   const { renderQuickAddClient } = useQuickAddClient();
   // Name for the summary, looked up by id (the picker searches the server, so no list is held).
-  const { client: summaryClient, prime: primeSummaryClient } = useBillingClient(data.client_id || null);
+  const { client: summaryClient, prime: primeSummaryClient } = billingClient;
   // Latest picked client id: a slow currency lookup for an earlier pick must not apply.
   const latestPickedClientIdRef = useRef<string>(data.client_id || '');
   const [poAmountInput, setPoAmountInput] = useState<string>('');
@@ -169,20 +171,9 @@ export function ContractBasicsStep({
   // Under client cadence the engine bills one CLIENT billing period at a time
   // and never reads the line frequency, so the wizard stops offering one: the
   // contract's frequency IS the client's cycle. The state is kept in step with
-  // the client so the submission carries a value the engine will honour.
+  // the client by ContractWizard so the lookup survives step navigation.
   const followsClientSchedule = (data.cadence_owner ?? 'client') === 'client';
   const clientBillingCycle = summaryClient?.billing_cycle ?? null;
-  useEffect(() => {
-    if (clientBillingCycle && data.client_billing_cycle !== clientBillingCycle) {
-      updateData({ client_billing_cycle: clientBillingCycle });
-    }
-  }, [clientBillingCycle, data.client_billing_cycle, updateData]);
-  useEffect(() => {
-    if (followsClientSchedule && clientBillingCycle && data.billing_frequency !== clientBillingCycle) {
-      updateData({ billing_frequency: clientBillingCycle });
-    }
-  }, [followsClientSchedule, clientBillingCycle, data.billing_frequency, updateData]);
-
   // Dropping the authored frequencies leaves the submission with nothing to
   // request, so each line is written with the cycle the engine bills on.
   const clearedLineFrequencies: Partial<ContractWizardData> = clearDraftLineFrequencies(data);
@@ -281,6 +272,7 @@ export function ContractBasicsStep({
             latestPickedClientIdRef.current = id || '';
             updateData({
               client_id: id || '',
+              client_billing_cycle: null,
               // A profile belongs to exactly one client; keeping the previous
               // pick would be rejected on save.
               billing_profile_id: null,
@@ -312,7 +304,7 @@ export function ContractBasicsStep({
           onClientAdded: (newClient) => {
             latestPickedClientIdRef.current = newClient.client_id;
             primeSummaryClient(newClient);
-            updateData({ client_id: newClient.client_id });
+            updateData({ client_id: newClient.client_id, client_billing_cycle: null });
           },
           skipSuccessDialog: true,
         })}

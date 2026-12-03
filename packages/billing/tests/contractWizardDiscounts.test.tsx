@@ -68,15 +68,17 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardProgress', () => ({
 vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
   WizardNavigation: ({
     onNext,
+    isNextDisabled,
     onSaveDraft,
     onFinish,
   }: {
     onNext: () => void;
+    isNextDisabled: boolean;
     onSaveDraft: () => void;
     onFinish: () => void;
   }) => (
     <div>
-      <button type="button" onClick={onNext}>Next</button>
+      <button type="button" onClick={onNext} disabled={isNextDisabled}>Next</button>
       <button type="button" onClick={onSaveDraft}>Save Draft</button>
       <button type="button" onClick={onFinish}>Finish</button>
     </div>
@@ -161,7 +163,7 @@ describe('ContractWizard contract-wide discounts', () => {
     cleanup();
     vi.clearAllMocks();
     simulator.drafts.length = 0;
-    billingClients.getClientByIdForBilling.mockResolvedValue({ client_name: 'Cool Cars' });
+    billingClients.getClientByIdForBilling.mockResolvedValue({ client_name: 'Cool Cars', billing_cycle: 'monthly' });
   });
 
   afterEach(() => {
@@ -193,6 +195,7 @@ describe('ContractWizard contract-wide discounts', () => {
   });
 
   const goToReview = async (user: ReturnType<typeof userEvent.setup>) => {
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     for (let i = 0; i < 5; i += 1) {
       await act(async () => {
         await user.click(screen.getByText('Next'));

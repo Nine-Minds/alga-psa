@@ -108,6 +108,7 @@ describe('contract wizard client projection', () => {
     render(
       <ContractBasicsStep
         data={buildData()}
+        billingClient={{ client: null, isLoading: false, error: null, prime: vi.fn() }}
         updateData={updateData}
         templates={[]}
         isLoadingTemplates={false}
@@ -122,6 +123,7 @@ describe('contract wizard client projection', () => {
 
     expect(updateData).toHaveBeenCalledWith({
       client_id: 'client-cool',
+      client_billing_cycle: null,
       // Changing the client clears any previously chosen billing profile.
       billing_profile_id: null,
     });

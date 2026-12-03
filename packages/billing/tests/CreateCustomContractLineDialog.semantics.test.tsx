@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const actionMocks = vi.hoisted(() => ({ createCustomContractLine: vi.fn() }));
+const actionMocks = vi.hoisted(() => ({ createCustomContractLine: vi.fn(), getSchedule: vi.fn() }));
 
 const translate = (key: string, options?: Record<string, unknown>) => {
   let value = String(options?.defaultValue ?? key);
@@ -13,6 +13,8 @@ const translate = (key: string, options?: Record<string, unknown>) => {
   }
   return value;
 };
+
+vi.mock('@alga-psa/billing/actions/billingCycleAnchorActions', () => ({ getClientBillingCycleAnchor: actionMocks.getSchedule }));
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: () => ({ enabled: true, loading: false, error: null }),
@@ -100,17 +102,64 @@ const { CreateCustomContractLineDialog } = await import('../src/components/billi
 const change = (id: string, value: string) => fireEvent.change(document.getElementById(id)!, {target: {value}});
 const choose = (name: string, value: string) => fireEvent.click(document.querySelector(`input[name="${name}"][value="${value}"]`)!);
 const open = (model: 'Fixed' | 'Usage') => {
-  render(<CreateCustomContractLineDialog isOpen contractId="contract-1" onClose={vi.fn()} onCreated={vi.fn().mockResolvedValue(undefined)} />);
+  render(<CreateCustomContractLineDialog isOpen clientId="client-1" contractId="contract-1" onClose={vi.fn()} onCreated={vi.fn().mockResolvedValue(undefined)} />);
   change('name', 'Seats agreement');
   fireEvent.click(screen.getByText(model === 'Fixed' ? 'Fixed Fee' : 'Usage-Based'));
   fireEvent.click(document.getElementById(model === 'Fixed' ? 'add-fixed-service-button' : 'add-usage-service-button')!);
   fireEvent.click(screen.getByText('Select Seats'));
 };
-const save = () => fireEvent.submit(document.getElementById('custom-contract-line-form')!);
+const save = async () => {
+  await waitFor(() => expect((document.getElementById('custom-contract-line-submit') as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.submit(document.getElementById('custom-contract-line-form')!);
+};
 
 describe('custom contract line semantic authoring in the active dialog', () => {
   beforeEach(() => {
-    vi.clearAllMocks(); actionMocks.createCustomContractLine.mockResolvedValue('line-new'); });
+    vi.clearAllMocks();
+    actionMocks.getSchedule.mockResolvedValue({ billingCycle: 'monthly', anchor: {} });
+    actionMocks.createCustomContractLine.mockResolvedValue('line-new'); });
+
+  it('blocks a pending cycle and submits the resolved quarterly cycle', async () => {
+    let resolveSchedule!: (schedule: unknown) => void;
+    actionMocks.getSchedule.mockReturnValue(new Promise(resolve => { resolveSchedule = resolve; }));
+    open('Fixed');
+    expect((document.getElementById('custom-contract-line-submit') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(document.getElementById('custom-contract-line-form')!);
+    expect(actionMocks.createCustomContractLine).not.toHaveBeenCalled();
+    await act(async () => resolveSchedule({ billingCycle: 'quarterly', anchor: {} }));
+    expect(screen.getByText("Lines follow the client's billing schedule (quarterly).")).toBeTruthy();
+    await save();
+    await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledWith('contract-1', expect.objectContaining({ billing_frequency: 'quarterly', cadence_owner: 'client' })));
+  });
+
+  it('does not reuse the previous client cycle while a new client loads', async () => {
+    const props = { contractId: 'contract-1', onClose: vi.fn(), onCreated: vi.fn() };
+    const { rerender } = render(<CreateCustomContractLineDialog isOpen clientId="client-1" {...props} />);
+    expect(await screen.findByText("Lines follow the client's billing schedule (monthly).")).toBeTruthy();
+    let resolveSchedule!: (schedule: unknown) => void;
+    actionMocks.getSchedule.mockReturnValue(new Promise(resolve => { resolveSchedule = resolve; }));
+    rerender(<CreateCustomContractLineDialog isOpen clientId="client-2" {...props} />);
+    expect(screen.queryByText("Lines follow the client's billing schedule (monthly).")).toBeNull();
+    expect((document.getElementById('custom-contract-line-submit') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(document.getElementById('custom-contract-line-form')!);
+    expect(actionMocks.createCustomContractLine).not.toHaveBeenCalled();
+    await act(async () => resolveSchedule({ billingCycle: 'quarterly', anchor: {} }));
+    expect(screen.getByText("Lines follow the client's billing schedule (quarterly).")).toBeTruthy();
+  });
+
+  it.each(['failed', 'forbidden'])('blocks client cadence when the schedule lookup is %s', async (outcome) => {
+    if (outcome === 'failed') actionMocks.getSchedule.mockRejectedValue(new Error('Lookup failed'));
+    else actionMocks.getSchedule.mockResolvedValue({ permissionError: 'Permission denied' });
+    open('Fixed');
+    expect(await screen.findByText(/billing schedule could not be read/)).toBeTruthy();
+    expect((document.getElementById('custom-contract-line-submit') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(document.getElementById('custom-contract-line-form')!);
+    expect(actionMocks.createCustomContractLine).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Contract anniversary'));
+    fireEvent.click(screen.getByRole('button', { name: 'Quarterly' }));
+    await save();
+    await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledWith('contract-1', expect.objectContaining({ billing_frequency: 'quarterly', cadence_owner: 'contract' })));
+  });
 
   it('offers only the supported frequencies on the contract schedule', () => {
     open('Fixed');
@@ -126,7 +175,7 @@ describe('custom contract line semantic authoring in the active dialog', () => {
   it('comes back on the client schedule after the dialog is closed and reopened', async () => {
     // The dialog stays mounted between openings (ContractLines keeps it in the
     // tree), so a cadence chosen for one line must not be inherited by the next.
-    const props = { contractId: 'contract-1', onClose: vi.fn(), onCreated: vi.fn().mockResolvedValue(undefined) };
+    const props = { clientId: 'client-1', contractId: 'contract-1', onClose: vi.fn(), onCreated: vi.fn().mockResolvedValue(undefined) };
     const { rerender } = render(<CreateCustomContractLineDialog isOpen {...props} />);
     change('name', 'Seats agreement');
     fireEvent.click(screen.getByText('Fixed Fee'));
@@ -144,7 +193,7 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     fireEvent.click(screen.getByText('Fixed Fee'));
     fireEvent.click(document.getElementById('add-fixed-service-button')!);
     fireEvent.click(screen.getByText('Select Seats'));
-    save();
+    await save();
     await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(1));
     expect(actionMocks.createCustomContractLine.mock.calls[0][1]).toMatchObject({
       contract_line_name: 'Second agreement',
@@ -163,7 +212,7 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     fireEvent.click(document.getElementById('custom-usage-0-add-tier-button')!);
     const rate = document.querySelector('input[id^="custom-usage-0-tier-"][id$="-rate"]')!;
     fireEvent.change(rate, {target: {value: '85.25'}});
-    save();
+    await save();
     await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(1));
     expect(actionMocks.createCustomContractLine).toHaveBeenCalledWith('contract-1', expect.objectContaining({
       contract_line_type: 'Usage', services: [expect.objectContaining({
@@ -181,7 +230,7 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     expect((document.querySelector('input[name="custom-usage-1-usage-measurement-mode"][value="additive"]') as HTMLInputElement).checked).toBe(true);
     choose('custom-usage-0-usage-measurement-mode', 'additive');
     fireEvent.click(document.getElementById('remove-usage-service-1')!);
-    save();
+    await save();
     await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(1));
     expect(actionMocks.createCustomContractLine.mock.calls[0][1].services[0].measurement_mode).toBe('additive');
   });
@@ -194,7 +243,7 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     expect((document.getElementById('custom-fixed-0-fixed-service-unit-rate') as HTMLInputElement).value).toBe('1');
     change('custom-fixed-0-fixed-service-unit-rate', '100.25');
     expect(screen.getByTestId('fixed-unit-pricing-summary').textContent).toContain(`${quantity} × $100.25`);
-    save();
+    await save();
     await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(1));
     expect(actionMocks.createCustomContractLine).toHaveBeenCalledWith('contract-1', expect.objectContaining({
       contract_line_type: 'Fixed', base_rate: null,
@@ -206,11 +255,11 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     open('Fixed');
     expect(screen.getByTestId('fixed-bundle-allocation-note').textContent).toContain('not billed as seats');
     choose('custom-fixed-0-fixed-pricing-basis', 'unit');
-    save();
+    await save();
     expect(await screen.findByText('Enter a unit rate for each recurring service.')).toBeTruthy();
     expect(actionMocks.createCustomContractLine).not.toHaveBeenCalled();
     choose('custom-fixed-0-fixed-pricing-basis', 'bundle');
-    save();
+    await save();
     await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledTimes(1));
     expect(actionMocks.createCustomContractLine.mock.calls[0][1].services[0].pricing_basis).toBe('bundle');
   });

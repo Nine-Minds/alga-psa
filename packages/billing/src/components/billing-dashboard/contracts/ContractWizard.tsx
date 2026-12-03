@@ -21,6 +21,7 @@ import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavig
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
+import { useBillingClient } from "../../../hooks/useBillingClient";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
 import { FixedFeeServicesStep } from "./wizard-steps/FixedFeeServicesStep";
 import { ProductsStep } from "./wizard-steps/ProductsStep";
@@ -55,6 +56,7 @@ import {
 } from "./wizard-steps/templateLineFrequency";
 import { draftClientCadenceFrequencyDivergence } from "./wizard-steps/draftLineFrequency";
 import {
+  ClientCadenceCycleUnavailableNotice,
   useClientCadenceFrequencyIntentMessage,
   useFormatClientBillingCycle,
   useUnsupportedContractCadenceFrequencyMessage,
@@ -480,6 +482,24 @@ export function ContractWizard({
   const [wizardData, setWizardData] = useState<ContractWizardData>(() => ({
     ...buildInitialContractWizardData(editingContract),
   }));
+
+  // Keep the lookup mounted across steps, and never let a resumed draft or a
+  // previous client's cycle stand in for the selected client's live schedule.
+  const billingClient = useBillingClient(open ? wizardData.client_id : null);
+  const clientBillingCycle = billingClient.client?.billing_cycle ?? null;
+  const followsClientSchedule = (wizardData.cadence_owner ?? "client") === "client";
+  const isClientCycleUnknown = Boolean(wizardData.client_id) &&
+    (billingClient.isLoading || !clientBillingCycle ||
+      wizardData.client_billing_cycle !== clientBillingCycle ||
+      (followsClientSchedule && wizardData.billing_frequency !== clientBillingCycle));
+  useEffect(() => {
+    setWizardData((prev) => {
+      const frequency = (prev.cadence_owner ?? "client") === "client" && clientBillingCycle
+        ? clientBillingCycle : prev.billing_frequency;
+      if ((prev.client_billing_cycle ?? null) === clientBillingCycle && prev.billing_frequency === frequency) return prev;
+      return { ...prev, client_billing_cycle: clientBillingCycle, billing_frequency: frequency };
+    });
+  }, [clientBillingCycle, wizardData.client_billing_cycle, wizardData.billing_frequency, wizardData.cadence_owner]);
 
   // A frequency approval ("bill 900.00 every month") answers ONE destination.
   // Changing the client — or that client's cycle — would otherwise carry the
@@ -1000,6 +1020,7 @@ export function ContractWizard({
   // `stepIndex` selects the validation logic (logical step); `errorKey` is the
   // visible step index the dialog renders errors from (they differ in template mode).
   const validateStep = (stepIndex: number, errorKey: number = currentStep): boolean => {
+    if (isClientCycleUnknown) return false;
     setErrors((prev) => ({ ...prev, [errorKey]: "" }));
 
     switch (stepIndex) {
@@ -1386,6 +1407,7 @@ export function ContractWizard({
   };
 
   const handleStepClick = (stepIndex: number) => {
+    if (stepIndex !== 0 && isClientCycleUnknown) return;
     if (
       stepIndex === 0 ||
       stepIndex === currentStep ||
@@ -1573,6 +1595,7 @@ export function ContractWizard({
         return (
           <ContractBasicsStep
             data={wizardData}
+            billingClient={billingClient}
             updateData={updateData}
             templates={templates}
             isLoadingTemplates={isLoadingTemplates}
@@ -1700,7 +1723,7 @@ export function ContractWizard({
       onSkip={handleSkip}
       onFinish={() => handleFinish()}
       onSaveDraft={() => requestSaveDraft()}
-      isNextDisabled={isLoading}
+      isNextDisabled={isLoading || isClientCycleUnknown}
       isSkipDisabled={REQUIRED_STEPS.includes(activeStep) || templateSkipBlocked}
       isLoading={isLoading}
       showSaveDraft
@@ -1759,6 +1782,9 @@ export function ContractWizard({
               )}
             </div>
 
+            {wizardData.client_id && !billingClient.isLoading && !clientBillingCycle && (
+              <ClientCadenceCycleUnavailableNotice automationId="contract-wizard-client-cycle-unavailable" />
+            )}
             {errors[currentStep] && (
               <div className="mb-4 p-3 bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">
                 <p className="text-[rgb(var(--color-destructive))] text-sm">

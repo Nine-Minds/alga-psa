@@ -51,11 +51,13 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardProgress', () => ({
 vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
   WizardNavigation: ({
     onNext,
+    isNextDisabled,
     onBack,
     onSaveDraft,
     onFinish,
   }: {
     onNext: () => void;
+    isNextDisabled: boolean;
     onBack: () => void;
     onSaveDraft: () => void;
     onFinish: () => void;
@@ -64,7 +66,7 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
       <button type="button" onClick={onBack}>
         Back
       </button>
-      <button type="button" onClick={onNext}>
+      <button type="button" onClick={onNext} disabled={isNextDisabled}>
         Next
       </button>
       <button type="button" onClick={onSaveDraft}>
@@ -215,6 +217,10 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
   })),
 }));
 
+vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
+  getClientByIdForBilling: vi.fn(async (clientId: string) => ({ client_id: clientId, billing_cycle: 'monthly' })),
+}));
+
 describe('ContractWizard resume behavior', () => {
   // Imported once here rather than inside each test. Compiling ContractWizard
   // and its inlined next-auth/@auth/core/next deps is expensive, and doing it
@@ -296,6 +302,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     const step = await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     expect(step).toHaveAttribute('data-client-id', 'client-99');
   });
 
@@ -322,6 +329,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     const step = await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     expect(step).toHaveAttribute('data-contract-name', 'Draft Name');
   });
 
@@ -349,6 +357,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     const step = await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     expect(step).toHaveAttribute('data-start-date', '2026-01-01');
     expect(step).toHaveAttribute('data-end-date', '2026-12-31');
   });
@@ -379,6 +388,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -413,6 +423,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -457,6 +468,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -495,6 +507,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -537,6 +550,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 4; i++) {
       await act(async () => {
@@ -571,6 +585,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 5; i++) {
       await act(async () => {
@@ -612,6 +627,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Save Draft'));
@@ -656,6 +672,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -709,6 +726,7 @@ describe('ContractWizard resume behavior', () => {
     render(<ContractWizard open={true} onOpenChange={vi.fn()} />);
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Seed valid basics'));
@@ -775,6 +793,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Save Draft'));
@@ -816,6 +835,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Save Draft'));
@@ -855,6 +875,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 5; i++) {
       await act(async () => {
@@ -902,6 +923,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 5; i++) {
       await act(async () => {
@@ -938,6 +960,7 @@ describe('ContractWizard resume behavior', () => {
       hourly_services: [{ service_id: 'hours', cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 }],
     }} />);
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     await userEvent.click(screen.getByText('Save Draft'));
     await waitFor(() => expect(createClientContractFromWizard).toHaveBeenCalled());
     const payload = (createClientContractFromWizard as any).mock.calls.at(-1)[0];
@@ -986,6 +1009,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -1033,6 +1057,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     // What the "bill per client period" answer does to the state: the line no
     // longer authors a frequency, so the save writes the client's cycle.
@@ -1064,6 +1089,7 @@ describe('ContractWizard resume behavior', () => {
     render(<ContractWizard open={true} onOpenChange={vi.fn()} />);
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Seed valid basics'));

@@ -31,7 +31,7 @@ import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceC
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
-import { ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
+import { ClientCadenceCycleUnavailableNotice, ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
@@ -81,12 +81,13 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   // Loaded whenever the dialog is open: a client-cadence line bills once per
   // CLIENT billing period, so the cycle is both the first-invoice input and the
   // frequency this dialog persists.
-  const { schedule: clientSchedule } = useClientBillingSchedule(clientId, isOpen);
+  const { schedule: clientSchedule, isLoading: isClientScheduleLoading } = useClientBillingSchedule(clientId, isOpen);
   const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   // The dialog has always created lines that invoice on the client's schedule.
   // Choosing the contract's own schedule is what unlocks a frequency choice.
   const [cadenceOwner, setCadenceOwner] = useState<'client' | 'contract'>('client');
   const followsClientSchedule = cadenceOwner === 'client';
+  const isClientCycleUnknown = followsClientSchedule && (isClientScheduleLoading || !clientBillingCycle);
   const clientPeriodRateLabel = useClientCadencePeriodRateLabel(clientBillingCycle);
   useEffect(() => {
     if (followsClientSchedule && clientBillingCycle && billingFrequency !== clientBillingCycle) {
@@ -275,6 +276,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isClientCycleUnknown) return;
     setHasAttemptedSubmit(true);
     const errors = validateForm();
     if (errors.length > 0) {
@@ -353,7 +355,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
       const input: CreateCustomContractLineInput = {
         contract_line_name: planName,
         contract_line_type: planType === 'PrepaidBlock' ? 'Hourly' : planType!,
-        billing_frequency: billingFrequency,
+        billing_frequency: followsClientSchedule ? clientBillingCycle! : billingFrequency,
         cadence_owner: cadenceOwner,
         billing_timing: planType === 'Fixed' ? billingTiming : 'arrears',
         invoice_line_description: invoiceLineDescription.trim() || null,
@@ -1081,7 +1083,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             id="custom-contract-line-submit"
             type="button"
             onClick={() => (document.getElementById('custom-contract-line-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving}
+            disabled={isSaving || isClientCycleUnknown}
             className={!planName.trim() || !planType || !billingFrequency ? 'opacity-50' : ''}
           >
             {isSaving
@@ -1093,6 +1095,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     >
       <DialogContent>
         <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-6" noValidate>
+          {isClientCycleUnknown && !isClientScheduleLoading && (
+            <ClientCadenceCycleUnavailableNotice automationId="custom-contract-line-client-cycle-unavailable" />
+          )}
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
