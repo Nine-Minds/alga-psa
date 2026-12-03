@@ -741,6 +741,7 @@
       "pauseTitle": "Aktiv: Neue Ereignisse starten Ausführungen. Klicken, um ihn zu pausieren.",
       "pausedBadge": "Pausiert",
       "activeBadge": "Aktiv",
+      "autoPausedTitle": "Automatisch pausiert nach {{rate}} % Fehlern ({{failed}} von {{finished}} Ausführungen). Klicken, um ihn zu aktivieren.",
       "runPausedReason": "Pausiert: Setzen Sie den Workflow fort, um ihn auszuführen.",
       "pauseTitleDate": "Aktiv: Ausführungen starten an den Daten, die dieser Workflow beobachtet. Klicken, um ihn zu pausieren.",
       "resumeTitleDate": "Pausiert: Beobachtete Daten starten keine Ausführungen. Klicken, um ihn zu aktivieren.",
@@ -1395,6 +1396,7 @@
       "autoPauseFailureRate": "Automatisch pausieren bei Fehlerrate",
       "failureRateThreshold": "Fehlerraten-Schwellenwert",
       "minRunsBeforeAutoPause": "Mindestausführungen vor automatischer Pause",
+      "autoPausedNotice": "Automatisch pausiert nach {{rate}} % Fehlern ({{failed}} von {{finished}} Ausführungen).",
       "resizeHint": "Ziehen zum Ändern der Größe. Doppelklick zum Verbreitern oder Verschmälern."
     },
     "trigger": {

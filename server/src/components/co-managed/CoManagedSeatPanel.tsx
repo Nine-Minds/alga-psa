@@ -14,7 +14,7 @@ import type { ColumnDefinition } from '@alga-psa/types';
 import type { CoManagedSeatArrangementPanel, CoManagedSeatTechnicianRow } from '@alga-psa/co-managed';
 import {
   changeCoManagedSeatAllocationAction, inviteCoManagedSeatTechnicianAction, resendCoManagedSeatInvitationAction,
-  revokeCoManagedSeatInvitationAction,
+  revokeCoManagedSeatInvitationAction, revokeCoManagedSeatTechnicianAction,
 } from '@/lib/actions/coManagedSeatActions';
 import CoManagedSeatAccess from './CoManagedSeatAccess';
 import CoManagedSeatContactField from './CoManagedSeatContactField';
@@ -25,8 +25,8 @@ import { coManagedSeatMessage } from './coManagedSeatMessage';
  * invitations, board scope, shared projects and handoff defaults. Editing needs `canManage`
  * (admitted and permitted); otherwise it is read-only.
  *
- * Revoking an accepted technician is not offered here: that command does not exist yet. Only a
- * pending invitation can be withdrawn.
+ * A pending invitation can be resent or withdrawn. An accepted technician's seat can be revoked: the
+ * seat goes back to the arrangement and the technician's account is deactivated and signed out.
  */
 export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChanged }: {
   panel: CoManagedSeatArrangementPanel;
@@ -40,6 +40,7 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [withdrawing, setWithdrawing] = useState<CoManagedSeatTechnicianRow | null>(null);
+  const [revoking, setRevoking] = useState<CoManagedSeatTechnicianRow | null>(null);
 
   const run = async (work: () => Promise<{ rejected: true; errorCode: string } | { ok: string }>) => {
     setBusy(true); setMessage(null);
@@ -80,7 +81,12 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
           <Button id={`${idPrefix}-withdraw-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
             onClick={() => setWithdrawing(row)}>{t('coManaged.seat.technicians.withdraw', { defaultValue: 'Withdraw' })}</Button>
         </div>
-      ) : null } satisfies ColumnDefinition<CoManagedSeatTechnicianRow>] : []),
+      ) : (
+        <div className="flex gap-2 whitespace-nowrap">
+          <Button id={`${idPrefix}-revoke-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
+            onClick={() => setRevoking(row)}>{t('coManaged.seat.technicians.revoke', { defaultValue: 'Revoke seat' })}</Button>
+        </div>
+      ) } satisfies ColumnDefinition<CoManagedSeatTechnicianRow>] : []),
   ];
 
   return (
@@ -154,6 +160,19 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
           if (target) await run(async () => {
             const result = await revokeCoManagedSeatInvitationAction({ assignmentId: target.assignmentId });
             return 'rejected' in result ? result : { ok: t('coManaged.seat.technicians.withdrawn', { defaultValue: 'Invitation withdrawn.' }) };
+          });
+        }} />
+
+      <ConfirmationDialog id={`${idPrefix}-revoke-dialog`} isOpen={revoking !== null} onClose={() => setRevoking(null)}
+        title={t('coManaged.seat.technicians.revokeTitle', { defaultValue: 'Revoke seat' })}
+        message={t('coManaged.seat.technicians.revokeMessage', { defaultValue: 'Revoke the seat held by {{email}}? They are signed out, their account is deactivated, and the seat goes back to this arrangement.', email: revoking?.email ?? '' })}
+        confirmLabel={t('coManaged.seat.technicians.revoke', { defaultValue: 'Revoke seat' })}
+        onConfirm={async () => {
+          const target = revoking;
+          setRevoking(null);
+          if (target) await run(async () => {
+            const result = await revokeCoManagedSeatTechnicianAction({ arrangementId: panel.arrangementId, assignmentId: target.assignmentId });
+            return 'rejected' in result ? result : { ok: t('coManaged.seat.technicians.revoked', { defaultValue: 'Seat revoked.' }) };
           });
         }} />
     </div>

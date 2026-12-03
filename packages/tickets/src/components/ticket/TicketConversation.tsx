@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
-import { CommentAudienceSelect, audienceIsInternal, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, type ComposerAudience } from './CommentAudienceControl';
+import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, usePreferredComposerAudience, type ComposerAudience } from './CommentAudienceControl';
 import { ArrowUpDown } from 'lucide-react';
 import { IComment, ITicket } from '@alga-psa/types';
 import { IDocument } from '@alga-psa/types';
@@ -217,13 +217,13 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const [editorPlacement, setEditorPlacement] = useState<'top' | 'bottom'>('top');
   const [reverseOrder, setReverseOrder] = useState(defaultNewestFirst);
   const [isInternalToggle, setIsInternalToggle] = useState(false);
-  // Shared tickets and co_managed workspaces replace the Internal toggle with a required audience
+  // Shared tickets, co_managed workspaces and seat tickets replace the Internal toggle with an audience
   // choice, driven by the data source's conversation config (never by a tenant-wide capability).
-  // Unless the data source names a default, there is none: submit stays blocked until the author picks one.
   const configuredAudiences = useComposerAudiences();
   const useAudienceComposer = configuredAudiences != null && !hideInternalTab;
-  // A data source may name the audience a fresh composer starts on (the seat shape does); otherwise none.
+  // The audience a fresh composer starts on: the data source's default, else the narrowest it offers.
   const defaultAudience = useDefaultComposerAudience();
+  const preferredAudience = usePreferredComposerAudience();
   const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
   const [isResolutionToggle, setIsResolutionToggle] = useState(false);
   // "Status after posting": any status of the board, open or closed. Picking a
@@ -248,8 +248,16 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // travels on.
   const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE;
   const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
-  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
+  // The author's choice while it is offered; otherwise (none yet, audiences still loading, or a resolution that
+  // narrowed the list) the default among what is offered. The author's choice is kept for when it is offered again.
+  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
+    ? composerAudience : defaultAudienceAmong(offeredAudiences, preferredAudience);
+  // Fail closed: only when nothing at all is offered.
   const audienceMissing = useAudienceComposer && chosenAudience == null;
+  // The Internal flag follows the audience actually shown, including a fallen-back default.
+  useEffect(() => {
+    if (useAudienceComposer && chosenAudience != null) setIsInternalToggle(audienceIsInternal(chosenAudience));
+  }, [useAudienceComposer, chosenAudience]);
   const handleAudienceChange = (next: ComposerAudience) => {
     setComposerAudience(next);
     setIsInternalToggle(audienceIsInternal(next));

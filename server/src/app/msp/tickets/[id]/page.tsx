@@ -25,7 +25,7 @@ import { getTicketAutoCloseState } from '@alga-psa/tickets/actions/close-rules/c
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { listTicketMaterials } from '@alga-psa/tickets/actions/materialCatalogActions';
 import { hasAdminSettingsViewAccess } from '@alga-psa/tickets/components/ticket/commentMetadataDebug';
-import { hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
 import { getAdjacentTicketIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { parseReturnFilters, DEFAULT_TICKET_LIST_FILTERS } from '@alga-psa/tickets/lib/ticketFilterUtils';
 import { listEntityAssets } from '@alga-psa/assets/actions/assetActions';
@@ -202,6 +202,9 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
         .catch(() => null), null as Awaited<StreamOf['billingRollup']>),
       materials: gatedPreload('materials', () => listTicketMaterials(id).catch(() => []),
         [] as Awaited<StreamOf['materials']>),
+      interactions: gatedPreload('interactions', () => getTicketInteractions(id, { limit: 5 })
+        .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
+        .catch(() => []), [] as Awaited<StreamOf['interactions']>),
     });
     const bootstrap: TicketScreenBootstrap = {
       layoutPreference: safeLayoutPreference,
@@ -210,6 +213,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       autoCloseState,
       canViewCommentMetadataDebug: permissions ? hasAdminSettingsViewAccess(permissions) : null,
       canManageWorkflows: permissions ? hasWorkflowManageAccess(permissions) : null,
+      canApplyChecklistTemplates: permissions ? hasChecklistTemplateApplyAccess(permissions) : null,
       teams: safeTeams,
       displaySettings,
       tags: safeTags,
@@ -227,9 +231,6 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
           : Promise.resolve({ reactions: {}, userNames: {} })
         ).catch(() => ({ reactions: {}, userNames: {} })),
         ...streamPreloads,
-        interactions: getTicketInteractions(id, { limit: 5 })
-          .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
-          .catch(() => []),
         slaPolicyName: (ticketData.ticket?.sla_policy_id
           ? getTicketSlaPolicyName(id).then((result) => isReturnedActionError(result) ? null : result.policyName ?? null)
           : Promise.resolve(null)

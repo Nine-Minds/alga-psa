@@ -14870,6 +14870,102 @@ components:
         - ticket.comment.added
         - ticket.response_state_changed
       description: Ticket-domain webhook events emitted by the eventBus subscriber.
+    WebhookEventFilterConditionV1:
+      type: object
+      properties:
+        field:
+          type: string
+          minLength: 1
+          description: Dot-path into the event `data` payload. The first segment must be a
+            payload field of a subscribed entity.
+        operator:
+          type: string
+          enum:
+            - equals
+            - not_equals
+            - contains
+            - not_contains
+            - greater_than
+            - less_than
+            - in
+            - not_in
+          description: Comparison to apply. See the conditions description for exact
+            per-operator semantics.
+        value:
+          description: Right-hand side, required for every operator. in/not_in need a
+            non-empty array of scalars; greater_than/less_than a number or
+            string; contains/not_contains a string or number; equals/not_equals
+            a string, number, boolean or null.
+      required:
+        - field
+        - operator
+    WebhookEventFilterV1:
+      type: object
+      properties:
+        entity_types:
+          type: array
+          items:
+            type: string
+            enum:
+              - ticket
+              - project
+              - client
+              - contact
+              - client_location
+              - quote
+          description: Deliver only for these payload entities (ticket, project, client,
+            contact, client_location, quote). An entity that none of the
+            subscribed event_types produces is rejected with 400, since such a
+            filter could never match.
+        entity_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: "Deliver only when the event names one of these ids: the record
+            itself or, where the event declares one, its parent (a contact or
+            client location event also matches its client_id, a quote event its
+            client_id)."
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEventFilterConditionV1"
+          description: "Conditions on the delivered payload; every entry must hold (AND).
+            `field` is a dot-path into `data`: the first segment is a payload
+            field of a subscribed entity (unknown fields are rejected with 400)
+            and later segments reach nested groups such as `comment.is_internal`
+            or `changes.status_id.new`. A field the event did not carry fails
+            the condition, including for not_equals / not_contains / not_in, so
+            nothing is delivered on data that is absent. Comparisons never
+            coerce types: equals/not_equals are strict scalar comparisons,
+            contains/not_contains are case-insensitive substring matches on
+            strings and element matches on arrays (any other field type fails
+            both forms), greater_than/less_than compare number-with-number or
+            string-with-string (lexicographic, so ISO-8601 timestamps order
+            correctly) and fail on mixed types, in/not_in test membership of the
+            supplied array by strict equality. A value whose type the operator
+            cannot use is rejected with 400. The opt-in payload sections
+            `comments`, `phases` and `task_counts` are hydrated after filtering
+            and cannot be used as condition fields. On a webhook subscribed to
+            several entities a condition therefore also blocks the entities
+            whose payload has no such field."
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: Deliver only when the entity carries at least one of these tags
+            (any-of, compared case-insensitively). Only ticket, project, client
+            and contact records are taggable; a tags filter on a webhook that
+            subscribes to nothing taggable is rejected with 400, and an entity
+            with no tags never matches. A deletion event never matches a tags
+            filter, because the record's tags are already gone when it is
+            delivered.
+      description: Narrows which events reach this webhook. entity_types, entity_ids,
+        conditions and tags are AND-ed; an absent or empty part is not a
+        restriction. Filters are evaluated against the full event payload,
+        before the per-subscriber payload_fields allowlist, so narrowing the
+        delivered payload never widens the filter.
     CreateWebhookBodyV1:
       type: object
       properties:
@@ -14911,8 +15007,7 @@ components:
           additionalProperties:
             type: string
         event_filter:
-          type: object
-          additionalProperties: {}
+          $ref: "#/components/schemas/WebhookEventFilterV1"
         payload_fields:
           type:
             - object
@@ -15292,10 +15387,11 @@ components:
           additionalProperties:
             type: string
         event_filter:
-          type:
-            - object
-            - "null"
-          additionalProperties: {}
+          allOf:
+            - $ref: "#/components/schemas/WebhookEventFilterV1"
+            - type:
+                - object
+                - "null"
         payload_fields:
           type:
             - object
@@ -85979,8 +86075,7 @@ paths:
                   additionalProperties:
                     type: string
                 event_filter:
-                  type: object
-                  additionalProperties: {}
+                  $ref: "#/components/schemas/WebhookEventFilterV1"
                 payload_fields:
                   type:
                     - object

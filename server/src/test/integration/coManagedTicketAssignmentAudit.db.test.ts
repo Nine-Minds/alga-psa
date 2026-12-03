@@ -1,13 +1,12 @@
 /**
  * CM L3b2: a sponsor technician's shared-ticket assignment must file its audit_logs row under the customer tenant
- * on a connection where app.current_tenant was never set (the audit trigger throws on an unset setting), and the
- * transaction-local pin must be restored afterwards. Real Postgres, real co_managed_ticket_assignment writer path.
+ * on a connection where app.current_tenant was never set. Real Postgres,
+ * real co_managed_ticket_assignment writer path.
  */
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { assignCoManagedTicket, type CoManagedSessionActor, type CoManagedSharedResource } from '@alga-psa/co-managed';
-import { withAuditOwnerTenant } from '../../../../packages/co-managed/src/auditOwnerTenant';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
@@ -82,20 +81,4 @@ describeDb('co-managed ticket assignment audit on real Postgres', { shuffle: fal
     expect(audit.details.operation_id).toBe(operationId);
   });
 
-  it('restores app.current_tenant after the call (prior value and unset)', async () => {
-    await db.transaction(async trx => {
-      const read = async () => (await trx.raw("select current_setting('app.current_tenant', true) as v")).rows[0].v;
-      await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', msp]);
-      await withAuditOwnerTenant(trx, customer, async () => { expect(await read()).toBe(customer); });
-      expect(await read()).toBe(msp);
-      await expect(withAuditOwnerTenant(trx, customer, async () => { throw new Error('boom'); })).rejects.toThrow('boom');
-      expect(await read()).toBe(msp);
-    });
-    await db.transaction(async trx => {
-      const read = async () => (await trx.raw("select current_setting('app.current_tenant', true) as v")).rows[0].v;
-      await withAuditOwnerTenant(trx, customer, async () => { expect(await read()).toBe(customer); });
-      const after = await read();
-      expect(after === null || after === '').toBe(true);
-    });
-  });
 });

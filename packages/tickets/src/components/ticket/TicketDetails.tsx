@@ -122,7 +122,7 @@ import {
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { pickCloseRulePendingFields } from '../../lib/closeRuleConstants';
 import { hasAdminSettingsViewAccess } from './commentMetadataDebug';
-import { hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
@@ -436,9 +436,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [canManageWorkflows, setCanManageWorkflows] = useState(
         bootstrap?.canManageWorkflows ?? false,
     );
+    const [canApplyChecklistTemplates, setCanApplyChecklistTemplates] = useState(
+        bootstrap?.canApplyChecklistTemplates ?? false,
+    );
     const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
     const bootstrapSkips = useRef({
-        permissions: bootstrap?.canViewCommentMetadataDebug != null && bootstrap?.canManageWorkflows != null,
+        permissions: bootstrap?.canViewCommentMetadataDebug != null && bootstrap?.canManageWorkflows != null
+            && bootstrap?.canApplyChecklistTemplates != null,
         checklist: bootstrap?.checklistItems != null || bootstrap?.autoCloseState != null,
         layout: bootstrap?.layoutPreference != null,
         teams: bootstrap?.teams != null,
@@ -484,6 +488,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             if (!cancelled) {
                 setCanViewCommentMetadataDebug(hasAdminSettingsViewAccess(perms));
                 setCanManageWorkflows(hasWorkflowManageAccess(perms));
+                setCanApplyChecklistTemplates(hasChecklistTemplateApplyAccess(perms));
             }
         });
         return () => {
@@ -4791,6 +4796,7 @@ const handleClose = () => {
                     onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
                     checklistItems={checklistItems ?? []}
                     onChecklistItemsChanged={setChecklistItems}
+                    canApplyChecklistTemplates={canApplyChecklistTemplates}
                     externalLinks={externalLinks ?? undefined}
                     onExternalLinksChanged={setExternalLinks}
                     hideTimeEntry={effectiveHideTimeEntry}
@@ -4825,7 +4831,7 @@ const handleClose = () => {
                     contacts={contacts}
                     allContactsForWatchList={allContactsForWatchList}
                     allContactsForWatchListLoading={allContactsForWatchListLoading}
-                    onLoadAllContactsForWatchList={handleLoadAllContactsForWatchList}
+                    onLoadAllContactsForWatchList={capabilities.watchListAllContacts ? handleLoadAllContactsForWatchList : undefined}
                     hideMaterials={effectiveHideMaterials}
                     surveySummaryCard={effectiveSurveySummaryCard}
                     seatEffortCard={seatEffortCard}
@@ -4957,6 +4963,7 @@ const handleClose = () => {
                                 ticketId={ticket.ticket_id || ''}
                                 initialItems={checklistItems}
                                 onItemsChanged={setChecklistItems}
+                                canApplyTemplates={canApplyChecklistTemplates}
                             />
                         </div>
                         ) : null}
@@ -5047,7 +5054,7 @@ const handleClose = () => {
                                 watchListSaving={isWatchListSaving}
                                 allContactsForWatchList={allContactsForWatchList}
                                 allContactsForWatchListLoading={allContactsForWatchListLoading}
-                                onLoadAllContactsForWatchList={handleLoadAllContactsForWatchList}
+                                onLoadAllContactsForWatchList={capabilities.watchListAllContacts ? handleLoadAllContactsForWatchList : undefined}
                                 surveySummaryCard={effectiveSurveySummaryCard}
                     seatEffortCard={seatEffortCard}
                                     hideTimeEntry={effectiveHideTimeEntry}

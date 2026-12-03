@@ -162,7 +162,7 @@ function buildFakeKnex(config: FakeKnexConfig) {
     hasColumn: async (table: string, column: string) => !missing.has(`${table}.${column}`),
     hasTable: async (_table: string) => true,
   };
-  // The audit row sets app.current_tenant transaction-locally before inserting.
+  // The audit row supplies its tenant explicitly.
   knex.raw = async () => ({ rows: [] });
 
   return { knex, updates, inserts };

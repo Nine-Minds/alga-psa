@@ -474,7 +474,8 @@
         "arrangementGone": "Det här platsavtalet är inte längre aktivt. Uppdatera för att se status.",
         "generic": "Det fungerade inte. Uppdatera och försök igen.",
         "load": "Det gick inte att läsa in valen. Uppdatera och försök igen.",
-        "submit": "Begäran kanske inte slutfördes. Försök igen; den tillämpas inte två gånger."
+        "submit": "Begäran kanske inte slutfördes. Försök igen; den tillämpas inte två gånger.",
+        "assignmentGone": "Den här teknikern har inte längre någon plats. Uppdatera för att se den aktuella listan."
       },
       "purchase": {
         "checking": "Kontrollerar poolen…",
@@ -525,7 +526,11 @@
         "invite": "Bjud in tekniker",
         "withdrawTitle": "Dra tillbaka inbjudan",
         "withdrawMessage": "Dra tillbaka inbjudan till {{email}}? Platsen går tillbaka till det här avtalet.",
-        "withdrawn": "Inbjudan har dragits tillbaka."
+        "withdrawn": "Inbjudan har dragits tillbaka.",
+        "revoke": "Återkalla plats",
+        "revokeTitle": "Återkalla plats",
+        "revokeMessage": "Återkalla platsen för {{email}}? Personen loggas ut, kontot inaktiveras och platsen går tillbaka till det här avtalet.",
+        "revoked": "Platsen har återkallats."
       },
       "panel": {
         "title": "Platsavtal",

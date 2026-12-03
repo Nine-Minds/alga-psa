@@ -63,7 +63,8 @@ import {
 import User from '@alga-psa/db/models/user';
 import { hasPermission, checkMultiplePermissions } from '../../auth/rbac';
 import logger from '@alga-psa/core/logger';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE, isCoManagedSeatRole } from '@alga-psa/types';
 
 /**
  * Both role floors, reported the API way: a last-role refusal is a 400 the
@@ -678,6 +679,9 @@ export class PermissionRoleService extends BaseService<IRole> {
       if (!existing) {
         throw new NotFoundError('Role not found');
       }
+      if (isCoManagedSeatRole(existing)) {
+        throw new ForbiddenError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE);
+      }
 
       // Check for duplicate name if changing
       if (data.role_name && data.role_name !== existing.role_name) {
@@ -739,6 +743,9 @@ export class PermissionRoleService extends BaseService<IRole> {
       
       if (!role) {
         throw new NotFoundError('Role not found');
+      }
+      if (isCoManagedSeatRole(role)) {
+        throw new ForbiddenError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE);
       }
 
       // Check if role is in use
@@ -813,6 +820,9 @@ export class PermissionRoleService extends BaseService<IRole> {
       
       if (!role) {
         throw new NotFoundError('Role not found');
+      }
+      if (isCoManagedSeatRole(role)) {
+        throw new ForbiddenError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE);
       }
 
       // Verify all permissions exist
@@ -894,6 +904,9 @@ export class PermissionRoleService extends BaseService<IRole> {
       if (!role) {
         throw new NotFoundError('Role not found');
       }
+      if (isCoManagedSeatRole(role)) {
+        throw new ForbiddenError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE);
+      }
 
       // Remove the permissions
       const deletedCount = await tenantDb(trx, context.tenant).table('role_permissions')
@@ -941,6 +954,9 @@ export class PermissionRoleService extends BaseService<IRole> {
       
       if (!role) {
         throw new NotFoundError('Role not found');
+      }
+      if (isCoManagedSeatRole(role)) {
+        throw new ForbiddenError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE);
       }
 
       // If permissionIds is not empty, verify all permissions exist

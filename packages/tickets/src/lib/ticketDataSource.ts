@@ -244,6 +244,10 @@ export interface TicketCapabilities {
   commentStatusChange: boolean;
   /** Adding or removing a reaction. Existing reactions stay under `reactions`. */
   reactionToggle: boolean;
+  /** The Calls and emails tile (the client's logged interactions) and logging a call or email from it. */
+  interactions: boolean;
+  /** The watch list's "All contacts" scope: picking a watcher from contacts outside the ticket's client. */
+  watchListAllContacts: boolean;
 }
 
 export type TicketCapabilityKey = keyof TicketCapabilities;
@@ -284,6 +288,8 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   commentOwnEdit: true,
   commentStatusChange: true,
   reactionToggle: true,
+  interactions: true,
+  watchListAllContacts: true,
 });
 
 /**
@@ -300,7 +306,9 @@ export const TICKET_WRITE_ACTION_CAPABILITIES: readonly TicketCapabilityKey[] = 
 /**
  * What a co-managed seat technician has on the native ticket screen. The conversation (already filtered by
  * the audience predicate), status, assignment and time stay; everything that is billing, catalogue, MSP
- * configuration or a destructive/administrative act is off. The server resolves the viewer's set once
+ * configuration or a destructive/administrative act is off. So are the MSP's interaction log (the seat policy
+ * denies `interaction`), creating or linking project tasks (the seat works shared tasks, it does not manage
+ * projects) and watchers from other clients' contacts (the technician reads only their own client's). The server resolves the viewer's set once
  * (`resolveTicketViewerCapabilities`), gates its preloads on it and hands the same object to the client.
  */
 export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.freeze({
@@ -318,6 +326,9 @@ export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> =
   createTemplate: false,
   createWorkflow: false,
   categoryCreate: false,
+  createProjectTask: false,
+  interactions: false,
+  watchListAllContacts: false,
 });
 
 /** Every capability off: a convenient starting point for a reduced data source. */
