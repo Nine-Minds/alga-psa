@@ -262,6 +262,42 @@ describe('TicketConversation status-after-posting picker', () => {
     expect(select!.value).not.toBe('status-in-progress');
   });
 
+  it.each([false, true])('clears scheduling when switching to Internal (audience composer=%s)', async (useAudiences) => {
+    if (useAudiences) audienceState.audiences = ['requester', 'organization_private'];
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container } = renderConversation({ onAddNewComment });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    const changeVisibility = (internal: boolean) => {
+      if (useAudiences) {
+        fireEvent.change(container.querySelector('#ticket-conversation-audience-select')!, {
+          target: { value: internal ? 'organization_private' : 'requester' },
+        });
+      } else {
+        fireEvent.click(container.querySelector('#ticket-conversation-internal-toggle')!);
+      }
+    };
+    if (useAudiences) changeVisibility(false);
+    fireEvent.click(container.querySelector(SCHEDULE_TOGGLE_ID)!);
+    expect(container.querySelector<HTMLSelectElement>(SELECT_ID)!.disabled).toBe(true);
+
+    changeVisibility(true);
+    expect(container.querySelector(SCHEDULE_TOGGLE_ID)).toBeNull();
+    expect(container.querySelector<HTMLSelectElement>(SELECT_ID)!.disabled).toBe(false);
+    const submit = container.querySelector<HTMLButtonElement>('#ticket-conversation-add-comment-btn')!;
+    expect(submit.disabled).toBe(false);
+    expect(submit.textContent).toBe('Add Comment');
+
+    changeVisibility(false);
+    expect(container.querySelector<HTMLInputElement>(SCHEDULE_TOGGLE_ID)!.checked).toBe(false);
+    changeVisibility(true);
+    fireEvent.change(container.querySelector(SELECT_ID)!, { target: { value: 'status-waiting' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][0]).toBe(true);
+    expect(onAddNewComment.mock.calls[0][2]).toBe('status-waiting');
+    expect(onAddNewComment.mock.calls[0][4]).toBeNull();
+  });
+
   it('is hidden in the client portal (hideInternalTab)', () => {
     const { container } = renderConversation({ hideInternalTab: true });
     fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);

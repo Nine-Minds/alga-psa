@@ -269,6 +269,12 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     showEmailRecipients && Boolean(parent) && !parent!.is_internal;
   const [isScheduleToggle, setIsScheduleToggle] = useState(false);
   const [scheduledPublishAt, setScheduledPublishAt] = useState<Date | undefined>(undefined);
+  useEffect(() => {
+    if (isInternalToggle) {
+      setIsScheduleToggle(false);
+      setScheduledPublishAt(undefined);
+    }
+  }, [isInternalToggle]);
   const scheduledInstant = useMemo(() => {
     if (!isScheduleToggle || !scheduledPublishAt) return null;
     try { return zonedWallTimeToUtc(dateToWallTimeString(scheduledPublishAt), getUserTimeZone()); } catch { return null; }

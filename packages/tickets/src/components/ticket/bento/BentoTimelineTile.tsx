@@ -519,6 +519,12 @@ export function BentoTimelineTile({
   }, []);
   const [isScheduleToggle, setIsScheduleToggle] = useState(false);
   const [scheduledPublishAt, setScheduledPublishAt] = useState<Date | undefined>(undefined);
+  useEffect(() => {
+    if (composerVisibility === 'internal') {
+      setIsScheduleToggle(false);
+      setScheduledPublishAt(undefined);
+    }
+  }, [composerVisibility]);
   const scheduledInstant = useMemo(() => {
     if (!isScheduleToggle || !scheduledPublishAt) return null;
     try {

@@ -489,6 +489,41 @@ describe('BentoTimelineTile status-after-posting picker', () => {
     expect(onAddNewComment.mock.calls[0][3]).toBeUndefined();
   });
 
+  it.each([false, true])('clears scheduling when switching to Internal (audience composer=%s)', async (useAudiences) => {
+    if (useAudiences) audienceState.audiences = ['requester', 'organization_private'];
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    renderTimeline({ onAddNewComment });
+    const changeVisibility = (internal: boolean) => {
+      if (useAudiences) {
+        fireEvent.change(document.getElementById('ticket-timeline-composer-audience')!, {
+          target: { value: internal ? 'organization_private' : 'requester' },
+        });
+      } else {
+        fireEvent.click(document.getElementById(`ticket-timeline-composer-lane-${internal ? 'internal' : 'client'}`)!);
+      }
+    };
+    if (useAudiences) changeVisibility(false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Schedule' }));
+    expect((document.getElementById(SELECT_ID) as HTMLSelectElement).disabled).toBe(true);
+
+    changeVisibility(true);
+    expect(screen.queryByRole('switch', { name: 'Schedule' })).toBeNull();
+    expect((document.getElementById(SELECT_ID) as HTMLSelectElement).disabled).toBe(false);
+
+    changeVisibility(false);
+    expect(screen.getByRole('switch', { name: 'Schedule' }).getAttribute('aria-checked')).toBe('false');
+    changeVisibility(true);
+    fireEvent.change(document.getElementById(SELECT_ID)!, { target: { value: 'status-in-progress' } });
+    fireEvent.click(screen.getByTestId('composer-editor'));
+    const submit = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][0]).toBe(true);
+    expect(onAddNewComment.mock.calls[0][2]).toBe('status-in-progress');
+    expect(onAddNewComment.mock.calls[0][4]).toBeNull();
+  });
+
   it('is disabled while the Schedule toggle is on, and drops a pick made before it', () => {
     renderTimeline();
     const select = document.getElementById(SELECT_ID) as HTMLSelectElement;
