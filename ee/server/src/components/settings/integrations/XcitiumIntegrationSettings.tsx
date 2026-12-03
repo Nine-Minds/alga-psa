@@ -199,7 +199,7 @@ export default function XcitiumIntegrationSettings(): React.JSX.Element {
             : <DataTable id="xcitium-company-mappings" data={filteredMappings} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
           <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.ownerHelp', { defaultValue: 'Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.' })}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.capabilitiesHelp', { defaultValue: 'Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client. Alert tickets and automatic closure are pending API verification.' })}</p>
+        <p className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.capabilitiesHelp', { defaultValue: 'Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client.' })}</p>
       </CardContent>
     </Card>
     {settings?.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}

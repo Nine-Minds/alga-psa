@@ -5,7 +5,7 @@ A live read-only company request confirmed that v1 auth type 2 accepts the
 supplied staff API token.
 Company-scoped device inventory, pagination, and the selected device identity
 have also been verified with read-only calls. Remote link generation has been verified
-against the authorized management device without opening a session. Alert access still needs verification. No customer credentials, enrollment tokens,
+against the authorized management device without opening a session. Alert tickets are not part of this release (see the alert sections below). No customer credentials, enrollment tokens,
 hostnames, or device data belong in the repository or its fixtures.
 
 ## Implemented
@@ -13,7 +13,7 @@ hostnames, or device data belong in the repository or its fixtures.
 - An Enterprise-only Xcitium settings tile and a Community stub.
 - Tenant-scoped API token storage through the existing secret provider. Settings
   return only token presence. Saving does not make a request or activate sync.
-- An experimental inventory client using the public v1 company and device APIs.
+- An inventory client using the public v1 company and device APIs.
   It restricts credential destinations to known Endpoint Manager host families,
   requires HTTPS, disables redirects, limits response size/time, and sanitizes
   errors. Inventory reads and explicit remote-link generation are exposed.
