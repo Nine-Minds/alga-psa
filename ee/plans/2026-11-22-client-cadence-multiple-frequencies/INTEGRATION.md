@@ -1,7 +1,19 @@
 # Normal merge resolution: cadence and main
 
-The recorded merges are **committed**. The latest repair and newly fetched main
-need a host handoff; see the 2026-12-02 entry below.
+The recorded merges and the earlier repairs are **committed**. The Git metadata
+permission blocker below is historical and has been resolved.
+
+## 2026-12-03: integrate current main
+
+Fetched and merged `origin/main` at `6f86e6f250` (60 missing commits) into
+`105ea1a6f1` with a normal two-parent merge. No conflicts or product decisions
+were needed. The four automatically merged files retain main's SearchInput,
+ticket fixed-fee types/test registration and authorization coverage updates
+alongside this card's cadence behavior. No reset, branch rebuild or push.
+The old index.lock blocker no longer applies. Mission Control owns pushing.
+
+Bucket fallback repair and focused validation are recorded in the next entry.
+The excluded evidence directory remains untracked and untouched.
 
 ## 2026-12-02: repair committed conflict markers
 
@@ -32,7 +44,7 @@ bump). Their eight paths do not overlap this card's 267-path branch diff.
 Engine code and `ClientService.ts` remain identical to main; monthly valuation
 changes remain confined to effective frequency and its query inputs.
 
-**Host handoff:** Git staging/commit failed because the sandbox cannot create
+**Historical host handoff (completed):** Git staging/commit failed because the sandbox cannot create
 `/Users/natalliabukhtsik/Desktop/projects/alga-psa/.git/worktrees/alga-psa-mc12/index.lock`.
 No retry or broader permission was requested. Commit the five modified files,
 then merge fetched `origin/main` normally; do not reset or rebuild the branch.

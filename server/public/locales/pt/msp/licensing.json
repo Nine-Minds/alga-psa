@@ -428,7 +428,7 @@
       "spareSeatTerms": "Utilize agora um lugar pago disponível. O total de lugares do grupo mantém-se.",
       "confirmSpareSeat": "Confirmar a utilização de um lugar pago",
       "keepSeat": "Manter este lugar",
-      "refresh": "Atualizar o estado do teste",
+      "refresh": "Atualizar status",
       "returnToTrial": "Voltar ao teste do lugar do cliente",
       "notice": {
         "invitationSaved": "Convite guardado. Tente enviá-lo novamente abaixo.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Não foi possível carregar os quadros disponíveis.",
-        "actionFailed": "Não foi possível concluir esta ação. Atualize o estado do teste e tente novamente.",
+        "actionFailed": "Não foi possível concluir esta ação. Atualize o status e tente novamente.",
         "paymentFailed": "Não foi possível concluir o pagamento. Verifique o estado do teste."
       }
     },
@@ -662,7 +662,17 @@
       "capacity": "{{allocated}} de {{count}} lugares cogeridos atribuídos.",
       "openClient": "Configurar TI cogerida para este cliente",
       "readOnly": "A TI cogerenciada é somente leitura para este espaço de trabalho. As relações existentes são exibidas; a nova configuração não está disponível.",
-      "slaPriorities": "Mapeamentos de prioridade de SLA"
+      "slaPriorities": "Mapeamentos de prioridade de SLA",
+      "archive": "Arquivo",
+      "clientsHeading": "Clientes cogeridos",
+      "searchPlaceholder": "Pesquisar clientes…",
+      "accessType": "Tipo de acesso",
+      "trialBadge": "Teste gratuito",
+      "trialNote": "Os lugares do teste gratuito não são retirados do seu conjunto de lugares comprados.",
+      "trialSeats": "{{total}} (teste)",
+      "emptyNone": "Ainda não há clientes cogeridos",
+      "emptyNoneDescription": "Abra o registro de um cliente e configure a TI cogerida na guia Cogerido para vê-lo aqui.",
+      "clearSearch": "Limpar pesquisa"
     },
     "provisioning": {
       "administrator": "Administrador",
@@ -972,12 +982,19 @@
       "projectNotFound": "Este projeto não está disponível. Pode já não estar partilhado consigo."
     },
     "sla": {
-      "title": "Prioridades de SLA em cogestão",
-      "description": "Escolha qual das suas prioridades, e portanto qual das suas metas de SLA, se aplica quando um cliente escala um ticket de cada prioridade.",
+      "title": "Mapeamentos de prioridade de SLA",
+      "description": "Quando a equipe de TI de um cliente escalona um ticket para você, escolha qual das suas prioridades ele recebe e, portanto, qual meta de SLA se aplica.",
       "missingPolicy": "Nenhuma política de SLA configurada",
       "settings": "Gerenciar políticas de SLA",
       "mappingFor": "A prioridade do cliente {{name}} corresponde a",
-      "unmapped": "Não mapeada"
+      "unmapped": "Não mapeada",
+      "loading": "Carregando mapeamentos de prioridade de SLA…",
+      "emptyTitle": "Ainda não há clientes que escalonam",
+      "emptyDescription": "Os mapeamentos se aplicam a clientes cuja equipe de TI trabalha em seu próprio espaço de trabalho conectado e escalona tickets para você. Para conectar um, abra o cliente e configure a TI cogerenciada na guia Cogerenciado.",
+      "emptyAction": "Ir para Clientes",
+      "client": "Cliente",
+      "cardHint": "As alterações se aplicam a escalonamentos iniciados após salvar; os abertos mantêm a meta atual.",
+      "discard": "Descartar alterações"
     },
     "section": {
       "title": "Cogerenciamento",
@@ -1305,7 +1322,9 @@
     "whoNeedsSeat": {
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
-    }
+    },
+    "backToOverview": "TI cogerida",
+    "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {
     "cancel": "Cancelar",

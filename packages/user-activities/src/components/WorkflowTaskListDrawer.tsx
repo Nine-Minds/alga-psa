@@ -12,7 +12,7 @@ import { fetchWorkflowTaskActivities } from '@alga-psa/user-activities/actions';
 import { ActivitiesDataTable } from './ActivitiesDataTable';
 import { ActivitiesTableFilters } from './filters/ActivitiesTableFilters';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Filter, SortAsc, SortDesc } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -155,11 +155,13 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
         {/* Search and filter controls */}
         <div className="flex items-center justify-between">
           <div className="flex-1 mr-4">
-            <Input
+            <SearchInput
               id="workflow-task-search"
               placeholder={t('sections.workflowTasks.listDrawer.searchPlaceholder', { defaultValue: 'Search tasks...' })}
               value={searchTerm}
               onChange={handleSearchChange}
+              onClear={() => setSearchTerm('')}
+              className="w-full h-9 text-sm"
             />
           </div>
           <div className="flex items-center space-x-2">

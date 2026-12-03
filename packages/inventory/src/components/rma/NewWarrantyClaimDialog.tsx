@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -112,13 +113,19 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
   return (
     <Dialog id="rma-new-claim-dialog" isOpen={isOpen} onClose={onClose} title={t('rma.warranty.claim.title', 'New warranty claim')}>
       <div className="space-y-4 p-1">
-        <Input
-          id="rma-new-claim-search"
-          label={t('rma.warranty.claim.search', 'Find equipment')}
-          placeholder={t('rma.warranty.claim.searchPlaceholder', 'Name, tag or serial number')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div>
+          <label htmlFor="rma-new-claim-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+            {t('rma.warranty.claim.search', 'Find equipment')}
+          </label>
+          <SearchInput
+            id="rma-new-claim-search"
+            placeholder={t('rma.warranty.claim.searchPlaceholder', 'Name, tag or serial number')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch('')}
+            className="w-full h-9 text-sm"
+          />
+        </div>
         <CustomSelect
           id="rma-new-claim-asset"
           label={t('rma.warranty.claim.asset', 'Equipment')}

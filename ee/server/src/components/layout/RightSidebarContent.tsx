@@ -11,6 +11,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -517,12 +518,14 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                     </span>
                   </div>
                   <div className="border-b border-gray-200 bg-white px-3 py-2">
-                    <Input
+                    <SearchInput
                       id="chat-history-search"
                       aria-label={t('sidebar.history.searchAriaLabel')}
                       placeholder={t('sidebar.history.searchPlaceholder')}
                       value={historyQuery}
                       onChange={(event) => setHistoryQuery(event.target.value)}
+                      onClear={() => setHistoryQuery('')}
+                      className="w-full h-9 text-sm"
                     />
                   </div>
                   <div className="max-h-56 overflow-y-auto p-2 space-y-1">

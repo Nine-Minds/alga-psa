@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -770,11 +771,13 @@ export function SalesOrderDetail({
 
             {fulfillLine.is_serialized ? (
               <div className="space-y-2">
-                <Input
+                <SearchInput
                   id="so-fulfill-unit-search"
                   placeholder={t('salesOrders.fulfillDialog.searchPlaceholder', 'Search serial or MAC')}
                   value={unitSearch}
                   onChange={(e) => setUnitSearch(e.target.value)}
+                  onClear={() => setUnitSearch('')}
+                  className="w-full h-9 text-sm"
                 />
                 {candidatesLoading && (
                   <p className="text-sm text-gray-500">{t('salesOrders.fulfillDialog.loadingUnits', 'Loading units…')}</p>

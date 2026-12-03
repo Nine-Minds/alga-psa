@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -28,7 +28,9 @@ import {
   migrationClaimLabel,
   migrationCreatedNothing,
   migrationEntityLabel,
-  migrationErrorMessage,
+  migrationTargetEntityLabel,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
   migrationSkipSentence,
 } from './migrationUi';
 
@@ -49,23 +51,19 @@ interface MigrationResultsPanelProps {
  * plus a filterable drill-down into individual outcome records.
  */
 const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t, i18n } = useTranslation('msp/settings');
   const [summary, setSummary] = useState<MigrationOutcomeSummary[]>([]);
   const [isLoadingSummary, setIsLoadingSummary] = useState(true);
-  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<MigrationDisplayError | null>(null);
 
   const [entityFilter, setEntityFilter] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [records, setRecords] = useState<MigrationOutcomeRecord[]>([]);
   const [isLoadingRecords, setIsLoadingRecords] = useState(true);
-  const [recordsError, setRecordsError] = useState<string | null>(null);
+  const [recordsError, setRecordsError] = useState<MigrationDisplayError | null>(null);
   const [skipProvenance, setSkipProvenance] = useState<MigrationSkipProvenance | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<MigrationDisplayError | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +78,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       })
       .catch((error) => {
         if (!cancelled) {
-          setSummaryError(migrationErrorMessage(error, tRef.current('importExport.migration.results.errors.loadSummary', { defaultValue: 'Failed to load the outcome summary.' })));
+          setSummaryError({ error, key: 'importExport.migration.results.errors.loadSummary', defaultValue: 'Failed to load the outcome summary.' });
         }
       })
       .finally(() => {
@@ -130,7 +128,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       })
       .catch((error) => {
         if (!cancelled) {
-          setRecordsError(migrationErrorMessage(error, tRef.current('importExport.migration.results.errors.loadRecords', { defaultValue: 'Failed to load outcome records.' })));
+          setRecordsError({ error, key: 'importExport.migration.results.errors.loadRecords', defaultValue: 'Failed to load outcome records.' });
         }
       })
       .finally(() => {
@@ -151,19 +149,19 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       const csv = await getMigrationReportCsv(details.migrationJobId, 'outcome');
       downloadTextFile(`migration-outcome-${details.migrationJobId}.csv`, csv, 'text/csv');
     } catch (error) {
-      setDownloadError(migrationErrorMessage(error, t('importExport.migration.results.errors.downloadCsv', { defaultValue: 'Failed to download the outcome CSV.' })));
+      setDownloadError({ error, key: 'importExport.migration.results.errors.downloadCsv', defaultValue: 'Failed to download the outcome CSV.' });
     } finally {
       setIsDownloading(false);
     }
-  }, [details.migrationJobId, t]);
+  }, [details.migrationJobId]);
 
   const entityFilterOptions = useMemo(
     () =>
       summary.map((row) => ({
         value: row.entityType,
-        label: migrationEntityLabel(row.entityType),
+        label: migrationEntityLabel(row.entityType, t),
       })),
-    [summary]
+    [summary, t]
   );
 
   const actionFilterOptions = useMemo(
@@ -185,7 +183,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
           <h3 className="text-sm font-semibold text-foreground">{t('importExport.migration.results.title', { defaultValue: 'Results' })}</h3>
           <p className="text-sm text-muted-foreground">
             {details.completedAt
-              ? t('importExport.migration.results.finishedAt', { defaultValue: 'Finished {{timestamp}}.', timestamp: formatMigrationTimestamp(details.completedAt) })
+              ? t('importExport.migration.results.finishedAt', { defaultValue: 'Finished {{timestamp}}.', timestamp: formatMigrationTimestamp(details.completedAt, i18n.language) })
               : t('importExport.migration.results.noLongerRunning', { defaultValue: 'The job is no longer running.' })}{' '}
             {skipSentence ?? ''}
           </p>
@@ -241,13 +239,13 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       )}
       {downloadError && (
         <Alert variant="destructive">
-          <AlertDescription>{downloadError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(downloadError, t)}</AlertDescription>
         </Alert>
       )}
 
       {summaryError ? (
         <Alert variant="destructive">
-          <AlertDescription>{summaryError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(summaryError, t)}</AlertDescription>
         </Alert>
       ) : isLoadingSummary ? (
         <div className="flex h-24 items-center justify-center">
@@ -262,7 +260,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
           {summary.map((row) => (
             <div key={row.entityType} className="rounded-md border border-border bg-card p-3">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                {migrationEntityLabel(row.entityType)}
+                {migrationEntityLabel(row.entityType, t)}
               </p>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 <span className="text-foreground">
@@ -308,7 +306,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
 
         {recordsError ? (
           <Alert variant="destructive">
-            <AlertDescription>{recordsError}</AlertDescription>
+            <AlertDescription>{migrationDisplayErrorMessage(recordsError, t)}</AlertDescription>
           </Alert>
         ) : isLoadingRecords ? (
           <div className="flex h-24 items-center justify-center">
@@ -339,7 +337,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                       const actionBadge = ACTION_BADGES[record.action];
                       return (
                         <TableRow key={`${record.stagedRecordId}-${record.attempt}`}>
-                          <TableCell>{migrationEntityLabel(record.entityType)}</TableCell>
+                          <TableCell>{migrationEntityLabel(record.entityType, t)}</TableCell>
                           <TableCell className="break-all font-mono text-xs">
                             {record.sourceRecordId}
                           </TableCell>
@@ -355,7 +353,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                               </span>
                             ) : record.action === 'created' && record.targetEntityId ? (
                               <span className="break-all font-mono text-xs text-foreground">
-                                {record.targetEntityType ? `${record.targetEntityType}: ` : ''}
+                                {record.targetEntityType ? `${migrationTargetEntityLabel(record.targetEntityType, t)}: ` : ''}
                                 {record.targetEntityId}
                               </span>
                             ) : record.action === 'skipped' && record.claimedBy ? (
@@ -367,7 +365,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                             )}
                           </TableCell>
                           <TableCell className="text-right text-sm">
-                            {formatMigrationTimestamp(record.createdAt)}
+                            {formatMigrationTimestamp(record.createdAt, i18n.language)}
                           </TableCell>
                         </TableRow>
                       );
