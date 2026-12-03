@@ -12,7 +12,7 @@ const getTicketStatusesMock = vi.fn();
 const addTicketMock = vi.fn();
 const checkCurrentUserPermissionsMock = vi.fn();
 
-vi.mock('@alga-psa/auth/actions', () => ({
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
 

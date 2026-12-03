@@ -28,7 +28,7 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
 }));
 
 const checkCurrentUserPermissionsMock = vi.fn().mockResolvedValue([]);
-vi.mock('@alga-psa/auth/actions', () => ({
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({

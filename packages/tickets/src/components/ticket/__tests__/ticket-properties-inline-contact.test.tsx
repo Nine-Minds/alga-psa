@@ -18,7 +18,7 @@ vi.mock('../TicketStopwatchControls', () => ({ TicketStopwatchControls: () => nu
 // The real useContactCreatePermission hook runs; only the server permission check is stubbed, so the
 // tests below exercise the gate end to end from the permission result to the picker's Add new.
 const checkCurrentUserPermissionsMock = vi.fn();
-vi.mock('@alga-psa/auth/actions', () => ({
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
+import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 
 /**
  * Whether the viewer may create a contact (`contact:create`). Gates the contact picker's "Add new"
