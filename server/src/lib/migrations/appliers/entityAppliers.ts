@@ -23,7 +23,7 @@ import {
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
-import { createLocation } from '@alga-psa/clients/models';
+import { createLocation, replaceContactLocations } from '@alga-psa/clients/models';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
 import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
 import {
@@ -217,7 +217,8 @@ export class ContactMigrationApplier implements EntityApplier {
   async apply(
     trx: Knex.Transaction,
     context: ApplierContext,
-    payload: Record<string, unknown>
+    payload: Record<string, unknown>,
+    staged?: { customFieldValues: Record<string, unknown> }
   ): Promise<AppliedTarget> {
     const record = payload as unknown as AmpContactRecord;
     const warnings: string[] = [];
@@ -272,6 +273,23 @@ export class ContactMigrationApplier implements EntityApplier {
       throw new Error('Contact has no email address; the contact model requires one.');
     }
 
+    let locationId: string | null = null;
+    if (record.location_package_record_id) {
+      locationId = await context.resolveReference(trx, 'locations', record.location_package_record_id);
+      if (!locationId) {
+        throw new Error(`Contact location ${record.location_package_record_id} has not been applied.`);
+      }
+    }
+    // AMP carries additional source phone columns as custom fields. Preserve
+    // mobile numbers in the normal contact phone model, without creating users.
+    const mobile = Object.entries(staged?.customFieldValues ?? {}).find(([name]) =>
+      ['phonemobile', 'mobilephone', 'mobile'].includes(name.toLowerCase().replace(/[^a-z]/g, '')))?.[1];
+    const mobilePhone = typeof mobile === 'string' || typeof mobile === 'number' ? String(mobile).trim() : '';
+    const phoneNumbers = [
+      ...(record.phone ? [{ phone_number: record.phone, canonical_type: 'work' as const, is_default: true }] : []),
+      ...(mobilePhone ? [{ phone_number: mobilePhone, canonical_type: 'mobile' as const, is_default: !record.phone }] : []),
+    ];
+
     // The run's user creates the contact through the one command (RBAC, record-create scope, scope-projected
     // duplicate check, one `contact.created`). The per-record savepoint is a knex savepoint, so a failed record
     // unwinds its queued event with it; the command's default publisher is therefore the only one. A refusal
@@ -285,11 +303,16 @@ export class ContactMigrationApplier implements EntityApplier {
         email: record.email,
         client_id: clientId ?? undefined,
         role: record.title ?? undefined,
-        phone_numbers: record.phone
-          ? [{ phone_number: record.phone, is_default: true }]
-          : undefined,
+        phone_numbers: phoneNumbers.length ? phoneNumbers : undefined,
       },
     });
+
+    if (locationId) {
+      // The shared writer enforces tenant and owning-client consistency. This
+      // shares the contact's savepoint and identity-ledger transaction.
+      await replaceContactLocations(trx, context.tenant, contact.contact_name_id,
+        [{ location_id: locationId, is_primary: true }], { createdBy: actor.user_id });
+    }
 
     return {
       targetEntityType: this.targetEntityType,

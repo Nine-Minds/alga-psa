@@ -3,12 +3,23 @@ continue through board-scoped configuration, preflight, and apply. AMP 2.1
 carries ticket dates, comment dates and authors, and searchable source ticket
 numbers. The generic spreadsheet and AMP upload paths remain available.
 
-This review follow-up prevents hidden source identifiers from disclosing tickets
-through legacy-list, bundling, scheduling, and portal picker searches. Activities
-and chat mentions now also find tickets by their previous PSA number, preserving
-tenant and existing access scopes. Activities uses the viewer's field policy
-when displaying another technician's work. Search permissions use the same
-source-field dependency descriptor as REST.
+Source-number field restrictions now apply before indexed matching, ranking,
+counts, typeahead, and response projection. Global/REST/chat search and both
+ordinary and bundled ticket-list matches consume the same restricted relation.
+Existing index rows are protected without a reindex: the retained origin is
+removed from the subtitle and metadata, and the search vector is rebuilt from
+the permitted fields. Unrestricted readers retain source-number search. The
+earlier guards on legacy lists, activities, bundling, scheduling, mentions and
+portal pickers remain in place.
+
+Ordinary contact apply now resolves exported location references and writes
+them through the existing tenant/client-checked contact-location model in the
+record's transaction. Carried mobile phones become typed contact phone rows;
+the primary phone has the required work type, and a mobile-only contact gets
+one default number. Missing or cross-client locations fail the record instead
+of recording a successful import that silently lost its location. The ledger
+continues to skip already applied records; this is not a retroactive rewrite
+of contacts imported by an earlier version.
 
 Historical author references are scoped to the migration job with synthetic
 identities. A real collaborator with an identical name and organization is never
@@ -18,11 +29,17 @@ of rounding through JavaScript Date. Historical bounds, preflight, and retained
 history counts preserve PostgreSQL timestamp precision. Apply-time board errors
 now use the existing translated messages in the results panel.
 
-Validation: 236 focused tests passed across 24 files, covering source-number
-redactions and search, author isolation, comment silence, timestamp precision,
-JSON/XLSX conversion, raw-feed upload, board validation, and apply dispatch.
-Connector typecheck, translation validation (zero errors or warnings), and
-`git diff --check` passed. No full suite or PostgreSQL integration run is claimed.
+Validation in this round: 146 focused tests passed across 12 files, covering
+search principals, query projection, global search, typeahead/count query
+construction, both ticket-list index branches, contact phone validation,
+location preservation and location ownership rules. `git diff --check` passed.
+The database integration suite now asserts restricted source-number searches
+return no hits/counts, title searches omit the restricted number, and contact
+location/mobile persistence survives a ledger rerun. Those PostgreSQL assertions
+were not executed in this round: no private test database was provisioned, and
+the operator prohibits running commands against shared infrastructure. No full
+suite, new typecheck, or new translation validation is claimed. Earlier connector,
+upload, board, history, CLI and translation results remain in the card ledger.
 
 Actual browser apply remains unverified; this card is not ready. The latest
 operator instruction reserves the walkthrough for the pipeline and permits at

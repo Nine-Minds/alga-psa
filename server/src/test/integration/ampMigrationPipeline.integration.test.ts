@@ -106,6 +106,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'tickets').del();
   await tenantTable(tenantId, 'next_number').del();
   await tenantTable(tenantId, 'contact_phone_numbers').del();
+  await tenantTable(tenantId, 'contact_locations').del();
   await tenantTable(tenantId, 'contact_additional_email_addresses').del();
   await tenantTable(tenantId, 'contacts').del();
   await tenantTable(tenantId, 'client_locations').del();
@@ -721,6 +722,34 @@ describe('AMP migration pipeline integration', () => {
       expect(entity.applied_count).toBe(1);
       expect(entity.failed_count).toBe(0);
     }
+  }, HOOK_TIMEOUT);
+
+  it('persists contact location and mobile phone through staging, apply and an idempotent rerun', async () => {
+    const fixture = await createFixture();
+    const rows = legacySampleRows();
+    rows.contacts![0].phone = '+1 202 555 0100';
+    rows.custom_field_values!.push({
+      package_record_id: 'contact-mobile', entity_type: 'contacts',
+      entity_package_record_id: 'contact-jane', field_name: 'PhoneMobile',
+      value_json: JSON.stringify('+1 202 555 0101'),
+    });
+    const job = await stageAndConfigure(fixture, buildPackage('contact-details', rows));
+    const applier = new MigrationDomainApplier(db, fixture.tenantId);
+    expect((await applier.applyJob(job, fixture.ownerUserId)).failed).toBe(0);
+    const contact = await tenantTable(fixture.tenantId, 'contacts').where({ email: 'jane.doe@acme.example' }).first();
+    const location = await tenantTable(fixture.tenantId, 'client_locations').where({ client_id: contact.client_id }).first();
+    const readDetails = async () => ({
+      links: await tenantTable(fixture.tenantId, 'contact_locations').where({ contact_name_id: contact.contact_name_id }),
+      phones: await tenantTable(fixture.tenantId, 'contact_phone_numbers').where({ contact_name_id: contact.contact_name_id }).orderBy('canonical_type'),
+    });
+    const first = await readDetails();
+    expect(first.links).toEqual([expect.objectContaining({ location_id: location.location_id, is_primary: true })]);
+    expect(first.phones).toEqual([
+      expect.objectContaining({ phone_number: '+1 202 555 0101', canonical_type: 'mobile', is_default: false }),
+      expect.objectContaining({ phone_number: '+1 202 555 0100', canonical_type: 'work', is_default: true }),
+    ]);
+    expect(await applier.applyJob(job, fixture.ownerUserId)).toMatchObject({ created: 0, skipped: 6, failed: 0 });
+    expect(await readDetails()).toEqual(first);
   }, HOOK_TIMEOUT);
 
   it('loads asset-type configuration options against the migrated registry schema', async () => {
@@ -1926,8 +1955,16 @@ describe('AMP migration pipeline integration', () => {
 
       expect(await new MigrationReportService(db, fixture.tenantId).getRetainedHistory(migrationJobId)).toMatchObject({ ticketsWithCreatedAt: 1, ticketsWithSourceNumber: 1 });
       // Exercise the persisted search path immediately after apply; no backfill or event.
-      const page = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'] });
+      const acl = { userId: fixture.ownerUserId, permissions: ['ticket:read'], clientAccess: { mode: 'all' as const }, canSearchTicketOrigins: true };
+      const page = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'], acl });
       expect(page.hits.map((hit) => hit.id)).toContain(ticket.ticket_id);
+      const deniedAcl = { ...acl, canSearchTicketOrigins: false };
+      const denied = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'], acl: deniedAcl });
+      expect(denied.hits).toEqual([]);
+      expect(denied.countsByType.ticket ?? 0).toBe(0);
+      const byTitle = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'Quoted by its old number', allowedTypes: ['ticket'], acl: deniedAcl });
+      expect(byTitle.hits.map(hit => hit.id)).toContain(ticket.ticket_id);
+      expect(JSON.stringify(byTitle)).not.toContain('SR-77421');
       const doc = await ticketIndexer.loadOne(db, fixture.tenantId, ticket.ticket_id);
       expect(doc?.subtitle).toContain('SR-77421');
       expect(doc?.metadata).toMatchObject({ identifier: ticket.ticket_number, originIdentifier: 'SR-77421' });

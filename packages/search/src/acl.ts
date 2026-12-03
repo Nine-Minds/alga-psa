@@ -1,5 +1,6 @@
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
 import type { IDocument, IUser, IUserWithRoles } from '@alga-psa/types';
@@ -70,6 +71,7 @@ export function clientIdsForObjectType(access: ClientAccess | undefined, objectT
 }
 
 export interface SearchAclPrincipal {
+  canSearchTicketOrigins?: boolean;
   userId: string;
   tenant?: string;
   permissions: string[];
@@ -304,6 +306,9 @@ export async function resolveSearchAclPrincipal(
 
   return {
     userId: user.user_id,
+    canSearchTicketOrigins: user.tenant
+      ? await canSearchTicketOrigins(knex, user.tenant, user)
+      : false,
     tenant: user.tenant,
     permissions: [...permissions],
     roles: [...roles],
