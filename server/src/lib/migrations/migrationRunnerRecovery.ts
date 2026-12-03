@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withMigrationApplyLock } from './migrationApplyLock';
 
-/** Recover terminal runners only when no migration handler owns the session lock. */
+/** Recover terminal runners only when no migration handler owns the apply lock. */
 export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string, migrationJobId: string): Promise<void> {
   await withMigrationApplyLock(knex, tenant, migrationJobId, async () => {
     await knex.transaction(async trx => {

@@ -53,7 +53,7 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>): 
       const runnerJobId = job.data.jobServiceId ?? job.id;
       const queuedAt = job.data.migrationQueuedAt ?? migrationJob.queued_at;
       // Claim before preflight so duplicate or late deliveries cannot apply a
-      // newer attempt. The session lock also allows an abandoned applying
+      // newer attempt. The apply lock also allows an abandoned applying
       // attempt to resume safely. Legacy payloads require a linked runner ID.
       if (!job.data.migrationQueuedAt && migrationJob.job_id !== runnerJobId) return;
       const claim = await db.table('migration_jobs').where({

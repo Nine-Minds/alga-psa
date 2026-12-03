@@ -1,7 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
-const state = vi.hoisted(() => ({ db: null as any, preflight: vi.fn(), apply: vi.fn() }));
+const state = vi.hoisted(() => ({ db: null as any, preflight: vi.fn(), apply: vi.fn(), locked: false }));
+// Domain DML uses SQLite; lock ownership uses a separate direct-session double.
+// Endpoint selection and disconnect lifecycle are covered in migrationApplyLock.test.ts.
+vi.mock('pg', async importOriginal => ({
+  ...await importOriginal<typeof import('pg')>(),
+  Client: class {
+    ownsLock = false;
+    on() {}
+    async connect() {}
+    async query() {
+      this.ownsLock = !state.locked;
+      if (this.ownsLock) state.locked = true;
+      return { rows: [{ locked: this.ownsLock }] };
+    }
+    async end() { if (this.ownsLock) state.locked = false; }
+  },
+}));
 vi.mock('@/lib/db', () => ({ runWithTenant: async (_: string, fn: any) => fn() }));
 vi.mock('@/lib/db/db', () => ({ getConnection: async () => state.db }));
 vi.mock('@/lib/migrations/MigrationPlanner', () => ({ MigrationPlanner: class { preflight = state.preflight; } }));
@@ -10,7 +26,6 @@ import { reconcileMigrationRunnerFailure } from '../../../lib/migrations/migrati
 import { handleMigrationApplyJob } from '../../../lib/jobs/handlers/migrationJobHandler';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
-let locked = false;
 const setConfig = vi.fn((_name: string, value: string, _local: number) => value);
 const stamp = '2026-01-01T00:00:00.000Z';
 const message = (overrides = {}) => ({ id: 'runner', data: {
@@ -20,15 +35,10 @@ const message = (overrides = {}) => ({ id: 'runner', data: {
 const job = () => state.db('migration_jobs').where({ tenant: 'tenant-a', migration_job_id: 'migration' }).first();
 beforeEach(async () => {
   vi.clearAllMocks();
-  locked = false;
+  state.locked = false;
   fixture = itilSqliteKnex(); state.db = fixture.db;
-  fixture.sqlite.function('hashtextextended', (key: string, _seed: number) => key);
-  fixture.sqlite.function('pg_try_advisory_lock', (_key: string) => {
-    if (locked) return 0;
-    locked = true;
-    return 1;
-  });
-  fixture.sqlite.function('pg_advisory_unlock', (_key: string) => { locked = false; return 1; });
+  vi.stubEnv('DB_HOST_ADMIN', 'direct-postgres');
+  vi.stubEnv('DB_PORT_ADMIN', '5432');
   fixture.sqlite.function('set_config', setConfig);
   fixture.sqlite.exec(`CREATE TABLE migration_jobs (tenant text, migration_job_id text, state text,
     job_id text, queued_at text, started_at text, completed_at text, updated_at text, preflighted_at text,
@@ -60,6 +70,7 @@ afterEach(async () => {
     expect(setConfig).not.toHaveBeenCalled();
   } finally {
     await fixture.close();
+    vi.unstubAllEnvs();
   }
 });
 
@@ -87,10 +98,10 @@ describe('terminal dispatch reconciliation', () => {
   });
   it('does not reconcile an applying handler that still owns the lock', async () => {
     await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: 'applying' });
-    locked = true;
+    state.locked = true;
     await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
     expect((await job()).state).toBe('applying');
-    expect(locked).toBe(true);
+    expect(state.locked).toBe(true);
   });
   it('preserves an active forwarded handler and a newer queued runner', async () => {
     await state.db('jobs').where({ tenant: 'tenant-a' }).update({ metadata: JSON.stringify({ serverExecution: { status: 'processing' } }) });
@@ -118,7 +129,7 @@ describe('migration handler attempt ownership', () => {
     await handleMigrationApplyJob(message());
     expect((await job()).state).toBe('blocked');
     expect(state.apply).not.toHaveBeenCalled();
-    expect(locked).toBe(false);
+    expect(state.locked).toBe(false);
   });
   it('claims before preflight, completes, and ignores duplicate delivery', async () => {
     await handleMigrationApplyJob(message());
@@ -132,7 +143,7 @@ describe('migration handler attempt ownership', () => {
     expect(await job()).toMatchObject({ state: 'completed', started_at: stamp });
     expect(state.apply).toHaveBeenCalledOnce();
     expect(await state.db('migration_identity_mappings')).toHaveLength(2);
-    expect(locked).toBe(false);
+    expect(state.locked).toBe(false);
   });
   it('excludes concurrent redelivery and reconciliation for the entire apply', async () => {
     state.apply.mockImplementation(async () => {
@@ -144,12 +155,12 @@ describe('migration handler attempt ownership', () => {
     await handleMigrationApplyJob(message());
     expect(state.apply).toHaveBeenCalledOnce();
     expect((await job()).state).toBe('completed');
-    expect(locked).toBe(false);
+    expect(state.locked).toBe(false);
   });
   it('releases the lock after a failed apply', async () => {
     state.apply.mockRejectedValue(new Error('apply failed'));
     await expect(handleMigrationApplyJob(message())).rejects.toThrow('apply failed');
-    expect(locked).toBe(false);
+    expect(state.locked).toBe(false);
     expect((await job()).state).toBe('failed');
   });
   it('allows a fast worker to claim before the scheduler links its runner', async () => {
