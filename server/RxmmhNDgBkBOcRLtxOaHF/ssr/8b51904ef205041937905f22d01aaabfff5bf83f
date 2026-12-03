@@ -1,0 +1,24 @@
+const __vite_ssr_import_0__ = await __vite_ssr_import__("node:fs", {"importedNames":["default"]});
+const __vite_ssr_import_1__ = await __vite_ssr_import__("node:path", {"importedNames":["default"]});
+const __vite_ssr_import_2__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/node_modules/vitest/dist/index.js", {"importedNames":["describe","expect","it"]});
+
+
+
+const repoRoot = __vite_ssr_import_1__.default.resolve(__dirname, "../../../../..");
+const migration = __vite_ssr_import_0__.default.readFileSync(
+  __vite_ssr_import_1__.default.join(repoRoot, "server", "migrations", "20260818120000_add_phone_extension_columns.cjs"),
+  "utf8"
+);
+(0,__vite_ssr_import_2__.describe)("phone extension columns migration", () => {
+  (0,__vite_ssr_import_2__.it)("requires a separator before every packed extension marker", () => {
+    (0,__vite_ssr_import_2__.expect)(migration).toContain("[[:space:],;]+ext(ension)?\\\\.?");
+    (0,__vite_ssr_import_2__.expect)(migration).not.toContain("[[:space:],;]*ext(ension)?\\\\.?");
+  });
+  (0,__vite_ssr_import_2__.it)("only migrates digit-only extensions up to ten digits", () => {
+    (0,__vite_ssr_import_2__.expect)(migration).toContain("[0-9]{1,10}");
+  });
+});
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUE7QUFDQTtBQUNBOzs7O0FBRUEsTUFBTSxXQUFXLDhCQUFLLFFBQVEsV0FBVyxnQkFBZ0I7QUFDekQsTUFBTSxZQUFZLDhCQUFHO0FBQUEsRUFDbkIsOEJBQUssS0FBSyxVQUFVLFVBQVUsY0FBYyxnREFBZ0Q7QUFBQSxFQUM1RjtBQUNGO0dBRUEsZ0NBQVMscUNBQXFDLE1BQU07QUFDbEQsK0JBQUcsNkRBQTZELE1BQU07QUFDcEUscUNBQU8sU0FBUyxFQUFFLFVBQVUsa0NBQWtDO0FBQzlELHFDQUFPLFNBQVMsRUFBRSxJQUFJLFVBQVUsa0NBQWtDO0FBQUEsRUFDcEUsQ0FBQztBQUVELCtCQUFHLHdEQUF3RCxNQUFNO0FBQy9ELHFDQUFPLFNBQVMsRUFBRSxVQUFVLGFBQWE7QUFBQSxFQUMzQyxDQUFDO0FBQ0gsQ0FBQyIsIm5hbWVzIjpbXSwiaWdub3JlTGlzdCI6W10sInNvdXJjZXMiOlsicGhvbmVFeHRlbnNpb25Db2x1bW5zTWlncmF0aW9uLnRlc3QudHMiXSwic291cmNlc0NvbnRlbnQiOlsiaW1wb3J0IGZzIGZyb20gJ25vZGU6ZnMnO1xuaW1wb3J0IHBhdGggZnJvbSAnbm9kZTpwYXRoJztcbmltcG9ydCB7IGRlc2NyaWJlLCBleHBlY3QsIGl0IH0gZnJvbSAndml0ZXN0JztcblxuY29uc3QgcmVwb1Jvb3QgPSBwYXRoLnJlc29sdmUoX19kaXJuYW1lLCAnLi4vLi4vLi4vLi4vLi4nKTtcbmNvbnN0IG1pZ3JhdGlvbiA9IGZzLnJlYWRGaWxlU3luYyhcbiAgcGF0aC5qb2luKHJlcG9Sb290LCAnc2VydmVyJywgJ21pZ3JhdGlvbnMnLCAnMjAyNjA4MTgxMjAwMDBfYWRkX3Bob25lX2V4dGVuc2lvbl9jb2x1bW5zLmNqcycpLFxuICAndXRmOCcsXG4pO1xuXG5kZXNjcmliZSgncGhvbmUgZXh0ZW5zaW9uIGNvbHVtbnMgbWlncmF0aW9uJywgKCkgPT4ge1xuICBpdCgncmVxdWlyZXMgYSBzZXBhcmF0b3IgYmVmb3JlIGV2ZXJ5IHBhY2tlZCBleHRlbnNpb24gbWFya2VyJywgKCkgPT4ge1xuICAgIGV4cGVjdChtaWdyYXRpb24pLnRvQ29udGFpbihcIltbOnNwYWNlOl0sO10rZXh0KGVuc2lvbik/XFxcXFxcXFwuP1wiKTtcbiAgICBleHBlY3QobWlncmF0aW9uKS5ub3QudG9Db250YWluKFwiW1s6c3BhY2U6XSw7XSpleHQoZW5zaW9uKT9cXFxcXFxcXC4/XCIpO1xuICB9KTtcblxuICBpdCgnb25seSBtaWdyYXRlcyBkaWdpdC1vbmx5IGV4dGVuc2lvbnMgdXAgdG8gdGVuIGRpZ2l0cycsICgpID0+IHtcbiAgICBleHBlY3QobWlncmF0aW9uKS50b0NvbnRhaW4oJ1swLTldezEsMTB9Jyk7XG4gIH0pO1xufSk7XG4iXSwiZmlsZSI6Ii9zcmMvdGVzdC91bml0L21pZ3JhdGlvbnMvcGhvbmVFeHRlbnNpb25Db2x1bW5zTWlncmF0aW9uLnRlc3QudHMifQ==
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZX0sIi9Vc2Vycy9uYXRhbGxpYWJ1a2h0c2lrL0Rlc2t0b3AvcHJvamVjdHMvYWxnYS1wc2EtbWM1L3NlcnZlci9zcmMvdGVzdC91bml0L21pZ3JhdGlvbnMvcGhvbmVFeHRlbnNpb25Db2x1bW5zTWlncmF0aW9uLnRlc3QudHMiLCIvc3JjL3Rlc3QvdW5pdC9taWdyYXRpb25zL3Bob25lRXh0ZW5zaW9uQ29sdW1uc01pZ3JhdGlvbi50ZXN0LnRzIixbXV0=

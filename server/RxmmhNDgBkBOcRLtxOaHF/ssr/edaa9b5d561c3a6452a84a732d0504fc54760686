@@ -1,0 +1,27 @@
+const __vite_ssr_import_0__ = await __vite_ssr_import__("/@id/node:fs", {"importedNames":["readFileSync"]});
+const __vite_ssr_import_1__ = await __vite_ssr_import__("path", {"importedNames":["default"]});
+const __vite_ssr_import_2__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/node_modules/vitest/dist/index.js", {"importedNames":["describe","expect","it"]});
+
+
+
+const migration = (0,__vite_ssr_import_0__.readFileSync)(
+  __vite_ssr_import_1__.default.resolve(
+    __dirname,
+    "../../../../migrations/20260422113000_enforce_authorization_rule_revision_bundle_integrity.cjs"
+  ),
+  "utf8"
+);
+(0,__vite_ssr_import_2__.describe)("authorization bundle rule/revision integrity migration", () => {
+  (0,__vite_ssr_import_2__.it)("fails with an actionable error when preexisting drifted rule rows are present", () => {
+    (0,__vite_ssr_import_2__.expect)(migration).toContain("whereRaw('r.bundle_id <> rev.bundle_id')");
+    (0,__vite_ssr_import_2__.expect)(migration).toContain("Cannot enforce authorization rule/revision bundle integrity because existing rule rows reference a different bundle than their revision.");
+  });
+  (0,__vite_ssr_import_2__.it)("replaces the rule foreign key with tenant+bundle+revision integrity", () => {
+    (0,__vite_ssr_import_2__.expect)(migration).toContain("dropForeign(['tenant', 'revision_id'])");
+    (0,__vite_ssr_import_2__.expect)(migration).toContain("foreign(['tenant', 'bundle_id', 'revision_id'])");
+  });
+});
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUE7QUFDQTtBQUNBOzs7O0FBRUEsTUFBTSxlQUFZO0FBQUEsRUFDaEIsOEJBQUs7QUFBQSxJQUNIO0FBQUEsSUFDQTtBQUFBLEVBQ0Y7QUFBQSxFQUNBO0FBQ0Y7R0FFQSxnQ0FBUywwREFBMEQsTUFBTTtBQUN2RSwrQkFBRyxpRkFBaUYsTUFBTTtBQUN4RixxQ0FBTyxTQUFTLEVBQUUsVUFBVSwwQ0FBMEM7QUFDdEUscUNBQU8sU0FBUyxFQUFFLFVBQVUsMElBQTBJO0FBQUEsRUFDeEssQ0FBQztBQUVELCtCQUFHLHVFQUF1RSxNQUFNO0FBQzlFLHFDQUFPLFNBQVMsRUFBRSxVQUFVLHdDQUF3QztBQUNwRSxxQ0FBTyxTQUFTLEVBQUUsVUFBVSxpREFBaUQ7QUFBQSxFQUMvRSxDQUFDO0FBQ0gsQ0FBQyIsIm5hbWVzIjpbXSwiaWdub3JlTGlzdCI6W10sInNvdXJjZXMiOlsiYXV0aG9yaXphdGlvbkJ1bmRsZVJ1bGVSZXZpc2lvbkludGVncml0eU1pZ3JhdGlvbi50ZXN0LnRzIl0sInNvdXJjZXNDb250ZW50IjpbImltcG9ydCB7IHJlYWRGaWxlU3luYyB9IGZyb20gJ2ZzJztcbmltcG9ydCBwYXRoIGZyb20gJ3BhdGgnO1xuaW1wb3J0IHsgZGVzY3JpYmUsIGV4cGVjdCwgaXQgfSBmcm9tICd2aXRlc3QnO1xuXG5jb25zdCBtaWdyYXRpb24gPSByZWFkRmlsZVN5bmMoXG4gIHBhdGgucmVzb2x2ZShcbiAgICBfX2Rpcm5hbWUsXG4gICAgJy4uLy4uLy4uLy4uL21pZ3JhdGlvbnMvMjAyNjA0MjIxMTMwMDBfZW5mb3JjZV9hdXRob3JpemF0aW9uX3J1bGVfcmV2aXNpb25fYnVuZGxlX2ludGVncml0eS5janMnXG4gICksXG4gICd1dGY4J1xuKTtcblxuZGVzY3JpYmUoJ2F1dGhvcml6YXRpb24gYnVuZGxlIHJ1bGUvcmV2aXNpb24gaW50ZWdyaXR5IG1pZ3JhdGlvbicsICgpID0+IHtcbiAgaXQoJ2ZhaWxzIHdpdGggYW4gYWN0aW9uYWJsZSBlcnJvciB3aGVuIHByZWV4aXN0aW5nIGRyaWZ0ZWQgcnVsZSByb3dzIGFyZSBwcmVzZW50JywgKCkgPT4ge1xuICAgIGV4cGVjdChtaWdyYXRpb24pLnRvQ29udGFpbihcIndoZXJlUmF3KCdyLmJ1bmRsZV9pZCA8PiByZXYuYnVuZGxlX2lkJylcIik7XG4gICAgZXhwZWN0KG1pZ3JhdGlvbikudG9Db250YWluKCdDYW5ub3QgZW5mb3JjZSBhdXRob3JpemF0aW9uIHJ1bGUvcmV2aXNpb24gYnVuZGxlIGludGVncml0eSBiZWNhdXNlIGV4aXN0aW5nIHJ1bGUgcm93cyByZWZlcmVuY2UgYSBkaWZmZXJlbnQgYnVuZGxlIHRoYW4gdGhlaXIgcmV2aXNpb24uJyk7XG4gIH0pO1xuXG4gIGl0KCdyZXBsYWNlcyB0aGUgcnVsZSBmb3JlaWduIGtleSB3aXRoIHRlbmFudCtidW5kbGUrcmV2aXNpb24gaW50ZWdyaXR5JywgKCkgPT4ge1xuICAgIGV4cGVjdChtaWdyYXRpb24pLnRvQ29udGFpbihcImRyb3BGb3JlaWduKFsndGVuYW50JywgJ3JldmlzaW9uX2lkJ10pXCIpO1xuICAgIGV4cGVjdChtaWdyYXRpb24pLnRvQ29udGFpbihcImZvcmVpZ24oWyd0ZW5hbnQnLCAnYnVuZGxlX2lkJywgJ3JldmlzaW9uX2lkJ10pXCIpO1xuICB9KTtcbn0pO1xuIl0sImZpbGUiOiIvc3JjL3Rlc3QvdW5pdC9taWdyYXRpb25zL2F1dGhvcml6YXRpb25CdW5kbGVSdWxlUmV2aXNpb25JbnRlZ3JpdHlNaWdyYXRpb24udGVzdC50cyJ9
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZX0sIi9Vc2Vycy9uYXRhbGxpYWJ1a2h0c2lrL0Rlc2t0b3AvcHJvamVjdHMvYWxnYS1wc2EtbWM1L3NlcnZlci9zcmMvdGVzdC91bml0L21pZ3JhdGlvbnMvYXV0aG9yaXphdGlvbkJ1bmRsZVJ1bGVSZXZpc2lvbkludGVncml0eU1pZ3JhdGlvbi50ZXN0LnRzIiwiL3NyYy90ZXN0L3VuaXQvbWlncmF0aW9ucy9hdXRob3JpemF0aW9uQnVuZGxlUnVsZVJldmlzaW9uSW50ZWdyaXR5TWlncmF0aW9uLnRlc3QudHMiLFtdXQ==

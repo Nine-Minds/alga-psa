@@ -1,0 +1,269 @@
+__vite_ssr_exportName__("getKnexConfig", () => { try { return __vite_ssr_import_0__.getKnexConfig } catch {} });
+__vite_ssr_exportName__("getFullConfig", () => { try { return __vite_ssr_import_0__.getFullConfig } catch {} });
+__vite_ssr_exportName__("getKnexConfigWithTenant", () => { try { return __vite_ssr_import_0__.getKnexConfigWithTenant } catch {} });
+__vite_ssr_exportName__("getPostgresConnection", () => { try { return __vite_ssr_import_0__.getPostgresConnection } catch {} });
+__vite_ssr_exportName__("knexConfig", () => { try { return __vite_ssr_import_1__.default } catch {} });
+__vite_ssr_exportName__("Knex", () => { try { return __vite_ssr_import_2__.default } catch {} });
+__vite_ssr_exportName__("getAdminConnection", () => { try { return __vite_ssr_import_3__.getAdminConnection } catch {} });
+__vite_ssr_exportName__("destroyAdminConnection", () => { try { return __vite_ssr_import_3__.destroyAdminConnection } catch {} });
+__vite_ssr_exportName__("refreshAdminConnection", () => { try { return __vite_ssr_import_3__.refreshAdminConnection } catch {} });
+__vite_ssr_exportName__("withAdminTransactionRetryReadOnly", () => { try { return __vite_ssr_import_3__.withAdminTransactionRetryReadOnly } catch {} });
+__vite_ssr_exportName__("retryOnAdminReadOnly", () => { try { return __vite_ssr_import_3__.retryOnAdminReadOnly } catch {} });
+__vite_ssr_exportName__("getConnection", () => { try { return __vite_ssr_import_4__.getConnection } catch {} });
+__vite_ssr_exportName__("withTransaction", () => { try { return __vite_ssr_import_4__.withTransaction } catch {} });
+__vite_ssr_exportName__("createTenantKnex", () => { try { return __vite_ssr_import_4__.createTenantKnex } catch {} });
+__vite_ssr_exportName__("runWithTenant", () => { try { return __vite_ssr_import_4__.runWithTenant } catch {} });
+__vite_ssr_exportName__("runWithoutTenant", () => { try { return __vite_ssr_import_4__.runWithoutTenant } catch {} });
+__vite_ssr_exportName__("getTenantContext", () => { try { return __vite_ssr_import_4__.getTenantContext } catch {} });
+__vite_ssr_exportName__("setTenantContext", () => { try { return __vite_ssr_import_4__.setTenantContext } catch {} });
+__vite_ssr_exportName__("resetTenantConnectionPool", () => { try { return __vite_ssr_import_4__.resetTenantConnectionPool } catch {} });
+__vite_ssr_exportName__("destroyTenantConnection", () => { try { return __vite_ssr_import_4__.destroyTenantConnection } catch {} });
+__vite_ssr_exportName__("refreshTenantConnection", () => { try { return __vite_ssr_import_4__.refreshTenantConnection } catch {} });
+__vite_ssr_exportName__("withTenantTransactionRetryReadOnly", () => { try { return __vite_ssr_import_4__.withTenantTransactionRetryReadOnly } catch {} });
+__vite_ssr_exportName__("retryOnTenantReadOnly", () => { try { return __vite_ssr_import_4__.retryOnTenantReadOnly } catch {} });
+__vite_ssr_exportName__("withSavepoint", () => { try { return __vite_ssr_import_4__.withSavepoint } catch {} });
+__vite_ssr_exportName__("isTenantScopedQuery", () => { try { return __vite_ssr_import_5__.isTenantScopedQuery } catch {} });
+__vite_ssr_exportName__("tenantDb", () => { try { return __vite_ssr_import_6__.tenantDb } catch {} });
+__vite_ssr_exportName__("advanceSeatTicketWork", () => { try { return __vite_ssr_import_7__.advanceSeatTicketWork } catch {} });
+__vite_ssr_exportName__("liveSeatArrangement", () => { try { return __vite_ssr_import_7__.liveSeatArrangement } catch {} });
+__vite_ssr_exportName__("prepareTicketAssigneeChange", () => { try { return __vite_ssr_import_7__.prepareTicketAssigneeChange } catch {} });
+__vite_ssr_exportName__("recordSeatTicketCreated", () => { try { return __vite_ssr_import_7__.recordSeatTicketCreated } catch {} });
+__vite_ssr_exportName__("recordTicketAssigneeChange", () => { try { return __vite_ssr_import_7__.recordTicketAssigneeChange } catch {} });
+__vite_ssr_exportName__("registerSeatResponsibilityObserver", () => { try { return __vite_ssr_import_7__.registerSeatResponsibilityObserver } catch {} });
+__vite_ssr_exportName__("releaseSeatTicketOnMove", () => { try { return __vite_ssr_import_7__.releaseSeatTicketOnMove } catch {} });
+__vite_ssr_exportName__("seatTicketWork", () => { try { return __vite_ssr_import_7__.seatTicketWork } catch {} });
+__vite_ssr_exportName__("getTenantTableScope", () => { try { return __vite_ssr_import_8__.getTenantTableScope } catch {} });
+__vite_ssr_exportName__("parseTableExpression", () => { try { return __vite_ssr_import_8__.parseTableExpression } catch {} });
+__vite_ssr_exportName__("registerTenantTables", () => { try { return __vite_ssr_import_8__.registerTenantTables } catch {} });
+__vite_ssr_exportName__("requireTenantTableScope", () => { try { return __vite_ssr_import_8__.requireTenantTableScope } catch {} });
+__vite_ssr_exportName__("tenantTableMetadata", () => { try { return __vite_ssr_import_8__.tenantTableMetadata } catch {} });
+__vite_ssr_exportName__("CLIENT_TABLE", () => { try { return __vite_ssr_import_9__.CLIENT_TABLE } catch {} });
+__vite_ssr_exportName__("MAX_CLIENT_OWNERSHIP_HOPS", () => { try { return __vite_ssr_import_9__.MAX_CLIENT_OWNERSHIP_HOPS } catch {} });
+__vite_ssr_exportName__("TENANT_TABLE_MANIFEST", () => { try { return __vite_ssr_import_9__.TENANT_TABLE_MANIFEST } catch {} });
+__vite_ssr_exportName__("TenantManifestCycleError", () => { try { return __vite_ssr_import_9__.TenantManifestCycleError } catch {} });
+__vite_ssr_exportName__("clientOwnershipViolations", () => { try { return __vite_ssr_import_9__.clientOwnershipViolations } catch {} });
+__vite_ssr_exportName__("computeTenantDeletionOrder", () => { try { return __vite_ssr_import_9__.computeTenantDeletionOrder } catch {} });
+__vite_ssr_exportName__("deletionEdges", () => { try { return __vite_ssr_import_9__.deletionEdges } catch {} });
+__vite_ssr_exportName__("getTenantTableManifestEntry", () => { try { return __vite_ssr_import_9__.getTenantTableManifestEntry } catch {} });
+__vite_ssr_exportName__("placeTenantTable", () => { try { return __vite_ssr_import_9__.placeTenantTable } catch {} });
+__vite_ssr_exportName__("tenantClientColumns", () => { try { return __vite_ssr_import_9__.tenantClientColumns } catch {} });
+__vite_ssr_exportName__("tenantClientKeyedTables", () => { try { return __vite_ssr_import_9__.tenantClientKeyedTables } catch {} });
+__vite_ssr_exportName__("tenantClientOwnership", () => { try { return __vite_ssr_import_9__.tenantClientOwnership } catch {} });
+__vite_ssr_exportName__("tenantDeletionOrder", () => { try { return __vite_ssr_import_9__.tenantDeletionOrder } catch {} });
+__vite_ssr_exportName__("tenantExportOrder", () => { try { return __vite_ssr_import_9__.tenantExportOrder } catch {} });
+__vite_ssr_exportName__("registerAfterCommit", () => { try { return __vite_ssr_import_10__.registerAfterCommit } catch {} });
+__vite_ssr_exportName__("registerAfterCommitWithConnection", () => { try { return __vite_ssr_import_10__.registerAfterCommitWithConnection } catch {} });
+__vite_ssr_exportName__("admitWrite", () => { try { return __vite_ssr_import_11__.admitWrite } catch {} });
+__vite_ssr_exportName__("registerWriteAdmissionProvider", () => { try { return __vite_ssr_import_11__.registerWriteAdmissionProvider } catch {} });
+__vite_ssr_exportName__("resetWriteAdmissionProvider", () => { try { return __vite_ssr_import_11__.resetWriteAdmissionProvider } catch {} });
+__vite_ssr_exportName__("CO_MANAGED_PRODUCT_CODE", () => { try { return __vite_ssr_import_12__.CO_MANAGED_PRODUCT_CODE } catch {} });
+__vite_ssr_exportName__("WRITE_ADMISSION_TTL_MS", () => { try { return __vite_ssr_import_12__.WRITE_ADMISSION_TTL_MS } catch {} });
+__vite_ssr_exportName__("admitOperationalWrite", () => { try { return __vite_ssr_import_12__.admitOperationalWrite } catch {} });
+__vite_ssr_exportName__("admitTenantWrite", () => { try { return __vite_ssr_import_12__.admitTenantWrite } catch {} });
+__vite_ssr_exportName__("noteTenantProductCode", () => { try { return __vite_ssr_import_12__.noteTenantProductCode } catch {} });
+__vite_ssr_exportName__("hasWriteAdmissionResolver", () => { try { return __vite_ssr_import_12__.hasWriteAdmissionResolver } catch {} });
+__vite_ssr_exportName__("invalidateWriteAdmission", () => { try { return __vite_ssr_import_12__.invalidateWriteAdmission } catch {} });
+__vite_ssr_exportName__("isTenantWriteGuarded", () => { try { return __vite_ssr_import_12__.isTenantWriteGuarded } catch {} });
+__vite_ssr_exportName__("isCoManagedWorkspace", () => { try { return __vite_ssr_import_12__.isCoManagedWorkspace } catch {} });
+__vite_ssr_exportName__("registerWriteAdmissionResolver", () => { try { return __vite_ssr_import_12__.registerWriteAdmissionResolver } catch {} });
+__vite_ssr_exportName__("resetWriteAdmissionResolver", () => { try { return __vite_ssr_import_12__.resetWriteAdmissionResolver } catch {} });
+__vite_ssr_exportName__("OPERATIONAL_WRITE_TABLES", () => { try { return __vite_ssr_import_13__.OPERATIONAL_WRITE_TABLES } catch {} });
+__vite_ssr_exportName__("RETAINED_COMMAND_TABLES", () => { try { return __vite_ssr_import_13__.RETAINED_COMMAND_TABLES } catch {} });
+__vite_ssr_exportName__("isOperationalWriteTable", () => { try { return __vite_ssr_import_13__.isOperationalWriteTable } catch {} });
+__vite_ssr_exportName__("isReadOnlyError", () => { try { return __vite_ssr_import_14__.isReadOnlyError } catch {} });
+__vite_ssr_exportName__("READ_ONLY_ERROR_RE", () => { try { return __vite_ssr_import_14__.READ_ONLY_ERROR_RE } catch {} });
+__vite_ssr_exportName__("retryOnReadOnly", () => { try { return __vite_ssr_import_14__.retryOnReadOnly } catch {} });
+__vite_ssr_exportName__("resolveTenantId", () => { try { return __vite_ssr_import_15__.resolveTenantId } catch {} });
+__vite_ssr_exportName__("requireTenantId", () => { try { return __vite_ssr_import_15__.requireTenantId } catch {} });
+__vite_ssr_exportName__("auditLog", () => { try { return __vite_ssr_import_16__.auditLog } catch {} });
+__vite_ssr_exportName__("writeAccountingAudit", () => { try { return __vite_ssr_import_17__.writeAccountingAudit } catch {} });
+__vite_ssr_exportName__("writeInvoiceAudit", () => { try { return __vite_ssr_import_18__.writeInvoiceAudit } catch {} });
+__vite_ssr_exportName__("listInvoiceAuditHistory", () => { try { return __vite_ssr_import_18__.listInvoiceAuditHistory } catch {} });
+__vite_ssr_exportName__("INVOICE_AUDIT_OPERATIONS", () => { try { return __vite_ssr_import_18__.INVOICE_AUDIT_OPERATIONS } catch {} });
+__vite_ssr_exportName__("lockInvoiceForExternalSync", () => { try { return __vite_ssr_import_20__.lockInvoiceForExternalSync } catch {} });
+__vite_ssr_exportName__("lockInvoicesForExternalSync", () => { try { return __vite_ssr_import_20__.lockInvoicesForExternalSync } catch {} });
+__vite_ssr_exportName__("ACCOUNTING_EXPORT_INVOICE_CANCELLED", () => { try { return __vite_ssr_import_20__.ACCOUNTING_EXPORT_INVOICE_CANCELLED } catch {} });
+__vite_ssr_exportName__("ACCOUNTING_EXPORT_INVOICE_NOT_FOUND", () => { try { return __vite_ssr_import_20__.ACCOUNTING_EXPORT_INVOICE_NOT_FOUND } catch {} });
+__vite_ssr_exportName__("LAST_MSP_ADMIN_MESSAGE", () => { try { return __vite_ssr_import_21__.LAST_MSP_ADMIN_MESSAGE } catch {} });
+__vite_ssr_exportName__("LAST_ROLE_MESSAGE", () => { try { return __vite_ssr_import_21__.LAST_ROLE_MESSAGE } catch {} });
+__vite_ssr_exportName__("USER_ROLE_FLOOR_LOCK_NAMESPACE", () => { try { return __vite_ssr_import_21__.USER_ROLE_FLOOR_LOCK_NAMESPACE } catch {} });
+__vite_ssr_exportName__("UserRoleFloorError", () => { try { return __vite_ssr_import_21__.UserRoleFloorError } catch {} });
+__vite_ssr_exportName__("assertUserRoleFloor", () => { try { return __vite_ssr_import_21__.assertUserRoleFloor } catch {} });
+__vite_ssr_exportName__("isUserRoleFloorError", () => { try { return __vite_ssr_import_21__.isUserRoleFloorError } catch {} });
+__vite_ssr_exportName__("isUserRoleFloorRejected", () => { try { return __vite_ssr_import_21__.isUserRoleFloorRejected } catch {} });
+__vite_ssr_exportName__("lockUserRoleFloor", () => { try { return __vite_ssr_import_21__.lockUserRoleFloor } catch {} });
+__vite_ssr_exportName__("resolveInitialPortalRoleId", () => { try { return __vite_ssr_import_22__.resolveInitialPortalRoleId } catch {} });
+__vite_ssr_exportName__("syncContactClientAdminFlag", () => { try { return __vite_ssr_import_22__.syncContactClientAdminFlag } catch {} });
+__vite_ssr_exportName__("syncContactClientAdminFlagForContact", () => { try { return __vite_ssr_import_22__.syncContactClientAdminFlagForContact } catch {} });
+__vite_ssr_exportName__("syncContactClientAdminFlagsForUserLinkChange", () => { try { return __vite_ssr_import_22__.syncContactClientAdminFlagsForUserLinkChange } catch {} });
+__vite_ssr_exportName__("syncContactClientAdminFlagsForRole", () => { try { return __vite_ssr_import_22__.syncContactClientAdminFlagsForRole } catch {} });
+__vite_ssr_exportName__("addUserRoles", () => { try { return __vite_ssr_import_23__.addUserRoles } catch {} });
+__vite_ssr_exportName__("removeUserRoles", () => { try { return __vite_ssr_import_23__.removeUserRoles } catch {} });
+__vite_ssr_exportName__("setUserRoles", () => { try { return __vite_ssr_import_23__.setUserRoles } catch {} });
+__vite_ssr_exportName__("checkClientPortalContactAvailability", () => { try { return __vite_ssr_import_24__.checkClientPortalContactAvailability } catch {} });
+__vite_ssr_exportName__("assertClientPortalContactAvailable", () => { try { return __vite_ssr_import_24__.assertClientPortalContactAvailable } catch {} });
+__vite_ssr_exportName__("lockClientPortalMutations", () => { try { return __vite_ssr_import_24__.lockClientPortalMutations } catch {} });
+__vite_ssr_exportName__("CO_MANAGED_SEAT_ROLE_NAME", () => { try { return __vite_ssr_import_25__.CO_MANAGED_SEAT_ROLE_NAME } catch {} });
+__vite_ssr_exportName__("SeatTechnicianGuardError", () => { try { return __vite_ssr_import_25__.SeatTechnicianGuardError } catch {} });
+__vite_ssr_exportName__("assertSeatTechnicianWrite", () => { try { return __vite_ssr_import_25__.assertSeatTechnicianWrite } catch {} });
+__vite_ssr_exportName__("isSeatTechnicianGuardError", () => { try { return __vite_ssr_import_25__.isSeatTechnicianGuardError } catch {} });
+__vite_ssr_exportName__("lockQboItemTarget", () => { try { return __vite_ssr_import_26__.lockQboItemTarget } catch {} });
+__vite_ssr_exportName__("lockQboItemTargets", () => { try { return __vite_ssr_import_26__.lockQboItemTargets } catch {} });
+__vite_ssr_exportName__("qboItemTargetLockKey", () => { try { return __vite_ssr_import_26__.qboItemTargetLockKey } catch {} });
+__vite_ssr_exportName__("getTenantIdBySlug", () => { try { return __vite_ssr_import_27__.getTenantIdBySlug } catch {} });
+__vite_ssr_exportName__("getTenantDisplayNameBySlug", () => { try { return __vite_ssr_import_27__.getTenantDisplayNameBySlug } catch {} });
+__vite_ssr_exportName__("getTenantSlugForTenant", () => { try { return __vite_ssr_import_27__.getTenantSlugForTenant } catch {} });
+__vite_ssr_exportName__("buildTenantPortalSlug", () => { try { return __vite_ssr_import_27__.buildTenantPortalSlug } catch {} });
+__vite_ssr_exportName__("isValidTenantSlug", () => { try { return __vite_ssr_import_27__.isValidTenantSlug } catch {} });
+__vite_ssr_exportName__("getSlugParts", () => { try { return __vite_ssr_import_27__.getSlugParts } catch {} });
+__vite_ssr_exportName__("isTenantSuspended", () => { try { return __vite_ssr_import_28__.isTenantSuspended } catch {} });
+__vite_ssr_exportName__("suspendTenant", () => { try { return __vite_ssr_import_28__.suspendTenant } catch {} });
+__vite_ssr_exportName__("resumeTenant", () => { try { return __vite_ssr_import_28__.resumeTenant } catch {} });
+__vite_ssr_exportName__("getUserWithRoles", () => { try { return __vite_ssr_import_29__.getUserWithRoles } catch {} });
+__vite_ssr_exportName__("getUserWithRolesByEmail", () => { try { return __vite_ssr_import_29__.getUserWithRolesByEmail } catch {} });
+__vite_ssr_exportName__("getDbConnection", () => { try { return __vite_ssr_import_34__.getConnection } catch {} });
+__vite_ssr_exportName__("cleanupConnections", () => { try { return __vite_ssr_import_34__.cleanupConnections } catch {} });
+__vite_ssr_exportName__("withKnexTransaction", () => { try { return withKnexTransaction } catch {} });
+__vite_ssr_exportName__("withAdminTransaction", () => { try { return withAdminTransaction } catch {} });
+__vite_ssr_exportName__("ensureMiscellaneousService", () => { try { return __vite_ssr_import_37__.ensureMiscellaneousService } catch {} });
+__vite_ssr_exportName__("registerCommentEventContributor", () => { try { return __vite_ssr_import_38__.registerCommentEventContributor } catch {} });
+__vite_ssr_exportName__("publishCommentEvent", () => { try { return __vite_ssr_import_38__.publishCommentEvent } catch {} });
+__vite_ssr_exportName__("resetCommentEventContributors", () => { try { return __vite_ssr_import_38__.resetCommentEventContributors } catch {} });
+const __vite_ssr_import_0__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/knexfile.ts", {"importedNames":["getKnexConfig","getFullConfig","getKnexConfigWithTenant","getPostgresConnection"]});
+const __vite_ssr_import_1__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/knexfile.ts", {"importedNames":["default"]});
+const __vite_ssr_import_2__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/knex-turbopack.ts", {"importedNames":["default"]});
+const __vite_ssr_import_3__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/admin.ts", {"importedNames":["getAdminConnection","destroyAdminConnection","refreshAdminConnection","withAdminTransactionRetryReadOnly","retryOnAdminReadOnly"]});
+const __vite_ssr_import_4__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenant.ts", {"importedNames":["getConnection","withTransaction","createTenantKnex","runWithTenant","runWithoutTenant","getTenantContext","setTenantContext","resetTenantConnectionPool","destroyTenantConnection","refreshTenantConnection","withTenantTransactionRetryReadOnly","retryOnTenantReadOnly","withSavepoint"]});
+const __vite_ssr_import_5__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenantScopedQuery.ts", {"importedNames":["isTenantScopedQuery"]});
+const __vite_ssr_import_6__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenantDb.ts", {"importedNames":["tenantDb"]});
+const __vite_ssr_import_7__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/seatTicketWork.ts", {"importedNames":["advanceSeatTicketWork","liveSeatArrangement","prepareTicketAssigneeChange","recordSeatTicketCreated","recordTicketAssigneeChange","registerSeatResponsibilityObserver","releaseSeatTicketOnMove","seatTicketWork"]});
+const __vite_ssr_import_8__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenantTableMetadata.ts", {"importedNames":["getTenantTableScope","parseTableExpression","registerTenantTables","requireTenantTableScope","tenantTableMetadata"]});
+const __vite_ssr_import_9__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenantTableManifest.ts", {"importedNames":["CLIENT_TABLE","MAX_CLIENT_OWNERSHIP_HOPS","TENANT_TABLE_MANIFEST","TenantManifestCycleError","clientOwnershipViolations","computeTenantDeletionOrder","deletionEdges","getTenantTableManifestEntry","placeTenantTable","tenantClientColumns","tenantClientKeyedTables","tenantClientOwnership","tenantDeletionOrder","tenantExportOrder"]});
+const __vite_ssr_import_10__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/afterCommit.ts", {"importedNames":["registerAfterCommit","registerAfterCommitWithConnection"]});
+const __vite_ssr_import_11__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/writeAdmission.ts", {"importedNames":["admitWrite","registerWriteAdmissionProvider","resetWriteAdmissionProvider"]});
+const __vite_ssr_import_12__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/writeAdmission.ts", {"importedNames":["CO_MANAGED_PRODUCT_CODE","WRITE_ADMISSION_TTL_MS","admitOperationalWrite","admitTenantWrite","noteTenantProductCode","hasWriteAdmissionResolver","invalidateWriteAdmission","isTenantWriteGuarded","isCoManagedWorkspace","registerWriteAdmissionResolver","resetWriteAdmissionResolver"]});
+const __vite_ssr_import_13__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/operationalWriteTables.ts", {"importedNames":["OPERATIONAL_WRITE_TABLES","RETAINED_COMMAND_TABLES","isOperationalWriteTable"]});
+const __vite_ssr_import_14__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/readOnlyRetry.ts", {"importedNames":["isReadOnlyError","READ_ONLY_ERROR_RE","retryOnReadOnly"]});
+const __vite_ssr_import_15__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenantId.ts", {"importedNames":["resolveTenantId","requireTenantId"]});
+const __vite_ssr_import_16__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/auditLog.ts", {"importedNames":["auditLog"]});
+const __vite_ssr_import_17__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/accountingAudit.ts", {"importedNames":["writeAccountingAudit"]});
+const __vite_ssr_import_18__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/invoiceAudit.ts", {"importedNames":["writeInvoiceAudit","listInvoiceAuditHistory","INVOICE_AUDIT_OPERATIONS"]});
+const __vite_ssr_import_19__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/workDate.ts");
+__vite_ssr_exportAll__(__vite_ssr_import_19__);
+const __vite_ssr_import_20__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/invoiceExternalSyncLock.ts", {"importedNames":["lockInvoiceForExternalSync","lockInvoicesForExternalSync","ACCOUNTING_EXPORT_INVOICE_CANCELLED","ACCOUNTING_EXPORT_INVOICE_NOT_FOUND"]});
+const __vite_ssr_import_21__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/userRoleFloor.ts", {"importedNames":["LAST_MSP_ADMIN_MESSAGE","LAST_ROLE_MESSAGE","USER_ROLE_FLOOR_LOCK_NAMESPACE","UserRoleFloorError","assertUserRoleFloor","isUserRoleFloorError","isUserRoleFloorRejected","lockUserRoleFloor"]});
+const __vite_ssr_import_22__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/clientPortalAdminFlag.ts", {"importedNames":["resolveInitialPortalRoleId","syncContactClientAdminFlag","syncContactClientAdminFlagForContact","syncContactClientAdminFlagsForUserLinkChange","syncContactClientAdminFlagsForRole"]});
+const __vite_ssr_import_23__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/userRoleWrites.ts", {"importedNames":["addUserRoles","removeUserRoles","setUserRoles"]});
+const __vite_ssr_import_24__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/clientPortalContactOwnership.ts", {"importedNames":["checkClientPortalContactAvailability","assertClientPortalContactAvailable","lockClientPortalMutations"]});
+const __vite_ssr_import_25__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/seatTechnicianGuard.ts", {"importedNames":["CO_MANAGED_SEAT_ROLE_NAME","SeatTechnicianGuardError","assertSeatTechnicianWrite","isSeatTechnicianGuardError"]});
+const __vite_ssr_import_26__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/qboItemTargetLock.ts", {"importedNames":["lockQboItemTarget","lockQboItemTargets","qboItemTargetLockKey"]});
+const __vite_ssr_import_27__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenantSlug.ts", {"importedNames":["getTenantIdBySlug","getTenantDisplayNameBySlug","getTenantSlugForTenant","buildTenantPortalSlug","isValidTenantSlug","getSlugParts"]});
+const __vite_ssr_import_28__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/tenantSuspension.ts", {"importedNames":["isTenantSuspended","suspendTenant","resumeTenant"]});
+const __vite_ssr_import_29__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/getUserWithRoles.ts", {"importedNames":["getUserWithRoles","getUserWithRolesByEmail"]});
+const __vite_ssr_import_30__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/models/index.ts");
+__vite_ssr_exportAll__(__vite_ssr_import_30__);
+const __vite_ssr_import_31__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/services/BaseService.ts");
+__vite_ssr_exportAll__(__vite_ssr_import_31__);
+const __vite_ssr_import_32__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/services/SystemContext.ts");
+__vite_ssr_exportAll__(__vite_ssr_import_32__);
+const __vite_ssr_import_33__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/services/projectTaskActualHours.ts");
+__vite_ssr_exportAll__(__vite_ssr_import_33__);
+const __vite_ssr_import_34__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/connection.ts", {"importedNames":["getConnection","cleanupConnections"]});
+const __vite_ssr_import_35__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/admin.ts", {"importedNames":["getAdminConnection"]});
+const __vite_ssr_import_36__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/afterCommit.ts", {"importedNames":["flushAfterCommitHooks"]});
+const __vite_ssr_import_37__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/ensureMiscellaneousService.ts", {"importedNames":["ensureMiscellaneousService"]});
+const __vite_ssr_import_38__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/packages/db/src/lib/commentEventRegistry.ts", {"importedNames":["registerCommentEventContributor","publishCommentEvent","resetCommentEventContributors"]});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+async function runOwnedTransaction(knex, callback) {
+  let owned;
+  const result = await knex.transaction((trx) => {
+    owned = trx;
+    return callback(trx);
+  });
+  if (owned) {
+    await (0,__vite_ssr_import_36__.flushAfterCommitHooks)(owned);
+  };
+  return result;
+}
+async function withKnexTransaction(knex, callback) {
+  return await runOwnedTransaction(knex, callback);
+};
+function describeError(error) {
+  try {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : void 0
+    };
+  } catch {
+    try {
+      return { error: String(error), stack: void 0 };
+    } catch {
+      return { error: "<unprintable error>", stack: void 0 };
+    }
+  }
+}
+async function withAdminTransaction(callback, existingConnection) {
+  const transactionId = Math.random().toString(36).substring(7);
+  console.log(`[withAdminTransaction:${transactionId}] Starting transaction wrapper`);
+  try {
+    if (existingConnection && "commit" in existingConnection && "rollback" in existingConnection) {
+      console.log(`[withAdminTransaction:${transactionId}] Using existing transaction`);
+      const result2 = await callback(existingConnection);
+      console.log(`[withAdminTransaction:${transactionId}] Existing transaction callback completed successfully`);
+      return result2;
+    };
+    if (existingConnection) {
+      console.log(`[withAdminTransaction:${transactionId}] Creating transaction on existing connection`);
+      const result2 = await runOwnedTransaction(existingConnection, callback);
+      console.log(`[withAdminTransaction:${transactionId}] New transaction on existing connection completed successfully`);
+      return result2;
+    };
+    console.log(`[withAdminTransaction:${transactionId}] Getting admin connection for new transaction`);
+    const adminDb = await (0,__vite_ssr_import_35__.getAdminConnection)();
+    const result = await runOwnedTransaction(adminDb, callback);
+    return result;
+  } catch (error) {
+    console.error(`[withAdminTransaction:${transactionId}] Transaction failed:`, describeError(error));
+    throw error;
+  }
+};
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUEsQ0FBQTs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7QUFRQTtBQUVBO0FBR0E7QUFHQTtBQUdBO0FBQ0E7QUFFQTtBQUVBO0FBR0E7QUFFQTtBQTBCQTtBQUNBO0FBRUE7QUFjQTtBQUtBO0FBQ0E7QUFHQTtBQUNBO0FBRUE7QUFFQTs7QUFJQTtBQVNBO0FBZ0JBO0FBVUE7QUFFQTtBQUlBO0FBU0E7QUFHQTtBQUdBO0FBSUE7QUFHQTs7QUFHQTs7QUFDQTs7QUFDQTs7QUFHQTtBQUlBO0FBQ0E7QUFnR0E7QUFFQTs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7QUFoR0EsZUFBZSxvQkFDYixNQUNBLFVBQ1k7QUFDWixNQUFJO0FBQ0osUUFBTSxTQUFTLE1BQU0sS0FBSyxZQUFZLENBQUMsUUFBUTtBQUM3QyxZQUFRO0FBQ1IsV0FBTyxTQUFTLEdBQUc7QUFBQSxFQUNyQixDQUFDO0FBQ0QsTUFBSSxPQUFPO0FBQ1QsYUFBTSw4Q0FBc0IsS0FBSztBQUFBLEVBQ25DO0FBQ0EsU0FBTztBQUNUO0FBS0EsZUFBc0Isb0JBQ3BCLE1BQ0EsVUFDWTtBQUNaLFNBQU8sTUFBTSxvQkFBb0IsTUFBTSxRQUFRO0FBQ2pEO0FBWUEsU0FBUyxjQUFjLE9BQThEO0FBQ25GLE1BQUk7QUFDRixXQUFPO0FBQUEsTUFDTCxPQUFPLGlCQUFpQixRQUFRLE1BQU0sVUFBVSxPQUFPLEtBQUs7QUFBQSxNQUM1RCxPQUFPLGlCQUFpQixRQUFRLE1BQU0sUUFBUTtBQUFBLElBQ2hEO0FBQUEsRUFDRixRQUFRO0FBQ04sUUFBSTtBQUNGLGFBQU8sRUFBRSxPQUFPLE9BQU8sS0FBSyxHQUFHLE9BQU8sT0FBVTtBQUFBLElBQ2xELFFBQVE7QUFDTixhQUFPLEVBQUUsT0FBTyx1QkFBdUIsT0FBTyxPQUFVO0FBQUEsSUFDMUQ7QUFBQSxFQUNGO0FBQ0Y7QUFLQSxlQUFzQixxQkFDcEIsVUFDQSxvQkFDWTtBQUNaLFFBQU0sZ0JBQWdCLEtBQUssT0FBTyxFQUFFLFNBQVMsRUFBRSxFQUFFLFVBQVUsQ0FBQztBQUM1RCxVQUFRLElBQUkseUJBQXlCLGFBQWEsZ0NBQWdDO0FBRWxGLE1BQUk7QUFFRixRQUFJLHNCQUFzQixZQUFZLHNCQUFzQixjQUFjLG9CQUFvQjtBQUM1RixjQUFRLElBQUkseUJBQXlCLGFBQWEsOEJBQThCO0FBQ2hGLFlBQU1BLFVBQVMsTUFBTSxTQUFTLGtCQUEwQztBQUN4RSxjQUFRLElBQUkseUJBQXlCLGFBQWEsd0RBQXdEO0FBQzFHLGFBQU9BO0FBQUEsSUFDVDtBQUdBLFFBQUksb0JBQW9CO0FBQ3RCLGNBQVEsSUFBSSx5QkFBeUIsYUFBYSwrQ0FBK0M7QUFDakcsWUFBTUEsVUFBUyxNQUFNLG9CQUFvQixvQkFBZ0MsUUFBUTtBQUNqRixjQUFRLElBQUkseUJBQXlCLGFBQWEsaUVBQWlFO0FBQ25ILGFBQU9BO0FBQUEsSUFDVDtBQUdBLFlBQVEsSUFBSSx5QkFBeUIsYUFBYSxnREFBZ0Q7QUFDbEcsVUFBTSxVQUFVLFNBQU1DLDJDQUFtQjtBQUV6QyxVQUFNLFNBQVMsTUFBTSxvQkFBb0IsU0FBUyxRQUFRO0FBQzFELFdBQU87QUFBQSxFQUNULFNBQVMsT0FBTztBQUdkLFlBQVEsTUFBTSx5QkFBeUIsYUFBYSx5QkFBeUIsY0FBYyxLQUFLLENBQUM7QUFDakcsVUFBTTtBQUFBLEVBQ1I7QUFDRiIsIm5hbWVzIjpbInJlc3VsdCIsImdldEFkbWluQ29ubmVjdGlvbiJdLCJpZ25vcmVMaXN0IjpbXSwic291cmNlcyI6WyJpbmRleC50cyJdLCJzb3VyY2VzQ29udGVudCI6WyIvKipcbiAqIEBhbGdhLXBzYS9kYlxuICpcbiAqIERhdGFiYXNlIGluZnJhc3RydWN0dXJlIG1vZHVsZSBmb3IgQWxnYVBTQS5cbiAqIENvbnRhaW5zIEtuZXggY29uZmlndXJhdGlvbiwgdGVuYW50IGNvbnRleHQgbWFuYWdlbWVudCwgYW5kIGRhdGFiYXNlIHV0aWxpdGllcy5cbiAqL1xuXG4vLyBLbmV4IENvbmZpZ3VyYXRpb25cbmV4cG9ydCB7IGdldEtuZXhDb25maWcsIGdldEZ1bGxDb25maWcsIGdldEtuZXhDb25maWdXaXRoVGVuYW50LCBnZXRQb3N0Z3Jlc0Nvbm5lY3Rpb24gfSBmcm9tICcuL2xpYi9rbmV4ZmlsZSc7XG5leHBvcnQgdHlwZSB7IEN1c3RvbUtuZXhDb25maWcgfSBmcm9tICcuL2xpYi9rbmV4ZmlsZSc7XG5leHBvcnQgeyBkZWZhdWx0IGFzIGtuZXhDb25maWcgfSBmcm9tICcuL2xpYi9rbmV4ZmlsZSc7XG5cbi8vIEtuZXggVHVyYm9wYWNrIFNoaW0gKHBhdGNoZWQga25leCBmb3IgdHVyYm9wYWNrIGNvbXBhdGliaWxpdHkpXG5leHBvcnQgeyBkZWZhdWx0IGFzIEtuZXggfSBmcm9tICcuL2xpYi9rbmV4LXR1cmJvcGFjayc7XG5cbi8vIEFkbWluIENvbm5lY3Rpb25cbmV4cG9ydCB7IGdldEFkbWluQ29ubmVjdGlvbiwgZGVzdHJveUFkbWluQ29ubmVjdGlvbiwgcmVmcmVzaEFkbWluQ29ubmVjdGlvbiwgd2l0aEFkbWluVHJhbnNhY3Rpb25SZXRyeVJlYWRPbmx5LCByZXRyeU9uQWRtaW5SZWFkT25seSB9IGZyb20gJy4vbGliL2FkbWluJztcblxuLy8gVGVuYW50IENvbm5lY3Rpb25cbmV4cG9ydCB7IGdldENvbm5lY3Rpb24sIHdpdGhUcmFuc2FjdGlvbiwgY3JlYXRlVGVuYW50S25leCwgcnVuV2l0aFRlbmFudCwgcnVuV2l0aG91dFRlbmFudCwgZ2V0VGVuYW50Q29udGV4dCwgc2V0VGVuYW50Q29udGV4dCwgcmVzZXRUZW5hbnRDb25uZWN0aW9uUG9vbCwgZGVzdHJveVRlbmFudENvbm5lY3Rpb24sIHJlZnJlc2hUZW5hbnRDb25uZWN0aW9uLCB3aXRoVGVuYW50VHJhbnNhY3Rpb25SZXRyeVJlYWRPbmx5LCByZXRyeU9uVGVuYW50UmVhZE9ubHksIHdpdGhTYXZlcG9pbnQgfSBmcm9tICcuL2xpYi90ZW5hbnQnO1xuZXhwb3J0IHsgaXNUZW5hbnRTY29wZWRRdWVyeSB9IGZyb20gJy4vbGliL3RlbmFudFNjb3BlZFF1ZXJ5JztcbmV4cG9ydCB0eXBlIHsgVGVuYW50U2NvcGVkUXVlcnkgfSBmcm9tICcuL2xpYi90ZW5hbnRTY29wZWRRdWVyeSc7XG5leHBvcnQgeyB0ZW5hbnREYiB9IGZyb20gJy4vbGliL3RlbmFudERiJztcbmV4cG9ydCB0eXBlIHsgVGVuYW50RGIsIFRlbmFudEpvaW5PcHRpb25zIH0gZnJvbSAnLi9saWIvdGVuYW50RGInO1xuZXhwb3J0IHsgYWR2YW5jZVNlYXRUaWNrZXRXb3JrLCBsaXZlU2VhdEFycmFuZ2VtZW50LCBwcmVwYXJlVGlja2V0QXNzaWduZWVDaGFuZ2UsIHJlY29yZFNlYXRUaWNrZXRDcmVhdGVkLCByZWNvcmRUaWNrZXRBc3NpZ25lZUNoYW5nZSwgcmVnaXN0ZXJTZWF0UmVzcG9uc2liaWxpdHlPYnNlcnZlciwgcmVsZWFzZVNlYXRUaWNrZXRPbk1vdmUsIHNlYXRUaWNrZXRXb3JrIH0gZnJvbSAnLi9saWIvc2VhdFRpY2tldFdvcmsnO1xuZXhwb3J0IHR5cGUgeyBTZWF0UmVzcG9uc2liaWxpdHlDaGFuZ2UgfSBmcm9tICcuL2xpYi9zZWF0VGlja2V0V29yayc7XG5leHBvcnQgdHlwZSB7IFNlYXRBcnJhbmdlbWVudFJvdywgU2VhdFRpY2tldFJlc3BvbnNpYmlsaXR5LCBTZWF0VGlja2V0V29yaywgU2VhdFRpY2tldFdvcmtSb3cgfSBmcm9tICcuL2xpYi9zZWF0VGlja2V0V29yayc7XG5leHBvcnQgeyBnZXRUZW5hbnRUYWJsZVNjb3BlLCBwYXJzZVRhYmxlRXhwcmVzc2lvbiwgcmVnaXN0ZXJUZW5hbnRUYWJsZXMsIHJlcXVpcmVUZW5hbnRUYWJsZVNjb3BlLCB0ZW5hbnRUYWJsZU1ldGFkYXRhIH0gZnJvbSAnLi9saWIvdGVuYW50VGFibGVNZXRhZGF0YSc7XG5leHBvcnQgdHlwZSB7IFBhcnNlZFRhYmxlRXhwcmVzc2lvbiwgVGVuYW50VGFibGVTY29wZSB9IGZyb20gJy4vbGliL3RlbmFudFRhYmxlTWV0YWRhdGEnO1xuZXhwb3J0IHtcbiAgQ0xJRU5UX1RBQkxFLFxuICBNQVhfQ0xJRU5UX09XTkVSU0hJUF9IT1BTLFxuICBURU5BTlRfVEFCTEVfTUFOSUZFU1QsXG4gIFRlbmFudE1hbmlmZXN0Q3ljbGVFcnJvcixcbiAgY2xpZW50T3duZXJzaGlwVmlvbGF0aW9ucyxcbiAgY29tcHV0ZVRlbmFudERlbGV0aW9uT3JkZXIsXG4gIGRlbGV0aW9uRWRnZXMsXG4gIGdldFRlbmFudFRhYmxlTWFuaWZlc3RFbnRyeSxcbiAgcGxhY2VUZW5hbnRUYWJsZSxcbiAgdGVuYW50Q2xpZW50Q29sdW1ucyxcbiAgdGVuYW50Q2xpZW50S2V5ZWRUYWJsZXMsXG4gIHRlbmFudENsaWVudE93bmVyc2hpcCxcbiAgdGVuYW50RGVsZXRpb25PcmRlcixcbiAgdGVuYW50RXhwb3J0T3JkZXIsXG59IGZyb20gJy4vbGliL3RlbmFudFRhYmxlTWFuaWZlc3QnO1xuZXhwb3J0IHR5cGUge1xuICBUZW5hbnREZWxldGlvbkNvbXB1dGF0aW9uLFxuICBUZW5hbnREZWxldGlvblZpb2xhdGlvbixcbiAgVGVuYW50SW5zZXJ0aW9uV2luZG93LFxuICBUZW5hbnRUYWJsZUVudHJ5LFxuICBUZW5hbnRUYWJsZUZvcmVpZ25LZXksXG4gIFRlbmFudFRhYmxlUmVmZXJlbmNlLFxufSBmcm9tICcuL2xpYi90ZW5hbnRUYWJsZU1hbmlmZXN0JztcblxuLy8gQWZ0ZXItY29tbWl0IGhvb2tzIChmbHVzaGVkIGJ5IHRoZSB0cmFuc2FjdGlvbi1vd25pbmcgd2l0aFRyYW5zYWN0aW9uIGZyYW1lKVxuZXhwb3J0IHsgcmVnaXN0ZXJBZnRlckNvbW1pdCwgcmVnaXN0ZXJBZnRlckNvbW1pdFdpdGhDb25uZWN0aW9uIH0gZnJvbSAnLi9saWIvYWZ0ZXJDb21taXQnO1xuZXhwb3J0IHsgYWRtaXRXcml0ZSwgcmVnaXN0ZXJXcml0ZUFkbWlzc2lvblByb3ZpZGVyLCByZXNldFdyaXRlQWRtaXNzaW9uUHJvdmlkZXIgfSBmcm9tICcuL2xpYi93cml0ZUFkbWlzc2lvbic7XG5leHBvcnQgdHlwZSB7IFdyaXRlQWRtaXNzaW9uQ29udGV4dCwgV3JpdGVBZG1pc3Npb25Qcm92aWRlciB9IGZyb20gJy4vbGliL3dyaXRlQWRtaXNzaW9uJztcbmV4cG9ydCB7XG4gIENPX01BTkFHRURfUFJPRFVDVF9DT0RFLFxuICBXUklURV9BRE1JU1NJT05fVFRMX01TLFxuICBhZG1pdE9wZXJhdGlvbmFsV3JpdGUsXG4gIGFkbWl0VGVuYW50V3JpdGUsXG4gIG5vdGVUZW5hbnRQcm9kdWN0Q29kZSxcbiAgaGFzV3JpdGVBZG1pc3Npb25SZXNvbHZlcixcbiAgaW52YWxpZGF0ZVdyaXRlQWRtaXNzaW9uLFxuICBpc1RlbmFudFdyaXRlR3VhcmRlZCxcbiAgaXNDb01hbmFnZWRXb3Jrc3BhY2UsXG4gIHJlZ2lzdGVyV3JpdGVBZG1pc3Npb25SZXNvbHZlcixcbiAgcmVzZXRXcml0ZUFkbWlzc2lvblJlc29sdmVyLFxufSBmcm9tICcuL2xpYi93cml0ZUFkbWlzc2lvbic7XG5leHBvcnQgdHlwZSB7IFRlbmFudFdyaXRlQ29udGV4dCwgV3JpdGVBZG1pc3Npb25EZWNpc2lvbiwgV3JpdGVBZG1pc3Npb25SZXNvbHZlciB9IGZyb20gJy4vbGliL3dyaXRlQWRtaXNzaW9uJztcbmV4cG9ydCB7IE9QRVJBVElPTkFMX1dSSVRFX1RBQkxFUywgUkVUQUlORURfQ09NTUFORF9UQUJMRVMsIGlzT3BlcmF0aW9uYWxXcml0ZVRhYmxlIH0gZnJvbSAnLi9saWIvb3BlcmF0aW9uYWxXcml0ZVRhYmxlcyc7XG5leHBvcnQgdHlwZSB7IE9wZXJhdGlvbmFsV3JpdGVUYWJsZSB9IGZyb20gJy4vbGliL29wZXJhdGlvbmFsV3JpdGVUYWJsZXMnO1xuZXhwb3J0IHR5cGUgeyBBZnRlckNvbW1pdEhvb2sgfSBmcm9tICcuL2xpYi9hZnRlckNvbW1pdCc7XG5cbi8vIFJlYWQtb25seSBlcnJvciBoZWxwZXJzIChmb3IgY2FsbGVycyBidWlsZGluZyB0aGVpciBvd24gcmV0cnkgc3RyYXRlZ2llcylcbmV4cG9ydCB7IGlzUmVhZE9ubHlFcnJvciwgUkVBRF9PTkxZX0VSUk9SX1JFLCByZXRyeU9uUmVhZE9ubHkgfSBmcm9tICcuL2xpYi9yZWFkT25seVJldHJ5JztcbmV4cG9ydCB7IHJlc29sdmVUZW5hbnRJZCwgcmVxdWlyZVRlbmFudElkIH0gZnJvbSAnLi9saWIvdGVuYW50SWQnO1xuXG4vLyBBdWRpdCBsb2dnaW5nXG5leHBvcnQgeyBhdWRpdExvZyB9IGZyb20gJy4vbGliL2F1ZGl0TG9nJztcbmV4cG9ydCB7IHdyaXRlQWNjb3VudGluZ0F1ZGl0IH0gZnJvbSAnLi9saWIvYWNjb3VudGluZ0F1ZGl0JztcbmV4cG9ydCB0eXBlIHsgQWNjb3VudGluZ0F1ZGl0T3BlcmF0aW9uLCBBY2NvdW50aW5nQXVkaXRQcm92aWRlciwgQWNjb3VudGluZ0F1ZGl0UGFyYW1zIH0gZnJvbSAnLi9saWIvYWNjb3VudGluZ0F1ZGl0JztcbmV4cG9ydCB7IHdyaXRlSW52b2ljZUF1ZGl0LCBsaXN0SW52b2ljZUF1ZGl0SGlzdG9yeSwgSU5WT0lDRV9BVURJVF9PUEVSQVRJT05TIH0gZnJvbSAnLi9saWIvaW52b2ljZUF1ZGl0JztcbmV4cG9ydCB0eXBlIHsgSW52b2ljZUF1ZGl0T3BlcmF0aW9uLCBJbnZvaWNlQXVkaXRQYXJhbXMsIEludm9pY2VBdWRpdFN0YXRlLCBJbnZvaWNlSGlzdG9yeUVudHJ5IH0gZnJvbSAnLi9saWIvaW52b2ljZUF1ZGl0JztcbmV4cG9ydCAqIGZyb20gJy4vbGliL3dvcmtEYXRlJztcblxuLy8gU2hhcmVkIGludm9pY2UgZXh0ZXJuYWwtc3luYyByb3cgbG9jayAoYmlsbGluZyBhZGFwdGVycyArIGludGVncmF0aW9uc1xuLy8gbWFwcGluZyBDUlVEICsgaW52b2ljZSB2b2lkIHNlcmlhbGl6ZSBvbiB0aGUgc2FtZSBpbnZvaWNlIHJvdyBsb2NrKVxuZXhwb3J0IHtcbiAgbG9ja0ludm9pY2VGb3JFeHRlcm5hbFN5bmMsXG4gIGxvY2tJbnZvaWNlc0ZvckV4dGVybmFsU3luYyxcbiAgQUNDT1VOVElOR19FWFBPUlRfSU5WT0lDRV9DQU5DRUxMRUQsXG4gIEFDQ09VTlRJTkdfRVhQT1JUX0lOVk9JQ0VfTk9UX0ZPVU5ELFxufSBmcm9tICcuL2xpYi9pbnZvaWNlRXh0ZXJuYWxTeW5jTG9jayc7XG5cbi8vIFJvbGUgZmxvb3JzIGV2ZXJ5IHVzZXIvcm9sZSB3cml0ZSBwYXRoIGdvZXMgdGhyb3VnaCAob25lIE1TUCBhZG1pbiBwZXJcbi8vIHRlbmFudCwgb25lIHJvbGUgcGVyIHVzZXIpXG5leHBvcnQge1xuICBMQVNUX01TUF9BRE1JTl9NRVNTQUdFLFxuICBMQVNUX1JPTEVfTUVTU0FHRSxcbiAgVVNFUl9ST0xFX0ZMT09SX0xPQ0tfTkFNRVNQQUNFLFxuICBVc2VyUm9sZUZsb29yRXJyb3IsXG4gIGFzc2VydFVzZXJSb2xlRmxvb3IsXG4gIGlzVXNlclJvbGVGbG9vckVycm9yLFxuICBpc1VzZXJSb2xlRmxvb3JSZWplY3RlZCxcbiAgbG9ja1VzZXJSb2xlRmxvb3IsXG59IGZyb20gJy4vbGliL3VzZXJSb2xlRmxvb3InO1xuZXhwb3J0IHR5cGUgeyBVc2VyUm9sZUZsb29yQ2hhbmdlLCBVc2VyUm9sZUZsb29yUmVzdWx0LCBVc2VyUm9sZUZsb29yVmlvbGF0aW9uIH0gZnJvbSAnLi9saWIvdXNlclJvbGVGbG9vcic7XG5cbi8vIGNvbnRhY3RzLmlzX2NsaWVudF9hZG1pbiBtaXJyb3JzIHRoZSBjbGllbnQgcG9ydGFsICdBZG1pbicgcm9sZTsgZXZlcnlcbi8vIHVzZXJfcm9sZXMgd3JpdGVyIHJlLWRlcml2ZXMgaXQgaW4gdGhlIHNhbWUgdHJhbnNhY3Rpb24gYXMgaXRzIHdyaXRlLCBldmVyeVxuLy8gd3JpdGVyIHRoYXQgbW92ZXMgdGhlIHVzZXIncyBjb250YWN0IGxpbmsgcmUtZGVyaXZlcyBib3RoIGNvbnRhY3RzLCBhbmQgZXZlcnlcbi8vIGFjY291bnQtY3JlYXRpb24gcGF0aCByZWFkcyB0aGUgcHJlLW1hcmsgd2l0aCByZXNvbHZlSW5pdGlhbFBvcnRhbFJvbGVJZC5cbmV4cG9ydCB7XG4gIHJlc29sdmVJbml0aWFsUG9ydGFsUm9sZUlkLFxuICBzeW5jQ29udGFjdENsaWVudEFkbWluRmxhZyxcbiAgc3luY0NvbnRhY3RDbGllbnRBZG1pbkZsYWdGb3JDb250YWN0LFxuICBzeW5jQ29udGFjdENsaWVudEFkbWluRmxhZ3NGb3JVc2VyTGlua0NoYW5nZSxcbiAgc3luY0NvbnRhY3RDbGllbnRBZG1pbkZsYWdzRm9yUm9sZSxcbn0gZnJvbSAnLi9saWIvY2xpZW50UG9ydGFsQWRtaW5GbGFnJztcblxuLy8gVGhlIHJvbGUtc2V0IHdyaXRlcyB0aGVtc2VsdmVzLCBzbyB0aGUgZmxhZyBzeW5jIHRyYXZlbHMgd2l0aCBldmVyeSBvbmUgb2Zcbi8vIHRoZW0gaW5zdGVhZCBvZiBiZWluZyBhIGxpbmUgZWFjaCB3cml0ZXIgaGFzIHRvIHJlbWVtYmVyLlxuZXhwb3J0IHsgYWRkVXNlclJvbGVzLCByZW1vdmVVc2VyUm9sZXMsIHNldFVzZXJSb2xlcyB9IGZyb20gJy4vbGliL3VzZXJSb2xlV3JpdGVzJztcbmV4cG9ydCB0eXBlIHsgVXNlclJvbGVXcml0ZVJvdyB9IGZyb20gJy4vbGliL3VzZXJSb2xlV3JpdGVzJztcbmV4cG9ydCB7IGNoZWNrQ2xpZW50UG9ydGFsQ29udGFjdEF2YWlsYWJpbGl0eSwgYXNzZXJ0Q2xpZW50UG9ydGFsQ29udGFjdEF2YWlsYWJsZSwgbG9ja0NsaWVudFBvcnRhbE11dGF0aW9ucyB9IGZyb20gJy4vbGliL2NsaWVudFBvcnRhbENvbnRhY3RPd25lcnNoaXAnO1xuXG4vLyBBIGxpdmUgY28tbWFuYWdlZCBzZWF0IHRlY2huaWNpYW4gaG9sZHMgb25seSB0aGUgc2VhdCByb2xlIGFuZCBqb2lucyBubyBNU1AgdGVhbTsgZXZlcnlcbi8vIHVzZXJfcm9sZXMgLyB0ZWFtX21lbWJlcnMgd3JpdGVyIHJ1bnMgdGhpcyBmaXJzdC5cbmV4cG9ydCB7XG4gIENPX01BTkFHRURfU0VBVF9ST0xFX05BTUUsXG4gIFNlYXRUZWNobmljaWFuR3VhcmRFcnJvcixcbiAgYXNzZXJ0U2VhdFRlY2huaWNpYW5Xcml0ZSxcbiAgaXNTZWF0VGVjaG5pY2lhbkd1YXJkRXJyb3IsXG59IGZyb20gJy4vbGliL3NlYXRUZWNobmljaWFuR3VhcmQnO1xuZXhwb3J0IHR5cGUgeyBTZWF0VGVjaG5pY2lhbkd1YXJkQ29kZSwgU2VhdFRlY2huaWNpYW5Xcml0ZSB9IGZyb20gJy4vbGliL3NlYXRUZWNobmljaWFuR3VhcmQnO1xuXG4vLyBRQk8gaXRlbS10YXJnZXQgYWR2aXNvcnkgbG9jayAoc2hhcmVkIGJ5IGludGVncmF0aW9ucyBtYXBwaW5nIENSVUQgYW5kIGJpbGxpbmcgaXRlbSBpbXBvcnQpXG5leHBvcnQgeyBsb2NrUWJvSXRlbVRhcmdldCwgbG9ja1Fib0l0ZW1UYXJnZXRzLCBxYm9JdGVtVGFyZ2V0TG9ja0tleSB9IGZyb20gJy4vbGliL3Fib0l0ZW1UYXJnZXRMb2NrJztcblxuLy8gVGVuYW50IFNsdWcgdXRpbGl0aWVzXG5leHBvcnQgeyBnZXRUZW5hbnRJZEJ5U2x1ZywgZ2V0VGVuYW50RGlzcGxheU5hbWVCeVNsdWcsIGdldFRlbmFudFNsdWdGb3JUZW5hbnQsIGJ1aWxkVGVuYW50UG9ydGFsU2x1ZywgaXNWYWxpZFRlbmFudFNsdWcsIGdldFNsdWdQYXJ0cyB9IGZyb20gJy4vbGliL3RlbmFudFNsdWcnO1xuXG4vLyBUZW5hbnQgc3VzcGVuc2lvbiAocmV2ZXJzaWJsZSBnYXRlIG9uIGJhY2tncm91bmQgYWN0aXZpdHkpXG5leHBvcnQgeyBpc1RlbmFudFN1c3BlbmRlZCwgc3VzcGVuZFRlbmFudCwgcmVzdW1lVGVuYW50IH0gZnJvbSAnLi9saWIvdGVuYW50U3VzcGVuc2lvbic7XG5leHBvcnQgdHlwZSB7IFRlbmFudFN1c3BlbnNpb25SZWFzb24gfSBmcm9tICcuL2xpYi90ZW5hbnRTdXNwZW5zaW9uJztcblxuLy8gVXNlciB3aXRoIFJvbGVzIHV0aWxpdGllcyAoc2Vzc2lvbi1pbmRlcGVuZGVudClcbmV4cG9ydCB7IGdldFVzZXJXaXRoUm9sZXMsIGdldFVzZXJXaXRoUm9sZXNCeUVtYWlsIH0gZnJvbSAnLi9saWIvZ2V0VXNlcldpdGhSb2xlcyc7XG5cbi8vIERCIG1vZGVscyAodGVuYW50LXNjb3BlZCBkYXRhIGFjY2VzcyBwYXR0ZXJucylcbmV4cG9ydCAqIGZyb20gJy4vbW9kZWxzL2luZGV4JztcblxuLy8gU2VydmljZSBpbmZyYXN0cnVjdHVyZVxuZXhwb3J0ICogZnJvbSAnLi9zZXJ2aWNlcy9CYXNlU2VydmljZSc7XG5leHBvcnQgKiBmcm9tICcuL3NlcnZpY2VzL1N5c3RlbUNvbnRleHQnO1xuZXhwb3J0ICogZnJvbSAnLi9zZXJ2aWNlcy9wcm9qZWN0VGFza0FjdHVhbEhvdXJzJztcblxuLy8gQ29ubmVjdGlvbiBNYW5hZ2VtZW50XG5leHBvcnQgeyBnZXRDb25uZWN0aW9uIGFzIGdldERiQ29ubmVjdGlvbiwgY2xlYW51cENvbm5lY3Rpb25zIH0gZnJvbSAnLi9saWIvY29ubmVjdGlvbic7XG5cbi8vIFRyYW5zYWN0aW9uIEhlbHBlcnNcbmltcG9ydCB0eXBlIHsgS25leCBhcyBLbmV4VHlwZSB9IGZyb20gJ2tuZXgnO1xuaW1wb3J0IHsgZ2V0QWRtaW5Db25uZWN0aW9uIH0gZnJvbSAnLi9saWIvYWRtaW4nO1xuaW1wb3J0IHsgZmx1c2hBZnRlckNvbW1pdEhvb2tzIH0gZnJvbSAnLi9saWIvYWZ0ZXJDb21taXQnO1xuXG5hc3luYyBmdW5jdGlvbiBydW5Pd25lZFRyYW5zYWN0aW9uPFQ+KFxuICBrbmV4OiBLbmV4VHlwZSxcbiAgY2FsbGJhY2s6ICh0cng6IEtuZXhUeXBlLlRyYW5zYWN0aW9uKSA9PiBQcm9taXNlPFQ+XG4pOiBQcm9taXNlPFQ+IHtcbiAgbGV0IG93bmVkOiBLbmV4VHlwZS5UcmFuc2FjdGlvbiB8IHVuZGVmaW5lZDtcbiAgY29uc3QgcmVzdWx0ID0gYXdhaXQga25leC50cmFuc2FjdGlvbigodHJ4KSA9PiB7XG4gICAgb3duZWQgPSB0cng7XG4gICAgcmV0dXJuIGNhbGxiYWNrKHRyeCk7XG4gIH0pO1xuICBpZiAob3duZWQpIHtcbiAgICBhd2FpdCBmbHVzaEFmdGVyQ29tbWl0SG9va3Mob3duZWQpO1xuICB9XG4gIHJldHVybiByZXN1bHQ7XG59XG5cbi8qKlxuICogRXhlY3V0ZSBhIGZ1bmN0aW9uIHdpdGhpbiBhIHRyYW5zYWN0aW9uXG4gKi9cbmV4cG9ydCBhc3luYyBmdW5jdGlvbiB3aXRoS25leFRyYW5zYWN0aW9uPFQ+KFxuICBrbmV4OiBLbmV4VHlwZSxcbiAgY2FsbGJhY2s6ICh0cng6IEtuZXhUeXBlLlRyYW5zYWN0aW9uKSA9PiBQcm9taXNlPFQ+XG4pOiBQcm9taXNlPFQ+IHtcbiAgcmV0dXJuIGF3YWl0IHJ1bk93bmVkVHJhbnNhY3Rpb24oa25leCwgY2FsbGJhY2spO1xufVxuXG4vKipcbiAqIERlc2NyaWJlIGFuIGVycm9yIGZvciBsb2dnaW5nIHdpdGhvdXQgZXZlciB0aHJvd2luZy5cbiAqXG4gKiBgZXJyb3Iuc3RhY2tgIGlzIGEgbGF6eSBnZXR0ZXI6IFY4IGZvcm1hdHMgdGhlIHRyYWNlIG9uIGZpcnN0IGFjY2VzcyAoYW5kXG4gKiB1bmRlciB2aXRlLW5vZGUgYSBzb3VyY2UtbWFwcGluZyBgcHJlcGFyZVN0YWNrVHJhY2VgIHJ1bnMgdGhlbiwgY29uc3VtaW5nXG4gKiBzdGFjayksIHNvIHRoZSByZWFkIGNhbiBpdHNlbGYgcmFpc2UgKGUuZy4gYFJhbmdlRXJyb3I6IE1heGltdW0gY2FsbCBzdGFja1xuICogc2l6ZSBleGNlZWRlZGApLiBJbnNpZGUgYSBjYXRjaCBibG9jayB0aGF0IHNlY29uZCBlcnJvciB3b3VsZCByZXBsYWNlIHRoZVxuICogb3JpZ2luYWwgZmFpbHVyZSB0aGUgY2FsbGVyIG11c3Qgc2VlLiBBbnkgZmFpbHVyZSB0byByZWFkIGZhbGxzIGJhY2sgdG9cbiAqIGBTdHJpbmcoZXJyb3IpYDsgYSBob3N0aWxlIGB0b1N0cmluZ2AgZGVncmFkZXMgdG8gYSBmaXhlZCBwbGFjZWhvbGRlci5cbiAqL1xuZnVuY3Rpb24gZGVzY3JpYmVFcnJvcihlcnJvcjogdW5rbm93bik6IHsgZXJyb3I6IHN0cmluZzsgc3RhY2s6IHN0cmluZyB8IHVuZGVmaW5lZCB9IHtcbiAgdHJ5IHtcbiAgICByZXR1cm4ge1xuICAgICAgZXJyb3I6IGVycm9yIGluc3RhbmNlb2YgRXJyb3IgPyBlcnJvci5tZXNzYWdlIDogU3RyaW5nKGVycm9yKSxcbiAgICAgIHN0YWNrOiBlcnJvciBpbnN0YW5jZW9mIEVycm9yID8gZXJyb3Iuc3RhY2sgOiB1bmRlZmluZWQsXG4gICAgfTtcbiAgfSBjYXRjaCB7XG4gICAgdHJ5IHtcbiAgICAgIHJldHVybiB7IGVycm9yOiBTdHJpbmcoZXJyb3IpLCBzdGFjazogdW5kZWZpbmVkIH07XG4gICAgfSBjYXRjaCB7XG4gICAgICByZXR1cm4geyBlcnJvcjogJzx1bnByaW50YWJsZSBlcnJvcj4nLCBzdGFjazogdW5kZWZpbmVkIH07XG4gICAgfVxuICB9XG59XG5cbi8qKlxuICogRXhlY3V0ZSBhIGZ1bmN0aW9uIHdpdGhpbiBhbiBhZG1pbiBkYXRhYmFzZSB0cmFuc2FjdGlvblxuICovXG5leHBvcnQgYXN5bmMgZnVuY3Rpb24gd2l0aEFkbWluVHJhbnNhY3Rpb248VD4oXG4gIGNhbGxiYWNrOiAodHJ4OiBLbmV4VHlwZS5UcmFuc2FjdGlvbikgPT4gUHJvbWlzZTxUPixcbiAgZXhpc3RpbmdDb25uZWN0aW9uPzogS25leFR5cGUgfCBLbmV4VHlwZS5UcmFuc2FjdGlvblxuKTogUHJvbWlzZTxUPiB7XG4gIGNvbnN0IHRyYW5zYWN0aW9uSWQgPSBNYXRoLnJhbmRvbSgpLnRvU3RyaW5nKDM2KS5zdWJzdHJpbmcoNyk7XG4gIGNvbnNvbGUubG9nKGBbd2l0aEFkbWluVHJhbnNhY3Rpb246JHt0cmFuc2FjdGlvbklkfV0gU3RhcnRpbmcgdHJhbnNhY3Rpb24gd3JhcHBlcmApO1xuXG4gIHRyeSB7XG4gICAgLy8gSWYgd2UgYWxyZWFkeSBoYXZlIGEgdHJhbnNhY3Rpb24sIHVzZSBpdCBkaXJlY3RseVxuICAgIGlmIChleGlzdGluZ0Nvbm5lY3Rpb24gJiYgJ2NvbW1pdCcgaW4gZXhpc3RpbmdDb25uZWN0aW9uICYmICdyb2xsYmFjaycgaW4gZXhpc3RpbmdDb25uZWN0aW9uKSB7XG4gICAgICBjb25zb2xlLmxvZyhgW3dpdGhBZG1pblRyYW5zYWN0aW9uOiR7dHJhbnNhY3Rpb25JZH1dIFVzaW5nIGV4aXN0aW5nIHRyYW5zYWN0aW9uYCk7XG4gICAgICBjb25zdCByZXN1bHQgPSBhd2FpdCBjYWxsYmFjayhleGlzdGluZ0Nvbm5lY3Rpb24gYXMgS25leFR5cGUuVHJhbnNhY3Rpb24pO1xuICAgICAgY29uc29sZS5sb2coYFt3aXRoQWRtaW5UcmFuc2FjdGlvbjoke3RyYW5zYWN0aW9uSWR9XSBFeGlzdGluZyB0cmFuc2FjdGlvbiBjYWxsYmFjayBjb21wbGV0ZWQgc3VjY2Vzc2Z1bGx5YCk7XG4gICAgICByZXR1cm4gcmVzdWx0O1xuICAgIH1cblxuICAgIC8vIElmIHdlIGhhdmUgYSBjb25uZWN0aW9uIGJ1dCBub3QgYSB0cmFuc2FjdGlvbiwgY3JlYXRlIG9uZVxuICAgIGlmIChleGlzdGluZ0Nvbm5lY3Rpb24pIHtcbiAgICAgIGNvbnNvbGUubG9nKGBbd2l0aEFkbWluVHJhbnNhY3Rpb246JHt0cmFuc2FjdGlvbklkfV0gQ3JlYXRpbmcgdHJhbnNhY3Rpb24gb24gZXhpc3RpbmcgY29ubmVjdGlvbmApO1xuICAgICAgY29uc3QgcmVzdWx0ID0gYXdhaXQgcnVuT3duZWRUcmFuc2FjdGlvbihleGlzdGluZ0Nvbm5lY3Rpb24gYXMgS25leFR5cGUsIGNhbGxiYWNrKTtcbiAgICAgIGNvbnNvbGUubG9nKGBbd2l0aEFkbWluVHJhbnNhY3Rpb246JHt0cmFuc2FjdGlvbklkfV0gTmV3IHRyYW5zYWN0aW9uIG9uIGV4aXN0aW5nIGNvbm5lY3Rpb24gY29tcGxldGVkIHN1Y2Nlc3NmdWxseWApO1xuICAgICAgcmV0dXJuIHJlc3VsdDtcbiAgICB9XG5cbiAgICAvLyBPdGhlcndpc2UsIGdldCBhZG1pbiBjb25uZWN0aW9uIGFuZCBjcmVhdGUgdHJhbnNhY3Rpb25cbiAgICBjb25zb2xlLmxvZyhgW3dpdGhBZG1pblRyYW5zYWN0aW9uOiR7dHJhbnNhY3Rpb25JZH1dIEdldHRpbmcgYWRtaW4gY29ubmVjdGlvbiBmb3IgbmV3IHRyYW5zYWN0aW9uYCk7XG4gICAgY29uc3QgYWRtaW5EYiA9IGF3YWl0IGdldEFkbWluQ29ubmVjdGlvbigpO1xuXG4gICAgY29uc3QgcmVzdWx0ID0gYXdhaXQgcnVuT3duZWRUcmFuc2FjdGlvbihhZG1pbkRiLCBjYWxsYmFjayk7XG4gICAgcmV0dXJuIHJlc3VsdDtcbiAgfSBjYXRjaCAoZXJyb3IpIHtcbiAgICAvLyBSZXBvcnRpbmcgbXVzdCBuZXZlciByZXBsYWNlIHRoZSBlcnJvciBpdCByZXBvcnRzOiBkZXNjcmliaW5nIHRoZSBlcnJvclxuICAgIC8vIGlzIGd1YXJkZWQsIHRoZSByZXRocm93IGlzIG5vdC5cbiAgICBjb25zb2xlLmVycm9yKGBbd2l0aEFkbWluVHJhbnNhY3Rpb246JHt0cmFuc2FjdGlvbklkfV0gVHJhbnNhY3Rpb24gZmFpbGVkOmAsIGRlc2NyaWJlRXJyb3IoZXJyb3IpKTtcbiAgICB0aHJvdyBlcnJvcjtcbiAgfVxufVxuXG4vLyBSZS1leHBvcnQgS25leCB0eXBlcyAoZm9yIGNvbnN1bWVycyB0aGF0IG5lZWQgdHlwZS1vbmx5IGltcG9ydHMpXG5leHBvcnQgdHlwZSB7IEtuZXggYXMgS25leEluc3RhbmNlIH0gZnJvbSAna25leCc7XG5cbmV4cG9ydCB7IGVuc3VyZU1pc2NlbGxhbmVvdXNTZXJ2aWNlIH0gZnJvbSAnLi9saWIvZW5zdXJlTWlzY2VsbGFuZW91c1NlcnZpY2UnO1xuXG5leHBvcnQge1xuICByZWdpc3RlckNvbW1lbnRFdmVudENvbnRyaWJ1dG9yLFxuICBwdWJsaXNoQ29tbWVudEV2ZW50LFxuICByZXNldENvbW1lbnRFdmVudENvbnRyaWJ1dG9ycyxcbiAgdHlwZSBDb21tZW50RXZlbnQsXG4gIHR5cGUgQ29tbWVudEV2ZW50Q29udHJpYnV0b3IsXG4gIHR5cGUgQ29tbWVudEV2ZW50RW52ZWxvcGUsXG4gIHR5cGUgQ29tbWVudEV2ZW50U291cmNlLFxuICB0eXBlIENvbW1lbnRFdmVudFR5cGUsXG4gIHR5cGUgQ29tbWVudEV2ZW50VHlwZXNCeVNvdXJjZSxcbiAgdHlwZSBDb21tZW50RXZlbnRzQnlTb3VyY2UsXG4gIHR5cGUgUHJvamVjdFRhc2tDb21tZW50RXZlbnQsXG4gIHR5cGUgVGlja2V0Q29tbWVudEV2ZW50LFxufSBmcm9tICcuL2xpYi9jb21tZW50RXZlbnRSZWdpc3RyeSc7XG4iXSwiZmlsZSI6Ii9AZnMvVXNlcnMvbmF0YWxsaWFidWtodHNpay9EZXNrdG9wL3Byb2plY3RzL2FsZ2EtcHNhLW1jNS9wYWNrYWdlcy9kYi9zcmMvaW5kZXgudHMifQ==
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZX0sIi9Vc2Vycy9uYXRhbGxpYWJ1a2h0c2lrL0Rlc2t0b3AvcHJvamVjdHMvYWxnYS1wc2EtbWM1L3BhY2thZ2VzL2RiL3NyYy9pbmRleC50cyIsIi9AZnMvVXNlcnMvbmF0YWxsaWFidWtodHNpay9EZXNrdG9wL3Byb2plY3RzL2FsZ2EtcHNhLW1jNS9wYWNrYWdlcy9kYi9zcmMvaW5kZXgudHMiLFtdXQ==

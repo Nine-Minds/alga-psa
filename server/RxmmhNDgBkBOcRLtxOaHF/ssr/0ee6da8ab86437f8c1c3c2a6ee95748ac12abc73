@@ -1,0 +1,21 @@
+const __vite_ssr_import_0__ = await __vite_ssr_import__("/@fs/Users/natalliabukhtsik/Desktop/projects/alga-psa-mc5/node_modules/vitest/dist/index.js", {"importedNames":["describe","expect","it"]});
+const __vite_ssr_import_1__ = await __vite_ssr_import__("/@id/node:fs", {"importedNames":["readFileSync"]});
+const __vite_ssr_import_2__ = await __vite_ssr_import__("path", {"importedNames":["default"]});
+
+
+
+const migration = (0,__vite_ssr_import_1__.readFileSync)(
+  __vite_ssr_import_2__.default.resolve(__dirname, "../../../../migrations/20260309183000_drop_contacts_phone_number_column.cjs"),
+  "utf8"
+);
+(0,__vite_ssr_import_0__.describe)("contact phone number cutover migration contract", () => {
+  (0,__vite_ssr_import_0__.it)("T037: migration B drops contacts.phone_number and restores it on down", () => {
+    (0,__vite_ssr_import_0__.expect)(migration).toContain("hasColumn('contacts', 'phone_number')");
+    (0,__vite_ssr_import_0__.expect)(migration).toContain("table.dropColumn('phone_number')");
+    (0,__vite_ssr_import_0__.expect)(migration).toContain("table.text('phone_number')");
+  });
+});
+//# sourceMappingSource=vite-generated
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJtYXBwaW5ncyI6IkFBQUE7QUFDQTtBQUNBOzs7O0FBRUEsTUFBTSxlQUFZO0FBQUEsRUFDaEIsOEJBQUssUUFBUSxXQUFXLDZFQUE2RTtBQUFBLEVBQ3JHO0FBQ0Y7R0FFQSxnQ0FBUyxtREFBbUQsTUFBTTtBQUNoRSwrQkFBRyx5RUFBeUUsTUFBTTtBQUNoRixxQ0FBTyxTQUFTLEVBQUUsVUFBVSx1Q0FBdUM7QUFDbkUscUNBQU8sU0FBUyxFQUFFLFVBQVUsa0NBQWtDO0FBQzlELHFDQUFPLFNBQVMsRUFBRSxVQUFVLDRCQUE0QjtBQUFBLEVBQzFELENBQUM7QUFDSCxDQUFDIiwibmFtZXMiOltdLCJpZ25vcmVMaXN0IjpbXSwic291cmNlcyI6WyJjb250YWN0UGhvbmVOdW1iZXJzQ3V0b3Zlck1pZ3JhdGlvbi50ZXN0LnRzIl0sInNvdXJjZXNDb250ZW50IjpbImltcG9ydCB7IGRlc2NyaWJlLCBleHBlY3QsIGl0IH0gZnJvbSAndml0ZXN0JztcbmltcG9ydCB7IHJlYWRGaWxlU3luYyB9IGZyb20gJ2ZzJztcbmltcG9ydCBwYXRoIGZyb20gJ3BhdGgnO1xuXG5jb25zdCBtaWdyYXRpb24gPSByZWFkRmlsZVN5bmMoXG4gIHBhdGgucmVzb2x2ZShfX2Rpcm5hbWUsICcuLi8uLi8uLi8uLi9taWdyYXRpb25zLzIwMjYwMzA5MTgzMDAwX2Ryb3BfY29udGFjdHNfcGhvbmVfbnVtYmVyX2NvbHVtbi5janMnKSxcbiAgJ3V0ZjgnXG4pO1xuXG5kZXNjcmliZSgnY29udGFjdCBwaG9uZSBudW1iZXIgY3V0b3ZlciBtaWdyYXRpb24gY29udHJhY3QnLCAoKSA9PiB7XG4gIGl0KCdUMDM3OiBtaWdyYXRpb24gQiBkcm9wcyBjb250YWN0cy5waG9uZV9udW1iZXIgYW5kIHJlc3RvcmVzIGl0IG9uIGRvd24nLCAoKSA9PiB7XG4gICAgZXhwZWN0KG1pZ3JhdGlvbikudG9Db250YWluKFwiaGFzQ29sdW1uKCdjb250YWN0cycsICdwaG9uZV9udW1iZXInKVwiKTtcbiAgICBleHBlY3QobWlncmF0aW9uKS50b0NvbnRhaW4oXCJ0YWJsZS5kcm9wQ29sdW1uKCdwaG9uZV9udW1iZXInKVwiKTtcbiAgICBleHBlY3QobWlncmF0aW9uKS50b0NvbnRhaW4oXCJ0YWJsZS50ZXh0KCdwaG9uZV9udW1iZXInKVwiKTtcbiAgfSk7XG59KTtcbiJdLCJmaWxlIjoiL3NyYy90ZXN0L3VuaXQvbWlncmF0aW9ucy9jb250YWN0UGhvbmVOdW1iZXJzQ3V0b3Zlck1pZ3JhdGlvbi50ZXN0LnRzIn0=
+
+//# vitestCache=W3siZmlsZSI6IjEiLCJpZCI6IjEiLCJ1cmwiOiIyIiwiaW1wb3J0ZWRVcmxzIjoiMyIsIm1hcHBpbmdzIjpmYWxzZX0sIi9Vc2Vycy9uYXRhbGxpYWJ1a2h0c2lrL0Rlc2t0b3AvcHJvamVjdHMvYWxnYS1wc2EtbWM1L3NlcnZlci9zcmMvdGVzdC91bml0L21pZ3JhdGlvbnMvY29udGFjdFBob25lTnVtYmVyc0N1dG92ZXJNaWdyYXRpb24udGVzdC50cyIsIi9zcmMvdGVzdC91bml0L21pZ3JhdGlvbnMvY29udGFjdFBob25lTnVtYmVyc0N1dG92ZXJNaWdyYXRpb24udGVzdC50cyIsW11d
