@@ -34,7 +34,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { ColumnDefinition } from '@alga-psa/types';
+import { BUILT_IN_EXTERNAL_SYSTEMS, type ColumnDefinition } from '@alga-psa/types';
 import type {
   TicketActivityRow,
   TicketTimelineEntry,
@@ -193,10 +193,13 @@ function externalLinkReference(activity: TicketActivityRow, t: TimelineT): strin
   const details = (activity.details ?? {}) as {
     system?: string;
     system_label?: string;
+    system_label_key?: string;
     external_id?: string;
   };
   const system = details.system_label ?? details.system ?? t('activityTimeline.externalSystemFallback', { defaultValue: 'an external system' });
-  return details.external_id ? `${system} #${details.external_id}` : system;
+  const labelKey = details.system_label_key ?? BUILT_IN_EXTERNAL_SYSTEMS.find(item => item.key === details.system)?.labelKey;
+  const label = labelKey ? t(labelKey, { defaultValue: system }) : system;
+  return details.external_id ? `${label} #${details.external_id}` : label;
 }
 
 function notificationSuppressionAnnotation(activity: TicketActivityRow, t: TimelineT): string | undefined {

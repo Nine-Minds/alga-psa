@@ -251,6 +251,7 @@ export const addExternalLink = withAuth(
           details: {
             system: row.system,
             system_label: resolveExternalSystem(systems, row.system)?.label ?? row.system,
+            system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
             external_id: row.external_id,
             relationship: row.relationship,
             entity_type: row.entity_type,
@@ -360,7 +361,9 @@ export const updateExternalLink = withAuth(
             occurredAt: new Date().toISOString(),
             changes: { portal_visible: { old: existing.portal_visible === true, new: row.portal_visible } },
             details: {
+              system: row.system,
               system_label: resolveExternalSystem(systems, row.system)?.label ?? 'External record',
+              system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
               external_id: row.external_id,
             },
           });
@@ -414,6 +417,7 @@ export const removeExternalLink = withAuth(
           details: {
             system: existing.system,
             system_label: resolveExternalSystem(systems, existing.system)?.label ?? existing.system,
+            system_label_key: resolveExternalSystem(systems, existing.system)?.labelKey,
             external_id: existing.external_id,
             relationship: existing.relationship,
             entity_type: existing.entity_type,

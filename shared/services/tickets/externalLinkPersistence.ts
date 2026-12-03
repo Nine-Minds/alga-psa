@@ -493,6 +493,7 @@ export async function persistExternalLinksForCreate(
       details: {
         system: row.system,
         system_label: resolveExternalSystem(tenantSystems, row.system)?.label ?? row.system,
+        system_label_key: resolveExternalSystem(tenantSystems, row.system)?.labelKey,
         external_id: row.external_id,
         relationship: row.relationship,
         entity_type: row.entity_type,

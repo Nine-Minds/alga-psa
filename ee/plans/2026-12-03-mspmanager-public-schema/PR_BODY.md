@@ -23,13 +23,20 @@ separate GET-only CLI pull supports paging and in-memory credentials. Its
 descriptor and documentation declare omitted entities, including credential
 knowledge-base items, which are never read or exported.
 
-A runner failure before the migration handler starts previously left the
-migration queued indefinitely. The job readers now reconcile a terminal
-runner failure into a visible failure with configuration and preflight recovery.
-Reconciliation preserves active handlers, staged records, saved mappings, and
-the identity ledger. Handler claims and completion writes belong to the queued
-attempt; internal preflight keeps that attempt applying, and late or duplicate
-deliveries cannot overwrite a newer attempt.
+Migration handlers now hold a tenant/job-scoped PostgreSQL session lock across
+preflight and independently committed ledger batches. Redelivery resumes an
+abandoned applying attempt after its worker connection closes; a live handler
+excludes concurrent deliveries and reconciliation. Runner failure recovery
+also covers abandoned applying attempts, including stale forwarding metadata,
+while retaining configuration, staging, and identity mappings. Both migration
+list and details readers expose recoverable failures. Attempt checks still
+prevent late delivery or completion from overwriting a newer attempt.
+
+External-link activities retain the stable system identity and translation key
+for creation, portal-visibility changes, and removal. The timeline translates
+Previous PSA in the viewer's locale and preserves custom/legacy label snapshots.
+The existing locale strings are reused. Removed 764 generated Vite module files
+(86,270 lines), including absolute workstation paths, from the feature diff.
 
 Ticket details and external-link lookups withhold imported identifiers and
 all their derived labels and URLs when field policy hides the identity. Link
@@ -38,29 +45,30 @@ appointment picker checks ticket-read permission and applies the established
 board/contact/billing-profile visibility filter before limiting records or
 loading origin identifiers.
 
-Latest validation: 86 tests passed across nine focused suites: spreadsheet
-route, source-selector UI, upload errors, board configuration, configuration
-UI, results navigation, preflight recovery, dispatch, and runner recovery.
-The route tests use real converters and synthetic exports to check history,
-references, source numbers, visibility, stable identities, input validation,
-cleanup, and the existing generic/N-able/ConnectWise paths. Mapping tests cover
-board switching, saved selections, and invalid combinations. Earlier importer,
-connector, CLI, PostgreSQL history, silence, and idempotency validation remains
-in the card ledger; those suites were not repeated in this check. Visible text
-uses the established locale workflow. No full test suite or CI polling was run.
+Review-fix validation: 49 tests passed across six focused suites: migration
+session-lock lifecycle, runner recovery, preflight recovery, apply dispatch,
+external-link identity actions, and activity timeline formatting. Coverage
+includes persisted abandoned claims, concurrent redelivery/reconciliation,
+stale attempts, retained ledger identities, connection cleanup, translated
+activity labels, and custom/legacy fallbacks. Lock tests use connection doubles
+and an in-memory SQL fixture; a real PostgreSQL process-death test was not run.
+The earlier 86 upload, source-selector, board-mapping, and results tests remain
+recorded in the card ledger. Connector, CLI, and importer integration work is
+preserved. No full suite, full build/typecheck, or CI polling was run.
 
-Actual browser apply remains unverified; this card is not ready. A fresh
+Actual browser apply remains unverified; this card is not ready. The previous handoff’s
 tenant-scoped, read-only check of the disposable mc5 database found both
 reported migrations failed, with linked runners reporting a timeout waiting
 for the application server to complete the forwarded job. The later retry has
 no migration started_at. The current runner and Temporal identifiers are in the
 operator handoff. Recovery is visible, but successful application is still owed.
 
-The app still owns port 3105 and the original worker still has local database,
-Redis, and Temporal connections. Signal-permission checks for both processes
-return EPERM, preventing a controlled restart from this session. The app log
-records missing credential-vault encryption configuration; the worker build
-marker predates the current branch. These are environment repair leads, not
+That handoff found the app on port 3105 and local database, Redis, and Temporal
+connections for the original worker. Its signal-permission checks returned
+EPERM, preventing a controlled restart. This review-fix session did not
+reinspect or mutate database/service state. The prior app log
+recorded missing credential-vault encryption configuration; the worker build
+marker predated the current branch. These are environment repair leads, not
 proof of the timeout's cause. Host assistance is needed to verify the slot's
 configuration and restart a consistent app/worker pair with isolated event
 delivery. Shared services were not modified.
