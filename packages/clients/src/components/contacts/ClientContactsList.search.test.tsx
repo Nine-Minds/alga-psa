@@ -19,7 +19,10 @@ const hoisted = vi.hoisted(() => ({
   getCurrentUserAsync: vi.fn(),
 }));
 
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
+vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('@alga-psa/ui', () => ({
+  DeleteEntityDialog: () => null,
   useDrawer: () => ({ openDrawer: vi.fn(), replaceDrawer: vi.fn(), closeDrawer: vi.fn() }),
 }));
 

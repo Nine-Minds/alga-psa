@@ -71,6 +71,7 @@ const fullPulse: ClientPulse = {
   notes: { hasNotes: false, previewLines: [], lastEditedAt: null },
   record: {
     url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+    defaultContactGroupName: null, defaultContactGroupId: null,
     inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
   },
 };

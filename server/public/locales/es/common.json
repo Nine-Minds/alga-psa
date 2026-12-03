@@ -2354,5 +2354,9 @@
       "enter": "Modo de enfoque",
       "exit": "Salir del modo de enfoque"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Icono de {{name}}",
+    "defaultAlt": "Icono del grupo de contactos"
   }
 }

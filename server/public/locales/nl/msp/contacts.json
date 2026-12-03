@@ -1137,7 +1137,8 @@
       "quickView": "Snelweergave",
       "editGroup": "Groep bewerken",
       "deleteGroup": "Groep verwijderen",
-      "addGroup": "Groep toevoegen"
+      "addGroup": "Groep toevoegen",
+      "collapse": "Leden verbergen"
     },
     "table": {
       "name": "Groepsnaam",
@@ -1160,8 +1161,6 @@
       "prompt": "\"{{name}}\" verwijderen? Leden worden niet verwijderd, alleen de groep en het lidmaatschap."
     },
     "edit": {
-      "title": "Groepsleden bewerken",
-      "remove": "Verwijderen",
       "addLabel": "Contacten toevoegen",
       "addBtn": "Toevoegen aan groep"
     },
@@ -1216,6 +1215,22 @@
     "create": {
       "clientLabel": "Klant",
       "clientRequired": "Selecteer eerst een klant."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Groep laden...",
+    "loadFailed": "Groep kon niet worden geladen."
+  },
+  "contactGroupMembers": {
+    "primary": "Primair",
+    "primaryHint": "Eerste actieve lid: gebruikt waar maar één adres is toegestaan",
+    "orderHint": "Sleep om de volgorde te wijzigen. Het eerste actieve lid wordt gebruikt waar maar één adres is toegestaan.",
+    "reorder": "{{name}} verplaatsen",
+    "remove": "{{name}} verwijderen",
+    "columns": {
+      "name": "Naam",
+      "email": "E-mail",
+      "phones": "Telefoonnummers"
     }
   }
 }

@@ -2354,5 +2354,9 @@
       "enter": "Focus mode",
       "exit": "Exit focus mode"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "{{name}} icon",
+    "defaultAlt": "Contact group icon"
   }
 }

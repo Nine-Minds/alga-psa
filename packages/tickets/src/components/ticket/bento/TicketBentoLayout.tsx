@@ -8,6 +8,7 @@ import { User, Clock, Users, Pencil, ClipboardList } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import { ContactGroupTicketInfo } from '../ContactGroupTicketInfo';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
@@ -207,10 +208,13 @@ export interface TicketBentoLayoutProps {
   /** Requester and client chip tags for the viewer (display rules). */
   displayTags?: PartyDisplayTags;
   onContactClick: () => void;
+  onContactGroupClick?: (groupId: string) => void;
   onClientClick: () => void;
   /** Clients list, used to scope the quick-add-contact modal. */
   /** Persists a contact change (or clear, when null). Enables inline contact editing on the tile — the picker pool is the existing `contacts` prop. */
   onChangeContact?: (contactId: string | null) => void;
+  /** Persists a contact group change (or clear, when null) behind the host's notification prompt. Falls back to `onSelectChange` when absent. */
+  onChangeContactGroup?: (groupId: string | null) => void;
   /** Repoints the ticket to a different client (resets contact + location). Enables the inline ClientPicker on the tile. */
   onChangeClient?: (clientId: string) => void;
   /** Saves the ticket's location. Enables the inline location picker on the tile. */
@@ -368,7 +372,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const canEditContactGroup = Boolean(effectiveClientId) && !screenReadOnly && !frozenFieldSet.has('contact_group_id');
   const [contactEditOpen, setContactEditOpen] = React.useState(false);
   const [selectedContactId, setSelectedContactId] = React.useState<string | null>(null);
-  const [contactGroupEditOpen, setContactGroupEditOpen] = React.useState(false);
   const [selectedContactGroupId, setSelectedContactGroupId] = React.useState<string | null>(ticket.contact_group_id ?? null);
   const [pickerContacts, setPickerContacts] = React.useState<IContact[]>(props.contacts ?? []);
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = React.useState(false);
@@ -411,8 +414,35 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
 
   const openContactEditor = React.useCallback(() => {
     setSelectedContactId(props.contactInfo?.contact_name_id ?? null);
+    setSelectedContactGroupId(ticket.contact_group_id ?? null);
     setContactEditOpen(true);
-  }, [props.contactInfo?.contact_name_id]);
+  }, [props.contactInfo?.contact_name_id, ticket.contact_group_id]);
+
+  // One picker edits both audiences, the same as ticket creation: each value is
+  // written only when it changed, so saving a group never re-prompts the contact.
+  const saveContactEditor = React.useCallback(() => {
+    if (selectedContactId !== null && selectedContactId !== (props.contactInfo?.contact_name_id ?? null)) {
+      props.onChangeContact?.(selectedContactId);
+    }
+    if (canEditContactGroup && selectedContactGroupId !== (ticket.contact_group_id ?? null)) {
+      if (props.onChangeContactGroup) {
+        props.onChangeContactGroup(selectedContactGroupId);
+      } else {
+        void props.onSelectChange('contact_group_id', selectedContactGroupId);
+      }
+    }
+    setContactEditOpen(false);
+  }, [
+    canEditContactGroup,
+    props,
+    selectedContactGroupId,
+    selectedContactId,
+    ticket.contact_group_id,
+  ]);
+
+  const ticketContactGroup = ticket.contact_group_id
+    ? props.contactGroups?.find((group) => group.group_id === ticket.contact_group_id) ?? null
+    : null;
 
   // Billing rides in the time tile on this layout, so each half is gated on its own capability
   // and the tile shows when either is on.
@@ -640,6 +670,9 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               clientId={effectiveClientId}
               placeholder={t('bento.tiles.selectOrChangeContact', 'Select or change contact')}
               onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
+              groups={canEditContactGroup ? props.contactGroups ?? [] : undefined}
+              contactGroupId={selectedContactGroupId}
+              onContactGroupChange={canEditContactGroup ? setSelectedContactGroupId : undefined}
             />
             <div className="flex items-center justify-between gap-2">
               {props.contactInfo ? (
@@ -673,10 +706,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 <Button
                   {...withDataAutomationId({ id: `${id}-contact-save` })}
                   size="sm"
-                  onClick={() => {
-                    props.onChangeContact?.(selectedContactId);
-                    setContactEditOpen(false);
-                  }}
+                  onClick={saveContactEditor}
                 >
                   {t('bento.tiles.save', 'Save')}
                 </Button>
@@ -698,7 +728,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                   onClick={props.onContactClick}
                 />
               </div>
-            ) : canEditContact ? (
+            ) : ticket.contact_group_id ? null : canEditContact ? (
               <button
                 id={`${id}-contact-add`}
                 type="button"
@@ -710,7 +740,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             ) : (
               <BentoTileEmptyScope><BentoTileEmpty id={`${id}-contact-none`}>{t('bento.tiles.noContactOnTicket', 'No contact on this ticket')}</BentoTileEmpty></BentoTileEmptyScope>
             )}
-            {props.contactInfo?.email ? (
+            {!ticket.contact_group_id && props.contactInfo?.email ? (
               <div className="text-[rgb(var(--color-text-600))] truncate">{props.contactInfo.email}</div>
             ) : null}
             {requesterLocation ? (
@@ -730,7 +760,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 {t('bento.tiles.useContactLocation', 'Use contact\'s location')}
               </button>
             ) : null}
-            {contactPhone ? (
+            {!ticket.contact_group_id && contactPhone ? (
               <div className="text-[rgb(var(--color-text-600))] truncate">
                 <CallLink
                   id={`${id}-contact-phone-call`}
@@ -817,66 +847,21 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 ) : null}
               </div>
             ) : null}
-            <div className="pt-1 border-t border-[rgb(var(--color-border-100))]">
-              <div className="flex items-center gap-2">
+            {ticket.contact_group_id ? (
+              <div className="space-y-1 pt-1 border-t border-[rgb(var(--color-border-100))]" id={`${id}-contact-group`}>
                 <span className="text-xs text-[rgb(var(--color-text-400))]">{t('bento.tiles.contactGroup', 'Contact group')}</span>
-                <span className="min-w-0 truncate font-medium">
-                  {props.contactGroups?.find((group) => group.group_id === ticket.contact_group_id)?.name
-                    ?? (ticket.contact_group_id
-                      ? t('bento.tiles.contactGroupAssigned', 'Group assigned')
-                      : t('bento.tiles.noContactGroup', 'None'))}
-                </span>
-                {canEditContactGroup ? (
-                  <button
-                    id={`${id}-edit-contact-group-button`}
-                    type="button"
-                    aria-label={t('bento.tiles.editContactGroup', 'Edit contact group')}
-                    className="ml-auto text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-700))]"
-                    onClick={() => {
-                      setSelectedContactGroupId(ticket.contact_group_id ?? null);
-                      setContactGroupEditOpen((open) => !open);
-                    }}
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </button>
-                ) : null}
-              </div>
-              {contactGroupEditOpen ? (
-                <div className="mt-1.5 space-y-2">
-                  <ContactPicker
-                    id={`${id}-contact-group-picker`}
-                    contacts={[]}
-                    value=""
-                    onValueChange={() => undefined}
-                    groups={props.contactGroups ?? []}
-                    contactGroupId={selectedContactGroupId}
-                    onContactGroupChange={setSelectedContactGroupId}
-                    clientId={effectiveClientId}
-                    placeholder={t('bento.tiles.selectContactGroup', 'Select a contact group')}
+                <div>
+                  <ContactGroupTicketInfo
+                    id={`${id}-contact-group-info`}
+                    groupId={ticket.contact_group_id}
+                    group={ticketContactGroup}
+                    ticketId={ticketId}
+                    onOpen={props.onContactGroupClick}
+                    fallbackName={t('bento.tiles.contactGroupAssigned', 'Group assigned')}
                   />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      {...withDataAutomationId({ id: `${id}-contact-group-cancel` })}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setContactGroupEditOpen(false)}
-                    >
-                      {t('bento.tiles.cancel', 'Cancel')}
-                    </Button>
-                    <Button
-                      {...withDataAutomationId({ id: `${id}-contact-group-save` })}
-                      size="sm"
-                      onClick={() => {
-                        void props.onSelectChange('contact_group_id', selectedContactGroupId);
-                        setContactGroupEditOpen(false);
-                      }}
-                    >
-                      {t('bento.tiles.save', 'Save')}
-                    </Button>
-                  </div>
                 </div>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
             {/* Location and billing profile: both are ticket fields the list
                 layout has always shown, and both decide where the work is done
                 and who is charged for it, so the grid layout shows them too. */}

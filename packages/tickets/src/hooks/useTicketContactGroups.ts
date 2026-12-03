@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { IContactGroup } from '@alga-psa/types';
 import { getTicketContactGroupsByClient } from '../actions/ticketActions';
 
-export function useTicketContactGroups(clientId?: string | null) {
+export function useTicketContactGroups(clientId?: string | null, includeMembers = false) {
   const [groups, setGroups] = useState<IContactGroup[]>([]);
   const [error, setError] = useState<Error | null>(null);
 
@@ -16,7 +16,7 @@ export function useTicketContactGroups(clientId?: string | null) {
       return () => { active = false; };
     }
 
-    getTicketContactGroupsByClient(clientId, true)
+    getTicketContactGroupsByClient(clientId, true, includeMembers)
       .then((result) => {
         if (active) setGroups(result);
       }).catch((cause: unknown) => {
@@ -27,7 +27,7 @@ export function useTicketContactGroups(clientId?: string | null) {
       });
 
     return () => { active = false; };
-  }, [clientId]);
+  }, [clientId, includeMembers]);
 
   return { groups, error };
 }

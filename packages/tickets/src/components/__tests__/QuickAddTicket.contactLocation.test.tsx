@@ -19,6 +19,7 @@ const getTicketStatusesMock = vi.fn();
 const getContactEffectiveLocationMock = vi.fn();
 const getClientByIdMock = vi.fn();
 const getContactsByClientMock = vi.fn();
+const getTicketContactGroupsByClientMock = vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []);
 
 vi.mock('next/server', () => ({
   NextRequest: class NextRequest {},
@@ -53,7 +54,7 @@ vi.mock('next-auth/react', () => ({
 vi.mock('../../actions/ticketActions', () => ({
   addTicket: vi.fn(),
   updateTicket: vi.fn(),
-  getTicketContactGroupsByClient: vi.fn().mockResolvedValue([]),
+  getTicketContactGroupsByClient: (...args: unknown[]) => getTicketContactGroupsByClientMock(...args),
 }));
 
 vi.mock('../../actions/ticketResourceActions', () => ({
@@ -211,13 +212,16 @@ vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
     contacts,
     value,
     onValueChange,
+    contactGroupId,
   }: {
     contacts: Array<{ contact_name_id: string; full_name: string }>;
     value?: string;
     onValueChange: (value: string) => void;
+    contactGroupId?: string | null;
   }) => (
     <select
       data-testid="contact-picker"
+      data-contact-group-id={contactGroupId ?? ''}
       value={value || ''}
       onChange={(event) => onValueChange(event.target.value)}
     >
@@ -545,7 +549,8 @@ describe('QuickAddTicket client default contact', () => {
   const prefilledFormData = (
     defaultContactId: string | null,
     contacts: unknown[] = [DOROTHY, TOTO],
-    clientType: 'company' | 'individual' = 'company'
+    clientType: 'company' | 'individual' = 'company',
+    defaultContactGroupId: string | null = null
   ) => ({
     ...baseFormData,
     selectedClient: {
@@ -553,6 +558,7 @@ describe('QuickAddTicket client default contact', () => {
       client_name: 'Emerald City',
       client_type: clientType,
       default_contact_id: defaultContactId,
+      default_contact_group_id: defaultContactGroupId,
     },
     contacts,
   });
@@ -592,6 +598,19 @@ describe('QuickAddTicket client default contact', () => {
       expect(screen.getByTestId('ticket-quick-add-location')).toHaveValue('head-office');
     });
     expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('toto');
+  });
+
+  it('prefills the client default contact group with no requester', async () => {
+    getTicketContactGroupsByClientMock.mockResolvedValueOnce([
+      { group_id: 'group-1', client_id: 'client-1', name: 'Help desk', is_inactive: false },
+    ]);
+    getTicketFormDataMock.mockResolvedValue(prefilledFormData(null, [DOROTHY, TOTO], 'company', 'group-1'));
+    renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Emerald City' } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveAttribute('data-contact-group-id', 'group-1');
+    });
+    expect(screen.getByTestId('contact-picker')).toHaveValue('');
   });
 
   it('selects the default contact of a prefilled individual client', async () => {

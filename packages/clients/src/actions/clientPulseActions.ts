@@ -195,6 +195,11 @@ function defaultContactIdFrom(properties: Record<string, unknown>): string | nul
   return typeof value === 'string' && value ? value : null;
 }
 
+function defaultContactGroupIdFrom(properties: Record<string, unknown>): string | null {
+  const value = properties.primary_contact_group_id;
+  return typeof value === 'string' && value ? value : null;
+}
+
 function sortAttention(flags: ClientAttentionFlag[]): ClientAttentionFlag[] {
   const severityRank: Record<ClientAttentionSeverity, number> = {
     amber: 0,
@@ -419,12 +424,19 @@ async function fetchRecord(
   tenant: string,
   clientRow: any,
   defaultContactId: string | null,
+  defaultContactGroupId: string | null,
 ): Promise<ClientPulseRecord> {
-  const [defaultContact, inboundDomains, taxRegion] = await Promise.all([
+  const [defaultContact, defaultContactGroup, inboundDomains, taxRegion] = await Promise.all([
     defaultContactId
       ? trx('contacts')
         .where({ tenant, contact_name_id: defaultContactId, client_id: clientRow.client_id })
         .select('contact_name_id', 'full_name')
+        .first()
+      : Promise.resolve(null),
+    defaultContactGroupId && !defaultContactId
+      ? trx('contact_groups')
+        .where({ tenant, group_id: defaultContactGroupId, client_id: clientRow.client_id })
+        .select('group_id', 'name')
         .first()
       : Promise.resolve(null),
     trx('client_inbound_email_domains')
@@ -452,9 +464,11 @@ async function fetchRecord(
     url: clientRow.url ?? null,
     accountManagerName: formatUserName(clientRow),
     defaultContactName: defaultContact?.full_name ?? null,
+    defaultContactGroupName: defaultContactGroup?.name ?? null,
     // Only when the contact resolved — the query is what proves it still
     // belongs to this client, and a stale id would open the wrong drawer.
     defaultContactId: defaultContact?.contact_name_id ?? null,
+    defaultContactGroupId: defaultContactGroup?.group_id ?? null,
     inboundDomains: inboundDomains.map((domain) => String(domain)),
     taxRegion: taxRegion?.region_name ?? null,
     // Calendar date, not a timestamp: the card reads the year off it, and a
@@ -1191,6 +1205,7 @@ export const getClientPulse = withAuth(async (
 
     const clientProperties = parseClientProperties(clientRow.properties);
     const defaultContactId = defaultContactIdFrom(clientProperties);
+    const defaultContactGroupId = defaultContactGroupIdFrom(clientProperties);
 
     const [
       people,
@@ -1200,7 +1215,7 @@ export const getClientPulse = withAuth(async (
     ] = await Promise.all([
       fetchPeople(trx, tenant, clientId, defaultContactId),
       fetchLocations(trx, tenant, clientId, canReadAssets),
-      fetchRecord(trx, tenant, clientRow, defaultContactId),
+      fetchRecord(trx, tenant, clientRow, defaultContactId, defaultContactGroupId),
       fetchNotes(trx, tenant, user, clientRow.notes_document_id ?? null, clientRow.notes ?? null),
     ]);
 

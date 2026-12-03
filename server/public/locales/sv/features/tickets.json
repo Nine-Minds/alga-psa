@@ -454,6 +454,8 @@
     "updateDescriptionFailed": "Det gick inte att uppdatera beskrivningen",
     "prepareTimeEntryFailed": "Ett fel uppstod när tidposten förbereddes. Försök igen.",
     "updateContactFailed": "Det gick inte att uppdatera kontakten",
+    "contactGroupUpdated": "Kontaktgruppen har uppdaterats",
+    "updateContactGroupFailed": "Det gick inte att uppdatera kontaktgruppen",
     "updateClientFailed": "Det gick inte att uppdatera kunden",
     "updateLocationFailed": "Det gick inte att uppdatera platsen",
     "deleteCommentFailed": "Det gick inte att radera kommentaren",
@@ -1260,7 +1262,13 @@
     "removeContactTitle": "Ta bort ärendets kontakt?",
     "changeContactPrompt": "Kontakten, den ansvarige och bevakarna meddelas om den här ändringen om du inte stänger av deras aviseringar.",
     "changeContact": "Ändra kontakt",
-    "removeContact": "Ta bort kontakt"
+    "removeContact": "Ta bort kontakt",
+    "changeContactGroupTitle": "Ändra ärendets kontaktgrupp?",
+    "removeContactGroupTitle": "Ta bort ärendets kontaktgrupp?",
+    "changeContactGroup": "Ändra grupp",
+    "removeContactGroup": "Ta bort grupp",
+    "changeContactAndGroupTitle": "Uppdatera ärendets kontakt och grupp?",
+    "changeContactAndGroup": "Uppdatera kontakt och grupp"
   },
   "properties": {
     "timeEntry": "Tidpost",
@@ -1319,9 +1327,7 @@
     "billingProfileUnassigned": "Använd standardprofilen",
     "billingProfileHint": "Används endast när inget avtal tilldelar arbetet till en profil.",
     "contactGroup": "Kontaktgrupp",
-    "contactGroupAssigned": "Grupp tilldelad",
-    "noContactGroup": "Ingen grupp vald",
-    "selectContactGroup": "Välj en kontaktgrupp"
+    "contactGroupAssigned": "Grupp tilldelad"
   },
   "settings": {
     "categories": {
@@ -2294,10 +2300,7 @@
       "useContactLocation": "Använd kontaktens plats",
       "remote": "Distans",
       "contactGroup": "Kontaktgrupp",
-      "contactGroupAssigned": "Grupp tilldelad",
-      "noContactGroup": "Ingen",
-      "selectContactGroup": "Välj en kontaktgrupp",
-      "editContactGroup": "Redigera kontaktgrupp"
+      "contactGroupAssigned": "Grupp tilldelad"
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",

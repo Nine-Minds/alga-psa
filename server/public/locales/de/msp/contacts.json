@@ -1137,7 +1137,8 @@
       "quickView": "Schnellansicht",
       "editGroup": "Gruppe bearbeiten",
       "deleteGroup": "Gruppe löschen",
-      "addGroup": "Gruppe hinzufügen"
+      "addGroup": "Gruppe hinzufügen",
+      "collapse": "Mitglieder ausblenden"
     },
     "table": {
       "name": "Gruppenname",
@@ -1160,8 +1161,6 @@
       "prompt": "\"{{name}}\" löschen? Mitglieder werden nicht gelöscht, nur die Gruppe und ihre Zugehörigkeit."
     },
     "edit": {
-      "title": "Gruppenmitglieder bearbeiten",
-      "remove": "Entfernen",
       "addLabel": "Kontakte hinzufügen",
       "addBtn": "Zur Gruppe hinzufügen"
     },
@@ -1216,6 +1215,22 @@
     "create": {
       "clientLabel": "Kunde",
       "clientRequired": "Zuerst einen Kunden auswählen."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Gruppe wird geladen...",
+    "loadFailed": "Gruppe konnte nicht geladen werden."
+  },
+  "contactGroupMembers": {
+    "primary": "Primär",
+    "primaryHint": "Erstes aktives Mitglied: wird verwendet, wo nur eine Adresse erlaubt ist",
+    "orderHint": "Zum Umsortieren ziehen. Das erste aktive Mitglied wird verwendet, wo nur eine Adresse erlaubt ist.",
+    "reorder": "{{name}} verschieben",
+    "remove": "{{name}} entfernen",
+    "columns": {
+      "name": "Name",
+      "email": "E-Mail",
+      "phones": "Telefonnummern"
     }
   }
 }

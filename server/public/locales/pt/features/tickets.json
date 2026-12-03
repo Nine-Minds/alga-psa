@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "Falha ao atualizar a descrição",
     "prepareTimeEntryFailed": "Ocorreu um erro ao preparar a entrada de tempo. Por favor, tente novamente.",
     "updateContactFailed": "Falha ao atualizar contato",
+    "contactGroupUpdated": "Grupo de contatos atualizado",
+    "updateContactGroupFailed": "Falha ao atualizar grupo de contatos",
     "updateClientFailed": "Falha ao atualizar o cliente",
     "updateLocationFailed": "Falha ao atualizar o local",
     "deleteCommentFailed": "Falha ao excluir o comentário",
@@ -1372,7 +1374,13 @@
     "removeContactTitle": "Remover o contato do ticket?",
     "changeContactPrompt": "O contato, o responsável e os observadores são avisados desta atualização, a menos que você desative as notificações deles.",
     "changeContact": "Alterar contato",
-    "removeContact": "Remover contato"
+    "removeContact": "Remover contato",
+    "changeContactGroupTitle": "Alterar o grupo de contatos do ticket?",
+    "removeContactGroupTitle": "Remover o grupo de contatos do ticket?",
+    "changeContactGroup": "Alterar grupo",
+    "removeContactGroup": "Remover grupo",
+    "changeContactAndGroupTitle": "Atualizar o contato e o grupo do ticket?",
+    "changeContactAndGroup": "Atualizar contato e grupo"
   },
   "properties": {
     "timeEntry": "Entrada de tempo",
@@ -1431,9 +1439,7 @@
     "billingProfileUnassigned": "Usar o perfil padrão",
     "billingProfileHint": "Só é usado quando nenhum contrato atribui este trabalho a um perfil.",
     "contactGroup": "Grupo de contatos",
-    "contactGroupAssigned": "Grupo atribuído",
-    "noContactGroup": "Nenhum grupo selecionado",
-    "selectContactGroup": "Selecione um grupo de contatos"
+    "contactGroupAssigned": "Grupo atribuído"
   },
   "settings": {
     "categories": {
@@ -2440,10 +2446,7 @@
       "useContactLocation": "Usar a localização do contato",
       "remote": "Remoto",
       "contactGroup": "Grupo de contatos",
-      "contactGroupAssigned": "Grupo atribuído",
-      "noContactGroup": "Nenhum",
-      "selectContactGroup": "Selecione um grupo de contatos",
-      "editContactGroup": "Editar grupo de contatos"
+      "contactGroupAssigned": "Grupo atribuído"
     },
     "timeline": {
       "subtitle": "Respostas, tempo e alterações do sistema em um só lugar",

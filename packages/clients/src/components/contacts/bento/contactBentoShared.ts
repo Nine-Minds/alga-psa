@@ -1,4 +1,4 @@
-import type { IDocument } from '@alga-psa/types';
+import type { IContactPhoneNumber, IDocument } from '@alga-psa/types';
 
 export interface ContactTicketPillRow {
   is_closed: boolean;
@@ -16,6 +16,14 @@ export function statusChipClass(isPositive: boolean): string {
   return isPositive
     ? 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
     : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] text-[rgb(var(--color-text-600))]';
+}
+
+/** A phone's label: its custom type, else its canonical type, else "Other". */
+export function phoneType(
+  phone: Pick<IContactPhoneNumber, 'custom_type' | 'canonical_type'>,
+  t: ContactBentoTranslator,
+): string {
+  return phone.custom_type || phone.canonical_type || t('contactBento.phoneType.other', { defaultValue: 'Other' });
 }
 
 const URGENT_LEVELS = new Set(['critical', 'high', 'urgent']);

@@ -1,7 +1,7 @@
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
-type EntityType = 'user' | 'contact' | 'client' | 'tenant' | 'team';
+type EntityType = 'user' | 'contact' | 'contact_group' | 'client' | 'tenant' | 'team';
 
 async function getImageUrlInternalLite(
   trx: Knex.Transaction,

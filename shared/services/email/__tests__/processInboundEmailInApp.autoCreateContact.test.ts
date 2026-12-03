@@ -30,6 +30,7 @@ const findContactByEmailMock = vi.fn();
 const findInboundEmailDomainMappingMock = vi.fn();
 const createContactForInboundSenderMock = vi.fn();
 const findValidClientPrimaryContactIdMock = vi.fn();
+const findValidClientPrimaryContactGroupIdMock = vi.fn(async (..._args: any[]): Promise<string | null> => null);
 const findEmailProviderMailboxAddressMock = vi.fn();
 const upsertTicketWatchListRecipientsMock = vi.fn();
 const createTicketFromEmailMock = vi.fn();
@@ -115,6 +116,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
+  findValidClientPrimaryContactGroupId: (...args: any[]) => findValidClientPrimaryContactGroupIdMock(...args),
   findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
@@ -259,6 +261,29 @@ describe('processInboundEmailInApp auto-create contact', () => {
     await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData() });
     expect(createContactForInboundSenderMock).not.toHaveBeenCalled();
     expect(createTicketFromEmailMock).toHaveBeenCalledWith(expect.objectContaining({ contact_id: 'primary-contact' }), 'tenant-1');
+  });
+
+  it('files a domain-matched email for the client default contact group with no requester', async () => {
+    findInboundEmailDomainMappingMock.mockResolvedValue({ clientId: 'client-domain', autoCreateContacts: false });
+    findValidClientPrimaryContactGroupIdMock.mockResolvedValueOnce('default-group');
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData() });
+    expect(findValidClientPrimaryContactGroupIdMock).toHaveBeenCalledWith('client-domain', 'tenant-1');
+    expect(createTicketFromEmailMock).toHaveBeenCalledWith(
+      expect.objectContaining({ client_id: 'client-domain', contact_id: undefined, contact_group_id: 'default-group' }),
+      'tenant-1'
+    );
+  });
+
+  it('prefers the auto-created sender contact over the client default contact group', async () => {
+    findInboundEmailDomainMappingMock.mockResolvedValue({ clientId: 'client-domain', autoCreateContacts: true });
+    findValidClientPrimaryContactGroupIdMock.mockResolvedValueOnce('default-group');
+    createContactForInboundSenderMock.mockResolvedValue({ contactId: 'created-contact', created: true });
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData() });
+    const payload = createTicketFromEmailMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.contact_id).toBe('created-contact');
+    expect('contact_group_id' in payload).toBe(false);
   });
 
   it('does not create contacts when sender authentication is not aligned', async () => {

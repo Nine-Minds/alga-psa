@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "Impossibile aggiornare la descrizione",
     "prepareTimeEntryFailed": "Si è verificato un errore durante la preparazione dell'inserimento ore. Riprova.",
     "updateContactFailed": "Impossibile aggiornare il contatto",
+    "contactGroupUpdated": "Gruppo di contatti aggiornato",
+    "updateContactGroupFailed": "Impossibile aggiornare il gruppo di contatti",
     "updateClientFailed": "Impossibile aggiornare il cliente",
     "updateLocationFailed": "Impossibile aggiornare la sede",
     "deleteCommentFailed": "Impossibile eliminare il commento",
@@ -1372,7 +1374,13 @@
     "removeContactTitle": "Rimuovere il contatto del ticket?",
     "changeContactPrompt": "Il contatto, l'assegnatario e gli osservatori vengono avvisati di questo aggiornamento, a meno che non disattivi le loro notifiche.",
     "changeContact": "Cambia contatto",
-    "removeContact": "Rimuovi contatto"
+    "removeContact": "Rimuovi contatto",
+    "changeContactGroupTitle": "Cambiare il gruppo di contatti del ticket?",
+    "removeContactGroupTitle": "Rimuovere il gruppo di contatti del ticket?",
+    "changeContactGroup": "Cambia gruppo",
+    "removeContactGroup": "Rimuovi gruppo",
+    "changeContactAndGroupTitle": "Aggiornare il contatto e il gruppo del ticket?",
+    "changeContactAndGroup": "Aggiorna contatto e gruppo"
   },
   "properties": {
     "timeEntry": "Inserimento ore",
@@ -1431,9 +1439,7 @@
     "billingProfileUnassigned": "Usa il profilo predefinito",
     "billingProfileHint": "Usato solo quando nessun contratto assegna questo lavoro a un profilo.",
     "contactGroup": "Gruppo di contatti",
-    "contactGroupAssigned": "Gruppo assegnato",
-    "noContactGroup": "Nessun gruppo selezionato",
-    "selectContactGroup": "Seleziona un gruppo di contatti"
+    "contactGroupAssigned": "Gruppo assegnato"
   },
   "settings": {
     "categories": {
@@ -2440,10 +2446,7 @@
       "useContactLocation": "Usa la sede del contatto",
       "remote": "Remota",
       "contactGroup": "Gruppo di contatti",
-      "contactGroupAssigned": "Gruppo assegnato",
-      "noContactGroup": "Nessuno",
-      "selectContactGroup": "Seleziona un gruppo di contatti",
-      "editContactGroup": "Modifica gruppo di contatti"
+      "contactGroupAssigned": "Gruppo assegnato"
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",

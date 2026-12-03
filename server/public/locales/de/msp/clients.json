@@ -1962,7 +1962,8 @@
     "cardExpiry": ", gültig bis {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}“ ist keine anerkannte Zahlungsbedingung und wurde nie angewendet. Beim Speichern wird sie gelöscht.",
     "cardOnFile": "{{type}} mit Endziffern {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Mandantenstandard: {{value}}"
+    "tenantDefaultValue": "Mandantenstandard: {{value}}",
+    "billingContact": "Rechnungskontakt"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Prepaid-Saldo-Warnungen",
@@ -2118,7 +2119,9 @@
       "archived": "Dieses Abrechnungsprofil ist archiviert.",
       "selectionNotThisClient": "Eines der ausgewählten Abrechnungsprofile gehört nicht zu diesem Kunden.",
       "invalidPaymentTerms": "Wählen Sie eine der aufgeführten Zahlungsbedingungen.",
-      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden."
+      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden.",
+      "contactGroupNotThisClient": "Diese Kontaktgruppe gehört nicht zu diesem Kunden.",
+      "contactGroupExclusive": "Eine Abrechnungskontaktgruppe kann nicht mit einem Abrechnungskontakt oder einer Abrechnungs-E-Mail kombiniert werden."
     },
     "clientMerge": {
       "blocked": "Diese Zusammenführung kann nicht abgeschlossen werden.",
