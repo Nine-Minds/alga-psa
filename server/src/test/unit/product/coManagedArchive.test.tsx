@@ -126,6 +126,21 @@ describe('CoManagedArchive (A2)', () => {
     consoleError.mockRestore();
   });
 
+  it('a failed Load more keeps the record on screen and reports the error beside it', async () => {
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockResolvedValueOnce({ ok: true, history: { archive: summary, nextPage: 1, files: [], exclusions: [], retentionFailures: [],
+      entries: [{ id: 'e1', kind: 'ticket_handoff', event: 'recorded', occurredAt: '2026-10-01T00:00:00.000Z', audience: 'shared_it', note: 'kept record', markdown: null, deleted: false,
+        resource: { id: 'r1', type: 'ticket', ticketNumber: 'TIC-1', title: 'One' } }] } })
+      .mockRejectedValueOnce(new Error('boom'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    nav.set(`record=${OP}`);
+    render(<CoManagedArchive />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText(/The archive could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByText('kept record')).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
   it('switching records never shows the previous record under the new URL', async () => {
     const other = '99999999-9999-4999-8999-999999999999';
     actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });

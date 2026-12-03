@@ -46,6 +46,8 @@ export default function CoManagedArchive() {
   const [listLoading, setListLoading] = useState(false);
   /** A read threw (network, server error): shown as a load failure rather than an endless spinner. */
   const [failed, setFailed] = useState(false);
+  /** A later page of the open record failed: reported beside Load more, keeping what was already read. */
+  const [moreFailed, setMoreFailed] = useState(false);
   const generation = useRef(0);
 
   const loadList = useCallback(async (page: number) => {
@@ -65,6 +67,7 @@ export default function CoManagedArchive() {
   const load = useCallback(async (operationId: string, page = 0) => {
     const current = ++generation.current;
     setOpening(page === 0 ? operationId : `${operationId}:more`);
+    setMoreFailed(false);
     try {
       const result = await getCoManagedArchive({ operationId, page });
       if (generation.current !== current) return;
@@ -76,7 +79,7 @@ export default function CoManagedArchive() {
     } catch (error) {
       if (generation.current !== current) return;
       console.error('[CoManagedArchive] archive record failed to load', error);
-      setFailed(true);
+      if (page > 0) setMoreFailed(true); else setFailed(true);
     } finally { if (generation.current === current) setOpening(null); }
   }, []);
 
@@ -85,7 +88,7 @@ export default function CoManagedArchive() {
   // renders under the new URL while it loads or after it fails, and supersede any read still in flight.
   useEffect(() => {
     generation.current++;
-    setOpen(null); setOpenOperation(null); setEntries([]); setOpening(null); setMissing(false); setFailed(false);
+    setOpen(null); setOpenOperation(null); setEntries([]); setOpening(null); setMissing(false); setFailed(false); setMoreFailed(false);
     if (recordId) void load(recordId);
   }, [recordId, load]);
 
@@ -222,6 +225,8 @@ export default function CoManagedArchive() {
         : <Card><EmptyState title={t('archive.entry.empty', { defaultValue: 'No records were retained.' })} /></Card>}
       {open.nextPage !== null && openOperation && <Button id="co-managed-archive-more" variant="outline" disabled={opening !== null} onClick={() => void load(openOperation, open.nextPage!)}>
         {opening ? t('archive.loadingMore', { defaultValue: 'Loading…' }) : t('archive.more', { defaultValue: 'Load more' })}</Button>}
+      {moreFailed && <Alert variant="destructive"><AlertDescription id="co-managed-archive-more-error">
+        {t('archive.loadError', { defaultValue: 'The archive could not be loaded. Reload the page to try again.' })}</AlertDescription></Alert>}
       {open.files.length > 0 && <Card id="co-managed-archive-files"><CardContent className="space-y-1 pt-4">
         <h2 className="font-medium">{t('archive.filesHeading', { defaultValue: 'Files' })}</h2>
         {open.files.map(file => <p key={file.archiveFileId}>
