@@ -598,6 +598,8 @@ export const manuallyExpireHourBlock = withAuth(async (
       // the future): reports key expiration off expiration_date, and a block
       // marked expired without it would otherwise never leave the liability.
       const nowIso = new Date().toISOString();
+      // Reporting months and audit instants use UTC calendar days. Passing
+      // an ISO string preserves that convention regardless of the host TZ.
       const today = toCalendarDateString(nowIso) ?? nowIso.slice(0, 10);
       const currentExpiry = block.expiration_date ? toCalendarDateString(block.expiration_date) : null;
       const expirationDate = settleManualExpirationDate(currentExpiry, today);

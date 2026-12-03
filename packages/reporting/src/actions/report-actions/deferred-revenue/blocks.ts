@@ -16,9 +16,9 @@
  *  - issued      = purchase amount in the month the block was finalized
  *  - applied     = −burn recognised in M × per-minute value (capped at the
  *                  minutes the block actually holds)
- *  - adjustments = in-month remaining-minute adjustments × per-minute value
- *                  (signed, clamped so liability stays within [0, purchase])
- *  - expired     = −unburned value written off by expiration or void inside M
+ *  - adjustments = in-month remaining-minute adjustments × per-minute value,
+ *                  plus invoice-void reversals (liability stays in [0, purchase])
+ *  - expired     = −unburned value written off by expiration inside M
  *  - opening     = outstanding value at the start of M
  *  - closing     = outstanding value at the end of M (0 once extinguished)
  *  Invariant: opening + issued + applied + adjustments + expired = closing.
@@ -135,19 +135,20 @@ function burnThrough(allocations: HourBlockAllocationInput[], day: string): numb
  * the job flips later composes to the same projected figure, so settled
  * months never restate.
  */
-function extinguishDate(input: HourBlockInput): string | null {
+function extinguishEvent(input: HourBlockInput): { date: string; kind: 'expiration' | 'void' } | null {
   if (input.status === 'pending') return null;
-  if (input.status === 'expired' || input.status === 'voided') {
-    // Voiding an unused invoice is also allowed after its block expired.
-    // That later void must not resurrect liability in already-closed months.
-    const dates = [input.expirationDate, input.expiredAt, input.status === 'voided' ? input.voidedAt : null]
-      .filter((value): value is string => typeof value === 'string' && value.length > 0)
-      .map(datePart);
-    if (dates.length === 0) return null;
-    return dates.reduce((min, date) => (date < min ? date : min));
+  const expirationDates = [
+    input.expirationDate,
+    input.status === 'expired' || input.status === 'voided' ? input.expiredAt : null,
+  ].filter((value): value is string => typeof value === 'string' && value.length > 0).map(datePart).sort();
+  const expiration = expirationDates[0];
+  const voidDate = input.status === 'voided' && input.voidedAt ? datePart(input.voidedAt) : null;
+  if (voidDate && (!expiration || voidDate < expiration)) {
+    return { date: voidDate, kind: 'void' };
   }
-  // `active` (and any other status): project the scheduled expiry date.
-  return input.expirationDate ? datePart(input.expirationDate) : null;
+  // Voiding an unused invoice after expiration must preserve that earlier
+  // write-off, including its classification, in already-closed months.
+  return expiration ? { date: expiration, kind: 'expiration' } : null;
 }
 
 interface LedgerDay {
@@ -164,7 +165,8 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
   const total = Math.max(0, numberOrZero(input.totalMinutes));
   const purchaseAmount = Math.max(0, numberOrZero(input.purchaseAmount));
   const perMinute = blockValuePerMinute(purchaseAmount, total);
-  const extinguish = extinguishDate(input);
+  const settlement = extinguishEvent(input);
+  const extinguish = settlement?.date ?? null;
 
   const zeroDetail = (minutesBurned: number): HourBlockDetailRow => ({
     blockId: input.blockId,
@@ -210,8 +212,6 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
       detail: zeroDetail(frozenBurn),
     };
   }
-
-  const dayAfterMonthEnd = datePart(endExclusive);
 
   // Burn recognition date is clamped up to the issuance date: pre-issuance
   // draws (recorded while the block was still pending) are recognised in the
@@ -328,12 +328,13 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
   // when no in-month event did (expired block with no activity in M).
   if (extinguish !== null && extinguish >= start && extinguish < endExclusive) {
     captureOpening(extinguish);
-    expired = -Math.max(0, liveValue);
+    if (settlement?.kind === 'void') adjustments -= Math.max(0, liveValue);
+    else expired = -Math.max(0, liveValue);
     liveMinutes = 0;
     liveValue = 0;
   }
 
-  const closing = extinguish === null || extinguish >= dayAfterMonthEnd ? liveValue : 0;
+  const closing = extinguish === null || extinguish >= endExclusive ? liveValue : 0;
   if (!openingCaptured) {
     // No event at/after the month start and no in-month write-off (a block
     // whose activity all predates M and stays outstanding): the replay's

@@ -5,7 +5,7 @@ import { settleManualExpirationDate } from './hourBlockExpiration';
 
 // Evergreen fixtures: resolve the real clock when the test runs and derive
 // every date from it, so the suite stays valid as time advances.
-const today = Temporal.Now.plainDateISO();
+const today = Temporal.Now.plainDateISO('UTC');
 
 describe('settleManualExpirationDate', () => {
   it('settles at today when the block has no scheduled expiry', () => {

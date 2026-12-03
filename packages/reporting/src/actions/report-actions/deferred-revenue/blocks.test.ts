@@ -244,10 +244,11 @@ describe('computeHourBlockMovement extinction', () => {
     expectBalanced(movement);
   });
 
-  it('writes off unburned value in the void month', () => {
+  it('reverses unburned value through adjustments in the void month', () => {
     const movement = computeHourBlockMovement('2026-03', block({ status: 'voided', voidedAt: '2026-03-15T10:00:00Z' }));
     expect(movement.opening).toBe(600000);
-    expect(movement.expired).toBe(-600000);
+    expect(movement.adjustments).toBe(-600000);
+    expect(movement.expired).toBe(0);
     expect(movement.closing).toBe(0);
     expectBalanced(movement);
   });
@@ -406,6 +407,20 @@ describe('computeHourBlockMovement extinction', () => {
 });
 
 describe('hour-block rollforward review regressions', () => {
+  it('excludes purchases, usage and expirations on the next month boundary', () => {
+    const nextMonthPurchase = computeHourBlockMovement('2026-02', block({ purchasedAt: '2026-03-01T00:00:00Z' }));
+    expect(blockContributesToMonth(nextMonthPurchase)).toBe(false);
+    const input = block({
+      expirationDate: '2026-03-01', allocations: [{ date: '2026-03-01', minutes: 240 }],
+    });
+    const feb = computeHourBlockMovement('2026-02', input);
+    expect(feb).toMatchObject({ issued: 600000, applied: 0, expired: 0, closing: 600000 });
+    const mar = computeHourBlockMovement('2026-03', input);
+    expect(mar).toMatchObject({ opening: 600000, applied: -60000, expired: -540000, closing: 0 });
+    expectBalanced(feb);
+    expectBalanced(mar);
+  });
+
   it.each([true, false])('replays usage on both sides of a same-day restoration (restore first: %s)', (restoreFirst) => {
     // Both histories start with five hours left. Restoring five hours before
     // a ten-hour draw must end at zero; a five-hour draw followed by restoring
@@ -494,12 +509,20 @@ describe('hour-block rollforward review regressions', () => {
     }
   });
 
-  it('uses an earlier void date instead of a future scheduled expiration', () => {
+  it('uses an earlier void reversal instead of a future scheduled expiration', () => {
     const movement = computeHourBlockMovement('2026-03', block({
       status: 'voided', voidedAt: '2026-03-15', expirationDate: '2026-04-30',
     }));
-    expect(movement.expired).toBe(-600000);
+    expect(movement.adjustments).toBe(-600000);
+    expect(movement.expired).toBe(0);
     expect(movement.closing).toBe(0);
+    expectBalanced(movement);
+  });
+
+  it('keeps same-month issuance and its void reversal visible without reporting breakage', () => {
+    const movement = computeHourBlockMovement('2026-02', block({ status: 'voided', voidedAt: '2026-02-15' }));
+    expect(movement).toMatchObject({ opening: 0, issued: 600000, adjustments: -600000, expired: 0, closing: 0 });
+    expect(blockContributesToMonth(movement)).toBe(true);
     expectBalanced(movement);
   });
 

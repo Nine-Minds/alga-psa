@@ -277,7 +277,7 @@ export async function loadHourBlocks(
     for (const row of allocationRows) {
       const list = allocationsByBlock.get(row.block_id) ?? [];
       const attributionDate = row.work_date
-        ? toStringValue(row.work_date)
+        ? toCalendarDateString(row.work_date)!
         : toStringValue(row.created_at);
       list.push({ date: attributionDate, minutes: toNumber(row.minutes) });
       allocationsByBlock.set(row.block_id, list);
@@ -328,7 +328,7 @@ export async function loadHourBlocks(
     purchaseAmount: toNumber(row.purchase_amount),
     status: String(row.status),
     purchasedAt: row.purchased_at ? toStringValue(row.purchased_at) : null,
-    expirationDate: row.expiration_date ? toStringValue(row.expiration_date).slice(0, 10) : null,
+    expirationDate: toCalendarDateString(row.expiration_date),
     voidedAt: row.voided_at ? toStringValue(row.voided_at) : null,
     expiredAt: expiredAtByBlock.get(row.block_id) ?? null,
     adjustments: adjustmentsByBlock.get(row.block_id) ?? [],
@@ -576,7 +576,7 @@ export interface BuildDeferredRevenueInput {
   creditInvoices: Map<string, CreditSourceInvoice>;
   bucketPeriods: RawBucketPeriodRow[];
   /** Prepaid hour blocks (non-pending, ever purchased) with allocations. */
-  hourBlocks?: RawHourBlockRow[];
+  hourBlocks: RawHourBlockRow[];
   billedFees: BilledFeeCandidate[];
   /** fixed-config base rate × quantity, keyed by `${contractLineId}\u0000${serviceId}`. */
   fixedConfigBaseRates: Map<string, number | null>;

@@ -493,7 +493,7 @@
       "status": "Status",
       "statusActive": "Actief",
       "statusExpired": "Verlopen",
-      "statusVoided": "Ongedaan gemaakt",
+      "statusVoided": "Ongeldig gemaakt",
       "statusPending": "In afwachting"
     },
     "csv": {

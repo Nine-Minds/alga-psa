@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // manuallyExpireHourBlock: settles a missing or future expiration_date to
 // today (an elapsed one is kept), flips the block to expired, and records both
@@ -53,6 +53,13 @@ function isoDaysFromToday(days: number): string {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+const originalTz = process.env.TZ;
+
+afterEach(() => {
+  vi.useRealTimers();
+  if (originalTz === undefined) delete process.env.TZ;
+  else process.env.TZ = originalTz;
+});
 
 function activeBlock(expiration_date: string | null) {
   return { block_id: 'b1', status: 'active', remaining_minutes: 210, expiration_date };
@@ -70,6 +77,19 @@ beforeEach(() => {
 });
 
 describe('manuallyExpireHourBlock', () => {
+  it.each([
+    ['America/Los_Angeles', '2026-04-01T00:30:00Z', '2026-04-01'],
+    ['Pacific/Auckland', '2026-03-31T23:30:00Z', '2026-03-31'],
+  ])('settles on the UTC audit day across a local month boundary in %s', async (zone, instant, expectedDate) => {
+    process.env.TZ = zone;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(instant));
+    state.block = activeBlock(null);
+    const result = await expire('b1', 'month-end settlement');
+    expect(result.expiration_date).toBe(expectedDate);
+    expect(auditRow().metadata.new_expiration_date).toBe(expectedDate);
+  });
+
   it('settles a future expiration date to today and records the original in the audit', async () => {
     const future = isoDaysFromToday(30);
     state.block = activeBlock(future);

@@ -30,11 +30,6 @@ function formatCents(cents: number, currency: string, formatCurrency: (value: nu
   return formatCurrency(cents / 100, currency);
 }
 
-/** Hours with one decimal, for the block detail table (minutes → hours). */
-function minutesToHours(minutes: number): string {
-  return (Math.max(0, minutes) / 60).toFixed(1);
-}
-
 /** Translated labels for hour-block statuses (HourBlockStatus values). */
 const HOUR_BLOCK_STATUS_LABELS: Record<string, { key: string; defaultValue: string }> = {
   active: { key: 'deferredRevenue.detail.statusActive', defaultValue: 'Active' },
@@ -255,6 +250,11 @@ function BucketDetailList({ details, currency, formatCurrency }: { details: Buck
 
 function HourBlockDetailList({ details, currency, formatCurrency }: { details: HourBlockDetailRow[]; currency: string; formatCurrency: (value: number, currency: string) => string }) {
   const { t } = useTranslation('msp/reports');
+  const { formatDate, formatNumber } = useFormatters();
+  const formatHours = (minutes: number) => formatNumber(Math.max(0, minutes) / 60, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   return (
     <div className="px-4 py-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
@@ -288,13 +288,13 @@ function HourBlockDetailList({ details, currency, formatCurrency }: { details: H
                       <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.contractName}</span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">{detail.purchasedAt ?? '—'}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">{detail.purchasedAt ? formatDate(detail.purchasedAt) : '—'}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">
-                    {detail.expirationDate ?? t('deferredRevenue.detail.never', { defaultValue: 'Never' })}
+                    {detail.expirationDate ? formatDate(detail.expirationDate) : t('deferredRevenue.detail.never', { defaultValue: 'Never' })}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{minutesToHours(detail.totalMinutes)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{minutesToHours(detail.minutesBurned)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{minutesToHours(detail.remainingMinutes)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.totalMinutes)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.minutesBurned)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.remainingMinutes)}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
                     {formatCents(detail.valueRemaining, currency, formatCurrency)}
                   </td>

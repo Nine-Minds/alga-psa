@@ -110,7 +110,7 @@ export function buildDeferredRevenueReportFromData(
 
   const creditRollforward = computeCreditRollforward(month, data.creditTransactions);
   const hoursRollforward = computeHoursRollforward(month, buildBucketPeriodInputs(data));
-  const blockRollforward = computeHourBlocksRollforward(month, data.hourBlocks ?? []);
+  const blockRollforward = computeHourBlocksRollforward(month, data.hourBlocks);
   const creditDetailRows = buildCreditDetailRows(
     data.creditTracking,
     data.creditTransactions,
@@ -239,8 +239,9 @@ export function buildDeferredRevenueReportFromData(
   for (const row of clientRows.values()) {
     // A zero-balance client is omitted unless it has detail that proves a
     // balance: retained credit detail (reconstructed remaining > 0 or in-month
-    // movement) or contributing bucket periods. Detail rows for fully-consumed
-    // credits or future-month credits never retain a client on their own.
+    // movement) or contributing bucket periods/hour blocks. Block details are
+    // emitted only for a nonzero opening, movement or closing; blocks settled
+    // before this month and future purchases never retain a client on their own.
     const hasOutstandingCreditDetail = row.creditDetails.some(isRetainedCreditDetail);
     if (
       !isNonZero(row.total) &&

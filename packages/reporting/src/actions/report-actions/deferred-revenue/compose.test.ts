@@ -92,6 +92,7 @@ function makeData(over: Partial<Parameters<typeof buildDeferredRevenueReportFrom
       ['inv-prepay', { invoiceId: 'inv-prepay', invoiceNumber: 'PP-1', isPrepayment: true, invoiceType: 'prepayment' }],
     ]),
     bucketPeriods,
+    hourBlocks: [],
     billedFees: [
       {
         contractLineId: 'line-1',
@@ -556,6 +557,24 @@ function hourBlock(over: Record<string, unknown> = {}) {
 }
 
 describe('buildDeferredRevenueReportFromData with prepaid hour blocks', () => {
+  it('fails when the required hour-block input is missing instead of silently omitting it', () => {
+    const { hourBlocks: _hourBlocks, ...incomplete } = makeData();
+    // Exercise a malformed runtime caller in addition to the required TS field.
+    expect(() => buildDeferredRevenueReportFromData(incomplete as ReturnType<typeof makeData>, '2026-02')).toThrow();
+  });
+
+  it('does not retain clients solely for blocks settled before the selected month', () => {
+    const report = buildDeferredRevenueReportFromData(makeData({
+      creditTransactions: [], creditTracking: [], bucketPeriods: [],
+      hourBlocks: [
+        hourBlock({ blockId: 'used', purchasedAt: '2026-01-01', allocations: [{ date: '2026-01-15', minutes: 2400 }] }),
+        hourBlock({ blockId: 'expired', purchasedAt: '2026-01-01', expirationDate: '2026-01-31' }),
+        hourBlock({ blockId: 'voided', purchasedAt: '2026-01-01', status: 'voided', voidedAt: '2026-01-31' }),
+      ],
+    }), '2026-02');
+    expect(report.sections).toEqual([]);
+  });
+
   it('rolls hour blocks into the hours movement and keeps block detail', () => {
     const report = buildDeferredRevenueReportFromData(
       makeData({
