@@ -1972,7 +1972,7 @@ export const getAllDocuments = withAuth(async (
           query = query.whereNotExists(
             tenantScopedTable(trx, 'document_associations', tenant)
               .select('*')
-              .whereRaw('document_associations.document_id = documents.document_id')
+              .whereRaw('document_associations.tenant = documents.tenant and document_associations.document_id = documents.document_id')
               .andWhere('document_associations.entity_id', filters.excludeEntityId)
               .andWhere('document_associations.entity_type', filters.excludeEntityType)
           );
@@ -1980,7 +1980,7 @@ export const getAllDocuments = withAuth(async (
         if (filters?.entityType || filters?.entityId) {
           const filterAssociationQuery = tenantScopedTable(trx, 'document_associations as filter_da', tenant)
             .select('*')
-            .whereRaw('filter_da.document_id = documents.document_id');
+            .whereRaw('filter_da.tenant = documents.tenant and filter_da.document_id = documents.document_id');
 
           if (filters?.entityType) {
             filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);
@@ -2912,7 +2912,7 @@ async function _getFolderTreeInternal(
     implicitFoldersQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = documents.document_id')
+        .whereRaw('da.tenant = documents.tenant and da.document_id = documents.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -3001,7 +3001,7 @@ export const getFolders = withAuth(async (
     implicitFoldersQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = documents.document_id')
+        .whereRaw('da.tenant = documents.tenant and da.document_id = documents.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -3054,7 +3054,7 @@ export const getDocumentsByFolder = withAuth(async (
       const associationExistsQuery = () =>
         tenantScopedTable(trx, 'document_associations as da', tenant)
           .select('*')
-          .whereRaw('da.document_id = d.document_id');
+          .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
       if (hasEntityScope) {
         query = query.whereExists(
@@ -3062,11 +3062,6 @@ export const getDocumentsByFolder = withAuth(async (
             .andWhere('da.entity_id', entityId)
             .andWhere('da.entity_type', entityType)
         );
-      } else {
-        query = query.where(function() {
-          this.whereNotExists(associationExistsQuery())
-            .orWhereExists(associationExistsQuery());
-        });
       }
 
       if (folderPath) {
@@ -3159,7 +3154,7 @@ export const getDocumentsByFolder = withAuth(async (
       if (filters?.entityType || filters?.entityId) {
         const filterAssociationQuery = tenantScopedTable(trx, 'document_associations as filter_da', tenant)
           .select('*')
-          .whereRaw('filter_da.document_id = d.document_id');
+          .whereRaw('filter_da.tenant = d.tenant and filter_da.document_id = d.document_id');
 
         if (filters?.entityType) {
           filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);
@@ -3390,7 +3385,7 @@ export const toggleFolderVisibility = withAuth(async (
     const associationExistsQuery = () =>
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id');
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
     if (folder.entity_id && folder.entity_type) {
       documentsQuery = documentsQuery.whereExists(
@@ -3491,7 +3486,7 @@ export const toggleFolderVisibilityByPath = withAuth(async (
     const associationExistsQuery = () =>
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id');
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
     if (folder.entity_id && folder.entity_type) {
       documentsQuery = documentsQuery.whereExists(
@@ -3898,7 +3893,7 @@ async function enrichFolderTreeWithCounts(
     documentsQuery = documentsQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id')
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -3984,7 +3979,7 @@ async function enrichFolderTreeWithCounts(
   if (filters?.entityType || filters?.entityId) {
     const filterAssociationQuery = tenantScopedTable(knex, 'document_associations as filter_da', tenant)
       .select('*')
-      .whereRaw('filter_da.document_id = d.document_id');
+      .whereRaw('filter_da.tenant = d.tenant and filter_da.document_id = d.document_id');
 
     if (filters?.entityType) {
       filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);
