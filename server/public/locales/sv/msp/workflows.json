@@ -1608,6 +1608,9 @@
       "contact": {
         "client_id": "Välj först en fast kund för att läsa in kontaktalternativ."
       },
+      "contact-group": {
+        "client_id": "Välj först en fast kund för att läsa in alternativ för kontaktgrupper."
+      },
       "client-location": {
         "client_id": "Välj först en fast kund för att läsa in platsalternativ."
       },
