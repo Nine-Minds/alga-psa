@@ -255,6 +255,7 @@ function buildTrx(params: {
     where(whereArgs: Record<string, unknown>) {
       if ('ticket_id' in whereArgs) {
         return {
+          forUpdate() { return this; },
           first: vi.fn(async () => currentTicket),
           update: vi.fn((data: Record<string, unknown>) => {
             ticketUpdates.push(data);

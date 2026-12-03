@@ -1850,6 +1850,9 @@
     "validateDeletionFailed": "Nie udało się zweryfikować usunięcia. Spróbuj ponownie.",
     "deleteTicketUnexpected": "Wystąpił nieoczekiwany błąd podczas usuwania zgłoszenia.",
     "action": {
+      "bundledAssignmentLocked": "To zgłoszenie jest zgrupowane; przypisanie jest zablokowane. Zaktualizuj zgłoszenie główne.",
+      "assigneeOutOfScope": "Spowodowałoby to przypisanie technikowi IT klienta pracy poza jego zakresem. Tacy technicy pracują wyłącznie nad zgłoszeniami własnego klienta, na udostępnionych im tablicach.",
+      "assigneeInvalid": "Nie można przypisać co najmniej jednego z wybranych agentów. Wybierz aktywnych agentów wewnętrznych i spróbuj ponownie.",
       "ticketNotFound": "Nie znaleziono zgłoszenia. Mogło zostać usunięte lub przeniesione. Odśwież stronę i spróbuj ponownie.",
       "ticketResourceNotFound": "Nie znaleziono zasobu zgłoszenia. Odśwież stronę i spróbuj ponownie.",
       "agentAlreadyAssigned": "Ten użytkownik jest już przypisany jako dodatkowy agent.",
@@ -1950,6 +1953,9 @@
       "deleteDenied": "Odmowa dostępu: nie można usuwać kategorii zgłoszeń"
     },
     "import": {
+      "saveRowFailed": "Nie można zapisać tego wiersza importu. Sprawdź wymagane pola i zmapowane odwołania.",
+      "teamLeadMissingRow": "Wiersz {{row}}: zespół „{{team}}” nie ma lidera",
+      "rowCreateFailed": "Wiersz {{row}}: nie udało się utworzyć zgłoszenia „{{title}}”: {{reason}}",
       "invalidValue": "Jedna z zaimportowanych wartości zgłoszenia jest nieprawidłowa. Odśwież dane referencyjne i spróbuj ponownie.",
       "conflict": "Rekord importu zgłoszeń koliduje z istniejącym rekordem. Sprawdź zduplikowanych klientów, kontakty, statusy, priorytety, kategorie lub tagi.",
       "referenceMissing": "Nie znaleziono powiązanego klienta, kontaktu, tablicy, statusu, priorytetu, kategorii, zespołu lub użytkownika. Odśwież dane referencyjne i spróbuj ponownie.",
@@ -3557,5 +3563,57 @@
     "technicianNone": "Pozostaw przypisaną osobę bez zmian",
     "handToMsp": "Przekaż do MSP",
     "noteLabelMsp": "Wspólna notatka dla MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Usługi",
+    "add": "Dodaj usługę",
+    "service": "Usługa",
+    "selectService": "Szukaj usług",
+    "currency": "Waluta",
+    "quantity": "Ilość",
+    "decreaseQuantity": "Zmniejsz ilość",
+    "increaseQuantity": "Zwiększ ilość",
+    "rate": "Cena jednostkowa",
+    "total": "Razem",
+    "description": "Opis",
+    "loading": "Ładowanie usług…",
+    "empty": "Nie dodano usług.",
+    "billed": "Zafakturowane",
+    "unbilled": "Niezafakturowane",
+    "remove": "Usuń usługę",
+    "confirmRemove": "Usunąć tę niezafakturowaną usługę ze zgłoszenia?",
+    "errors": {
+      "load": "Nie można wczytać usług. Spróbuj ponownie.",
+      "prices": "Nie można wczytać cen katalogowych. Spróbuj ponownie.",
+      "add": "Nie można dodać tej usługi. Spróbuj ponownie.",
+      "remove": "Nie można usunąć tej usługi. Spróbuj ponownie.",
+      "invalidInput": "Wybierz usługę, walutę i dodatnią całkowitą ilość.",
+      "ticketMissing": "Zgłoszenie już nie istnieje. Odśwież stronę i spróbuj ponownie.",
+      "serviceInvalid": "Wybierz aktywną usługę z opłatą stałą.",
+      "priceInvalid": "Dla tej waluty i ilości wymagana jest prawidłowa cena katalogowa.",
+      "cannotDelete": "Ta pozycja usługi została już zafakturowana lub usunięta. Odśwież stronę i spróbuj ponownie."
+    }
+  },
+  "chargeEdit": {
+    "title": "Edytuj opłatę w zgłoszeniu",
+    "save": "Zapisz zmiany",
+    "edit": "Edytuj opłatę",
+    "errors": {
+      "save": "Nie można zapisać tej opłaty. Spróbuj ponownie.",
+      "invalidInput": "Wprowadź dodatnią całkowitą ilość i opis o długości do 2000 znaków.",
+      "notEditable": "Nie można edytować zafakturowanych ani usuniętych pozycji. Odśwież stronę i spróbuj ponownie.",
+      "amountTooLarge": "Ta ilość spowodowałaby przekroczenie obsługiwanej kwoty łącznej.",
+      "serialized": "Materiały z numerem seryjnym muszą zachować ilość 1. Dodaj lub usuń pojedyncze jednostki.",
+      "trackingChanged": "Śledzenie zapasów zmieniło się po dodaniu tego materiału. Uzgodnij stan zapasów przed zmianą ilości.",
+      "locationInvalid": "Pierwotna lokalizacja magazynowa nie istnieje lub jest niespójna. Uzgodnij ten materiał przed zmianą ilości.",
+      "costCurrency": "Koszty zapasów są w różnych walutach. Uzgodnij ten materiał przed zmniejszeniem ilości."
+    }
+  },
+  "catalogFilter": {
+    "category": "Kategoria",
+    "allCategories": "Wszystkie kategorie",
+    "loading": "Ładowanie kategorii...",
+    "loadError": "Nie można wczytać kategorii. Spróbuj ponownie.",
+    "retry": "Spróbuj ponownie"
   }
 }

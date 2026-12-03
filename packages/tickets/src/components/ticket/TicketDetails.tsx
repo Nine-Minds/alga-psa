@@ -142,12 +142,12 @@ const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
 const LIVE_UPDATE_HIGHLIGHT_MS = 600;
 
 /**
- * A save that moves the ticket (its client or board) can be settled further by the server in the
- * same write: a seat technician who may no longer work the ticket is unassigned. After such a save
- * the screen re-reads the ticket instead of trusting its own merge of what it sent.
+ * Routing and assignment saves can resolve a different principal on the server:
+ * moving a ticket can unassign a seat technician, and clearing a team's principal
+ * drops its team. Re-read the saved assignment instead of merging the request.
  */
-const movesTicket = (fields: Iterable<string>): boolean =>
-    [...fields].some((field) => field === 'client_id' || field === 'board_id');
+const needsAssignmentRefresh = (fields: Iterable<string>): boolean =>
+    [...fields].some((field) => ['client_id', 'board_id', 'assigned_to', 'assigned_team_id'].includes(field));
 
 /**
  * An ITIL write the server settles in the same statement: Impact and Urgency derive the priority
@@ -1195,6 +1195,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
             const normalizedUpdatedFields = new Set(updatedFields.map((field) => normalizeTicketLiveField(field)));
 
+            if (needsAssignmentRefresh(updatedFields)) {
+                const resources = await getTicketResources(ticket.ticket_id);
+                if (isReturnedActionError(resources)) {
+                    throw resources;
+                }
+                setAdditionalAgents(resources);
+            }
             setTicket(latestTicket);
             // Resolve who made the latest write. The live-update payload carries the
             // actor's display name; without it keep the name only if it still matches.
@@ -1282,6 +1289,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         getContactByContactNameId,
         getClientById,
         getContactsByClient,
+        getTicketResources,
         isRemoteUpdateAccessError,
         router,
         ticketsListHref,
@@ -1970,9 +1978,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     if (field === 'board_id') {
                         setSavedBoardId(normalizedValue);
                     }
-
-                    // If we're changing the assigned_to field, we need to handle additional resources
-                    // This will be handled by the container component and passed back in props
                 } else {
                     // Fallback to the original implementation if no optimized handler is provided
                     const result = await updateTicket(ticket.ticket_id || '', { [field]: normalizedValue });
@@ -1985,22 +1990,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         console.log(`${field} changed to: ${normalizedValue}`);
                         if (field === 'board_id') {
                             setSavedBoardId(normalizedValue);
-                        }
-
-                        // If we're changing the assigned_to field, refresh the additional resources
-                        if (field === 'assigned_to') {
-                            try {
-                                // Refresh the additional resources
-                                const resources = await getTicketResources(ticket.ticket_id!);
-                                if (isReturnedActionError(resources)) {
-                                    handleTicketActionError(resources, t('messages.updateTicketFailed', 'Failed to update ticket'));
-                                    return;
-                                }
-                                setAdditionalAgents(resources);
-                                console.log('Additional resources refreshed after assignment change');
-                            } catch (resourceError) {
-                                console.error('Error refreshing additional resources:', resourceError);
-                            }
                         }
                     } else {
                         console.error(`Failed to update ticket ${field}`);
@@ -2023,7 +2012,10 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 setUpdatedByUser(localActor);
                 // D5: a direct priority change clears Impact and Urgency, so re-read the ticket
                 // instead of leaving the screen on the assessment the write has just cleared.
-                if (settlesItilFields([field as string], hasItilAssessment)) {
+                if (
+                    needsAssignmentRefresh([field as string])
+                    || settlesItilFields([field as string], hasItilAssessment)
+                ) {
                     await refreshTicketSnapshot([field as string]);
                 }
                 onSaved?.();
@@ -3023,7 +3015,7 @@ const handleClose = () => {
                 setActivityLogRefreshKey((value) => value + 1);
                 // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
                 if (
-                    movesTicket(Object.keys(changes))
+                    needsAssignmentRefresh(Object.keys(changes))
                     || settlesItilFields(Object.keys(changes), hasItilAssessment)
                 ) {
                     await refreshTicketSnapshot(Object.keys(changes));
@@ -3059,7 +3051,7 @@ const handleClose = () => {
                 setActivityLogRefreshKey((value) => value + 1);
                 // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
                 if (
-                    movesTicket(Object.keys(ticketChanges))
+                    needsAssignmentRefresh(Object.keys(ticketChanges))
                     || settlesItilFields(Object.keys(ticketChanges), hasItilAssessment)
                 ) {
                     await refreshTicketSnapshot(Object.keys(ticketChanges));

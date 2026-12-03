@@ -1,11 +1,10 @@
 import logger from '@alga-psa/core/logger';
 import type { BillingCatalogContext } from '@alga-psa/licensing';
 import type { OfferCatalog } from './catalog';
-import { CO_MANAGED_SEAT_OFFER_KEY } from './types';
+import { CO_MANAGED_SEAT_OFFER_KEY, OfferUnavailableError } from './types';
 
-// Bounded by the number of distinct error codes. Only the fact that a code was logged is kept, never
-// the account, price or any result: the catalog context itself has no process cache.
-const loggedFailureCodes = new Set<string>();
+// Keep log deduplication keys only. The catalog context itself has no process cache.
+const loggedFailures = new Set<string>();
 
 /** A stable, tenant-free label for a failure: its error code when it has a safe one, else its class. */
 function failureCode(error: unknown): string {
@@ -22,21 +21,31 @@ function logContextLoadFailure(error: unknown, tenantId?: string): void {
   if (tenantId) {
     // A caller that names its tenant gets an operator-diagnostic line, once per tenant and code.
     const key = `${tenantId}:${code}`;
-    if (loggedFailureCodes.has(key)) return;
-    loggedFailureCodes.add(key);
+    if (loggedFailures.has(key)) return;
+    loggedFailures.add(key);
     const raw = error instanceof Error ? error.message : String(error);
     logger.error(`[BillingCatalogProbe] purchase surface probe failed closed: tenant=${tenantId} code=${code} message=${raw.replace(KNEX_SQL_PREFIX, '')}`);
     return;
   }
-  if (loggedFailureCodes.has(code)) return;
-  loggedFailureCodes.add(code);
-  // Message carries no tenant data and no error text (which can embed ids); the code locates the cause.
-  logger.error(`[offerCatalog] Billing catalog context load failed (code ${code}); co-managed purchase and trial surfaces are closed. Logged once per process per code.`);
+  const unavailable = error instanceof OfferUnavailableError;
+  const reason = unavailable ? `, reason ${error.reason}` : '';
+  const key = `${code}${reason}`;
+  if (loggedFailures.has(key)) return;
+  loggedFailures.add(key);
+  // Only the error code and known offer reason are safe to include in render logs.
+  const message = `[offerCatalog] Billing catalog context load failed (code ${code}${reason}); co-managed purchase and trial surfaces are closed. Logged once per process per failure.`;
+  // A handled unavailable offer can be reported during any page render. Next.js surfaces
+  // console.error from server components in the development overlay.
+  if (unavailable && process.env.NODE_ENV === 'development') {
+    logger.warn(message);
+  } else {
+    logger.error(message);
+  }
 }
 
-/** Test seam: forget which failure codes were already logged. */
+/** Test seam: forget which failures were already logged. */
 export function resetLoggedContextLoadFailures(): void {
-  loggedFailureCodes.clear();
+  loggedFailures.clear();
 }
 
 /**

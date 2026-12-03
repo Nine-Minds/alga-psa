@@ -1840,6 +1840,9 @@
     "validateDeletionFailed": "Falha ao validar a exclusão. Por favor, tente novamente.",
     "deleteTicketUnexpected": "Ocorreu um erro inesperado ao excluir o ticket.",
     "action": {
+      "bundledAssignmentLocked": "Este ticket está agrupado; a atribuição está bloqueada. Atualize o ticket principal.",
+      "assigneeOutOfScope": "Isso deixaria um técnico de TI do cliente com trabalho fora do seu âmbito. Esses técnicos trabalham apenas nos tickets do próprio cliente, em quadros compartilhados com eles.",
+      "assigneeInvalid": "Não é possível atribuir um ou mais agentes selecionados. Escolha agentes internos ativos e tente novamente.",
       "ticketNotFound": "Ticket não encontrado. Ele pode ter sido excluído ou movido. Atualize a página e tente novamente.",
       "ticketResourceNotFound": "Recurso do ticket não encontrado. Atualize a página e tente novamente.",
       "agentAlreadyAssigned": "Este usuário já está atribuído como agente adicional.",
@@ -1940,6 +1943,9 @@
       "deleteDenied": "Permissão negada: não é possível eliminar categorias de tickets"
     },
     "import": {
+      "saveRowFailed": "Não foi possível salvar esta linha de importação. Verifique os campos obrigatórios e as referências mapeadas.",
+      "teamLeadMissingRow": "Linha {{row}}: a equipa \"{{team}}\" não tem um responsável",
+      "rowCreateFailed": "Linha {{row}}: não foi possível criar o ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Um dos valores de ticket importados é inválido. Atualize os dados de referência e tente novamente.",
       "conflict": "Um registro de importação de tickets conflita com um registro existente. Revise clientes, contatos, status, prioridades, categorias ou tags duplicados.",
       "referenceMissing": "Um cliente, contato, quadro, status, prioridade, categoria, equipe ou usuário referenciado não foi encontrado. Atualize os dados de referência e tente novamente.",
@@ -3535,5 +3541,57 @@
     "technicianNone": "Deixar o responsável atribuído como está",
     "handToMsp": "Passar ao MSP",
     "noteLabelMsp": "Nota partilhada para o MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Serviços",
+    "add": "Adicionar serviço",
+    "service": "Serviço",
+    "selectService": "Pesquisar serviços",
+    "currency": "Moeda",
+    "quantity": "Quantidade",
+    "decreaseQuantity": "Diminuir quantidade",
+    "increaseQuantity": "Aumentar quantidade",
+    "rate": "Preço unitário",
+    "total": "Total",
+    "description": "Descrição",
+    "loading": "Carregando serviços…",
+    "empty": "Nenhum serviço adicionado.",
+    "billed": "Faturado",
+    "unbilled": "Não faturado",
+    "remove": "Remover serviço",
+    "confirmRemove": "Remover este serviço não faturado do ticket?",
+    "errors": {
+      "load": "Não foi possível carregar os serviços. Tente novamente.",
+      "prices": "Não foi possível carregar os preços do catálogo. Tente novamente.",
+      "add": "Não foi possível adicionar este serviço. Tente novamente.",
+      "remove": "Não foi possível remover este serviço. Tente novamente.",
+      "invalidInput": "Selecione um serviço, uma moeda e uma quantidade inteira positiva.",
+      "ticketMissing": "O ticket não existe mais. Atualize a página e tente novamente.",
+      "serviceInvalid": "Selecione um serviço de taxa fixa ativo.",
+      "priceInvalid": "É necessário um preço de catálogo válido para esta moeda e quantidade.",
+      "cannotDelete": "Esta entrada de serviço já foi faturada ou removida. Atualize a página e tente novamente."
+    }
+  },
+  "chargeEdit": {
+    "title": "Editar cobrança do ticket",
+    "save": "Salvar alterações",
+    "edit": "Editar cobrança",
+    "errors": {
+      "save": "Não foi possível salvar esta cobrança. Tente novamente.",
+      "invalidInput": "Insira uma quantidade inteira positiva e uma descrição com até 2.000 caracteres.",
+      "notEditable": "Não é possível editar entradas faturadas ou removidas. Atualize a página e tente novamente.",
+      "amountTooLarge": "Esta quantidade excederia o valor total suportado.",
+      "serialized": "Os materiais com número de série devem manter a quantidade 1. Adicione ou remova unidades individuais.",
+      "trackingChanged": "O controle de inventário mudou após a adição deste material. Reconcilie o estoque antes de alterar a quantidade.",
+      "locationInvalid": "O local de estoque original está ausente ou é inconsistente. Reconcilie este material antes de alterar a quantidade.",
+      "costCurrency": "Os custos de estoque utilizam moedas diferentes. Reconcilie este material antes de reduzir a quantidade."
+    }
+  },
+  "catalogFilter": {
+    "category": "Categoria",
+    "allCategories": "Todas as categorias",
+    "loading": "Carregando categorias...",
+    "loadError": "Não foi possível carregar as categorias. Tente novamente.",
+    "retry": "Tentar novamente"
   }
 }

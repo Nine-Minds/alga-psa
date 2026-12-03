@@ -18339,12 +18339,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minimum": 0
         },
         "minimum_billable_time": {
-          "type": "number",
-          "minimum": 0
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
         },
         "round_up_to_nearest": {
-          "type": "number",
-          "minimum": 1
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
         },
         "enable_overtime": {
           "type": "boolean"
@@ -18614,12 +18616,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minimum": 0
         },
         "minimum_billable_time": {
-          "type": "number",
-          "minimum": 0
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
         },
         "round_up_to_nearest": {
-          "type": "number",
-          "minimum": 1
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
         },
         "enable_overtime": {
           "type": "boolean"
@@ -54923,7 +54927,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets",
     "displayName": "Create Ticket",
     "summary": "Create a new ticket",
-    "description": "Creates a new ticket on a specified board with the desired status and priority. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
+    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
     "tags": [
       "Work Management v1"
     ],
@@ -55058,6 +55062,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "format": "uuid",
           "nullable": true,
           "description": "Technician assignment. Use GET /api/v1/users (filtering by role, team, or name) to acquire the user_id of the assignee and submit that UUID."
+        },
+        "assigned_team_id": {
+          "type": "string",
+          "format": "uuid",
+          "nullable": true,
+          "description": "Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400."
         },
         "url": {
           "type": "string",
@@ -55597,7 +55607,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}",
     "displayName": "Update Ticket",
     "summary": "Update a ticket with optional silent-notification controls",
-    "description": "Updates one or more ticket fields. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
+    "description": "Updates one or more ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
     "tags": [
       "Work Management v1"
     ],
@@ -55669,6 +55679,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "format": "uuid"
+        },
+        "assigned_team_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents."
         },
         "priority_id": {
           "type": "string",

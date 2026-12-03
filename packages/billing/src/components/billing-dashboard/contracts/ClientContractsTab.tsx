@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { MoreVertical, Wand2, Search, Plus } from 'lucide-react';
+import { MoreVertical, Wand2, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -31,9 +31,13 @@ import {
   type DraftContractWizardData,
 } from '@alga-psa/billing/actions/contractWizardActions';
 import {
+  createRenewalDraftForQueueItem,
   listRenewalQueueRows,
+  listLapsedAutoRenewAssignments,
   markRenewalQueueItemNonRenewing,
   markRenewalQueueItemRenewing,
+  replaceRenewalDraftForQueueItem,
+  type LapsedAutoRenewRow,
   type RenewalQueueAction,
   type RenewalQueueRow,
 } from '@alga-psa/billing/actions/renewalsQueueActions';
@@ -57,23 +61,34 @@ interface ClientContractsTabProps {
 }
 
 type UpcomingRenewalWindow = '30' | '60' | '90' | 'all';
-type PendingUpcomingRenewalAction = Extract<RenewalQueueAction, 'mark_renewing' | 'mark_non_renewing'>;
+type PendingUpcomingRenewalAction = Extract<
+  RenewalQueueAction,
+  'mark_renewing' | 'mark_non_renewing' | 'create_renewal_draft' | 'replace_renewal_draft'
+>;
 
-const getAvailableActionsForStatus = (status: RenewalQueueRow['status']): RenewalQueueAction[] => {
+const getAvailableActionsForStatus = (
+  status: RenewalQueueRow['status'],
+  options: { hasLiveDraft?: boolean } = {}
+): RenewalQueueAction[] => {
+  const draftAction: RenewalQueueAction = options.hasLiveDraft ? 'replace_renewal_draft' : 'create_renewal_draft';
   if (status === 'pending') {
-    return ['mark_renewing', 'mark_non_renewing', 'create_renewal_draft', 'snooze', 'assign_owner'];
+    return ['mark_renewing', 'mark_non_renewing', draftAction, 'snooze', 'assign_owner'];
   }
   if (status === 'renewing') {
-    return ['mark_non_renewing', 'create_renewal_draft', 'snooze', 'assign_owner'];
+    return ['mark_non_renewing', draftAction, 'snooze', 'assign_owner'];
   }
   if (status === 'non_renewing') {
     return ['mark_renewing', 'assign_owner'];
   }
   if (status === 'snoozed') {
-    return ['mark_renewing', 'mark_non_renewing', 'create_renewal_draft', 'assign_owner'];
+    return ['mark_renewing', 'mark_non_renewing', draftAction, 'assign_owner'];
   }
   return ['assign_owner'];
 };
+
+/** The same live-draft signal the server computes: a linked draft still in draft status. */
+const rowHasLiveDraft = (row: Pick<RenewalQueueRow, 'created_draft_contract_id' | 'created_draft_contract_name'>): boolean =>
+  Boolean(row.created_draft_contract_id && row.created_draft_contract_name);
 
 const toWidgetRenewalRows = (rows: RenewalQueueRow[]): RenewalQueueRow[] =>
   rows.filter((row) => row.contract_type === 'fixed-term' || row.contract_type === 'evergreen');
@@ -85,6 +100,35 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   const router = useRouter();
   const [clientContracts, setClientContracts] = useState<IContractWithClient[]>([]);
   const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);
+  const [lapsedAutoRenewRows, setLapsedAutoRenewRows] = useState<LapsedAutoRenewRow[]>([]);
+  // All lapses are accessible through bounded pages.
+  const [lapsedAutoRenewBounds, setLapsedAutoRenewBounds] = useState<{ lookbackDays: number | null; truncated: boolean }>({
+    lookbackDays: null,
+    truncated: false,
+  });
+  const [loadingLapsed, setLoadingLapsed] = useState(false);
+  const loadMoreLapsed = async () => {
+    setLoadingLapsed(true);
+    try {
+      const result = await listLapsedAutoRenewAssignments(lapsedAutoRenewRows.length);
+      if (isActionPermissionError(result)) {
+        handleError(result.permissionError);
+        return;
+      }
+      setLapsedAutoRenewRows((rows) => [...rows, ...result.rows]);
+      setLapsedAutoRenewBounds((bounds) => ({ ...bounds, truncated: result.truncated }));
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setLoadingLapsed(false);
+    }
+  };
+  const [renewalDraftToReplace, setRenewalDraftToReplace] = useState<{
+    clientContractId: string;
+    contractName: string;
+    draftName: string;
+    draftDates: string;
+  } | null>(null);
   const [showClientWizard, setShowClientWizard] = useState(false);
   const [draftToResume, setDraftToResume] = useState<DraftContractWizardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,18 +161,23 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   };
 
   const refreshRenewalRows = async () => {
-    const rows = await listRenewalQueueRows();
-    if (isActionPermissionError(rows)) {
-      handleError(rows.permissionError);
+    const renewalsView = await listRenewalQueueRows();
+    if (isActionPermissionError(renewalsView)) {
+      handleError(renewalsView.permissionError);
       return;
     }
-    syncRenewalRows(rows);
+    syncRenewalRows(renewalsView.rows);
+    setLapsedAutoRenewRows(renewalsView.lapsed_auto_renewals);
+    setLapsedAutoRenewBounds({
+      lookbackDays: renewalsView.lapsed_auto_renewals_lookback_days,
+      truncated: renewalsView.lapsed_auto_renewals_truncated,
+    });
   };
 
   const fetchClientContracts = async () => {
     try {
       setIsLoading(true);
-      const [fetchedAssignments, renewalRows] = await Promise.all([
+      const [fetchedAssignments, renewalsView] = await Promise.all([
         getContractsWithClients(),
         listRenewalQueueRows(),
       ]);
@@ -136,11 +185,16 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
         setError(getErrorMessage(fetchedAssignments));
         return;
       }
-      if (isActionPermissionError(renewalRows)) {
-        handleError(renewalRows.permissionError);
+      if (isActionPermissionError(renewalsView)) {
+        handleError(renewalsView.permissionError);
         return;
       }
-      syncRenewalRows(renewalRows);
+      syncRenewalRows(renewalsView.rows);
+      setLapsedAutoRenewRows(renewalsView.lapsed_auto_renewals);
+      setLapsedAutoRenewBounds({
+        lookbackDays: renewalsView.lapsed_auto_renewals_lookback_days,
+        truncated: renewalsView.lapsed_auto_renewals_truncated,
+      });
       setClientContracts(fetchedAssignments.filter((assignment) => Boolean(assignment.client_id)));
       setError(null);
     } catch (err) {
@@ -557,7 +611,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
           ? {
               ...candidate,
               status: 'renewing',
-              available_actions: getAvailableActionsForStatus('renewing'),
+              available_actions: getAvailableActionsForStatus('renewing', { hasLiveDraft: rowHasLiveDraft(candidate) }),
             }
           : candidate
       )
@@ -592,7 +646,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
           ? {
               ...candidate,
               status: 'non_renewing',
-              available_actions: getAvailableActionsForStatus('non_renewing'),
+              available_actions: getAvailableActionsForStatus('non_renewing', { hasLiveDraft: rowHasLiveDraft(candidate) }),
             }
           : candidate
       )
@@ -616,6 +670,130 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     } finally {
       setPendingUpcomingRenewalActions((current) => ({ ...current, [rowId]: undefined }));
     }
+  };
+
+  /**
+   * "Create renewal draft" from the queue (and from the lapsed list): builds the successor
+   * contract from the expiring one and opens it for review. A row that already has a live
+   * linked draft links to it and offers the explicit replacement instead.
+   */
+  const handleCreateRenewalDraft = async (
+    row: { client_contract_id: string },
+    options: { replace?: boolean } = {}
+  ) => {
+    const rowId = row.client_contract_id;
+    const action: PendingUpcomingRenewalAction = options.replace ? 'replace_renewal_draft' : 'create_renewal_draft';
+    setPendingUpcomingRenewalActions((current) => ({ ...current, [rowId]: action }));
+
+    try {
+      const result = options.replace
+        ? await replaceRenewalDraftForQueueItem(rowId)
+        : await createRenewalDraftForQueueItem(rowId);
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        toast.error(getErrorMessage(result));
+        await refreshRenewalRows();
+        return;
+      }
+      await refreshRenewalRows();
+      onRefreshNeeded?.();
+      // A lapsed term's successor cannot open the day after an end date months in the past
+      // (that would back-bill the gap), so it opens today. Say so: the dates on the draft
+      // that opens next are not the ones the operator would expect from the old term.
+      if (result.starts_after_lapse && result.start_date) {
+        toast.success(
+          t('clientContracts.toasts.renewalDraftStartsToday', {
+            defaultValue:
+              'This term had already ended, so the renewal draft starts today ({{date}}), not the day after the old end date. Review its dates before activating it.',
+            date: formatDateValue(result.start_date),
+          }),
+          { duration: 8000 },
+        );
+      }
+      navigateToContract(result.created_draft_contract_id, result.draft_client_contract_id);
+    } catch (mutationError) {
+      const message = mutationError instanceof Error
+        ? mutationError.message
+        : t('clientContracts.toasts.failedToCreateRenewalDraft', { defaultValue: 'Failed to create the renewal draft' });
+      toast.error(message);
+      await refreshRenewalRows();
+    } finally {
+      setPendingUpcomingRenewalActions((current) => ({ ...current, [rowId]: undefined }));
+      setRenewalDraftToReplace(null);
+    }
+  };
+
+  const describeLinkedDraftDates = (row: {
+    created_draft_start_date?: string | null;
+    created_draft_end_date?: string | null;
+  }): string => {
+    const start = formatDateValue(row.created_draft_start_date ?? undefined);
+    const end = row.created_draft_end_date
+      ? formatDateValue(row.created_draft_end_date)
+      : t('clientContracts.upcoming.openEnded', { defaultValue: 'open-ended' });
+    return `${start} – ${end}`;
+  };
+
+  const renderLinkedDraftCell = (row: {
+    created_draft_contract_id?: string | null;
+    created_draft_contract_name?: string | null;
+    created_draft_client_contract_id?: string | null;
+    created_draft_start_date?: string | null;
+    created_draft_end_date?: string | null;
+  }) => {
+    if (!row.created_draft_contract_id || !row.created_draft_contract_name) {
+      return <span className="text-[rgb(var(--color-text-400))]">{t('contractsList.empty.dash', { defaultValue: '—' })}</span>;
+    }
+    return (
+      <button
+        type="button"
+        data-testid="upcoming-renewals-linked-draft-link"
+        className="text-left text-[rgb(var(--color-primary-600))] hover:underline"
+        onClick={(event) => {
+          event.stopPropagation();
+          navigateToContract(row.created_draft_contract_id!, row.created_draft_client_contract_id ?? undefined);
+        }}
+      >
+        <span className="block">{row.created_draft_contract_name}</span>
+        <span className="block text-xs text-[rgb(var(--color-text-500))]">{describeLinkedDraftDates(row)}</span>
+      </button>
+    );
+  };
+
+  const renderRenewalModeCell = (row: RenewalQueueRow) => {
+    if (row.status === 'non_renewing') {
+      return <span>{t('clientContracts.upcoming.status.nonRenewing', { defaultValue: 'Non-renewing' })}</span>;
+    }
+    if (row.status === 'completed') {
+      return <span>{t('clientContracts.upcoming.status.completed', { defaultValue: 'Completed' })}</span>;
+    }
+    if (row.effective_renewal_mode === 'auto' && row.contract_type === 'fixed-term' && row.auto_renews_on) {
+      return (
+        <span data-testid="upcoming-renewals-auto-renew-cell">
+          {t('clientContracts.upcoming.renewal.auto', {
+            defaultValue: 'Auto-renews {{date}}',
+            date: formatDateValue(row.auto_renews_on),
+          })}
+          {row.renewal_term_months
+            ? ` · ${t('clientContracts.upcoming.renewal.termMonths', {
+              defaultValue: '{{count}} mo',
+              count: row.renewal_term_months,
+            })}`
+            : row.auto_renews_until
+              ? ` · ${t('clientContracts.upcoming.renewal.until', {
+                defaultValue: 'until {{date}}',
+                date: formatDateValue(row.auto_renews_until),
+              })}`
+              : ''}
+        </span>
+      );
+    }
+    if (row.effective_renewal_mode === 'manual') {
+      return <span>{t('clientContracts.upcoming.renewal.manual', { defaultValue: 'Manual' })}</span>;
+    }
+    if (row.effective_renewal_mode === 'none') {
+      return <span>{t('clientContracts.upcoming.renewal.none', { defaultValue: 'None' })}</span>;
+    }
+    return <span className="text-[rgb(var(--color-text-400))]">{t('contractsList.empty.dash', { defaultValue: '—' })}</span>;
   };
 
   const upcomingRenewalColumns: ColumnDefinition<RenewalQueueRow>[] = [
@@ -642,6 +820,16 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       ),
     },
     {
+      title: t('clientContracts.upcoming.columns.renewal', { defaultValue: 'Renewal' }),
+      dataIndex: 'effective_renewal_mode',
+      render: (_value: RenewalQueueRow['effective_renewal_mode'], record) => renderRenewalModeCell(record),
+    },
+    {
+      title: t('clientContracts.upcoming.columns.renewalDraft', { defaultValue: 'Renewal draft' }),
+      dataIndex: 'created_draft_contract_id',
+      render: (_value: string | null | undefined, record) => renderLinkedDraftCell(record),
+    },
+    {
       title: t('clientContracts.upcoming.columns.decisionDue', { defaultValue: 'Decision Due' }),
       dataIndex: 'decision_due_date',
       render: (value: string | undefined) => formatDateValue(value),
@@ -649,8 +837,19 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.daysUntilDue', { defaultValue: 'Days Until Due' }),
       dataIndex: 'days_until_due',
-      render: (value: number | undefined) =>
-        (typeof value === 'number' ? String(value) : t('contractsList.empty.dash', { defaultValue: '—' })),
+      render: (value: number | undefined) => {
+        if (typeof value !== 'number') {
+          return t('contractsList.empty.dash', { defaultValue: '—' });
+        }
+        // An overdue decision stays visible (the term itself has not ended yet).
+        return value < 0 ? (
+          <Badge variant="warning" data-testid="upcoming-renewals-overdue-badge">
+            {t('clientContracts.upcoming.overdueDays', { defaultValue: '{{count}} days overdue', count: Math.abs(value) })}
+          </Badge>
+        ) : (
+          String(value)
+        );
+      },
     },
     {
       title: t('clientContracts.upcoming.columns.status', { defaultValue: 'Status' }),
@@ -663,9 +862,11 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       render: (_value: string, row: RenewalQueueRow) => {
         const hasMarkRenewing = row.available_actions.includes('mark_renewing');
         const hasMarkNonRenewing = row.available_actions.includes('mark_non_renewing');
+        const hasCreateRenewalDraft = row.available_actions.includes('create_renewal_draft');
+        const hasReplaceRenewalDraft = row.available_actions.includes('replace_renewal_draft');
         const isPending = Boolean(pendingUpcomingRenewalActions[row.client_contract_id]);
 
-        if (!hasMarkRenewing && !hasMarkNonRenewing) {
+        if (!hasMarkRenewing && !hasMarkNonRenewing && !hasCreateRenewalDraft && !hasReplaceRenewalDraft) {
           return <span className="text-[rgb(var(--color-text-400))]">{t('contractsList.empty.dash', { defaultValue: '—' })}</span>;
         }
 
@@ -720,8 +921,105 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   {t('clientContracts.upcoming.actions.markNonRenewing', { defaultValue: 'Mark non-renewing' })}
                 </DropdownMenuItem>
               )}
+              {hasCreateRenewalDraft && (
+                <DropdownMenuItem
+                  data-testid="upcoming-renewals-action-create-renewal-draft"
+                  disabled={isPending}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void handleCreateRenewalDraft(row);
+                  }}
+                >
+                  {t('clientContracts.upcoming.actions.createRenewalDraft', { defaultValue: 'Create renewal draft' })}
+                </DropdownMenuItem>
+              )}
+              {hasReplaceRenewalDraft && (
+                <DropdownMenuItem
+                  data-testid="upcoming-renewals-action-replace-renewal-draft"
+                  disabled={isPending}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setRenewalDraftToReplace({
+                      clientContractId: row.client_contract_id,
+                      contractName: row.contract_name ?? row.contract_id,
+                      draftName: row.created_draft_contract_name ?? row.created_draft_contract_id ?? '',
+                      draftDates: describeLinkedDraftDates(row),
+                    });
+                  }}
+                >
+                  {t('clientContracts.upcoming.actions.replaceRenewalDraft', { defaultValue: 'Replace renewal draft' })}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
+        );
+      },
+    },
+  ];
+
+  /**
+   * Read-only listing of auto-renew assignments whose term already ended (pre-fix silent
+   * stops and any future missed run). Nothing here revives or back-bills: the operator
+   * creates a renewal draft, adjusts its dates and activates it — or confirms non-renewal.
+   */
+  const lapsedAutoRenewColumns: ColumnDefinition<LapsedAutoRenewRow>[] = [
+    {
+      title: t('clientContracts.upcoming.columns.client', { defaultValue: 'Client' }),
+      dataIndex: 'client_name',
+      render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
+    },
+    {
+      title: t('clientContracts.upcoming.columns.contract', { defaultValue: 'Contract' }),
+      dataIndex: 'contract_name',
+      render: (value: string | null, record) =>
+        typeof value === 'string' && value.trim().length > 0 ? value : record.contract_id,
+    },
+    {
+      title: t('clientContracts.lapsed.columns.endedOn', { defaultValue: 'Term ended' }),
+      dataIndex: 'end_date',
+      render: (value: string) => formatDateValue(value),
+    },
+    {
+      title: t('clientContracts.lapsed.columns.daysSinceEnd', { defaultValue: 'Days since end' }),
+      dataIndex: 'days_since_end',
+      render: (value: number) => String(value),
+    },
+    {
+      title: t('clientContracts.upcoming.columns.renewalDraft', { defaultValue: 'Renewal draft' }),
+      dataIndex: 'created_draft_contract_id',
+      render: (_value: string | null | undefined, record) => renderLinkedDraftCell(record),
+    },
+    {
+      title: t('clientContracts.upcoming.columns.actions', { defaultValue: 'Actions' }),
+      dataIndex: 'client_contract_id',
+      render: (_value: string, row: LapsedAutoRenewRow) => {
+        const isPending = Boolean(pendingUpcomingRenewalActions[row.client_contract_id]);
+        const hasReplaceRenewalDraft = row.available_actions.includes('replace_renewal_draft');
+        return (
+          <Button
+            id={`lapsed-auto-renew-create-draft-${row.client_contract_id}`}
+            variant="ghost"
+            size="sm"
+            disabled={isPending}
+            data-testid="lapsed-auto-renew-action-create-renewal-draft"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (hasReplaceRenewalDraft) {
+                setRenewalDraftToReplace({
+                  clientContractId: row.client_contract_id,
+                  contractName: row.contract_name ?? row.contract_id,
+                  draftName: row.created_draft_contract_name ?? row.created_draft_contract_id ?? '',
+                  draftDates: describeLinkedDraftDates(row),
+                });
+                return;
+              }
+              void handleCreateRenewalDraft(row);
+            }}
+          >
+            {hasReplaceRenewalDraft
+              ? t('clientContracts.upcoming.actions.replaceRenewalDraft', { defaultValue: 'Replace renewal draft' })
+              : t('clientContracts.upcoming.actions.createRenewalDraft', { defaultValue: 'Create renewal draft' })}
+          </Button>
         );
       },
     },
@@ -738,7 +1036,9 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
 
   const filteredUpcomingRenewals = renewalRows.filter((row) => {
     const daysUntilDue = row.days_until_due ?? Number.MAX_SAFE_INTEGER;
-    if (renewalsWindow !== 'all' && (daysUntilDue < 0 || daysUntilDue > Number(renewalsWindow))) {
+    // Overdue rows (negative days) stay in every window: their term has not ended yet, so
+    // an upcoming auto-renewal can still be marked non-renewing in time.
+    if (renewalsWindow !== 'all' && daysUntilDue > Number(renewalsWindow)) {
       return false;
     }
 
@@ -810,18 +1110,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
             <TabsContent value="contracts">
               <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="relative max-w-md w-full">
-                  <Search
-                    className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    type="text"
+                  <SearchInput
                     placeholder={t('clientContracts.search.placeholder', {
                       defaultValue: 'Search by client or contract...',
                     })}
                     value={clientSearchTerm}
                     onChange={(event) => setClientSearchTerm(event.target.value)}
-                    className="pl-10"
+                    onClear={() => setClientSearchTerm('')}
+                    className="w-full h-9 text-sm"
                     aria-label={t('clientContracts.search.ariaLabel', { defaultValue: 'Search client contracts' })}
                   />
                 </div>
@@ -905,18 +1201,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
               </section>
 
               <div className="mb-4 relative max-w-md w-full">
-                <Search
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  type="text"
+                <SearchInput
                   placeholder={t('clientContracts.upcoming.filterPlaceholder', {
                     defaultValue: 'Filter upcoming renewals...',
                   })}
                   value={renewalsSearchTerm}
                   onChange={(event) => setRenewalsSearchTerm(event.target.value)}
-                  className="pl-10"
+                  onClear={() => setRenewalsSearchTerm('')}
+                  className="w-full h-9 text-sm"
                   aria-label={t('clientContracts.upcoming.filterAriaLabel', {
                     defaultValue: 'Filter upcoming renewals',
                   })}
@@ -942,6 +1234,43 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   rowClassName={() => 'cursor-pointer'}
                 />
               )}
+
+              {lapsedAutoRenewRows.length > 0 && (
+                <section className="mt-6" data-testid="lapsed-auto-renewals-section">
+                  <h3 className="text-sm font-semibold">
+                    {t('clientContracts.lapsed.title', { defaultValue: 'Lapsed auto-renew contracts' })}
+                  </h3>
+                  <p className="mb-3 text-xs text-[rgb(var(--color-text-500))]">
+                    {t('clientContracts.lapsed.description', {
+                      defaultValue: 'Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.',
+                    })}
+                    {' '}
+                    {lapsedAutoRenewBounds.truncated && (
+                      <>
+                        {' '}
+                        <span data-testid="lapsed-auto-renewals-truncated">
+                          {t('clientContracts.lapsed.truncated', {
+                            defaultValue: 'Only the most recent {{shown}} are listed.',
+                            shown: lapsedAutoRenewRows.length,
+                          })}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                  <DataTable id="client-contract-lapsed-auto-renewals-table"
+                    data={lapsedAutoRenewRows}
+                    columns={lapsedAutoRenewColumns}
+                    pagination
+                    onRowClick={(record) => navigateToContract(record.contract_id, record.client_contract_id)}
+                    rowClassName={() => 'cursor-pointer'}
+                  />
+                  {lapsedAutoRenewBounds.truncated && (
+                    <Button id="load-more-lapsed-renewals" disabled={loadingLapsed} onClick={loadMoreLapsed}>
+                      {t('clientContracts.lapsed.loadMore', { defaultValue: 'Next' })}
+                    </Button>
+                  )}
+                </section>
+              )}
             </TabsContent>
           </Tabs>
         </Box>
@@ -961,6 +1290,32 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
           onRefreshNeeded?.();
         }}
         editingContract={draftToResume}
+      />
+      <ConfirmationDialog
+        id="client-contracts-tab-replace-renewal-draft-confirmation"
+        isOpen={!!renewalDraftToReplace}
+        onClose={() => setRenewalDraftToReplace(null)}
+        onConfirm={() => {
+          if (renewalDraftToReplace) {
+            void handleCreateRenewalDraft(
+              { client_contract_id: renewalDraftToReplace.clientContractId },
+              { replace: true }
+            );
+          }
+        }}
+        title={t('clientContracts.dialogs.replaceRenewalDraft.title', { defaultValue: 'Replace renewal draft?' })}
+        message={
+          renewalDraftToReplace
+            ? t('clientContracts.dialogs.replaceRenewalDraft.message', {
+              defaultValue: 'The renewal draft "{{draftName}}" ({{draftDates}}) is linked to {{contractName}}. Replacing it unlinks that draft — it stays as an ordinary draft contract and will no longer complete this renewal — and creates a new draft for the term now ending.',
+              draftName: renewalDraftToReplace.draftName,
+              draftDates: renewalDraftToReplace.draftDates,
+              contractName: renewalDraftToReplace.contractName,
+            })
+            : ''
+        }
+        cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
+        confirmLabel={t('clientContracts.upcoming.actions.replaceRenewalDraft', { defaultValue: 'Replace renewal draft' })}
       />
       <ConfirmationDialog
         id="client-contracts-tab-delete-confirmation"

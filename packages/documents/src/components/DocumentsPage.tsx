@@ -211,12 +211,14 @@ export default function DocumentsPage() {
           console.error('Failed to fetch entity types or response was not an array:', dbEntityTypes);
           setEntityTypeOptions([{ value: 'all_entities', label: 'All Entity Types' }]);
         }
-
-        setInitialized(true);
       } catch (error) {
         if (mounted) {
           setError('Failed to initialize');
           handleError(error, 'Failed to initialize');
+        }
+      } finally {
+        if (mounted) {
+          setInitialized(true);
         }
       }
     };

@@ -8454,11 +8454,15 @@ components:
           type: number
           minimum: 0
         minimum_billable_time:
-          type: number
+          type: integer
           minimum: 0
+          description: Contract-line minimum billable whole minutes for Hourly lines; 0 =
+            no minimum.
         round_up_to_nearest:
-          type: number
-          minimum: 1
+          type: integer
+          minimum: 0
+          description: Contract-line round-up interval in whole minutes for Hourly lines;
+            0 = no rounding.
         enable_overtime:
           type: boolean
         overtime_rate:
@@ -8536,11 +8540,15 @@ components:
           type: number
           minimum: 0
         minimum_billable_time:
-          type: number
+          type: integer
           minimum: 0
+          description: Contract-line minimum billable whole minutes for Hourly lines; 0 =
+            no minimum.
         round_up_to_nearest:
-          type: number
-          minimum: 1
+          type: integer
+          minimum: 0
+          description: Contract-line round-up interval in whole minutes for Hourly lines;
+            0 = no rounding.
         enable_overtime:
           type: boolean
         overtime_rate:
@@ -18226,6 +18234,19 @@ components:
         board_id:
           type: string
           format: uuid
+        assigned_to:
+          type:
+            - string
+            - "null"
+          format: uuid
+        assigned_team_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Assigns the team lead when no primary assignee is set, preserves an
+            explicit or existing assignee, and adds active team members as
+            additional agents. A team without a lead is refused with HTTP 400.
         priority_id:
           type: string
           format: uuid
@@ -18398,6 +18419,16 @@ components:
             - string
             - "null"
           format: uuid
+        assigned_team_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Assigns the team lead when no primary assignee is set, preserves an
+            explicit or existing assignee, and adds active team members as
+            additional agents. A team without a lead is refused with HTTP 400.
+            Null clears the team while keeping the assignee and additional
+            agents.
         priority_id:
           type: string
           format: uuid
@@ -100545,10 +100576,13 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     post:
       summary: Create ticket
-      description: Creates ticket via ApiTicketController.create(). Optional
-        suppression flags make this operation silent for customer notifications
-        or for all human notifications while preserving audit, workflow, and
-        webhook records.
+      description: Creates ticket via ApiTicketController.create(). Supplying
+        assigned_team_id assigns the lead when no user is supplied and adds
+        active members as additional agents; an explicit user is preserved.
+        Teams without a lead are now refused with 400. Optional suppression
+        flags make this operation silent for customer notifications or for all
+        human notifications while preserving audit, workflow, and webhook
+        records.
       tags:
         - Work Management v1
       security:
@@ -101407,9 +101441,15 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     put:
       summary: Update ticket
-      description: Updates ticket fields. Optional suppression flags make this
-        operation silent for customer notifications or for all human
-        notifications while preserving audit, workflow, and webhook records.
+      description: Updates ticket fields. Supplying assigned_team_id preserves an
+        explicit or existing assignee, otherwise assigns the lead, and adds
+        active members as additional agents. Teams without a lead are now
+        refused with 400. Null assigned_team_id clears the team while retaining
+        the assignee and resources. Setting assigned_to to null without
+        supplying a team also removes the team and all additional agents.
+        Optional suppression flags make this operation silent for customer
+        notifications or for all human notifications while preserving audit,
+        workflow, and webhook records.
       tags:
         - Work Management v1
       security:

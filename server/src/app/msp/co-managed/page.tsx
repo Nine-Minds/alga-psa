@@ -44,7 +44,7 @@ export default async function CoManagedPage({ searchParams }: { searchParams?: P
   // Commercial eligibility alone gets the pool and nothing else: no client query is even read, so a
   // `clientId` confers no authority, and none of the operational readers mount.
   if (access.commercial && !access.operational) return <CoManagedPurchaseOverview />;
-  if (access.trial && !access.operational) return <CoManagedSeatTrialSection />;
+  if (access.trial && !access.operational) return <CoManagedSeatTrialSection standalone />;
   if (!access.served) notFound();
   const clientId = (await searchParams)?.clientId;
   // The pool's "free to allocate" line links to Clients only for an actor who may open them.

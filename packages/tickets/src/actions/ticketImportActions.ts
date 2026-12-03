@@ -1,5 +1,7 @@
 'use server';
 
+import { TeamAssignmentError } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { ticketActionErrorFrom } from './ticketActionErrors';
 import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { Knex } from 'knex';
@@ -49,6 +51,10 @@ import {
 type TicketImportActionError = ActionMessageError | ActionPermissionError;
 
 function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | null {
+  if (error instanceof TeamAssignmentError ||
+      (error as { code?: string } | null)?.code === 'HUMAN_WORK_ASSIGNEE_INVALID') {
+    return ticketActionErrorFrom(error);
+  }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
@@ -111,27 +117,26 @@ async function localizedActionErrorText(payload: unknown, fallback: string): Pro
 
 // Reported as a bare string rather than returned as a payload, so withAuth's
 // boundary never sees the messageKey. Localize before flattening.
+async function localizeTicketImportError(error: TicketImportActionError): Promise<string> {
+  const candidate = (await localizeActionError(error)) as unknown as {
+    actionError?: unknown;
+    permissionError?: unknown;
+  };
+  return typeof candidate.actionError === 'string'
+    ? candidate.actionError
+    : String(candidate.permissionError ?? 'Ticket import failed');
+}
+
 async function ticketImportRowErrorMessage(error: unknown): Promise<string> {
   const expected = ticketImportActionErrorFrom(error);
   if (expected) {
-    return localizedActionErrorText(expected, 'Ticket import failed');
+    return localizeTicketImportError(expected);
   }
 
-  const dbError = error as { code?: string; column?: string; constraint?: string };
-  if (dbError?.code === '23505') {
-    return 'A matching record already exists.';
-  }
-  if (dbError?.code === '23503') {
-    return 'A referenced client, contact, board, status, priority, category, team, or user was not found.';
-  }
-  if (dbError?.code === '23502') {
-    return `Missing required value${dbError.column ? `: ${dbError.column}` : ''}.`;
-  }
-  if (dbError?.code === '23514') {
-    return 'One of the imported values is invalid for this field.';
-  }
-
-  return 'Unable to save this import row. Check required fields and mapped references.';
+  return localizeTicketImportError(actionError(
+    'Unable to save this import row. Check required fields and mapped references.',
+    'features/tickets:errors.import.saveRowFailed',
+  ));
 }
 
 // ---------------------------------------------------------------------------
@@ -486,7 +491,7 @@ export const importTickets = withAuth(async (
     const ticketNumbers: string[] = [];
 
     // Helper: run an insert inside a savepoint so a failure doesn't poison the transaction
-    async function safeInsert<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
+    async function safeInsert<T>(label: string, fn: () => Promise<T>, ticketRow?: { rowNumber: number; title: string }): Promise<T | null> {
       const sp = `sp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await trx.raw(`SAVEPOINT ${sp}`);
       try {
@@ -496,7 +501,13 @@ export const importTickets = withAuth(async (
       } catch (err) {
         await trx.raw(`ROLLBACK TO SAVEPOINT ${sp}`);
         const msg = await ticketImportRowErrorMessage(err);
-        errors.push(`${label}: ${msg}`);
+        errors.push(ticketRow
+          ? await localizeTicketImportError(actionError(
+            `${label}: ${msg}`,
+            'features/tickets:errors.import.rowCreateFailed',
+            { row: ticketRow.rowNumber, title: ticketRow.title, reason: msg },
+          ))
+          : `${label}: ${msg}`);
         return null;
       }
     }
@@ -704,8 +715,24 @@ export const importTickets = withAuth(async (
       isClosed: boolean;
     }
     const resolvedTickets: ResolvedTicket[] = [];
+    const requestedTeamIds = [...new Set(processedTickets.map((ticket) => ticket.assigned_team_id).filter(Boolean))];
+    const teams = requestedTeamIds.length > 0
+      ? await tenantScopedTable('teams').whereIn('team_id', requestedTeamIds).select('team_id', 'team_name', 'manager_id')
+      : [];
+    const teamsById = new Map(teams.map((team) => [team.team_id, team]));
 
     for (const ticket of processedTickets) {
+      const team = ticket.assigned_team_id ? teamsById.get(ticket.assigned_team_id) : undefined;
+      if (team && !team.manager_id) {
+        ticketsSkipped++;
+        errors.push(await localizeTicketImportError(actionError(
+          `Row ${ticket.rowNumber}: team "${team.team_name}" has no team lead`,
+          'features/tickets:errors.import.teamLeadMissingRow',
+          { row: ticket.rowNumber, team: team.team_name },
+        )));
+        continue;
+      }
+
       if (!ticket.title) {
         ticketsSkipped++;
         warnings.push(`Row ${ticket.rowNumber}: Skipped — title is missing`);
@@ -959,7 +986,8 @@ export const importTickets = withAuth(async (
 
           const created = await safeInsert(
             `Row ${rt.ticket.rowNumber}: Failed to create ticket "${rt.ticket.title}"`,
-            () => createSingleTicket(rt)
+            () => createSingleTicket(rt),
+            { rowNumber: rt.ticket.rowNumber, title: rt.ticket.title! },
           );
           if (created) {
             ticketsCreated++;

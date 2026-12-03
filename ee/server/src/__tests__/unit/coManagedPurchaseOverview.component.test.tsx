@@ -88,6 +88,22 @@ describe('purchase-only co-managed overview', () => {
     for (const reader of Object.values(mocks.readers)) expect(reader).not.toHaveBeenCalled();
   });
 
+  it('groups the active trial actions in a wrapping row and styles the setup link as a button', async () => {
+    mocks.offer.mockResolvedValue({ canStart: false, canPurchase: true, clientId: 'pilot-client',
+      pilot: { trialId: 'pilot', status: 'active', pendingPurchase: null } });
+    renderOnMspRoute(<CoManagedSeatTrial />, '/msp/co-managed');
+
+    const setup = await screen.findByRole('link', { name: 'Open client Seat setup' });
+    const keep = screen.getByRole('button', { name: 'Keep this seat' });
+    const refresh = screen.getByRole('button', { name: 'Refresh trial' });
+    expect(setup).toHaveAttribute('href', '/msp/clients/pilot-client?tab=co-managed');
+    expect(setup).toHaveClass('inline-flex', 'border');
+    expect(refresh).toHaveClass('border');
+    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-3');
+    expect(setup.parentElement).toContainElement(keep);
+    expect(setup.parentElement).toContainElement(refresh);
+  });
+
   it('shows local cutoffs on a bound client and requires confirmation before taking a spare paid seat', async () => {
     const base = new Date('2026-11-20T06:00:00');
     const deadline = new Date('2026-11-29T18:00:00');
@@ -118,7 +134,7 @@ describe('purchase-only co-managed overview', () => {
     expect(screen.getByText(/Un poste payant coûte 11,49\s€ par mois/)).toBeInTheDocument();
     expect(screen.getByText('Abonnement de base suspendu')).toBeInTheDocument();
     expect(screen.getByText('Achat en attente de vérification')).toBeInTheDocument();
-    expect(screen.getByText(/L’essai du poste se termine le 29\/11\/2026.*18:00:00\./)).toBeInTheDocument();
+    expect(screen.getByText(/L’essai du poste se termine le 29\/11\/2026.*18:00\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reprendre l’achat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Rétablir l’accès de base dans Compte' })).toHaveAttribute(
       'href', '/msp/account?seatTrialClient=pilot-client',

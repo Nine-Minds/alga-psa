@@ -243,6 +243,11 @@ export function buildTicketAssignedPayload(
     extras?: Record<string, unknown>;
   }
 ) {
+  // Keep structured team changes on update/live events only. Older assignment
+  // subscribers interpret this key as a UUID; teams travel as assignedTeamId.
+  const changes = input.changes === undefined ? undefined : Object.fromEntries(
+    Object.entries(input.changes).filter(([field]) => field !== 'assigned_team_id')
+  );
   return builtWorkflowPayload('TICKET_ASSIGNED', {
     ticketId: input.ticketId,
     ...withDefined({
@@ -254,7 +259,7 @@ export function buildTicketAssignedPayload(
       newAssigneeId: input.newAssigneeId,
       newAssigneeType: input.newAssigneeType,
       assignedAt: input.assignedAt,
-      changes: input.changes,
+      changes,
     }),
     ...suppressionFields(input),
     ...input.extras,

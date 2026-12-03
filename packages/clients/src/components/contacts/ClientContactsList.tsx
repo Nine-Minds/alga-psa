@@ -23,7 +23,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Eye, ExternalLink, MoreVertical, Pen } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -660,12 +660,13 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             ]}
           />}
           {/* W7 (roast gap): a client with dozens of contacts had no search. */}
-          <Input
+          <SearchInput
             id="client-contacts-search"
             placeholder={t('clientContactsList.filter.searchPlaceholder', { defaultValue: 'Search contacts...' })}
             value={searchTerm}
             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-            className="h-[38px] text-sm"
+            onClear={() => { setSearchTerm(''); setCurrentPage(1); }}
+            className="h-[38px] text-sm w-full"
             containerClassName="w-[220px]"
           />
         </div>
