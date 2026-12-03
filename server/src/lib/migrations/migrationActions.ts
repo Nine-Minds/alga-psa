@@ -265,20 +265,41 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
   // be consumed by an unrelated CE worker in an enterprise deployment.
   await initializeJobRunner();
   const runner = await getJobRunner();
-  const { jobId } = await runner.scheduleJob('migration_apply', {
-    tenantId: tenant,
-    metadata: { user_id: userId, migrationJobId },
-    migrationJobId,
-    userId,
-  });
-  if (!jobId) {
-    throw new Error('Migration job scheduling completed without returning a job id.');
+  // A runner may start the handler before scheduleJob returns. Claim the ready
+  // migration first so the worker sees a runnable state and concurrent Apply
+  // requests cannot dispatch it twice.
+  const queuedAt = new Date();
+  const claimed = await db.table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, state: 'ready' })
+    .update({ state: 'queued', job_id: null, queued_at: queuedAt, updated_at: knex.fn.now() });
+  if (!claimed) {
+    throw new Error('Only a job with a clean preflight can run. Preflight it first.');
   }
 
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-    state: 'queued',
+  let jobId: string;
+  try {
+    const scheduled = await runner.scheduleJob('migration_apply', {
+      tenantId: tenant,
+      metadata: { user_id: userId, migrationJobId },
+      migrationJobId,
+      userId,
+    });
+    if (!scheduled.jobId) {
+      throw new Error('Migration job scheduling completed without returning a job id.');
+    }
+    jobId = scheduled.jobId;
+  } catch (error) {
+    // A worker may already have started even when dispatch reports an error.
+    // Restore only our still-queued claim, never a worker's newer state.
+    await db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: queuedAt })
+      .update({ state: 'ready', job_id: job.job_id ?? null, queued_at: job.queued_at ?? null, updated_at: knex.fn.now() });
+    throw error;
+  }
+
+  // Link the runner without overwriting applying/completed (or a newer run).
+  await db.table('migration_jobs').where({ migration_job_id: migrationJobId, queued_at: queuedAt }).update({
     job_id: jobId,
-    queued_at: knex.fn.now(),
     updated_at: knex.fn.now(),
   });
 
