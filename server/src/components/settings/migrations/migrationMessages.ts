@@ -1,5 +1,6 @@
 /** Machine codes cross the server boundary; language is chosen at rendering. */
 const messages: Record<string, string> = {
+  "CONTACT_LOCATION_NOT_APPLIED": "Contact location {{locationId}} has not been imported. Resolve the location failure and retry the import.",
   "BOARD_REQUIRED": "Select a destination board in this tenant.",
   "BOARD_STATUS_INVALID": "The selected status is not valid for the destination board. Select it again.",
   "BOARD_PRIORITY_INVALID": "The selected priority is not valid for the destination board. Select it again.",
@@ -10,7 +11,19 @@ const messages: Record<string, string> = {
   "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number."
 };
 
-export function translateMigrationMessage(message: string, t: (key: string, options: { defaultValue: string }) => string): string {
+export function translateMigrationMessage(message: string, t: (key: string, options: { defaultValue: string; locationId?: string }) => string): string {
+  // Outcomes store strings for compatibility; parameterized failures carry a
+  // code and structured context rather than server-selected English prose.
+  if (message.startsWith('{')) {
+    try {
+      const detail = JSON.parse(message);
+      if (detail?.code === 'CONTACT_LOCATION_NOT_APPLIED' && typeof detail.context?.locationId === 'string') {
+        return t(`importExport.migration.messages.${detail.code}`, {
+          defaultValue: messages[detail.code], locationId: detail.context.locationId,
+        });
+      }
+    } catch { /* Older outcomes may contain arbitrary text. */ }
+  }
   if (messages[message]) return t(`importExport.migration.messages.${message}`, { defaultValue: messages[message] });
   // A save may return several invalid selections in one error.
   const codes = message.split(' ');

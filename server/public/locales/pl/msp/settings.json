@@ -2852,6 +2852,7 @@
         "BOARD_SUBCATEGORY_INVALID": "Podkategoria musi należeć do wybranej kategorii na tablicy docelowej.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Nie można zachować dat zgłoszenia: muszą być poprawne, nie przyszłe, chronologiczne i zgodne z przypisanym statusem. Zostanie użyty czas importu.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Nie można zachować daty komentarza: musi być poprawna, nie przyszła i nie wcześniejsza niż faktyczna data otwarcia zgłoszenia. Zostanie użyty czas importu.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Lokalizacja kontaktu {{locationId}} nie została zaimportowana. Rozwiąż problem z lokalizacją i ponów import.",
         "SOURCE_NUMBER_CONFLICT": "Numer zgłoszenia źródłowego koliduje z istniejącym łączem. Zgłoszenie zostało zaimportowane bez tego numeru."
       },
       "sourceHistory": {

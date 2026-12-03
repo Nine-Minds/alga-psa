@@ -290,7 +290,7 @@ export const searchCoManagedSeatAccessTicketsAction = withAuth(async (user, { te
   const knex = await authorizeUserAdministration(user, tenant);
   // The shared reader behind the simulator's record list, without the simulator's bundle-tier gate: effective
   // access is not a bundle feature.
-  return listSimulationTicketOptions(knex, tenant, input?.search);
+  return listSimulationTicketOptions(knex, tenant, input?.search, user);
 });
 
 /**

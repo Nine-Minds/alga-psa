@@ -24,6 +24,9 @@ import { MigrationStager } from '../../lib/migrations/MigrationStager';
 import { loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
 import { MigrationDomainApplier } from '../../lib/migrations/appliers/MigrationDomainApplier';
+import { TicketService } from '../../lib/api/services/TicketService';
+import { recordSourceTicketNumber } from '../../lib/migrations/appliers/carriedHistory';
+import { ApplierContext } from '../../lib/migrations/appliers/context';
 import { MigrationReportService } from '../../lib/migrations/MigrationReportService';
 import { spreadsheetImportNamespace } from '../../lib/migrations/spreadsheetNamespace';
 import type { MigrationJobConfiguration } from '../../lib/migrations/types';
@@ -570,7 +573,7 @@ describe('AMP migration pipeline integration', () => {
     wireLocalTestDbEnv();
     process.env.APP_ENV = process.env.APP_ENV || 'test';
     db = await createTestDbConnection({ runSeeds: false });
-    packageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'amp-pipeline-'));
+    packageDir = fs.mkdtempSync(path.join(os.tmpdir(), `amp-pipeline-${process.env.TEST_DB_NAME ?? 'test'}-`));
     tenantColumns = await schemaTable('tenants').columnInfo();
     userColumns = await schemaTable('users').columnInfo();
     boardColumns = await schemaTable('boards').columnInfo();
@@ -1857,6 +1860,22 @@ describe('AMP migration pipeline integration', () => {
       const contact = await tenantTable(fixture.tenantId, 'contacts')
         .where({ email: 'jane.doe@acme.example' })
         .first();
+      // Read the rows the real applier/model inserted, without fabricating a
+      // markdown_content value as the earlier service-only test did.
+      const service = new TicketService();
+      const connection = vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db });
+      const visibility = vi.spyOn(service as any, 'resolveClientTicketVisibility').mockResolvedValue(null);
+      try {
+        expect(comments.every((row: any) => row.markdown_content == null)).toBe(true);
+        const compact = await service.getTicketComments(comments[0].ticket_id,
+          { tenant: fixture.tenantId, userId: fixture.ownerUserId } as any, { contentFormat: 'markdown' });
+        expect(compact.map(row => row.markdown_content)).toEqual(comments.map((row: any) => row.note));
+        expect(compact[2].created_by_name).toBe('Alex Burke (Example MSP)');
+        expect(compact.map(row => row.created_at)).toEqual(comments.map((row: any) => row.created_at));
+      } finally {
+        connection.mockRestore();
+        visibility.mockRestore();
+      }
       const [requester, unsigned, tech] = comments;
       // A matched contact is the comment's author.
       expect(requester.contact_id).toBe(contact.contact_name_id);
@@ -1978,6 +1997,38 @@ describe('AMP migration pipeline integration', () => {
       const hiddenPage = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'] });
       expect(hiddenPage.hits).toEqual([]);
 
+    }, HOOK_TIMEOUT);
+
+    it('keeps the transaction usable when another writer claims the source identity after the pre-check', async () => {
+      const fixture = await createFixture();
+      const { migrationJobId } = await applyHistory(fixture, 'source-race',
+        historyRows({ title: 'Race winner', created_at: '2024-07-01T08:00:00Z' }));
+      const winner = await tenantTable(fixture.tenantId, 'tickets').first();
+      const { result: secondResult } = await applyHistory(fixture, 'source-race-second', {
+        tickets: [{ package_record_id: 'second-ticket', source_record_id: 'second-ticket',
+          external_identifier_namespace: NS, title: 'Race loser', status_name: 'Open', priority_name: 'High' }],
+      });
+      const loser = await tenantTable(fixture.tenantId, 'tickets').where({ title: 'Race loser' }).first();
+      const context = new ApplierContext(fixture.tenantId, migrationJobId, 1, fixture.ownerUserId, {}, {} as any, undefined, 'fixture');
+      await db.transaction(async trx => {
+        // Pause the insert boundary, after both advisory reads, to commit a
+        // competing writer on a different connection against an existing ticket.
+        const execute = (trx.client as any)._query;
+        const intercept = vi.spyOn(trx.client as any, '_query').mockImplementation(async function(this: any, conn: any, query: any) {
+          if (query.sql.startsWith('insert into "external_entity_links"')) {
+            intercept.mockRestore();
+            await db.transaction(other => recordSourceTicketNumber(other, context, winner.ticket_id, 'RACE-42', NS));
+          }
+          return execute.call(this, conn, query);
+        });
+        try {
+          expect(await recordSourceTicketNumber(trx, context, loser.ticket_id, 'RACE-42', NS)).toEqual(['SOURCE_NUMBER_CONFLICT']);
+          // This would fail with 25P02 after a caught PostgreSQL uniqueness error.
+          expect(await trx('tickets').where({ tenant: fixture.tenantId, ticket_id: loser.ticket_id }).first()).toBeDefined();
+        } finally { intercept.mockRestore(); }
+      });
+      expect(await tenantTable(fixture.tenantId, 'external_entity_links').where({ external_id: 'RACE-42' })).toHaveLength(1);
+      expect(secondResult.failed).toBe(0);
     }, HOOK_TIMEOUT);
 
     it('records the close-rule bypass for a ticket imported already closed on a gated board', async () => {

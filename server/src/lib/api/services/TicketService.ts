@@ -1,3 +1,4 @@
+import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
@@ -2941,12 +2942,16 @@ export class TicketService extends BaseService<ITicket> {
 
     // Map database fields to API response format
     return comments.map(comment => {
+      // Model-created imports and legacy comments may only have `note`.
+      // Reuse the normal content converter so compact clients retain the body
+      // without receiving serialized editor JSON or requiring a data rewrite.
+      const markdownContent = comment.markdown_content || (comment.note ? convertBlockNoteToMarkdown(comment.note) : null);
       if (useMarkdown) {
         // Compact format: only markdown text and metadata, no heavy BlockNote JSON or HTML
         return {
           comment_id: comment.comment_id,
           ticket_id: comment.ticket_id,
-          markdown_content: comment.markdown_content || null,
+          markdown_content: markdownContent,
           author_type: comment.author_type,
           actor_display_name: comment.actor_display_name ?? null,
           actor_organization_name: comment.actor_organization_name ?? null,
@@ -2980,7 +2985,7 @@ export class TicketService extends BaseService<ITicket> {
         ...comment,
         metadata,
         comment_text: comment.note,
-        markdown_content: comment.markdown_content || null,
+        markdown_content: markdownContent,
         comment_html: renderTicketRichTextHtml(comment.note),
         created_by: comment.user_id ?? null,
         created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),

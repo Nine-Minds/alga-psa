@@ -2844,6 +2844,7 @@
         "BOARD_SUBCATEGORY_INVALID": "La sottocategoria deve appartenere alla categoria selezionata sulla bacheca di destinazione.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Le date del ticket non possono essere conservate: devono essere valide, non future, cronologiche e coerenti con lo stato associato. Verrà usata la data di importazione.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "La data del commento non può essere conservata: deve essere valida, non futura e non precedente all’apertura effettiva del ticket. Verrà usata la data di importazione.",
+        "CONTACT_LOCATION_NOT_APPLIED": "La sede del contatto {{locationId}} non è stata importata. Risolvi l’errore della sede e riprova l’importazione.",
         "SOURCE_NUMBER_CONFLICT": "Il numero del ticket di origine è in conflitto con un collegamento esistente. Il ticket è stato importato senza quel numero."
       },
       "sourceHistory": {

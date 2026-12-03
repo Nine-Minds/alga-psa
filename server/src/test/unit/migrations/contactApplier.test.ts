@@ -76,7 +76,7 @@ describe('ContactMigrationApplier', () => {
   it('refuses an unresolved location instead of recording successful data loss', async () => {
     const { trx } = trxWithUser({ user_id: 'user-1', user_type: 'internal' });
     await expect(new ContactMigrationApplier().apply(trx, context({ resolveReference: async () => null }),
-      { ...record, location_package_record_id: 'missing' })).rejects.toThrow('has not been applied');
+      { ...record, location_package_record_id: 'missing' })).rejects.toThrow(JSON.stringify({ code: 'CONTACT_LOCATION_NOT_APPLIED', context: { locationId: 'missing' } }));
     expect(mocks.createContactAs).not.toHaveBeenCalled();
   });
 

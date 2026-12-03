@@ -74,7 +74,10 @@ export async function recordSourceTicketNumber(
     throw error;
   }
 
-  await tenantDb(trx, context.tenant).table('external_entity_links').insert({
+  // The pre-check is advisory: another writer can claim the identity before
+  // this insert. DO NOTHING handles either unique index without aborting the
+  // ticket transaction, so the ledger can still record the warning.
+  const inserted = await tenantDb(trx, context.tenant).table('external_entity_links').insert({
     tenant: context.tenant,
     ...candidate,
     actor: null,
@@ -82,8 +85,8 @@ export async function recordSourceTicketNumber(
     external_updated_at: null,
     metadata: null,
     created_by: context.actorUserId,
-  });
-  return [];
+  }).onConflict().ignore().returning('link_id');
+  return inserted.length ? [] : ['SOURCE_NUMBER_CONFLICT'];
 }
 
 export interface CarriedCommentAuthor {

@@ -2844,6 +2844,7 @@
         "BOARD_SUBCATEGORY_INVALID": "Die Unterkategorie muss zur gewählten Kategorie auf dem Ziel-Board gehören.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Die Ticketdaten können nicht übernommen werden: Sie müssen gültig, nicht zukünftig, chronologisch und mit dem zugeordneten Status vereinbar sein. Stattdessen wird die Importzeit verwendet.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Das Kommentardatum kann nicht übernommen werden: Es muss gültig, nicht zukünftig und frühestens das tatsächliche Eröffnungsdatum des Tickets sein. Stattdessen wird die Importzeit verwendet.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Der Kontaktstandort {{locationId}} wurde nicht importiert. Beheben Sie den Fehler beim Standort und wiederholen Sie den Import.",
         "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert."
       },
       "sourceHistory": {

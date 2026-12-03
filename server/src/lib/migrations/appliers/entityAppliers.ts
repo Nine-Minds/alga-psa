@@ -277,7 +277,10 @@ export class ContactMigrationApplier implements EntityApplier {
     if (record.location_package_record_id) {
       locationId = await context.resolveReference(trx, 'locations', record.location_package_record_id);
       if (!locationId) {
-        throw new Error(`Contact location ${record.location_package_record_id} has not been applied.`);
+        throw new Error(JSON.stringify({
+          code: 'CONTACT_LOCATION_NOT_APPLIED',
+          context: { locationId: record.location_package_record_id },
+        }));
       }
     }
     // AMP carries additional source phone columns as custom fields. Preserve

@@ -29,17 +29,26 @@ of rounding through JavaScript Date. Historical bounds, preflight, and retained
 history counts preserve PostgreSQL timestamp precision. Apply-time board errors
 now use the existing translated messages in the results panel.
 
-Validation in this round: 146 focused tests passed across 12 files, covering
-search principals, query projection, global search, typeahead/count query
-construction, both ticket-list index branches, contact phone validation,
-location preservation and location ownership rules. `git diff --check` passed.
-The database integration suite now asserts restricted source-number searches
-return no hits/counts, title searches omit the restricted number, and contact
-location/mobile persistence survives a ledger rerun. Those PostgreSQL assertions
-were not executed in this round: no private test database was provisioned, and
-the operator prohibits running commands against shared infrastructure. No full
-suite, new typecheck, or new translation validation is claimed. Earlier connector,
-upload, board, history, CLI and translation results remain in the card ledger.
+Compact REST comment responses recover missing markdown from the stored note
+using the established content converter. This preserves imported and legacy
+bodies without rewriting customer data. Source-number inserts use PostgreSQL
+ON CONFLICT DO NOTHING and return a warning when a concurrent writer claims
+the identity; the ticket transaction remains usable. Access-simulation and seat
+pickers, plus email-log ticket filtering, now match tenant-scoped, visible
+origin numbers only when the viewer's field policy permits them. Unresolved
+contact locations carry a structured code and location identifier that the
+results panel translates in every supported locale.
+
+Validation for these review fixes: 49 focused unit tests and 14 PostgreSQL
+history integration tests passed. Integration exercised the actual imported
+comment rows through compact REST responses, a competing origin insert after
+the pre-check, persisted timestamps and authors, source-number indexing and
+redaction, silent ticket/comment writes, and idempotent reruns. PostgreSQL ran
+only in the disposable repro-history-pg-mc5 container with database
+amp_history_mc5_test; the container and database were removed. Translation
+validation passed with zero errors or warnings, and git diff checks passed.
+No full suite or full typecheck was run. Earlier connector, upload and
+board-configuration validation remains recorded in the card ledger.
 
 Actual browser apply remains unverified; this card is not ready. The latest
 operator instruction reserves the walkthrough for the pipeline and permits at
@@ -47,7 +56,7 @@ most one quick load here. No browser was driven in this round. The pipeline
 must complete raw-feed upload, board switching, apply, retained-history/search
 and silent-import checks, and an idempotent rerun in the disposable card tenant.
 
-Read-only inspection of the existing mc5 worker log still shows workflow
+The prior mc5 worker log recorded workflow
 job-migration_apply-3f341096-bae8-479c-9376-e95b37c83615, Temporal run
 cd6fc2dd-1537-4912-b2a7-705266e5f548, failing with "Timed out waiting for the
 application server to complete the forwarded job". This is historical evidence,
@@ -73,6 +82,6 @@ Out-of-scope follow-ups:
 - After merge/deploy, the operator validates a real-account pull and counts
   before customer import and communicates the migration timeline.
 
-No push, merge, production action, agent, container, or database was created.
-Temporary test artifacts were removed by test cleanup. Pre-existing untracked
-plan directories were preserved.
+No push, merge, production action, or agent was used. Disposable test resources
+and temporary artifacts were removed. Pre-existing untracked plan directories
+were preserved.
