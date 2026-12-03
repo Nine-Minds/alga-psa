@@ -1554,6 +1554,10 @@ export async function propagateBundleMasterStatus(
         tenant: ctx.tenant,
         before,
         actorUserId: ctx.user.user_id,
+        statusChangedPayloadExtras: {
+          suppressContactNotifications: options.suppressContactNotifications,
+          suppressInternalNotifications: options.suppressInternalNotifications,
+        },
       });
     }
 
@@ -1658,6 +1662,10 @@ export async function propagateBundleMasterStatus(
       tenant: ctx.tenant,
       before,
       actorUserId: ctx.user.user_id,
+      statusChangedPayloadExtras: {
+        suppressContactNotifications: options.suppressContactNotifications,
+        suppressInternalNotifications: options.suppressInternalNotifications,
+      },
     });
   }
 

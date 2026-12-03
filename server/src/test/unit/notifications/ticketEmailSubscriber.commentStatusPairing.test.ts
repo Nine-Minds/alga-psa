@@ -43,7 +43,8 @@ function rowsFor(table: string, criteria: Record<string, unknown>): unknown[] {
   }
   if (table === 'users') {
     const userId = criteria.user_id;
-    return state.users.filter((user) => !userId || user.user_id === userId);
+    return state.users.filter((user) => (!userId || user.user_id === userId)
+      && (!criteria.user_type || user.user_type === criteria.user_type));
   }
   if (table === 'notification_subtypes') {
     return [{ id: SUBTYPE_IDS[String(criteria.name ?? '')] ?? 1, category_id: 1 }];
@@ -291,6 +292,48 @@ describe('a comment paired with a status change sends the customer one email', (
     expect(contactSends()).toHaveLength(0);
     expect(internalSends().filter((send) => send.template === 'ticket-updated')).toHaveLength(suppressInternalNotifications ? 0 : 1);
     if (suppressInternalNotifications) expect(internalSends()).toHaveLength(0);
+  });
+
+  describe.each(['cc', 'bcc', 'mixed'] as const)('explicit %s recipients', (recipientList) => {
+    it.each([
+      [false, false], [true, false], [true, true],
+    ])('honors customer=%s and internal=%s suppression in headers and fallback', async (suppressContactNotifications, suppressInternalNotifications) => {
+      const customer = { email: 'copied-customer@example.com', contact_id: 'contact-2' };
+      const staff = { email: 'copied-staff@example.com', user_id: 'staff-2' };
+      const portalUser = { email: 'portal-user@example.com', user_id: 'portal-2' };
+      state.users.push(
+        { user_id: 'staff-2', user_type: 'internal', email: staff.email },
+        { user_id: 'portal-2', user_type: 'client', email: portalUser.email },
+      );
+      state.commentRow!.comment_metadata = {
+        email_recipients: {
+          cc: recipientList === 'bcc' ? [] : recipientList === 'mixed' ? [customer] : [customer, staff, portalUser],
+          bcc: recipientList === 'cc' ? [] : recipientList === 'mixed' ? [staff, portalUser] : [customer, staff, portalUser],
+        },
+      };
+      await handleTicketCommentAdded({
+        id: 'explicit-comment', eventType: 'TICKET_COMMENT_ADDED',
+        payload: {
+          tenantId: TENANT, ticketId: 'ticket-1', actorUserId: AGENT,
+          suppressContactNotifications, suppressInternalNotifications,
+          comment: { id: 'comment-1', content: 'Please confirm.', author: 'Jane Smith', isInternal: false },
+        },
+      });
+      const pairedStatus = updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true);
+      pairedStatus.payload.suppressInternalNotifications = suppressInternalNotifications;
+      await handleAccumulatedTicketUpdates(accumulated([pairedStatus]));
+
+      const delivered = state.sends.flatMap((send) => [send.to, ...(send.cc ?? []).map((r: any) => r.email), ...(send.bcc ?? []).map((r: any) => r.email)]);
+      for (const email of ['requester@example.com', customer.email, portalUser.email]) {
+        expect(delivered.filter((address) => address === email)).toHaveLength(suppressContactNotifications ? 0 : 1);
+      }
+      expect(delivered.filter((address) => address === staff.email)).toHaveLength(suppressInternalNotifications ? 0 : 1);
+      if (suppressContactNotifications && suppressInternalNotifications) expect(state.sends).toEqual([]);
+      if (!suppressContactNotifications) {
+        expect(contactSends()).toHaveLength(1);
+        expect(contactSends()[0].context.ticket.metaLine).toContain(WAITING_STATUS);
+      }
+    });
   });
 
   it('does not send the contact a "Ticket Updated" for the status change that rode with it', async () => {

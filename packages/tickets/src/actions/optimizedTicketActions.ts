@@ -3682,7 +3682,11 @@ export async function updateTicketInTransaction(
       },
       id,
       propagationData as Record<string, unknown>,
-      { propagateToChildren: options?.propagateToChildren },
+      {
+        propagateToChildren: options?.propagateToChildren,
+        suppressContactNotifications,
+        suppressInternalNotifications,
+      },
     );
 
     // Revalidate paths to update UI

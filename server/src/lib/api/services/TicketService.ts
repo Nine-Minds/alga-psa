@@ -2625,7 +2625,7 @@ export class TicketService extends BaseService<ITicket> {
         },
         id,
         propagationData as Record<string, unknown>,
-        { propagateToChildren }
+        { propagateToChildren, suppressContactNotifications, suppressInternalNotifications }
       );
 
       // A sync_updates child can no longer be reopened through this REST path:

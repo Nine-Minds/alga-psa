@@ -450,6 +450,7 @@ describe('status-after-posting: comment + status in one transaction', () => {
 
   it.each([false, true])('honors public reply suppression without claiming contact delivery (internal=%s)', async (suppressInternalNotifications) => {
     const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    const { propagateBundleMasterStatus } = await import('./ticketBundleUtils');
     const suppression = { suppressContactNotifications: true, suppressInternalNotifications };
     await addTicketCommentWithCache(
       'ticket-1', 'Silent reply', false, false, false,
@@ -457,6 +458,11 @@ describe('status-after-posting: comment + status in one transaction', () => {
       { statusId: 'status-open-2', ...suppression },
     );
     expect(withTransactionMock).toHaveBeenCalledTimes(1);
+    expect(propagateBundleMasterStatus).toHaveBeenCalledWith(
+      expect.anything(), expect.objectContaining({ tenant: 'tenant-1' }), 'ticket-1',
+      expect.objectContaining({ status_id: 'status-open-2' }),
+      expect.objectContaining(suppression),
+    );
     for (const eventType of ['TICKET_COMMENT_ADDED', 'TICKET_UPDATED', 'TICKET_STATUS_CHANGED']) {
       const publisher = eventType === 'TICKET_COMMENT_ADDED' ? publishEventMock : publishWorkflowEventMock;
       expect(publisher.mock.calls.map(([event]) => event)).toEqual(expect.arrayContaining([

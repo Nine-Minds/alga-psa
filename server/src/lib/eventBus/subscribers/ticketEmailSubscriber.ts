@@ -3390,7 +3390,23 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     // One-off Cc/Bcc are a public-reply feature. Ignore them on an internal
     // note even if the row carries them, so a hand-edited row can never leak
     // an internal note outside the MSP.
-    const oneOffRecipients = isPublicComment ? commentEmailRecipients : null;
+    let oneOffRecipients = isPublicComment ? commentEmailRecipients : null;
+    if (oneOffRecipients && (suppression.suppressContactNotifications || suppression.suppressInternalNotifications)) {
+      // Filter before building either the requester headers or the fallback.
+      // Bare addresses use the same tenant/ticket-scoped classification as watchers.
+      const internalEmails = await resolveInternalWatcherEmails(
+        db, tenantId,
+        [...oneOffRecipients.cc, ...oneOffRecipients.bcc].map((entry) => entry.email),
+        { ticketId: payload.ticketId },
+      );
+      const allowed = (entry: CommentEmailRecipient) => shouldSendTicketCommentNotification(
+        suppression, internalEmails.has(normalizeRecipientEmail(entry.email)) ? 'internal' : 'contact',
+      );
+      oneOffRecipients = {
+        cc: oneOffRecipients.cc.filter(allowed),
+        bcc: oneOffRecipients.bcc.filter(allowed),
+      };
+    }
     // The requester is the `To` of the combined message and the author already
     // knows what they wrote, so neither belongs in Cc/Bcc.
     const {
@@ -3573,8 +3589,8 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     }
 
     // No requester mail went out (no address, suppressed, or the requester is
-    // the author) but the agent still chose explicit recipients. Send them the
-    // comment directly rather than dropping it. A message with several Bcc
+    // the author) but the agent still chose unsuppressed explicit recipients.
+    // Send them the comment directly. A message with several Bcc
     // addresses and an empty To is rejected by some providers, so a Bcc-only
     // list becomes one message per address.
     // A tenant that switched comment notifications off also lands here, and the
