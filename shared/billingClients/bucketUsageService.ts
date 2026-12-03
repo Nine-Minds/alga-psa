@@ -776,8 +776,8 @@ function previousPeriodStartFor(
  * the draw) or open a second record across days already counted. So a recorded
  * window that covers the date is reused exactly as it stands, and while any
  * recorded row still overlaps the cycle's window the bucket keeps recording on
- * the stored frequency's window. The cycle's window applies from the first
- * window that collides with nothing. This check also runs after the stored
+ * the established window. Contiguous plan-anchored history keeps that window
+ * until usage has a gap; allowance and invoice periods can remain misaligned. This check also runs after the stored
  * frequency is confirmed as the client's cycle: the recorded dates, not the
  * current frequency label, determine whether history needs protecting.
  */
@@ -821,6 +821,18 @@ async function resolveRecordedUsageWindow(
                 .find((candidate) => derivePlanAnchorWindow(anchor, anchor, candidate)?.periodEnd.equals(end));
             if (frequency) {
                 establishedWindow = derivePlanAnchorWindow(anchor, targetDate, frequency);
+            } else {
+                // A clipped first period cannot identify a cadence. Continue
+                // after recorded history, clipped to this invoice window. The
+                // containment and overlap checks below still protect every row.
+                const lastEnd = (overlappingRecords as IBucketUsage[])
+                    .map((record) => toPlainDate(record.period_end))
+                    .reduce((latest, value) => Temporal.PlainDate.compare(value, latest) > 0 ? value : latest);
+                establishedWindow = {
+                    periodStart: lastEnd.add({ days: 1 }),
+                    periodEnd: billedWindow.periodEnd,
+                    billingFrequency: billedWindow.billingFrequency,
+                };
             }
         }
 

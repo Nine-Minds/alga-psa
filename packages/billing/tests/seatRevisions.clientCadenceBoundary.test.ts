@@ -87,6 +87,14 @@ describe('next editable boundary without materialized line periods', () => {
     await expectEditable(fixture, '2026-10-16');
   });
 
+  it('reads the pre-profile calendar without provisioning a profile', async () => {
+    const fixture = dormantLineBoundaryFixture('bi-weekly', {
+      profiles: [],
+      cycleWindows: [{ billing_profile_id: null, period_start_date: '2026-10-02', client_id: 'client-1', is_active: true }],
+    });
+    await expectEditable(fixture, '2026-10-16');
+  });
+
   it('keeps an exact boundary and respects future assignment starts', async () => {
     vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
     expect(await resolve(dormantLineBoundaryFixture('monthly'))).toBe('2026-10-01');

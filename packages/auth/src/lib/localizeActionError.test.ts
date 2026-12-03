@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
-import { LOCALE_CONFIG } from '@alga-psa/core/lib/i18n/config';
+import { LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import {
   BucketUsageError,
   bucketUsageErrorMessage,

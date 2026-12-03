@@ -15,16 +15,15 @@ export async function resolveRecurringLineSchedule(
     clientId: string;
     clientCycle: BillingCycleType;
   },
-): Promise<{ billingProfileId: string; isDefaultProfile: boolean; billingCycle: BillingCycleType }> {
+): Promise<{ billingProfileId: string | null; isDefaultProfile: boolean; billingCycle: BillingCycleType }> {
   const profiles = await tenantDb(trx, tenant).table('client_billing_profiles')
     .where({ client_id: input.clientId })
     .select('billing_profile_id', 'is_default');
   const defaultProfile = profiles.find((profile) => profile.is_default);
-  if (!defaultProfile) {
-    throw new Error(`Client ${input.clientId} has no default billing profile.`);
-  }
+  // Pre-profile clients retain their legacy calendar. Reads must not provision
+  // a profile or prevent usage recording while profile adoption is incomplete.
   return {
-    billingProfileId: defaultProfile.billing_profile_id,
+    billingProfileId: defaultProfile?.billing_profile_id ?? null,
     isDefaultProfile: true,
     billingCycle: input.clientCycle,
   };

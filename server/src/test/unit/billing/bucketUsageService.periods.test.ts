@@ -753,6 +753,21 @@ describe("bucketUsageService period selection", () => {
     expect(usage.period_end).toBe(assignment.expectedStart === "2026-12-01" ? "2026-12-31" : "2026-12-13");
   });
 
+  it("records usage on the pre-profile calendar without provisioning a profile", async () => {
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: "monthly", currentRecurringPeriod: null, previousRecurringPeriod: null,
+      recordedBucketUsage: [], profiles: [],
+      clientCycleWindows: [{
+        billing_profile_id: null, period_start_date: "2026-12-02", period_end_date: "2027-01-02",
+        tenant: "test-tenant", client_id: "client-1", is_active: true,
+      }],
+    });
+    const usage = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2026-12-08");
+    expect(usage).toMatchObject({ period_start: "2026-12-02", period_end: "2027-01-01" });
+    expect(state.insertedRecord).toMatchObject({ period_start: "2026-12-02" });
+  });
+
   it.each([null, "separate"])("uses legacy client windows regardless of invoice profile (%s)", async (lineProfileId) => {
     const { trx } = buildBucketUsageTransaction({
       lineProfileId, cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
@@ -1105,6 +1120,28 @@ describe("bucketUsageService period selection", () => {
 
     expect(state.insertedRecord).toMatchObject({ period_start: "2025-05-01", period_end: "2025-05-31" });
     expect(record).toMatchObject({ period_start: "2025-05-01", period_end: "2025-05-31", rolled_over_minutes: 0 });
+  });
+
+  it.each([
+    { date: "2025-02-12", start: "2025-02-11", end: "2025-02-28", inserted: true },
+    { date: "2025-02-05", start: "2025-01-20", end: "2025-02-10", inserted: false },
+  ])("preserves partial recorded history on $date", async ({ date, start, end, inserted }) => {
+    const partial = {
+      usage_id: "partial", tenant: "test-tenant", client_id: "client-1",
+      contract_line_id: "plan-1", service_catalog_id: "service-1", bucket_id: "bucket-1",
+      period_start: "2025-01-20", period_end: "2025-02-10",
+      minutes_used: 60, overage_minutes: 0, rolled_over_minutes: 0,
+    };
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: "monthly", clientBillingCycle: "monthly",
+      currentRecurringPeriod: null, previousRecurringPeriod: null,
+      recordedBucketUsage: [partial],
+    });
+    const record = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", date);
+    expect(record).toMatchObject({ period_start: start, period_end: end });
+    expect(state.insertedRecord !== null).toBe(inserted);
+    if (!inserted) expect(record.usage_id).toBe("partial");
   });
 
   it.each([false, true])("carries the preserved quarter's unused 1500 minutes into April (materialized: %s)", async (materialized) => {
