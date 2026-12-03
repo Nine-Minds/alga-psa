@@ -110,6 +110,9 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
         ],
       },
       { group: 'seat_tickets', access: 'open', staticPrefixes: ['/msp/tickets'] },
+      // The routed create-ticket dialog every "Add Ticket" opens (intercepted over the current page). Exact: the
+      // prefill travels in the query string. Creating stays authorized by the seat's ticket rules.
+      { group: 'seat_create_ticket', access: 'open', exact: true, staticPrefixes: ['/msp/create-ticket'] },
       { group: 'seat_projects', access: 'open', staticPrefixes: ['/msp/projects'] },
       { group: 'seat_devices', access: 'open', staticPrefixes: ['/msp/assets'] },
       { group: 'seat_documents', access: 'open', staticPrefixes: ['/msp/documents'] },
