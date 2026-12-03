@@ -2625,7 +2625,7 @@ export class TicketService extends BaseService<ITicket> {
         },
         id,
         propagationData as Record<string, unknown>,
-        { propagateToChildren }
+        { propagateToChildren, suppressContactNotifications, suppressInternalNotifications }
       );
 
       // A sync_updates child can no longer be reopened through this REST path:
@@ -3303,7 +3303,7 @@ export class TicketService extends BaseService<ITicket> {
       if (isHistoricalComment) {
         // historical import: no bundle reopen
       } else if (!comment.is_internal && !scheduledPublication) {
-        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId);
+        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression);
       }
 
       // Update ticket updated_at
