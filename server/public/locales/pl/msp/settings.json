@@ -2829,7 +2829,7 @@
       },
       "connectWise": {
         "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane.",
-        "omissions": "Wpisy czasu, umowy, faktury, załączniki, dokumenty, tablice, technicy i reguły przepływu pracy nie są importowane. Przypisz statusy, priorytety i kategorie zgłoszeń podczas konfiguracji.",
+        "omissions": "Wpisy czasu, umowy, faktury, załączniki, dokumenty, tablice, technicy i reguły workflow nie są importowane. Przypisz statusy, priorytety i kategorie zgłoszeń podczas konfiguracji.",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "mspManager": {
