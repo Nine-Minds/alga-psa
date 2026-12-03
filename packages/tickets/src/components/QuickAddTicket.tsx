@@ -452,7 +452,7 @@ export function QuickAddTicket({
             setContactsClientId(formData.selectedClient.client_id);
           }
           // An explicit contact (prefilled or duplicated) wins over the client's default.
-          if (!prefilledContact && !duplicateFromTicketId && formData.selectedClient.client_type === 'company') {
+          if (!prefilledContact && !duplicateFromTicketId) {
             setPendingDefaultContactId(formData.selectedClient.default_contact_id ?? null);
           }
         } else {
@@ -759,7 +759,7 @@ export function QuickAddTicket({
             ? selectedClient.client_type
             : null
         );
-        if (selectedClient?.client_type === 'company') {
+        if (selectedClient?.client_type) {
           setPendingDefaultContactId(selectedClient.properties?.primary_contact_id || null);
         }
       } catch (error) {
@@ -1339,7 +1339,7 @@ export function QuickAddTicket({
 
       formData.append('client_id', clientId);
 
-      if (selectedClientType === 'company' && contactId) {
+      if (contactId) {
         formData.append('contact_name_id', contactId);
       }
 
@@ -1783,7 +1783,7 @@ export function QuickAddTicket({
                     />
                   </div>
 
-                  {clientId && selectedClientType === 'company' && (
+                  {clientId && selectedClientType && (
                     <ContactPicker
                       id={`${id}-contact`}
                       contacts={contacts}
