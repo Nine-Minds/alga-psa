@@ -81,6 +81,29 @@ export async function findValidClientDefaultContactGroupId(
   return contactGroupId ? findActiveClientContactGroupId(trx, tenant, clientId, contactGroupId) : null;
 }
 
+/**
+ * Who a ticket for this client is addressed to by default: the valid default contact, else the
+ * valid default contact group. Both are null when the client has neither (or it went stale).
+ */
+export async function findValidClientDefaultContactRefs(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+): Promise<ClientDefaultContactRefs> {
+  const none: ClientDefaultContactRefs = { contactId: null, contactGroupId: null };
+  if (!clientId) return none;
+  const stored = await readStoredClientDefaultContactRefs(trx, tenant, clientId);
+  if (stored.contactId) {
+    const contactId = await findActiveClientContactId(trx, tenant, clientId, stored.contactId);
+    if (contactId) return { contactId, contactGroupId: null };
+  }
+  if (stored.contactGroupId) {
+    const contactGroupId = await findActiveClientContactGroupId(trx, tenant, clientId, stored.contactGroupId);
+    if (contactGroupId) return { contactId: null, contactGroupId };
+  }
+  return none;
+}
+
 /** The contact id when it is an active contact of the client, otherwise null. */
 export async function findActiveClientContactId(
   trx: Knex | Knex.Transaction,

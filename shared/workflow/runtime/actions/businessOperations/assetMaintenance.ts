@@ -17,7 +17,11 @@ import {
 } from '../../../../services/assets/maintenanceLifecycle';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
 import { findBoardFieldProblems, translateStandardCategoryForBoard } from '../../../../lib/tickets/boardFieldRules';
-import { findActiveClientContactId, findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
+import {
+  findActiveClientContactGroupId,
+  findActiveClientContactId,
+  findValidClientDefaultContactRefs,
+} from '../../../../models/clientDefaultContact';
 import {
   uuidSchema, isoDateTimeSchema, withTenantTransaction, requirePermission,
   writeRunAudit, throwActionError, rethrowAsStandardError, type TenantTxContext,
@@ -167,8 +171,13 @@ export function registerAssetMaintenanceActions(): void {
         "Optional contact id (must be an active contact of the asset's client)",
         'contact'
       ),
+      contact_group_id: withWorkflowPicker(
+        uuidSchema.nullable().optional(),
+        "Optional contact group id, used instead of a contact (must be an active group of the asset's client)",
+        'contact-group'
+      ),
       use_client_default_contact: z.boolean().default(false)
-        .describe("Use the asset client's default contact when no contact is set (skipped when the client has none)"),
+        .describe("Use the asset client's default contact or contact group when neither is set (skipped when the client has none)"),
       notify: z.object({
         internal: z.boolean().default(true)
           .describe('Notify the assignee or dispatch team (in-app and email) that the ticket was created'),
@@ -206,12 +215,19 @@ export function registerAssetMaintenanceActions(): void {
       if (schedule.asset_id !== occurrence.asset_id) throw new Error('Maintenance occurrence does not belong to its schedule asset');
       const asset = await db.table('assets').where({ asset_id: occurrence.asset_id }).first<{ client_id: string | null }>();
       if (!asset?.client_id) throw new Error('Maintenance asset must belong to a client before creating a ticket');
+      if (input.contact_id && input.contact_group_id) {
+        throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Set either contact_id or contact_group_id, not both' });
+      }
       let contactId: string | null = null;
+      let contactGroupId: string | null = null;
       if (input.contact_id) {
         contactId = await findActiveClientContactId(tx.trx, tx.tenantId, asset.client_id, input.contact_id);
         if (!contactId) throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: "contact_id must be an active contact of the asset's client" });
+      } else if (input.contact_group_id) {
+        contactGroupId = await findActiveClientContactGroupId(tx.trx, tx.tenantId, asset.client_id, input.contact_group_id);
+        if (!contactGroupId) throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: "contact_group_id must be an active contact group of the asset's client" });
       } else if (input.use_client_default_contact) {
-        contactId = await findValidClientDefaultContactId(tx.trx, tx.tenantId, asset.client_id);
+        ({ contactId, contactGroupId } = await findValidClientDefaultContactRefs(tx.trx, tx.tenantId, asset.client_id));
       }
       const status = await db.table('statuses').where({
         status_id: input.status_id, status_type: 'ticket', board_id: input.board_id, is_closed: false,
@@ -260,7 +276,8 @@ export function registerAssetMaintenanceActions(): void {
         actor: { type: 'workflow', userId: tx.actorUserId, runId: ctx.runId, workflowId: tx.workflowId, lineage: tx.lineage },
         ticket: {
           title: input.title ?? schedule.schedule_name, description: input.description,
-          client_id: asset.client_id, contact_id: contactId ?? undefined, board_id: input.board_id, status_id: input.status_id,
+          client_id: asset.client_id, contact_id: contactId ?? undefined, contact_group_id: contactGroupId ?? undefined,
+          board_id: input.board_id, status_id: input.status_id,
           priority_id: input.priority_id, category_id: categoryId, subcategory_id: subcategoryId, source: 'workflow',
         },
         assetIds: [occurrence.asset_id],

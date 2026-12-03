@@ -1620,6 +1620,9 @@
       "contact": {
         "client_id": "Choose a fixed Client first to load contact options."
       },
+      "contact-group": {
+        "client_id": "Choose a fixed Client first to load contact group options."
+      },
       "client-location": {
         "client_id": "Choose a fixed Client first to load location options."
       },
