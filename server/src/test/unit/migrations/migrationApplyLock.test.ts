@@ -1,22 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 
-const state = vi.hoisted(() => ({ clients: [] as any[], owners: new Map<string, object>(), fail: '' }));
+const state = vi.hoisted(() => ({ clients: [] as any[], owners: new Map<string, object>(), fail: '', statements: [] as string[] }));
 vi.mock('pg', () => ({
   Client: class {
     config: any;
     errorHandler?: (error: Error) => void;
+    endHandler?: () => void;
+    disconnected = false;
+    disconnect(event = 'error') {
+      this.disconnected = true;
+      for (const [key, owner] of state.owners) if (owner === this) state.owners.delete(key);
+      if (event === 'error') this.errorHandler?.(new Error('session disconnected'));
+      else this.endHandler?.();
+    }
     connect = vi.fn(async () => { if (state.fail === 'connect') throw new Error('connection lost'); });
-    query = vi.fn(async (_sql: string, [key]: string[]) => {
+    query = vi.fn((sql: string | { text: string }, args: any) => {
+      if (typeof sql !== 'string') {
+        if (this.disconnected) return args(new Error('session disconnected'));
+        state.statements.push(sql.text);
+        return args(null, { rows: [], rowCount: 1, command: sql.text.split(' ')[0].toUpperCase() });
+      }
+      const [key] = args;
       const locked = !state.owners.has(key);
       if (locked) state.owners.set(key, this);
-      if (state.fail === 'query') throw new Error('connection lost');
-      return { rows: [{ locked }] };
+      if (state.fail === 'query') return Promise.reject(new Error('connection lost'));
+      return Promise.resolve({ rows: [{ locked }] });
     });
     end = vi.fn(async () => {
       for (const [key, owner] of state.owners) if (owner === this) state.owners.delete(key);
     });
-    on(_event: string, handler: (error: Error) => void) { this.errorHandler = handler; }
+    on(event: string, handler: any) { if (event === 'error') this.errorHandler = handler; else this.endHandler = handler; }
     constructor(config: any) { this.config = config; state.clients.push(this); }
   },
 }));
@@ -32,7 +46,8 @@ const knex = { client: { connectionSettings: settings }, raw } as unknown as Kne
 beforeEach(() => {
   state.clients.length = 0;
   state.owners.clear();
-  state.fail = ';';
+  state.fail = '';
+  state.statements.length = 0;
   vi.stubEnv('DB_HOST_ADMIN', 'direct-postgres');
   vi.stubEnv('DB_PORT_ADMIN', '5432');
 });
@@ -96,6 +111,56 @@ describe('dedicated direct migration lock session', () => {
       state.clients[0].errorHandler(new Error('session disconnected'));
     })).rejects.toThrow('session disconnected');
     expect(state.clients[0].end).toHaveBeenCalledOnce();
+  });
+
+  it.each(['error', 'end'])('fences later batches and failure/progress writes after session %s', async event => {
+    let savedSession: Knex | undefined;
+    await expect(withMigrationApplyLock(knex, 'tenant-a', 'job-a', async session => {
+      savedSession = session;
+      await session.transaction(async trx => { await trx('records').insert({ id: 'committed' }); });
+      state.clients[0].disconnect(event);
+      // A new owner can proceed; the old callback must never use its session.
+      await withMigrationApplyLock(knex, 'tenant-a', 'job-a', async replacement => {
+        await replacement('progress').update({ state: 'new-owner' });
+      });
+      await expect(session('progress').update({ state: 'old-owner' })).rejects.toThrow('disconnected');
+      await session.transaction(async trx => { await trx('records').insert({ id: 'late' }); });
+    })).rejects.toThrow('disconnected');
+    expect(state.statements.filter(sql => sql.startsWith('insert'))).toHaveLength(1);
+    expect(state.statements.filter(sql => sql.startsWith('update'))).toHaveLength(1);
+    expect(state.clients).toHaveLength(2);
+    await expect(savedSession!('progress').update({ state: 'after-return' })).rejects.toThrow();
+  });
+
+  it('serializes parallel checkouts around a record transaction on the lock-owning session', async () => {
+    await withMigrationApplyLock(knex, 'tenant-a', 'job-a', async session => {
+      let queued: Promise<unknown>;
+      await session.transaction(async trx => {
+        await trx('records').insert({ id: 'record' });
+        queued = session('progress').update({ state: 'after-record' }).then(value => value);
+        await trx('ledger').insert({ id: 'outcome' });
+        expect(state.statements.some(sql => sql.startsWith('update'))).toBe(false);
+      });
+      await queued!;
+      expect(state.statements.map(sql => sql.split(' ')[0].toUpperCase())).toEqual([
+        'BEGIN;', 'INSERT', 'INSERT', 'COMMIT;', 'UPDATE',
+      ]);
+      expect(state.clients).toHaveLength(1);
+    });
+  });
+
+  it('cannot commit an in-flight transaction or savepoint after lock loss', async () => {
+    await expect(withMigrationApplyLock(knex, 'tenant-a', 'job-a', async session => {
+      await session.transaction(async trx => {
+        await trx.transaction(async savepoint => {
+          await savepoint('records').insert({ id: 'uncommitted' });
+          state.clients[0].disconnect();
+        });
+      });
+    })).rejects.toThrow('disconnected');
+    expect(state.statements.some(sql => /^(COMMIT|RELEASE)/i.test(sql))).toBe(false);
+    expect(state.clients).toHaveLength(1);
+    expect(state.owners.size).toBe(0);
   });
 
   it.each([['', '5432'], ['direct-postgres', ''], ['direct-postgres', 'invalid']])('never falls back to the application pool for missing direct configuration', async (host, port) => {

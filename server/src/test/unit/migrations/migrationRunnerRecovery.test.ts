@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
 const state = vi.hoisted(() => ({ db: null as any, preflight: vi.fn(), apply: vi.fn(), locked: false }));
-// Domain DML uses SQLite; lock ownership uses a separate direct-session double.
+// The direct-session double executes domain DML through the SQLite fixture.
 // Endpoint selection and disconnect lifecycle are covered in migrationApplyLock.test.ts.
 vi.mock('pg', async importOriginal => ({
   ...await importOriginal<typeof import('pg')>(),
@@ -10,18 +10,23 @@ vi.mock('pg', async importOriginal => ({
     ownsLock = false;
     on() {}
     async connect() {}
-    async query() {
+    query(sql: string | { text: string; values: unknown[] }, callback: any) {
+      if (typeof sql !== 'string') {
+        state.db.client._query({}, { sql: sql.text, bindings: sql.values })
+          .then((result: any) => callback(null, result.response), callback);
+        return;
+      }
       this.ownsLock = !state.locked;
       if (this.ownsLock) state.locked = true;
-      return { rows: [{ locked: this.ownsLock }] };
+      return Promise.resolve({ rows: [{ locked: this.ownsLock }] });
     }
     async end() { if (this.ownsLock) state.locked = false; }
   },
 }));
 vi.mock('@/lib/db', () => ({ runWithTenant: async (_: string, fn: any) => fn() }));
 vi.mock('@/lib/db/db', () => ({ getConnection: async () => state.db }));
-vi.mock('@/lib/migrations/MigrationPlanner', () => ({ MigrationPlanner: class { preflight = state.preflight; } }));
-vi.mock('@/lib/migrations/appliers/MigrationDomainApplier', () => ({ MigrationDomainApplier: class { applyJob = state.apply; } }));
+vi.mock('@/lib/migrations/MigrationPlanner', () => ({ MigrationPlanner: class { constructor(db: unknown) { expect(db).not.toBe(state.db); } preflight = state.preflight; } }));
+vi.mock('@/lib/migrations/appliers/MigrationDomainApplier', () => ({ MigrationDomainApplier: class { constructor(db: unknown) { expect(db).not.toBe(state.db); } applyJob = state.apply; } }));
 import { reconcileMigrationRunnerFailure } from '../../../lib/migrations/migrationRunnerRecovery';
 import { handleMigrationApplyJob } from '../../../lib/jobs/handlers/migrationJobHandler';
 
@@ -115,7 +120,7 @@ describe('terminal dispatch reconciliation', () => {
 });
 
 describe('migration handler attempt ownership', () => {
-  it('runs successive tenants on the shared connection without setting session context', async () => {
+  it('runs successive tenants through dedicated sessions without setting session context', async () => {
     state.preflight.mockResolvedValue({ state: 'ready' });
     await handleMigrationApplyJob(message());
     expect((await state.db('migration_jobs').where({ tenant: 'tenant-b' }).first()).state).toBe('queued');

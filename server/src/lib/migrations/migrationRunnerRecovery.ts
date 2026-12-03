@@ -4,7 +4,7 @@ import { withMigrationApplyLock } from './migrationApplyLock';
 
 /** Recover terminal runners only when no migration handler owns the apply lock. */
 export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string, migrationJobId: string): Promise<void> {
-  await withMigrationApplyLock(knex, tenant, migrationJobId, async () => {
+  await withMigrationApplyLock(knex, tenant, migrationJobId, async (knex) => {
     await knex.transaction(async trx => {
       const db = tenantDb(trx, tenant);
       const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).forUpdate().first();

@@ -38,9 +38,9 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>): 
 
   await runWithTenant(tenantId, async () => {
     const knex = await getConnection(tenantId);
-    await withMigrationApplyLock(knex, tenantId, migrationJobId, async () => {
-      // getConnection returns a shared pool: scope handler queries explicitly.
-      // The domain applier sets audit context locally within its transactions.
+    await withMigrationApplyLock(knex, tenantId, migrationJobId, async (knex) => {
+      // All work uses the lock-owning session, never the shared pool. Losing
+      // ownership also prevents progress, failure and terminal-state writes.
       const db = tenantDb(knex, tenantId);
 
       const migrationJob = await db
