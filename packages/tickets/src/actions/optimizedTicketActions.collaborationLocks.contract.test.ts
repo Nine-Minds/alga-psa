@@ -1,8 +1,7 @@
 // @vitest-environment node
 //
-// CM L3b1 A4 (static half): a native (psa) ticket update takes no row lock that
-// it did not take before the collaboration seam, and every new statement the seam
-// adds is reachable only when a `collaboration` context is present. The measured
+// CM L3b1 A4 (static half): every ticket update locks its assignment snapshot;
+// the bundle share lock and collaboration checks remain collaboration-only. The measured
 // half (per-step statement and lock counts) is the L0g harness:
 // `npm run budget:hot-path` (needs a migrated database; see the card summary).
 
@@ -34,13 +33,14 @@ describe('updateTicketInTransaction lock participation', () => {
     expect(end).toBeGreaterThan(start);
   });
 
-  it('takes exactly two row locks: the attributes-only ticket lock (unchanged) and a collaboration-only bundle share lock', () => {
+  it('takes exactly two row locks: the unconditional ticket snapshot lock and a collaboration-only bundle share lock', () => {
     const locks = [...body.matchAll(/\.for(Update|Share)\(\)/g)];
     expect(locks.map(m => m[0])).toEqual(['.forUpdate()', '.forShare()']);
   });
 
-  it('adds the collaboration condition to the ticket lock only as an OR with the native condition', () => {
-    expect(body).toContain('(validatedData as Record<string, unknown>).attributes !== undefined || collaboration');
+  it('locks the ticket snapshot unconditionally before reading it', () => {
+    expect(body).toMatch(/const currentTicket = await tenantScopedTable\(trx, 'tickets', tenant\)\s*\.where\(\{ ticket_id: id \}\)\s*\.forUpdate\(\)\s*\.first\(\);/);
+    expect(body).not.toContain('(validatedData as Record<string, unknown>).attributes !== undefined || collaboration');
   });
 
   it('takes the bundle share lock only inside the collaboration branch', () => {

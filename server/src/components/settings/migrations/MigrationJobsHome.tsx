@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -19,7 +19,9 @@ import { MAX_MIGRATION_PACKAGE_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSu
 import {
   formatMigrationTimestamp,
   migrationEntityLabel,
-  migrationErrorMessage,
+  migrationDiagnosticMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
   migrationOutcomeBadge,
   migrationUploadErrorCopy,
 } from './migrationUi';
@@ -32,14 +34,10 @@ interface MigrationJobsHomeProps {
 }
 
 const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t, i18n } = useTranslation('msp/settings');
   const [jobs, setJobs] = useState<MigrationJobSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
   const [isUploadOpen, setUploadOpen] = useState(false);
 
   const loadJobs = useCallback(async (showSpinner: boolean) => {
@@ -50,7 +48,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
     try {
       setJobs(await listMigrationJobs());
     } catch (error) {
-      setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJobs', { defaultValue: 'Failed to load migration jobs.' })));
+      setLoadError({ error, key: 'importExport.migration.errors.loadJobs', defaultValue: 'Failed to load migration jobs.' });
     } finally {
       setIsLoading(false);
     }
@@ -90,7 +88,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
         <CardContent>
           {loadError && (
             <Alert variant="destructive" className="mb-4">
-              <AlertDescription>{loadError}</AlertDescription>
+              <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
             </Alert>
           )}
 
@@ -128,7 +126,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
                       <TableCell>
                         <JobEntitySummary job={job} />
                       </TableCell>
-                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt)}</TableCell>
+                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt, i18n.language)}</TableCell>
                     </TableRow>
                   );
                 })}
@@ -171,6 +169,7 @@ const MigrationsEmptyState = (): React.JSX.Element => {
 };
 
 const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
   const parts = MIGRATION_PHASE_ORDER.flatMap((entityType: AmpEntityType) => {
     const progress = job.entityCounts[entityType];
     return progress ? [{ entityType, progress }] : [];
@@ -184,10 +183,10 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
       {parts.map(({ entityType, progress }) => (
         <span key={entityType} className="whitespace-nowrap">
-          <span className="font-medium text-foreground">{migrationEntityLabel(entityType)}</span>{' '}
+          <span className="font-medium text-foreground">{migrationEntityLabel(entityType, t)}</span>{' '}
           {progress.appliedCount}/{progress.plannedCount}
           {progress.failedCount > 0 && (
-            <span className="text-destructive"> ({progress.failedCount} failed)</span>
+            <span className="text-destructive"> ({t('importExport.migration.home.failedCount', { defaultValue: '{{count}} failed', count: progress.failedCount })})</span>
           )}
         </span>
       ))}
@@ -206,7 +205,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
   const [file, setFile] = useState<File | null>(null);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
   const [rejectionDiagnostics, setRejectionDiagnostics] = useState<AmpDiagnostic[] | null>(null);
   const [stageDiagnostics, setStageDiagnostics] = useState<Array<{ code: string; message: string }> | null>(null);
   const [stagedJobId, setStagedJobId] = useState<string | null>(null);
@@ -240,7 +239,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       return;
     }
     if (file.size > MAX_MIGRATION_PACKAGE_BYTES) {
-      setUploadError(t('importExport.migration.upload.tooLarge', { defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', megabytes: MAX_PACKAGE_MEGABYTES }));
+      setUploadError({ key: 'importExport.migration.upload.tooLarge', defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', values: { megabytes: MAX_PACKAGE_MEGABYTES } });
       return;
     }
 
@@ -264,7 +263,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       const result = await response.json();
       if (!response.ok) {
         const copy = migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : '');
-        setUploadError(t(copy.key, { defaultValue: copy.defaultValue }));
+        setUploadError(copy);
         return;
       }
       if (result.state === 'rejected') {
@@ -289,11 +288,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       onUploaded(result.migrationJobId, false);
     } catch {
       const copy = migrationUploadErrorCopy('AMP_UPLOAD_FAILED');
-      setUploadError(t(copy.key, { defaultValue: copy.defaultValue }));
+      setUploadError(copy);
     } finally {
       setIsUploading(false);
     }
-  }, [entityType, file, onUploaded, t]);
+  }, [entityType, file, onUploaded]);
 
   return (
     <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
@@ -335,7 +334,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
 
           {uploadError && (
             <Alert variant="destructive">
-              <AlertDescription>{uploadError}</AlertDescription>
+              <AlertDescription>{migrationDisplayErrorMessage(uploadError, t)}</AlertDescription>
             </Alert>
           )}
 
@@ -352,9 +351,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                         {diagnostic.code}
                       </Badge>
                       <span className="break-words">
-                        {diagnostic.message}
-                        {diagnostic.table ? ` (table: ${diagnostic.table})` : ''}
-                        {diagnostic.recordId ? ` (record: ${diagnostic.recordId})` : ''}
+                        {migrationDiagnosticMessage(diagnostic, t)}
+                        {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}
+                        {diagnostic.recordId ? ` ${t('importExport.migration.upload.recordCaption', { defaultValue: '(record: {{recordId}})', recordId: diagnostic.recordId })}` : ''}
                       </span>
                     </li>
                   ))}
@@ -375,7 +374,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                       <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
                         {diagnostic.code}
                       </Badge>
-                      <span className="break-words">{diagnostic.message}</span>
+                      <span className="break-words">{migrationDiagnosticMessage(diagnostic, t)}</span>
                     </li>
                   ))}
                 </ul>

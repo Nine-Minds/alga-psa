@@ -590,6 +590,7 @@
         "empty": "Den här tavlan har redan alla standardkategorier."
       },
       "errors": {
+        "import": "Det gick inte att importera kategorier. Försök igen.",
         "missingParents": "Det går inte att importera underkategorier utan deras överordnade kategorier. Markera även: {{parents}}",
         "duplicate": "Kategorin finns redan på den här tavlan",
         "create": "Det gick inte att skapa kategorin. Försök igen.",

@@ -6,6 +6,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const {
   BADGE_BG,
   BRAND_DARK,
@@ -328,9 +329,7 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{ticket.title}}',
         headerMeta: '{{ticket.metaLine}}',
-        // LEVERAGE: pattern email-desc-html-override — HTML body takes ticket.descriptionHtml, text part keeps ticket.description; same override as ticketBoardCreated.cjs.
-        // COPY stays text-based on purpose: ticketBoardCreated/ticketBoardStatusEntered read it for their text parts.
-        bodyHtml: buildBodyHtml({ ...copy, descriptionVar: '{{{ticket.descriptionHtml}}}' }),
+        bodyHtml: buildBodyHtml(htmlBodyCopy(copy)),
         footerText: copy.footer,
       }),
       textContent: buildText(copy),

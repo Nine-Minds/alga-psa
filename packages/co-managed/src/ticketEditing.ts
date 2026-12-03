@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite, isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
+import { applyPriorityKindFilter, boardFieldKind, findBoardFieldProblems, loadBoard, translateStandardCategoryForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { CoManagedSharedWorkError, isCoManagedUuid, snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
@@ -177,6 +178,12 @@ export async function searchCoManagedTicketEditOptions(db: Knex, inputActor: CoM
       if (field === 'category_id') query.where({ board_id: row.board_id }).whereNull('parent_category');
       else query.where('item_type', 'ticket');
       if (field === 'status_id') query.where('board_id', row.board_id);
+      // R3/F095: a priority's family must match the ticket's board, so the collaborator is offered
+      // only what the write would accept. The board row is read on the same transaction.
+      if (field === 'priority_id') {
+        const board = await loadBoard(context.trx, resource.tenant, row.board_id);
+        applyPriorityKindFilter(query, boardFieldKind(board?.priority_type));
+      }
       if (afterId) query.where(field, '>', afterId);
       if (search) query.whereILike(name, `%${search.replace(/[\\%_]/g, '\\$&')}%`);
       const rows = await query.select(`${field} as id`, `${name} as name`);
@@ -212,11 +219,30 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
         if (Object.entries(request.expected).some(([field, value]) => fieldValue(row, field as CoManagedTicketEditField) !== value)) throw new CoManagedTicketEditError('TICKET_EDIT_CONFLICT');
         if (request.patch.status_id && !await owner.table('statuses').where({ status_id: request.patch.status_id,
           board_id: row.board_id, item_type: 'ticket' }).forShare().first('status_id')) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
-        if (request.patch.priority_id && !await owner.table('priorities').where({ priority_id: request.patch.priority_id, item_type: 'ticket' }).forShare().first('priority_id')) {
-          throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+        if (request.patch.priority_id) {
+          // The lock stays a SELECT … FOR SHARE on the row; the rule itself is the shared one (R3).
+          if (!await owner.table('priorities').where({ priority_id: request.patch.priority_id, item_type: 'ticket' }).forShare().first('priority_id')) {
+            throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+          }
+          const priorityProblems = await findBoardFieldProblems(context.trx, resource.tenant, {
+            boardId: row.board_id, priorityId: request.patch.priority_id,
+          });
+          if (priorityProblems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
         }
-        if (request.patch.category_id && !await owner.table('categories').where({ category_id: request.patch.category_id, board_id: row.board_id })
-          .whereNull('parent_category').forShare().first('category_id')) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+        const normalizedPatch = { ...request.patch };
+        // R2 lives in the shared rules module, which this package can import (the tickets package it
+        // deliberately cannot). The row lock stays: the rule is shared, the read is still SELECT … FOR SHARE.
+        if (request.patch.category_id) {
+          const categoryId = await translateStandardCategoryForBoard(
+            context.trx, resource.tenant, request.patch.category_id, row.board_id
+          ) ?? request.patch.category_id;
+          await owner.table('categories').where({ category_id: categoryId }).forShare().first('category_id');
+          normalizedPatch.category_id = categoryId;
+          const problems = await findBoardFieldProblems(context.trx, resource.tenant, {
+            boardId: row.board_id, categoryId,
+          });
+          if (problems.length > 0) throw new CoManagedTicketEditError('INVALID_TICKET_EDIT');
+        }
         const actorReferenceId = await ensureCoManagedActorReference(context);
         const assertWriteAuthority = async (trx: Knex.Transaction) => {
           if (trx !== context.trx) throw new CoManagedSharedWorkError();
@@ -224,7 +250,7 @@ export async function editCoManagedTicket(db: Knex, inputActor: CoManagedSession
           await assertCoManagedOperationalWrite(trx, resource.tenant);
         };
         await assertWriteAuthority(context.trx);
-        await apply({ ...context, actorReferenceId, assertWriteAuthority }, toNativePatch(request.patch, row));
+        await apply({ ...context, actorReferenceId, assertWriteAuthority }, toNativePatch(normalizedPatch, row));
         // write-admission: exempt — append-only receipt of the edit, admitted by assertWriteAuthority above
         const [receipt] = await owner.table('co_management_command_receipts').insert({ tenant: resource.tenant, operation_id: request.operationId,
           relationship_id: resource.relationshipId, resource_type: 'ticket', resource_id: resource.id, actor_tenant: actor.tenant,

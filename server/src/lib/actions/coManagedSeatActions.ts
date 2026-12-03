@@ -17,7 +17,7 @@ import {
   setCoManagedSeatProjectGrants, type CoManagedOverviewEntry,
   readCoManagedSeatProjectShares, setCoManagedSeatProjectShared,
   endCoManagedSeatArrangement, previewCoManagedSeatArrangementEnd, readCoManagedSeatArrangementClientId,
-  readCoManagedSeatTechnicianUsers,
+  readCoManagedSeatTechnicianUsers, revokeCoManagedSeatAssignment,
   type CoManagedSeatArrangementEndPreview, type CoManagedSeatArrangementEndResult,
   type CoManagedSeatProjectGrantResult, type CoManagedSeatProjectOption,
 } from '@alga-psa/co-managed';
@@ -208,6 +208,22 @@ export const revokeCoManagedSeatInvitationAction = withAuth(async (user, { tenan
   catch (error) { return refused(error); }
 });
 
+/**
+ * Ends an accepted technician's seat: the assignment is revoked and its seat goes back to the arrangement, the
+ * technician's user is deactivated with no role, and their sessions end. Idempotent: an assignment that has
+ * already ended changes nothing. A pending invitation is withdrawn with `revokeCoManagedSeatInvitationAction`.
+ */
+export const revokeCoManagedSeatTechnicianAction = withAuth(async (user, { tenant }, input: { arrangementId: string; assignmentId: string }) => {
+  await requireCapabilityForAction(SEAT, tenant, 'admits');
+  const knex = await authorizeSeatAdministration(user, tenant, 'admits', 'manage', { assignmentId: input.assignmentId });
+  try {
+    const result = await revokeCoManagedSeatAssignment(knex, {
+      sponsorTenant: tenant, arrangementId: input.arrangementId, assignmentId: input.assignmentId,
+    });
+    return { revoked: result.revoked };
+  } catch (error) { return refused(error); }
+});
+
 export interface CoManagedOverviewPage {
   rows: CoManagedOverviewEntry[];
   totalCount: number;
@@ -238,6 +254,7 @@ export const getCoManagedCombinedOverviewAction = withAuth(async (user, { tenant
     .map((row) => ({
       shape: 'seat' as const, clientId: row.clientId, clientName: row.clientName,
       state: row.state, seats: row.seats, usedSeats: row.state === 'ended' ? null : row.usedSeats, relationshipId: null, key: row.arrangementId,
+      ...(row.trial ? { trial: true } : {}),
     }));
   if ((await admits('co-managed', tenant)).admitted || (await serves('co-managed', tenant)).served) {
     const actor = await coManagedBrowserActor(user, tenant);

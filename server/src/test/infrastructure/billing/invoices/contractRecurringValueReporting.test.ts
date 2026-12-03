@@ -4,6 +4,14 @@
  *
  * DB-backed proof that the shared valuation used by contract reports and the
  * report summary:
+ *  - values a Fixed line at the rate the ENGINE would bill: the active
+ *    `contract_pricing_schedules` row (line-scoped before contract-wide, newest
+ *    first, a null rate on the latest row blocking older rows), else the line
+ *    rate, else the member-derived fee;
+ *  - states the value net of the recurring contract discounts (`discounts`
+ *    attached through `contract_line_discounts` or
+ *    `contract_discount_assignments`, including the rows quote conversion
+ *    carries over), and ignores discounts outside their active window;
  *  - values explicitly unit-priced Fixed lines as Σ quantity × unit rate
  *    (the 10/9/1 seat example totals 189000 minor units);
  *  - honors the latest unit-pricing revision effective at/before the as-of
@@ -22,9 +30,11 @@ import { TestContext } from '../../../../../test-utils/testContext';
 import { assignContractLineToClient, createTestService, updateCatalogPrice } from '../../../../../test-utils/billingTestHelpers';
 import {
   aggregateCentsByCurrency,
+  getContractMonthlyFixedValuesByContract,
   getContractMonthlyValuesByAssignment,
   normalizeToMonthlyCents,
 } from '@alga-psa/shared/billingClients/contractMonthlyValue';
+import { insertContractLineDiscounts } from '@alga-psa/shared/billingClients/quoteConversionDiscounts';
 
 process.env.DB_PORT = process.env.DB_PORT === '6432' ? '5432' : process.env.DB_PORT;
 
@@ -46,6 +56,10 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
       runSeeds: true,
       cleanupTables: [
         'contract_line_unit_pricing_revisions',
+        'contract_pricing_schedules',
+        'contract_line_discounts',
+        'contract_discount_assignments',
+        'discounts',
         'client_contracts',
         'contract_line_service_fixed_config',
         'contract_line_service_usage_config',
@@ -462,6 +476,503 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     expect(values.get(clientContractId)!.monthlyValueCents).toBe(12500);
   });
 
+  async function addPricingSchedule(contractId: string, params: {
+    effectiveDate: string;
+    endDate?: string | null;
+    customRate: number | null;
+    contractLineId?: string | null;
+  }): Promise<void> {
+    await context.db('contract_pricing_schedules').insert({
+      schedule_id: uuidv4(),
+      tenant: context.tenantId,
+      contract_id: contractId,
+      contract_line_id: params.contractLineId ?? null,
+      effective_date: params.effectiveDate,
+      end_date: params.endDate ?? null,
+      custom_rate: params.customRate,
+    });
+  }
+
+  /** A recurring contract discount, attached to a line or to the assignment. */
+  async function addContractDiscount(params: {
+    clientContractId: string;
+    discountType: 'percentage' | 'fixed';
+    /** `discounts.value`: a fraction for percentage, decimal currency for fixed. */
+    value: number;
+    contractLineId?: string | null;
+    startDate?: string;
+    endDate?: string | null;
+    isActive?: boolean;
+    /**
+     * `discounts.scope`. The dialog offers it independently of the attachment,
+     * so it is overridable here; null is a legacy row written before the
+     * column existed. Defaults to the attachment's own scope.
+     */
+    priority?: number;
+    serviceId?: string;
+    scope?: 'invoice' | 'contract' | 'line' | 'service' | 'item' | null;
+  }): Promise<string> {
+    const discountId = uuidv4();
+    await context.db('discounts').insert({
+      discount_id: discountId,
+      tenant: context.tenantId,
+      discount_name: `${params.discountType} discount`,
+      discount_type: params.discountType,
+      value: params.value,
+      priority: params.priority ?? null,
+      scope_service_id: params.serviceId ?? null,
+      start_date: `${params.startDate ?? '2023-01-01'}T00:00:00.000Z`,
+      end_date: params.endDate ? `${params.endDate}T00:00:00.000Z` : null,
+      is_active: params.isActive ?? true,
+      scope: params.scope === undefined
+        ? (params.contractLineId ? 'line' : 'contract')
+        : params.scope,
+    });
+    if (params.contractLineId) {
+      await context.db('contract_line_discounts').insert({
+        tenant: context.tenantId,
+        discount_id: discountId,
+        contract_line_id: params.contractLineId,
+        client_contract_id: params.clientContractId,
+      });
+    } else {
+      await context.db('contract_discount_assignments').insert({
+        tenant: context.tenantId,
+        assignment_id: uuidv4(),
+        discount_id: discountId,
+        client_contract_id: params.clientContractId,
+      });
+    }
+    return discountId;
+  }
+
+  const monthlyValueOf = async (clientContractId: string, asOf = '2023-01-15'): Promise<number> => {
+    const values = await getContractMonthlyValuesByAssignment(
+      context.db, context.tenantId, [clientContractId], asOf,
+    );
+    return values.get(clientContractId)!.monthlyValueCents;
+  };
+
+  it('values a line at the active pricing schedule rate, not the line rate', async () => {
+    // The reported defect: a 500.00 line with an active 900.00 schedule showed
+    // 500.00 in MRR while the invoice billed 900.00.
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 90000 });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(90000);
+  });
+
+  it('ignores expired and future pricing schedules', async () => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, {
+      effectiveDate: '2022-12-01', endDate: '2022-12-31', customRate: 20000,
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-06-01', customRate: 70000 });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(50000);
+    // …and the future schedule governs once its effective date arrives.
+    expect(await monthlyValueOf(clientContractId, '2023-06-15')).toBe(70000);
+  });
+
+  it('applies a schedule that overlaps the period containing the valuation date', async () => {
+    // Engine parity is period-based, not day-based: a schedule overlapping the
+    // service period governs the whole period's charge. A 900.00 rate effective
+    // the 1st to the 10th is billed for all of January, so the monthly value on
+    // the 22nd must read 900.00 too (it read the 500.00 line rate before).
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, {
+      effectiveDate: '2023-01-01', endDate: '2023-01-10', customRate: 90000,
+    });
+
+    expect(await monthlyValueOf(clientContractId, '2023-01-05')).toBe(90000);
+    expect(await monthlyValueOf(clientContractId, '2023-01-22')).toBe(90000);
+    // The next period is outside the schedule, and so is its value.
+    expect(await monthlyValueOf(clientContractId, '2023-02-01')).toBe(50000);
+  });
+
+  it('applies a schedule starting later in the period containing the valuation date', async () => {
+    // The mirror case: a rate effective the 23rd is billed for the whole month,
+    // so a value taken on the 15th of that month states it.
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-23', customRate: 20000 });
+
+    expect(await monthlyValueOf(clientContractId, '2023-01-15')).toBe(20000);
+    // The period before it is unaffected.
+    expect(await monthlyValueOf(clientContractId, '2022-12-15')).toBe(50000);
+  });
+
+  it('prefers a line-scoped schedule over the contract-wide one, per line', async () => {
+    const scopedLineId = await createBundleFixedLine(50000);
+    const otherLineId = await createBundleFixedLine(10000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, scopedLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await assignContractLineToClient(context, otherLineId, {
+      contractId,
+      clientContractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 90000 });
+    await addPricingSchedule(contractId, {
+      effectiveDate: '2023-01-01', customRate: 60000, contractLineId: scopedLineId,
+    });
+
+    // The scoped line takes 60000; its sibling still takes the contract-wide 90000.
+    expect(await monthlyValueOf(clientContractId)).toBe(150000);
+  });
+
+  it('lets a null-rate latest schedule block older schedules and fall to the line rate', async () => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 90000 });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-10', customRate: null });
+
+    // Engine parity: the latest row is selected first and its null rate blocks
+    // the older schedule instead of falling through to it.
+    expect(await monthlyValueOf(clientContractId)).toBe(50000);
+  });
+
+  it('lets a schedule replace the member-derived bundle fee', async () => {
+    const contractLineId = await createInheritedBundleLine('share', [
+      { quantity: 1, baseRate: 225 },
+      { quantity: 3, baseRate: 675 },
+    ]);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, contractLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    expect(await monthlyValueOf(clientContractId)).toBe(900);
+
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 1500 });
+    expect(await monthlyValueOf(clientContractId)).toBe(1500);
+  });
+
+  it('never lets a schedule create a fee on a line with no fixed bundle part', async () => {
+    // Observed on a live contract: a Fixed line whose only member is a product
+    // (base_rate 0, catalog-priced) with an active contract-wide schedule.
+    // `computeFixedCharges` resolves no planLevelBaseRate for such a line and
+    // returns no charge at all — the members bill through the product family —
+    // so the schedule has no fixed fee to override and the valuation must not
+    // invent one (the simulator shows no fixed charge for exactly this shape).
+    const { contractLineId } = await createProductLine([
+      { name: 'Product only member', quantity: 1, catalogRateCents: 200 },
+    ]);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, contractLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    expect(await monthlyValueOf(clientContractId)).toBe(200);
+
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 20000 });
+
+    // Unchanged: the product keeps its own recurring value and the 20000
+    // schedule rate attaches to nothing.
+    expect(await monthlyValueOf(clientContractId)).toBe(200);
+  });
+
+  it('never lets a schedule create a fee on a line with no rate and no members', async () => {
+    // Same rule with nothing to price at all: the engine's fixed family bails
+    // out before the schedule can override a base rate.
+    const contractLineId = await context.createEntity('contract_lines', {
+      contract_line_name: 'Rateless bundle',
+      billing_frequency: 'monthly',
+      is_custom: false,
+      contract_line_type: 'Fixed',
+      custom_rate: null,
+      rate_provenance: 'inherited',
+    }, 'contract_line_id');
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, contractLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 90000 });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(0);
+  });
+
+  it('never lets a schedule override unit-priced seat charges', async () => {
+    const { contractLineId } = await createUnitPricedFixedLine([
+      { name: 'Standard Seat', quantity: 10, unitRateCents: 10000 },
+    ]);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, contractLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 90000 });
+
+    // The engine bills seats as quantity × unit rate and never applies the
+    // bundle/schedule fee to a pure-seats line.
+    expect(await monthlyValueOf(clientContractId)).toBe(100000);
+  });
+
+  it('nets a line-attached fixed discount in the line cadence and keeps line headers gross', async () => {
+    // 30000 a quarter less $60.00 of that quarter is 24000 a quarter: 8000 a month.
+    const bundleLineId = await createBundleFixedLine(30000, { billingFrequency: 'quarterly' });
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addContractDiscount({
+      clientContractId, contractLineId: bundleLineId, discountType: 'fixed', value: 60,
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(8000);
+    const byContract = await getContractMonthlyFixedValuesByContract(
+      context.db, context.tenantId, [contractId], '2023-01-15',
+    );
+    // The line header prints the billed line fee; the engine bills gross
+    // charges and records the discount as its own invoice item.
+    expect(byContract.get(contractId)!.linePeriodCentsByLine.get(bundleLineId)).toBe(30000);
+    expect(byContract.get(contractId)!.monthlyValueCents).toBe(8000);
+  });
+
+  it('nets a line-attached percentage discount off the scheduled rate', async () => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', customRate: 90000 });
+    await addContractDiscount({
+      clientContractId, contractLineId: bundleLineId, discountType: 'percentage', value: 0.1,
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(81000);
+  });
+
+  it('nets assignment-attached discounts off the monthly fixed gross', async () => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addContractDiscount({ clientContractId, discountType: 'percentage', value: 0.25 });
+    // A fixed assignment-level amount is netted as a monthly amount.
+    await addContractDiscount({ clientContractId, discountType: 'fixed', value: 150 });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(22500);
+  });
+
+  /** A contract with two fixed lines: 900.00 + 200.00 a month. */
+  async function twoFixedLineContract(): Promise<{
+    clientContractId: string;
+    contractId: string;
+    firstLineId: string;
+    secondLineId: string;
+  }> {
+    const firstLineId = await createBundleFixedLine(90000);
+    const secondLineId = await createBundleFixedLine(20000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, firstLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await assignContractLineToClient(context, secondLineId, {
+      contractId,
+      clientContractId,
+      startDate: '2023-01-01',
+    });
+    return { clientContractId, contractId, firstLineId, secondLineId };
+  }
+
+  it('ignores a service-scoped discount, which reduces no recurring fixed charge', async () => {
+    const { clientContractId, firstLineId } = await twoFixedLineContract();
+    // A recurring fixed charge is persisted serviceless (one parent per
+    // assignment + line), so the invoice's service-scoped discount lowers
+    // nothing on these lines. Netting it anyway reported 990.00 where the
+    // invoice bills 1100.00.
+    await addContractDiscount({
+      clientContractId, contractLineId: firstLineId, discountType: 'percentage', value: 0.1,
+      scope: 'service',
+    });
+    await addContractDiscount({
+      clientContractId, discountType: 'percentage', value: 0.1, scope: 'service',
+    });
+    // An item-scoped row targets one invoice item: never a recurring base.
+    await addContractDiscount({
+      clientContractId, discountType: 'fixed', value: 100, scope: 'item',
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(110000);
+  });
+
+  it('applies a contract-scoped percentage attached to one line across the contract', async () => {
+    const { clientContractId, firstLineId } = await twoFixedLineContract();
+    // Scope decides the base, the attachment only eligibility: the line link
+    // of a contract-scoped definition is a trigger, never an implicit
+    // narrowing (`resolveDiscountScope`), so the invoice takes 10% off every
+    // charge of the assignment.
+    await addContractDiscount({
+      clientContractId, contractLineId: firstLineId, discountType: 'percentage', value: 0.1,
+      scope: 'contract',
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(99000);
+  });
+
+  it('ignores a line-scoped discount with no line to scope to', async () => {
+    const { clientContractId } = await twoFixedLineContract();
+    // Assignment-attached and line-scoped: the evaluator needs a line id and
+    // finds nothing in scope, so the invoice reduces nothing.
+    await addContractDiscount({
+      clientContractId, discountType: 'percentage', value: 0.5, scope: 'line',
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(110000);
+  });
+
+  it('keeps a legacy scope-less discount on its invoice-wide base', async () => {
+    const { clientContractId, firstLineId } = await twoFixedLineContract();
+    // Rows written before `discounts.scope` existed stay invoice-wide, and the
+    // contract's fixed charges are part of that base.
+    await addContractDiscount({
+      clientContractId, contractLineId: firstLineId, discountType: 'percentage', value: 0.1,
+      scope: null,
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(99000);
+  });
+
+  it('ignores discounts outside their active window', async () => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addContractDiscount({
+      clientContractId, contractLineId: bundleLineId, discountType: 'fixed', value: 100,
+      startDate: '2022-01-01', endDate: '2022-12-31',
+    });
+    await addContractDiscount({
+      clientContractId, contractLineId: bundleLineId, discountType: 'fixed', value: 100,
+      startDate: '2023-06-01',
+    });
+    await addContractDiscount({
+      clientContractId, discountType: 'percentage', value: 0.5, isActive: false,
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(50000);
+    // The future discount applies once it starts.
+    expect(await monthlyValueOf(clientContractId, '2023-06-15')).toBe(40000);
+  });
+
+  it.each(['line', 'contract'] as const)('nets %s discounts by service-period overlap', async (scope) => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId, startDate: '2023-01-01',
+    });
+    const discountId = await addContractDiscount({
+      clientContractId, contractLineId: scope === 'line' ? bundleLineId : null,
+      scope, discountType: 'percentage', value: 0.1, endDate: '2023-01-10',
+    });
+    expect(await monthlyValueOf(clientContractId)).toBe(45000);
+    await context.db('discounts').where({ tenant: context.tenantId, discount_id: discountId })
+      .update({ start_date: '2023-01-20', end_date: null });
+    expect(await monthlyValueOf(clientContractId)).toBe(45000);
+    await context.db('discounts').where({ tenant: context.tenantId, discount_id: discountId })
+      .update({ start_date: '2023-02-01' });
+    expect(await monthlyValueOf(clientContractId)).toBe(50000);
+    await context.db('discounts').where({ tenant: context.tenantId, discount_id: discountId })
+      .update({ start_date: '2022-12-01', end_date: '2023-01-01' });
+    expect(await monthlyValueOf(clientContractId)).toBe(50000);
+  });
+
+  it.each([
+    ['inactive', { is_active: false }],
+    ['future', { start_date: '2023-02-01' }],
+    ['expired', { end_date: '2022-12-31' }],
+  ])('keeps a sole %s assignment net in the overview', async (_label, changes) => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId, startDate: '2022-01-01',
+    });
+    await addContractDiscount({ clientContractId, discountType: 'percentage', value: 0.1 });
+    await context.db('client_contracts').where({ tenant: context.tenantId, client_contract_id: clientContractId }).update(changes);
+    const overview = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [contractId], '2023-01-15');
+    expect(overview.get(contractId)?.monthlyValueCents).toBe(45000);
+    expect(await monthlyValueOf(clientContractId)).toBe(45000);
+  });
+
+  it('floors a discount larger than the line at zero', async () => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    await addContractDiscount({
+      clientContractId, contractLineId: bundleLineId, discountType: 'fixed', value: 900,
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(0);
+  });
+
+  it('nets the discounts quote conversion carries onto the contract', async () => {
+    const bundleLineId = await createBundleFixedLine(50000);
+    const contractId = uuidv4();
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      contractId,
+      startDate: '2023-01-01',
+    });
+    // Written by the conversion helper itself, so the valuation is proved
+    // against the rows conversion really persists (scope 'line', owner set).
+    await insertContractLineDiscounts(context.db, context.tenantId, {
+      clientContractId,
+      startDate: '2023-01-01',
+      contractLineIdByBaseQuoteItemId: new Map([['quote-item-1', bundleLineId]]),
+      planned: [{
+        quoteDiscountItemId: 'quote-discount-1',
+        baseQuoteItemId: 'quote-item-1',
+        discountName: 'Converted 10% off',
+        discountType: 'percentage',
+        storedValue: 0.1,
+        percentage: 10,
+        reductionCents: 5000,
+        lineAmountCents: 50000,
+        billingFrequency: 'monthly',
+      }],
+      nowIso: new Date().toISOString(),
+    });
+
+    expect(await monthlyValueOf(clientContractId)).toBe(45000);
+  });
+
   it('aggregates CAD and USD assignments separately without a cross-currency sum', async () => {
     const { contractLineId: cadLine } = await createUnitPricedFixedLine([
       { name: 'CAD Seat', quantity: 10, unitRateCents: 10000 },
@@ -495,4 +1006,74 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
       { currencyCode: 'USD', totalCents: 25000 },
     ]);
   });
+  it('uses an anniversary period rather than the calendar month for schedules', async () => {
+    const line = await createBundleFixedLine(50000);
+    const { clientContractId, contractId } = await assignContractLineToClient(context, line, { startDate: '2023-01-15' });
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: line }).update({ cadence_owner: 'contract' });
+    await addPricingSchedule(contractId, { effectiveDate: '2023-01-01', endDate: '2023-01-10', customRate: 90000 });
+    expect(await monthlyValueOf(clientContractId, '2023-01-22')).toBe(50000);
+  });
+
+  it('caps a contract-scoped fixed reduction across the whole contract', async () => {
+    const { clientContractId, firstLineId, secondLineId } = await twoFixedLineContract();
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: firstLineId }).update({ custom_rate: 10000 });
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: secondLineId }).update({ custom_rate: 90000 });
+    await addContractDiscount({ clientContractId, contractLineId: firstLineId, scope: 'contract', discountType: 'fixed', value: 200 });
+    expect(await monthlyValueOf(clientContractId)).toBe(80000);
+  });
+
+  it('settles overlapping scopes by priority and remaining eligible capacity', async () => {
+    const { clientContractId, firstLineId, secondLineId } = await twoFixedLineContract();
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: firstLineId }).update({ custom_rate: 10000 });
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: secondLineId }).update({ custom_rate: 90000 });
+    await addContractDiscount({ clientContractId, contractLineId: firstLineId, scope: 'line', discountType: 'percentage', value: 1, priority: 2 });
+    await addContractDiscount({ clientContractId, scope: 'contract', discountType: 'percentage', value: 0.1, priority: 1 });
+    expect(await monthlyValueOf(clientContractId)).toBe(81000);
+  });
+
+  it('nets a service discount on a recurring product while keeping its header gross', async () => {
+    const { contractLineId, members } = await createUnitPricedFixedLine([{ name: 'Discounted Product', quantity: 1, unitRateCents: 10000 }]);
+    const serviceId = members[0].serviceId;
+    await context.db('service_catalog').where({ tenant: context.tenantId, service_id: serviceId }).update({ item_kind: 'product' });
+    const { clientContractId, contractId } = await assignContractLineToClient(context, contractLineId, { startDate: '2023-01-01' });
+    await addContractDiscount({ clientContractId, scope: 'service', serviceId, discountType: 'percentage', value: 0.1 });
+    expect(await monthlyValueOf(clientContractId)).toBe(9000);
+    const totals = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [contractId], '2023-01-15');
+    expect(totals.get(contractId)!.linePeriodCentsByLine.get(contractLineId)).toBe(10000);
+  });
+
+  it('preserves the sold service on cadence prepaid fees for discount scope', async () => {
+    const line = await createBundleFixedLine(20000);
+    const { clientContractId, contractId } = await assignContractLineToClient(context, line, { startDate: '2023-01-01' });
+    const serviceId = await createTestService(context, {
+      service_name: 'Recurring prepaid support', billing_method: 'fixed', default_rate: 10000, unit_of_measure: 'block',
+    });
+    await context.db('contract_line_prepaid_blocks').insert({
+      tenant: context.tenantId, contract_line_id: line, sold_as_service_id: serviceId,
+      block_minutes: 600, block_price: 10000, issue_mode: 'cadence', trigger_on_exhaustion: false,
+    });
+    await addContractDiscount({ clientContractId, scope: 'service', serviceId, discountType: 'percentage', value: 0.1 });
+    expect(await monthlyValueOf(clientContractId)).toBe(29000);
+    const values = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [contractId], '2023-01-15');
+    expect(values.get(contractId)?.linePeriodCentsByLine.get(line)).toBe(30000);
+  });
+
+  it.each(['percentage', 'fixed'] as const)('allocates a legacy %s across sibling contracts even when reading one', async (discountType) => {
+    const firstLine = await createBundleFixedLine(10000);
+    const secondLine = await createBundleFixedLine(10000);
+    const first = await assignContractLineToClient(context, firstLine, { startDate: '2023-01-01' });
+    const second = await assignContractLineToClient(context, secondLine, { startDate: '2023-01-01' });
+    await addContractDiscount({ clientContractId: first.clientContractId, contractLineId: firstLine,
+      scope: null, discountType, value: discountType === 'percentage' ? 0.1 : 30 });
+    const expected = discountType === 'percentage' ? 9000 : 8500;
+    expect(await monthlyValueOf(first.clientContractId)).toBe(expected);
+    expect(await monthlyValueOf(second.clientContractId)).toBe(expected);
+    const values = await getContractMonthlyFixedValuesByContract(context.db, context.tenantId, [second.contractId], '2023-01-15');
+    expect([...values.keys()]).toEqual([second.contractId]);
+    expect(values.get(second.contractId)?.monthlyValueCents).toBe(expected);
+    const combined = await getContractMonthlyValuesByAssignment(context.db, context.tenantId,
+      [first.clientContractId, second.clientContractId], '2023-01-15');
+    expect([...combined.values()].reduce((sum, row) => sum + row.monthlyValueCents, 0)).toBe(2 * expected);
+  });
+
 });

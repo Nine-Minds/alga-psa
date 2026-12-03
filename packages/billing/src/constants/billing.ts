@@ -17,6 +17,14 @@ export type ContractLineType = (typeof CONTRACT_LINE_TYPE_VALUES)[number];
 export const BILLING_FREQUENCY_VALUES = ['weekly', 'monthly', 'quarterly', 'annually'] as const;
 export type BillingFrequency = (typeof BILLING_FREQUENCY_VALUES)[number];
 
+/**
+ * Minimum billable time and round-up interval, in minutes, a new hourly contract
+ * line is created with. It is a real value the user sees prefilled in the wizard
+ * and on the review step, never a silent server-side fallback: an explicit 0 means
+ * "no minimum" / "no rounding" and must survive.
+ */
+export const DEFAULT_HOURLY_MINUTES = 15;
+
 export const DEFAULT_QUOTE_VALIDITY_DAYS = 30;
 export const MIN_QUOTE_VALIDITY_DAYS = 1;
 export const MAX_QUOTE_VALIDITY_DAYS = 365;

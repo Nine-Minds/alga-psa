@@ -20,11 +20,11 @@ import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
-import { Search, MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
+import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import ProjectDetailsEdit from './ProjectDetailsEdit';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -1126,14 +1126,14 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       <div className="mb-6 flex flex-wrap items-center gap-2">
           {/* Search bar */}
           <div className="relative p-0.5 shrink-0">
-            <Input
-              type="text"
+            <SearchInput
               placeholder={smartSearchAvailable
                 ? projectListT('searchSmart', 'Search projects, tasks, and comments… Enter for smart search')
                 : projectListT('searchPlaceholder', 'Search projects, tasks, and comments')}
-              className="pl-10 pr-4 py-2 w-64"
+              className="py-2 w-64 h-9 text-sm"
               value={activeFilters.searchQuery || ''}
               onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}
+              onClear={() => handleFilterChange({ searchQuery: undefined })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && smartSearchAvailable && (activeFilters.searchQuery ?? '').trim().length > 0) {
                   e.preventDefault();
@@ -1143,7 +1143,6 @@ export default function Projects({ initialProjects, initialFilters, initialProje
                 }
               }}
             />
-            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           </div>
           {smartSearchAvailable && (
             <Button

@@ -21,6 +21,19 @@ export interface CreateContactAsParams {
    * after it (record-create authorization, the scope-projected duplicate check) is unchanged.
    */
   authorizeActor?: (trx: Knex.Transaction) => Promise<void>;
+  /**
+   * Default true: the command queues `contact.created` on `trx` (published after commit). Set false only for a
+   * caller whose own rollbacks do not unwind queued hooks, i.e. one using raw `SAVEPOINT` SQL rather than knex
+   * savepoints (the ticket CSV import). That caller then owns the one publish and must queue it for the contacts
+   * that survive.
+   */
+  queueCreatedEvent?: boolean;
+  /**
+   * Default false. Lets a contact be created with no email. Only the ticket CSV import sets it: its file carries
+   * a contact name and nothing else. Every other caller keeps the email-required rule. A supplied email is still
+   * validated; the command's authorization steps are unchanged. `findOrCreateContactAs` ignores it.
+   */
+  allowMissingEmail?: boolean;
 }
 
 /** The one stable code of the generic duplicate-email result. S3, S4 and S6 match on this. */
@@ -71,7 +84,7 @@ export async function assertContactCreateAllowed(
 ): Promise<void> {
   if (authorizeActor) {
     await authorizeActor(trx);
-  } else if (!(await hasPermission(actor, 'contact', 'create', trx))) {
+  } else if (!(await hasPermission(await rbacSubjectOf(trx, tenant, actor), 'contact', 'create', trx))) {
     throw new Error('Permission denied: Cannot create contacts');
   }
 
@@ -81,6 +94,25 @@ export async function assertContactCreateAllowed(
     resourceType: 'contact',
     record: { clientId: clientId ?? null },
   }, 'contact');
+}
+
+/**
+ * The actor as RBAC reads it, in the command's tenant. The tenant scopes the role lookup, so callers without an
+ * ambient tenant context (REST services, the migration applier, workflow workers) resolve roles in the tenant they
+ * write to. A subject that carries only ids (a REST context without the loaded user) gets its `user_type` from its
+ * row here, as the scope resolver already does for roles; an unknown user keeps none and is refused.
+ */
+async function rbacSubjectOf(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: ContactCreateActor,
+): Promise<ContactCreateActor & { tenant: string }> {
+  if (actor.user_type) return { ...actor, tenant };
+  const row = await tenantDb(trx, tenant)
+    .table('users')
+    .where('user_id', actor.user_id)
+    .first<{ user_type: ContactCreateActor['user_type'] } | undefined>('user_type');
+  return { ...actor, tenant, user_type: row?.user_type as ContactCreateActor['user_type'] };
 }
 
 type EmailHolder = { contact_name_id: string; client_id: string | null };
@@ -139,7 +171,7 @@ async function mayDiscloseHolder(
  */
 export async function createContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, queueCreatedEvent, allowMissingEmail }: CreateContactAsParams,
 ): Promise<IContact> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -152,7 +184,7 @@ export async function createContactAs(
     }
   }
 
-  return insertContact(trx, tenant, actor, input);
+  return insertContact(trx, tenant, actor, input, queueCreatedEvent, allowMissingEmail);
 }
 
 async function insertContact(
@@ -160,9 +192,15 @@ async function insertContact(
   tenant: string,
   actor: ContactCreateActor,
   input: CreateContactInput,
+  queueCreatedEvent = true,
+  allowMissingEmail = false,
 ): Promise<IContact> {
-  const created = await ContactModel.createContact(input, tenant, trx);
-  queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
+  // The model's options are passed only for the one caller that relaxes the email rule; every other create
+  // reaches the model exactly as before.
+  const created = allowMissingEmail
+    ? await ContactModel.createContact(input, tenant, trx, { allowMissingEmail: true })
+    : await ContactModel.createContact(input, tenant, trx);
+  if (queueCreatedEvent) queueContactCreated(trx, tenant, created as any, { actorUserId: actor.user_id });
   return created;
 }
 
@@ -181,7 +219,7 @@ export interface FindOrCreateContactResult {
  */
 export async function findOrCreateContactAs(
   trx: Knex.Transaction,
-  { tenant, actor, input, authorizeActor }: CreateContactAsParams,
+  { tenant, actor, input, authorizeActor, queueCreatedEvent }: CreateContactAsParams,
 ): Promise<FindOrCreateContactResult> {
   await assertContactCreateAllowed(trx, { tenant, actor, clientId: input.client_id, authorizeActor });
 
@@ -210,7 +248,7 @@ export async function findOrCreateContactAs(
     }
   }
 
-  const created = await insertContact(trx, tenant, actor, input);
+  const created = await insertContact(trx, tenant, actor, input, queueCreatedEvent);
   return { contact: { ...created, client_name: await clientNameOf(trx, tenant, input.client_id) }, isNew: true };
 }
 

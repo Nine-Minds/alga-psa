@@ -127,6 +127,37 @@ describe('CSV historical ticket import with the real TicketModel', () => {
     rowNumber: 17,
   });
 
+  it.each([false, true])('applies explicit teams during CSV import (explicit user: %s)', async explicitUser => {
+    const teamId = uuidv4();
+    const lead = await createUser(db, tenantId, { user_type: 'internal' });
+    const member = await createUser(db, tenantId, { user_type: 'internal' });
+    const inactive = await createUser(db, tenantId, { user_type: 'internal', is_inactive: true });
+    await table('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'CSV team', manager_id: lead });
+    await table('team_members').insert([lead, member, inactive].map(user_id => ({ tenant: tenantId, team_id: teamId, user_id })));
+    const title = `CSV team ${uuidv4()}`;
+    const result: any = await importTickets([
+      { ...closedHistoricalRow(title), assigned_team_id: teamId, assigned_to: explicitUser ? userId : null },
+    ] as any, [], [], [], [], [], boardId);
+    expect(result).toMatchObject({ ticketsCreated: 1, ticketsSkipped: 0, errors: [] });
+    const ticket = await table('tickets').where({ title }).first();
+    expect(ticket).toMatchObject({ assigned_team_id: teamId, assigned_to: explicitUser ? userId : lead });
+    const members = await table('ticket_resources').where({ ticket_id: ticket.ticket_id }).pluck('additional_user_id');
+    expect(members.sort()).toEqual((explicitUser ? [lead, member] : [member]).sort());
+    // Historical CSV import remains silent, including assignment notifications.
+    expect(runtime.published).toHaveLength(0);
+  });
+
+  it('reports a leadless team as a skipped row without storing the ticket', async () => {
+    const teamId = uuidv4();
+    await table('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'Leadless CSV', manager_id: null });
+    const title = `Rejected CSV ${uuidv4()}`;
+    const result: any = await importTickets([
+      { ...closedHistoricalRow(title), assigned_team_id: teamId },
+    ] as any, [], [], [], [], [], boardId);
+    expect(result).toMatchObject({ ticketsCreated: 0, ticketsSkipped: 1, errors: ['Row 17: team "Leadless CSV" has no team lead'] });
+    expect(await table('tickets').where({ title })).toHaveLength(0);
+  });
+
   it('chooses a destination-board closed status and persists the historical row silently', async () => {
     expect(await db('statuses').where({ tenant: tenantId, status_id: closedStatusId }).first()).toMatchObject({
       board_id: boardId,

@@ -7,6 +7,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const { COPY: BASE_COPY, buildBodyHtml, buildText } = require('./ticketCreated.cjs');
 
 const TEMPLATE_NAME = 'ticket-board-created';
@@ -14,10 +15,9 @@ const SUBTYPE_NAME = 'Board Ticket Created';
 
 // The Description box carries the HTML rendition (sanitised in the subscriber) so
 // table descriptions render as tables. buildText keeps the text rendition.
-// LEVERAGE: pattern email-desc-html-override — same HTML-body-only override as ticketCreated.cjs getTemplate().
 const COPY = Object.fromEntries(Object.entries(BASE_COPY).map(([lang, copy]) => [
   lang,
-  { ...copy, descriptionVar: '{{{ticket.descriptionHtml}}}' },
+  htmlBodyCopy(copy),
 ]));
 
 /* eslint-disable max-len */

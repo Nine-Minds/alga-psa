@@ -90,7 +90,7 @@ export const EXPECTED_FAMILY_FILE_COUNTS: Readonly<Record<string, { glob: string
   'ee-server-actions': { glob: 'ee/server/src/lib/actions/coManaged*', files: 6 },
   'shared-services': { glob: 'shared/services/**/coManaged*', files: 0 },
   // +2 (card 23c57327): useSeatTrialOffer.ts (the one trial-offer reader) and CoManagedSeatTrialSection.tsx.
-  'server-ui': { glob: 'server/src/components/co-managed/**', files: 97 },
+  'server-ui': { glob: 'server/src/components/co-managed/**', files: 98 },
   'package-ui': { glob: 'packages/co-managed/src/components/**', files: 0 },
 };
 

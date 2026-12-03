@@ -18,9 +18,8 @@ import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import { createLocation } from '@alga-psa/clients/models';
-import { queueContactCreated } from '@alga-psa/clients/lib/contactEvents';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
-import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { createAssetInTransaction } from '@alga-psa/assets/actions';
 // LEVERAGE: pattern asset-attribute-coercion — same coercion used by planner validation.
@@ -194,7 +193,7 @@ function countryNameForCode(countryCode: string): string | null {
   }
 }
 
-/** Contacts via ContactModel.createContact (transaction-scoped). */
+/** Contacts via the actor create command, as the user who started the run (transaction-scoped). */
 export class ContactMigrationApplier implements EntityApplier {
   readonly entityType = 'contacts' as const;
   readonly targetEntityType = 'contact';
@@ -257,8 +256,15 @@ export class ContactMigrationApplier implements EntityApplier {
       throw new Error('Contact has no email address; the contact model requires one.');
     }
 
-    const contact = await ContactModel.createContact(
-      {
+    // The run's user creates the contact through the one command (RBAC, record-create scope, scope-projected
+    // duplicate check, one `contact.created`). The per-record savepoint is a knex savepoint, so a failed record
+    // unwinds its queued event with it; the command's default publisher is therefore the only one. A refusal
+    // throws and surfaces as this record's failure outcome.
+    const actor = await context.contactCreateActor(trx);
+    const contact = await createContactAs(trx, {
+      tenant: context.tenant,
+      actor,
+      input: {
         full_name: fullName,
         email: record.email,
         client_id: clientId ?? undefined,
@@ -267,10 +273,7 @@ export class ContactMigrationApplier implements EntityApplier {
           ? [{ phone_number: record.phone, is_default: true }]
           : undefined,
       },
-      context.tenant,
-      trx
-    );
-    queueContactCreated(trx, context.tenant, contact as any);
+    });
 
     return {
       targetEntityType: this.targetEntityType,
@@ -373,7 +376,8 @@ export class TicketMigrationApplier implements EntityApplier {
       },
       context.tenant,
       trx,
-      {},
+      // R6: a mapped priority that does not fit the board becomes the board's default (R7).
+      { boardFieldPolicy: 'fallback' },
       silentTicketCreation('data migration'),
       undefined,
       context.actorUserId

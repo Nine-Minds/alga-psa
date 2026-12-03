@@ -269,6 +269,7 @@
         "sendInvitation": "Det gick inte att skicka inbjudan",
         "sendInvitationManual": "Det gick inte att skicka inbjudan. Du kan skicka den manuellt från användarlistan.",
         "createClientPortalUser": "Det gick inte att skapa kundportalanvändaren",
+        "portalRoleNotConfigured": "Ingen kundportalroll har konfigurerats för den här organisationen. Konfigurera en kundportalroll och försök igen.",
         "clipboardUnavailable": "Urklipps-API:et är inte tillgängligt i den här webbläsaren.",
         "copyPortalLink": "Det gick inte att kopiera portalens inloggningslänk",
         "fillRequiredFields": "Fyll i alla obligatoriska fält",
@@ -639,7 +640,8 @@
         "down": "Ner",
         "remove": "Ta bort",
         "addStatus": "Lägg till status",
-        "back": "Tillbaka till tavlor"
+        "back": "Tillbaka till tavlor",
+        "changeBoardType": "Ändra tavltyp"
       },
       "fields": {
         "boardName": {
@@ -672,6 +674,7 @@
           "label": "Standardprioritet",
           "placeholder": "Välj standardprioritet",
           "help": "Nya ärenden på tavlan får som standard denna prioritet",
+          "mismatch": "Den sparade standardprioriteten är inte en som den här tavlan erbjuder och ignoreras därför. Välj en prioritet för den här tavlan.",
           "none": "Ingen"
         },
         "slaPolicy": {
@@ -728,6 +731,12 @@
         "defaultBoard": {
           "label": "Standardtavla för ärenden från kundportalen",
           "help": "Nya ärenden som skickas in från kundportalen hamnar på denna tavla. Endast en tavla kan vara standard."
+        },
+        "boardType": {
+          "label": "Tavltyp",
+          "itil": "Standardkategorier och -prioriteringar enligt ITIL",
+          "custom": "Arbetsytans egna kategorier och prioriteringar",
+          "mixed": "Kategorier: {{categories}}. Prioriteringar: {{priorities}}."
         }
       },
       "dialog": {
@@ -751,7 +760,20 @@
         "importNewName": "Importera med ett annat namn:",
         "importWithOrder": "Importera med ordning {{order}}",
         "importWithResolutions": "Importera med lösta konflikter",
-        "removesIntro": "Om du raderar den här tavlan tas även följande bort:"
+        "removesIntro": "Om du raderar den här tavlan tas även följande bort:",
+        "changeBoardTypeTitle": "Ändra tavltyp",
+        "changeBoardTypeConfirm": "Ändra tavltyp",
+        "changeBoardTypeLoading": "Kontrollerar vad som finns på tavlan…",
+        "changeBoardTypeToItil": "Tavlan ”{{board}}” kommer att använda ITIL:s standardkategorier och -prioriteringar.",
+        "changeBoardTypeToCustom": "Tavlan ”{{board}}” kommer att använda arbetsytans egna kategorier och prioriteringar.",
+        "changeBoardTypeKeeps": "Inget på tavlan skrivs om. Följande behåller en prioritering som tavlan inte längre erbjuder och behöver ses över:",
+        "changeBoardTypeTickets": "{{count}} öppna ärenden",
+        "changeBoardTypeInboundDefaults": "{{count}} standardvärden för inkommande e-post",
+        "changeBoardTypeTemplates": "{{count}} ärendemallar",
+        "changeBoardTypeSchedules": "{{count}} återkommande scheman",
+        "changeBoardTypeSlaNone": "Tavlan har ingen SLA-policy, så nya ärenden får inga förfallodatum.",
+        "changeBoardTypeSlaNoTargets": "Policyn ”{{policy}}” har inga mål för de prioriteringar tavlan kommer att använda, så nya ärenden får inga förfallodatum.",
+        "changeBoardTypeSlaOk": "Policyn ”{{policy}}” är fortfarande kopplad till tavlan."
       },
       "importTable": {
         "active": "Aktiv"
@@ -803,7 +825,10 @@
           "created": "Tavlan har skapats",
           "updated": "Tavlan har uppdaterats",
           "deleted": "Tavlan har raderats",
-          "imported": "Tavlorna har importerats"
+          "imported": "Tavlorna har importerats",
+          "deletedWithCategories": "Tavlan har tagits bort. Borttagna kategorier: {{deletedCount}}. Kategorier som behålls för ärenden på andra tavlor: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Borttagna ITIL-prioriteter: {{count}}.",
+          "itilPrioritiesRetained": "Vissa ITIL-prioriteter behölls eftersom de fortfarande används."
         },
         "error": {
           "fetchFailed": "Det gick inte att läsa in tavlor",
@@ -983,6 +1008,9 @@
         "cannedResponses_other": "färdiga svar för tavlan",
         "cannedResponses_few": "färdiga svar för tavlan",
         "cannedResponses_many": "färdiga svar för tavlan"
+      },
+      "errors": {
+        "noCustomPriorities": "Den här organisationen har inga egna ärendeprioriteter, så en tavla kan inte sluta använda ITIL-prioriteter. Skapa en prioritet först."
       }
     },
     "priorities": {
@@ -2549,7 +2577,15 @@
         "missingRequired": "Obligatoriska fält är inte mappade: {{fields}}",
         "duplicate": "Ett anpassat fält är mappat mer än en gång. Välj ett unikt målfält för varje källa.",
         "samples_few": "{{sample}} · {{count}} poster",
-        "samples_many": "{{sample}} · {{count}} poster"
+        "samples_many": "{{sample}} · {{count}} poster",
+        "kinds": {
+          "text": "Text",
+          "number": "Tal",
+          "boolean": "Booleskt värde",
+          "date": "Datum",
+          "select": "Val",
+          "url": "URL"
+        }
       },
       "actions": {
         "back": "Tillbaka till migreringar",
@@ -2572,7 +2608,14 @@
         "unknown": "Uppladdningen misslyckades. Försök igen.",
         "loadJobs": "Det gick inte att läsa in migreringsjobben.",
         "loadJob": "Det gick inte att läsa in migreringsjobbet.",
-        "jobNotFound": "Migreringsjobbet hittades inte."
+        "jobNotFound": "Migreringsjobbet hittades inte.",
+        "notAuthenticated": "Ingen autentiserad användare hittades.",
+        "noTenant": "Ingen organisation hittades.",
+        "configurationState": "Konfigurationen kan inte ändras när jobbet har status ”{{state}}”.",
+        "preflightState": "Förkontroll kan inte köras för ett jobb med status ”{{state}}”.",
+        "cancelState": "Ett jobb med status ”{{state}}” kan inte avbrytas.",
+        "cleanPreflightRequired": "Endast ett jobb med godkänd förkontroll kan köras. Kör förkontrollen först.",
+        "schedulingFailed": "Schemaläggningen av migreringsjobbet slutfördes utan att returnera ett jobb-ID."
       },
       "preflight": {
         "title": "Förkontroll",
@@ -2614,7 +2657,23 @@
       },
       "run": {
         "queued": "Migreringen har köats",
-        "applying": "Migrering pågår"
+        "applying": "Migrering pågår",
+        "description": "Entiteter tillämpas i beroendeordning, en fas i taget. Den här vyn uppdateras automatiskt med några sekunders mellanrum.",
+        "cancel": "Avbryt migrering",
+        "cancelError": "Det gick inte att begära avbrott.",
+        "waiting": "Väntar på att bakgrundsprocessen ska rapportera förloppet per entitet…",
+        "cancelTitle": "Avbryta den här migreringen?",
+        "cancelMessage": "Bakgrundsprocessen stannar vid nästa kontrollpunkt. Redan tillämpade poster finns kvar och redovisas i resultaten; inget återställs.",
+        "keepRunning": "Fortsätt köra",
+        "columns": {
+          "phase": "Fas",
+          "entity": "Entitet",
+          "state": "Status",
+          "applied": "Tillämpade",
+          "skipped": "Överhoppade",
+          "failed": "Misslyckade",
+          "planned": "Planerade"
+        }
       },
       "badges": {
         "nothingImported": "Inget importerat"
@@ -2749,7 +2808,11 @@
           "descriptionPrefix": "Ett Alga Migration Package (",
           "descriptionSuffix": ") är ett portabelt, validerat arkiv med organisationer, platser, kontakter, ärenden, kommentarer och tillgångar som exporterats från ett annat system. Ladda upp ett paket för att granska innehållet, mappa referensdata till den här organisationen och köra en förkontrollerad import som kan upprepas utan att skapa dubbletter.",
           "docsLink": "Läs referensdokumentationen för AMP-paket"
-        }
+        },
+        "failedCount_one": "{{count}} misslyckad",
+        "failedCount_other": "{{count}} misslyckade",
+        "failedCount_few": "{{count}} misslyckade",
+        "failedCount_many": "{{count}} misslyckade"
       },
       "upload": {
         "title": "Ladda upp migreringspaket",
@@ -2761,7 +2824,9 @@
         "stagedWithDiagnostics": "Paketet har mellanlagrats, men vissa källdata kräver din uppmärksamhet innan du kör importen:",
         "continueToConfigure": "Fortsätt till konfiguration",
         "uploading": "Laddar upp…",
-        "submit": "Ladda upp"
+        "submit": "Ladda upp",
+        "tableCaption": "(tabell: {{table}})",
+        "recordCaption": "(post: {{recordId}})"
       },
       "detail": {
         "source": "Källa: {{system}}",
@@ -2774,6 +2839,172 @@
         "inspectingRefresh": ". Den här vyn uppdateras automatiskt.",
         "rejectedBody": "Paketet avvisades under granskningen. Inget mellanlagrades och inget kommer att importeras från det. Åtgärda paketet i källsystemet och ladda upp ett nytt.",
         "rejectionDetails": "Information om avvisningen"
+      },
+      "entities": {
+        "organizations": "Organisationer",
+        "locations": "Platser",
+        "contacts": "Kontakter",
+        "tickets": "Ärenden",
+        "ticket_comments": "Ärendekommentarer",
+        "assets": "Tillgångar",
+        "products": "Produkter",
+        "vendor_products": "Leverantörsprislista",
+        "people": "Personer",
+        "work_boards": "Tavlor",
+        "work_statuses": "Statusar",
+        "work_priorities": "Prioriteter",
+        "projects": "Projekt",
+        "project_phases": "Projektfaser",
+        "project_states": "Projektstatusar",
+        "work_items": "Uppgifter",
+        "work_dependencies": "Uppgiftsberoenden",
+        "work_checklists": "Checklistor för uppgifter",
+        "work_messages": "Uppgiftskommentarer",
+        "work_reactions": "Uppgiftsreaktioner",
+        "time_periods": "Tidsperioder",
+        "time_sheets": "Tidrapporter",
+        "time_records": "Tidposter",
+        "time_comments": "Tidrapportskommentarer",
+        "calendar_entries": "Kalenderposter",
+        "interactions": "Interaktioner",
+        "appointments": "Bokningar",
+        "meetings": "Möten",
+        "document_types": "Dokumenttyper",
+        "documents": "Dokument",
+        "document_revisions": "Dokumentversioner",
+        "document_text": "Dokumenttext",
+        "document_blocks": "Dokumentblock",
+        "knowledge_articles": "Kunskapsbasartiklar",
+        "knowledge_relations": "Relationer mellan kunskapsartiklar",
+        "workflow_definitions": "Arbetsflödesdefinitioner",
+        "workflow_versions": "Arbetsflödesversioner",
+        "workflow_forms": "Arbetsflödesformulär",
+        "workflow_form_schemas": "Scheman för arbetsflödesformulär",
+        "workflow_task_types": "Uppgiftstyper för arbetsflöden",
+        "workflow_tasks": "Arbetsflödesuppgifter",
+        "workflow_history": "Arbetsflödeshistorik",
+        "teams": "Team",
+        "roles": "Roller",
+        "permissions": "Behörigheter",
+        "ticket_checklists": "Checklistor för ärenden",
+        "ticket_reactions": "Ärendereaktioner",
+        "business_calendars": "Arbetskalendrar",
+        "business_hours": "Öppettider",
+        "holidays": "Helgdagar",
+        "service_policies": "Tjänstepolicyer",
+        "service_targets": "Tjänstemål",
+        "time_change_requests": "Ändringsbegäranden för tidposter",
+        "availability": "Tillgänglighet",
+        "availability_exceptions": "Tillgänglighetsundantag",
+        "document_folders": "Dokumentmappar",
+        "knowledge_reviewers": "Granskare av kunskapsartiklar",
+        "knowledge_templates": "Mallar för kunskapsartiklar",
+        "files": "Filer",
+        "meeting_artifacts": "Mötesartefakter",
+        "document_links": "Dokumentlänkar",
+        "interaction_kinds": "Interaktionstyper",
+        "service_types": "Tjänstetyper",
+        "services": "Tjänster",
+        "team_memberships": "Teammedlemskap",
+        "person_roles": "Användarroller",
+        "role_grants": "Rollbehörigheter",
+        "calendar_assignees": "Tilldelningar i kalendern",
+        "working_hours": "Arbetstider",
+        "project_ticket_links": "Projektärendelänkar",
+        "conversation_threads": "Konversationstrådar",
+        "conversation_files": "Konversationsfiler",
+        "workspaces": "Arbetsytor",
+        "work_categories": "Kategorier",
+        "ticket_assignments": "Ärendetilldelningar",
+        "work_assignments": "Uppgiftstilldelningar",
+        "checklist_templates": "Checklistemallar",
+        "checklist_template_items": "Poster i checklistemallar",
+        "checklist_rules": "Checklistregler",
+        "time_rules": "Regler för tidsperioder",
+        "asset_kinds": "Tillgångstyper",
+        "asset_workstations": "Arbetsstationstillgångar",
+        "asset_servers": "Servertillgångar",
+        "asset_network_devices": "Nätverksenhetstillgångar",
+        "asset_printers": "Skrivartillgångar",
+        "asset_mobile_devices": "Mobila enhetstillgångar",
+        "software": "Programvara",
+        "software_installations": "Programvaruinstallationer",
+        "asset_facts": "Tillgångsfakta",
+        "asset_changes": "Tillgångsändringar",
+        "asset_relationships": "Tillgångsrelationer",
+        "asset_service_records": "Serviceposter för tillgångar",
+        "asset_maintenance_rules": "Underhållsregler för tillgångar",
+        "asset_maintenance_records": "Underhållsposter för tillgångar",
+        "asset_maintenance_occurrences": "Underhållstillfällen för tillgångar",
+        "asset_documents": "Tillgångsdokument",
+        "asset_tickets": "Tillgångsärenden",
+        "contact_phone_labels": "Telefonetiketter för kontakter",
+        "contact_email_labels": "E-postetiketter för kontakter",
+        "contact_phones": "Telefonnummer för kontakter",
+        "contact_emails": "E-postadresser för kontakter",
+        "historical_people": "Historiska personer",
+        "work_severities": "Allvarlighetsgrader",
+        "work_urgencies": "Brådskandegrader",
+        "work_impacts": "Påverkansgrader",
+        "work_activity": "Ärendeaktivitet",
+        "handoff_activity": "Överlämningsaktivitet",
+        "asset_links": "Tillgångslänkar",
+        "time_period_kinds": "Tidsperiodstyper",
+        "service_policy_settings": "Inställningar för tjänstepolicyer",
+        "service_policy_alerts": "Varningar för tjänstepolicyer",
+        "service_categories": "Tjänstekategorier",
+        "document_folder_rules": "Regler för dokumentmappar"
+      },
+      "states": {
+        "uploaded": "Uppladdad",
+        "inspecting": "Granskas",
+        "needs_configuration": "Konfiguration krävs",
+        "rejected": "Avvisad",
+        "preflighting": "Förkontroll pågår",
+        "ready": "Redo att köras",
+        "blocked": "Blockerad",
+        "queued": "Köad",
+        "applying": "Tillämpar",
+        "completed": "Slutförd",
+        "completed_with_errors": "Slutförd med fel",
+        "failed": "Misslyckad",
+        "cancelled": "Avbruten",
+        "pending": "Väntande"
+      },
+      "steps": {
+        "inspect": "Granska",
+        "configure": "Konfigurera",
+        "preflight": "Förkontroll",
+        "run": "Kör",
+        "results": "Resultat"
+      },
+      "targetEntities": {
+        "client": "Kund",
+        "client_location": "Kundplats",
+        "contact": "Kontakt",
+        "ticket": "Ärende",
+        "comment": "Kommentar",
+        "asset": "Tillgång",
+        "product": "Produkt",
+        "vendor": "Leverantör",
+        "audit_logs": "Granskningsloggar"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Ärenden har förberetts men saknar konfiguration (tavla, status- och prioritetsmappningar, förvald beställarkund).",
+        "CONFIG_BOARD_NOT_FOUND": "Den konfigurerade måltavlan finns inte i den här organisationen.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "Den konfigurerade förvalda beställarkunden finns inte i den här organisationen.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "Den konfigurerade förvalda ansvariga personen finns inte i den här organisationen.",
+        "CONFIG_ASSETS_MISSING": "Tillgångar har förberetts men saknar mappning av tillgångstyper.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Anpassade fältmappningar måste peka på fält i en anpassad typ som mappats från minst en källtyp, utan dubbla målnycklar.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "Den konfigurerade produkttjänstetypen finns inte eller är inaktiv i den här organisationen.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Vissa produktbelopp saknar valuta och organisationen har ingen förvald faktureringsvaluta. Ange en i faktureringsinställningarna eller lägg till en valutakolumn.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Den konfigurerade förvalda kunden finns inte i den här organisationen.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Produkter som matchar ett befintligt SKU: {{count}}. De matchas och lämnas oförändrade, utan att skapas på nytt.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Rader i leverantörsprislistan utan befintlig eller förberedd produkt med matchande SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Poster utan organisation ({{entity}}): {{count}}. Konfigurera en förvald kund för dem.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Platsposter som saknar obligatoriska adressfält: {{count}}.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
+        "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0."
       }
     },
     "jobDetails": {
@@ -2898,6 +3129,7 @@
       "entityFallback": "denna roll"
     },
     "adminDeleteDisabled": "Administratörsroller kan inte raderas eftersom de är systemroller",
+    "seatRoleLocked": "Rollen Seat Technician hanteras av samförvaltade platser och kan inte ändras.",
     "errors": {
       "createFailed": "Det gick inte att skapa rollen",
       "updateFailed": "Det gick inte att uppdatera rollen",
@@ -3349,6 +3581,7 @@
   "permissions": {
     "messages": {
       "adminLocked": "Administratörsrollens behörigheter kan inte ändras",
+      "seatRoleLocked": "Rollen Seat Technician hanteras av samförvaltade platser och kan inte ändras.",
       "permissionsUpdated": "Behörigheterna har uppdaterats"
     },
     "title": "Hantera behörigheter",
@@ -4167,6 +4400,7 @@
       "missingFieldNamed": "Ett obligatoriskt fält för användarroll saknas: {{field}}.",
       "nameRequired": "Rollnamn krävs.",
       "builtInRename": "Inbyggda roller kan inte byta namn.",
+      "seatRoleLocked": "Rollen Seat Technician hanteras av samförvaltade platser och kan inte ändras.",
       "duplicateName": "En roll med namnet ”{{name}}” finns redan för den här portalen.",
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här."

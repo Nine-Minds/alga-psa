@@ -9,6 +9,10 @@ import logger from '../logger';
 import type { ISecretProvider } from './ISecretProvider';
 
 type VaultClient = ReturnType<typeof vault>;
+type SecretDocument = Record<string, unknown>;
+
+/** App secrets are edited by hand and rarely, so a change may take this long to reach a running process. */
+const APP_SECRET_DOCUMENT_TTL_MS = 60_000;
 
 /**
  * A secret provider that retrieves secrets from HashiCorp Vault.
@@ -25,6 +29,7 @@ export class VaultSecretProvider implements ISecretProvider {
   private readonly appSecretPath: string;
   private readonly tenantSecretPathTemplate: string;
   private isInitialized = false;
+  private appSecretDocument: { read: Promise<SecretDocument | undefined>; expiresAt: number } | undefined;
 
   constructor() {
     const vaultAddr = process.env.VAULT_ADDR;
@@ -64,13 +69,10 @@ export class VaultSecretProvider implements ISecretProvider {
   }
 
   /**
-   * Reads a secret from Vault at the specified path.
-   * Assumes KV v2 engine where secrets are nested under `data.data`.
-   * @param secretPath - The full path to the secret in Vault.
-   * @param secretName - The specific key within the secret path to retrieve.
-   * @returns The secret value or undefined if not found or on error.
+   * Reads the secret document at a path. Assumes KV v2, where the keys are nested under `data.data`.
+   * @returns The document (empty when the path has none), or undefined when the read failed.
    */
-  private async readVaultSecret(secretPath: string, secretName: string): Promise<string | undefined> {
+  private async readSecretDocument(secretPath: string): Promise<SecretDocument | undefined> {
     if (!this.isInitialized || !this.client) {
       logger.error('VaultSecretProvider: Attempted to read secret while provider is not initialized.');
       return undefined;
@@ -78,20 +80,7 @@ export class VaultSecretProvider implements ISecretProvider {
 
     try {
       const response = await this.client.read(secretPath);
-
-      // Check if data and the specific secret name exist
-      // Vault KV v2 stores secrets under response.data.data
-      if (response && response.data && response.data.data && response.data.data[secretName]) {
-        const secretValue = response.data.data[secretName];
-        if (typeof secretValue === 'string') {
-          return secretValue;
-        } else {
-          logger.warn(`VaultSecretProvider: Secret value for key '${secretName}' at path '${secretPath}' is not a string.`);
-          return undefined;
-        }
-      } else {
-        return undefined;
-      }
+      return (response?.data?.data as SecretDocument | undefined) ?? {};
     } catch (error: unknown) {
       const vaultError = error as { response?: { statusCode?: number }; message?: string };
       const statusCode = vaultError.response?.statusCode;
@@ -99,11 +88,52 @@ export class VaultSecretProvider implements ISecretProvider {
 
       if (statusCode === 404) {
         logger.debug(`VaultSecretProvider: Secret path not found (404): ${secretPath}`);
-      } else {
-        logger.error(`VaultSecretProvider: Error reading secret from path ${secretPath}: ${errorMessage} (Status: ${statusCode || 'N/A'})`);
+        return {};
       }
+      logger.error(`VaultSecretProvider: Error reading secret from path ${secretPath}: ${errorMessage} (Status: ${statusCode || 'N/A'})`);
       return undefined;
     }
+  }
+
+  private secretFromDocument(
+    document: SecretDocument | undefined,
+    secretPath: string,
+    secretName: string,
+  ): string | undefined {
+    const secretValue = document?.[secretName];
+    if (!secretValue) {
+      return undefined;
+    }
+    if (typeof secretValue !== 'string') {
+      logger.warn(`VaultSecretProvider: Secret value for key '${secretName}' at path '${secretPath}' is not a string.`);
+      return undefined;
+    }
+    return secretValue;
+  }
+
+  /**
+   * The app secret document, shared by concurrent lookups and reused for a minute: every lookup of
+   * a name used to read the whole document again, several times per request. Tenant secrets are
+   * not cached. They rotate (OAuth tokens), and another process may have just written one.
+   */
+  private readAppSecretDocument(): Promise<SecretDocument | undefined> {
+    const now = Date.now();
+    if (this.appSecretDocument && this.appSecretDocument.expiresAt > now) {
+      return this.appSecretDocument.read;
+    }
+
+    const entry = {
+      read: this.readSecretDocument(this.appSecretPath),
+      expiresAt: now + APP_SECRET_DOCUMENT_TTL_MS,
+    };
+    this.appSecretDocument = entry;
+    // A failed read is not kept: the next lookup asks Vault again.
+    void entry.read.then((document) => {
+      if (document === undefined && this.appSecretDocument === entry) {
+        this.appSecretDocument = undefined;
+      }
+    });
+    return entry.read;
   }
 
   /**
@@ -113,7 +143,7 @@ export class VaultSecretProvider implements ISecretProvider {
    * @returns A promise resolving to the secret string or undefined.
    */
   async getAppSecret(name: string): Promise<string | undefined> {
-    return this.readVaultSecret(this.appSecretPath, name);
+    return this.secretFromDocument(await this.readAppSecretDocument(), this.appSecretPath, name);
   }
 
   /**
@@ -130,7 +160,7 @@ export class VaultSecretProvider implements ISecretProvider {
     }
     // Replace placeholder in the template
     const tenantPath = this.tenantSecretPathTemplate.replace('{tenantId}', tenantId);
-    return this.readVaultSecret(tenantPath, name);
+    return this.secretFromDocument(await this.readSecretDocument(tenantPath), tenantPath, name);
   }
 
   /**

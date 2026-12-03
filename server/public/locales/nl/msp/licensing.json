@@ -428,7 +428,7 @@
       "spareSeatTerms": "Gebruik nu één beschikbare betaalde plek. Het totale aantal plekken in de pool blijft gelijk.",
       "confirmSpareSeat": "Gebruik van één betaalde plek bevestigen",
       "keepSeat": "Deze plek behouden",
-      "refresh": "Proefperiode vernieuwen",
+      "refresh": "Status vernieuwen",
       "returnToTrial": "Terug naar de proefperiode voor de klantplek",
       "notice": {
         "invitationSaved": "Uitnodiging opgeslagen. Probeer hieronder opnieuw te verzenden.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "De beschikbare borden konden niet worden geladen.",
-        "actionFailed": "Deze actie kon niet worden afgerond. Vernieuw de proefperiode en probeer het opnieuw.",
+        "actionFailed": "Deze actie kon niet worden afgerond. Vernieuw de status en probeer het opnieuw.",
         "paymentFailed": "De betaling kon niet worden afgerond. Controleer de status van de proefperiode."
       }
     },
@@ -474,7 +474,8 @@
         "arrangementGone": "Deze plekkenregeling is niet meer actief. Vernieuw de pagina om de status te zien.",
         "generic": "Dat is niet gelukt. Vernieuw de pagina en probeer het opnieuw.",
         "load": "De keuzes konden niet worden geladen. Vernieuw de pagina en probeer het opnieuw.",
-        "submit": "Het verzoek is mogelijk niet voltooid. Probeer het opnieuw; het wordt niet dubbel toegepast."
+        "submit": "Het verzoek is mogelijk niet voltooid. Probeer het opnieuw; het wordt niet dubbel toegepast.",
+        "assignmentGone": "Deze technicus heeft geen plaats meer. Vernieuw om de actuele lijst te zien."
       },
       "purchase": {
         "checking": "Pool controleren…",
@@ -525,7 +526,11 @@
         "invite": "Technicus uitnodigen",
         "withdrawTitle": "Uitnodiging intrekken",
         "withdrawMessage": "De uitnodiging voor {{email}} intrekken? De plek gaat terug naar deze regeling.",
-        "withdrawn": "Uitnodiging ingetrokken."
+        "withdrawn": "Uitnodiging ingetrokken.",
+        "revoke": "Plaats intrekken",
+        "revokeTitle": "Plaats intrekken",
+        "revokeMessage": "De plaats van {{email}} intrekken? Deze persoon wordt afgemeld, het account wordt gedeactiveerd en de plaats gaat terug naar deze regeling.",
+        "revoked": "Plaats ingetrokken."
       },
       "panel": {
         "title": "Plekkenregeling",
@@ -662,7 +667,17 @@
       "capacity": "{{allocated}} van {{count}} co-managed plekken toegewezen.",
       "openClient": "Co-managed IT instellen voor deze klant",
       "readOnly": "Co-managed IT is alleen-lezen voor deze werkruimte. Bestaande relaties worden getoond; nieuwe configuratie is niet beschikbaar.",
-      "slaPriorities": "SLA-prioriteitstoewijzingen"
+      "slaPriorities": "SLA-prioriteitstoewijzingen",
+      "archive": "Archief",
+      "clientsHeading": "Gezamenlijk beheerde klanten",
+      "searchPlaceholder": "Klanten zoeken…",
+      "accessType": "Type toegang",
+      "trialBadge": "Gratis proefperiode",
+      "trialNote": "Plekken uit de gratis proefperiode gaan niet af van uw gekochte plekkenpool.",
+      "trialSeats": "{{total}} (proef)",
+      "emptyNone": "Nog geen gezamenlijk beheerde klanten",
+      "emptyNoneDescription": "Open een klantrecord en stel gezamenlijk beheerde IT in op het tabblad Co-managed om de klant hier te zien.",
+      "clearSearch": "Zoekopdracht wissen"
     },
     "provisioning": {
       "administrator": "Beheerder",
@@ -972,12 +987,19 @@
       "projectNotFound": "Dit project is niet beschikbaar. Het wordt mogelijk niet meer met u gedeeld."
     },
     "sla": {
-      "title": "SLA-prioriteiten bij gedeeld beheer",
-      "description": "Kies welke van uw prioriteiten, en dus welk van uw SLA-doelen, geldt wanneer een klant een ticket van elke prioriteit escaleert.",
+      "title": "SLA-prioriteitstoewijzingen",
+      "description": "Wanneer het IT-team van een klant een ticket naar u escaleert, kiest u welke van uw prioriteiten het krijgt, en dus welk SLA-doel geldt.",
       "missingPolicy": "Er is geen SLA-beleid geconfigureerd",
       "settings": "SLA-beleid beheren",
       "mappingFor": "Klantprioriteit {{name}} komt overeen met",
-      "unmapped": "Niet gekoppeld"
+      "unmapped": "Niet gekoppeld",
+      "loading": "SLA-prioriteitstoewijzingen laden…",
+      "emptyTitle": "Nog geen escalerende klanten",
+      "emptyDescription": "Toewijzingen gelden voor klanten waarvan het IT-team in een eigen gekoppelde werkruimte werkt en tickets naar u escaleert. Open de klant en stel gezamenlijk beheerde IT in op het tabblad Co-managed om er een te koppelen.",
+      "emptyAction": "Naar klanten",
+      "client": "Klant",
+      "cardHint": "Wijzigingen gelden voor escalaties die na het opslaan starten; open escalaties behouden hun huidige doel.",
+      "discard": "Wijzigingen verwerpen"
     },
     "section": {
       "title": "Gezamenlijk beheer",
@@ -1305,7 +1327,9 @@
     "whoNeedsSeat": {
       "label": "Wie heeft een plaats nodig?",
       "answer": "Alleen de technici van uw klanten. Mensen die alleen tickets indienen zijn gratis en uw eigen technici vallen onder uw AlgaPSA-licenties."
-    }
+    },
+    "backToOverview": "Gezamenlijk beheerde IT",
+    "trialSeatsNote": "Uw gratis proefplek komt erbij en telt hier niet mee."
   },
   "common": {
     "cancel": "Annuleren",

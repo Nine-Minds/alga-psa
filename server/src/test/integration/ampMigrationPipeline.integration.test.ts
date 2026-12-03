@@ -15,6 +15,7 @@ import { convertSpreadsheets, inferSpreadsheetMapping } from '@alga-psa/migratio
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
 import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
 import { loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
@@ -114,6 +115,11 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'clients').del();
   await tenantTable(tenantId, 'job_details').del();
   await tenantTable(tenantId, 'jobs').del();
+  // The owner's `contact:create` grant (the applier creates contacts as the user who started the run).
+  await tenantTable(tenantId, 'user_roles').del();
+  await tenantTable(tenantId, 'role_permissions').del();
+  await tenantTable(tenantId, 'permissions').del();
+  await tenantTable(tenantId, 'roles').del();
   await tenantTable(tenantId, 'users').del();
   await tenantRows().where({ tenant: tenantId }).del();
 }
@@ -356,6 +362,10 @@ async function createFixture(): Promise<Fixture> {
     ...(hasColumn(userColumns, 'created_at') ? { created_at: db.fn.now() } : {}),
     ...(hasColumn(userColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
+
+  // Contacts are created through the contact create command as the user who started the run, so the owner
+  // holds `contact:create` like an operator who can create contacts by hand.
+  await grantUserPermissions(db, tenantId, ownerUserId, [{ resource: 'contact', action: 'create' }]);
 
   // ClientModel.createClient links each new client to the tenant's first
   // active tax rate; without one it falls into a legacy default-rate insert

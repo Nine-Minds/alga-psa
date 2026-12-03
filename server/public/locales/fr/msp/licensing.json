@@ -428,7 +428,7 @@
       "spareSeatTerms": "Utilisez maintenant un poste payant disponible. Le nombre total de postes dans le groupe reste le même.",
       "confirmSpareSeat": "Confirmer l’utilisation d’un poste payant",
       "keepSeat": "Conserver ce poste",
-      "refresh": "Actualiser l’essai",
+      "refresh": "Actualiser le statut",
       "returnToTrial": "Revenir à l’essai du poste client",
       "notice": {
         "invitationSaved": "Invitation enregistrée. Réessayez l’envoi ci-dessous.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Impossible de charger les tableaux disponibles.",
-        "actionFailed": "Impossible de terminer cette action. Actualisez l’essai et réessayez.",
+        "actionFailed": "Impossible de terminer cette action. Actualisez le statut et réessayez.",
         "paymentFailed": "Le paiement n’a pas abouti. Vérifiez l’état de l’essai."
       }
     },
@@ -474,7 +474,8 @@
         "arrangementGone": "Cet accord de postes n’est plus actif. Actualisez pour voir son état.",
         "generic": "Cela n’a pas fonctionné. Actualisez et réessayez.",
         "load": "Impossible de charger les choix. Actualisez et réessayez.",
-        "submit": "La demande n’a peut-être pas abouti. Réessayez ; elle ne sera pas appliquée deux fois."
+        "submit": "La demande n’a peut-être pas abouti. Réessayez ; elle ne sera pas appliquée deux fois.",
+        "assignmentGone": "Ce technicien n’occupe plus de siège. Actualisez pour voir la liste à jour."
       },
       "purchase": {
         "checking": "Vérification du pool…",
@@ -525,7 +526,11 @@
         "invite": "Inviter un technicien",
         "withdrawTitle": "Retirer l’invitation",
         "withdrawMessage": "Retirer l’invitation de {{email}} ? Le poste revient à cet accord.",
-        "withdrawn": "Invitation retirée."
+        "withdrawn": "Invitation retirée.",
+        "revoke": "Révoquer le siège",
+        "revokeTitle": "Révoquer le siège",
+        "revokeMessage": "Révoquer le siège de {{email}} ? La personne est déconnectée, son compte est désactivé et le siège revient à cet accord.",
+        "revoked": "Siège révoqué."
       },
       "panel": {
         "title": "Accord de postes",
@@ -662,7 +667,17 @@
       "capacity": "{{allocated}} sur {{count}} postes cogérés alloués.",
       "openClient": "Configurer l’informatique cogérée pour ce client",
       "readOnly": "La cogestion informatique est en lecture seule pour cet espace de travail. Les relations existantes sont affichées ; une nouvelle configuration n'est pas disponible.",
-      "slaPriorities": "Correspondances de priorité SLA"
+      "slaPriorities": "Correspondances de priorité SLA",
+      "archive": "Archives",
+      "clientsHeading": "Clients en cogestion",
+      "searchPlaceholder": "Rechercher des clients…",
+      "accessType": "Type d'accès",
+      "trialBadge": "Essai gratuit",
+      "trialNote": "Les postes d’essai gratuit ne sont pas prélevés sur votre pool de postes achetés.",
+      "trialSeats": "{{total}} (essai)",
+      "emptyNone": "Aucun client en cogestion pour le moment",
+      "emptyNoneDescription": "Ouvrez la fiche d'un client et configurez la cogestion informatique dans son onglet Cogestion pour le voir ici.",
+      "clearSearch": "Effacer la recherche"
     },
     "provisioning": {
       "administrator": "Administrateur",
@@ -972,12 +987,19 @@
       "projectNotFound": "Ce projet n’est pas disponible. Il n’est peut-être plus partagé avec vous."
     },
     "sla": {
-      "title": "Priorités SLA en cogestion",
-      "description": "Choisissez laquelle de vos priorités, et donc lequel de vos objectifs SLA, s’applique lorsqu’un client escalade un ticket de chaque priorité.",
+      "title": "Correspondances de priorité SLA",
+      "description": "Lorsque l'équipe informatique d'un client vous escalade un ticket, choisissez la priorité qu'il reçoit chez vous, et donc l'objectif SLA qui s'applique.",
       "missingPolicy": "Aucune politique SLA n’est configurée",
       "settings": "Gérer les politiques SLA",
       "mappingFor": "La priorité client {{name}} correspond à",
-      "unmapped": "Non associée"
+      "unmapped": "Non associée",
+      "loading": "Chargement des correspondances de priorité SLA…",
+      "emptyTitle": "Aucun client n'escalade encore",
+      "emptyDescription": "Les correspondances s'appliquent aux clients dont l'équipe informatique travaille dans son propre espace connecté et vous escalade des tickets. Pour en connecter un, ouvrez le client et configurez la cogestion dans son onglet Cogestion.",
+      "emptyAction": "Aller aux clients",
+      "client": "Client",
+      "cardHint": "Les modifications s'appliquent aux escalades commencées après l'enregistrement ; les escalades ouvertes conservent leur objectif actuel.",
+      "discard": "Annuler les modifications"
     },
     "section": {
       "title": "Cogestion",
@@ -1305,7 +1327,9 @@
     "whoNeedsSeat": {
       "label": "Qui a besoin d'un poste ?",
       "answer": "Uniquement les techniciens de vos clients. Les personnes qui ne font que soumettre des tickets sont gratuites, et vos propres techniciens sont couverts par vos licences AlgaPSA."
-    }
+    },
+    "backToOverview": "IT cogérée",
+    "trialSeatsNote": "Votre poste d’essai gratuit s’ajoute et n’est pas compté ici."
   },
   "common": {
     "cancel": "Annuler",

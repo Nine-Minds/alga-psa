@@ -92,6 +92,10 @@ function buildReportKnex(params: {
     }
     // The cadence-block pass reads each line's prepaid block configuration; none here.
     if (table === 'contract_line_prepaid_blocks') return buildThenableQuery([]);
+    // Pricing schedules and recurring contract discounts are part of the
+    // shared valuation; neither applies to these fixtures.
+    if (table === 'contract_pricing_schedules') return buildThenableQuery([]);
+    if (table === 'client_contracts') return buildThenableQuery([]);
     throw new Error(`Unexpected table ${table}`);
   });
 }
@@ -185,6 +189,10 @@ describe('contractReportActions recurring service-period basis', () => {
       }
       // The cadence-block pass reads each line's prepaid block configuration; none here.
       if (table === 'contract_line_prepaid_blocks') return buildThenableQuery([]);
+      // Pricing schedules and recurring contract discounts are part of the
+      // shared valuation; neither applies to these fixtures.
+      if (table === 'contract_pricing_schedules') return buildThenableQuery([]);
+      if (table === 'client_contracts') return buildThenableQuery([]);
       throw new Error(`Unexpected table ${table}`);
     });
 
