@@ -2220,6 +2220,8 @@
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "A4",
+      "{{width}} × {{height}} mm",
       ",",
       "3CX",
       "Acme IT Solutions",
