@@ -88,6 +88,7 @@ beforeEach(() => {
     profile({ billing_profile_id: 'p-def', name: 'Main', is_default: true, is_system_managed_default: true,
       payment_terms: 'net_30', bill_to_location_name: 'HQ', bill_to_location_id: 'loc-1',
       billing_contact_name: 'Pat Doe', billing_contact_id: 'c-1',
+      billing_contact_group_name: 'Support Team', billing_contact_group_id: 'g-1',
       invoice_template_name: 'Fancy', invoice_template_id: 't-1', created_at: new Date('2026-01-01T00:00:00Z') }),
     profile({ billing_profile_id: 'p-a', name: 'Alpha', is_active: false }),
     profile({ billing_profile_id: 'p-b-owned', client_id: B, name: 'Other client profile', payment_terms: 'net_15' }),
@@ -118,12 +119,14 @@ describe('ClientService.getBillingProfile', () => {
     expect(full).toMatchObject({
       billing_profile_id: 'p-def', client_id: A, name: 'Main', is_default: true, is_active: true,
       payment_terms: 'net_30', bill_to_location_name: 'HQ', billing_contact_name: 'Pat Doe',
+      billing_contact_group_id: 'g-1', billing_contact_group_name: 'Support Team',
       invoice_template_name: 'Fancy', created_at: '2026-01-01T00:00:00.000Z',
     });
     const bare: any = await svc.getBillingProfile(A, 'p-a', ctx);
     expect(bare).toMatchObject({
       is_active: false, bill_to_location_id: null, bill_to_location_name: null, billing_contact_id: null,
-      billing_contact_name: null, invoice_template_id: null, invoice_template_name: null,
+      billing_contact_name: null, billing_contact_group_id: null, billing_contact_group_name: null,
+      invoice_template_id: null, invoice_template_name: null,
       payment_terms: null, preferred_payment_method: null, is_tax_exempt: null, po_required: null,
     });
     for (const key of ['bills_separately', 'bill_to_name', 'billing_email', 'tax_id_number', 'po_number',
@@ -134,7 +137,12 @@ describe('ClientService.getBillingProfile', () => {
 
   it('joins display names tenant-safely with left joins', async () => {
     await new ClientService().getBillingProfile(A, 'p-def', ctx);
-    expect(state.joins.map((j) => j.table).sort()).toEqual(['client_locations as loc', 'contacts as bc', 'invoice_templates as it']);
+    expect(state.joins.map((j) => j.table).sort()).toEqual([
+      'client_locations as loc',
+      'contact_groups as bcg',
+      'contacts as bc',
+      'invoice_templates as it',
+    ]);
     for (const j of state.joins) expect(j.opts).toEqual({ type: 'left' });
   });
 });
