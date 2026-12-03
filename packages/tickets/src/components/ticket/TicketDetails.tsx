@@ -411,6 +411,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const { addTicketWatchers, setTicketWatcherActive, removeTicketWatcher } = dataSource.watchers;
     const { checkTicketClosure, getTicketAutoCloseState } = dataSource.closeRules;
     const {
+        fetchBundleChildrenForMaster,
         previewBundleStatusPropagationAction, addChildrenToBundleAction, findTicketByNumberAction,
         getBundleMasterClosedContextAction, promoteBundleMasterAction, removeChildFromBundleAction,
         unbundleMasterTicketAction, updateBundleSettingsAction, searchEligibleChildTicketsAction,
@@ -2309,11 +2310,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
                 await closeTicketForResolution(closeStatusId, options);
             } else if (openStatusChangeRequested) {
-                // The comment and the status landed together on the server's own
-                // transaction (see statusAfterPosting above); mirror the new status
-                // locally instead of re-fetching the whole ticket. "Updated by/at"
-                // moves with it, the same way a status change from the info panel
-                // refreshes both.
+                // The comment and status have committed together. Reflect the
+                // status immediately, then reconcile all closure fields on reopen.
                 setTicket((prev: any) => ({
                     ...prev,
                     status_id: openStatusId,
@@ -2321,6 +2319,32 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }));
                 setUpdatedByUser(localActor);
                 setActivityLogRefreshKey((value) => value + 1);
+                const wasClosed = ticket.is_closed || ticket.closed_at
+                    || statusOptions.find((option) => option.value === ticket.status_id)?.is_closed;
+                if (wasClosed) {
+                    await refreshTicketSnapshot(['status_id']);
+                    // Drawers may keep their original props, and own-user live
+                    // events are ignored. Read the children after propagation
+                    // rather than assuming every closed child was reopened.
+                    if (capabilities.bundles && bundle?.isBundleMaster && ticket.ticket_id) {
+                        try {
+                            const result = await fetchBundleChildrenForMaster(ticket.ticket_id);
+                            if (isReturnedActionError(result)) {
+                                throw result;
+                            }
+                            const children = result.tickets;
+                            setBundle((previous: any) => ({
+                                ...previous,
+                                children,
+                                openChildrenCount: children.filter((child) => child.closed_at == null).length,
+                            }));
+                        } catch (error) {
+                            // The comment is already durable; a refresh failure
+                            // must not leave a draft that could be posted twice.
+                            console.warn('Failed to refresh bundle after reopening ticket', error);
+                        }
+                    }
+                }
             }
 
             // Reset the comment input

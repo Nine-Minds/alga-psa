@@ -61,6 +61,7 @@ import type {
 import type {
   addTicketCommentWithCache,
   addTicketCommentWithCacheForCurrentUser,
+  fetchBundleChildrenForMaster,
   updateTicketWithCache,
   updateTicketWithCacheForCurrentUser,
   getAdjacentTicketIds,
@@ -563,6 +564,7 @@ export interface TicketCloseRuleMethods {
 }
 
 export interface TicketBundleMethods {
+  fetchBundleChildrenForMaster: typeof fetchBundleChildrenForMaster;
   previewBundleStatusPropagationAction: typeof previewBundleStatusPropagationAction;
   addChildrenToBundleAction: typeof addChildrenToBundleAction;
   findTicketByNumberAction: typeof findTicketByNumberAction;

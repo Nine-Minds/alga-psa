@@ -14,7 +14,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
@@ -28,7 +28,9 @@ const checkTicketClosureMock = vi.fn();
 const previewBundlePropagationMock = vi.fn();
 const findBoardByIdMock = vi.fn();
 const getTicketByIdMock = vi.fn();
+const fetchBundleChildrenMock = vi.fn();
 let conversationProps: any;
+let ticketInfoProps: any;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -87,6 +89,14 @@ vi.mock('@alga-psa/ui/components', () => ({
 
 vi.mock('@alga-psa/ui/presence/PresenceBar', () => ({ PresenceBar: () => <div /> }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
+vi.mock('../../BundleStatusPropagationDialog', () => ({
+  BundleStatusPropagationDialog: ({ isOpen, onPropagate, onMasterOnly }: any) => isOpen ? (
+    <div>
+      <button onClick={onPropagate}>Reopen children</button>
+      <button onClick={onMasterOnly}>Reopen master only</button>
+    </div>
+  ) : null,
+}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
@@ -194,6 +204,7 @@ vi.mock('../../../actions/clientLookupActions', () => ({
 }));
 
 vi.mock('../../../actions/optimizedTicketActions', () => ({
+  fetchBundleChildrenForMaster: (...args: unknown[]) => fetchBundleChildrenMock(...args),
   updateTicketWithCache: (...args: unknown[]) => updateTicketWithCacheMock(...args),
   addTicketCommentWithCache: (...args: unknown[]) => addTicketCommentWithCacheMock(...args),
   addTicketCommentWithCacheForCurrentUser: (...args: unknown[]) => addTicketCommentForCurrentUserMock(...args),
@@ -220,7 +231,13 @@ vi.mock('../../../actions/comment-actions/clipboardImageDraftActions', () => ({
   deleteDraftClipboardImages: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../TicketInfo', () => ({ __esModule: true, default: () => <div data-testid="ticket-info" /> }));
+vi.mock('../TicketInfo', () => ({
+  __esModule: true,
+  default: (props: any) => {
+    ticketInfoProps = props;
+    return <div data-testid="ticket-info" />;
+  },
+}));
 vi.mock('../TicketProperties', () => ({ __esModule: true, default: () => <div data-testid="ticket-properties" /> }));
 vi.mock('../TicketDocumentsSection', () => ({ __esModule: true, default: () => <div data-testid="ticket-documents" /> }));
 vi.mock('../TicketEmailNotifications', () => ({ __esModule: true, default: () => <div data-testid="ticket-email" /> }));
@@ -287,12 +304,13 @@ const commentBlocks = [
 ];
 
 /** A drawer host: the consolidated ticket data and a current user, no handlers. */
-function renderAsDrawerHost() {
+function renderAsDrawerHost(initialTicket = baseTicket, initialBundle?: any) {
   return render(
     <TicketDetails
       isInDrawer
       bootstrap={entryLayoutBootstrap}
-      initialTicket={baseTicket}
+      initialTicket={initialTicket}
+      initialBundle={initialBundle}
       initialBoard={board}
       initialComments={[]}
       statusOptions={statusOptions}
@@ -403,6 +421,61 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
     expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toBeUndefined();
     expect(createCommentMock).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('refreshes canonical closure and bundle state after a drawer reopen (propagate=%s)', async (propagate) => {
+    const closedFields = { is_closed: true, closed_at: '2026-12-01T12:00:00Z', closed_by: 'user-1' };
+    const openFields = { is_closed: false, closed_at: null, closed_by: null };
+    const closedMaster = { ...baseTicket, ...closedFields, status_id: 'status-closed' };
+    const closedChild = { ticket_id: 'child-1', ticket_number: 'C-001', title: 'Propagated child', ...closedFields };
+    const existingOpenChild = { ticket_id: 'child-2', ticket_number: 'C-002', title: 'Already open', ...openFields };
+    const independentlyClosedChild = { ticket_id: 'child-3', ticket_number: 'C-003', title: 'Independent close', ...closedFields };
+    const refreshedMaster = {
+      ...closedMaster, ...openFields, status_id: 'status-waiting',
+      updated_at: '2026-12-03T12:00:00Z', updated_by: 'user-1', response_state: 'awaiting_client',
+    };
+    getTicketByIdMock.mockResolvedValue(refreshedMaster);
+    fetchBundleChildrenMock.mockResolvedValue({
+      tickets: [{ ...closedChild, ...(propagate ? openFields : closedFields) }, existingOpenChild, independentlyClosedChild],
+      metadata: { agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} },
+    });
+    previewBundlePropagationMock.mockResolvedValue({
+      mode: 'sync_updates', masterTicketId: 'ticket-1', newStatusId: 'status-waiting', crossesBoundary: 'reopen',
+      affectedChildren: [closedChild], unaffectedChildren: [existingOpenChild, independentlyClosedChild],
+    });
+
+    await act(async () => {
+      renderAsDrawerHost(closedMaster, {
+        isBundleMaster: true, mode: 'sync_updates', openChildrenCount: 1,
+        children: [closedChild, existingOpenChild, independentlyClosedChild],
+      });
+    });
+    const childRow = (number: string) => within(screen.getByRole('link', { name: number }).closest('li')!);
+    expect(childRow('C-001').getByText('Closed')).toBeTruthy();
+    expect(document.getElementById('ticket-bundle-master-open-children-badge')).not.toBeNull();
+
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    let submission: Promise<boolean>;
+    await act(async () => {
+      submission = conversationProps.onAddNewComment(false, false, 'status-waiting');
+    });
+    expect(addTicketCommentForCurrentUserMock).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: propagate ? 'Reopen children' : 'Reopen master only' }));
+      expect(await submission!).toBe(true);
+    });
+
+    expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
+    expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toMatchObject({ propagateToChildren: propagate });
+    expect(getTicketByIdMock).toHaveBeenCalledWith('ticket-1');
+    expect(fetchBundleChildrenMock).toHaveBeenCalledWith('ticket-1');
+    expect(ticketInfoProps.ticket).toMatchObject(refreshedMaster);
+    expect(childRow('C-001').getByText(propagate ? 'Open' : 'Closed')).toBeTruthy();
+    expect(childRow('C-002').getByText('Open')).toBeTruthy();
+    expect(childRow('C-003').getByText('Closed')).toBeTruthy();
+    expect(document.getElementById('ticket-bundle-master-open-children-badge')).toBeNull();
+    expect(updateTicketMock).not.toHaveBeenCalled();
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 
   it('keeps the draft and writes nothing else when the one call is refused', async () => {
