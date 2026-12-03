@@ -152,7 +152,8 @@
     "toDate": "A data",
     "noResults": "Nenhum resultado encontrado",
     "searchPlaceholder": "Procurar...",
-    "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar"
+    "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar",
+    "selected": "Selecionado"
   },
   "pickers": {
     "addNewClient": "Adicionar novo cliente",
@@ -181,7 +182,9 @@
     "filterByStatus": "Filtrar por status",
     "statusFilter": "Filtro de status",
     "boards": "Quadros",
-    "inactiveSuffix": "(Inativo)"
+    "inactiveSuffix": "(Inativo)",
+    "searchClients": "Procurar clientes...",
+    "noClientsFound": "Nenhum cliente encontrado."
   },
   "serviceTypeSelect": {
     "placeholder": "Selecione um tipo de serviço...",

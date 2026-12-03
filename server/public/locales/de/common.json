@@ -1455,7 +1455,8 @@
     "toDate": "Bis",
     "noResults": "Keine Ergebnisse gefunden",
     "searchPlaceholder": "Suchen...",
-    "showingOfTotal": "{{shown}} von {{total}} angezeigt – tippen Sie zum Eingrenzen"
+    "showingOfTotal": "{{shown}} von {{total}} angezeigt – tippen Sie zum Eingrenzen",
+    "selected": "Ausgewählt"
   },
   "pickers": {
     "addNewClient": "Neuen Kunden hinzufügen",
@@ -1484,7 +1485,9 @@
     "filterByStatus": "Nach Status filtern",
     "statusFilter": "Statusfilter",
     "boards": "Boards",
-    "inactiveSuffix": "(Inaktiv)"
+    "inactiveSuffix": "(Inaktiv)",
+    "searchClients": "Kunden suchen...",
+    "noClientsFound": "Keine Kunden gefunden."
   },
   "serviceTypeSelect": {
     "placeholder": "Servicetyp auswählen ...",

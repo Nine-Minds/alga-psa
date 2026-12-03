@@ -11,7 +11,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { cancelMigrationJob } from '@/lib/migrations/migrationActions';
 import { MIGRATION_PHASE_ORDER, type MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationEntityLabel, migrationErrorMessage } from './migrationUi';
+import { migrationEntityLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationProgressStateLabel } from './migrationUi';
 
 interface MigrationRunPanelProps {
   details: MigrationJobDetails;
@@ -28,7 +28,7 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
   const { t } = useTranslation('msp/settings');
   const [isCancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<MigrationDisplayError | null>(null);
 
   const handleCancel = useCallback(async () => {
     setIsCancelling(true);
@@ -38,7 +38,7 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
       setCancelDialogOpen(false);
       await onStateChanged();
     } catch (error) {
-      setCancelError(migrationErrorMessage(error, 'Failed to request cancellation.'));
+      setCancelError({ error, key: 'importExport.migration.run.cancelError', defaultValue: 'Failed to request cancellation.' });
     } finally {
       setIsCancelling(false);
     }
@@ -61,8 +61,7 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
                 : t('importExport.migration.run.applying', { defaultValue: 'Migration in progress' })}
             </h3>
             <p className="text-sm text-muted-foreground">
-              Entities are applied in dependency order, one phase at a time. This view refreshes
-              automatically every few seconds.
+              {t('importExport.migration.run.description', { defaultValue: 'Entities are applied in dependency order, one phase at a time. This view refreshes automatically every few seconds.' })}
             </p>
           </div>
         </div>
@@ -73,13 +72,13 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
           disabled={isCancelling}
           className="w-full md:w-auto"
         >
-          Cancel migration
+          {t('importExport.migration.run.cancel', { defaultValue: 'Cancel migration' })}
         </Button>
       </div>
 
       {cancelError && (
         <Alert variant="destructive">
-          <AlertDescription>{cancelError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(cancelError, t)}</AlertDescription>
         </Alert>
       )}
 
@@ -87,20 +86,20 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-16">Phase</TableHead>
-              <TableHead>Entity</TableHead>
-              <TableHead>State</TableHead>
-              <TableHead className="text-right">Applied</TableHead>
-              <TableHead className="text-right">Skipped</TableHead>
-              <TableHead className="text-right">Failed</TableHead>
-              <TableHead className="text-right">Planned</TableHead>
+              <TableHead className="w-16">{t('importExport.migration.run.columns.phase', { defaultValue: 'Phase' })}</TableHead>
+              <TableHead>{t('importExport.migration.run.columns.entity', { defaultValue: 'Entity' })}</TableHead>
+              <TableHead>{t('importExport.migration.run.columns.state', { defaultValue: 'State' })}</TableHead>
+              <TableHead className="text-right">{t('importExport.migration.run.columns.applied', { defaultValue: 'Applied' })}</TableHead>
+              <TableHead className="text-right">{t('importExport.migration.run.columns.skipped', { defaultValue: 'Skipped' })}</TableHead>
+              <TableHead className="text-right">{t('importExport.migration.run.columns.failed', { defaultValue: 'Failed' })}</TableHead>
+              <TableHead className="text-right">{t('importExport.migration.run.columns.planned', { defaultValue: 'Planned' })}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {stagedEntities.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
-                  Waiting for the worker to report per-entity progress…
+                  {t('importExport.migration.run.waiting', { defaultValue: 'Waiting for the worker to report per-entity progress…' })}
                 </TableCell>
               </TableRow>
             ) : (
@@ -109,11 +108,11 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
                   <TableRow key={entityType}>
                     <TableCell className="tabular-nums">{progress.phase}</TableCell>
                     <TableCell className="font-medium text-foreground">
-                      {migrationEntityLabel(entityType)}
+                      {migrationEntityLabel(entityType, t)}
                     </TableCell>
                     <TableCell>
                       <Badge variant="default-muted" size="sm" className="capitalize">
-                        {progress.state.replace(/_/g, ' ')}
+                        {migrationProgressStateLabel(progress.state, t)}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{progress.appliedCount}</TableCell>
@@ -138,10 +137,10 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
         onClose={() => setCancelDialogOpen(false)}
         onConfirm={handleCancel}
         isConfirming={isCancelling}
-        title="Cancel this migration?"
-        message="The worker stops at the next checkpoint. Records already applied stay in place and are reported in the results; nothing is rolled back."
-        confirmLabel="Cancel migration"
-        cancelLabel="Keep running"
+        title={t('importExport.migration.run.cancelTitle', { defaultValue: 'Cancel this migration?' })}
+        message={t('importExport.migration.run.cancelMessage', { defaultValue: 'The worker stops at the next checkpoint. Records already applied stay in place and are reported in the results; nothing is rolled back.' })}
+        confirmLabel={t('importExport.migration.run.cancel', { defaultValue: 'Cancel migration' })}
+        cancelLabel={t('importExport.migration.run.keepRunning', { defaultValue: 'Keep running' })}
       />
     </div>
   );

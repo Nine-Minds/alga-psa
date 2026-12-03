@@ -428,7 +428,7 @@
       "spareSeatTerms": "Verwenden Sie jetzt einen verfügbaren kostenpflichtigen Platz. Die Gesamtzahl der Plätze im Pool bleibt gleich.",
       "confirmSpareSeat": "Nutzung eines kostenpflichtigen Platzes bestätigen",
       "keepSeat": "Diesen Platz behalten",
-      "refresh": "Teststatus aktualisieren",
+      "refresh": "Status aktualisieren",
       "returnToTrial": "Zum Platztest des Kunden zurückkehren",
       "notice": {
         "invitationSaved": "Einladung gespeichert. Versuchen Sie unten erneut, sie zu senden.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Die auswählbaren Boards konnten nicht geladen werden.",
-        "actionFailed": "Die Aktion konnte nicht abgeschlossen werden. Aktualisieren Sie den Teststatus und versuchen Sie es erneut.",
+        "actionFailed": "Die Aktion konnte nicht abgeschlossen werden. Aktualisieren Sie den Status und versuchen Sie es erneut.",
         "paymentFailed": "Die Zahlung konnte nicht abgeschlossen werden. Prüfen Sie den Teststatus."
       }
     },
@@ -662,7 +662,17 @@
       "capacity": "{{allocated}} von {{count}} Co-Managed-Plätzen zugewiesen.",
       "openClient": "Co-Managed IT für diesen Kunden einrichten",
       "readOnly": "Co-Managed IT ist für diesen Arbeitsbereich schreibgeschützt. Bestehende Beziehungen werden angezeigt; eine neue Einrichtung ist nicht verfügbar.",
-      "slaPriorities": "SLA-Prioritätszuordnungen"
+      "slaPriorities": "SLA-Prioritätszuordnungen",
+      "archive": "Archiv",
+      "clientsHeading": "Co-Managed-Kunden",
+      "searchPlaceholder": "Kunden suchen…",
+      "accessType": "Zugriffsart",
+      "trialBadge": "Kostenlose Testversion",
+      "trialNote": "Plätze aus der kostenlosen Testversion werden nicht aus Ihrem gekauften Platzkontingent genommen.",
+      "trialSeats": "{{total}} (Test)",
+      "emptyNone": "Noch keine Co-Managed-Kunden",
+      "emptyNoneDescription": "Öffnen Sie einen Kundendatensatz und richten Sie Co-Managed IT auf dessen Registerkarte „Co-Managed“ ein, damit er hier erscheint.",
+      "clearSearch": "Suche zurücksetzen"
     },
     "provisioning": {
       "administrator": "Administrator",
@@ -972,12 +982,19 @@
       "projectNotFound": "Dieses Projekt ist nicht verfügbar. Es wird möglicherweise nicht mehr mit Ihnen geteilt."
     },
     "sla": {
-      "title": "SLA-Prioritäten bei gemeinsamer Verwaltung",
-      "description": "Legen Sie fest, welche Ihrer Prioritäten – und damit welches Ihrer SLA-Ziele – gilt, wenn ein Kunde ein Ticket der jeweiligen Priorität eskaliert.",
+      "title": "SLA-Prioritätszuordnungen",
+      "description": "Wenn das IT-Team eines Kunden ein Ticket an Sie eskaliert, wählen Sie, welche Ihrer Prioritäten es erhält und damit welches Ihrer SLA-Ziele gilt.",
       "missingPolicy": "Keine SLA-Richtlinie konfiguriert",
       "settings": "SLA-Richtlinien verwalten",
       "mappingFor": "Kundenpriorität {{name}} entspricht",
-      "unmapped": "Nicht zugeordnet"
+      "unmapped": "Nicht zugeordnet",
+      "loading": "SLA-Prioritätszuordnungen werden geladen…",
+      "emptyTitle": "Noch keine eskalierenden Kunden",
+      "emptyDescription": "Zuordnungen gelten für Kunden, deren IT-Team in einem eigenen verbundenen Arbeitsbereich arbeitet und Tickets an Sie eskaliert. Öffnen Sie dazu den Kunden und richten Sie Co-Managed IT auf seiner Registerkarte „Co-Managed“ ein.",
+      "emptyAction": "Zu Kunden",
+      "client": "Kunde",
+      "cardHint": "Änderungen gelten für Eskalationen, die nach dem Speichern beginnen; offene Eskalationen behalten ihr aktuelles Ziel.",
+      "discard": "Änderungen verwerfen"
     },
     "section": {
       "title": "Co-Managed",
@@ -1305,7 +1322,9 @@
     "whoNeedsSeat": {
       "label": "Wer braucht einen Platz?",
       "answer": "Nur die Techniker Ihrer Kunden. Wer nur Tickets einreicht, ist kostenlos, und Ihre eigenen Techniker sind durch Ihre AlgaPSA-Lizenzen abgedeckt."
-    }
+    },
+    "backToOverview": "Gemeinsam verwaltete IT",
+    "trialSeatsNote": "Ihr Platz aus der kostenlosen Testversion kommt hinzu und wird hier nicht gezählt."
   },
   "common": {
     "cancel": "Abbrechen",
