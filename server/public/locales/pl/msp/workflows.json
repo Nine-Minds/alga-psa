@@ -1730,6 +1730,9 @@
       "contact": {
         "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje kontaktu."
       },
+      "contact-group": {
+        "client_id": "Najpierw wybierz stałego klienta, aby załadować opcje grup kontaktów."
+      },
       "client-location": {
         "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje lokalizacji."
       },
