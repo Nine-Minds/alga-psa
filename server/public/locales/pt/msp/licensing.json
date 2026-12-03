@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Não foi possível carregar os quadros disponíveis.",
-        "actionFailed": "Não foi possível concluir esta ação. Atualize o estado do teste e tente novamente.",
+        "actionFailed": "Não foi possível concluir esta ação. Atualize o status e tente novamente.",
         "paymentFailed": "Não foi possível concluir o pagamento. Verifique o estado do teste."
       }
     },
@@ -664,14 +664,14 @@
       "readOnly": "A TI cogerenciada é somente leitura para este espaço de trabalho. As relações existentes são exibidas; a nova configuração não está disponível.",
       "slaPriorities": "Mapeamentos de prioridade de SLA",
       "archive": "Arquivo",
-      "clientsHeading": "Clientes cogerenciados",
+      "clientsHeading": "Clientes cogeridos",
       "searchPlaceholder": "Pesquisar clientes…",
       "accessType": "Tipo de acesso",
-      "trialBadge": "Avaliação gratuita",
-      "trialNote": "As vagas de avaliação gratuita não são retiradas do seu conjunto de vagas compradas.",
-      "trialSeats": "{{total}} (avaliação)",
-      "emptyNone": "Ainda não há clientes cogerenciados",
-      "emptyNoneDescription": "Abra o registro de um cliente e configure a TI cogerenciada na guia Cogerenciado para vê-lo aqui.",
+      "trialBadge": "Teste gratuito",
+      "trialNote": "Os lugares do teste gratuito não são retirados do seu conjunto de lugares comprados.",
+      "trialSeats": "{{total}} (teste)",
+      "emptyNone": "Ainda não há clientes cogeridos",
+      "emptyNoneDescription": "Abra o registro de um cliente e configure a TI cogerida na guia Cogerido para vê-lo aqui.",
       "clearSearch": "Limpar pesquisa"
     },
     "provisioning": {
@@ -1323,8 +1323,8 @@
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
     },
-    "backToOverview": "TI cogerenciada",
-    "trialSeatsNote": "Sua vaga de avaliação gratuita é adicional e não é contada aqui."
+    "backToOverview": "TI cogerida",
+    "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {
     "cancel": "Cancelar",

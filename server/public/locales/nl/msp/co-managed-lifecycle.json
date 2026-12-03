@@ -82,9 +82,11 @@
     "recordSubtitle": "Gearchiveerd op {{sealed}} · Records tot {{date}} · Alleen-lezen",
     "recordSubtitleSameDay": "Gearchiveerd op {{sealed}} · Alleen-lezen",
     "untitledTicket": "Ticket",
-    "groupCount": "{{total}} vermeldingen",
+    "groupCount_one": "{{count}} vermelding",
+    "groupCount_other": "{{count}} vermeldingen",
     "missingTitle": "Archiefrecord niet gevonden",
-    "missing": "Dit archiefrecord bestaat niet of is niet beschikbaar voor deze werkruimte."
+    "missing": "Dit archiefrecord bestaat niet of is niet beschikbaar voor deze werkruimte.",
+    "loadError": "Het archief kon niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen."
   },
   "seatEnd": {
     "title": "De zetelovereenkomst voor {{name}} beëindigen?",

@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "No se pudieron cargar los tableros disponibles.",
-        "actionFailed": "No se pudo completar la acción. Actualice la prueba e inténtelo de nuevo.",
+        "actionFailed": "No se pudo completar la acción. Actualice el estado e inténtelo de nuevo.",
         "paymentFailed": "No se pudo completar el pago. Revise el estado de la prueba."
       }
     },

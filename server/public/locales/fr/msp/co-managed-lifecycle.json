@@ -60,9 +60,9 @@
     },
     "retentionFailuresHeading": "Pièces jointes non conservées",
     "retentionFailed": "Pièce jointe non conservée : {{reason}}",
-    "title": "Archive de cogestion",
+    "title": "Archive IT cogérée",
     "description": "Un historique en lecture seule des relations de cogestion terminées : ce qui a été partagé avec chaque client, conservé après la fin de l'accès.",
-    "backToOverview": "Cogestion informatique",
+    "backToOverview": "IT cogérée",
     "backToList": "Toutes les archives",
     "opening": "Ouverture…",
     "loadingMore": "Chargement…",
@@ -82,9 +82,11 @@
     "recordSubtitle": "Archivé le {{sealed}} · Éléments jusqu'au {{date}} · Lecture seule",
     "recordSubtitleSameDay": "Archivé le {{sealed}} · Lecture seule",
     "untitledTicket": "Ticket",
-    "groupCount": "{{total}} éléments",
+    "groupCount_one": "{{count}} élément",
+    "groupCount_other": "{{count}} éléments",
     "missingTitle": "Élément d'archive introuvable",
-    "missing": "Cet élément d'archive n'existe pas ou n'est pas disponible pour cet espace de travail."
+    "missing": "Cet élément d'archive n'existe pas ou n'est pas disponible pour cet espace de travail.",
+    "loadError": "Impossible de charger l’archive. Rechargez la page pour réessayer."
   },
   "seatEnd": {
     "title": "Mettre fin à l'accord de sièges de {{name}} ?",

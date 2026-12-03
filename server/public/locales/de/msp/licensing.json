@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Die auswählbaren Boards konnten nicht geladen werden.",
-        "actionFailed": "Die Aktion konnte nicht abgeschlossen werden. Aktualisieren Sie den Teststatus und versuchen Sie es erneut.",
+        "actionFailed": "Die Aktion konnte nicht abgeschlossen werden. Aktualisieren Sie den Status und versuchen Sie es erneut.",
         "paymentFailed": "Die Zahlung konnte nicht abgeschlossen werden. Prüfen Sie den Teststatus."
       }
     },
@@ -664,13 +664,13 @@
       "readOnly": "Co-Managed IT ist für diesen Arbeitsbereich schreibgeschützt. Bestehende Beziehungen werden angezeigt; eine neue Einrichtung ist nicht verfügbar.",
       "slaPriorities": "SLA-Prioritätszuordnungen",
       "archive": "Archiv",
-      "clientsHeading": "Mitverwaltete Kunden",
+      "clientsHeading": "Co-Managed-Kunden",
       "searchPlaceholder": "Kunden suchen…",
       "accessType": "Zugriffsart",
       "trialBadge": "Kostenlose Testversion",
       "trialNote": "Plätze aus der kostenlosen Testversion werden nicht aus Ihrem gekauften Platzkontingent genommen.",
       "trialSeats": "{{total}} (Test)",
-      "emptyNone": "Noch keine mitverwalteten Kunden",
+      "emptyNone": "Noch keine Co-Managed-Kunden",
       "emptyNoneDescription": "Öffnen Sie einen Kundendatensatz und richten Sie Co-Managed IT auf dessen Registerkarte „Co-Managed“ ein, damit er hier erscheint.",
       "clearSearch": "Suche zurücksetzen"
     },
@@ -1323,7 +1323,7 @@
       "label": "Wer braucht einen Platz?",
       "answer": "Nur die Techniker Ihrer Kunden. Wer nur Tickets einreicht, ist kostenlos, und Ihre eigenen Techniker sind durch Ihre AlgaPSA-Lizenzen abgedeckt."
     },
-    "backToOverview": "Co-Managed IT",
+    "backToOverview": "Gemeinsam verwaltete IT",
     "trialSeatsNote": "Ihr Platz aus der kostenlosen Testversion kommt hinzu und wird hier nicht gezählt."
   },
   "common": {

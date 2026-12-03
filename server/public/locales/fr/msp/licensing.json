@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Impossible de charger les tableaux disponibles.",
-        "actionFailed": "Impossible de terminer cette action. Actualisez l’essai et réessayez.",
+        "actionFailed": "Impossible de terminer cette action. Actualisez le statut et réessayez.",
         "paymentFailed": "Le paiement n’a pas abouti. Vérifiez l’état de l’essai."
       }
     },
@@ -668,7 +668,7 @@
       "searchPlaceholder": "Rechercher des clients…",
       "accessType": "Type d'accès",
       "trialBadge": "Essai gratuit",
-      "trialNote": "Les sièges d'essai gratuit ne sont pas prélevés sur votre réserve de sièges achetés.",
+      "trialNote": "Les postes d’essai gratuit ne sont pas prélevés sur votre réserve de postes achetés.",
       "trialSeats": "{{total}} (essai)",
       "emptyNone": "Aucun client en cogestion pour le moment",
       "emptyNoneDescription": "Ouvrez la fiche d'un client et configurez la cogestion informatique dans son onglet Cogestion pour le voir ici.",
@@ -1323,8 +1323,8 @@
       "label": "Qui a besoin d'un poste ?",
       "answer": "Uniquement les techniciens de vos clients. Les personnes qui ne font que soumettre des tickets sont gratuites, et vos propres techniciens sont couverts par vos licences AlgaPSA."
     },
-    "backToOverview": "Cogestion informatique",
-    "trialSeatsNote": "Votre siège d'essai gratuit s'ajoute et n'est pas compté ici."
+    "backToOverview": "IT cogérée",
+    "trialSeatsNote": "Votre poste d’essai gratuit s’ajoute et n’est pas compté ici."
   },
   "common": {
     "cancel": "Annuler",

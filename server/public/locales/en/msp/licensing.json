@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Board choices could not be loaded.",
-        "actionFailed": "Could not complete this action. Refresh the trial and try again.",
+        "actionFailed": "Could not complete this action. Refresh the status and try again.",
         "paymentFailed": "Payment could not be completed. Review the trial status."
       }
     },

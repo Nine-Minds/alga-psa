@@ -60,9 +60,9 @@
     },
     "retentionFailuresHeading": "Nicht aufbewahrte Anhänge",
     "retentionFailed": "Anhang nicht aufbewahrt: {{reason}}",
-    "title": "Co-Managed-Archiv",
+    "title": "Archiv der gemeinsamen Verwaltung",
     "description": "Ein schreibgeschütztes Protokoll beendeter Co-Managed-Beziehungen: was mit jedem Kunden geteilt wurde, aufbewahrt nach Ende des Zugriffs.",
-    "backToOverview": "Co-Managed IT",
+    "backToOverview": "Gemeinsam verwaltete IT",
     "backToList": "Alle Archive",
     "opening": "Wird geöffnet…",
     "loadingMore": "Wird geladen…",
@@ -82,9 +82,11 @@
     "recordSubtitle": "Archiviert am {{sealed}} · Einträge bis {{date}} · Schreibgeschützt",
     "recordSubtitleSameDay": "Archiviert am {{sealed}} · Schreibgeschützt",
     "untitledTicket": "Ticket",
-    "groupCount": "{{total}} Einträge",
+    "groupCount_one": "{{count}} Eintrag",
+    "groupCount_other": "{{count}} Einträge",
     "missingTitle": "Archiveintrag nicht gefunden",
-    "missing": "Dieser Archiveintrag existiert nicht oder ist für diesen Arbeitsbereich nicht verfügbar."
+    "missing": "Dieser Archiveintrag existiert nicht oder ist für diesen Arbeitsbereich nicht verfügbar.",
+    "loadError": "Das Archiv konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen."
   },
   "seatEnd": {
     "title": "Sitzplatz-Vereinbarung für {{name}} beenden?",

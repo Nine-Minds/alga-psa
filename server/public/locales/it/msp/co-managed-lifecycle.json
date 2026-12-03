@@ -60,9 +60,9 @@
     },
     "retentionFailuresHeading": "Allegati non conservati",
     "retentionFailed": "Allegato non conservato: {{reason}}",
-    "title": "Archivio co-gestito",
+    "title": "Archivio IT in co-gestione",
     "description": "Un registro di sola lettura delle relazioni di co-gestione terminate: ciò che è stato condiviso con ogni cliente, conservato dopo la chiusura dell'accesso.",
-    "backToOverview": "IT co-gestito",
+    "backToOverview": "IT in co-gestione",
     "backToList": "Tutti gli archivi",
     "opening": "Apertura…",
     "loadingMore": "Caricamento…",
@@ -82,9 +82,11 @@
     "recordSubtitle": "Archiviato il {{sealed}} · Record fino al {{date}} · Sola lettura",
     "recordSubtitleSameDay": "Archiviato il {{sealed}} · Sola lettura",
     "untitledTicket": "Ticket",
-    "groupCount": "{{total}} record",
+    "groupCount_one": "{{count}} registrazione",
+    "groupCount_other": "{{count}} registrazioni",
     "missingTitle": "Record di archivio non trovato",
-    "missing": "Questo record di archivio non esiste o non è disponibile per questo spazio di lavoro."
+    "missing": "Questo record di archivio non esiste o non è disponibile per questo spazio di lavoro.",
+    "loadError": "Impossibile caricare l’archivio. Ricarica la pagina per riprovare."
   },
   "seatEnd": {
     "title": "Terminare l'accordo di postazioni per {{name}}?",

@@ -599,7 +599,7 @@ export default function Header({
     // A page-supplied leaf (e.g. the open record) follows the route's own trail, which becomes a link.
     if (pageLeaf && pathname) {
       const last = items[items.length - 1];
-      if (last && last.href === '#') last.href = pathname;
+      if (last && last.href === '#') items[items.length - 1] = { ...last, href: pathname };
       items.push({ name: pageLeaf, href: '#leaf' });
     }
     return items;

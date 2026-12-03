@@ -116,6 +116,30 @@ describe('CoManagedArchive (A2)', () => {
     expect(screen.queryByText(/do not have permission/)).not.toBeInTheDocument();
   });
 
+  it('a record read that throws shows a load error instead of spinning', async () => {
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockRejectedValue(new Error('boom'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    nav.set(`record=${OP}`);
+    render(<CoManagedArchive />);
+    expect(await screen.findByText(/The archive could not be loaded/)).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  it('switching records never shows the previous record under the new URL', async () => {
+    const other = '99999999-9999-4999-8999-999999999999';
+    actions.list.mockResolvedValue({ ok: true, items: [summary], nextPage: null });
+    actions.history.mockResolvedValueOnce({ ok: true, history: { archive: summary, nextPage: null, files: [], exclusions: [], retentionFailures: [],
+      entries: [{ id: 'e1', kind: 'ticket_handoff', event: 'recorded', occurredAt: '2026-10-01T00:00:00.000Z', audience: 'shared_it', note: 'first record', markdown: null, deleted: false,
+        resource: { id: 'r1', type: 'ticket', ticketNumber: 'TIC-1', title: 'One' } }] } })
+      .mockReturnValueOnce(new Promise(() => {}));
+    nav.set(`record=${OP}`);
+    render(<CoManagedArchive />);
+    expect(await screen.findByText('first record')).toBeInTheDocument();
+    act(() => nav.set(`record=${other}`));
+    await waitFor(() => expect(screen.queryByText('first record')).not.toBeInTheDocument());
+  });
+
   it('a refused reader sees a denial, not an empty archive', async () => {
     actions.list.mockResolvedValue({ ok: false, reason: 'denied' });
     render(<CoManagedArchive />);

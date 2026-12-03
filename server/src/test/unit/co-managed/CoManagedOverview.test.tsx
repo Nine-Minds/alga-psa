@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const actions = vi.hoisted(() => ({ billing: vi.fn(), overview: vi.fn(), combined: vi.fn() }));
 const capability = vi.hoisted(() => ({ admitted: true, seat: false }));
@@ -75,6 +75,19 @@ describe('co-managed overview', () => {
     await waitFor(() => expect(screen.getByText('View details')).toBeInTheDocument());
     expect(screen.getByText('Set up co-managed IT for this client')).toBeInTheDocument();
     expect(screen.queryByText(/read-only for this workspace/)).not.toBeInTheDocument();
+  });
+
+  it('search with no matches: a distinct message and Clear search resets the query', async () => {
+    actions.overview.mockResolvedValue({ rows: [], totalCount: 0 });
+    const { container } = render(<CoManagedOverview />);
+    await waitFor(() => expect(screen.getByText('No co-managed clients yet')).toBeInTheDocument());
+    const input = container.querySelector('#co-managed-overview-search') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    await waitFor(() => expect(screen.getByText('No co-managed clients match this search.')).toBeInTheDocument());
+    expect(screen.queryByText('No co-managed clients yet')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    await waitFor(() => expect(screen.getByText('No co-managed clients yet')).toBeInTheDocument());
+    expect(input.value).toBe('');
   });
 
   it('archive: the header links to it when the page passes a target, even read-only; absent otherwise', async () => {

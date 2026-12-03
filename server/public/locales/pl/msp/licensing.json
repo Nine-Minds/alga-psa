@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Nie udało się wczytać dostępnych tablic.",
-        "actionFailed": "Nie udało się wykonać tej czynności. Odśwież stan okresu próbnego i spróbuj ponownie.",
+        "actionFailed": "Nie udało się wykonać tej czynności. Odśwież status i spróbuj ponownie.",
         "paymentFailed": "Nie udało się dokończyć płatności. Sprawdź stan okresu próbnego."
       }
     },
@@ -668,7 +668,7 @@
       "searchPlaceholder": "Szukaj klientów…",
       "accessType": "Typ dostępu",
       "trialBadge": "Bezpłatny okres próbny",
-      "trialNote": "Miejsca z bezpłatnego okresu próbnego nie są pobierane z zakupionej puli miejsc.",
+      "trialNote": "Stanowiska z bezpłatnego okresu próbnego nie są pobierane z zakupionej puli stanowisk.",
       "trialSeats": "{{total}} (próbne)",
       "emptyNone": "Brak jeszcze klientów współzarządzanych",
       "emptyNoneDescription": "Otwórz rekord klienta i skonfiguruj współzarządzane IT na jego karcie Współzarządzanie, aby zobaczyć go tutaj.",
@@ -1345,8 +1345,8 @@
       "label": "Kto potrzebuje stanowiska?",
       "answer": "Tylko technicy Twoich klientów. Osoby, które tylko zgłaszają sprawy, nie płacą, a Twoi technicy są objęci licencjami AlgaPSA."
     },
-    "backToOverview": "Współzarządzane IT",
-    "trialSeatsNote": "Miejsce z bezpłatnego okresu próbnego jest dodatkowe i nie jest tu liczone."
+    "backToOverview": "IT w współzarządzaniu",
+    "trialSeatsNote": "Stanowisko z bezpłatnego okresu próbnego jest dodatkowe i nie jest tu liczone."
   },
   "common": {
     "cancel": "Anuluj",

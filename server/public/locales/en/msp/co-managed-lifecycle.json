@@ -81,10 +81,12 @@
     },
     "recordSubtitle": "Archived {{sealed}} · Records up to {{date}} · Read-only",
     "untitledTicket": "Ticket",
-    "groupCount": "{{total}} records",
+    "groupCount_one": "{{count}} record",
+    "groupCount_other": "{{count}} records",
     "recordSubtitleSameDay": "Archived {{sealed}} · Read-only",
     "missingTitle": "Archive record not found",
-    "missing": "This archive record does not exist or is not available to this workspace."
+    "missing": "This archive record does not exist or is not available to this workspace.",
+    "loadError": "The archive could not be loaded. Reload the page to try again."
   },
   "seatEnd": {
     "title": "End the seat arrangement for {{name}}?",

@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Det gick inte att läsa in de tillgängliga tavlorna.",
-        "actionFailed": "Åtgärden kunde inte slutföras. Uppdatera provperiodens status och försök igen.",
+        "actionFailed": "Åtgärden kunde inte slutföras. Uppdatera status och försök igen.",
         "paymentFailed": "Betalningen kunde inte slutföras. Kontrollera provperiodens status."
       }
     },
@@ -994,7 +994,7 @@
       "emptyAction": "Gå till kunder",
       "client": "Kund",
       "cardHint": "Ändringar gäller eskaleringar som startar efter att du sparat; öppna eskaleringar behåller sitt nuvarande mål.",
-      "discard": "Ignorera ändringar"
+      "discard": "Förkasta ändringar"
     },
     "section": {
       "title": "Samförvaltning",
@@ -1323,7 +1323,7 @@
       "label": "Vem behöver en plats?",
       "answer": "Bara dina kunders tekniker. De som bara skickar in ärenden är kostnadsfria, och dina egna tekniker täcks av dina AlgaPSA-licenser."
     },
-    "backToOverview": "Samhanterad IT",
+    "backToOverview": "Samförvaltad IT",
     "trialSeatsNote": "Din kostnadsfria provplats är extra och räknas inte här."
   },
   "common": {

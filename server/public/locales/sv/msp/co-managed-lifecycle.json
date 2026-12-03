@@ -60,9 +60,9 @@
     },
     "retentionFailuresHeading": "Bilagor som inte har sparats",
     "retentionFailed": "Bilagan har inte sparats: {{reason}}",
-    "title": "Arkiv för samhantering",
+    "title": "Arkiv för samförvaltning",
     "description": "En skrivskyddad historik över avslutade samhanteringsrelationer: vad som delades med varje kund, sparad efter att åtkomsten stängts.",
-    "backToOverview": "Samhanterad IT",
+    "backToOverview": "Samförvaltad IT",
     "backToList": "Alla arkiv",
     "opening": "Öppnar…",
     "loadingMore": "Läser in…",
@@ -82,9 +82,11 @@
     "recordSubtitle": "Arkiverad {{sealed}} · Poster till {{date}} · Skrivskyddad",
     "recordSubtitleSameDay": "Arkiverad {{sealed}} · Skrivskyddad",
     "untitledTicket": "Ärende",
-    "groupCount": "{{total}} poster",
+    "groupCount_one": "{{count}} post",
+    "groupCount_other": "{{count}} poster",
     "missingTitle": "Arkivposten hittades inte",
-    "missing": "Den här arkivposten finns inte eller är inte tillgänglig för den här arbetsytan."
+    "missing": "Den här arkivposten finns inte eller är inte tillgänglig för den här arbetsytan.",
+    "loadError": "Arkivet kunde inte läsas in. Läs in sidan igen för att försöka på nytt."
   },
   "seatEnd": {
     "title": "Avsluta platsavtalet för {{name}}?",

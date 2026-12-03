@@ -44,14 +44,21 @@ export default function CoManagedArchive() {
   const [entries, setEntries] = useState<CoManagedArchiveEntry[]>([]);
   const [opening, setOpening] = useState<string | null>(null);
   const [listLoading, setListLoading] = useState(false);
+  /** A read threw (network, server error): shown as a load failure rather than an endless spinner. */
+  const [failed, setFailed] = useState(false);
   const generation = useRef(0);
 
   const loadList = useCallback(async (page: number) => {
     setListLoading(true);
-    const result = await listCoManagedArchiveSummaries(page).finally(() => setListLoading(false));
-    if (!result.ok) { setDenied(true); return; }
-    setItems(previous => page === 0 ? result.items : [...(previous ?? []), ...result.items]);
-    setNextPage(result.nextPage);
+    try {
+      const result = await listCoManagedArchiveSummaries(page);
+      if (!result.ok) { setDenied(true); return; }
+      setItems(previous => page === 0 ? result.items : [...(previous ?? []), ...result.items]);
+      setNextPage(result.nextPage);
+    } catch (error) {
+      console.error('[CoManagedArchive] archive list failed to load', error);
+      setFailed(true);
+    } finally { setListLoading(false); }
   }, []);
   useEffect(() => { void loadList(0); }, [loadList]);
 
@@ -61,18 +68,26 @@ export default function CoManagedArchive() {
     try {
       const result = await getCoManagedArchive({ operationId, page });
       if (generation.current !== current) return;
+      // The reader answers 'denied' alike for a record that does not exist and one this workspace may not
+      // read (it does not disclose which), and the list itself was readable: report it as not found.
       if (!result.ok) { setMissing(true); return; }
       setMissing(false); setOpenOperation(operationId); setOpen(result.history);
       setEntries(previous => page === 0 ? result.history.entries : [...previous, ...result.history.entries]);
+    } catch (error) {
+      if (generation.current !== current) return;
+      console.error('[CoManagedArchive] archive record failed to load', error);
+      setFailed(true);
     } finally { if (generation.current === current) setOpening(null); }
   }, []);
 
-  // The URL is the source of truth for which record is open.
+  // The URL is the source of truth for which record is open. The effect runs only when `?record=` changes,
+  // so whatever was shown belongs to another record (or the list): drop it first, so a previous record never
+  // renders under the new URL while it loads or after it fails, and supersede any read still in flight.
   useEffect(() => {
-    if (recordId && recordId !== openOperation) void load(recordId);
-    if (recordId !== openOperation) setMissing(false);
-    if (!recordId) { generation.current++; setOpen(null); setOpenOperation(null); setEntries([]); setOpening(null); }
-  }, [recordId]); // eslint-disable-line react-hooks/exhaustive-deps
+    generation.current++;
+    setOpen(null); setOpenOperation(null); setEntries([]); setOpening(null); setMissing(false); setFailed(false);
+    if (recordId) void load(recordId);
+  }, [recordId, load]);
 
   const openRecord = (operationId: string) => router.push(`${pathname}?${RECORD_PARAM}=${encodeURIComponent(operationId)}`);
   const listHref = pathname ?? '/msp/co-managed/archive';
@@ -158,6 +173,9 @@ export default function CoManagedArchive() {
   ] : [];
   const loading = (text: string) => <LoadingIndicator className="py-8" text={text} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />;
 
+  if (failed) return <div id="co-managed-archive" className="min-w-0 space-y-5">{header}<Alert variant="destructive"><AlertDescription id="co-managed-archive-load-error">
+    {t('archive.loadError', { defaultValue: 'The archive could not be loaded. Reload the page to try again.' })}</AlertDescription></Alert></div>;
+
   if (denied) return <div id="co-managed-archive" className="min-w-0 space-y-5">{header}<Alert variant="destructive"><AlertDescription id="co-managed-archive-denied">
     {t('archive.denied', { defaultValue: 'You do not have permission to view this archive.' })}</AlertDescription></Alert></div>;
 
@@ -180,7 +198,7 @@ export default function CoManagedArchive() {
             <h2 className="min-w-0 truncate text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {group.title ?? t('archive.untitledTicket', { defaultValue: 'Ticket' })}</h2>
             <span className="ml-auto shrink-0 text-xs text-[rgb(var(--color-text-500))]">
-              {t('archive.groupCount', { total: group.entries.length, defaultValue: '{{total}} records' })}</span>
+              {t('archive.groupCount', { count: group.entries.length, defaultValue: '{{count}} records' })}</span>
           </div>
           <ol className="divide-y divide-[rgb(var(--color-border-200))]">
             {group.entries.map(entry => <li key={entry.id} className="grid gap-x-6 gap-y-1 px-4 py-3 sm:grid-cols-[13rem_1fr]">

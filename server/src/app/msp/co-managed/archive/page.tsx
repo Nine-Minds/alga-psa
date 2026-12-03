@@ -20,7 +20,8 @@ export async function generateMetadata({ searchParams }: { searchParams?: Promis
     const result = await getCoManagedArchive({ operationId: record, page: 0 });
     const name = result.ok ? result.history.archive.clientName : null;
     return { title: name ? `${name} · ${base}` : base };
-  } catch {
+  } catch (error) {
+    console.error('[co-managed archive] record title lookup failed', error);
     return { title: base };
   }
 }

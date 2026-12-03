@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Impossibile caricare le bacheche disponibili.",
-        "actionFailed": "Impossibile completare l’operazione. Aggiorna lo stato della prova e riprova.",
+        "actionFailed": "Impossibile completare l’operazione. Aggiorna lo stato e riprova.",
         "paymentFailed": "Impossibile completare il pagamento. Controlla lo stato della prova."
       }
     },
@@ -668,7 +668,7 @@
       "searchPlaceholder": "Cerca clienti…",
       "accessType": "Tipo di accesso",
       "trialBadge": "Prova gratuita",
-      "trialNote": "I posti della prova gratuita non vengono presi dal pool di posti acquistati.",
+      "trialNote": "Le postazioni della prova gratuita non vengono prese dal pool di postazioni acquistate.",
       "trialSeats": "{{total}} (prova)",
       "emptyNone": "Ancora nessun cliente co-gestito",
       "emptyNoneDescription": "Apri la scheda di un cliente e configura l'IT co-gestito nella sua scheda Co-gestito per vederlo qui.",
@@ -1323,8 +1323,8 @@
       "label": "Chi ha bisogno di una postazione?",
       "answer": "Solo i tecnici dei tuoi clienti. Chi si limita a inviare ticket è gratuito e i tuoi tecnici sono coperti dalle tue licenze AlgaPSA."
     },
-    "backToOverview": "IT co-gestito",
-    "trialSeatsNote": "Il posto della prova gratuita è aggiuntivo e non viene conteggiato qui."
+    "backToOverview": "IT in co-gestione",
+    "trialSeatsNote": "La postazione della prova gratuita è aggiuntiva e non viene conteggiata qui."
   },
   "common": {
     "cancel": "Annulla",

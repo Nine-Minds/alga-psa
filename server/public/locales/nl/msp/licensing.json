@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "De beschikbare borden konden niet worden geladen.",
-        "actionFailed": "Deze actie kon niet worden afgerond. Vernieuw de proefperiode en probeer het opnieuw.",
+        "actionFailed": "Deze actie kon niet worden afgerond. Vernieuw de status en probeer het opnieuw.",
         "paymentFailed": "De betaling kon niet worden afgerond. Controleer de status van de proefperiode."
       }
     },
@@ -994,7 +994,7 @@
       "emptyAction": "Naar klanten",
       "client": "Klant",
       "cardHint": "Wijzigingen gelden voor escalaties die na het opslaan starten; open escalaties behouden hun huidige doel.",
-      "discard": "Wijzigingen negeren"
+      "discard": "Wijzigingen verwerpen"
     },
     "section": {
       "title": "Gezamenlijk beheer",
