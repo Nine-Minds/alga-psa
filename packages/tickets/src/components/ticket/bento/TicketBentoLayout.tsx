@@ -172,6 +172,8 @@ export interface TicketBentoLayoutProps {
   onDeleteComment: (comment: IComment) => void;
   reactionRefreshVersion?: number;
   canViewCommentMetadataDebug?: boolean;
+  /** Server-resolved `contact:create`; absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   onClipboardImageUploaded?: () => void;
   uploadTicketAttachmentAction?: (
     formData: FormData,
@@ -285,7 +287,7 @@ const NO_LOCATION_VALUE = 'none';
 export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const { id, ticket } = props;
   const { t } = useTranslation('features/tickets');
-  const canCreateContact = useContactCreatePermission();
+  const canCreateContact = useContactCreatePermission(props.canCreateContact);
   const dataSource = useTicketDataSource();
   const { capabilities } = dataSource;
   // A read-only screen offers no add actions.

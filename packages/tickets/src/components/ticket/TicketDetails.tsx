@@ -4691,6 +4691,7 @@ const handleClose = () => {
                     onDeleteComment={handleDeleteRequest}
                     reactionRefreshVersion={reactionRefreshVersion}
                     canViewCommentMetadataDebug={canViewCommentMetadataDebug}
+                    canCreateContact={bootstrap?.canCreateContact}
                     onClipboardImageUploaded={refreshTicketDocuments}
                     uploadTicketAttachmentAction={uploadTicketAttachmentAction}
                     deleteDraftTicketAttachmentImagesAction={deleteDraftTicketAttachmentImagesAction}
@@ -4918,6 +4919,7 @@ const handleClose = () => {
                         <Suspense fallback={<div id="ticket-properties-skeleton" className="animate-pulse skeleton-fill h-96 rounded-lg mb-6"></div>}>
                                 <TicketProperties
                                     id={`${id}-properties`}
+                                    canCreateContact={bootstrap?.canCreateContact}
                                     ticket={ticket}
                                 client={client}
                                 contactInfo={contactInfo}

@@ -54,6 +54,8 @@ const isReturnedActionError = (value: unknown): value is { readonly actionError:
   isActionMessageError(value) || isActionPermissionError(value);
 
 interface TicketPropertiesProps {
+  /** Server-resolved `contact:create`; absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   id?: string;
   ticket: ITicket;
   client: any;
@@ -138,6 +140,7 @@ interface TicketPropertiesProps {
 const formatLocationDisplay = formatTicketLocationDisplay;
 
 const TicketProperties: React.FC<TicketPropertiesProps> = ({
+  canCreateContact: canCreateContactProp,
   id = 'ticket-properties',
   ticket,
   client,
@@ -208,7 +211,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const { openDrawer } = useDrawer();
   const { renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
-  const canCreateContact = useContactCreatePermission();
+  const canCreateContact = useContactCreatePermission(canCreateContactProp);
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
   const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;

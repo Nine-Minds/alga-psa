@@ -417,4 +417,25 @@ describe('TicketProperties quick add contact', () => {
 
     expect(screen.queryByRole('button', { name: '+ Add new contact' })).toBeNull();
   });
+
+  it('T009: a bootstrap canCreateContact=true offers Add new on first render with no client check', async () => {
+    checkCurrentUserPermissionsMock.mockReturnValue(new Promise(() => {}));
+    const view = render(<TicketProperties {...defaultProps()} canCreateContact />);
+
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+
+    expect(screen.getByRole('button', { name: '+ Add new contact' })).toBeInTheDocument();
+    expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
+  });
+
+  it('T009: a bootstrap canCreateContact=false offers no Add new and makes no client check', async () => {
+    const view = render(<TicketProperties {...defaultProps()} canCreateContact={false} />);
+
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+    expect(await screen.findByTestId('contact-picker')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByRole('button', { name: '+ Add new contact' })).toBeNull();
+    expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
+  });
 });

@@ -47,6 +47,8 @@ export interface TicketScreenBootstrap {
   canViewCommentMetadataDebug: boolean | null;
   /** `workflow:manage`/`workflow:admin`: shows More -> Create workflow from ticket. Absent/null falls back to a client fetch. */
   canManageWorkflows?: boolean | null;
+  /** `contact:create`: shows "Add new" in the contact picker on the first paint. Absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   teams: ITeam[] | null;
   displaySettings: { showWeekday?: boolean; responseStateTrackingEnabled?: boolean; defaultReplyInternal?: boolean } | null;
   tags: ITag[] | null;

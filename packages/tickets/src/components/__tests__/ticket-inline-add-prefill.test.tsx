@@ -344,8 +344,14 @@ vi.mock('@alga-psa/tickets/actions', () => ({
 }));
 
 const checkCurrentUserPermissionsMock = vi.hoisted(() =>
-  vi.fn().mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: true }]));
+  vi.fn().mockResolvedValue([
+    { resource: 'ticket_settings', action: 'update', granted: true },
+    { resource: 'contact', action: 'create', granted: true },
+  ]));
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
+}));
+vi.mock('@alga-psa/auth/actions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
 

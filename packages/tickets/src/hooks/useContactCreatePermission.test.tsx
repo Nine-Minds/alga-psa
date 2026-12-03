@@ -33,4 +33,21 @@ describe('useContactCreatePermission', () => {
     await waitFor(() => expect(checkCurrentUserPermissions).toHaveBeenCalled());
     expect(result.current).toBe(false);
   });
+
+  it('uses a boolean seed on the first render and never calls the client check', () => {
+    checkCurrentUserPermissions.mockReturnValue(new Promise(() => {}));
+    const granted = renderHook(() => useContactCreatePermission(true));
+    expect(granted.result.current).toBe(true);
+    const denied = renderHook(() => useContactCreatePermission(false));
+    expect(denied.result.current).toBe(false);
+    expect(checkCurrentUserPermissions).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the client check when the seed is null or absent', async () => {
+    checkCurrentUserPermissions.mockResolvedValue([{ resource: 'contact', action: 'create', granted: true }]);
+    const { result } = renderHook(() => useContactCreatePermission(null));
+    expect(result.current).toBe(false);
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(checkCurrentUserPermissions).toHaveBeenCalledTimes(1);
+  });
 });
