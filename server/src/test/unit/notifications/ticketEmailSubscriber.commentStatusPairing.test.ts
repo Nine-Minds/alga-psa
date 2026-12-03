@@ -273,7 +273,7 @@ describe('a comment paired with a status change sends the customer one email', (
     expect(internalSends().filter((send) => send.template === 'ticket-updated')).toHaveLength(1);
   });
 
-  it.each([false, true])('honors suppression on independent comment and status events without pairing (internal=%s)', async (suppressInternalNotifications) => {
+  it.each([false, true])('suppresses a public reply and its paired status without fallback (internal=%s)', async (suppressInternalNotifications) => {
     await handleTicketCommentAdded({
       id: 'event-silent-comment',
       eventType: 'TICKET_COMMENT_ADDED',

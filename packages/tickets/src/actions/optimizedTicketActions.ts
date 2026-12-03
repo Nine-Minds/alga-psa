@@ -3888,13 +3888,15 @@ export async function addTicketCommentInTransaction(
   const requestedStatusAfterPosting =
     statusAfterPosting && statusAfterPosting.statusId !== ticket.status_id ? statusAfterPosting : null;
 
-  // A public reply carrying a non-closing status is the customer's one email.
-  // Ignore suppression from defaults or direct callers for that comment and
-  // keep staff notifications enabled. Resolution-close keeps its own policy.
-  const isPublicStatusReply = Boolean(requestedStatusAfterPosting && !isInternal && !effectiveClosesTicket);
-  const suppressContactNotifications = !isPublicStatusReply && notificationSuppression?.suppressContactNotifications === true;
-  const suppressInternalNotifications = !isPublicStatusReply && notificationSuppression?.suppressInternalNotifications === true;
-  if (suppressInternalNotifications && !suppressContactNotifications) {
+  // Honor explicit suppression for public replies as well as internal notes.
+  // Pairing suppresses the duplicate status notification independently below.
+  const suppressContactNotifications = notificationSuppression?.suppressContactNotifications === true;
+  const suppressInternalNotifications = notificationSuppression?.suppressInternalNotifications === true;
+  if (
+    (suppressInternalNotifications && !suppressContactNotifications)
+    || (statusAfterPosting?.suppressInternalNotifications === true
+      && statusAfterPosting.suppressContactNotifications !== true)
+  ) {
     throw new Error('suppressInternalNotifications requires suppressContactNotifications');
   }
 
@@ -3950,7 +3952,7 @@ export async function addTicketCommentInTransaction(
         suppressContactNotifications: !effectiveIsInternal
           ? true
           : requestedStatusAfterPosting.suppressContactNotifications === true,
-        suppressInternalNotifications: !isPublicStatusReply && requestedStatusAfterPosting.suppressInternalNotifications === true,
+        suppressInternalNotifications: requestedStatusAfterPosting.suppressInternalNotifications === true,
         ...(!effectiveIsInternal && !suppressContactNotifications
           ? { contactNotificationCarriedByComment: true }
           : {}),

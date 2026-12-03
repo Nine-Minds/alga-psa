@@ -369,17 +369,13 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])('ignores public reply suppression for an open status (internal=%s)', async (suppressInternalNotifications) => {
+  it.each([false, true])('carries public reply suppression through the one-step save (internal=%s)', async (suppressInternalNotifications) => {
     const suppression = { suppressContactNotifications: true, suppressInternalNotifications };
     expect(await submit(false, 'status-waiting', suppression)).toBe(true);
     expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
     const call = addTicketCommentForCurrentUserMock.mock.calls[0];
-    expect(call[5]).toBeUndefined();
-    expect(call[9]).toEqual({
-      statusId: 'status-waiting',
-      suppressContactNotifications: true,
-      suppressInternalNotifications: false,
-    });
+    expect(call[5]).toEqual(suppression);
+    expect(call[9]).toEqual({ statusId: 'status-waiting', ...suppression });
     expect(createCommentMock).not.toHaveBeenCalled();
     expect(updateTicketMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();

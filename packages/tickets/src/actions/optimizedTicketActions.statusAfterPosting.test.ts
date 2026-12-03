@@ -448,11 +448,11 @@ describe('status-after-posting: comment + status in one transaction', () => {
     );
   });
 
-  it.each([false, true])('ignores public reply suppression and preserves staff notifications (internal=%s)', async (suppressInternalNotifications) => {
+  it.each([false, true])('honors public reply suppression without claiming contact delivery (internal=%s)', async (suppressInternalNotifications) => {
     const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
     const suppression = { suppressContactNotifications: true, suppressInternalNotifications };
     await addTicketCommentWithCache(
-      'ticket-1', 'Public reply', false, false, false,
+      'ticket-1', 'Silent reply', false, false, false,
       suppression, undefined, undefined, undefined,
       { statusId: 'status-open-2', ...suppression },
     );
@@ -461,20 +461,44 @@ describe('status-after-posting: comment + status in one transaction', () => {
       const publisher = eventType === 'TICKET_COMMENT_ADDED' ? publishEventMock : publishWorkflowEventMock;
       expect(publisher.mock.calls.map(([event]) => event)).toEqual(expect.arrayContaining([
         expect.objectContaining({ eventType, payload: expect.objectContaining({
-          suppressContactNotifications: eventType !== 'TICKET_COMMENT_ADDED',
-          suppressInternalNotifications: false,
+          suppressContactNotifications: true,
+          suppressInternalNotifications,
         }) }),
       ]));
     }
     const updatedEvent = publishWorkflowEventMock.mock.calls
       .map(([event]) => event).find((event) => event.eventType === 'TICKET_UPDATED');
-    expect(updatedEvent.payload.contactNotificationCarriedByComment).toBe(true);
+    expect(updatedEvent.payload).not.toHaveProperty('contactNotificationCarriedByComment');
     const statusActivity = auditLogInserts.find((row) => row.event_type === 'TICKET_STATUS_CHANGED');
     expect(JSON.parse(String(statusActivity?.details ?? '{}')).notification_suppression).toEqual({
       suppress_contact_notifications: true,
-      suppress_internal_notifications: false,
-      contact_notification_carried_by_comment: true,
+      suppress_internal_notifications: suppressInternalNotifications,
     });
+  });
+
+  it.each([false, true])('rejects internal-only suppression before writing a paired comment (internal=%s)', async (isInternal) => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    await expect(addTicketCommentWithCache(
+      'ticket-1', 'Reply', isInternal, false, false,
+      { suppressContactNotifications: false, suppressInternalNotifications: true },
+      undefined, undefined, undefined,
+      { statusId: 'status-open-2', suppressContactNotifications: true },
+    )).rejects.toThrow('suppressInternalNotifications requires suppressContactNotifications');
+    expect(ticketUpdates).toEqual([]);
+    expect(publishEventMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('rejects internal-only status suppression before automatic contact suppression (internal=%s)', async (isInternal) => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    await expect(addTicketCommentWithCache(
+      'ticket-1', 'Reply', isInternal, false, false,
+      undefined, undefined, undefined, undefined,
+      { statusId: 'status-open-2', suppressInternalNotifications: true },
+    )).rejects.toThrow('suppressInternalNotifications requires suppressContactNotifications');
+    expect(ticketUpdates).toEqual([]);
+    expect(publishEventMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 
   it("honors the caller's checkbox flags for an internal note's paired status change", async () => {
