@@ -257,6 +257,10 @@ describe('a comment paired with a status change sends the customer one email', (
       },
     });
 
+    await handleAccumulatedTicketUpdates(accumulated([
+      updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, { carriedByComment: true }),
+    ]));
+
     const toContact = contactSends();
     expect(toContact).toHaveLength(1);
     // Contact-addressed copies render under the client template variant.
@@ -266,9 +270,10 @@ describe('a comment paired with a status change sends the customer one email', (
     // (uncached) ticket read behind this email already carries it.
     expect(toContact[0].context.ticket.metaLine).toBe(`Ticket #4242 · High Priority · ${WAITING_STATUS}`);
     expect(toContact[0].context.ticket.status).toBe(WAITING_STATUS);
+    expect(internalSends().filter((send) => send.template === 'ticket-updated')).toHaveLength(1);
   });
 
-  it.each([false, true])('suppresses a public reply and its status when explicitly requested (internal=%s)', async (suppressInternalNotifications) => {
+  it.each([false, true])('honors suppression on independent comment and status events without pairing (internal=%s)', async (suppressInternalNotifications) => {
     await handleTicketCommentAdded({
       id: 'event-silent-comment',
       eventType: 'TICKET_COMMENT_ADDED',

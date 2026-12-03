@@ -2252,12 +2252,11 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     statusId: openStatusId!,
                     // A customer-visible comment is the customer's one email for this
                     // action, so the paired status-change email is always suppressed
-                    // for the customer. The checkbox governs the comment notification
-                    // and, for an internal note, the status-change notification.
+                    // for the customer. Internal notes retain the checkbox choices.
                     suppressContactNotifications: isInternal
                         ? Boolean(options?.suppressContactNotifications)
                         : true,
-                    suppressInternalNotifications: Boolean(options?.suppressInternalNotifications),
+                    suppressInternalNotifications: isInternal && Boolean(options?.suppressInternalNotifications),
                     propagateToChildren: propagationDecision.propagateToChildren,
                 }
                 : undefined;
@@ -2272,7 +2271,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 audienceId,
                 statusAfterPosting,
                 // Keep resolution-close suppression on its existing close path.
-                openStatusChangeRequested ? options : undefined,
+                openStatusChangeRequested && isInternal ? options : undefined,
             );
             // An unconfirmed publish (rejected or unknown outcome) has already been
             // reported by the handler; keep the composer and its draft intact.

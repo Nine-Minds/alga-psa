@@ -22,8 +22,8 @@ import type { TicketNotificationSuppressionValue } from './TicketNotificationSup
  * A non-closing status change paired with a comment in one submit (the
  * composer's "status after posting" picker). The server forces
  * `suppressContactNotifications: true` for a customer-visible comment — the
- * comment email carries the notification unless explicitly suppressed. Internal
- * notes use the checkbox value for the status-change notification.
+ * comment email carries the notification, and staff notifications stay enabled.
+ * Internal notes use the checkbox value for the status-change notification.
  */
 export interface TicketCommentStatusAfterPosting {
   statusId: string;

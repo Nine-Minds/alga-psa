@@ -58,7 +58,7 @@ describe('resolution comment close contract', () => {
     // the send forwards (an unticked box forwards {false,false}, which the
     // close path reads the same way it read `undefined`).
     expect(tile).toContain('const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;');
-    expect(tile).toContain('const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;');
+    expect(tile).toContain('&& (selectedStatusAfterPostingOption?.is_closed || !isClientComposer)');
   });
 
   it('T054: entry resolution composer exposes and forwards the same suppression control', () => {

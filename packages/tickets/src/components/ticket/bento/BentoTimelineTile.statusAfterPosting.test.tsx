@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BentoTimelineTile } from './BentoTimelineTile';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
+import { TicketNotificationDefaultsProvider } from '../../../lib/notificationSuppressionDefaults';
 import { composeTicketDataSource, NATIVE_TICKET_CAPABILITIES } from '../../../lib/ticketDataSource';
 
 type BentoTimelineTileProps = React.ComponentProps<typeof BentoTimelineTile>;
@@ -325,13 +326,13 @@ describe('BentoTimelineTile status-after-posting picker', () => {
     expect(select.value).not.toBe('status-closed');
   });
 
-  it('shows exactly one suppression control for every selected status', () => {
+  it('shows suppression only for closing statuses or internal notes with a status', () => {
     renderTimeline();
     const select = document.getElementById(SELECT_ID) as HTMLSelectElement;
     expect(screen.queryAllByTestId('suppression-control')).toHaveLength(0);
 
     fireEvent.change(select, { target: { value: 'status-in-progress' } });
-    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(1);
+    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(0);
 
     fireEvent.change(select, { target: { value: 'status-closed' } });
     const closedControls = screen.queryAllByTestId('suppression-control');
@@ -360,16 +361,51 @@ describe('BentoTimelineTile status-after-posting picker', () => {
     expect(onAddNewComment.mock.calls[0][2]).toBe('status-in-progress');
   });
 
-  it('passes notification choices when sending a public reply with an open status', async () => {
+  it.each([false, true])('omits public open-status suppression with tenant default=%s', async (dontNotifyCustomer) => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    render(
+      <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomer}>
+        <BentoTimelineTile {...defaultProps} onAddNewComment={onAddNewComment} />
+      </TicketNotificationDefaultsProvider>
+    );
+    fireEvent.click(document.getElementById('ticket-timeline-add-comment-btn')!);
+    fireEvent.change(document.getElementById(SELECT_ID)!, { target: { value: 'status-in-progress' } });
+    expect(screen.queryByTestId('suppression-control')).toBeNull();
+    fireEvent.click(screen.getByTestId('composer-editor'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0].slice(0, 4)).toEqual([
+      false, false, 'status-in-progress', undefined,
+    ]);
+  });
+
+  it('drops internal suppression choices when switching to a public reply', async () => {
     const onAddNewComment = vi.fn().mockResolvedValue(true);
     renderTimeline({ onAddNewComment });
+    fireEvent.click(document.getElementById('ticket-timeline-composer-lane-internal')!);
+    fireEvent.change(document.getElementById(SELECT_ID)!, { target: { value: 'status-in-progress' } });
+    fireEvent.click(screen.getByTestId('suppression-control'));
+    fireEvent.click(document.getElementById('ticket-timeline-composer-lane-client')!);
+    expect(screen.queryByTestId('suppression-control')).toBeNull();
+    fireEvent.click(screen.getByTestId('composer-editor'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0].slice(0, 4)).toEqual([
+      false, false, 'status-in-progress', undefined,
+    ]);
+  });
+
+  it('preserves notification choices when sending an internal note with an open status', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    renderTimeline({ onAddNewComment });
+    fireEvent.click(document.getElementById('ticket-timeline-composer-lane-internal')!);
     fireEvent.change(document.getElementById(SELECT_ID)!, { target: { value: 'status-in-progress' } });
     fireEvent.click(screen.getByTestId('suppression-control'));
     fireEvent.click(screen.getByTestId('composer-editor'));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
     expect(onAddNewComment.mock.calls[0].slice(0, 4)).toEqual([
-      false, false, 'status-in-progress',
+      true, false, 'status-in-progress',
       { suppressContactNotifications: true, suppressInternalNotifications: true },
     ]);
   });

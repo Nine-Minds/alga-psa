@@ -3817,12 +3817,6 @@ export async function addTicketCommentInTransaction(
     statusAfterPosting,
   } = input;
 
-  const suppressContactNotifications = notificationSuppression?.suppressContactNotifications === true;
-  const suppressInternalNotifications = notificationSuppression?.suppressInternalNotifications === true;
-  if (suppressInternalNotifications && !suppressContactNotifications) {
-    throw new Error('suppressInternalNotifications requires suppressContactNotifications');
-  }
-
   // A scheduled comment's status change would land long before the comment is
   // actually published, so the two are never allowed together.
   if (statusAfterPosting && schedule) {
@@ -3894,6 +3888,16 @@ export async function addTicketCommentInTransaction(
   const requestedStatusAfterPosting =
     statusAfterPosting && statusAfterPosting.statusId !== ticket.status_id ? statusAfterPosting : null;
 
+  // A public reply carrying a non-closing status is the customer's one email.
+  // Ignore suppression from defaults or direct callers for that comment and
+  // keep staff notifications enabled. Resolution-close keeps its own policy.
+  const isPublicStatusReply = Boolean(requestedStatusAfterPosting && !isInternal && !effectiveClosesTicket);
+  const suppressContactNotifications = !isPublicStatusReply && notificationSuppression?.suppressContactNotifications === true;
+  const suppressInternalNotifications = !isPublicStatusReply && notificationSuppression?.suppressInternalNotifications === true;
+  if (suppressInternalNotifications && !suppressContactNotifications) {
+    throw new Error('suppressInternalNotifications requires suppressContactNotifications');
+  }
+
   // Record-level authorization, before any thread/comment/workflow/notification write.
   // Tenant-wide ticket:update RBAC (checked by callers) does not scope a principal to
   // this specific ticket; evaluate the same per-record policy as the sibling actions.
@@ -3941,15 +3945,12 @@ export async function addTicketCommentInTransaction(
   // note carries no comment email to the customer, so the caller's flag (the
   // "Don't notify the customer" checkbox) governs the status-change email, the
   // same way it does from the ticket info panel.
-  //
-  // Explicitly suppressed comment emails must not claim contact delivery in
-  // the activity row, and never allow a fallback status-change email.
   const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
     ? {
         suppressContactNotifications: !effectiveIsInternal
           ? true
           : requestedStatusAfterPosting.suppressContactNotifications === true,
-        suppressInternalNotifications: requestedStatusAfterPosting.suppressInternalNotifications === true,
+        suppressInternalNotifications: !isPublicStatusReply && requestedStatusAfterPosting.suppressInternalNotifications === true,
         ...(!effectiveIsInternal && !suppressContactNotifications
           ? { contactNotificationCarriedByComment: true }
           : {}),

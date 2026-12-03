@@ -282,9 +282,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
     [statusAfterPostingOptions]
   );
-  // Every selected status offers the same notification choices. Public replies
-  // still suppress the paired status notification to avoid duplicate delivery.
-  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  // Public replies with an open status always notify through the comment.
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE
+    && (selectedStatusAfterPostingOption?.is_closed || isInternalToggle);
   const handleStatusAfterPostingChange = (value: string) => {
     setStatusAfterPostingId(value);
     if (isClosedStatusValue(value)) {

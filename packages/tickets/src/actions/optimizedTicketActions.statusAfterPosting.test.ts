@@ -448,28 +448,32 @@ describe('status-after-posting: comment + status in one transaction', () => {
     );
   });
 
-  it.each([false, true])('honors explicit public reply suppression without claiming contact delivery (internal=%s)', async (suppressInternalNotifications) => {
+  it.each([false, true])('ignores public reply suppression and preserves staff notifications (internal=%s)', async (suppressInternalNotifications) => {
     const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
     const suppression = { suppressContactNotifications: true, suppressInternalNotifications };
     await addTicketCommentWithCache(
-      'ticket-1', 'Silent reply', false, false, false,
+      'ticket-1', 'Public reply', false, false, false,
       suppression, undefined, undefined, undefined,
       { statusId: 'status-open-2', ...suppression },
     );
     expect(withTransactionMock).toHaveBeenCalledTimes(1);
-    for (const eventType of ['TICKET_COMMENT_ADDED', 'TICKET_UPDATED']) {
+    for (const eventType of ['TICKET_COMMENT_ADDED', 'TICKET_UPDATED', 'TICKET_STATUS_CHANGED']) {
       const publisher = eventType === 'TICKET_COMMENT_ADDED' ? publishEventMock : publishWorkflowEventMock;
       expect(publisher.mock.calls.map(([event]) => event)).toEqual(expect.arrayContaining([
-        expect.objectContaining({ eventType, payload: expect.objectContaining(suppression) }),
+        expect.objectContaining({ eventType, payload: expect.objectContaining({
+          suppressContactNotifications: eventType !== 'TICKET_COMMENT_ADDED',
+          suppressInternalNotifications: false,
+        }) }),
       ]));
     }
     const updatedEvent = publishWorkflowEventMock.mock.calls
       .map(([event]) => event).find((event) => event.eventType === 'TICKET_UPDATED');
-    expect(updatedEvent.payload).not.toHaveProperty('contactNotificationCarriedByComment');
+    expect(updatedEvent.payload.contactNotificationCarriedByComment).toBe(true);
     const statusActivity = auditLogInserts.find((row) => row.event_type === 'TICKET_STATUS_CHANGED');
     expect(JSON.parse(String(statusActivity?.details ?? '{}')).notification_suppression).toEqual({
       suppress_contact_notifications: true,
-      suppress_internal_notifications: suppressInternalNotifications,
+      suppress_internal_notifications: false,
+      contact_notification_carried_by_comment: true,
     });
   });
 
