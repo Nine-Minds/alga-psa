@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-// Shared real-Postgres bootstrap (billing's DB suites use the same one).
-import { createTestDbConnection, wireLocalTestDbEnv } from '../../../billing/src/actions/_dbTestUtils';
+// Real-Postgres bootstrap local to this package (importing billing's would create a project cycle).
+import { createTestDbConnection, wireLocalTestDbEnv } from './_dbTestUtils';
 
 // T002: ticket materials can be added and edited as billable, non_billable or contract_covered
 // through the canonical core (addMaterial) and its edit twin (updateTicketMaterial). Real Postgres;
@@ -304,6 +304,8 @@ describe('updateTicketMaterial', () => {
   it('keeps a stored contract that stopped being active, but refuses to attach it anew', async () => {
     const lapsing = await makeContract('Lapsing contract', {});
     const replacement = await makeContract('Replacement contract', {});
+    // Unassign both contracts afterwards so the picker suite still sees only 'Alpha contract'.
+    onTestFinished(() => db('client_contracts').where({ tenant }).whereIn('contract_id', [lapsing, replacement]).update({ is_active: false }));
     const covered = await add({ billing_mode: 'contract_covered', rate: 0, contract_id: lapsing, quantity: 1 });
     const billable = await add({ rate: 900 });
     await db('contracts').where({ tenant, contract_id: lapsing }).update({ status: 'expired' });
