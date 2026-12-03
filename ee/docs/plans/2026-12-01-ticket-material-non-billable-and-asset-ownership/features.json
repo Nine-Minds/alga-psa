@@ -15,7 +15,7 @@
     "id": "F003",
     "description": "Add additive migration adding nullable default_asset_ownership (check constraint for client/msp) to product_inventory_settings",
     "prdRefs": ["Architecture & Data Model > 2. Database Migrations"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F004",
@@ -45,19 +45,19 @@
     "id": "F008",
     "description": "Persist and return default_asset_ownership in productInventorySettingsActions (following PR #4290's tenantDb/forUpdate pattern) and project creates_asset_on_delivery and default_asset_ownership in queryCatalogPickerItems and getSalesOrder",
     "prdRefs": ["Goals > 3. Selectable asset ownership", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
     "description": "Resolve delivered asset ownership in createAndLinkDeliveredAsset using per-delivery asset_ownership override -> product default_asset_ownership -> 'client' while preserving Unique Asset Tag generation, PR #4290 default_asset_metadata seeding, and ticket asset_associations linking",
     "prdRefs": ["Goals > 3. Selectable asset ownership", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",
     "description": "Propagate asset_ownership override through addMaterial/recordStockConsumption, fulfillSalesOrderLine/fulfillAndInvoiceSoLine, ticket/billing material server actions, and TicketDataSource",
     "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F011",

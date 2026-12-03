@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Já existem configurações de estoque para este produto. Atualize a página e tente novamente.",
+      "invalidDefaultAssetOwnership": "Escolha uma propriedade de ativo padrão válida.",
       "invalidKitPricingMode": "Escolha um modo de precificação de kit válido.",
       "productNotFound": "Produto não encontrado. Pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "productsOnly": "O estoque só pode ser ativado em produtos.",

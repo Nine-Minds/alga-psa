@@ -3,7 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import type { IService, IServicePrice, ITicketMaterial, IStockUnit } from '@alga-psa/types';
+import type { IService, IServicePrice, ITicketMaterial, IStockUnit, AssetOwnership } from '@alga-psa/types';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
@@ -209,6 +209,8 @@ export const addTicketMaterial = withAuth(async (
     unit_id?: string | null; // serialized: the picked stock unit to deliver
     /** Set only after the user confirmed a stockConflict result with overrideable=true. */
     allow_reserved_override?: boolean;
+    /** Serialized: ownership for the created asset; omit to use the product default. */
+    asset_ownership?: AssetOwnership | null;
   }
 ): Promise<ITicketMaterial | TicketMaterialActionError | StockConflictResult> => {
   if (!isMspPrincipalUserType(user.user_type)) {
