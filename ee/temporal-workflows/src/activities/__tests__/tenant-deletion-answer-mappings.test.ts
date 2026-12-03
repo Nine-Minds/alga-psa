@@ -26,6 +26,10 @@ describe('tenant deletion dependency ordering', () => {
         ['telephony_call_intents', 'tenants'],
       ],
     },
+    {
+      scenario: 'comment attachment drafts',
+      dependencies: [['comment_attachment_drafts', 'tenants']],
+    },
   ])('deletes $scenario before its parents and preserves another tenant', async ({ dependencies }) => {
     await expectTenantDeletion(dependencies);
   });
