@@ -38,12 +38,14 @@ const DERIVED = {
 const DATE_ONLY_TARGETS = new Set(['purchase_date', 'warranty_ends_on']);
 const TIMESTAMP_TARGETS = new Set(['created_at', 'updated_at', 'closed_at']);
 const BODY_TARGETS = new Set(['body', 'description']);
+const CUSTOMER_EXTENSION_COLUMNS = ['EmailDomain', 'ReferenceId', 'AccountingRefName'];
 
 /** Source columns each feed reads directly or through a derived column. */
 function feedColumns(feed: MspManagerFeed): string[] {
   return [
     ...Object.keys(feed.mapping),
     ...(feed.dropColumns ?? []),
+    ...(feed.entityType === 'organizations' ? CUSTOMER_EXTENSION_COLUMNS : []),
     // Inputs to the derived columns below.
     'TicketCustomStatusName',
     'TicketStatusName',
@@ -125,7 +127,7 @@ export const mspManagerODataConnector: AmpConnector = {
         headers: prepared.headers,
         rows: prepared.rows,
         mapping: prepared.mapping,
-        extensionColumns: feed.entityType === 'organizations' ? ['EmailDomain', 'ReferenceId', 'AccountingRefName'] : undefined,
+        extensionColumns: feed.entityType === 'organizations' ? CUSTOMER_EXTENSION_COLUMNS : undefined,
         transformValue: transformMspManagerValue(file.label, extraDiagnostics, feed.entityType),
       });
     }
@@ -188,20 +190,22 @@ async function readUsers(
   return users;
 }
 
-/** Source contact id by lowercased email, for author matching. */
-function contactEmailIndex(contacts: FeedFile | undefined): Map<string, string> {
-  const index = new Map<string, string>();
+/** Null marks an email shared by distinct contacts; it cannot identify an author. */
+function contactEmailIndex(contacts: FeedFile | undefined): Map<string, string | null> {
+  const index = new Map<string, string | null>();
   for (const row of contacts?.rows ?? []) {
     const email = (row.EmailAddress ?? '').trim().toLowerCase();
     const id = (row.ContactId ?? '').trim();
-    if (email && id && !index.has(email)) index.set(email, id);
+    if (!email || !id) continue;
+    if (!index.has(email)) index.set(email, id);
+    else if (index.get(email)?.toLowerCase() !== id.toLowerCase()) index.set(email, null);
   }
   return index;
 }
 
 interface FeedContext {
   users: Map<string, UserIdentity>;
-  contactsByEmail: Map<string, string>;
+  contactsByEmail: Map<string, string | null>;
 }
 
 /**
@@ -283,7 +287,10 @@ function deriveRow(
 
   const fromAddress = (row.FromAddress ?? '').trim();
   const user = context.users.get((row.UserId ?? '').trim().toLowerCase());
-  const contactId = (fromAddress ? context.contactsByEmail.get(fromAddress.toLowerCase()) : undefined)
+  const senderContactId = fromAddress ? context.contactsByEmail.get(fromAddress.toLowerCase()) : undefined;
+  // An ambiguous sender must retain text attribution, even if the Users
+  // fallback happens to match a different, unique contact.
+  const contactId = senderContactId === null ? undefined : senderContactId
     ?? (user?.email ? context.contactsByEmail.get(user.email.toLowerCase()) : undefined);
   if (contactId) {
     return { [DERIVED.isInternal]: isInternal, [DERIVED.authorContactId]: contactId };

@@ -1,3 +1,20 @@
+MSP Manager comment conversion now matches contact emails only when they identify
+one distinct source contact. Shared addresses preserve the recorded author as
+text, independent of feed order, including Users email lookups. An ambiguous
+sender cannot fall through to a different contact via Users. Customer extension
+fields now canonicalize EmailDomain, ReferenceId, and AccountingRefName before
+conversion, retaining them in extension_json for both PascalCase and camelCase
+JSON, CSV, and XLSX exports.
+
+Validation for these two connector review findings: 111 tests passed across
+seven connector suites and three browser upload route/UI/error suites. Nine
+new tests cover ambiguous email order and lookup paths, plus extension fidelity
+across all three input formats. Existing ConnectWise, generic CSV, and N-able
+browser upload coverage passed. Diff whitespace checks passed. No browser,
+live database, or service was driven in this round; actual browser apply and
+current worker recovery remain unverified and assigned to the pipeline under
+the latest operator instructions. These fixes do not establish card readiness.
+
 Migration apply and failure recovery now execute all protected database work
 on the same dedicated PostgreSQL session that owns their advisory lock. The
 session uses application credentials and the direct DB_HOST_ADMIN /

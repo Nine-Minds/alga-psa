@@ -133,6 +133,90 @@ describe('mspmanager-odata', () => {
     } finally { reader.close(); }
   });
 
+  it.each([
+    ['sender', false], ['sender', true],
+    ['user', false], ['user', true],
+    ['sender-with-unique-user', false], ['sender-with-unique-user', true],
+  ] as const)('keeps text authors for ambiguous %s emails (reversed contacts: %s)', async (source, reverse) => {
+    const name = `ambiguous-${source}-${reverse}`;
+    const inputDir = join(workDir, name);
+    await mkdir(inputDir);
+    for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
+      const data = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8'));
+      if (feed === 'Contacts') {
+        // Distinct customers share an address; a third occurrence must not
+        // restore a match after the index has marked the address ambiguous.
+        data.value[0].EmailAddress = ' SHARED@example.test ';
+        data.value[1].EmailAddress = 'shared@example.test';
+        data.value.push({ ...data.value[0] });
+        data.value[2].EmailAddress = 'unique@example.test';
+        if (reverse) data.value.reverse();
+      }
+      if (feed === 'Users') data.value.push({
+        UserId: 'ambiguous-user',
+        EmailAddress: source === 'sender-with-unique-user' ? 'unique@example.test' : 'shared@example.test',
+        DisplayName: 'Recorded Writer',
+      });
+      if (feed === 'TicketsResponses') {
+        data.value[1].FromAddress = source === 'user' ? null : 'Shared@EXAMPLE.test';
+        data.value[1].UserId = source === 'sender' ? null : 'ambiguous-user';
+        data.value[1].FromDisplay = 'Recorded Sender';
+      }
+      await writeFile(join(inputDir, `${feed}.json`), JSON.stringify(data));
+    }
+    const { outputPath } = await produce(inputDir, name);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const response = reader.allRows('ticket_comments').find(row => String(row.body).startsWith('Thanks for the report'));
+      expect(response).toMatchObject({
+        author_package_record_id: null,
+        author_name: source === 'sender' ? 'Recorded Sender' : 'Recorded Writer',
+        is_internal: 0,
+        created_at: '2026-04-18T13:30:00Z',
+      });
+      expect(reader.allRows('tickets').find(row => row.package_record_id === response?.ticket_package_record_id)
+        ?.source_ticket_number).toBe('10488');
+    } finally { reader.close(); }
+  });
+
+  it.each(['json', 'csv', 'xlsx'])('preserves customer extensions in PascalCase and camelCase %s feeds', async (format) => {
+    for (const casing of ['pascal', 'camel']) {
+      const name = `extensions-${format}-${casing}`;
+      const inputDir = join(workDir, name);
+      await mkdir(inputDir);
+      for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
+        const data = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8'));
+        if (feed !== 'Customers') {
+          await writeFile(join(inputDir, `${feed}.json`), JSON.stringify(data));
+          continue;
+        }
+        const rows = data.value.map((row: Record<string, unknown>) => Object.fromEntries(
+          Object.entries(row).map(([key, value]) => [casing === 'camel' ? key[0].toLowerCase() + key.slice(1) : key, value])
+        ));
+        if (format === 'json') await writeFile(join(inputDir, `${feed}.json`), JSON.stringify({ value: rows }));
+        else {
+          const workbook = new ExcelJS.Workbook();
+          const sheet = workbook.addWorksheet(feed);
+          const headers = Object.keys(rows[0]);
+          sheet.addRow(headers);
+          for (const row of rows) sheet.addRow(headers.map(key => row[key] ?? ''));
+          if (format === 'csv') await workbook.csv.writeFile(join(inputDir, `${feed}.csv`));
+          else await workbook.xlsx.writeFile(join(inputDir, `${feed}.xlsx`));
+        }
+      }
+      const { outputPath } = await produce(inputDir, name);
+      const reader = new AmpSqliteReader(outputPath);
+      try {
+        const organization = reader.allRows('organizations').find(row => row.name === 'Northwind Example Dental');
+        expect(JSON.parse(String(organization?.extension_json))).toEqual({
+          EmailDomain: 'northwind-dental.example', ReferenceId: 'CUST-0001', AccountingRefName: 'NW-DENTAL',
+        });
+        expect(reader.allRows('custom_field_values').filter(row => row.entity_type === 'organizations')).toEqual([]);
+        expect(checkProducerConformance(outputPath, { expectedCounts: EXPECTED_COUNTS }).conformant).toBe(true);
+      } finally { reader.close(); }
+    }
+  });
+
   it('wires customers, locations, contacts, tickets, comments and assets together', async () => {
     const { outputPath } = await produce(fixturesDir, 'wiring');
     const reader = new AmpSqliteReader(outputPath);

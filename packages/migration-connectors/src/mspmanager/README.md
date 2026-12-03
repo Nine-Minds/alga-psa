@@ -47,7 +47,8 @@ other feeds in the same directory.
 | `StartDate` | `created_at` (the client's tenure, not the import time) |
 
 `EmailDomain`, `ReferenceId` and `AccountingRefName` are preserved in
-`extension_json`.
+`extension_json`, with the same canonical keys for PascalCase and camelCase
+input in JSON, CSV, and XLSX.
 
 ### Locations → locations
 
@@ -135,11 +136,17 @@ never collide.
 | `Description` | `body` |
 | `IsPrivate` (notes only) | `is_internal` |
 | `CreatedDate` | `created_at` |
-| `FromAddress` matching an exported contact | `author_package_record_id` |
+| `FromAddress` matching one unambiguous exported contact | `author_package_record_id` |
 | otherwise the `Users` name, else `FromDisplay`, else the address local part | `author_name` |
 
 A response is what the customer was sent, so it is always client-visible. A
 note is internal only when MSP Manager marked it private.
+
+Email matching ignores casing and surrounding whitespace. An email shared by
+distinct contacts never selects the first contact: the comment retains its
+source author as text. This also applies when a `UserId` lookup supplies the
+email. An ambiguous sender address cannot be overridden by a different contact
+matched through the Users feed.
 
 ### Users (lookup only)
 
