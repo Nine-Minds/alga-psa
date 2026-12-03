@@ -166,7 +166,7 @@ export const humanizeRunDialogFieldLabel = (fieldKey: string): string => {
 };
 
 /** Picker kinds whose options belong to one client, so a known client narrows them. */
-export const CLIENT_SCOPED_PICKER_KINDS: ReadonlySet<string> = new Set(['contact', 'client-location']);
+export const CLIENT_SCOPED_PICKER_KINDS: ReadonlySet<string> = new Set(['contact', 'contact-group', 'client-location']);
 
 type RunDialogPickerFieldLike = {
   editor?: { dependencies?: string[]; picker?: { resource: string } };

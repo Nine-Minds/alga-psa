@@ -1742,6 +1742,9 @@
       "contact": {
         "client_id": "Elija primero un cliente fijo para cargar las opciones de contacto."
       },
+      "contact-group": {
+        "client_id": "Elija primero un cliente fijo para cargar las opciones de grupos de contactos."
+      },
       "client-location": {
         "client_id": "Elija primero un cliente fijo para cargar las opciones de ubicación."
       },

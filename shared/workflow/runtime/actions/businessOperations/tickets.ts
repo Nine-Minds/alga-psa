@@ -13,7 +13,7 @@ import {
 import { loadTicketRecurringProvenance } from '../../../../lib/tickets/ticketRecurringProvenance';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
 import { associateAssetWithTicket } from '../../../../services/assets/assetTicketAssociation';
-import { findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
+import { findActiveClientContactGroupId, findValidClientDefaultContactRefs } from '../../../../models/clientDefaultContact';
 import { auditCloseRulesBypassIfGated } from '../../../../lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import { addChecklistItemsToTicket, applyChecklistTemplateToTicket, type AddChecklistItemInput } from '../../../../lib/ticketChecklists';
@@ -448,6 +448,7 @@ export function registerTicketActions(): void {
       fields: input => [
         'title', 'description', 'client_id', 'board_id',
         ...(input.contact_id || input.use_client_default_contact ? ['contact_id'] : []),
+        ...(input.contact_group_id || input.use_client_default_contact ? ['contact_group_id'] : []),
         ...(input.location_id ? ['location_id'] : []),
         // createTicketWithSideEffects supplies the board's default when omitted.
         // The default is still persisted and later returned, so it is always a write.
@@ -482,8 +483,14 @@ export function registerTicketActions(): void {
         'contact',
         ['client_id']
       ),
+      contact_group_id: withWorkflowPicker(
+        uuidSchema.nullable().optional(),
+        'Optional contact group id, used instead of a contact (must be an active group of the client)',
+        'contact-group',
+        ['client_id']
+      ),
       use_client_default_contact: z.boolean().default(false)
-        .describe("Use the client's default contact when no contact is set (skipped when the client has none)"),
+        .describe("Use the client's default contact or contact group when neither is set (skipped when the client has none)"),
       title: z.string().min(1).describe('Ticket subject/title'),
       description: z.string().default('').describe('Ticket description/body'),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
@@ -597,11 +604,27 @@ export function registerTicketActions(): void {
         input.assignment,
       );
 
-      // An explicit contact always wins over the client's default.
-      const contactId = input.contact_id
-        ?? (input.use_client_default_contact
-          ? await findValidClientDefaultContactId(tx.trx, tx.tenantId, input.client_id)
-          : null);
+      if (input.contact_id && input.contact_group_id) {
+        throwActionError(ctx, {
+          category: 'ValidationError',
+          code: 'VALIDATION_ERROR',
+          message: 'Set either contact_id or contact_group_id, not both'
+        });
+      }
+      if (input.contact_group_id
+        && !await findActiveClientContactGroupId(tx.trx, tx.tenantId, input.client_id, input.contact_group_id)) {
+        throwActionError(ctx, {
+          category: 'ValidationError',
+          code: 'VALIDATION_ERROR',
+          message: 'contact_group_id must be an active contact group of the client'
+        });
+      }
+      // An explicit contact or group always wins over the client's default.
+      const contactRefs = input.contact_id || input.contact_group_id
+        ? { contactId: input.contact_id ?? null, contactGroupId: input.contact_group_id ?? null }
+        : input.use_client_default_contact
+          ? await findValidClientDefaultContactRefs(tx.trx, tx.tenantId, input.client_id)
+          : { contactId: null, contactGroupId: null };
 
       let created: { ticketId: string; ticketNumber: string };
       try {
@@ -617,7 +640,8 @@ export function registerTicketActions(): void {
             title: input.title,
             description: input.description ?? '',
             client_id: input.client_id,
-            contact_id: contactId ?? undefined,
+            contact_id: contactRefs.contactId ?? undefined,
+            contact_group_id: contactRefs.contactGroupId ?? undefined,
             board_id: input.board_id,
             location_id: input.location_id ?? undefined,
             status_id: input.status_id,
