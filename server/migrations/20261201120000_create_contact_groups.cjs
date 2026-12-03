@@ -49,6 +49,9 @@ exports.up = async function up(knex) {
       table.uuid('contact_name_id').notNullable();
       table.timestamp('added_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
       table.uuid('added_by').nullable();
+      // Member order is user-editable: the first active member is the group's
+      // single address wherever only one fits (e.g. the Stripe customer email).
+      table.integer('position').notNullable().defaultTo(0);
 
       table.primary(['tenant', 'group_id', 'contact_name_id']);
       table.foreign(['tenant', 'group_id']).references(['tenant', 'group_id']).inTable('contact_groups').onDelete('CASCADE');

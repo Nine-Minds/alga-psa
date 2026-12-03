@@ -45,6 +45,8 @@ export interface IClient extends TenantEntity, ITaggable {
     annual_revenue?: string;
     primary_contact_id?: string;
     primary_contact_name?: string;
+    /** Default contact group; mutually exclusive with `primary_contact_id`. */
+    primary_contact_group_id?: string;
     status?: string;
     type?: string;
     billing_address?: string;
@@ -77,6 +79,8 @@ export interface IClient extends TenantEntity, ITaggable {
   timezone?: string;
   invoice_template_id?: string;
   billing_contact_id?: string;
+  /** Billing contact group; mutually exclusive with `billing_contact_id` and `billing_email`. */
+  billing_contact_group_id?: string | null;
   billing_email?: string;
   account_manager_full_name?: string;
   account_manager_id?: string | null;

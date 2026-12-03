@@ -1174,7 +1174,9 @@
       "notConfigured": "Aucune adresse e-mail n'est configurée pour ce client.",
       "billingProfile": "Profil de facturation",
       "billingProfileNamed": "Profil de facturation : {{name}}",
-      "billingProfileDefault": "le profil par défaut du client"
+      "billingProfileDefault": "le profil par défaut du client",
+      "billingContactGroup": "Groupe de contacts de facturation",
+      "ccLabel": "Cc"
     },
     "fields": {
       "due": "Échéance",

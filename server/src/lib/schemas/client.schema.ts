@@ -6,6 +6,7 @@ export const ClientPropertiesSchema = z.object({
   annual_revenue: z.string().optional(),
   primary_contact_id: z.string().optional(),
   primary_contact_name: z.string().optional(),
+  primary_contact_group_id: z.string().optional(),
   account_manager_id: z.string().optional(),
   account_manager_name: z.string().optional(),
   status: z.string().optional(),
@@ -44,6 +45,8 @@ export const ClientSchema = z.object({
   preferred_payment_method: z.string().optional(),
   auto_invoice: z.boolean().default(false),
   invoice_delivery_method: z.string().optional(),
+  // Group alternative to the billing contact / billing email (mutually exclusive with both).
+  billing_contact_group_id: z.string().uuid().nullable().optional(),
   tax_region: z.string().optional(),
   is_tax_exempt: z.boolean(),
   tax_exemption_certificate: z.string().optional(),

@@ -16,6 +16,8 @@ import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/tick
 import { Knex } from 'knex';
 import { locationAddressSql } from './locationAddressSql';
 import { getContactCountsByLocation } from '@alga-psa/shared/models/contactLocation';
+import { contactGroupBelongsToClient } from '@alga-psa/shared/models/contactGroups';
+import { applyClientDefaultContactProperties } from '@alga-psa/shared/models/clientDefaultContact';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { IClient, IClientLocation } from 'server/src/interfaces/client.interfaces';
 import { getClientLogoUrl } from '@alga-psa/formatting/avatarUtils';
@@ -449,6 +451,9 @@ export class ClientService extends BaseService<IClient> {
     const normalized = normalizeLegacyClientTaxId(data as any);
     const taxIdNumber = normalized.tax_id_number;
     const properties = normalized.properties;
+    if (properties && typeof properties === 'object' && (properties as Record<string, unknown>).primary_contact_group_id) {
+      throw new ValidationError('primary_contact_group_id cannot be set when creating a client; contact groups belong to an existing client');
+    }
     const { knex } = await this.getKnex();
     const client = await withTransaction(knex, async (trx) => {
       // Prepare client data
@@ -747,7 +752,7 @@ export class ClientService extends BaseService<IClient> {
         'payment_terms', 'billing_cycle', 'credit_limit', 'default_currency_code',
         'preferred_payment_method', 'auto_invoice', 'invoice_delivery_method', 'region_code',
         'is_tax_exempt', 'tax_exemption_certificate', 'timezone', 'invoice_template_id', 'client_since',
-        'billing_contact_id', 'billing_email', 'account_manager_id', 'is_inactive', 'lifecycle_status',
+        'billing_contact_id', 'billing_contact_group_id', 'billing_email', 'account_manager_id', 'is_inactive', 'lifecycle_status',
       ] as const;
 
       // Presence, not diff: resubmitting the stored value is still a billing write. Only columns the
@@ -779,6 +784,31 @@ export class ClientService extends BaseService<IClient> {
         delete updateData.properties;
       }
       const updatedFieldKeys = Object.keys(updateData);
+
+      // A billing contact group replaces the billing contact and billing email:
+      // it must be this client's group and the only one of the three left set.
+      const finalBilling = (column: string) =>
+        Object.prototype.hasOwnProperty.call(updateData, column) ? updateData[column] : (before as Record<string, unknown>)[column];
+      const finalGroupId = finalBilling('billing_contact_group_id');
+      if (finalGroupId) {
+        if (Object.prototype.hasOwnProperty.call(updateData, 'billing_contact_group_id')
+          && !(await contactGroupBelongsToClient(trx, context.tenant, String(finalGroupId), id))) {
+          throw new ValidationError('billing_contact_group_id must reference a contact group of this client');
+        }
+        if (finalBilling('billing_contact_id') || finalBilling('billing_email')) {
+          throw new ValidationError(
+            'billing_contact_group_id is mutually exclusive with billing_contact_id and billing_email; set those to null to use a billing contact group',
+          );
+        }
+      }
+
+      // The default contact is one contact or one of this client's contact groups, never both.
+      if (Object.prototype.hasOwnProperty.call(updateData, 'properties')) {
+        await applyClientDefaultContactProperties(trx, context.tenant, id, normalized.properties, updateData.properties as Record<string, unknown>)
+          .catch((error: unknown) => {
+            throw new ValidationError(error instanceof Error ? error.message : String(error));
+          });
+      }
 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertClientPatchKeepsSeatArrangement(trx, context.tenant, id, updateData).catch((error: unknown) => {
@@ -1462,6 +1492,7 @@ export class ClientService extends BaseService<IClient> {
     const query = db.table('client_billing_profiles as cbp');
     db.tenantJoin(query, 'client_locations as loc', 'cbp.bill_to_location_id', 'loc.location_id', { type: 'left' });
     db.tenantJoin(query, 'contacts as bc', 'cbp.billing_contact_id', 'bc.contact_name_id', { type: 'left' });
+    db.tenantJoin(query, 'contact_groups as bcg', 'cbp.billing_contact_group_id', 'bcg.group_id', { type: 'left' });
     db.tenantJoin(query, 'invoice_templates as it', 'cbp.invoice_template_id', 'it.template_id', { type: 'left' });
     return query.select(
       'cbp.billing_profile_id',
@@ -1476,6 +1507,8 @@ export class ClientService extends BaseService<IClient> {
       'loc.location_name as bill_to_location_name',
       'cbp.billing_contact_id',
       'bc.full_name as billing_contact_name',
+      'cbp.billing_contact_group_id',
+      'bcg.name as billing_contact_group_name',
       'cbp.billing_email',
       'cbp.is_tax_exempt',
       'cbp.tax_exemption_certificate',
@@ -1509,6 +1542,8 @@ export class ClientService extends BaseService<IClient> {
       bill_to_location_name: row.bill_to_location_name ?? null,
       billing_contact_id: row.billing_contact_id ?? null,
       billing_contact_name: row.billing_contact_name ?? null,
+      billing_contact_group_id: row.billing_contact_group_id ?? null,
+      billing_contact_group_name: row.billing_contact_group_name ?? null,
       billing_email: row.billing_email ?? null,
       is_tax_exempt: row.is_tax_exempt ?? null,
       tax_exemption_certificate: row.tax_exemption_certificate ?? null,

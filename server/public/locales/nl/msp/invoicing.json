@@ -1174,7 +1174,9 @@
       "notConfigured": "Er is geen e-mailadres geconfigureerd voor deze client.",
       "billingProfile": "Factureringsprofiel",
       "billingProfileNamed": "Factureringsprofiel: {{name}}",
-      "billingProfileDefault": "het standaardprofiel van de klant"
+      "billingProfileDefault": "het standaardprofiel van de klant",
+      "billingContactGroup": "Facturatiecontactgroep",
+      "ccLabel": "Cc"
     },
     "fields": {
       "due": "Vervaldatum",
