@@ -10,8 +10,8 @@
  * until something sets a default or an override. Companion of
  * 20260702141000_add_default_asset_type / 20261201100000_add_default_asset_metadata.
  *
- * The CHECK is added NOT VALID then validated immediately: the column is new and
- * all-NULL, so validation trivially passes and takes only SHARE UPDATE EXCLUSIVE.
+ * The CHECK is added NOT VALID here; 20261203140100_validate_default_asset_ownership
+ * validates it in a companion non-transactional migration.
  */
 
 const TABLE = 'product_inventory_settings';
@@ -27,7 +27,6 @@ exports.up = async function up(knex) {
     `ALTER TABLE ${TABLE} ADD CONSTRAINT ${CHECK} ` +
       `CHECK (${COLUMN} IS NULL OR ${COLUMN} IN ('client', 'msp')) NOT VALID`,
   );
-  await knex.raw(`ALTER TABLE ${TABLE} VALIDATE CONSTRAINT ${CHECK}`);
 };
 
 exports.down = async function down(knex) {
