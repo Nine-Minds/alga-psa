@@ -472,7 +472,7 @@ export async function authorizedAssociationEntityTypes(
   const allowed: AssociationTargetEntity[] = [];
   for (const entityType of PICKABLE_ASSOCIATION_ENTITY_TYPES) {
     // The task target checks task permissions for MSP principals (see the `project_task` adapter).
-    const resource = action === 'create' && entityType === 'project_task' && principal.user_type !== 'client'
+    const resource = action === 'create' && entityType === 'project_task' && !isClientUserType(principal.user_type)
       ? 'project_task'
       : adapters[entityType].permissionResource;
     if (await hasTargetPermission(principal, resource, action, conn)) allowed.push(entityType);
