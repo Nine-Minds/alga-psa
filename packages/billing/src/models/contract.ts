@@ -261,6 +261,13 @@ const Contract = {
       await contractTable(knexOrTrx, tenant, 'project_billing_configs')
         .where({ contract_id: contractId })
         .update({ contract_id: null });
+      // ticket_materials (tenant, contract_id) FK is NO ACTION on Citus / PG < 15.
+      // Only contract_id is nulled: billing_mode stays (contract is optional for
+      // 'contract_covered') and tenant stays intact.
+      // LEVERAGE: pattern contract-unlink — 4th explicit "null the FK before deleting the contract" site (quotes, opportunities, project_billing_configs, ticket_materials)
+      await contractTable(knexOrTrx, tenant, 'ticket_materials')
+        .where({ contract_id: contractId })
+        .update({ contract_id: null });
 
       // Delete the contract itself
       const deleted = await contractTable(knexOrTrx, tenant, 'contracts')

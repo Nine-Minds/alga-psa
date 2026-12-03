@@ -35,6 +35,7 @@ const { persistManualInvoiceCharges } = await import('../services/invoiceService
 const { claimTicketChargeSources } = await import('../lib/billing/ticketChargeClaims');
 const { getTicketBillableItems, generateTicketInvoice } = await import('./ticketInvoiceActions');
 const { BillingEngine } = await import('../lib/billing/billingEngine');
+const { default: Contract } = await import('../models/contract');
 const { deleteMaterial } = await import('@alga-psa/inventory/lib/materials');
 const { recordStockConsumption } = await import('@alga-psa/inventory/lib/consume');
 
@@ -135,6 +136,38 @@ describe('ticket_materials.billing_mode migration', () => {
 
     const after = await db('ticket_materials').where({ tenant, ticket_material_id: covered.id }).first();
     expect(after).toMatchObject({ tenant, contract_id: null, billing_mode: 'contract_covered' });
+  });
+
+  // Citus / PG < 15 keep this FK as NO ACTION, so the DB will not detach the material.
+  // Reproduce that by swapping the FK to NO ACTION: only Contract.delete's explicit
+  // detach lets the delete succeed. The original FK definition is restored afterwards.
+  it('Contract.delete detaches a contract-covered material even when the FK is NO ACTION (Citus)', async () => {
+    const FK = 'ticket_materials_tenant_contract_id_foreign';
+    const { rows: [{ def }] } = await db.raw(
+      'SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = ? AND conrelid = ?::regclass',
+      [FK, 'ticket_materials'],
+    );
+    const own = uuidv4();
+    try {
+      await db.raw(`ALTER TABLE ticket_materials DROP CONSTRAINT ${FK}`);
+      await db.raw(
+        `ALTER TABLE ticket_materials ADD CONSTRAINT ${FK} FOREIGN KEY (tenant, contract_id) REFERENCES contracts (tenant, contract_id)`,
+      );
+      await db('contracts').insert({ tenant, contract_id: own, contract_name: 'Citus-style contract', is_template: false });
+      const covered = await seedMaterial({ mode: 'contract_covered', rate: 0, contract: own });
+
+      // Sanity: a bare delete is refused under NO ACTION, proving the simulation bites.
+      await expect(db('contracts').where({ tenant, contract_id: own }).delete()).rejects.toThrow(/foreign key/);
+
+      await Contract.delete(db, tenant, own);
+
+      expect(await db('contracts').where({ tenant, contract_id: own }).first()).toBeUndefined();
+      const after = await db('ticket_materials').where({ tenant, ticket_material_id: covered.id }).first();
+      expect(after).toMatchObject({ tenant, contract_id: null, billing_mode: 'contract_covered' });
+    } finally {
+      await db.raw(`ALTER TABLE ticket_materials DROP CONSTRAINT IF EXISTS ${FK}`);
+      await db.raw(`ALTER TABLE ticket_materials ADD CONSTRAINT ${FK} ${def}`);
+    }
   });
 });
 

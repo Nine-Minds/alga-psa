@@ -14,7 +14,9 @@
  * strip tenancy from the row (see 20260611150000). So:
  *   - PG 15+ on plain Postgres: ON DELETE SET NULL (contract_id)
  *   - Citus or PG < 15: NO ACTION (Citus refuses SET NULL when the distribution
- *     key is part of the FK; the column-targeted form does not exist < PG 15)
+ *     key is part of the FK; the column-targeted form does not exist < PG 15).
+ *     There, Contract.delete (and the default-contract cleanup on client delete)
+ *     detach materials explicitly by nulling ticket_materials.contract_id first.
  * The FK goes through ensureCompositeFk, which skips it when `contracts` and
  * `ticket_materials` differ in Citus distribution.
  */
