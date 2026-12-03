@@ -83,11 +83,13 @@ export const SEAT_AUTHORITY_POLICY: Readonly<Record<string, CoManagedSeatResourc
   // A document reaches the technician through its client, and is refused when any ticket it is attached to is
   // outside their scope. It must be client-visible, unless it is attached to a ticket they can see. An upload
   // is a create of a document attached to its ticket, so it is held to the same ticket scope. The technician
-  // edits (renames, saves, co-edits) only documents they created themselves; the MSP's documents stay read-only.
+  // edits (renames, saves, co-edits) and deletes only documents they created themselves; the MSP's documents stay
+  // read-only.
   document: { granted: {
     read: ['own_client', 'attached_tickets_in_scope', 'client_visible_or_in_scope_ticket'],
     create: ['own_client', 'attached_tickets_in_scope'],
     update: ['own_client', 'attached_tickets_in_scope', 'own_record'],
+    delete: ['own_client', 'attached_tickets_in_scope', 'own_record'],
   } },
   // The kernel resource type of a knowledge base article. An article has no client, so audience is the whole rule.
   knowledge_base_article: { granted: { read: ['external_audience'] } },

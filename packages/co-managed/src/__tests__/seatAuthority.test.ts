@@ -153,8 +153,12 @@ describe('T015: a seat subject against every resource type and action in the ker
     expect(deniedRuleIds(await decide(seat, 'document', 'update', { ...own, clientId: OTHER })))
       .toEqual(['seat:document:update:own_client']);
     expect((await decide(seat, 'document', 'read', { ...own, ownerUserId: 'msp-user' })).allowed).toBe(true);
-    // Delete is not granted, even on the technician's own document.
-    expect((await decide(seat, 'document', 'delete', own)).allowed).toBe(false);
+    // Delete follows the same rule as update: only a document the technician created, for their own client.
+    expect((await decide(seat, 'document', 'delete', own)).allowed).toBe(true);
+    expect(deniedRuleIds(await decide(seat, 'document', 'delete', { ...own, ownerUserId: 'msp-user' })))
+      .toEqual(['seat:document:delete:own_record']);
+    expect(deniedRuleIds(await decide(seat, 'document', 'delete', { ...own, attachedTickets: [{ clientId: OWN, boardId: 'board-elsewhere' }] })))
+      .toEqual(['seat:document:delete:attached_tickets_in_scope']);
   });
 
   // Slice S29: a write on a project's task is decided on the project (`shared_project`), and the allowed read carries the
