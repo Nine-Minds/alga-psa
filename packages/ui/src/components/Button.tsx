@@ -73,7 +73,7 @@ function Button({
   label,
   disabled,
   children,
-  type = 'button',
+  type,
   ref: forwardedRef,
   ...props
 }: ButtonProps & AutomationProps) {
@@ -160,7 +160,10 @@ function Button({
         buttonVariants({ variant, size, tooltip, className }),
         'group'
       )}
-      type={type}
+      // A native button defaults to type="button" so it never submits a form by accident. An asChild
+      // element (usually a link) gets no default: `<a type="button">` matches Tailwind preflight's
+      // `[type='button']` rule, and its `appearance: button` draws a native OS button instead of ours.
+      type={type ?? (asChild ? undefined : 'button')}
       ref={mergedRef}
       {...buttonProps}
       disabled={disabled}
