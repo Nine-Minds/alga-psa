@@ -543,7 +543,10 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       // to follow a link to) the master ticket.
       scopedDb.tenantJoin(conversationsQuery, 'ticket_bundle_mirrors as bm', 'comments.comment_id', 'bm.child_comment_id', { type: 'left' });
       conversationsQuery
-        .select('comments.*', 'bm.source_comment_id as bundle_mirror_source_comment_id')
+        .select('comments.*',
+          // Keep microseconds when the conversation reorders historical comments.
+          trx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at']),
+          'bm.source_comment_id as bundle_mirror_source_comment_id')
         .where({
           'comments.ticket_id': ticketId,
           'comments.is_internal': false,

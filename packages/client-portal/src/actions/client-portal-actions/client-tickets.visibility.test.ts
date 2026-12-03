@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildCommentThreadGroups } from '@alga-psa/ui/components/CommentThreadList';
 
 const TICKET_1 = '00000000-0000-4000-8000-000000000001';
 const TICKET_HIDDEN = '00000000-0000-4000-8000-000000000002';
@@ -553,8 +554,10 @@ describe('client portal ticket visibility enforcement', () => {
     ];
 
     let lastDetail: any;
+    let lastProjection: ReturnType<typeof vi.fn>;
 
     async function loadConversations(commentRows: any[]) {
+      lastProjection = vi.fn().mockResolvedValue({ rows: [] });
       const ticketBuilder = makeDetailBuilder({
         ticket_id: TICKET_1,
         ticket_number: 'T-1',
@@ -581,7 +584,7 @@ describe('client portal ticket visibility enforcement', () => {
             }
             return makeChainable();
           },
-          { raw: vi.fn().mockResolvedValue({ rows: [] }) },
+          { raw: lastProjection },
         );
         return callback(trx);
       });
@@ -616,6 +619,27 @@ describe('client portal ticket visibility enforcement', () => {
       metadata: null,
       bundle_mirror_source_comment_id: null,
       ...over,
+    });
+
+    it.each([false, true])('retains microseconds for conversation ordering (newestFirst=%s)', async newestFirst => {
+      const source = [
+        row({ comment_id: 'earlier', thread_id: 'earlier', created_at: '2026-03-15T00:00:00.123100Z' }),
+        row({ comment_id: 'later', thread_id: 'later', created_at: '2026-03-15T00:00:00.123900Z' }),
+      ];
+      const comments = await loadConversations(source);
+      expect(lastProjection).toHaveBeenCalledWith(
+        `to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`,
+        ['comments.created_at', 'created_at'],
+      );
+      expect(comments.map(comment => comment.created_at)).toEqual(source.map(comment => comment.created_at));
+      const groups = buildCommentThreadGroups<any>({
+        comments, newestFirst,
+        getCommentId: comment => comment.comment_id,
+        getThreadId: comment => comment.thread_id,
+        getParentCommentId: comment => comment.parent_comment_id,
+        getCreatedAt: comment => comment.created_at,
+      });
+      expect(groups.map(group => group.root.comment_id)).toEqual(newestFirst ? ['later', 'earlier'] : ['earlier', 'later']);
     });
 
     it('drops metadata.email and Bcc from published comments, keeps Cc', async () => {

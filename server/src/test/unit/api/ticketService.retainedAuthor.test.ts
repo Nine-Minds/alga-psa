@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import knexFactory from 'knex';
+import { buildCommentThreadGroups } from '@alga-psa/ui/components/CommentThreadList';
 import { TicketService } from '@/lib/api/services/TicketService';
 import { projectRecordByRedactions } from '@alga-psa/authorization/recordProjection';
 import { TICKET_COMMENT_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
@@ -33,5 +34,36 @@ it.each(cases)('retains body and attribution for $kind in $contentFormat respons
   for (const hidden of ['actor_display_name', 'comments.actor_organization_name']) {
     const projected = projectRecordByRedactions([hidden], result, TICKET_COMMENT_SOURCE);
     expect(projected?.created_by_name).toBeNull();
+  }
+});
+
+it.each(['full', 'markdown'] as const)('retains microseconds in %s responses for client-side reordering', async contentFormat => {
+  const comments = [
+    { comment_id: 'earlier', created_at: '2024-01-02T00:00:00.123100Z' },
+    { comment_id: 'later', created_at: '2024-01-02T00:00:00.123900Z' },
+  ];
+  const queries: string[] = [];
+  db.client.acquireConnection = async () => ({} as any);
+  db.client.releaseConnection = async () => {};
+  (db.client as any)._query = async (_: unknown, query: any) => {
+    queries.push(query.sql);
+    query.response = { command: 'SELECT', rows: query.sql.includes('"comments" as "tc"') ? comments : [] };
+    return query;
+  };
+  const service = new TicketService();
+  vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db });
+  vi.spyOn(service as any, 'resolveClientTicketVisibility').mockResolvedValue(null);
+  const result = await service.getTicketComments('t', { tenant: 'tenant' } as any, { contentFormat });
+  expect(queries[0]).toContain(`to_char("tc"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at"`);
+  expect(result.map(comment => comment.created_at)).toEqual(comments.map(comment => comment.created_at));
+  for (const newestFirst of [false, true]) {
+    const groups = buildCommentThreadGroups<any>({
+      comments: result, newestFirst,
+      getCommentId: comment => comment.comment_id,
+      getThreadId: () => null,
+      getParentCommentId: () => null,
+      getCreatedAt: comment => comment.created_at,
+    });
+    expect(groups.map(group => group.root.comment_id)).toEqual(newestFirst ? ['later', 'earlier'] : ['earlier', 'later']);
   }
 });
