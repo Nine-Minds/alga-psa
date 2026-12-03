@@ -668,7 +668,7 @@
       "searchPlaceholder": "Buscar clientes…",
       "accessType": "Tipo de acceso",
       "trialBadge": "Prueba gratuita",
-      "trialNote": "Los puestos de prueba gratuita no se descuentan de su bolsa de puestos comprados.",
+      "trialNote": "Los puestos de prueba gratuita no se descuentan de su grupo de puestos comprados.",
       "trialSeats": "{{total}} (prueba)",
       "emptyNone": "Aún no hay clientes cogestionados",
       "emptyNoneDescription": "Abra la ficha de un cliente y configure la TI cogestionada en su pestaña Cogestionado para verlo aquí.",

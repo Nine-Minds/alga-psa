@@ -668,7 +668,7 @@
       "searchPlaceholder": "Rechercher des clients…",
       "accessType": "Type d'accès",
       "trialBadge": "Essai gratuit",
-      "trialNote": "Les postes d’essai gratuit ne sont pas prélevés sur votre réserve de postes achetés.",
+      "trialNote": "Les postes d’essai gratuit ne sont pas prélevés sur votre pool de postes achetés.",
       "trialSeats": "{{total}} (essai)",
       "emptyNone": "Aucun client en cogestion pour le moment",
       "emptyNoneDescription": "Ouvrez la fiche d'un client et configurez la cogestion informatique dans son onglet Cogestion pour le voir ici.",
