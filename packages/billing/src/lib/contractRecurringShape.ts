@@ -319,7 +319,9 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
     shape.push(
       fixedEntry({
         label: line.contract_line_name || `Fixed line ${index + 1}`,
-        frequency: line.billing_frequency ?? contractFrequency,
+        frequency: wizardLineBillingFrequency(line, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle, contractFrequency,
+        }) ?? contractFrequency,
         timing: line.billing_timing ? normTiming(line.billing_timing) : contractTiming,
         cadenceOwner: normOwner(line.cadence_owner ?? owner),
         location: line.location_id ?? null,
@@ -341,7 +343,13 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       kind: 'product',
       label: p.service_name || p.service_id,
       identity: `product:${p.service_id}`,
-      attrs: { quantity: qty(p.quantity), rate: roundOrNull(p.custom_rate), frequency: p.billing_frequency ?? contractFrequency, cadence_owner: normOwner(p.cadence_owner ?? owner), location: null },
+      attrs: {
+        quantity: qty(p.quantity), rate: roundOrNull(p.custom_rate),
+        frequency: wizardLineBillingFrequency(p, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle, contractFrequency,
+        }) ?? contractFrequency,
+        cadence_owner: normOwner(p.cadence_owner ?? owner), location: null,
+      },
     });
   }
 

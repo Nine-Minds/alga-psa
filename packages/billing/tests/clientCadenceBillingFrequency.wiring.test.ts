@@ -15,13 +15,17 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(source).toContain("const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')");
     expect(source).toContain('clientBillingCycle,');
     expect(source).toContain('billing_frequency: fixedLinePolicy.billingFrequency ?? \'monthly\'');
-    // Product, hourly, usage and prepaid-block lines each resolve their OWN
-    // group policy: the contract-wide answer is only the fallback. A prepaid
-    // block written from the contract-wide policy moved onto the client's
-    // schedule whenever another line followed it.
+    // Every line kind resolves its own frequency by owner. In particular, a
+    // cleared client frequency must not inherit a contract-wide quarterly one.
     expect(source.match(/billing_frequency: groupPolicy\.billingFrequency \?\? 'monthly'/g)?.length).toBe(4);
     expect(source).toContain('cadenceOwner: entry.cadence_owner ?? arrearsOnlyLinePolicy.cadenceOwner,');
-    expect(source).toContain('billingFrequency: entry.billing_frequency ?? arrearsOnlyLinePolicy.billingFrequency,');
+    for (const line of ['fixedLine', 'productServices[0]', 'hourlyServices[0]', 'usageServices[0]', 'entry']) {
+      const frequencyResolution = source.split(`billingFrequency: wizardLineBillingFrequency(${line}, {`)[1]?.split('}),')[0];
+      expect(frequencyResolution, line).toBeDefined();
+      expect(frequencyResolution, line).toContain('cadenceOwner:');
+      expect(frequencyResolution, line).toContain('clientBillingCycle,');
+      expect(frequencyResolution, line).toContain('contractFrequency: contractWideBillingFrequency,');
+    }
     // The contract header records the cadence that bills, so a template default
     // never lands as a frequency no screen offers and the engine ignores.
     expect(source).toContain('billing_frequency: headerBillingFrequency,');

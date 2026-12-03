@@ -2108,8 +2108,11 @@ async function runClientContractWizardSave(
         billingTiming: fixedLine.billing_timing,
         contractWideBillingTiming: submission.billing_timing,
         enableProration: fixedLine.enable_proration,
-        billingFrequency: fixedLine.billing_frequency,
-        contractWideBillingFrequency,
+        billingFrequency: wizardLineBillingFrequency(fixedLine, {
+          cadenceOwner: submission.cadence_owner,
+          clientBillingCycle,
+          contractFrequency: contractWideBillingFrequency,
+        }),
         clientBillingCycle,
       });
       const createdFixedLine = await ContractLine.create(trx, {
@@ -2180,7 +2183,11 @@ async function runClientContractWizardSave(
       const groupPolicy = resolveRecurringAuthoringPolicy({
         lineType: 'Product',
         cadenceOwner: productServices[0].cadence_owner ?? recurringAuthoringPolicy.cadenceOwner,
-        billingFrequency: productServices[0].billing_frequency ?? recurringAuthoringPolicy.billingFrequency,
+        billingFrequency: wizardLineBillingFrequency(productServices[0], {
+          cadenceOwner: recurringAuthoringPolicy.cadenceOwner,
+          clientBillingCycle,
+          contractFrequency: contractWideBillingFrequency,
+        }),
         billingTiming: recurringAuthoringPolicy.billingTiming,
         enableProration: recurringAuthoringPolicy.enableProration,
         clientBillingCycle,
