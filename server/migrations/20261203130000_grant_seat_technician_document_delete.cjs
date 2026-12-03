@@ -12,6 +12,7 @@
 const { reconcileAllTenants } = require('./utils/permissions/reconcileTenants.cjs');
 
 exports.up = async function up(knex) {
+  // migration-lint: allow 8 - reconcileAllTenants is the repo-standard, additive, per-tenant-idempotent way to provision a catalog grant (server/migrations/utils/permissions/README.md); document:delete is declared on the Seat Technician capability role in roleGrants.cjs and only granted where that role exists
   await reconcileAllTenants(knex, { label: 'grant_seat_technician_document_delete' });
 };
 
