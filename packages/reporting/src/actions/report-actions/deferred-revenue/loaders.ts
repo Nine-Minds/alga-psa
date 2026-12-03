@@ -288,10 +288,17 @@ export async function loadHourBlocks(
       .whereIn('block_id', blockIds)
       .where({ type: 'adjustment' })
       .whereNotNull('minutes_delta')
-      .select('block_id', 'minutes_delta', 'created_at');
+      .select('block_id', 'minutes_delta', 'created_at', 'metadata');
     for (const row of adjustmentRows) {
       const list = adjustmentsByBlock.get(row.block_id) ?? [];
-      list.push({ date: toStringValue(row.created_at), minutes: toNumber(row.minutes_delta) });
+      const previous = row.metadata?.previous_remaining_minutes;
+      list.push({
+        date: toStringValue(row.created_at),
+        minutes: toNumber(row.minutes_delta),
+        previousRemainingMinutes: previous != null && Number.isFinite(Number(previous)) && Number(previous) >= 0
+          ? Number(previous)
+          : null,
+      });
       adjustmentsByBlock.set(row.block_id, list);
     }
 

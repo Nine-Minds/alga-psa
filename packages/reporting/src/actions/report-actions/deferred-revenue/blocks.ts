@@ -50,6 +50,8 @@ export interface HourBlockAdjustmentInput {
   date: string;
   /** Signed minutes added to (+) or removed (−) from the block's remaining. */
   minutes: number;
+  /** Locked balance recorded by adjustHourBlockRemaining, before the delta. */
+  previousRemainingMinutes?: number | null;
 }
 
 export interface HourBlockInput {
@@ -70,8 +72,8 @@ export interface HourBlockInput {
   voidedAt: string | null;
   /**
    * Earliest settled-expiry audit date (manual or contract-end expiration)
-   * for a block whose status is `expired`; null for other blocks. When set it
-   * is the authoritative write-off date — min(expirationDate, expiredAt) —
+   * including blocks subsequently voided. When set it participates in the
+   * earliest write-off date alongside expirationDate and voidedAt,
    * so early manual expiry lands in the month the block actually stopped
    * being usable. When null, `expirationDate` itself is projected.
    */
@@ -117,11 +119,6 @@ export function blockValuePerMinute(purchaseAmount: number, totalMinutes: number
   return cash / minutes;
 }
 
-/** Sum of allocation minutes whose calendar date is strictly before `day`. */
-function burnBefore(allocations: HourBlockAllocationInput[], day: string): number {
-  return allocations.reduce((sum, a) => (datePart(a.date) < day ? sum + Math.max(0, numberOrZero(a.minutes)) : sum), 0);
-}
-
 /** Burn attribution up to and including `day` (allocations are dated events). */
 function burnThrough(allocations: HourBlockAllocationInput[], day: string): number {
   return allocations.reduce((sum, a) => (datePart(a.date) <= day ? sum + Math.max(0, numberOrZero(a.minutes)) : sum), 0);
@@ -139,10 +136,11 @@ function burnThrough(allocations: HourBlockAllocationInput[], day: string): numb
  * months never restate.
  */
 function extinguishDate(input: HourBlockInput): string | null {
-  if (input.status === 'voided') return input.voidedAt ? datePart(input.voidedAt) : null;
   if (input.status === 'pending') return null;
-  if (input.status === 'expired') {
-    const dates = [input.expirationDate, input.expiredAt]
+  if (input.status === 'expired' || input.status === 'voided') {
+    // Voiding an unused invoice is also allowed after its block expired.
+    // That later void must not resurrect liability in already-closed months.
+    const dates = [input.expirationDate, input.expiredAt, input.status === 'voided' ? input.voidedAt : null]
       .filter((value): value is string => typeof value === 'string' && value.length > 0)
       .map(datePart);
     if (dates.length === 0) return null;
@@ -152,13 +150,9 @@ function extinguishDate(input: HourBlockInput): string | null {
   return input.expirationDate ? datePart(input.expirationDate) : null;
 }
 
-type EventKind = 'burn' | 'adjustment';
-
-interface LedgerEvent {
-  kind: EventKind;
-  /** Recognition date (burn before issuance clamped up to issuance day). */
-  date: string;
-  minutes: number;
+interface LedgerDay {
+  burnMinutes: number;
+  adjustments: HourBlockAdjustmentInput[];
 }
 
 /**
@@ -222,22 +216,27 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
   // Burn recognition date is clamped up to the issuance date: pre-issuance
   // draws (recorded while the block was still pending) are recognised in the
   // issuance month, so they appear in `applied` rather than vanishing.
-  const events: LedgerEvent[] = [];
+  const days = new Map<string, LedgerDay>();
+  const ledgerDay = (rawDate: string): LedgerDay => {
+    const raw = datePart(rawDate);
+    const date = raw < purchasedDate ? purchasedDate : raw;
+    let day = days.get(date);
+    if (!day) {
+      day = { burnMinutes: 0, adjustments: [] };
+      days.set(date, day);
+    }
+    return day;
+  };
   for (const allocation of input.allocations) {
     const minutes = Math.max(0, numberOrZero(allocation.minutes));
     if (minutes === 0) continue;
-    const raw = datePart(allocation.date);
-    events.push({ kind: 'burn', date: raw < purchasedDate ? purchasedDate : raw, minutes });
+    ledgerDay(allocation.date).burnMinutes += minutes;
   }
   for (const adjustment of input.adjustments ?? []) {
     const minutes = Number(adjustment.minutes);
     if (!Number.isFinite(minutes) || minutes === 0) continue;
-    const raw = datePart(adjustment.date);
-    events.push({ kind: 'adjustment', date: raw < purchasedDate ? purchasedDate : raw, minutes });
+    ledgerDay(adjustment.date).adjustments.push({ ...adjustment, minutes });
   }
-  events.sort((left, right) =>
-    left.date === right.date ? 0 : left.date < right.date ? -1 : 1,
-  );
 
   // Replay the block's whole life in day order. Value (cents) and outstanding
   // minutes move together; the balance identity holds by construction because
@@ -250,7 +249,12 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
 
   let liveMinutes = 0; // outstanding recognised allowance minutes
   let liveValue = 0; // cents
+  let recognisedBurn = 0;
   let openingCaptured = false;
+  // Round the outstanding balance, not each allocation's independent share.
+  // This makes splitting an entry immaterial and clears the last cent when
+  // the final minute is consumed (including negative adjustments).
+  const valueOf = (minutes: number): number => Math.min(purchaseAmount, Math.max(0, Math.round(minutes * perMinute)));
 
   const captureOpening = (date: string): void => {
     if (!openingCaptured && date >= start) {
@@ -259,26 +263,28 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
     }
   };
 
-  const applyBurn = (event: LedgerEvent, record: boolean): void => {
-    const recognised = Math.min(event.minutes, Math.max(0, liveMinutes));
+  const applyBurn = (minutes: number, record: boolean): void => {
+    const recognised = Math.min(minutes, Math.max(0, liveMinutes));
     if (recognised <= 0) return;
-    // Rounding up must never push the balance below zero.
-    const cents = Math.min(liveValue, Math.round(recognised * perMinute));
     liveMinutes -= recognised;
-    liveValue -= cents;
+    recognisedBurn += recognised;
+    const nextValue = valueOf(liveMinutes);
+    const cents = liveValue - nextValue;
+    liveValue = nextValue;
     if (record) applied -= cents;
   };
 
-  const applyAdjustment = (event: LedgerEvent, record: boolean): void => {
+  const applyAdjustment = (event: HourBlockAdjustmentInput, record: boolean): void => {
     // Liability stays within [0, purchase]: clamp the outstanding minutes to
     // [0, total] (adjustHourBlockRemaining floors at 0; the ceiling keeps the
     // rollforward consistent with the single issuance amount).
     const target = Math.min(Math.max(0, liveMinutes + event.minutes), total);
     const delta = target - liveMinutes;
     if (delta === 0) return;
-    const cents = Math.round(delta * perMinute);
+    const nextValue = valueOf(target);
+    const cents = nextValue - liveValue;
     liveMinutes = target;
-    liveValue += cents;
+    liveValue = nextValue;
     if (record) adjustments += cents;
   };
 
@@ -290,21 +296,33 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
   liveMinutes = total;
   liveValue = purchaseAmount;
 
-  // 2. Burn/adjustment events, day-ordered; same-day events land after
-  // issuance and before a same-day write-off. Events at/after the next month
-  // start neither move the balance nor land in the month's columns — the
-  // closing is the balance at month end.
-  for (const event of events) {
-    if (event.date >= endExclusive) break;
-    if (extinguish !== null && event.date > extinguish) break; // no activity after write-off
-    const inMonth = event.date >= start;
-    captureOpening(event.date);
-    if (event.kind === 'burn') {
-      applyBurn(event, inMonth);
-    } else {
-      applyAdjustment(event, inMonth);
+  // 2. Replay each work day. An adjustment's locked pre-change balance tells
+  // us how much of that day's burn preceded it. Allocation created_at cannot
+  // provide this order: reconciliation deletes/recreates those rows. Retain
+  // audit timestamp order, and keep the legacy burn-first fallback for old
+  // adjustments without a balance snapshot.
+  for (const [date, day] of [...days].sort(([left], [right]) => left.localeCompare(right))) {
+    if (date >= endExclusive) break;
+    if (extinguish !== null && date > extinguish) break;
+    const inMonth = date >= start;
+    captureOpening(date);
+    let burnRemaining = day.burnMinutes;
+    day.adjustments.sort((left, right) => left.date.localeCompare(right.date));
+    for (const adjustment of day.adjustments) {
+      const previous = adjustment.previousRemainingMinutes;
+      const beforeAdjustment = typeof previous === 'number' && Number.isFinite(previous) && previous >= 0
+        ? Math.min(burnRemaining, Math.max(0, liveMinutes - previous))
+        : burnRemaining;
+      applyBurn(beforeAdjustment, inMonth);
+      burnRemaining -= beforeAdjustment;
+      applyAdjustment(adjustment, inMonth);
     }
+    applyBurn(burnRemaining, inMonth);
   }
+
+  // Keep the unused allowance visible on an expired block, but value it at
+  // its closing liability below. Adjustments are already included here.
+  const remaining = liveMinutes;
 
   // 3. Write-off. Capture the pre-write-off balance as the month's opening
   // when no in-month event did (expired block with no activity in M).
@@ -322,14 +340,6 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
     // residual is both the carried-in opening and the closing.
     opening = liveValue;
   }
-
-  // Detail burn: recognised burn through month end, frozen at extinction and
-  // capped at the allowance.
-  const rawBurn = extinguish !== null && extinguish < dayAfterMonthEnd
-    ? burnThrough(input.allocations, extinguish)
-    : burnBefore(input.allocations, dayAfterMonthEnd);
-  const burnedThroughMonthEnd = Math.min(total, rawBurn);
-  const remaining = Math.max(0, total - burnedThroughMonthEnd);
 
   const signed = {
     opening: signedZero(opening),
@@ -349,10 +359,10 @@ export function computeHourBlockMovement(month: string, input: HourBlockInput): 
       contractName: input.contractName,
       currencyCode: input.currencyCode,
       totalMinutes: total,
-      minutesBurned: burnedThroughMonthEnd,
+      minutesBurned: recognisedBurn,
       remainingMinutes: remaining,
       hourlyRate: Math.max(0, numberOrZero(input.hourlyRate)),
-      valueRemaining: remaining * perMinute,
+      valueRemaining: signed.closing,
       status: input.status,
       purchasedAt: purchasedDate,
       expirationDate: input.expirationDate ? datePart(input.expirationDate) : null,

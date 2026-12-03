@@ -396,13 +396,131 @@ describe('computeHourBlockMovement extinction', () => {
     expect(blockContributesToMonth(movement)).toBe(false);
   });
 
-  it('ignores expiration_date for voided blocks without a void date', () => {
-    // A voided block writes off at voidedAt; a stale expiration_date must
-    // not move the write-off earlier.
+  it('retains a scheduled expiration for voided blocks without a void date', () => {
+    // A missing void timestamp must not resurrect an expired liability.
     const movement = computeHourBlockMovement('2026-04', block({ status: 'voided', voidedAt: null, expirationDate: '2026-04-10' }));
     expect(movement.opening).toBe(600000);
-    expect(movement.expired).toBe(0);
-    expect(movement.closing).toBe(600000);
+    expect(movement.expired).toBe(-600000);
+    expect(movement.closing).toBe(0);
+  });
+});
+
+describe('hour-block rollforward review regressions', () => {
+  it.each([true, false])('replays usage on both sides of a same-day restoration (restore first: %s)', (restoreFirst) => {
+    // Both histories start with five hours left. Restoring five hours before
+    // a ten-hour draw must end at zero; a five-hour draw followed by restoring
+    // five hours must end at five. Work dates alone cannot distinguish them.
+    const input = block({
+      purchasedAt: '2026-01-01', totalMinutes: 600, purchaseAmount: 100000,
+      allocations: [
+        { date: '2026-01-10', minutes: 300 },
+        { date: '2026-02-10', minutes: restoreFirst ? 600 : 300 },
+      ],
+      adjustments: [{
+        date: '2026-02-10T09:00:00Z', minutes: 300,
+        previousRemainingMinutes: restoreFirst ? 300 : 0,
+      }],
+    });
+    const feb = computeHourBlockMovement('2026-02', input);
+    expect(feb.opening).toBe(50000);
+    expect(feb.adjustments).toBe(50000);
+    expect(feb.applied).toBe(restoreFirst ? -100000 : -50000);
+    expect(feb.closing).toBe(restoreFirst ? 0 : 50000);
+    expect(feb.detail.remainingMinutes).toBe(restoreFirst ? 0 : 300);
+    expect(feb.detail.valueRemaining).toBe(feb.closing);
+    expectBalanced(feb);
+    expect(computeHourBlockMovement('2026-03', input).opening).toBe(feb.closing);
+  });
+
+  it('orders several same-day adjustments by their full audit timestamp', () => {
+    const movement = computeHourBlockMovement('2026-03', block({
+      totalMinutes: 600, purchaseAmount: 100000,
+      allocations: [{ date: '2026-03-10', minutes: 600 }],
+      // Deliberately unsorted, as database reads do not promise row order.
+      adjustments: [
+        { date: '2026-03-10T14:00:00Z', minutes: 300, previousRemainingMinutes: 0 },
+        { date: '2026-03-10T09:00:00Z', minutes: -300, previousRemainingMinutes: 600 },
+      ],
+    }));
+    expect(movement.applied).toBe(-100000);
+    expect(movement.adjustments).toBe(0);
+    expect(movement.closing).toBe(0);
+    expectBalanced(movement);
+  });
+
+  it('does not leave fractional-rate residue after split consumption across months', () => {
+    const input = block({
+      totalMinutes: 60, purchaseAmount: 10000,
+      allocations: [
+        { date: '2026-02-10', minutes: 20 },
+        { date: '2026-02-11', minutes: 20 },
+        { date: '2026-03-10', minutes: 20 },
+      ],
+    });
+    const feb = computeHourBlockMovement('2026-02', input);
+    const mar = computeHourBlockMovement('2026-03', input);
+    expect(feb.closing).toBe(3333);
+    expect(mar.opening).toBe(feb.closing);
+    expect(mar.closing).toBe(0);
+    expect(feb.applied + mar.applied).toBe(-10000);
+    expect(mar.detail.valueRemaining).toBe(0);
+    expect(blockContributesToMonth(computeHourBlockMovement('2026-04', input))).toBe(false);
+    expectBalanced(feb);
+    expectBalanced(mar);
+  });
+
+  it('rounds adjustments against the residual value and never makes it negative', () => {
+    const movement = computeHourBlockMovement('2026-03', block({
+      totalMinutes: 60, purchaseAmount: 10000,
+      allocations: [{ date: '2026-03-01', minutes: 40 }],
+      adjustments: [{ date: '2026-03-02', minutes: -20 }],
+    }));
+    expect(movement.applied).toBe(-6667);
+    expect(movement.adjustments).toBe(-3333);
+    expect(movement.closing).toBe(0);
+    expectBalanced(movement);
+  });
+
+  it.each([
+    { expirationDate: '2026-02-28', expiredAt: '2026-03-01' },
+    { expirationDate: null, expiredAt: '2026-02-28' },
+  ])('preserves prior-month expiration when an unused invoice is voided: %j', (dates) => {
+    const input = block({ purchasedAt: '2026-01-01', status: 'expired', ...dates });
+    for (const month of ['2026-02', '2026-03', '2026-04']) {
+      const before = computeHourBlockMovement(month, input);
+      const after = computeHourBlockMovement(month, { ...input, status: 'voided', voidedAt: '2026-04-15' });
+      expect(after.detail.movement).toEqual(before.detail.movement);
+      expectBalanced(after);
+    }
+  });
+
+  it('uses an earlier void date instead of a future scheduled expiration', () => {
+    const movement = computeHourBlockMovement('2026-03', block({
+      status: 'voided', voidedAt: '2026-03-15', expirationDate: '2026-04-30',
+    }));
+    expect(movement.expired).toBe(-600000);
+    expect(movement.closing).toBe(0);
+    expectBalanced(movement);
+  });
+
+  it('includes adjustments in drill-down remaining minutes and value', () => {
+    const movement = computeHourBlockMovement('2026-03', block({
+      totalMinutes: 600, purchaseAmount: 100000,
+      adjustments: [{ date: '2026-03-10', minutes: -300 }],
+    }));
+    expect(movement.closing).toBe(50000);
+    expect(movement.detail.remainingMinutes).toBe(300);
+    expect(movement.detail.valueRemaining).toBe(movement.closing);
+  });
+
+  it('shows unused expired hours with zero remaining liability', () => {
+    const movement = computeHourBlockMovement('2026-03', block({
+      expirationDate: '2026-03-31',
+      adjustments: [{ date: '2026-03-10', minutes: -300 }],
+    }));
+    expect(movement.detail.remainingMinutes).toBe(2100);
+    expect(movement.detail.valueRemaining).toBe(0);
+    expectBalanced(movement);
   });
 });
 
