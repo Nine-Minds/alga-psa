@@ -1085,6 +1085,18 @@ export function BentoTimelineTile({
               : t('conversation.markAsResolution', 'Mark as Resolution')}
           </Label>
         </div>
+        {isClientComposer ? (
+          <div className="flex items-center gap-2">
+            <Switch
+              id={`${id}-composer-schedule-toggle`}
+              checked={isScheduleToggle}
+              onCheckedChange={handleScheduleToggleChange}
+            />
+            <Label htmlFor={`${id}-composer-schedule-toggle`}>
+              {t('conversation.schedule', 'Schedule')}
+            </Label>
+          </div>
+        ) : null}
         <div className="flex-1" />
         <Button
           id={`${id}-composer-cancel`}
@@ -1115,39 +1127,25 @@ export function BentoTimelineTile({
               : t('bento.timeline.send', 'Send')}
         </Button>
       </div>
-      {isClientComposer ? (
+      {isClientComposer && isScheduleToggle ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[rgb(var(--color-border-100))] pt-3">
-          <div className="flex items-center gap-2">
-            <Switch
-              id={`${id}-composer-schedule-toggle`}
-              checked={isScheduleToggle}
-              onCheckedChange={handleScheduleToggleChange}
-            />
-            <Label htmlFor={`${id}-composer-schedule-toggle`}>
-              {t('conversation.schedule', 'Schedule')}
-            </Label>
-          </div>
-          {isScheduleToggle ? (
-            <>
-              <DateTimePicker
-                id={`${id}-composer-scheduled-publish-at`}
-                label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
-                value={scheduledPublishAt}
-                onChange={setScheduledPublishAt}
-                minDate={new Date()}
-                clearable
-              />
-              {scheduledPublishAt && !scheduleIsValid ? (
-                <span className="text-sm text-[rgb(var(--color-accent-500))]">
-                  {t('conversation.invalidScheduleTime', 'Choose an unambiguous future time in this time zone.')}
-                </span>
-              ) : null}
-              {scheduleIsValid && scheduledInstant ? (
-                <span className="text-sm text-[rgb(var(--color-text-600))]">
-                  {t('conversation.resolvedPublishInstant', 'Resolved instant')}: {scheduledInstant.toISOString()}
-                </span>
-              ) : null}
-            </>
+          <DateTimePicker
+            id={`${id}-composer-scheduled-publish-at`}
+            label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
+            value={scheduledPublishAt}
+            onChange={setScheduledPublishAt}
+            minDate={new Date()}
+            clearable
+          />
+          {scheduledPublishAt && !scheduleIsValid ? (
+            <span className="text-sm text-[rgb(var(--color-accent-500))]">
+              {t('conversation.invalidScheduleTime', 'Choose an unambiguous future time in this time zone.')}
+            </span>
+          ) : null}
+          {scheduleIsValid && scheduledInstant ? (
+            <span className="text-sm text-[rgb(var(--color-text-600))]">
+              {t('conversation.resolvedPublishInstant', 'Resolved instant')}: {scheduledInstant.toISOString()}
+            </span>
           ) : null}
         </div>
       ) : null}
