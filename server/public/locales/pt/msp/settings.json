@@ -2926,6 +2926,7 @@
       "entityFallback": "esta função"
     },
     "adminDeleteDisabled": "As funções de administrador não podem ser excluídas porque são funções do sistema",
+    "seatRoleLocked": "A função Seat Technician é gerida pelos lugares em cogestão e não pode ser alterada.",
     "errors": {
       "createFailed": "Falha ao criar a função",
       "updateFailed": "Falha ao atualizar a função",
@@ -3377,6 +3378,7 @@
   "permissions": {
     "messages": {
       "adminLocked": "As permissões da função de administrador não podem ser modificadas",
+      "seatRoleLocked": "A função Seat Technician é gerida pelos lugares em cogestão e não pode ser alterada.",
       "permissionsUpdated": "Permissões atualizadas com sucesso"
     },
     "title": "Gerenciar permissões",
@@ -4195,6 +4197,7 @@
       "missingFieldNamed": "Falta um campo obrigatório da função do usuário: {{field}}.",
       "nameRequired": "O nome da função é obrigatório.",
       "builtInRename": "Funções integradas não podem ser renomeadas.",
+      "seatRoleLocked": "A função Seat Technician é gerida pelos lugares em cogestão e não pode ser alterada.",
       "duplicateName": "Já existe uma função chamada \"{{name}}\" para este portal.",
       "lastMspAdmin": "Um tenant deve manter pelo menos um usuário MSP Admin ativo.",
       "lastRole": "Um usuário deve manter pelo menos uma função. Atribua outra função primeiro e depois remova esta."

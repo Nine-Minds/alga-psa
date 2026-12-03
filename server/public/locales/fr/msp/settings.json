@@ -2926,6 +2926,7 @@
       "entityFallback": "ce rôle"
     },
     "adminDeleteDisabled": "Les rôles d’administrateur ne peuvent pas être supprimés, car ce sont des rôles système",
+    "seatRoleLocked": "Le rôle Seat Technician est géré par les sièges cogérés et ne peut pas être modifié.",
     "errors": {
       "createFailed": "Impossible de créer le rôle",
       "updateFailed": "Impossible de mettre à jour le rôle",
@@ -3377,6 +3378,7 @@
   "permissions": {
     "messages": {
       "adminLocked": "Les autorisations du rôle administrateur ne peuvent pas être modifiées",
+      "seatRoleLocked": "Le rôle Seat Technician est géré par les sièges cogérés et ne peut pas être modifié.",
       "permissionsUpdated": "Autorisations mises à jour avec succès"
     },
     "title": "Gérer les autorisations",
@@ -4195,6 +4197,7 @@
       "missingFieldNamed": "Un champ obligatoire du rôle utilisateur est manquant : {{field}}.",
       "nameRequired": "Le nom du rôle est obligatoire.",
       "builtInRename": "Les rôles intégrés ne peuvent pas être renommés.",
+      "seatRoleLocked": "Le rôle Seat Technician est géré par les sièges cogérés et ne peut pas être modifié.",
       "duplicateName": "Un rôle nommé « {{name}} » existe déjà pour ce portail.",
       "lastMspAdmin": "Un locataire doit conserver au moins un utilisateur MSP Admin actif.",
       "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci."

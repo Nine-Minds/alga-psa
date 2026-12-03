@@ -2934,6 +2934,7 @@
       "entityFallback": "ta rola"
     },
     "adminDeleteDisabled": "Ról administratora nie można usuwać, ponieważ są rolami systemowymi",
+    "seatRoleLocked": "Rola Seat Technician jest zarządzana przez stanowiska współzarządzane i nie można jej zmienić.",
     "errors": {
       "createFailed": "Nie udało się utworzyć roli",
       "updateFailed": "Nie udało się zaktualizować roli",
@@ -3385,6 +3386,7 @@
   "permissions": {
     "messages": {
       "adminLocked": "Nie można modyfikować uprawnień roli administratora",
+      "seatRoleLocked": "Rola Seat Technician jest zarządzana przez stanowiska współzarządzane i nie można jej zmienić.",
       "permissionsUpdated": "Uprawnienia zaktualizowane pomyślnie"
     },
     "title": "Zarządzaj uprawnieniami",
@@ -4207,6 +4209,7 @@
       "missingFieldNamed": "Brakuje wymaganego pola roli użytkownika: {{field}}.",
       "nameRequired": "Nazwa roli jest wymagana.",
       "builtInRename": "Nie można zmieniać nazw wbudowanych ról.",
+      "seatRoleLocked": "Rola Seat Technician jest zarządzana przez stanowiska współzarządzane i nie można jej zmienić.",
       "duplicateName": "Rola o nazwie „{{name}}” już istnieje dla tego portalu.",
       "lastMspAdmin": "Organizacja musi zachować co najmniej jednego aktywnego użytkownika z rolą MSP Admin.",
       "lastRole": "Użytkownik musi zachować co najmniej jedną rolę. Najpierw przypisz inną rolę, a potem usuń tę."
