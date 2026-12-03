@@ -49,6 +49,8 @@ export interface TicketScreenBootstrap {
   canManageWorkflows?: boolean | null;
   /** `contact:create`: shows "Add new" in the contact picker on the first paint. Absent/null falls back to a client check. */
   canCreateContact?: boolean | null;
+  /** `ticket_settings:update`: shows the checklist's Apply template picker. Absent/null falls back to a client fetch. */
+  canApplyChecklistTemplates?: boolean | null;
   teams: ITeam[] | null;
   displaySettings: { showWeekday?: boolean; responseStateTrackingEnabled?: boolean; defaultReplyInternal?: boolean } | null;
   tags: ITag[] | null;
@@ -73,6 +75,11 @@ export interface TicketScreenBootstrap {
     /** Prev/next pager data, computed server-side with the request's returnFilters. */
     adjacentTickets: Promise<AdjacentTicketData | null>;
   } | null;
+}
+
+/** Applying a checklist template by hand (`ticket_settings:update`); the server action re-checks. */
+export function hasChecklistTemplateApplyAccess(permissions: readonly string[]): boolean {
+  return permissions.includes('ticket_settings:update');
 }
 
 /** Workflow authoring rights (`workflow:manage` or `workflow:admin`); the server action re-checks. */

@@ -3129,6 +3129,7 @@
       "entityFallback": "denna roll"
     },
     "adminDeleteDisabled": "Administratörsroller kan inte raderas eftersom de är systemroller",
+    "seatRoleLocked": "Rollen Seat Technician hanteras av samförvaltade platser och kan inte ändras.",
     "errors": {
       "createFailed": "Det gick inte att skapa rollen",
       "updateFailed": "Det gick inte att uppdatera rollen",
@@ -3580,6 +3581,7 @@
   "permissions": {
     "messages": {
       "adminLocked": "Administratörsrollens behörigheter kan inte ändras",
+      "seatRoleLocked": "Rollen Seat Technician hanteras av samförvaltade platser och kan inte ändras.",
       "permissionsUpdated": "Behörigheterna har uppdaterats"
     },
     "title": "Hantera behörigheter",
@@ -4398,6 +4400,7 @@
       "missingFieldNamed": "Ett obligatoriskt fält för användarroll saknas: {{field}}.",
       "nameRequired": "Rollnamn krävs.",
       "builtInRename": "Inbyggda roller kan inte byta namn.",
+      "seatRoleLocked": "Rollen Seat Technician hanteras av samförvaltade platser och kan inte ändras.",
       "duplicateName": "En roll med namnet ”{{name}}” finns redan för den här portalen.",
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här."

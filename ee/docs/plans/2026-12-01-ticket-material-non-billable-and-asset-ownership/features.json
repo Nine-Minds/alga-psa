@@ -9,7 +9,7 @@
     "id": "F002",
     "description": "Add additive migration adding billing_mode (default 'billable', check constraint for billable/non_billable/contract_covered) and nullable contract_id to ticket_materials",
     "prdRefs": ["Architecture & Data Model > 2. Database Migrations"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F003",
@@ -21,7 +21,7 @@
     "id": "F004",
     "description": "Update shared TypeScript interfaces (ITicketMaterial, IProductInventorySettings, TicketMaterialBillingMode) for billing_mode, contract_id, contract_name, and default_asset_ownership",
     "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F005",
@@ -33,7 +33,7 @@
     "id": "F006",
     "description": "Exclude non_billable and contract_covered ticket_materials from recurring billing (billingEngine), Quick Invoice (getTicketBillableItems and generateTicketInvoice), manual invoice source validation (invoiceService), and atomic source claiming (claimTicketChargeSources)",
     "prdRefs": ["Goals > 2. Ticket material billing modes and price override", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",

@@ -474,7 +474,8 @@
         "arrangementGone": "To uzgodnienie stanowisk nie jest już aktywne. Odśwież, aby zobaczyć jego stan.",
         "generic": "To nie zadziałało. Odśwież i spróbuj ponownie.",
         "load": "Nie udało się wczytać opcji. Odśwież i spróbuj ponownie.",
-        "submit": "Żądanie mogło się nie zakończyć. Spróbuj ponownie; nie zostanie zastosowane dwa razy."
+        "submit": "Żądanie mogło się nie zakończyć. Spróbuj ponownie; nie zostanie zastosowane dwa razy.",
+        "assignmentGone": "Ten technik nie ma już miejsca. Odśwież, aby zobaczyć aktualną listę."
       },
       "purchase": {
         "checking": "Sprawdzanie puli…",
@@ -525,7 +526,11 @@
         "invite": "Zaproś technika",
         "withdrawTitle": "Wycofaj zaproszenie",
         "withdrawMessage": "Wycofać zaproszenie dla {{email}}? Stanowisko wróci do tego uzgodnienia.",
-        "withdrawn": "Zaproszenie wycofane."
+        "withdrawn": "Zaproszenie wycofane.",
+        "revoke": "Odbierz miejsce",
+        "revokeTitle": "Odbierz miejsce",
+        "revokeMessage": "Odebrać miejsce użytkownikowi {{email}}? Zostanie wylogowany, jego konto zostanie dezaktywowane, a miejsce wróci do tego porozumienia.",
+        "revoked": "Miejsce odebrane."
       },
       "panel": {
         "title": "Uzgodnienie stanowisk",

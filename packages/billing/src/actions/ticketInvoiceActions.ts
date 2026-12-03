@@ -21,6 +21,7 @@ import {
   type ManualInvoiceResult,
 } from './manualInvoiceActions';
 // L6a1/T0-2 seam stand-in (timeEntryWorkContext): shared work is resolved only when a contributor serves the tenant.
+import { BILLABLE_TICKET_MATERIAL_MODE } from '../lib/billing/ticketMaterialBilling';
 import { resolveContributedWorkItem } from '../lib/billing/timeEntryWorkContext';
 
 /**
@@ -249,7 +250,7 @@ export const getTicketBillableItems = withAuth(async (
     const materialQuery = db.table('ticket_materials as tm');
     db.tenantJoin(materialQuery, 'service_catalog as sc', 'sc.service_id', 'tm.service_id', { type: 'left' });
     const materialRows = await materialQuery
-      .where({ 'tm.ticket_id': ticketId, 'tm.client_id': ticket.client_id, 'tm.is_billed': false })
+      .where({ 'tm.ticket_id': ticketId, 'tm.client_id': ticket.client_id, 'tm.is_billed': false, 'tm.billing_mode': BILLABLE_TICKET_MATERIAL_MODE })
       .orderBy('tm.created_at', 'asc')
       .select(
         'tm.ticket_material_id',
@@ -417,7 +418,7 @@ export const generateTicketInvoice = withAuth(async (
     ? []
     : await materialQuery
         .whereIn('tm.ticket_material_id', materialIds)
-        .where({ 'tm.ticket_id': input.ticketId, 'tm.client_id': ticket.client_id, 'tm.is_billed': false })
+        .where({ 'tm.ticket_id': input.ticketId, 'tm.client_id': ticket.client_id, 'tm.is_billed': false, 'tm.billing_mode': BILLABLE_TICKET_MATERIAL_MODE })
         .select('tm.ticket_material_id', 'tm.service_id', 'tm.quantity', 'tm.rate', 'tm.description', 'tm.currency_code',
           'sc.service_name',
           knex.raw('tm.updated_at::text as source_updated_at'));

@@ -181,6 +181,7 @@ const SECTIONS: Array<[TicketCapabilityKey, string]> = [
   ['assets', 's-assets'],
   ['sla', 'sla-clocks'],
   ['timeEntry', 'bento-add-time-entry'],
+  ['interactions', 'calls-emails'],
 ];
 
 const withCaps = (caps: Partial<Record<TicketCapabilityKey, boolean>>) =>

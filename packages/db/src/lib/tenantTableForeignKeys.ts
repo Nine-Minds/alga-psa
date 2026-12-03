@@ -1041,6 +1041,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'ticket_fixed_fee_services', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'ticket_fixed_fee_tenant_fk' },
   { child: 'ticket_fixed_fee_services', parent: 'tickets', column: 'ticket_id', deleteRule: 'RESTRICT', name: 'ticket_fixed_fee_ticket_fk' },
   { child: 'ticket_materials', parent: 'clients', column: 'client_id', deleteRule: 'CASCADE', name: 'ticket_materials_tenant_client_id_foreign' },
+  { child: 'ticket_materials', parent: 'contracts', column: 'contract_id', deleteRule: 'SET NULL', name: 'ticket_materials_tenant_contract_id_foreign' },
   { child: 'ticket_materials', parent: 'service_catalog', column: 'service_id', deleteRule: 'RESTRICT', name: 'ticket_materials_tenant_service_id_foreign' },
   { child: 'ticket_materials', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'ticket_materials_tenant_foreign' },
   { child: 'ticket_materials', parent: 'tickets', column: 'ticket_id', deleteRule: 'CASCADE', name: 'ticket_materials_tenant_ticket_id_foreign' },

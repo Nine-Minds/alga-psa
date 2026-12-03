@@ -98,6 +98,10 @@
       "import": "./dist/subject/*.js",
       "types": "./src/subject/*.ts"
     },
+    "./projectRecordAuthorization": {
+      "import": "./dist/projectRecordAuthorization.js",
+      "types": "./src/projectRecordAuthorization.ts"
+    },
     "./clientReadScope": {
       "import": "./dist/clientReadScope.js",
       "types": "./src/clientReadScope.ts"
