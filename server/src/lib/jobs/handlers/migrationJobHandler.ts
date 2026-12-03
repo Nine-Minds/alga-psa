@@ -39,11 +39,8 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>): 
   await runWithTenant(tenantId, async () => {
     const knex = await getConnection(tenantId);
     await withMigrationApplyLock(knex, tenantId, migrationJobId, async () => {
-      // Job workers do not have request middleware to seed RLS context. Set
-      // both GUCs on the tenant connection before any migration query; domain
-      // applier transactions remain bounded per record/batch.
-      await knex.raw('select set_config(?, ?, false)', ['app.current_tenant', tenantId]);
-      await knex.raw('select set_config(?, ?, false)', ['app.current_user', userId]);
+      // getConnection returns a shared pool: scope handler queries explicitly.
+      // The domain applier sets audit context locally within its transactions.
       const db = tenantDb(knex, tenantId);
 
       const migrationJob = await db

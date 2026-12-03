@@ -11,6 +11,7 @@ import { handleMigrationApplyJob } from '../../../lib/jobs/handlers/migrationJob
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 let locked = false;
+const setConfig = vi.fn((_name: string, value: string, _local: number) => value);
 const stamp = '2026-01-01T00:00:00.000Z';
 const message = (overrides = {}) => ({ id: 'runner', data: {
   tenantId: 'tenant-a', userId: 'operator', migrationJobId: 'migration', jobServiceId: 'runner',
@@ -28,7 +29,7 @@ beforeEach(async () => {
     return 1;
   });
   fixture.sqlite.function('pg_advisory_unlock', (_key: string) => { locked = false; return 1; });
-  fixture.sqlite.function('set_config', (_name: string, _value: string, _local: number) => '');
+  fixture.sqlite.function('set_config', setConfig);
   fixture.sqlite.exec(`CREATE TABLE migration_jobs (tenant text, migration_job_id text, state text,
     job_id text, queued_at text, started_at text, completed_at text, updated_at text, preflighted_at text,
     error text, configuration text);
@@ -51,7 +52,16 @@ beforeEach(async () => {
   });
   state.apply.mockResolvedValue({ failed: 0, cancelled: false });
 });
-afterEach(async () => fixture.close());
+afterEach(async () => {
+  try {
+    // getConnection returns a shared pool. Handler queries must not seed
+    // session context, including on failure, blocked, and stale deliveries.
+    // The real domain applier owns transaction-local context separately.
+    expect(setConfig).not.toHaveBeenCalled();
+  } finally {
+    await fixture.close();
+  }
+});
 
 describe('terminal dispatch reconciliation', () => {
   it('exposes the Redis failure without discarding staging, configuration, or the identity ledger', async () => {
@@ -94,6 +104,22 @@ describe('terminal dispatch reconciliation', () => {
 });
 
 describe('migration handler attempt ownership', () => {
+  it('runs successive tenants on the shared connection without setting session context', async () => {
+    state.preflight.mockResolvedValue({ state: 'ready' });
+    await handleMigrationApplyJob(message());
+    expect((await state.db('migration_jobs').where({ tenant: 'tenant-b' }).first()).state).toBe('queued');
+    await handleMigrationApplyJob(message({ tenantId: 'tenant-b', userId: 'other-operator' }));
+    expect((await job()).state).toBe('completed');
+    expect((await state.db('migration_jobs').where({ tenant: 'tenant-b' }).first()).state).toBe('completed');
+    expect(state.apply.mock.calls).toEqual([['migration', 'operator'], ['migration', 'other-operator']]);
+  });
+  it('stops a blocked preflight without setting session context', async () => {
+    state.preflight.mockResolvedValue({ state: 'blocked' });
+    await handleMigrationApplyJob(message());
+    expect((await job()).state).toBe('blocked');
+    expect(state.apply).not.toHaveBeenCalled();
+    expect(locked).toBe(false);
+  });
   it('claims before preflight, completes, and ignores duplicate delivery', async () => {
     await handleMigrationApplyJob(message());
     expect((await job()).state).toBe('completed');

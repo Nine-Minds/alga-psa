@@ -32,6 +32,15 @@ while retaining configuration, staging, and identity mappings. Both migration
 list and details readers expose recoverable failures. Attempt checks still
 prevent late delivery or completion from overwriting a newer attempt.
 
+The migration handler no longer writes session-wide tenant or user settings
+on the shared database pool. Handler queries retain explicit tenant scoping;
+the domain applier still sets audit context transaction-locally. Recovery tests
+now observe context-setting calls instead of silently stubbing them, including
+successive tenants, blocked preflight, failed apply, and stale deliveries.
+The regression failed against the old handler; all 27 focused recovery,
+preflight-recovery, and lock tests passed after the fix. This is SQL-fixture
+coverage, not a real PostgreSQL connection-pool reproduction.
+
 External-link activities retain the stable system identity and translation key
 for creation, portal-visibility changes, and removal. The timeline translates
 Previous PSA in the viewer's locale and preserves custom/legacy label snapshots.
