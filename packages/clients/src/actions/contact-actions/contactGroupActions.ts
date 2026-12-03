@@ -39,13 +39,17 @@ import {
   findForeignContactGroupMembers,
   getContactGroupMemberCounts,
   listContactGroupMembers,
+  nextContactGroupMemberPosition,
   replaceContactGroupMembers,
 } from '@alga-psa/shared/models/contactGroups';
-import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { getClientLogoUrlsBatch, getContactAvatarUrlsBatch, getEntityImageUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { hasPermissionAsync } from '../../lib/authHelpers';
 import {
   actionError,
+  getErrorMessage,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
@@ -154,8 +158,16 @@ export const getContactGroupsByClient = withAuth(async (
     });
 
     const groups = (rows as Record<string, any>[]).map(toGroup);
-    const counts = await getContactGroupMemberCounts(db, tenant, groups.map((group) => group.group_id));
-    return groups.map((group) => ({ ...group, member_count: counts.get(group.group_id) ?? 0 }));
+    const groupIds = groups.map((group) => group.group_id);
+    const [counts, avatars] = await Promise.all([
+      getContactGroupMemberCounts(db, tenant, groupIds),
+      getEntityImageUrlsBatch('contact_group', groupIds, tenant),
+    ]);
+    return groups.map((group) => ({
+      ...group,
+      member_count: counts.get(group.group_id) ?? 0,
+      avatarUrl: avatars.get(group.group_id) ?? null,
+    }));
   } catch (error) {
     const expected = groupActionErrorFrom(error);
     if (expected) return expected;
@@ -191,14 +203,17 @@ export const getAllContactGroups = withAuth(async (
     });
 
     const groups = (rows as Record<string, any>[]).map(toGroup);
-    const [counts, logos] = await Promise.all([
-      getContactGroupMemberCounts(db, tenant, groups.map((group) => group.group_id)),
+    const groupIds = groups.map((group) => group.group_id);
+    const [counts, logos, avatars] = await Promise.all([
+      getContactGroupMemberCounts(db, tenant, groupIds),
       getClientLogoUrlsBatch([...new Set(groups.map((group) => group.client_id))], tenant),
+      getEntityImageUrlsBatch('contact_group', groupIds, tenant),
     ]);
     return groups.map((group) => ({
       ...group,
       member_count: counts.get(group.group_id) ?? 0,
       client_logo_url: logos.get(group.client_id) ?? null,
+      avatarUrl: avatars.get(group.group_id) ?? null,
     }));
   } catch (error) {
     const expected = groupActionErrorFrom(error);
@@ -237,19 +252,29 @@ export const getContactGroupById = withAuth(async (
     });
 
     const rawMembers = await listContactGroupMembers(db, tenant, groupId, await scope.narrowing('contact', 'c'));
-    const members: IContactGroupMember[] = rawMembers.map((row) => ({
-      contact_name_id: String(row.contact_name_id),
-      full_name: String(row.full_name),
-      email: row.email ?? null,
-      is_inactive: Boolean(row.is_inactive),
-      added_at: row.added_at,
-    }));
-    const phoneByContact = await getDefaultPhoneNumbers(db, tenant, members.map((m) => m.contact_name_id));
-    const withPhones = members.map((m) => ({ ...m, default_phone_number: phoneByContact.get(m.contact_name_id) ?? null }));
+    const memberIds = rawMembers.map((row) => String(row.contact_name_id));
+    const [phonesByContact, memberAvatars, groupAvatars] = await Promise.all([
+      withTransaction(db, (trx: Knex.Transaction) => ContactModel.getPhoneNumbersForContacts(memberIds, tenant, trx)),
+      getContactAvatarUrlsBatch(memberIds, tenant),
+      getEntityImageUrlsBatch('contact_group', [groupId], tenant),
+    ]);
+    const members: IContactGroupMember[] = rawMembers.map((row) => {
+      const contactId = String(row.contact_name_id);
+      return {
+        contact_name_id: contactId,
+        full_name: String(row.full_name),
+        email: row.email ?? null,
+        phone_numbers: phonesByContact.get(contactId) ?? [],
+        avatarUrl: memberAvatars.get(contactId) ?? null,
+        is_inactive: Boolean(row.is_inactive),
+        added_at: row.added_at,
+      };
+    });
 
     const result = toGroup(group);
-    result.members = withPhones;
-    result.member_count = withPhones.length;
+    result.members = members;
+    result.member_count = members.length;
+    result.avatarUrl = groupAvatars.get(groupId) ?? null;
     return result;
   } catch (error) {
     const expected = groupActionErrorFrom(error);
@@ -258,25 +283,6 @@ export const getContactGroupById = withAuth(async (
     throw error;
   }
 });
-
-/** Default phone number per contact in one statement. */
-async function getDefaultPhoneNumbers(
-  db: Knex,
-  tenant: string,
-  contactIds: readonly string[],
-): Promise<Map<string, string>> {
-  const phones = new Map<string, string>();
-  if (contactIds.length === 0) return phones;
-  const dbx = tenantDb(db, tenant);
-  const rows = await dbx.table('contact_phone_numbers')
-    .whereIn('contact_name_id', contactIds as string[])
-    .where('is_default', true)
-    .select('contact_name_id', 'phone_number');
-  for (const row of rows as Record<string, any>[]) {
-    if (!phones.has(String(row.contact_name_id))) phones.set(String(row.contact_name_id), String(row.phone_number));
-  }
-  return phones;
-}
 
 /**
  * Create a group (empty or seeded with members). One transaction: client
@@ -395,18 +401,22 @@ export const updateContactGroup = withAuth(async (
 
         const allMemberRows = await dbx.table('contact_group_members')
           .where('group_id', groupId)
+          .orderBy('position', 'asc')
+          .orderBy('added_at', 'asc')
           .select('contact_name_id');
         const visibleMemberRows = await listContactGroupMembers(trx, tenant, groupId, contactNarrowing);
         const visibleMemberIds = new Set(visibleMemberRows.map((member) => String(member.contact_name_id)));
         const hiddenMemberIds = allMemberRows
           .map((member) => String(member.contact_name_id))
           .filter((contactId) => !visibleMemberIds.has(contactId));
+        // Hidden members keep their slots after the caller's visible order: the
+        // caller can only arrange (and promote to first) contacts they can read.
         memberCount = hiddenMemberIds.length + memberIds.length;
         await replaceContactGroupMembers(
           trx,
           tenant,
           groupId,
-          [...hiddenMemberIds, ...memberIds],
+          [...memberIds, ...hiddenMemberIds],
           user.user_id,
         );
       }
@@ -455,6 +465,24 @@ export const deleteContactGroup = withAuth(async (
       await dbx.table('tickets')
         .where('contact_group_id', groupId)
         .update({ contact_group_id: null });
+      await dbx.table('clients')
+        .where('billing_contact_group_id', groupId)
+        .update({ billing_contact_group_id: null });
+      await dbx.table('client_billing_profiles')
+        .where('billing_contact_group_id', groupId)
+        .update({ billing_contact_group_id: null });
+      // Citus rejects column functions in UPDATE, so the JSONB default is
+      // rewritten from the selected value rather than with `properties - key`.
+      const defaultedClients = await dbx.table('clients')
+        .where('client_id', existing.client_id)
+        .whereRaw("properties->>'primary_contact_group_id' = ?", [groupId])
+        .select('client_id', 'properties') as Array<{ client_id: string; properties: Record<string, unknown> | null }>;
+      for (const client of defaultedClients) {
+        const { primary_contact_group_id: _cleared, ...properties } = client.properties ?? {};
+        await dbx.table('clients')
+          .where('client_id', client.client_id)
+          .update({ properties: JSON.stringify(properties) });
+      }
 
       if (existing.notes_document_id) {
         const documentId = String(existing.notes_document_id);
@@ -471,6 +499,13 @@ export const deleteContactGroup = withAuth(async (
       await dbx.table('contact_groups').where('group_id', groupId).delete();
       return String(existing.client_id);
     });
+
+    // The icon lives in its own document; the group row is already gone, so a
+    // failed cleanup only leaves an unreferenced image behind.
+    const imageCleanup = await deleteEntityImage('contact_group', groupId, user.user_id, tenant);
+    if (!imageCleanup.success) {
+      console.error('Contact group deleted but its icon was not removed:', imageCleanup.message);
+    }
 
     revalidateGroupPaths(deleted, groupId);
     return { success: true };
@@ -524,8 +559,15 @@ export const addContactsToContactGroup = withAuth(async (
         throw new Error('Permission denied: Cannot add contacts outside your contact scope');
       }
 
+      const firstPosition = await nextContactGroupMemberPosition(trx, tenant, groupId);
       const inserted = await dbx.table('contact_group_members')
-        .insert(ids.map((contactNameId) => ({ tenant, group_id: groupId, contact_name_id: contactNameId, added_by: user.user_id })))
+        .insert(ids.map((contactNameId, index) => ({
+          tenant,
+          group_id: groupId,
+          contact_name_id: contactNameId,
+          position: firstPosition + index,
+          added_by: user.user_id,
+        })))
         .onConflict(['tenant', 'group_id', 'contact_name_id'])
         .ignore();
       // Knex reports the affected row count for ignore-on-conflict inserts.
@@ -575,5 +617,78 @@ export const removeContactFromContactGroup = withAuth(async (
     if (expected) return expected;
     console.error('Error removing contact from contact group:', error);
     throw error;
+  }
+});
+
+type GroupImageResult = { success: boolean; message?: string; imageUrl?: string | null };
+
+/** Resolve the group inside the caller's client scope, or throw "not found". */
+async function assertGroupInScope(
+  db: Knex,
+  tenant: string,
+  user: GroupActionUser,
+  groupId: string,
+): Promise<void> {
+  const scope = await createClientScopeContext(db, tenant, user as any);
+  const dbx = tenantDb(db, tenant);
+  const groupQuery = dbx.table('contact_groups as g').where('g.group_id', groupId).select('g.group_id');
+  dbx.tenantJoin(groupQuery, 'clients as c', 'c.client_id', 'g.client_id');
+  (await scope.narrowing('client', 'c')).apply(groupQuery);
+  if (!await groupQuery.first()) throw new Error('Contact group not found');
+}
+
+function groupImageError(error: unknown, fallback: string): GroupImageResult {
+  const expected = groupActionErrorFrom(error);
+  if (expected) return { success: false, message: getErrorMessage(expected) };
+  console.error(`[contactGroupActions] ${fallback}:`, error);
+  return { success: false, message: fallback };
+}
+
+/** Upload (or replace) a group's icon. Same gate as editing the group. */
+export const uploadContactGroupAvatar = withAuth(async (
+  user: GroupActionUser,
+  { tenant },
+  groupId: string,
+  formData: FormData,
+): Promise<GroupImageResult> => {
+  try {
+    await assertPermission(user, 'update');
+    if (!groupId) throw new Error('VALIDATION_ERROR: Group ID is required');
+    const file = formData.get('avatar');
+    if (!(file instanceof File)) throw new Error('VALIDATION_ERROR: No image file provided');
+
+    const { knex: db } = await createTenantKnex();
+    await assertGroupInScope(db, tenant, user, groupId);
+
+    const upload = await uploadEntityImage('contact_group', groupId, file, user.user_id, tenant, 'contact_group_avatar', true);
+    if (!upload.success) return { success: false, message: upload.message || 'Failed to upload group icon' };
+
+    revalidateGroupPaths(undefined, groupId);
+    return { success: true, imageUrl: upload.imageUrl };
+  } catch (error) {
+    return groupImageError(error, 'Failed to upload group icon');
+  }
+});
+
+/** Remove a group's icon; the initials avatar shows again. */
+export const deleteContactGroupAvatar = withAuth(async (
+  user: GroupActionUser,
+  { tenant },
+  groupId: string,
+): Promise<GroupImageResult> => {
+  try {
+    await assertPermission(user, 'update');
+    if (!groupId) throw new Error('VALIDATION_ERROR: Group ID is required');
+
+    const { knex: db } = await createTenantKnex();
+    await assertGroupInScope(db, tenant, user, groupId);
+
+    const removed = await deleteEntityImage('contact_group', groupId, user.user_id, tenant);
+    if (!removed.success) return { success: false, message: removed.message || 'Failed to remove group icon' };
+
+    revalidateGroupPaths(undefined, groupId);
+    return { success: true };
+  } catch (error) {
+    return groupImageError(error, 'Failed to remove group icon');
   }
 });

@@ -454,6 +454,8 @@
     "updateDescriptionFailed": "Beschreibung konnte nicht aktualisiert werden",
     "prepareTimeEntryFailed": "Beim Vorbereiten des Zeiteintrags ist ein Fehler aufgetreten. Bitte erneut versuchen.",
     "updateContactFailed": "Kontakt konnte nicht aktualisiert werden",
+    "contactGroupUpdated": "Kontaktgruppe aktualisiert",
+    "updateContactGroupFailed": "Kontaktgruppe konnte nicht aktualisiert werden",
     "updateClientFailed": "Kunde konnte nicht aktualisiert werden",
     "updateLocationFailed": "Standort konnte nicht aktualisiert werden",
     "deleteCommentFailed": "Kommentar konnte nicht gelöscht werden",
@@ -1260,7 +1262,13 @@
     "removeContactTitle": "Ticketkontakt entfernen?",
     "changeContactPrompt": "Kontakt, Bearbeiter und Beobachter werden über diese Änderung informiert, sofern Sie ihre Benachrichtigungen nicht ausschalten.",
     "changeContact": "Kontakt ändern",
-    "removeContact": "Kontakt entfernen"
+    "removeContact": "Kontakt entfernen",
+    "changeContactGroupTitle": "Kontaktgruppe des Tickets ändern?",
+    "removeContactGroupTitle": "Kontaktgruppe des Tickets entfernen?",
+    "changeContactGroup": "Gruppe ändern",
+    "removeContactGroup": "Gruppe entfernen",
+    "changeContactAndGroupTitle": "Kontakt und Gruppe des Tickets aktualisieren?",
+    "changeContactAndGroup": "Kontakt und Gruppe aktualisieren"
   },
   "properties": {
     "timeEntry": "Zeiteintrag",
@@ -1319,9 +1327,7 @@
     "billingProfileUnassigned": "Standardprofil verwenden",
     "billingProfileHint": "Wird nur verwendet, wenn kein Vertrag diese Arbeit einem Profil zuordnet.",
     "contactGroup": "Kontaktgruppe",
-    "contactGroupAssigned": "Gruppe zugewiesen",
-    "noContactGroup": "Keine Gruppe ausgewählt",
-    "selectContactGroup": "Kontaktgruppe auswählen"
+    "contactGroupAssigned": "Gruppe zugewiesen"
   },
   "settings": {
     "categories": {
@@ -2294,10 +2300,7 @@
       "useContactLocation": "Standort des Kontakts übernehmen",
       "remote": "Im Homeoffice",
       "contactGroup": "Kontaktgruppe",
-      "contactGroupAssigned": "Gruppe zugewiesen",
-      "noContactGroup": "Keine",
-      "selectContactGroup": "Kontaktgruppe auswählen",
-      "editContactGroup": "Kontaktgruppe bearbeiten"
+      "contactGroupAssigned": "Gruppe zugewiesen"
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",

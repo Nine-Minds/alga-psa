@@ -1143,7 +1143,8 @@
       "quickView": "Quick View",
       "editGroup": "Edit group",
       "deleteGroup": "Delete group",
-      "addGroup": "Add group"
+      "addGroup": "Add group",
+      "collapse": "Collapse members"
     },
     "table": {
       "name": "Group name",
@@ -1166,8 +1167,6 @@
       "prompt": "Delete \"{{name}}\"? Members are not deleted, only the group and its membership."
     },
     "edit": {
-      "title": "Edit group members",
-      "remove": "Remove",
       "addLabel": "Add contacts",
       "addBtn": "Add to group"
     },
@@ -1222,6 +1221,22 @@
     "create": {
       "clientLabel": "Client",
       "clientRequired": "Select a client first."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Loading group...",
+    "loadFailed": "Failed to load group."
+  },
+  "contactGroupMembers": {
+    "primary": "Primary",
+    "primaryHint": "First active member: used where only one address is allowed",
+    "orderHint": "Drag to reorder. The first active member is used where only one address is allowed.",
+    "reorder": "Reorder {{name}}",
+    "remove": "Remove {{name}}",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "phones": "Phone numbers"
     }
   }
 }

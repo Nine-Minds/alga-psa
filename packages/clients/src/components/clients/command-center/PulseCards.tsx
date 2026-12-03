@@ -800,16 +800,18 @@ export function NotesCard({ id, data, onOpen, className, t }: {
 
 // ── Client record ────────────────────────────────────────────────────────────
 
-export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenContact, className, t }: {
+export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenContact, onOpenContactGroup, className, t }: {
   id: string;
   data: ClientPulseRecord;
   onOpen: (() => void) | null;
   onOpenAdditionalInfo: (() => void) | null;
   onOpenContact?: ((contactId: string) => void) | null;
+  onOpenContactGroup?: ((groupId: string) => void) | null;
   className?: string;
   t: TFn;
 }) {
   const defaultContactId = data.defaultContactId;
+  const defaultContactGroupId = data.defaultContactGroupId;
   const { formatDate } = useFormatters();
   // W5: tax region + inbound domains were plumbing on the overview (they live
   // in the Details/Tax focus views); the card keeps the who-owns-this facts.
@@ -820,8 +822,12 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
     },
     {
       label: t('clientCommandCenter.record.defaultContact', { defaultValue: 'Default contact' }),
-      value: data.defaultContactName,
-      onClick: defaultContactId && onOpenContact ? () => onOpenContact(defaultContactId) : undefined,
+      value: data.defaultContactGroupName ?? data.defaultContactName,
+      onClick: defaultContactGroupId && onOpenContactGroup
+        ? () => onOpenContactGroup(defaultContactGroupId)
+        : defaultContactId && onOpenContact
+          ? () => onOpenContact(defaultContactId)
+          : undefined,
     },
     {
       label: t('clientCommandCenter.record.clientSince', { defaultValue: 'Client since' }),

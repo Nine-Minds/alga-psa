@@ -1143,7 +1143,8 @@
       "quickView": "Aperçu rapide",
       "editGroup": "Modifier le groupe",
       "deleteGroup": "Supprimer le groupe",
-      "addGroup": "Ajouter un groupe"
+      "addGroup": "Ajouter un groupe",
+      "collapse": "Masquer les membres"
     },
     "table": {
       "name": "Nom du groupe",
@@ -1166,8 +1167,6 @@
       "prompt": "Supprimer « {{name}} » ? Les membres ne sont pas supprimés, seul le groupe et son appartenance le sont."
     },
     "edit": {
-      "title": "Modifier les membres du groupe",
-      "remove": "Retirer",
       "addLabel": "Ajouter des contacts",
       "addBtn": "Ajouter au groupe"
     },
@@ -1222,6 +1221,22 @@
     "create": {
       "clientLabel": "Client",
       "clientRequired": "Sélectionnez d’abord un client."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Chargement du groupe...",
+    "loadFailed": "Impossible de charger le groupe."
+  },
+  "contactGroupMembers": {
+    "primary": "Principal",
+    "primaryHint": "Premier membre actif : utilisé lorsqu’une seule adresse est autorisée",
+    "orderHint": "Faites glisser pour réorganiser. Le premier membre actif est utilisé lorsqu’une seule adresse est autorisée.",
+    "reorder": "Réorganiser {{name}}",
+    "remove": "Retirer {{name}}",
+    "columns": {
+      "name": "Nom",
+      "email": "E-mail",
+      "phones": "Numéros de téléphone"
     }
   }
 }

@@ -8,6 +8,7 @@ import { Input } from './Input';
 import { Button } from './Button';
 import { ChevronDown, Plus, Search, Users } from 'lucide-react';
 import ContactAvatar from './ContactAvatar';
+import ContactGroupAvatar from './ContactGroupAvatar';
 import { EntityTagBadges } from './EntityChip';
 import type { IContact, IContactGroup } from '@alga-psa/types';
 import { useTranslation } from '../lib/i18n/client';
@@ -435,9 +436,12 @@ export const ContactPicker = ({
                 `}
               >
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-primary-700))]" aria-hidden="true">
-                    <Users className="h-3.5 w-3.5" />
-                  </span>
+                  <ContactGroupAvatar
+                    groupId={group.group_id}
+                    groupName={group.name}
+                    avatarUrl={group.avatarUrl ?? null}
+                    size="sm"
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="truncate">{group.name}</div>
                     <div className="text-xs text-[rgb(var(--color-text-500))] truncate">
@@ -587,9 +591,12 @@ export const ContactPicker = ({
                 />
               )}
               {selectedGroup && !selectedContact && (
-                <span className="flex h-5 w-6 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-primary-700))]" aria-hidden="true">
-                  <Users className="h-3.5 w-3.5" />
-                </span>
+                <ContactGroupAvatar
+                  groupId={selectedGroup.group_id}
+                  groupName={selectedGroup.name}
+                  avatarUrl={selectedGroup.avatarUrl ?? null}
+                  size="xs"
+                />
               )}
               <span className={!selectedContact && !selectedGroup ? 'text-gray-400' : ''}>
                 {selectedContact?.full_name ?? (!selectedGroup ? placeholder : '')}

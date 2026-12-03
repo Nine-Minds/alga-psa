@@ -19,7 +19,7 @@ import type {
   NormalizedRmmAlertSeverity,
   RmmAlertRuleActions,
 } from './contracts';
-import { resolveRmmTicketContactId } from './resolveContact';
+import { resolveRmmTicketContact } from './resolveContact';
 import { associateAssetWithTicket } from '../../services/assets/assetTicketAssociation';
 import {
   assertBillingProfileForClient,
@@ -91,7 +91,7 @@ export async function createTicketForAlert(
     priorityId: configuredPriorityId,
     policy: 'fallback',
   });
-  const contactId = await resolveRmmTicketContactId(trx, tenantId, {
+  const { contactId, contactGroupId } = await resolveRmmTicketContact(trx, tenantId, {
     clientId: params.clientId,
     mappingDefaultContactId: params.mappingDefaultContactId,
     assetId: params.assetId,
@@ -138,6 +138,7 @@ export async function createTicketForAlert(
       title,
       client_id: params.clientId,
       contact_name_id: contactId,
+      contact_group_id: contactGroupId,
       billing_profile_id: billingProfileId,
       status_id: defaultStatusId,
       priority_id: priorityId ?? null,

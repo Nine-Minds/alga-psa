@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "Failed to update description",
     "prepareTimeEntryFailed": "An error occurred while preparing the time entry. Please try again.",
     "updateContactFailed": "Failed to update contact",
+    "contactGroupUpdated": "Contact group updated",
+    "updateContactGroupFailed": "Failed to update contact group",
     "updateClientFailed": "Failed to update client",
     "updateLocationFailed": "Failed to update location",
     "deleteCommentFailed": "Failed to delete comment",
@@ -1372,7 +1374,13 @@
     "removeContactTitle": "Remove the ticket contact?",
     "changeContactPrompt": "The contact, assignee and watchers are told about this update unless you turn their notifications off.",
     "changeContact": "Change contact",
-    "removeContact": "Remove contact"
+    "removeContact": "Remove contact",
+    "changeContactGroupTitle": "Change the ticket contact group?",
+    "removeContactGroupTitle": "Remove the ticket contact group?",
+    "changeContactGroup": "Change group",
+    "removeContactGroup": "Remove group",
+    "changeContactAndGroupTitle": "Update the ticket contact and group?",
+    "changeContactAndGroup": "Update contact and group"
   },
   "properties": {
     "timeEntry": "Time Entry",
@@ -1431,9 +1439,7 @@
     "billingProfileUnassigned": "Use the default profile",
     "billingProfileHint": "Only used when no contract assigns this work to a profile.",
     "contactGroup": "Contact group",
-    "contactGroupAssigned": "Group assigned",
-    "noContactGroup": "No group selected",
-    "selectContactGroup": "Select a contact group"
+    "contactGroupAssigned": "Group assigned"
   },
   "settings": {
     "categories": {
@@ -2440,10 +2446,7 @@
       "useContactLocation": "Use contact's location",
       "remote": "Remote",
       "contactGroup": "Contact group",
-      "contactGroupAssigned": "Group assigned",
-      "noContactGroup": "None",
-      "selectContactGroup": "Select a contact group",
-      "editContactGroup": "Edit contact group"
+      "contactGroupAssigned": "Group assigned"
     },
     "timeline": {
       "subtitle": "Replies, time, and system changes in one place",
