@@ -12,8 +12,62 @@ ticket fixed-fee types/test registration and authorization coverage updates
 alongside this card's cadence behavior. No reset, branch rebuild or push.
 The old index.lock blocker no longer applies. Mission Control owns pushing.
 
-Bucket fallback repair and focused validation are recorded in the next entry.
+Bucket fallback repair and focused validation are recorded below.
 The excluded evidence directory remains untracked and untouched.
+
+## 2026-12-03: off-anchor bucket fallback repair and validation
+
+Merge `083f568613` has parents `105ea1a6f1` and `6f86e6f250`.
+`git rev-list --count HEAD..origin/main` is zero. The branch diff has the same
+294 paths before and after integration: no upstream-only paths leaked into the
+card and no card paths were dropped. The repair adds the generic bucket-test
+fixture (`server/src/test/unit/bucketUsageService.test.ts`), bringing the final
+card diff to 295 paths. Only four card paths overlapped upstream,
+listed in the integration entry above. Upstream added no billing-frequency or
+cadence-owner writers. The REST `ClientService.ts` remains identical to main;
+monthly valuation changes remain frequency-only. No schema or generated artifact
+inputs changed in this round, so regeneration was unnecessary.
+
+New bucket windows now read the actual client cycle window, or the client's
+persisted anchor through `normalizeAnchorSettingsForCycle` and
+`getBillingPeriodForDate`. Missing anchors use those canonical defaults
+(including rolling weekly/bi-weekly defaults), never the assignment start.
+Missing clients fail without writes. Contract cadence retains its assignment
+anchor. Recorded usage preservation is unchanged and tested separately.
+
+With a Wednesday December 2 assignment and Monday client boundaries, the weekly
+allowances are November 30–December 6 and December 7–13. Bi-weekly allowances
+anchored November 23 are November 23–December 6 and December 7–20. Sixty minutes
+on each December 6/7 date reconciles to 60 minutes and zero overage in each
+allowance. Materializing recurring periods afterwards, including a clipped first
+service period, reuses those same records and still reconciles to zero overage.
+Previously recorded off-anchor customer history is not rewritten.
+
+Validation actually run:
+
+- Both off-anchor regressions fail with the unmodified bucket implementation
+  from `083f568613`, reproducing the assignment-anchored windows.
+- Server runner: 131 tests passed, 1 failed across 11 suites. All 10 bucket,
+  weighted-burn, engine timing, invoice preview, client-period generation,
+  anchor validation and shared quote-builder suites passed (127 tests).
+  The additional read-authorization coverage suite passed 4 of its 5 tests.
+- Billing runner: 118 tests passed across 10 suites covering ClientContractsTab
+  lifecycle/renewals/i18n, atomic Quick Add, preset cadence notices and approval,
+  cadence frequency rules, rate impact and main's ticket fixed-fee windows.
+- `npx tsc --noEmit -p shared/tsconfig.json` and
+  `npx tsc --noEmit -p packages/billing/tsconfig.json` passed.
+- Working-tree and branch-diff whitespace checks passed.
+
+The authorization coverage check is **not green**. Running it with the original
+bucket code from the merge commit reproduces exactly the same 15 unpinned
+entries (contract-line semantics, service/configuration actions and REST
+controller methods) and stale `contractActions.getContractOverview` pin as the
+final code. This is a pre-repair baseline failure, not a passing check or a
+reason to expand this bucket repair into authorization changes.
+
+No browser or database was used this round; earlier verified browser and invoice
+reproduction evidence is retained. No external resources, production access,
+CI polling or push. The excluded evidence directory remains untouched.
 
 ## 2026-12-02: repair committed conflict markers
 

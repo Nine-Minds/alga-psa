@@ -796,7 +796,7 @@ container, production query, full-suite run or CI polling was performed this rou
 
 ## Main integration
 
-All five merges are committed as real two-parent merges: `06127ad4bf`
+The earlier five merges were committed as real two-parent merges: `06127ad4bf`
 (`f569cd1bda` + pinned main `7ead18eb06`), `012e32ba7f`
 (`06127ad4bf` + `6c7799c049`), `9955675204` (`a7d82d2f49` +
 `4074d85bf4`), `d0d1bd284e` (`23fac2f3a3` + `402bad55ed`) and `773b8f8a04`
@@ -854,8 +854,44 @@ validation reported zero errors or warnings; `git diff --check` passed. No schem
 changed, so OpenAPI and MCP artifacts did not need regeneration. Earlier invoice
 and browser evidence is retained; no database or browser was used this round.
 
-Fetch and staging were denied by the sandbox at the parent checkout's
-`FETCH_HEAD` and `index.lock`, respectively. No retry or push was made. Mission
-Control must commit these review fixes and integrate main from the host. The
-tracking main still contains 45 commits absent from HEAD; their integration is
-not claimed. See INTEGRATION.md for the handoff.
+Historical handoff: fetch and staging were denied in that round at
+`FETCH_HEAD` and `index.lock`. Those fixes are now committed and the blocker is
+resolved; the current integration and validation are recorded below.
+
+
+## Off-anchor bucket fallback repair and integration (2026-12-03)
+
+A weekly Monday client with an assignment starting Wednesday December 2 could
+put December 6 and 7 usage into one December 2–8 allowance when recurring periods
+were absent. Two 60-minute entries against a 60-minute allowance then created
+60 minutes of incorrect overage. New client-cadence fallback windows now use the
+actual client billing window, or the canonical client-anchor calculation
+(`getBillingPeriodForDate`), instead of the assignment anchor. The weekly windows
+are November 30–December 6 and December 7–13: each reconciles 60 used minutes
+against its own 60-minute allowance, with zero overage. Bi-weekly parity follows
+the client's reference date too. Missing schedule settings use the canonical
+calendar/rolling defaults; a missing client fails without creating usage.
+
+Existing recorded bucket history remains unchanged, separately from calculating
+new windows. Regressions cover both December 6/7 boundaries, reconciliation,
+subsequent materialization (including a clipped first service period), preserved
+old off-anchor history, absent settings, persisted client windows, and unchanged
+contract-cadence anchors. Both boundary regressions were first verified to fail
+with the pre-repair implementation.
+
+Merged all 60 missing upstream commits through `6f86e6f250` in two-parent merge
+`083f568613`. The card's 294-path diff is unchanged by integration; current main
+is an ancestor. The stale Git-metadata blocker is resolved. Main's pricing,
+atomic Quick Add, shared quote builder and cadence approvals remain intact.
+No API schema inputs changed, so artifacts did not need regeneration.
+
+Final validation: **249 tests passed**, with **20 suites fully passing**; one
+additional authorization-coverage suite passed 4 tests and failed 1. That failure
+reproduces with the original bucket code from the merge commit: the same 15
+unpinned entries and stale `contractActions.getContractOverview` pin. It is not
+claimed as green. Shared and billing application TypeScript checks passed, as
+did whitespace checks. [INTEGRATION.md](INTEGRATION.md) records the suite scope
+and baseline comparison. No new browser walkthrough, database work, production
+query, external resources, full-suite run, CI polling or push. Mission Control
+owns pushing. The REST client billing-cycle writer remains explicitly out of
+scope, as described above.

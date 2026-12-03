@@ -71,9 +71,13 @@ function buildBucketUsageTransaction(config: {
   billingFrequency?: string;
   /** `clients.billing_cycle` of the client the bucket line is assigned to. */
   clientBillingCycle?: string;
-  /** `client_contracts.start_date`, the anchor every derived window steps from. */
+  /** Persisted client schedule, independent of the assignment start. */
+  clientAnchor?: Record<string, unknown>;
+  clientMissing?: boolean;
+  clientCycleWindow?: { period_start_date: string; period_end_date: string };
+  /** `client_contracts.start_date`, used only for contract-cadence windows. */
   planStartDate?: string;
-  previousBucketUsage: BucketUsageRow;
+  previousBucketUsage?: BucketUsageRow;
   /**
    * The bucket's real `bucket_usage` rows. When supplied, every keyed read is
    * answered from them (instead of the call-ordered stubs), so a window the
@@ -191,7 +195,16 @@ function buildBucketUsageTransaction(config: {
           billing_frequency: config.billingFrequency ?? "monthly",
           cadence_owner: config.cadenceOwner,
           client_billing_cycle: config.clientBillingCycle ?? config.billingFrequency ?? "monthly",
+          owning_client_id: config.clientMissing ? null : "client-1",
         };
+      }
+
+      if (tableName === "client_billing_settings") {
+        return config.clientAnchor;
+      }
+
+      if (tableName === "client_billing_cycles") {
+        return config.clientCycleWindow;
       }
 
       if (tableName === "recurring_service_periods") {
@@ -292,7 +305,15 @@ function buildBucketUsageUpdateTransaction(config: {
     state.tablesCalled.push(tableName);
 
     const builder: any = {};
-    builder.where = vi.fn().mockImplementation(() => builder);
+    const rowFilters: Array<(row: Record<string, any>) => boolean> = [];
+    builder.where = vi.fn().mockImplementation((column, operator, value) => {
+      if (tableName === "time_entries" && column === "start_time") {
+        rowFilters.push((row) => operator === ">="
+          ? new Date(row.start_time).getTime() >= value.getTime()
+          : new Date(row.start_time).getTime() < value.getTime());
+      }
+      return builder;
+    });
     builder.andWhere = vi.fn().mockImplementation(() => builder);
     builder.whereIn = vi.fn().mockImplementation(() => builder);
     builder.whereNull = vi.fn().mockImplementation(() => builder);
@@ -303,7 +324,6 @@ function buildBucketUsageUpdateTransaction(config: {
     builder.andOnVal = vi.fn().mockImplementation(() => builder);
     builder.select = vi.fn().mockImplementation(() => builder);
     builder.sum = vi.fn().mockImplementation(() => builder);
-    const rowFilters: Array<(row: Record<string, any>) => boolean> = [];
     builder.whereRaw = vi.fn().mockImplementation((sql: string) => {
       const commercialOnly = commercialTimeEntryRowFilter(sql);
       if (!commercialOnly) throw new Error(`Unsupported whereRaw expression: ${sql}`);
@@ -471,9 +491,9 @@ describe("bucketUsageService period selection", () => {
   // fallback used to reject with UNSUPPORTED_BILLING_FREQUENCY the moment no
   // service-period row matched. Every client cycle has to land here.
   it.each([
-    { frequency: "weekly", periodStart: "2025-02-09", periodEnd: "2025-02-15" },
-    { frequency: "bi-weekly", periodStart: "2025-02-09", periodEnd: "2025-02-22" },
-    { frequency: "semi-annually", periodStart: "2024-12-15", periodEnd: "2025-06-14" },
+    { frequency: "weekly", periodStart: "2025-02-10", periodEnd: "2025-02-16" },
+    { frequency: "bi-weekly", periodStart: "2025-02-03", periodEnd: "2025-02-16" },
+    { frequency: "semi-annually", periodStart: "2025-01-01", periodEnd: "2025-06-30" },
   ])(
     "derives the bucket period from a $frequency client cycle when no service period matches",
     async ({ frequency, periodStart, periodEnd }) => {
@@ -482,6 +502,10 @@ describe("bucketUsageService period selection", () => {
         clientContractLineId: "plan-1",
         contractLineId: "plan-1",
         billingFrequency: frequency,
+        clientAnchor: {
+          billing_cycle_anchor_day_of_week: 1,
+          billing_cycle_anchor_reference_date: "2025-02-03T00:00:00Z",
+        },
         currentRecurringPeriod: null,
         previousRecurringPeriod: null,
         previousBucketUsage: {
@@ -511,6 +535,154 @@ describe("bucketUsageService period selection", () => {
     },
   );
 
+  it.each([
+    { frequency: "weekly", firstStart: "2026-11-30", secondEnd: "2026-12-13", next: "2026-12-14" },
+    { frequency: "bi-weekly", firstStart: "2026-11-23", secondEnd: "2026-12-20", next: "2026-12-21" },
+  ])("reconciles off-anchor $frequency usage into separate allowances before and after materialization", async ({ frequency, firstStart, secondEnd, next }) => {
+    const recorded: BucketUsageRow[] = [];
+    const bucket = {
+      bucket_id: "bucket-1", contract_line_id: "plan-1", total_minutes: 60,
+      allow_rollover: false, covers_all_services: false,
+    };
+    const base = {
+      cadenceOwner: "client" as const, clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: frequency, clientBillingCycle: frequency, planStartDate: "2026-12-02",
+      clientAnchor: {
+        billing_cycle_anchor_day_of_week: 1,
+        // December 7 is a Monday boundary on both schedules.
+        billing_cycle_anchor_reference_date: "2026-11-23T00:00:00Z",
+      },
+      currentRecurringPeriod: null, previousRecurringPeriod: null,
+      recordedBucketUsage: recorded, bucket,
+    };
+    const entries = ["2026-12-06", "2026-12-07"].map((date) => ({
+      entry_id: date, service_id: "service-1", billing_mode: "commercial",
+      start_time: `${date}T10:00:00Z`, end_time: `${date}T11:00:00Z`, billable_duration: 60,
+    }));
+    const windows = [
+      { date: "2026-12-06", start: firstStart, end: "2026-12-06", exclusiveEnd: "2026-12-07" },
+      { date: "2026-12-07", start: "2026-12-07", end: secondEnd, exclusiveEnd: next },
+    ];
+    const reconcile = async (record: BucketUsageRow) => {
+      const update = buildBucketUsageUpdateTransaction({
+        currentUsage: { ...record, ...bucket }, timeEntries: entries,
+        members: [{ bucket_id: "bucket-1", service_id: "service-1", burn_multiplier: 1 }],
+      });
+      await reconcileBucketUsageRecord(update.trx, record.usage_id);
+      expect(update.state.updates).toEqual([
+        { tableName: "bucket_usage", payload: { minutes_used: 60, overage_minutes: 0 } },
+      ]);
+      return update.state.updates[0].payload;
+    };
+
+    for (const window of windows) {
+      const { trx, state } = buildBucketUsageTransaction(base);
+      const created = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", window.date);
+      expect(state.insertedRecord).toMatchObject({
+        period_start: window.start, period_end: window.end, rolled_over_minutes: 0,
+      });
+      const record = { ...created, usage_id: `usage-${window.date}` };
+      recorded.push(record);
+      Object.assign(record, await reconcile(record));
+    }
+    expect(recorded).toHaveLength(2);
+    expect(recorded.reduce((sum, row) => sum + row.overage_minutes, 0)).toBe(0);
+    const beforeMaterialization = structuredClone(recorded);
+    for (const window of windows) {
+      const { trx, state } = buildBucketUsageTransaction({
+        ...base,
+        currentRecurringPeriod: {
+          schedule_key: "schedule-client",
+          // Materialization clips the first service period to the assignment.
+          service_period_start: window.date === "2026-12-06" ? "2026-12-02" : window.start,
+          service_period_end: window.exclusiveEnd,
+        },
+      });
+      const existing = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", window.date);
+      expect(existing).toEqual(recorded.find((row) => row.usage_id === `usage-${window.date}`));
+      expect(state.insertedRecord).toBeNull();
+      await reconcile(existing);
+    }
+    expect(recorded).toEqual(beforeMaterialization);
+  });
+
+  it.each([
+    { frequency: "weekly", start: "2026-11-30" },
+    { frequency: "bi-weekly", start: "2026-11-23" },
+  ])("uses a persisted $frequency client window when no anchor is configured", async ({ frequency, start }) => {
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: frequency, planStartDate: "2026-12-02",
+      currentRecurringPeriod: null, previousRecurringPeriod: null, recordedBucketUsage: [],
+      clientCycleWindow: { period_start_date: start, period_end_date: "2026-12-07" },
+    });
+    const record = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2026-12-06");
+    expect(record).toMatchObject({ period_start: start, period_end: "2026-12-06" });
+    expect(state.tablesCalled).not.toContain("client_billing_settings");
+  });
+
+  it.each([
+    { frequency: "weekly", end: "2026-12-12" },
+    { frequency: "bi-weekly", end: "2026-12-19" },
+    { frequency: "monthly", end: "2026-12-31" },
+  ])("uses canonical $frequency defaults without an anchor, never the assignment anchor", async ({ frequency, end }) => {
+    const { trx } = buildBucketUsageTransaction({
+      cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: frequency, planStartDate: "2026-12-02",
+      currentRecurringPeriod: null, previousRecurringPeriod: null, recordedBucketUsage: [],
+    });
+    const record = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2026-12-06");
+    expect(record).toMatchObject({
+      period_start: frequency === "monthly" ? "2026-12-01" : "2026-12-06", period_end: end,
+    });
+  });
+
+  it("does not invent a client schedule when the owning client is missing", async () => {
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      currentRecurringPeriod: null, previousRecurringPeriod: null, clientMissing: true,
+    });
+    await expect(findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2026-12-06"))
+      .rejects.toThrow("Client not found");
+    expect(state.insertedRecord).toBeNull();
+  });
+
+  it.each([false, true])("leaves previously recorded off-anchor history unchanged (materialized: %s)", async (materialized) => {
+    const history: BucketUsageRow = {
+      usage_id: "old-usage", tenant: "test-tenant", client_id: "client-1",
+      contract_line_id: "plan-1", service_catalog_id: "service-1", bucket_id: "bucket-1",
+      period_start: "2026-12-02", period_end: "2026-12-08",
+      minutes_used: 120, overage_minutes: 60, rolled_over_minutes: 0,
+    };
+    const before = { ...history };
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: "weekly", planStartDate: "2026-12-02",
+      clientAnchor: { billing_cycle_anchor_day_of_week: 1 },
+      currentRecurringPeriod: materialized ? {
+        schedule_key: "schedule-client", service_period_start: "2026-12-07", service_period_end: "2026-12-14",
+      } : null,
+      previousRecurringPeriod: null, recordedBucketUsage: [history],
+    });
+    const record = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2026-12-07");
+    expect(record).toEqual(before);
+    expect(history).toEqual(before);
+    expect(state.insertedRecord).toBeNull();
+  });
+
+  it("retains the assignment anchor for new contract-cadence windows", async () => {
+    const { trx, state } = buildBucketUsageTransaction({
+      cadenceOwner: "contract", clientContractLineId: "plan-1", contractLineId: "plan-1",
+      billingFrequency: "monthly", clientBillingCycle: "weekly", planStartDate: "2026-12-02",
+      clientAnchor: { billing_cycle_anchor_day_of_week: 1 },
+      currentRecurringPeriod: null, previousRecurringPeriod: null, recordedBucketUsage: [],
+    });
+    const record = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2026-12-07");
+    expect(record).toMatchObject({ period_start: "2026-12-02", period_end: "2027-01-01" });
+    expect(state.tablesCalled).not.toContain("client_billing_cycles");
+    expect(state.tablesCalled).not.toContain("client_billing_settings");
+  });
+
   // A PRESERVED legacy mismatch: the line still stores "quarterly" while its
   // client is billed monthly. The engine, the screens and the simulator all use
   // the client's month for such a line, so the bucket window and the rollover
@@ -522,6 +694,7 @@ describe("bucketUsageService period selection", () => {
       contractLineId: "plan-1",
       billingFrequency: "quarterly",
       clientBillingCycle: "monthly",
+      clientAnchor: { billing_cycle_anchor_day_of_month: 15 },
       currentRecurringPeriod: null,
       previousRecurringPeriod: null,
       previousBucketUsage: {
@@ -546,7 +719,7 @@ describe("bucketUsageService period selection", () => {
       "2025-02-10T00:00:00Z",
     );
 
-    // Monthly from the 2024-12-15 anchor. The stored quarterly value would have
+    // Monthly from the client's configured day-15 anchor. The stored quarterly value would have
     // produced 2024-12-15 — 2025-03-14.
     expect(state.insertedRecord).toMatchObject({ period_start: "2025-01-15", period_end: "2025-02-14" });
     expect(record).toMatchObject({ period_start: "2025-01-15", period_end: "2025-02-14" });

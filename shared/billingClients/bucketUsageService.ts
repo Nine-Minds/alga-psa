@@ -39,11 +39,13 @@
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { commercialTimeEntrySql } from '@alga-psa/types';
-import type { ISO8601String, IClientContractLine } from '@alga-psa/types';
+import type { BillingCycleType, ISO8601String, IClientContractLine } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db'; // Assuming needed if trx doesn't carry tenant context reliably
 import { toPlainDate, toISODate, toCalendarDateString } from '@alga-psa/core';
 import { BucketUsageError } from './bucketUsageErrors';
 import { canonicalCadenceName, effectiveBillingCadence } from './clientCadenceFrequencyRule';
+import { getBillingPeriodForDate, normalizeAnchorSettingsForCycle } from './billingCycleAnchors';
+import { dbDateObjectToDateOnly } from './dbDateOnly';
 import {
     computeWeightedMinutes,
     type AfterHoursRule,
@@ -106,7 +108,7 @@ interface UsageWindow {
 
 interface PeriodInfo extends UsageWindow {
     planId: string;
-    source: 'recurring_service_period' | 'plan_anchor';
+    source: 'recurring_service_period' | 'client_schedule' | 'plan_anchor';
     recurringScheduleKey: string | null;
     /**
      * The window the line's STORED frequency would have produced, set only when
@@ -462,6 +464,7 @@ async function calculatePeriod(
             'cc.start_date',
             'cl.billing_frequency',
             'cl.cadence_owner',
+            'cli.client_id as owning_client_id',
             'cli.billing_cycle as client_billing_cycle',
          )
         .orderBy('cc.start_date', 'desc')
@@ -472,6 +475,7 @@ async function calculatePeriod(
             start_date: ISO8601String;
             billing_frequency: string;
             cadence_owner: 'client' | 'contract' | null;
+            owning_client_id: string | null;
             client_billing_cycle: string | null;
         } | undefined>();
 
@@ -550,7 +554,51 @@ async function calculatePeriod(
     let billedWindow: UsageWindow | null;
     let storedFrequencyWindow: UsageWindow | null;
     try {
-        billedWindow = derivePlanAnchorWindow(planStartDate, targetDate, frequency);
+        if (recurringObligation.cadenceOwner === 'client') {
+            if (!clientPlan.owning_client_id) {
+                throw new Error('Client not found');
+            }
+            // Use an existing client window first (including rolling schedules).
+            // Otherwise use the same anchor/default rules as client invoicing;
+            // the assignment start must never become a client schedule anchor.
+            const cycle = await db.table('client_billing_cycles')
+                .where({ client_id: clientId, is_active: true })
+                .andWhere('period_start_date', '<=', targetDateISO)
+                .andWhere('period_end_date', '>', targetDateISO)
+                .orderBy('period_start_date', 'desc')
+                .first<{ period_start_date: ISO8601String; period_end_date: ISO8601String }>();
+            if (cycle) {
+                billedWindow = {
+                    periodStart: toPlainDate(cycle.period_start_date),
+                    periodEnd: toPlainDate(cycle.period_end_date).subtract({ days: 1 }),
+                    billingFrequency: frequency,
+                };
+            } else {
+                const settings = await db.table('client_billing_settings')
+                    .where({ client_id: clientId })
+                    .select('billing_cycle_anchor_day_of_month', 'billing_cycle_anchor_month_of_year',
+                        'billing_cycle_anchor_day_of_week', 'billing_cycle_anchor_reference_date')
+                    .first();
+                const billingCycle = (clientPlan.client_billing_cycle ?? 'monthly') as BillingCycleType;
+                const referenceDate = settings?.billing_cycle_anchor_reference_date;
+                const anchor = normalizeAnchorSettingsForCycle(billingCycle, {
+                    dayOfMonth: settings?.billing_cycle_anchor_day_of_month,
+                    monthOfYear: settings?.billing_cycle_anchor_month_of_year,
+                    dayOfWeek: settings?.billing_cycle_anchor_day_of_week,
+                    referenceDate: referenceDate instanceof Date
+                        ? `${dbDateObjectToDateOnly(referenceDate)}T00:00:00Z`
+                        : referenceDate ?? null,
+                });
+                const period = getBillingPeriodForDate(`${targetDateISO}T00:00:00Z`, billingCycle, anchor);
+                billedWindow = {
+                    periodStart: toPlainDate(period.periodStartDate),
+                    periodEnd: toPlainDate(period.periodEndDate).subtract({ days: 1 }),
+                    billingFrequency: billingCycle,
+                };
+            }
+        } else {
+            billedWindow = derivePlanAnchorWindow(planStartDate, targetDate, frequency);
+        }
         // A preserved legacy mismatch bills on the client's cycle but recorded
         // its bucket usage on the stored frequency's window, so that window is
         // carried alongside for the identity check the caller makes.
@@ -583,7 +631,7 @@ async function calculatePeriod(
     return {
         ...billedWindow,
         planId: clientPlan.contract_line_id,
-        source: 'plan_anchor',
+        source: recurringObligation.cadenceOwner === 'client' ? 'client_schedule' : 'plan_anchor',
         recurringScheduleKey: null,
         storedFrequencyWindow,
     };
@@ -593,9 +641,8 @@ async function calculatePeriod(
  * The window of `frequency` that contains `targetDate`, stepped out from the
  * plan's start date. Null for a cadence this module cannot step.
  *
- * Every client billing cycle has to land here: a client-cadence line stores the
- * client's cycle, so a weekly, bi-weekly or semi-annual client reaches this
- * fallback whenever no service-period row matches.
+ * Used for contract cadence and recovering recorded legacy usage windows only.
+ * New client-cadence windows are calculated from the client's schedule above.
  */
 function derivePlanAnchorWindow(
     planStartDate: Temporal.PlainDate,

@@ -35,6 +35,8 @@ type ClientContractRow = {
   contract_line_id: string;
   start_date: string;
   billing_frequency: string;
+  client_billing_cycle: string;
+  owning_client_id: string;
   cadence_owner: "client" | "contract" | null;
 };
 
@@ -44,6 +46,8 @@ const PRIMARY_ASSIGNMENT: ClientContractRow = {
   contract_line_id: "contract-line-1",
   start_date: "2025-01-01",
   billing_frequency: "monthly",
+  client_billing_cycle: "monthly",
+  owning_client_id: "client-1",
   cadence_owner: "client",
 };
 
