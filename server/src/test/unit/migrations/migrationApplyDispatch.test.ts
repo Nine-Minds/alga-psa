@@ -60,6 +60,7 @@ describe('executeMigrationJob dispatch', () => {
       tenantId: 'tenant-1',
       metadata: { user_id: 'user-1', migrationJobId: 'migration-1' },
       migrationJobId: 'migration-1',
+      migrationQueuedAt: expect.any(String),
       userId: 'user-1',
     });
     expect(row).toMatchObject({ state: 'queued', job_id: 'runner-job-42', queued_at: expect.any(Date) });

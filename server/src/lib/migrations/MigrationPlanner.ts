@@ -30,7 +30,7 @@ export class MigrationPlanner {
     private readonly tenant: string
   ) {}
 
-  async preflight(migrationJobId: string): Promise<PreflightResult> {
+  async preflight(migrationJobId: string, options: { applying?: boolean } = {}): Promise<PreflightResult> {
     const db = tenantDb(this.knex, this.tenant);
     const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
     if (!job) {
@@ -89,7 +89,7 @@ export class MigrationPlanner {
     await withTransaction(this.knex, async (trx) => {
       const tx = tenantDb(trx, this.tenant);
       await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        state,
+        ...(options.applying ? {} : { state }),
         preflighted_at: trx.fn.now(),
         updated_at: trx.fn.now(),
       });

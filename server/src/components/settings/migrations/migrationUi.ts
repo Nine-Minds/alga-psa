@@ -224,9 +224,10 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
     case 'queued':
     case 'applying':
       return ['run'];
+    case 'failed':
+      return ['configure', 'preflight', 'results'];
     case 'completed':
     case 'completed_with_errors':
-    case 'failed':
     case 'cancelled':
       return ['results'];
     case 'rejected':

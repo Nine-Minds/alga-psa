@@ -265,10 +265,14 @@ async function applyMigrationThroughIsolatedTemporalAndEventBus(
     await maintenanceSubscriber.registerMaintenanceJobSubscriber();
     eventBus = eventBusPackage.getEventBus();
 
+    const queuedAt = new Date().toISOString();
+    await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
+      .update({ state: 'queued', queued_at: queuedAt });
     const scheduled = await temporalRunner.scheduleJob('migration_apply', {
       tenantId: fixture.tenantId,
       userId: fixture.ownerUserId,
       migrationJobId,
+      migrationQueuedAt: queuedAt,
     });
     if (!scheduled.externalId) throw new Error('Temporal schedule did not return its workflow ID');
 

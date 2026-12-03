@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
+
+const state = vi.hoisted(() => ({ db: null as any, preflight: vi.fn(), apply: vi.fn() }));
+vi.mock('@/lib/db', () => ({ runWithTenant: async (_: string, fn: any) => fn() }));
+vi.mock('@/lib/db/db', () => ({ getConnection: async () => state.db }));
+vi.mock('@/lib/migrations/MigrationPlanner', () => ({ MigrationPlanner: class { preflight = state.preflight; } }));
+vi.mock('@/lib/migrations/appliers/MigrationDomainApplier', () => ({ MigrationDomainApplier: class { applyJob = state.apply; } }));
+import { reconcileMigrationRunnerFailure } from '../../../lib/migrations/migrationRunnerRecovery';
+import { handleMigrationApplyJob } from '../../../lib/jobs/handlers/migrationJobHandler';
+
+let fixture: ReturnType<typeof itilSqliteKnex>;
+const stamp = '2026-01-01T00:00:00.000Z';
+const message = (overrides = {}) => ({ id: 'runner', data: {
+  tenantId: 'tenant-a', userId: 'operator', migrationJobId: 'migration', jobServiceId: 'runner',
+  migrationQueuedAt: stamp, ...overrides,
+} }) as any;
+const job = () => state.db('migration_jobs').where({ tenant: 'tenant-a', migration_job_id: 'migration' }).first();
+beforeEach(async () => {
+  vi.clearAllMocks();
+  fixture = itilSqliteKnex(); state.db = fixture.db;
+  fixture.sqlite.function('set_config', (_name: string, _value: string, _local: number) => '');
+  fixture.sqlite.exec(`CREATE TABLE migration_jobs (tenant text, migration_job_id text, state text,
+    job_id text, queued_at text, started_at text, completed_at text, updated_at text, preflighted_at text,
+    error text, configuration text);
+    CREATE TABLE jobs (tenant text, job_id text, status text, metadata text);
+    CREATE TABLE migration_job_entities (tenant text, migration_job_id text, state text,
+      applied_count integer, skipped_count integer, failed_count integer);
+    CREATE TABLE migration_staged_records (tenant text, migration_job_id text, payload text);
+    CREATE TABLE migration_identity_mappings (tenant text, migration_job_id text, target_entity_id text);`);
+  for (const tenant of ['tenant-a', 'tenant-b']) {
+    await state.db('migration_jobs').insert({ tenant, migration_job_id: 'migration', state: 'queued', job_id: 'runner', queued_at: stamp, configuration: '{"board":"saved"}' });
+    await state.db('jobs').insert({ tenant, job_id: 'runner', status: 'failed', metadata: JSON.stringify({ error: 'Socket closed unexpectedly', serverExecution: { executionId: 'execution', status: 'queued' } }) });
+    await state.db('migration_job_entities').insert({ tenant, migration_job_id: 'migration', state: 'pending', applied_count: 0, skipped_count: 0, failed_count: 0 });
+    await state.db('migration_staged_records').insert({ tenant, migration_job_id: 'migration', payload: '{"created_at":"2020-01-01"}' });
+    await state.db('migration_identity_mappings').insert({ tenant, migration_job_id: 'migration', target_entity_id: 'retained' });
+  }
+  state.preflight.mockImplementation(async (_id, options) => {
+    expect(options).toEqual({ applying: true });
+    expect((await job()).state).toBe('applying');
+    return { state: 'ready' };
+  });
+  state.apply.mockResolvedValue({ failed: 0, cancelled: false });
+});
+afterEach(async () => fixture.close());
+
+describe('terminal dispatch reconciliation', () => {
+  it('exposes the Redis failure without discarding staging, configuration, or the identity ledger', async () => {
+    await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
+    expect(await job()).toMatchObject({ state: 'failed', error: expect.stringContaining('Socket closed unexpectedly'), configuration: '{"board":"saved"}', preflighted_at: null });
+    expect((await state.db('migration_jobs').where({ tenant: 'tenant-b' }).first()).state).toBe('queued');
+    expect(await state.db('migration_staged_records')).toHaveLength(2);
+    expect(await state.db('migration_identity_mappings')).toHaveLength(2);
+    await handleMigrationApplyJob(message());
+    expect(state.apply).not.toHaveBeenCalled();
+  });
+  it.each(['applying', 'completed', 'ready'])('preserves %s migrations even when a runner failed', async current => {
+    await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: current });
+    await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
+    expect((await job()).state).toBe(current);
+  });
+  it('preserves an active forwarded handler and a newer queued runner', async () => {
+    await state.db('jobs').where({ tenant: 'tenant-a' }).update({ metadata: JSON.stringify({ serverExecution: { status: 'processing' } }) });
+    await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
+    expect((await job()).state).toBe('queued');
+    await state.db('jobs').insert({ tenant: 'tenant-a', job_id: 'new-runner', status: 'processing', metadata: '{}' });
+    await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ job_id: 'new-runner' });
+    await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
+    expect(await job()).toMatchObject({ state: 'queued', job_id: 'new-runner' });
+  });
+});
+
+describe('migration handler attempt ownership', () => {
+  it('claims before preflight, completes, and ignores duplicate delivery', async () => {
+    await handleMigrationApplyJob(message());
+    expect((await job()).state).toBe('completed');
+    await handleMigrationApplyJob(message());
+    expect(state.apply).toHaveBeenCalledOnce();
+  });
+  it('allows a fast worker to claim before the scheduler links its runner', async () => {
+    await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ job_id: null });
+    await handleMigrationApplyJob(message());
+    expect(await job()).toMatchObject({ state: 'completed', job_id: 'runner' });
+  });
+  it.each([{ migrationQueuedAt: '2025-01-01T00:00:00.000Z' }, { jobServiceId: 'old-runner' }])('rejects stale attempt %j before preflight or apply', async overrides => {
+    await handleMigrationApplyJob(message(overrides));
+    expect(state.preflight).not.toHaveBeenCalled();
+    expect(state.apply).not.toHaveBeenCalled();
+    expect((await job()).state).toBe('queued');
+  });
+  it.each([false, true])('late completion (failure=%s) cannot overwrite a newer attempt', async fail => {
+    state.apply.mockImplementation(async () => {
+      await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: 'queued', job_id: 'new-runner', queued_at: '2026-02-01' });
+      if (fail) throw new Error('old failure');
+      return { failed: 0 };
+    });
+    if (fail) await expect(handleMigrationApplyJob(message())).rejects.toThrow('old failure');
+    else await handleMigrationApplyJob(message());
+    expect(await job()).toMatchObject({ state: 'queued', job_id: 'new-runner', error: null });
+  });
+  it('stops before applying if ownership was lost during preflight', async () => {
+    state.preflight.mockImplementation(async () => {
+      await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: 'queued', job_id: 'new-runner' });
+      return { state: 'ready' };
+    });
+    await handleMigrationApplyJob(message());
+    expect(state.apply).not.toHaveBeenCalled();
+  });
+});

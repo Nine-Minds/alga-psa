@@ -10,13 +10,14 @@ export interface MigrationApplyJobData extends Record<string, unknown> {
   userId: string;
   migrationJobId: string;
   jobServiceId?: string;
+  migrationQueuedAt?: string;
 }
 
 /**
  * Background application of a staged migration job.
  *
- * Order of operations: re-preflight (a stale plan never applies against a
- * moved target), mark applying, run the dependency-ordered appliers with
+ * Order of operations: claim this attempt, re-preflight (a stale plan never
+ * applies against a moved target), run the dependency-ordered appliers with
  * per-batch transactions and cancellation checkpoints, then record the
  * truthful terminal state. Every mutation-outcome-identity write happens
  * inside MigrationDomainApplier's batch transactions; this handler only
@@ -50,16 +51,27 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>): 
     if (!migrationJob) {
       throw new Error(`Migration job ${migrationJobId} was not found for tenant ${tenantId}`);
     }
-    if (!['queued', 'applying'].includes(migrationJob.state)) {
-      throw new Error(`Migration job ${migrationJobId} is in state ${migrationJob.state}; not runnable.`);
-    }
+    const runnerJobId = job.data.jobServiceId ?? job.id;
+    const queuedAt = job.data.migrationQueuedAt ?? migrationJob.queued_at;
+    // Claim before preflight so duplicate or late deliveries cannot apply a
+    // newer attempt. Legacy payloads require an already linked runner ID.
+    if (!job.data.migrationQueuedAt && migrationJob.job_id !== runnerJobId) return;
+    const claim = await db.table('migration_jobs').where({
+      migration_job_id: migrationJobId, state: 'queued', queued_at: queuedAt,
+    }).where(builder => builder.whereNull('job_id').orWhere('job_id', runnerJobId)).update({
+      state: 'applying', job_id: runnerJobId, started_at: knex.fn.now(), updated_at: knex.fn.now(),
+    });
+    if (!claim) return;
+    const attempt = () => db.table('migration_jobs').where({
+      migration_job_id: migrationJobId, job_id: runnerJobId, queued_at: queuedAt, state: 'applying',
+    });
 
     try {
       // A stale plan never applies: preflight re-runs immediately before apply.
       const planner = new MigrationPlanner(knex, tenantId);
-      const preflight = await planner.preflight(migrationJobId);
+      const preflight = await planner.preflight(migrationJobId, { applying: true });
       if (preflight.state === 'blocked') {
-        await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+        await attempt().update({
           state: 'blocked',
           error: 'Preflight re-check before apply found blocking issues; nothing was applied.',
           updated_at: knex.fn.now(),
@@ -67,11 +79,8 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>): 
         return;
       }
 
-      await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        state: 'applying',
-        started_at: migrationJob.started_at ?? knex.fn.now(),
-        updated_at: knex.fn.now(),
-      });
+      const stillOwned = await attempt().update({ updated_at: knex.fn.now() });
+      if (!stillOwned) return;
       // Progress counters describe the current run; reset before applying.
       await db
         .table('migration_job_entities')
@@ -87,15 +96,16 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>): 
           ? 'completed_with_errors'
           : 'completed';
 
-      await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+      await attempt().update({
         state: terminalState,
         completed_at: knex.fn.now(),
         error: null,
         updated_at: knex.fn.now(),
       });
     } catch (error) {
-      await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+      await attempt().update({
         state: 'failed',
+        completed_at: knex.fn.now(),
         error: (error as Error).message,
         updated_at: knex.fn.now(),
       });
