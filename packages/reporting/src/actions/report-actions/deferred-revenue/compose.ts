@@ -144,7 +144,7 @@ export function buildDeferredRevenueReportFromData(
       hourBlockDetails: [],
     });
   }
- 
+
   for (const [key, rollforward] of hoursRollforward) {
     const { clientId, currencyCode } = parseKey(key);
     const existing = clientRows.get(key);

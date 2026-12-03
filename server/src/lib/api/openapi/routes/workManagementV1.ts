@@ -202,6 +202,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       url: zOpenApi.string().url().optional().describe('Optional link-out for the ticket; any URL accepted by the ticket create schema. Omit or supply a valid URL; null is rejected.'),
       client_id: zOpenApi.string().guid().optional(),
       board_id: zOpenApi.string().guid().optional(),
+      assigned_to: zOpenApi.string().guid().nullable().optional(),
+      assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400.'),
       priority_id: zOpenApi.string().guid().optional(),
       status_id: zOpenApi.string().guid().optional(),
       severity_id: zOpenApi.string().guid().optional().describe('Optional severity reference (same tenant); stored as a nullable UUID. Distinct from numeric itil_impact/itil_urgency; null is rejected.'),
@@ -250,6 +252,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       category_id: zOpenApi.string().guid().nullable().optional().describe('Parent category, or null to clear the classification.'),
       subcategory_id: zOpenApi.string().guid().nullable().optional().describe('Child of category_id, or null when the selected category has no subcategory.'),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
+      assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400. Null clears the team while keeping the assignee and additional agents.'),
       priority_id: zOpenApi.string().guid().optional(),
       attributes: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
@@ -312,6 +315,58 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       text: zOpenApi.string().optional(),
       color: zOpenApi.string().optional(),
       background_color: zOpenApi.string().optional(),
+    }),
+  );
+
+  const TagAssignment = registry.registerSchema(
+    'WorkV1TagAssignment',
+    zOpenApi.object({
+      tag_id: zOpenApi.string().guid(),
+      tag_text: zOpenApi.string(),
+      tagged_id: zOpenApi.string().guid(),
+      tagged_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+      background_color: zOpenApi.string().nullable(),
+      text_color: zOpenApi.string().nullable(),
+      tenant: zOpenApi.string().guid(),
+      created_at: zOpenApi.string().datetime().optional(),
+      updated_at: zOpenApi.string().datetime().optional(),
+    }).describe('REST tag assignment fields. board_id and created_by are not part of this response contract.'),
+  );
+  const TagByIdResponse = registry.registerSchema(
+    'WorkV1TagByIdResponse',
+    zOpenApi.object({ data: TagAssignment }),
+  );
+  const EntityTagsResponse = registry.registerSchema(
+    'WorkV1EntityTagsResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        total_tags: zOpenApi.number().int(),
+      }),
+    }),
+  );
+  const EntityTagsCreatedResponse = registry.registerSchema(
+    'WorkV1EntityTagsCreatedResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        created_count: zOpenApi.number().int(),
+      }),
+    }),
+  );
+  const EntityTagsReplacedResponse = registry.registerSchema(
+    'WorkV1EntityTagsReplacedResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        replaced_count: zOpenApi.number().int(),
+      }),
     }),
   );
 
@@ -436,6 +491,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'delete', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Remove tags from entity', description: 'Removes tag set from entity route params/body.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'List tags for entity', description: 'Lists tags attached to entity route params.', family: 'tag' },
     { method: 'post', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Attach tags to entity', description: 'Adds tags to entity route params/body.', family: 'tag' },
+    { method: 'put', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Replace entity tags', description: 'Replaces the tag set attached to an entity.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/search', summary: 'Search tags', description: 'Searches tags via ApiTagController.search().', family: 'tag' },
     { method: 'delete', path: '/api/v1/tags/{id}', summary: 'Delete tag', description: 'Deletes tag UUID.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/{id}', summary: 'Get tag', description: 'Gets tag UUID.', family: 'tag' },
@@ -444,13 +500,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/tags/{id}/text', summary: 'Update tag text', description: 'Updates tag display text.', family: 'tag' },
 
     { method: 'get', path: '/api/v1/tickets', summary: 'List tickets', description: 'Lists tickets via ApiTicketController.list() with authorization-aware pagination. `sort` is validated against an allowlist (unknown values return 400) and supports latest_activity_at, which is also selectable through `fields`.', family: 'ticket' },
-    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/search', summary: 'Search tickets', description: 'Searches tickets via ApiTicketController.search().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/stats', summary: 'Get ticket stats', description: 'Returns ticket aggregate stats for authorized tickets.', family: 'ticket' },
     { method: 'delete', path: '/api/v1/tickets/{id}', summary: 'Delete ticket', description: 'Deletes ticket UUID.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}', summary: 'Get ticket', description: 'Gets ticket UUID with authorization check.', family: 'ticket' },
-    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'put', path: '/api/v1/tickets/{id}/assignment', summary: 'Update ticket assignment', description: 'Updates the primary ticket assignment, with optional per-operation notification suppression.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}/comments', summary: 'List ticket comments', description: 'Lists comments for ticket UUID.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/{id}/comments', summary: 'Add ticket comment', description: 'Adds a comment to the ticket, with optional per-operation notification suppression.', family: 'ticket' },
@@ -735,6 +791,18 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         description: 'Conflict: the period overlaps an existing period, is closed (reopen it first), or has time sheets that block the change.',
         schema: ApiError,
       };
+    }
+
+    if (def.method === 'get' && def.path === '/api/v1/tags/{id}') {
+      responses[200] = { description: 'Tag assignment. The response omits board_id and created_by.', schema: TagByIdResponse };
+    } else if (def.path === '/api/v1/tags/entity/{entityType}/{entityId}') {
+      if (def.method === 'get') {
+        responses[200] = { description: 'Tag assignments for the entity; assignment objects omit board_id and created_by.', schema: EntityTagsResponse };
+      } else if (def.method === 'post') {
+        responses[201] = { description: 'Created tag assignments; assignment objects omit board_id and created_by.', schema: EntityTagsCreatedResponse };
+      } else if (def.method === 'put') {
+        responses[200] = { description: 'Replacement tag assignments; assignment objects omit board_id and created_by.', schema: EntityTagsReplacedResponse };
+      }
     }
 
     if (def.path.includes('/{id}') || def.path.includes('/{taskId}') || def.path.includes('/{sessionId}') || def.path.includes('/{entityId}')) {
@@ -1034,6 +1102,16 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'WorkV1TicketCategoriesQuery',
     zOpenApi.object({ board_id: zOpenApi.string().uuid().optional().describe('Filter categories to this board.') }),
   );
+  const TicketPrioritiesQuery = registry.registerSchema(
+    'WorkV1TicketPrioritiesQuery',
+    zOpenApi.object({
+      board_id: zOpenApi
+        .string()
+        .uuid()
+        .optional()
+        .describe('Return only the priorities this board accepts.'),
+    }),
+  );
   const TicketCommentUpdateBody = registry.registerSchema(
     'WorkV1TicketCommentUpdateBody',
     zOpenApi.object({ comment_text: zOpenApi.string().min(1).max(5000).describe('Updated comment text (1–5000 visible chars).') }),
@@ -1153,8 +1231,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/priorities',
     summary: 'List ticket priorities',
-    description: 'Returns the tenant ticket priorities (item_type=ticket), ordered by name, each with is_from_itil_standard. A board whose priority_type is itil accepts only ITIL priorities; any other board only the custom ones.',
+    description: 'Returns the tenant ticket priorities (item_type=ticket), ordered by name, each with is_from_itil_standard and itil_priority_level. With board_id, only the priorities that board accepts: a board whose priority_type is itil accepts only ITIL priorities, any other board only the custom ones.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { query: TicketPrioritiesQuery },
     responses: ticketStdResponses({ code: 200, description: 'Ticket priorities.' }, false),
     extensions: ticketExt('read'), edition: 'both',
   });
@@ -1293,8 +1372,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     category_id: zOpenApi.string().guid().nullable().optional().describe('Category on that board; a subcategory requires its parent category.'),
     subcategory_id: zOpenApi.string().guid().nullable().optional(),
     priority_id: zOpenApi.string().guid().nullable().optional().describe('Priority. Resolve with GET /api/v1/tickets/priorities first.'),
-    itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional(),
-    itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional(),
+    itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored.'),
+    itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused.'),
     tags: zOpenApi.array(zOpenApi.string().min(1).max(100)).max(50).optional().describe('Tag text applied to the created ticket (tag definitions are created as needed).'),
     custom_fields: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional().describe('Custom field values copied onto the ticket.'),
     offer_for_manual_use: zOpenApi.boolean().optional().describe('Whether the template is offered for manual ticket creation. Defaults to true; turn it off for templates only recurring schedules use.'),

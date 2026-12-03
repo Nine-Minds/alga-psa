@@ -686,7 +686,8 @@
       "duplicate": "Esta asignación de contrato del cliente ya existe.",
       "missingField": "Falta un campo obligatorio del contrato del cliente.",
       "missingFieldNamed": "Falta un campo obligatorio del contrato del cliente: {{field}}.",
-      "alreadyActiveScheduled": "Este contrato ya está activo y comienza el {{startDate}}; no hay nada que activar."
+      "alreadyActiveScheduled": "Este contrato ya está activo y comienza el {{startDate}}; no hay nada que activar.",
+      "clientScopeDenied": "Permiso denegado: no puede cambiar las asignaciones de contrato de este cliente"
     },
     "cycle": {
       "cannotCreateNext": "No se puede crear el siguiente ciclo de facturación en este momento"

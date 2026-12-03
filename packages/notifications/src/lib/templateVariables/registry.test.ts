@@ -88,6 +88,21 @@ describe("email template variable registry", () => {
     ).toBe("raw-html");
   });
 
+  it("types every description rendition as raw-html so the editor inserts triple braces", () => {
+    for (const templateName of Object.keys(templateVariableRegistry)) {
+      for (const variable of templateVariableRegistry[templateName].variables) {
+        if (
+          variable.path !== "ticket.description" &&
+          variable.path !== "ticket.descriptionHtml"
+        )
+          continue;
+        expect(variable.type, `${templateName}/${variable.path}`).toBe(
+          "raw-html",
+        );
+      }
+    }
+  });
+
   it("strictly renders every locale using registry examples", () => {
     const templates = inventory.categories.flatMap(
       (category) => category.templates,

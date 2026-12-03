@@ -428,7 +428,7 @@
       "spareSeatTerms": "Utilisez maintenant un poste payant disponible. Le nombre total de postes dans le groupe reste le même.",
       "confirmSpareSeat": "Confirmer l’utilisation d’un poste payant",
       "keepSeat": "Conserver ce poste",
-      "refresh": "Actualiser l’essai",
+      "refresh": "Actualiser le statut",
       "returnToTrial": "Revenir à l’essai du poste client",
       "notice": {
         "invitationSaved": "Invitation enregistrée. Réessayez l’envoi ci-dessous.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Impossible de charger les tableaux disponibles.",
-        "actionFailed": "Impossible de terminer cette action. Actualisez l’essai et réessayez.",
+        "actionFailed": "Impossible de terminer cette action. Actualisez le statut et réessayez.",
         "paymentFailed": "Le paiement n’a pas abouti. Vérifiez l’état de l’essai."
       }
     },
@@ -577,20 +577,15 @@
         "ended": "Terminé"
       }
     },
-    "portableExport": {
-      "title": "Exporter l'espace de travail",
-      "description": "Téléchargez une archive portable et chiffrée des enregistrements et fichiers de votre espace de travail.",
-      "recovery": "Conservez la phrase secrète de récupération en lieu sûr. Sans elle, l'archive ne peut pas être ouverte.",
-      "connections": "L'archive contient les enregistrements de votre espace de travail et les fichiers qui y sont stockés. Les enregistrements et associations de documents, ainsi que l'historique du temps, du planning, des réunions et des conversations, ne sont pas encore inclus et arriveront dans une version ultérieure. La facturation, les données privées du MSP et les secrets d'intégration ne sont pas inclus.",
-      "passphrase": "Phrase secrète de récupération",
-      "confirmPassphrase": "Confirmer la phrase secrète de récupération",
-      "download": "Préparer et télécharger l'archive",
-      "requested": "Votre demande s’ouvre dans un nouvel onglet. La préparation peut prendre quelques minutes ; votre navigateur téléchargera le fichier lorsqu’il sera prêt.",
-      "loadError": "Vous ne pouvez pas exporter cet espace de travail avec vos accès actuels.",
-      "lengthError": "Utilisez une phrase secrète comprise entre 16 et 1024 octets UTF-8.",
-      "matchError": "Les phrases secrètes de récupération doivent correspondre.",
-      "unavailable": "L'export de l'espace de travail n'est pas disponible dans cette édition.",
-      "loading": "Chargement…"
+    "ampExport": {
+      "title": "Exporter l’espace de travail",
+      "description": "Téléchargez un paquet AMP contenant les données et les fichiers de votre espace de travail.",
+      "download": "Préparer et télécharger le paquet AMP",
+      "requested": "La demande s’ouvre dans un nouvel onglet. Votre navigateur téléchargera le paquet dès qu’il sera prêt.",
+      "unavailable": "L’exportation n’est pas disponible dans cette édition.",
+      "loadError": "L’exportation est indisponible. Actualisez la page et réessayez.",
+      "loading": "Chargement…",
+      "security": "Le paquet contient des données sensibles. Conservez-le en lieu sûr. Les identifiants et les secrets des fournisseurs sont exclus."
     },
     "acceptance": {
       "accept": "Accepter et activer l’espace de travail",
@@ -667,7 +662,17 @@
       "capacity": "{{allocated}} sur {{count}} postes cogérés alloués.",
       "openClient": "Configurer l’informatique cogérée pour ce client",
       "readOnly": "La cogestion informatique est en lecture seule pour cet espace de travail. Les relations existantes sont affichées ; une nouvelle configuration n'est pas disponible.",
-      "slaPriorities": "Correspondances de priorité SLA"
+      "slaPriorities": "Correspondances de priorité SLA",
+      "archive": "Archives",
+      "clientsHeading": "Clients en cogestion",
+      "searchPlaceholder": "Rechercher des clients…",
+      "accessType": "Type d'accès",
+      "trialBadge": "Essai gratuit",
+      "trialNote": "Les postes d’essai gratuit ne sont pas prélevés sur votre pool de postes achetés.",
+      "trialSeats": "{{total}} (essai)",
+      "emptyNone": "Aucun client en cogestion pour le moment",
+      "emptyNoneDescription": "Ouvrez la fiche d'un client et configurez la cogestion informatique dans son onglet Cogestion pour le voir ici.",
+      "clearSearch": "Effacer la recherche"
     },
     "provisioning": {
       "administrator": "Administrateur",
@@ -977,12 +982,19 @@
       "projectNotFound": "Ce projet n’est pas disponible. Il n’est peut-être plus partagé avec vous."
     },
     "sla": {
-      "title": "Priorités SLA en cogestion",
-      "description": "Choisissez laquelle de vos priorités, et donc lequel de vos objectifs SLA, s’applique lorsqu’un client escalade un ticket de chaque priorité.",
+      "title": "Correspondances de priorité SLA",
+      "description": "Lorsque l'équipe informatique d'un client vous escalade un ticket, choisissez la priorité qu'il reçoit chez vous, et donc l'objectif SLA qui s'applique.",
       "missingPolicy": "Aucune politique SLA n’est configurée",
       "settings": "Gérer les politiques SLA",
       "mappingFor": "La priorité client {{name}} correspond à",
-      "unmapped": "Non associée"
+      "unmapped": "Non associée",
+      "loading": "Chargement des correspondances de priorité SLA…",
+      "emptyTitle": "Aucun client n'escalade encore",
+      "emptyDescription": "Les correspondances s'appliquent aux clients dont l'équipe informatique travaille dans son propre espace connecté et vous escalade des tickets. Pour en connecter un, ouvrez le client et configurez la cogestion dans son onglet Cogestion.",
+      "emptyAction": "Aller aux clients",
+      "client": "Client",
+      "cardHint": "Les modifications s'appliquent aux escalades commencées après l'enregistrement ; les escalades ouvertes conservent leur objectif actuel.",
+      "discard": "Annuler les modifications"
     },
     "section": {
       "title": "Cogestion",
@@ -1310,7 +1322,9 @@
     "whoNeedsSeat": {
       "label": "Qui a besoin d'un poste ?",
       "answer": "Uniquement les techniciens de vos clients. Les personnes qui ne font que soumettre des tickets sont gratuites, et vos propres techniciens sont couverts par vos licences AlgaPSA."
-    }
+    },
+    "backToOverview": "IT cogérée",
+    "trialSeatsNote": "Votre poste d’essai gratuit s’ajoute et n’est pas compté ici."
   },
   "common": {
     "cancel": "Annuler",

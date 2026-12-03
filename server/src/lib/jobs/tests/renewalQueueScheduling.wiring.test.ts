@@ -55,7 +55,8 @@ describe('renewal queue scheduling wiring', () => {
     expect(renewalHandlerSource).toContain("updates.status = 'pending';");
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_key = nextCycleKey;');
     expect(renewalHandlerSource).toContain('updates.created_ticket_id = null;');
-    expect(renewalHandlerSource).toContain('updates.created_draft_contract_id = null;');
+    // Only explicit replacement may unlink a negotiated successor, even after a cycle roll.
+    expect(renewalHandlerSource).not.toContain('updates.created_draft_contract_id = null;');
     expect(renewalHandlerSource).toContain("await tenantScopedTable(knex, 'client_contracts', tenantId)");
     expect(renewalHandlerSource).toContain('.update({');
     expect(renewalHandlerSource).toContain('upsertedCount += 1;');
@@ -63,7 +64,11 @@ describe('renewal queue scheduling wiring', () => {
 
   it('T252: computes and persists decision_due_date plus renewal cycle boundaries for eligible contracts', () => {
     expect(renewalHandlerSource).toContain('const decisionDueDate = normalizeOptionalDateOnly(normalized.decision_due_date);');
-    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
+    // Fixed-term rows keep the current term's first day (recorded by the auto-renewal
+    // extension pass); only evergreen rows re-derive it from the stored annual cycle.
+    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.end_date)');
+    expect(renewalHandlerSource).toContain('? normalizeOptionalDateOnly(normalized.current_term_start_date)');
+    expect(renewalHandlerSource).toContain(': normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
     expect(renewalHandlerSource).toContain('const nextCycleEnd = normalizeOptionalDateOnly(normalized.renewal_cycle_end);');
     expect(renewalHandlerSource).toContain('updates.decision_due_date = decisionDueDate;');
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_start = nextCycleStart;');
@@ -208,8 +213,11 @@ describe('renewal queue scheduling wiring', () => {
   });
 
   it('generates renewal queue entries for evergreen contracts via annual-cycle normalization', () => {
-    expect(renewalHandlerSource).toContain('const normalized = normalizeClientContract(row as any) as unknown as Record<string, unknown>;');
-    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
+    // Tenant-business-date normalization is exercised by processRenewalQueueHandler.test.ts.
+    // An evergreen row has no end date, so the cycle start comes from the normalized
+    // annual window rather than from the current fixed term's first day.
+    expect(renewalHandlerSource).toContain('const nextCycleStart = normalizeOptionalDateOnly(normalized.end_date)');
+    expect(renewalHandlerSource).toContain(': normalizeOptionalDateOnly(normalized.renewal_cycle_start);');
     expect(renewalHandlerSource).toContain('const nextCycleEnd = normalizeOptionalDateOnly(normalized.renewal_cycle_end);');
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_key = nextCycleKey;');
     expect(renewalHandlerSource).toContain('if (!decisionDueDate || decisionDueDate < today || decisionDueDate > horizonDate) {');
@@ -219,7 +227,8 @@ describe('renewal queue scheduling wiring', () => {
     expect(renewalHandlerSource).toContain('const previousCycleKey =');
     expect(renewalHandlerSource).toContain('const nextCycleKey =');
     expect(renewalHandlerSource).toContain('const cycleChanged =');
-    expect(renewalHandlerSource).toContain('const shouldNormalizeStatus = !isKnownRenewalStatus(currentStatus) || cycleChanged;');
+    expect(renewalHandlerSource).toContain("const protectedDecision = currentStatus === 'non_renewing' || Boolean((row as any).created_draft_contract_id);");
+    expect(renewalHandlerSource).toContain('const shouldNormalizeStatus = !isKnownRenewalStatus(currentStatus) || (cycleChanged && !protectedDecision);');
     expect(renewalHandlerSource).toContain("updates.status = 'pending';");
     expect(renewalHandlerSource).toContain('updates.renewal_cycle_key = nextCycleKey;');
     expect(renewalHandlerSource).toContain('if (cycleChanged) {');

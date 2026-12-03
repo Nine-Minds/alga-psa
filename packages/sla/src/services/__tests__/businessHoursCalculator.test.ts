@@ -6,6 +6,7 @@ import {
   calculateDeadline,
   getRemainingBusinessMinutes,
   formatRemainingTime,
+  BusinessHoursScheduleError,
   type BusinessTimeResult
 } from '../businessHoursCalculator';
 import type { IBusinessHoursScheduleWithEntries, IBusinessHoursEntry, IHoliday } from '../../types';
@@ -46,7 +47,149 @@ function create24x7Schedule(): IBusinessHoursScheduleWithEntries {
   };
 }
 
+// Helper mirroring rows read back from Postgres `time` columns (HH:MM:SS).
+function createDbFormatSchedule(
+  timezone: string = 'UTC',
+  holidays: IHoliday[] = []
+): IBusinessHoursScheduleWithEntries {
+  const entries: IBusinessHoursEntry[] = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+    entry_id: String(day),
+    schedule_id: 'db',
+    day_of_week: day,
+    start_time: '08:00:00',
+    end_time: '18:00:00',
+    is_enabled: day >= 1 && day <= 5
+  }));
+
+  return {
+    schedule_id: 'db-schedule',
+    schedule_name: 'DB 08-18',
+    timezone,
+    is_default: true,
+    is_24x7: false,
+    entries,
+    holidays
+  };
+}
+
 describe('businessHoursCalculator', () => {
+  describe('schedules with no reachable business time', () => {
+    const allDisabled: IBusinessHoursScheduleWithEntries = {
+      ...createDbFormatSchedule('UTC'),
+      entries: createDbFormatSchedule('UTC').entries.map((entry) => ({ ...entry, is_enabled: false }))
+    };
+    const start = new Date('2024-01-16T15:00:00.000Z');
+
+    it('throws instead of returning a partial deadline', () => {
+      expect(() => calculateDeadline(allDisabled, start, 60)).toThrow(BusinessHoursScheduleError);
+      expect(() => calculateDeadline(allDisabled, start, 60)).toThrow(/no reachable business time/);
+      expect(() => calculateDeadline({ ...allDisabled, entries: [] }, start, 60)).toThrow(BusinessHoursScheduleError);
+      expect(() => getNextBusinessHoursStart(allDisabled, start)).toThrow(BusinessHoursScheduleError);
+    });
+
+    it('throws when every enabled window is inverted or empty', () => {
+      const inverted: IBusinessHoursScheduleWithEntries = {
+        ...createDbFormatSchedule('UTC'),
+        entries: createDbFormatSchedule('UTC').entries.map((entry) => ({
+          ...entry, start_time: '18:00:00', end_time: '08:00:00'
+        }))
+      };
+      expect(() => calculateDeadline(inverted, start, 60)).toThrow(BusinessHoursScheduleError);
+    });
+
+    it('throws on a malformed stored time and on an unusable target', () => {
+      const malformed: IBusinessHoursScheduleWithEntries = {
+        ...createDbFormatSchedule('UTC'),
+        entries: createDbFormatSchedule('UTC').entries.map((entry) => ({ ...entry, end_time: '6pm' }))
+      };
+      expect(() => calculateDeadline(malformed, start, 60)).toThrow(/Invalid business hours time/);
+      expect(() => calculateDeadline(createDbFormatSchedule('UTC'), start, Number.NaN)).toThrow(BusinessHoursScheduleError);
+      expect(() => calculateDeadline(createDbFormatSchedule('UTC'), start, -5)).toThrow(BusinessHoursScheduleError);
+    });
+
+    it('reports zero elapsed minutes and no next start rather than inventing one', () => {
+      const result = calculateElapsedBusinessMinutes(allDisabled, start, new Date('2024-01-23T15:00:00.000Z'));
+      expect(result.businessMinutes).toBe(0);
+      expect(result.isWithinBusinessHours).toBe(false);
+      expect(result.nextBusinessHoursStart).toBeUndefined();
+    });
+
+    it('still reaches a schedule open one day a week behind a long run of holidays', () => {
+      const sparse: IBusinessHoursScheduleWithEntries = {
+        ...createDbFormatSchedule('UTC'),
+        entries: createDbFormatSchedule('UTC').entries.map((entry) => ({ ...entry, is_enabled: entry.day_of_week === 1 })),
+        holidays: ['2024-01-22', '2024-01-29'].map((date, index) => ({
+          holiday_id: `h${index}`, holiday_name: date, holiday_date: date, is_recurring: false
+        }))
+      };
+      // Tuesday -> Mondays 22nd and 29th are holidays -> Monday 5 February.
+      expect(calculateDeadline(sparse, start, 30).toISOString()).toBe('2024-02-05T08:30:00.000Z');
+    });
+
+    it('keeps 24x7 schedules on plain elapsed time even with no entries', () => {
+      expect(calculateDeadline(create24x7Schedule(), new Date('2024-01-13T22:00:00.000Z'), 48 * 60).toISOString())
+        .toBe('2024-01-15T22:00:00.000Z');
+    });
+  });
+
+  describe('stored HH:MM:SS schedule times', () => {
+    const schedule = createDbFormatSchedule('UTC');
+    // 2024-01-16 is a Tuesday.
+    const tuesday3pm = new Date('2024-01-16T15:00:00.000Z');
+
+    it('carries a multi-day target past the first closing time', () => {
+      expect(calculateDeadline(schedule, tuesday3pm, 8 * 60).toISOString())
+        .toBe('2024-01-17T13:00:00.000Z');
+      expect(calculateDeadline(schedule, tuesday3pm, 48 * 60).toISOString())
+        .toBe('2024-01-23T13:00:00.000Z');
+    });
+
+    it('treats opening as inclusive and closing as exclusive', () => {
+      expect(isWithinBusinessHours(schedule, new Date('2024-01-16T08:00:00.000Z'))).toBe(true);
+      expect(isWithinBusinessHours(schedule, new Date('2024-01-16T17:59:59.999Z'))).toBe(true);
+      expect(isWithinBusinessHours(schedule, new Date('2024-01-16T18:00:00.000Z'))).toBe(false);
+      expect(isWithinBusinessHours(schedule, new Date('2024-01-16T07:59:59.999Z'))).toBe(false);
+    });
+
+    it('makes a target exhausted exactly at close due at close', () => {
+      expect(calculateDeadline(schedule, tuesday3pm, 180).toISOString())
+        .toBe('2024-01-16T18:00:00.000Z');
+    });
+
+    it('starts a ticket created exactly at or after close on the next opening', () => {
+      expect(calculateDeadline(schedule, new Date('2024-01-16T18:00:00.000Z'), 60).toISOString())
+        .toBe('2024-01-17T09:00:00.000Z');
+      expect(calculateDeadline(schedule, new Date('2024-01-16T22:30:00.000Z'), 60).toISOString())
+        .toBe('2024-01-17T09:00:00.000Z');
+      expect(getNextBusinessHoursStart(schedule, new Date('2024-01-16T18:00:00.000Z')).toISOString())
+        .toBe('2024-01-17T08:00:00.000Z');
+    });
+
+    it('counts a full day as 600 business minutes', () => {
+      const result = calculateElapsedBusinessMinutes(
+        schedule,
+        new Date('2024-01-16T00:00:00.000Z'),
+        new Date('2024-01-17T00:00:00.000Z')
+      );
+      expect(result.businessMinutes).toBe(600);
+    });
+
+    it('gives the same answer for HH:MM and HH:MM:SS entries', () => {
+      const shortFormat: IBusinessHoursScheduleWithEntries = {
+        ...schedule,
+        entries: schedule.entries.map((entry) => ({
+          ...entry,
+          start_time: entry.start_time.slice(0, 5),
+          end_time: entry.end_time.slice(0, 5)
+        }))
+      };
+      for (const minutes of [1, 179, 180, 181, 600, 2880]) {
+        expect(calculateDeadline(shortFormat, tuesday3pm, minutes).toISOString())
+          .toBe(calculateDeadline(schedule, tuesday3pm, minutes).toISOString());
+      }
+    });
+  });
+
   describe('isWithinBusinessHours', () => {
     describe('with standard business hours', () => {
       let schedule: IBusinessHoursScheduleWithEntries;

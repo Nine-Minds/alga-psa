@@ -4,6 +4,7 @@ import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { IHourBlock } from '@alga-psa/types';
 import { toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
 import { Temporal } from '@js-temporal/polyfill';
+import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
 
 export interface ExpiringHourBlocksNotificationJobData extends Record<string, unknown> {
   tenantId: string;
@@ -83,7 +84,10 @@ async function processNotificationsForThreshold(
   const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
   const targetDate = Temporal.PlainDate.from(today).add({ days: daysBeforeExpiration }).toString();
 
-  let query = (tenantScopedTable(knex, 'hour_blocks', tenant) as Knex.QueryBuilder<IHourBlock, IHourBlock[]>)
+  // Activation stores the successor immediately, but ownership changes only on its start date.
+  // Use the same tenant-business-date owner as the portal and prepaid balance alerts.
+  let query = (tenantScopedTable(knex, 'hour_blocks as hb', tenant) as Knex.QueryBuilder<IHourBlock, IHourBlock[]>)
+    .select('hb.*', knex.raw('? as contract_line_id', [blockOwnerAtDate(knex, tenant, today, 'contract_line_id')]))
     .where('status', 'active')
     .whereNotNull('expiration_date')
     .where('remaining_minutes', '>', 0)

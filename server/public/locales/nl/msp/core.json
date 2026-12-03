@@ -113,6 +113,8 @@
     "signOut": "Afmelden",
     "coManaged": "Gezamenlijk beheerde IT",
     "coManagedArchive": "Archief gezamenlijk beheer",
+    "coManagedSla": "SLA-prioriteitstoewijzingen",
+    "coManagedExport": "Werkruimte exporteren",
     "coManagedAdministration": "Toegang en beheer",
     "assetsAudits": "Locatieaudits"
   },

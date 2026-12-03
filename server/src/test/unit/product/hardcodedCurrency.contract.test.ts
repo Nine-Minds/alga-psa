@@ -435,6 +435,12 @@ const KNOWN_HARDCODED_CURRENCY_ARGS: Record<
     count: 1,
     why: "simulator invoice-view formatting has no viewer locale; stable fallback until locale threading lands",
   },
+  // Recurring-discount netting in the simulator renders its own trace strings,
+  // the same way the compute modules below do.
+  "ee/server/src/lib/billing/simulator/applyScenarioDiscounts.ts": {
+    count: 1,
+    why: "simulator compute trace strings; tenant-locale threading deferred to simulator work",
+  },
   "packages/billing/src/lib/billing/compute/computeBucketCharges.ts": {
     count: 1,
     why: "simulator compute trace strings; tenant-locale threading deferred to simulator work",

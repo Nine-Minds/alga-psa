@@ -2,6 +2,75 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-01 — Ticket team assignment follows one rule on every write path
+
+**Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`
+
+Team assignment used to be applied only by `PUT`/`DELETE /api/v1/tickets/{id}/team`. Other writes changed `assigned_to` and the additional agents directly, so a ticket's team could go stale. The same team rule now runs on REST, the web app, inbound webhook updates, CSV import, bundle propagation, co-managed handoffs, Teams sync and user deactivation.
+
+**Changes:**
+
+- `PUT /api/v1/tickets/{id}` now accepts `assigned_team_id` (uuid or `null`). `POST /api/v1/tickets` already accepted it and now applies the same rule.
+- Supplying a team keeps an explicit or existing `assigned_to`. Otherwise the team lead becomes the assignee. Active team members are added as additional agents.
+- A team without a lead is refused with `400` ("The selected team does not have a team lead"). An unknown team returns `404`.
+- `"assigned_team_id": null` clears the team and keeps the assignee and additional agents.
+- **Behavior change:** setting `assigned_to` to `null` without supplying `assigned_team_id` in the same request now also removes the team and all additional agents. Send the team id alongside the cleared assignee to keep the team.
+- An explicit `assigned_team_id` on create takes precedence over the board's default-assignee routing.
+- A bundled child whose master syncs updates refuses a team-only patch that would fill its locked assignee, the same as a direct `assigned_to` change.
+- `TICKET_ASSIGNED` is published from REST and inbound-webhook writes when the write supplies a team, carrying `assignedTeamId`. On REST it suppresses contact and internal notifications, because `TICKET_UPDATED` already notifies the resolved assignee and resources.
+
+## 2026-12-01 — Board kind, per-board ITIL categories and board type switch
+
+**Affected endpoints:** `POST /api/v1/boards`, `PUT /api/v1/boards/{id}`, `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`, `POST /api/v1/tickets/from-asset`
+
+Board create, update, delete and type switch now run through the same lifecycle as the settings screen. The board-field rules are described in full in `docs/itil/itil-integration.md`.
+
+**Changes:**
+
+- `category_type` and `priority_type` must be equal (`custom` or `itil`). A create or update that would leave them different is refused with `400`. A board that already holds a mixed pair keeps accepting other edits.
+- Changing both kinds on `PUT /api/v1/boards/{id}` is a board type switch. Switching to `itil` seeds the ITIL priorities if missing and the board's own copy of the standard categories. Switching to `custom` requires at least one custom ticket priority. The board's default priority is re-settled for the new kind. No ticket, inbound default, template, schedule or SLA assignment changes.
+- Every ITIL board created over REST gets its own copy of the 35 standard categories and, on AlgaPSA tenants, the "ITIL Standard" SLA policy if the tenant has none (assigned unless the board already has a policy). Previously categories were shared tenant-wide and only the first ITIL board worked correctly.
+- `display_itil_impact` and `display_itil_urgency` are still accepted on board create and update for compatibility but are no longer persisted.
+- Ticket writes check that `category_id` belongs to the ticket's board and `subcategory_id` is its child, and refuse a mismatch with `400`. A standard category id from another ITIL board is translated to this board's copy first. The checks only run when the write changes the priority, category, subcategory or board.
+
+## 2026-11-28 — Invoice finalize and apply-credit derive status from recorded payments
+
+**Affected endpoints:** `POST /api/v1/invoices/{id}/finalize`, `POST /api/v1/invoices/{id}/credit`
+
+Finalizing used to set status `sent` every time, even when the invoice already had payments recorded. Payments stay on an invoice when it is unfinalized, so an invoice that was paid, unfinalized, edited and finalized again lost its payment status.
+
+**Changes:**
+
+- Finalize sets the status from net recorded payments (payments less refunds): `sent` when nothing is paid, `partially_applied` when `total_amount - credit_applied - net_paid` is still above 0, `paid` when that balance is 0 or less. Credit alone never yields `paid`. The finalize engine is shared with the MSP app, so both produce the same status.
+- Apply credit no longer overwrites the status written while the credit was applied. It derives the status the same way and computes the balance due from total, credit and net payments. `INVOICE_STATUS_CHANGED` is published only when the derived status differs from the status before the credit was applied, and a prepaid replenishment invoice is settled when the derived status is `paid`.
+- `draft`, `cancelled` and `void` are never replaced by a payment status.
+- A one-time migration re-derives the status of existing finalized invoices in `sent`, `paid` or `partially_applied` that have recorded payments, so `GET` and list responses for those invoices may show a different `status` after upgrade. Drafts, cancelled and void invoices are not changed.
+
+## 2026-11-27 — `GET /api/v1/assets/stats` reports asset value per currency
+
+**Affected endpoint:** `GET /api/v1/assets/stats`
+
+Asset value used to be one number added up across every asset regardless of currency, and the published schema described it as a sum of a `purchase_price` column that does not exist.
+
+**Changes:**
+
+- New `asset_value_by_currency`: an object keyed by ISO currency code. Each value is the sum of `purchase_cost` for readable assets in that currency. An asset with no `purchase_cost_currency` is counted under the tenant's default currency. Assets with no `purchase_cost` are not counted, and the object is `{}` when no asset has a cost. Amounts in different currencies are never added together.
+- `total_asset_value` is now present only when every valued asset uses the same currency, together with new `total_asset_value_currency`. A tenant with no valued assets gets `0` in its default currency. **Inventories with more than one currency no longer receive `total_asset_value`.** Read `asset_value_by_currency` instead.
+- All three value fields are omitted (not reported as partial totals) when `purchase_cost` or `purchase_cost_currency` is redacted or closed to the caller for any readable asset.
+- The OpenAPI schema now matches what the endpoint returns. The statistics object is `data` itself, with no nested `data` and no `_links`. The schema also documents `deployed_assets`, and `assets_by_client` includes every client.
+
+## 2026-11-27 — `GET /api/v1/software/search` works with API keys
+
+**Affected endpoint:** `GET /api/v1/software/search`
+
+Calls authenticated with `x-api-key` always failed with `500`, because the route did not pass the key's identity to the search action. Session callers were not affected.
+
+**Changes:**
+
+- API-key callers now get `200` with the paginated results. The search runs as the key's user, requires `asset:read`, and applies record-level read authorization.
+- Missing or invalid credentials return `401`, and a co-managed workspace still awaiting acceptance returns `409` (`CO_MANAGED_NOT_ACTIVE`). Both use the standard `{ "error": { "code", "message" } }` body. A caller without `asset:read` gets `403`, and invalid parameters get `400`, with the route's existing `{ "error": "<message>" }` body. Other failures are still `500`.
+- `limit` is documented as 1–100, matching what the route already enforced (the schema said 200). `limit=101` or more returns `400`.
+
 ## 2026-11-24 — Portal invitations: resend by invitation state, configurable validity
 
 **Affected endpoints:** `POST /api/v1/clients/{id}/portal-invitations`, `POST /api/v1/portal-invitations/bulk`
@@ -336,6 +405,18 @@ Ticket templates (title, description, board, category, priority, ITIL values, ta
 - `POST /tickets/templates/{templateId}/instantiate` creates one ticket and returns it in the same shape as `POST /tickets`. Body: `client_id` (required), `contact_name_id`, `location_id`, `asset_ids`, `assigned_to`, `status_id`, `due_date`, `suppressContactNotifications`, `suppressInternalNotifications`. The ticket gets the template's tags, custom fields and checklist items and records `created_from_template_id`. Title tokens (`{{client}}`, `{{contact}}`, `{{due_date}}`, `{{month}}`, `{{year}}`) are filled in from the request.
 - Templates can now be bound to one client: `client_id` on a template is `null` (every client) or one client UUID. `GET /tickets/templates?client_id=…` returns that client's templates plus the tenant-wide ones, and instantiating a client-bound template for a different client is refused with `400`. Deleting a client deactivates and detaches its templates; merging clients moves them to the surviving client.
 - Permissions: `ticket_template:read` to list and read, `create`/`update`/`delete` for the writes, and `ticket:create` plus `ticket_template:read` to instantiate. Internal (MSP) callers only — the endpoints are not part of the client-portal API.
+
+## 2026-11-02 — Tag assignment response fields corrected
+
+**Affected endpoints:** `GET /api/v1/tags/{id}`, `GET /api/v1/tags/entity/{entityType}/{entityId}`, `POST /api/v1/tags/entity/{entityType}/{entityId}`, and `PUT /api/v1/tags/entity/{entityType}/{entityId}`
+
+Tag assignment responses no longer include `board_id` or `created_by`. Those values are not required to identify or display an assignment. This removes both fields from the public assignment response and removes their use in REST assignment read-back; the reduced-schema test specifically verifies behavior when `tag_definitions.board_id` is absent. `created_by` remains used by the mapping write and UI authorization paths. Assignment responses continue to include `tag_id`, `tag_text`, `tagged_id`, `tagged_type`, `background_color`, `text_color`, `tenant`, and `created_at` when available.
+
+**Compatibility and versioning decision:** This removes response fields and is a breaking change for clients that consume either field. The endpoint path remains under `/api/v1`; this correction ships with the `1.7.0` server release (version bump from `1.6.17`). Integrations must stop depending on `board_id` and `created_by` in assignment responses. The OpenAPI contract now describes the narrowed assignment shape.
+
+The implementation also uses the same schema-safe assignment projection for entity GET, GET-by-ID, POST read-back, and PUT replacement. PUT replacement remains atomic on insertion or read-back failure.
+
+This verifies tolerance of the exercised reduced schema. It does not identify the original undefined column reported by YourColo or establish that the customer incident is resolved; deployment evidence is still required.
 
 ## 2026-10-28 — Duplicate time sheets blocked per user and period
 

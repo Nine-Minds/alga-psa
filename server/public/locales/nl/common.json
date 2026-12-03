@@ -1455,7 +1455,8 @@
     "toDate": "Tot",
     "noResults": "Geen resultaten gevonden",
     "searchPlaceholder": "Zoeken...",
-    "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen"
+    "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
+    "selected": "Geselecteerd"
   },
   "pickers": {
     "addNewClient": "Nieuwe klant toevoegen",
@@ -1484,7 +1485,9 @@
     "filterByStatus": "Filteren op status",
     "statusFilter": "Statusfilter",
     "boards": "Borden",
-    "inactiveSuffix": "(Inactief)"
+    "inactiveSuffix": "(Inactief)",
+    "searchClients": "Klanten zoeken...",
+    "noClientsFound": "Geen klanten gevonden."
   },
   "serviceTypeSelect": {
     "placeholder": "Servicetype selecteren...",

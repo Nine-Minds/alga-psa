@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../lib/assignableAgents';
 import { ticketCreatorName } from './ticketCreatorName';
 import React, { useState, useEffect, useRef } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
@@ -34,6 +35,7 @@ import { formatTicketLocationDisplay } from '../../lib/formatTicketLocation';
 import { contactLocationSuggestion, requesterLocationLine } from '../../lib/requesterLocation';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import TicketMaterialsCard from './TicketMaterialsCard';
+import TicketFixedFeeServicesCard from './TicketFixedFeeServicesCard';
 import TicketWatchListCard from './TicketWatchListCard';
 import TicketTimeEntries from './TicketTimeEntries';
 import { TicketStopwatchControls } from './TicketStopwatchControls';
@@ -1338,7 +1340,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   isProcessingAgentsRef.current = false;
                 }
               }}
-              users={availableAgents.filter(agent => agent.user_id !== ticket.assigned_to)}
+              users={assignableAgentsOf(availableAgents).filter(agent => agent.user_id !== ticket.assigned_to)}
               size="sm"
               placeholder={t('properties.selectAdditionalAgents', 'Select additional agents...')}
               onUserClick={disableAgentSchedule ? undefined : onAgentClick}
@@ -1366,6 +1368,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
       />}
 
 
+      {dataSource.capabilities.fixedFeeServices && !hideMaterials && ticket.ticket_id && ticket.client_id && (
+        <TicketFixedFeeServicesCard ticketId={ticket.ticket_id} />
+      )}
       {!hideMaterials && ticket.ticket_id && ticket.client_id && (
         <TicketMaterialsCard
           ticketId={ticket.ticket_id}

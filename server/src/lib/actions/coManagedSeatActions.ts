@@ -238,6 +238,7 @@ export const getCoManagedCombinedOverviewAction = withAuth(async (user, { tenant
     .map((row) => ({
       shape: 'seat' as const, clientId: row.clientId, clientName: row.clientName,
       state: row.state, seats: row.seats, usedSeats: row.state === 'ended' ? null : row.usedSeats, relationshipId: null, key: row.arrangementId,
+      ...(row.trial ? { trial: true } : {}),
     }));
   if ((await admits('co-managed', tenant)).admitted || (await serves('co-managed', tenant)).served) {
     const actor = await coManagedBrowserActor(user, tenant);

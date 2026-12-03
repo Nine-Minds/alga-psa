@@ -15,6 +15,7 @@ import type {
   ServiceContractLineCoverage,
 } from '@alga-psa/types';
 import {
+  blockOwnerAtDate,
   getAvailableHourBlockMinutes,
   getContractLineCoverageForClient,
   getContractLineCoverageRowsForClient,
@@ -768,13 +769,19 @@ export const listHourBlocks = withAuth(async (
       const blocksQuery = scopedDb.table('hour_blocks as hb') as Knex.QueryBuilder;
       scopedDb.tenantJoin(blocksQuery, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
       scopedDb.tenantJoin(blocksQuery, 'invoices as inv', 'hb.source_invoice_id', 'inv.invoice_id', { type: 'left' });
-      // Contract-issued blocks (contract_line_id set) show their owning contract in the Source column.
-      scopedDb.tenantJoin(blocksQuery, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      // A future renewal handoff must not change today's Source label or owner IDs.
+      const today = (await resolveTenantToday(trx, tenant)).toString();
+      blocksQuery.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
+      });
       scopedDb.tenantJoin(blocksQuery, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const rows = await blocksQuery
         .where({ 'hb.client_id': clientId })
         .select(
           'hb.*',
+          trx.raw('? as contract_line_id', [blockOwnerAtDate(trx, tenant, today, 'contract_line_id')]),
+          trx.raw('? as client_contract_id', [blockOwnerAtDate(trx, tenant, today, 'client_contract_id')]),
           'sc.service_name as service_name',
           'inv.invoice_number as invoice_number',
           'inv.status as invoice_status',
@@ -873,12 +880,18 @@ export const getHourBlockDetail = withAuth(async (
       const blockQuery = scopedDb.table('hour_blocks as hb') as Knex.QueryBuilder;
       scopedDb.tenantJoin(blockQuery, 'invoices as inv', 'hb.source_invoice_id', 'inv.invoice_id', { type: 'left' });
       scopedDb.tenantJoin(blockQuery, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
-      scopedDb.tenantJoin(blockQuery, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      const today = (await resolveTenantToday(trx, tenant)).toString();
+      blockQuery.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
+      });
       scopedDb.tenantJoin(blockQuery, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const block = await blockQuery
         .where({ 'hb.block_id': blockId })
         .select(
           'hb.*',
+          trx.raw('? as contract_line_id', [blockOwnerAtDate(trx, tenant, today, 'contract_line_id')]),
+          trx.raw('? as client_contract_id', [blockOwnerAtDate(trx, tenant, today, 'client_contract_id')]),
           'inv.invoice_number as invoice_number',
           'inv.status as invoice_status',
           'sc.service_name as service_name',
