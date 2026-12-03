@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import { createRequire } from 'node:module';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from './_dbTestUtils';
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
@@ -124,6 +125,52 @@ describe('ticket_materials.billing_mode migration', () => {
       .toMatchObject({ billing_mode: 'billable', contract_id: null });
     await expect(db('ticket_materials').where({ tenant, ticket_material_id: id }).update({ billing_mode: 'free' }))
       .rejects.toThrow(/ticket_materials_billing_mode_check/);
+  });
+
+  // ticket_materials is populated in production, so the CHECK lands NOT VALID and the
+  // (tenant, contract_id) index is built CONCURRENTLY by the follow-up migration.
+  // After a full migrate the CHECK must be validated and the index valid; re-running the
+  // follow-up from the half-applied state (NOT VALID CHECK, missing index)
+  // must finish both.
+  it('validates the billing_mode CHECK and builds the contract index concurrently', async () => {
+    const CHECK = 'ticket_materials_billing_mode_check';
+    const INDEX = 'idx_ticket_materials_contract';
+    const state = async () => {
+      const { rows: [check] } = await db.raw(
+        'SELECT convalidated FROM pg_constraint WHERE conname = ? AND conrelid = ?::regclass',
+        [CHECK, 'ticket_materials'],
+      );
+      const { rows: [index] } = await db.raw(
+        `SELECT i.indisvalid, pg_get_indexdef(i.indexrelid) AS def
+           FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+          WHERE c.relname = ? AND i.indrelid = ?::regclass`,
+        [INDEX, 'ticket_materials'],
+      );
+      return { validated: check?.convalidated ?? null, indexValid: index?.indisvalid ?? null, def: index?.def ?? null };
+    };
+
+    expect(await state()).toMatchObject({ validated: true, indexValid: true });
+    expect((await state()).def).toMatch(/\(tenant, contract_id\)/);
+
+    const followUp = createRequire(import.meta.url)(
+      '../../../../server/migrations/20261203100100_validate_ticket_material_billing_mode.cjs',
+    );
+    expect(followUp.config).toEqual({ transaction: false });
+
+    await db.raw(`ALTER TABLE ticket_materials DROP CONSTRAINT ${CHECK}`);
+    await db.raw(
+      `ALTER TABLE ticket_materials ADD CONSTRAINT ${CHECK} ` +
+        `CHECK (billing_mode IN ('billable', 'non_billable', 'contract_covered')) NOT VALID`,
+    );
+    await db.raw(`DROP INDEX ${INDEX}`);
+    expect(await state()).toMatchObject({ validated: false, indexValid: null });
+
+    await followUp.up(db);
+    expect(await state()).toMatchObject({ validated: true, indexValid: true });
+
+    // Idempotent: a second run leaves the validated CHECK and valid index in place.
+    await followUp.up(db);
+    expect(await state()).toMatchObject({ validated: true, indexValid: true });
   });
 
   it('deleting the contract nulls only contract_id, keeping tenant and the row', async () => {

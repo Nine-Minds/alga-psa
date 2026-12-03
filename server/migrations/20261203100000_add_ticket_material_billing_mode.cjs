@@ -19,6 +19,10 @@
  *     detach materials explicitly by nulling ticket_materials.contract_id first.
  * The FK goes through ensureCompositeFk, which skips it when `contracts` and
  * `ticket_materials` differ in Citus distribution.
+ *
+ * ticket_materials already holds rows, so the CHECK is added NOT VALID here (no
+ * full-table scan under ACCESS EXCLUSIVE). 20261203100100 validates it and
+ * builds the (tenant, contract_id) index CONCURRENTLY outside a transaction.
  */
 
 const { ensureCompositeFk } = require('./utils/citusDistribution.cjs');
@@ -26,7 +30,6 @@ const { ensureCompositeFk } = require('./utils/citusDistribution.cjs');
 const TABLE = 'ticket_materials';
 const CHECK = 'ticket_materials_billing_mode_check';
 const FK = 'ticket_materials_tenant_contract_id_foreign';
-const INDEX = 'idx_ticket_materials_contract';
 
 async function contractFkOnDelete(knex) {
   const { rows: [{ v }] } = await knex.raw("SELECT current_setting('server_version_num')::int AS v");
@@ -41,13 +44,12 @@ exports.up = async function up(knex) {
   await knex.raw(`ALTER TABLE ${TABLE} DROP CONSTRAINT IF EXISTS ${CHECK}`);
   await knex.raw(
     `ALTER TABLE ${TABLE} ADD CONSTRAINT ${CHECK} ` +
-      `CHECK (billing_mode IN ('billable', 'non_billable', 'contract_covered'))`,
+      `CHECK (billing_mode IN ('billable', 'non_billable', 'contract_covered')) NOT VALID`,
   );
 
   if (!(await knex.schema.hasColumn(TABLE, 'contract_id'))) {
     await knex.raw(`ALTER TABLE ${TABLE} ADD COLUMN contract_id UUID NULL`);
   }
-  await knex.raw(`CREATE INDEX IF NOT EXISTS ${INDEX} ON ${TABLE} (tenant, contract_id)`);
 
   await ensureCompositeFk(knex, {
     table: TABLE,
@@ -61,7 +63,6 @@ exports.up = async function up(knex) {
 
 exports.down = async function down(knex) {
   await knex.raw(`ALTER TABLE ${TABLE} DROP CONSTRAINT IF EXISTS ${FK}`);
-  await knex.raw(`DROP INDEX IF EXISTS ${INDEX}`);
   await knex.raw(`ALTER TABLE ${TABLE} DROP COLUMN IF EXISTS contract_id`);
   await knex.raw(`ALTER TABLE ${TABLE} DROP CONSTRAINT IF EXISTS ${CHECK}`);
   await knex.raw(`ALTER TABLE ${TABLE} DROP COLUMN IF EXISTS billing_mode`);
