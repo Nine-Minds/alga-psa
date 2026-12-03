@@ -1,3 +1,24 @@
+The latest review fixes close two ticket-activity reader gaps. Both timeline
+and activity-only actions now apply the same source-identity policy as link
+panels and search. Restricted readers receive no external-link audit events;
+the tenant-scoped query filters them before limiting results. This also
+protects historical audit rows and removed links without rewriting audit data.
+
+The timeline reads comment and activity timestamps as UTC text with PostgreSQL
+microsecond precision, bypassing the driver's JavaScript Date truncation. Its
+merge uses the existing historical timestamp comparator, preserving source
+order across mixed fractional precision and time-zone offsets. Stable IDs
+break ties only when the instants are equal.
+
+Validation for these fixes: 39 tests passed in the activity action authorization,
+activity reader, and timeline formatting suites. Tests cover both action
+surfaces, policy failure, legacy-event SQL filtering, tenant scoping, timestamp
+text projection, sub-millisecond ordering, and equivalent instants. These are
+unit tests with compiled SQL and database response fixtures, not a PostgreSQL
+integration run. No browser or service was driven in this round; full browser
+acceptance and live worker recovery remain with the pipeline as instructed.
+The card is still not ready until actual browser application is verified.
+
 Settings > Migrations accepts complete N-able MSP Manager and ConnectWise PSA
 export sets and converts them server-side before configuration, preflight,
 and apply. Operators can select Generic, N-able MSP Manager, or ConnectWise
