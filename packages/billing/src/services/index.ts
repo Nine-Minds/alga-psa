@@ -8,6 +8,7 @@ export { TaxService } from './taxService';
 export {
   resolveInvoiceBillingRecipient,
   type InvoiceBillingRecipient,
+  type InvoiceBillingRecipientAddress,
   type InvoiceBillingRecipientSource,
 } from './invoiceBillingRecipientService';
 export { ensureInvoiceEmailLinks } from './ensureInvoiceEmailLinks';

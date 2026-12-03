@@ -481,8 +481,9 @@ const getQuoteRecipients = async (
   quote: IQuote,
   emailAddresses: string[] = []
 ): Promise<string[]> => {
-  // The client's address is whoever its invoices go to (billing contact,
-  // billing email, billing/default location), not the raw billing_email column.
+  // The client's address is whoever its invoices go to (billing contact group
+  // — every active member —, billing contact, billing email, billing/default
+  // location), not the raw billing_email column.
   const [contactRecipient, clientRecipient] = await Promise.all([
     quote.contact_id
       ? tenantDb(knex, tenant).table('contacts')
@@ -500,7 +501,7 @@ const getQuoteRecipients = async (
       [
         ...emailAddresses,
         contactRecipient?.email ?? '',
-        clientRecipient?.recipientEmail ?? '',
+        ...(clientRecipient?.recipients.map((r) => r.email) ?? []),
       ]
         .map((email) => email.trim())
         .filter((email) => email.length > 0)

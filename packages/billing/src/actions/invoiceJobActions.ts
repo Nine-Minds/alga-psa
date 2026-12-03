@@ -198,10 +198,17 @@ export interface InvoiceEmailRecipientInfo {
 
   recipientEmail: string;
   recipientName: string;
+  /**
+   * Every address the invoice goes to (first in `to`, the rest in `cc`). A
+   * billing contact group lists all its active members; otherwise one entry.
+   */
+  recipients: Array<{ email: string; name: string }>;
   recipientSource:
+    | 'profile_billing_contact_group'
     | 'profile_billing_contact'
     | 'profile_billing_email'
     | 'profile_location'
+    | 'billing_contact_group'
     | 'billing_contact'
     | 'billing_email'
     | 'billing_location'
@@ -310,6 +317,7 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
         invoiceStatus: (invoice.status ?? '').toLowerCase(),
         recipientEmail,
         recipientName,
+        recipients: resolved.recipients,
         recipientSource,
         totalAmount,
         currencyCode,
@@ -342,7 +350,9 @@ export type SendInvoiceEmailRefusalReason = 'invoice-cancelled';
 export interface SendInvoiceEmailResult {
   success: boolean;
   invoiceNumber: string;
+  /** The `to` address; a billing contact group's other members are in `ccEmails`. */
   recipientEmail: string;
+  ccEmails?: string[];
   error?: string;
   messageKey?: string;
   /** Set (with `ok: false`) when the server refused to send; `error` is the sentence to show. */
@@ -639,11 +649,14 @@ export const sendInvoiceEmailAction = withAuth(async (
         portalUrl: linkContext.portalUrl,
       });
 
+      // A billing contact group is one message: first member in `to`, the rest cc'd.
+      const ccRecipients = resolved.recipients.slice(1);
       const result = await TenantEmailService.getInstance(tenant).sendEmail({
         tenantId: tenant,
         mailClass: 'billing',
         senderId,
         to: { email: recipientEmail, name: recipientName },
+        cc: ccRecipients.length > 0 ? ccRecipients : undefined,
         subject,
         html,
         text,
@@ -664,6 +677,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         invoiceId,
         invoiceNumber: invoice.invoice_number,
         to: recipientEmail,
+        ccCount: ccRecipients.length,
       });
 
       if (!result.success || result.queued) throw new Error(result.error || 'Invoice email could not be sent.');
@@ -681,6 +695,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         success: true,
         invoiceNumber: invoice.invoice_number,
         recipientEmail,
+        ...(ccRecipients.length > 0 ? { ccEmails: ccRecipients.map((r) => r.email) } : {}),
       });
     } catch (error) {
       logger.error('Failed to send invoice email', {

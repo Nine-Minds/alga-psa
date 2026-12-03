@@ -1174,7 +1174,9 @@
       "notConfigured": "Ingen e-postadress har konfigurerats för den här kunden.",
       "billingProfile": "Faktureringsprofil",
       "billingProfileNamed": "Faktureringsprofil: {{name}}",
-      "billingProfileDefault": "kundens standardprofil"
+      "billingProfileDefault": "kundens standardprofil",
+      "billingContactGroup": "Faktureringskontaktgrupp",
+      "ccLabel": "Kopia"
     },
     "fields": {
       "due": "Förfaller",
