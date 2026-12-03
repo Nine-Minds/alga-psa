@@ -15,7 +15,7 @@ export interface SelectOption {
   value: string;
   label: string;
   /** Muted second line under the label; omit to keep the row single-line. */
-  secondaryLabel?: string;
+  secondaryLabel?: React.ReactNode;
   disabled?: boolean;
   /** Native tooltip for the row (e.g. why it is disabled). */
   title?: string;
@@ -166,7 +166,7 @@ export function AsyncSearchableSelect({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   const pageRef = useRef(1);
   const requestGenerationRef = useRef(0);
@@ -361,7 +361,7 @@ export function AsyncSearchableSelect({
   useEffect(() => {
     if (open) return;
     setSearch('');
-    setLoadError(null);
+    setHasLoadError(false);
   }, [open]);
 
   const fetchOptions = useCallback(
@@ -372,7 +372,7 @@ export function AsyncSearchableSelect({
       } else {
         setLoadingMore(true);
       }
-      setLoadError(null);
+      setHasLoadError(false);
       try {
         const result = await loadOptions({ search: term, page, limit });
         if (generation !== requestGenerationRef.current) return;
@@ -390,7 +390,7 @@ export function AsyncSearchableSelect({
           setOptions([]);
           setTotal(0);
         }
-        setLoadError('Failed to load results');
+        setHasLoadError(true);
       } finally {
         if (generation === requestGenerationRef.current) {
           setLoading(false);
@@ -465,8 +465,8 @@ export function AsyncSearchableSelect({
         {headerContent}
 
         <Command.List ref={listRef} className="overflow-y-auto overscroll-contain p-1" style={{ maxHeight: resolvedMaxListHeight }}>
-          {loadError ? (
-            <div className="py-6 text-center text-sm text-red-600">{loadError}</div>
+          {hasLoadError ? (
+            <div className="py-6 text-center text-sm text-red-600">{t('messages.loadError', { defaultValue: 'Failed to load data' })}</div>
           ) : options.length > 0 ? (
             <>
               {options.map((option) => (
@@ -526,7 +526,7 @@ export function AsyncSearchableSelect({
                     </span>
                     {option.trailing}
                   </span>
-                  {isSelected(option.value) && <Check className="w-4 h-4 text-primary-600" aria-label="selected" />}
+                  {isSelected(option.value) && <Check className="w-4 h-4 text-primary-600" aria-label={t('form.selected', { defaultValue: 'Selected' })} />}
                 </Command.Item>
               ))}
 
