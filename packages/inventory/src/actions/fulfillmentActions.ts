@@ -12,6 +12,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import {
+  type AssetOwnership,
   IProductInventorySettings,
   ISalesOrder,
   ISalesOrderLine,
@@ -105,6 +106,11 @@ export interface FulfillSalesOrderLineInput {
   unit_ids?: string[];
   /** Quantity to fulfill. Defaults to the line's remaining quantity. */
   quantity?: number;
+  /**
+   * Serialized, creates_asset_on_delivery: ownership for the assets created for the delivered
+   * units. Overrides the product's default_asset_ownership; omit to use the product default.
+   */
+  asset_ownership?: AssetOwnership | null;
 }
 
 export interface FulfillSalesOrderLineResult {
@@ -411,7 +417,14 @@ export const fulfillSalesOrderLine = withAuth(
 
           if (settings.creates_asset_on_delivery) {
             // F029: collected now, created only after the stock transaction commits.
-            pendingAssets.push({ unit, serviceId, serviceName, clientId: so.client_id, manufacturer });
+            pendingAssets.push({
+              unit,
+              serviceId,
+              serviceName,
+              clientId: so.client_id,
+              manufacturer,
+              assetOwnership: input?.asset_ownership ?? null,
+            });
           }
         }
         fulfilledQty = picked.length;
