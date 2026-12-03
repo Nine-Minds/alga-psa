@@ -1,3 +1,26 @@
+Migration apply and failure recovery now acquire their advisory lock on a
+dedicated direct PostgreSQL session, using the existing application credentials
+and explicit DB_HOST_ADMIN / DB_PORT_ADMIN endpoint. They never acquire that
+lock through the transaction-pooled application connection. Closing the session
+releases the lock on success, refusal, acquisition failure, or callback failure.
+The connection holds no long-running transaction subject to the deployment's
+idle-transaction timeouts. Deployment prerequisites are documented in AMP's
+reference README.
+
+The standard ticket conversation now compares complete timestamp fractions for
+thread order, reply order, and last activity, reusing the shared historical
+comparator. Its public millisecond activity value remains compatible. A rendered
+TicketConversation regression exercises the actual sort control with imported
+comments only 800 microseconds apart, alongside timezone and reply-order cases.
+
+Validation for these review fixes: 63 tests passed across seven focused suites
+covering lock lifecycle, runner recovery, apply dispatch, preflight recovery,
+thread ordering/performance, and the rendered conversation. Lock tests use direct
+session doubles and SQLite domain fixtures; no live PostgreSQL/PgBouncer
+process-death test was run. Actual browser apply and current worker health remain
+unverified and reserved for the pipeline by the latest operator instruction.
+This round created no external resources and changed no database/service state.
+
 The Grid timeline now preserves imported comment order through its separate
 conversation reader. `Comment.getAllbyTicketId` projects creation timestamps as
 UTC text with PostgreSQL microseconds; the Grid sorter uses the same instant
@@ -58,8 +81,8 @@ separate GET-only CLI pull supports paging and in-memory credentials. Its
 descriptor and documentation declare omitted entities, including credential
 knowledge-base items, which are never read or exported.
 
-Migration handlers now hold a tenant/job-scoped PostgreSQL session lock across
-preflight and independently committed ledger batches. Redelivery resumes an
+Migration handlers hold a tenant/job-scoped lock on a dedicated direct
+PostgreSQL session across preflight and independently committed ledger batches. Redelivery resumes an
 abandoned applying attempt after its worker connection closes; a live handler
 excludes concurrent deliveries and reconciliation. Runner failure recovery
 also covers abandoned applying attempts, including stale forwarding metadata,
