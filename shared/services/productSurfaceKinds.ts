@@ -114,6 +114,9 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
       { group: 'seat_devices', access: 'open', staticPrefixes: ['/msp/assets'] },
       { group: 'seat_documents', access: 'open', staticPrefixes: ['/msp/documents'] },
       { group: 'seat_time', access: 'open', staticPrefixes: ['/msp/time-entry'] },
+      // The full results page behind the header search's "See all results". The search action scopes every result to
+      // what the seat may read, the same way the typeahead does. Exact: the page takes its query in the search string.
+      { group: 'seat_search', access: 'open', exact: true, staticPrefixes: ['/msp/search'] },
       // A technician's own details. Exact: no sub-path of the profile route opens.
       { group: 'seat_self_profile', access: 'open', exact: true, staticPrefixes: ['/msp/profile'] },
     ],
