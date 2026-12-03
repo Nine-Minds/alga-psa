@@ -218,6 +218,8 @@ export interface TicketBentoLayoutProps {
   // Checklist
   checklistItems: any[];
   onChecklistItemsChanged: (items: any[]) => void;
+  /** The viewer may apply checklist templates (`ticket_settings:update`). */
+  canApplyChecklistTemplates?: boolean;
   // External system links
   externalLinks?: ITicketExternalLinkView[];
   onExternalLinksChanged?: (links: ITicketExternalLinkView[]) => void;
@@ -373,7 +375,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   // Log call/email: the quick-add-interaction flow needs a client, so it is only
   // offered when the ticket resolves to one. A successful add bumps the refresh
   // key so the Calls and emails tile refetches and shows the new row.
-  const canLogInteraction = Boolean(effectiveClientId) && !screenReadOnly;
+  const canLogInteraction = capabilities.interactions && Boolean(effectiveClientId) && !screenReadOnly;
   const [isLogInteractionOpen, setIsLogInteractionOpen] = React.useState(false);
   const [interactionRefreshKey, setInteractionRefreshKey] = React.useState(0);
   const logInteractionContactId = props.contactInfo?.contact_name_id ?? ticket.contact_name_id ?? null;
@@ -915,6 +917,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
         ticketId={ticketId}
         initialItems={props.checklistItems}
         onItemsChanged={props.onChecklistItemsChanged}
+        canApplyTemplates={props.canApplyChecklistTemplates ?? false}
       />
     ) } : null,
     !timerTile && props.timeSummarySlot ? { key: 'time', zone: 'end', group: 'work', rank: 22, node: (
@@ -992,7 +995,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     ) },
     capabilities.survey && props.surveySummaryCard ? { key: 'feedback', zone: 'start', group: 'who', rank: 16, node: props.surveySummaryCard } : null,
     props.seatEffortCard ? { key: 'seat-effort', zone: 'start', group: 'who', rank: 17, node: props.seatEffortCard } : null,
-    { key: 'calls', zone: 'start', group: 'linked', rank: 46, node: (
+    capabilities.interactions ? { key: 'calls', zone: 'start', group: 'linked', rank: 46, node: (
       <Suspense fallback={<BentoTileSkeleton id={`${id}-calls-emails-tile-loading`} title={t('bento.tiles.callsAndEmails', 'Calls and emails')} />}>
         <CallsEmailsTile
           id={`${id}-calls-emails-tile`}
@@ -1005,7 +1008,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           initialData={props.bentoStreams?.interactions}
         />
       </Suspense>
-    ) },
+    ) } : null,
     // Flag-gated; renders nothing when credentials are off.
     capabilities.credentials ? { key: 'passwords', zone: 'start', group: 'linked', rank: 48, node: <TicketCredentialsSection ticketId={ticketId} clientId={ticket.client_id ?? null} readOnly={screenReadOnly} /> } : null,
     capabilities.externalLinks ? { key: 'links', zone: 'start', group: 'linked', rank: 50, node: (
