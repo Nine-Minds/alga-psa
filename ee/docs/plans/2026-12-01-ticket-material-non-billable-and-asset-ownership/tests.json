@@ -15,7 +15,7 @@
     "id": "T003",
     "description": "DB-backed billing exclusion: verify non_billable and contract_covered ticket materials are excluded from billingEngine recurring invoice generation, getTicketBillableItems, generateTicketInvoice, validateManualInvoiceSourceLinks, and atomic claimTicketChargeSources, while billable materials (including explicit $0 override) remain billable and delete/restock still restores stock and unwinds the delivered asset on unbilled non-billable/contract-covered rows",
     "featureIds": ["F005", "F006"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T004",

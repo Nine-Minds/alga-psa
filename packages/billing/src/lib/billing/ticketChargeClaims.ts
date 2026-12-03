@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { BILLABLE_TICKET_MATERIAL_MODE } from './ticketMaterialBilling';
 
 export type TicketChargeSourceKind = 'ticket_material' | 'ticket_fixed_fee';
 
@@ -14,11 +15,13 @@ export interface TicketChargeSourceClaim {
   };
 }
 
-const sourceConfig: Record<TicketChargeSourceKind, { table: string; idColumn: string }> = {
-  ticket_material: { table: 'ticket_materials', idColumn: 'ticket_material_id' },
-  ticket_fixed_fee: { table: 'ticket_fixed_fee_services', idColumn: 'entry_id' },
+const sourceConfig: Record<TicketChargeSourceKind, { table: string; idColumn: string; billableOnly: boolean }> = {
+  ticket_material: { table: 'ticket_materials', idColumn: 'ticket_material_id', billableOnly: true },
+  ticket_fixed_fee: { table: 'ticket_fixed_fee_services', idColumn: 'entry_id', billableOnly: false },
 };
 
+// Only ticket_materials carries billing_mode: a non-billable or contract-covered row must never be
+// claimed. The mode is a compile-time constant, inlined so the tenant stays the last binding.
 export async function claimTicketChargeSources(
   trx: Knex.Transaction,
   tenant: string,
@@ -29,7 +32,7 @@ export async function claimTicketChargeSources(
 ): Promise<Set<string>> {
   if (claims.length === 0) return new Set();
 
-  const { table, idColumn } = sourceConfig[sourceKind];
+  const { table, idColumn, billableOnly } = sourceConfig[sourceKind];
   const orderedClaims = [...claims].sort((a, b) => a.sourceId.localeCompare(b.sourceId));
   if (orderedClaims.some(({ sourceUpdatedAt }) => !sourceUpdatedAt)) {
     throw new Error(`${sourceKind} source versions are required.`);
@@ -69,6 +72,7 @@ export async function claimTicketChargeSources(
        AND source.${idColumn} = requested.source_id
        AND source.updated_at = requested.source_updated_at
        AND source.is_billed = FALSE
+       ${billableOnly ? `AND source.billing_mode = '${BILLABLE_TICKET_MATERIAL_MODE}'` : ''}
        AND (requested.client_id IS NULL OR source.client_id = requested.client_id)
        AND (requested.service_id IS NULL OR source.service_id = requested.service_id)
        AND (requested.quantity IS NULL OR source.quantity = requested.quantity)
