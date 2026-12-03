@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
+import { formatBlockNoteContent, type RichTextRenderOptions } from '@alga-psa/formatting/blocknoteUtils';
 import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml';
 import type { EmailAttachment } from '../../../types/email.types';
 import { optionalEmailData } from '../../notifications/optionalEmailData';
@@ -35,8 +35,16 @@ export async function resolveTicketRawDescription(
   ticket: Record<string, unknown>,
   commentFallback?: { db: Knex; tenantId: string }
 ): Promise<string> {
+  return (await resolveTicketDescriptionSource(ticket, commentFallback)).rawDescription;
+}
+
+export async function resolveTicketDescriptionSource(
+  ticket: Record<string, unknown>,
+  commentFallback?: { db: Knex; tenantId: string }
+): Promise<{ rawDescription: string; commentId?: string }> {
   const attributes = ticket.attributes;
   let rawDescription = '';
+  let commentId: string | undefined;
   if (attributes && typeof attributes === 'object' && 'description' in attributes) {
     rawDescription = safeString((attributes as Record<string, unknown>).description);
   }
@@ -46,15 +54,16 @@ export async function resolveTicketRawDescription(
   if (!rawDescription && commentFallback && ticket.ticket_id) {
     const descriptionComment = await tenantDb(commentFallback.db, commentFallback.tenantId)
       .table('comments')
-      .select('note')
+      .select('note', 'comment_id')
       .where({ ticket_id: ticket.ticket_id })
       .orderBy('created_at', 'asc')
       .first();
     if (descriptionComment?.note) {
       rawDescription = safeString(descriptionComment.note);
+      commentId = descriptionComment.comment_id;
     }
   }
-  return rawDescription;
+  return { rawDescription, ...(commentId ? { commentId } : {}) };
 }
 
 export interface TicketDescriptionEmailParts {
@@ -83,13 +92,14 @@ export async function buildTicketDescriptionEmailParts(params: {
   ticketId: string;
   rawDescription: string;
   inlineImages?: boolean;
+  renderOptions?: RichTextRenderOptions;
 }): Promise<TicketDescriptionEmailParts> {
   const { db, tenantId, ticketId, rawDescription, inlineImages = true } = params;
 
   // formatBlockNoteContent returns { html:'', text:'' } when the input is empty
   // or is a BlockNote blob with no extractable text — do NOT fall back to
   // rawDescription here because it may be raw JSON we'd leak into the email.
-  const formatting = formatBlockNoteContent(rawDescription);
+  const formatting = formatBlockNoteContent(rawDescription, params.renderOptions);
   const descriptionText = formatting.text.trim();
   const text = descriptionText || NO_DESCRIPTION;
   // The HTML rendition can derive from an untrusted inbound email body and is

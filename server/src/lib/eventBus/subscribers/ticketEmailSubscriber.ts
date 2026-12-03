@@ -59,9 +59,9 @@ import {
   type CountryDateFormat,
 } from '@alga-psa/core/i18n/countryDateFormat';
 import { resolveEffectiveTimeZone } from '../../utils/workDate';
-import { rewriteTicketImagesToCid } from './ticketCommentInlineImageEmail';
 import {
   buildTicketDescriptionEmailParts,
+  resolveTicketDescriptionSource,
   resolveTicketRawDescription,
 } from './ticketDescriptionEmail';
 import {
@@ -1347,15 +1347,16 @@ export async function buildTicketSummaryEmailContext(
 
   // Email-ingested tickets store the inbound body as the first comment, not on
   // the ticket row, so the summary emails look there too.
-  const rawDescription = await resolveTicketRawDescription(
-    ticket as Record<string, unknown>,
-    { db, tenantId }
+  const { rawDescription, commentId: descriptionCommentId } = await resolveTicketDescriptionSource(
+    ticket as Record<string, unknown>, { db, tenantId },
   );
+  // Authorize images for the complete envelope when replaying the source at send time.
   const descriptionParts = await buildTicketDescriptionEmailParts({
     db,
     tenantId,
     ticketId: ticket.ticket_id,
     rawDescription,
+    inlineImages: false,
   });
   const description = descriptionParts.text;
   const descriptionHtml = descriptionParts.html;
@@ -1394,13 +1395,16 @@ export async function buildTicketSummaryEmailContext(
     metaLine
   };
 
+  const ticketDescriptionSource = rawDescription
+    ? { ticketId: ticket.ticket_id, ...(descriptionCommentId ? { commentId: descriptionCommentId } : {}) }
+    : undefined;
   return {
     baseTicketContext,
     priorityName,
     boardName,
     internalUrl,
     portalUrl,
-    // Inline images of the description, as CID parts every send of this context must carry.
+    ticketDescriptionSource,
     descriptionAttachments: descriptionParts.attachments,
   };
 }
@@ -1528,7 +1532,7 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       });
     }
 
-    const { baseTicketContext, priorityName, boardName, internalUrl, portalUrl, descriptionAttachments } =
+    const { baseTicketContext, priorityName, boardName, internalUrl, portalUrl, descriptionAttachments, ticketDescriptionSource } =
       await buildTicketSummaryEmailContext(db, tenantId, ticket, creatorUserId);
 
     const buildContext = (url: string) => ({
@@ -1572,6 +1576,7 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
         ...params,
         attachments: params.attachments ?? descriptionAttachments,
         audienceContent: TICKET_FACTS_AUDIENCE,
+        ticketDescriptionSource,
         mailClass: 'ticket',
         boardId: params.boardId ?? ticket.board_id,
       }, subtypeName, recipientUserId ?? undefined);
@@ -1750,7 +1755,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
       return;
     }
 
-    const { baseTicketContext, priorityName, boardName, internalUrl, descriptionAttachments } =
+    const { baseTicketContext, priorityName, boardName, internalUrl, descriptionAttachments, ticketDescriptionSource } =
       await buildTicketSummaryEmailContext(db, tenantId, ticket, actorUserId);
 
     const statusNames = await tenantDb(db, tenantId).table('statuses')
@@ -1788,6 +1793,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
         context,
         attachments: descriptionAttachments,
         audienceContent: TICKET_FACTS_AUDIENCE,
+        ticketDescriptionSource,
         mailClass: 'ticket',
         boardId: ticket.board_id,
       }, 'Board Ticket Status Entered', recipient.userId);
@@ -1811,6 +1817,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
         context,
         attachments: descriptionAttachments,
         audienceContent: TICKET_FACTS_AUDIENCE,
+        ticketDescriptionSource,
         mailClass: 'ticket',
         boardId: ticket.board_id,
         replyContext: {
@@ -2756,16 +2763,17 @@ async function sendTicketAssignedNotifications(
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
     const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
-    // ticket-assigned and ticket-team-assigned both render the description, so its
-    // images go out as CID parts on every send that carries this context.
+    // Defer image downloads until the complete recipient envelope has been authorized.
     const descriptionParts = await buildTicketDescriptionEmailParts({
       db,
       tenantId,
       ticketId: payload.ticketId,
       rawDescription,
+      inlineImages: false,
     });
     const description = descriptionParts.text;
     const descriptionAttachments = descriptionParts.attachments;
+    const ticketDescriptionSource = rawDescription ? { ticketId: payload.ticketId } : undefined;
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -2828,7 +2836,7 @@ async function sendTicketAssignedNotifications(
       }
       sentEmails.add(key);
       await sendNotificationIfEnabled(
-        { ...params, audienceContent: TICKET_FACTS_AUDIENCE, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id },
+        { ...params, audienceContent: TICKET_FACTS_AUDIENCE, ticketDescriptionSource, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id },
         subtypeName,
         recipientUserId ?? undefined
       );
@@ -3224,41 +3232,14 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     const additionalResources = await fetchAdditionalTicketResources(db, tenantId, payload.ticketId);
 
     const commentFormatting = formatBlockNoteContent(payload.comment?.content);
-    // Inline images are optional: without them the comment still goes out with its own HTML.
-    const inlineCommentImageRewrite = await optionalEmailData(
-      'the comment inline images',
-      { html: commentFormatting.html, attachments: [], outcomes: [] },
-      () => rewriteTicketImagesToCid({
-        db,
-        tenantId,
-        ticketId: payload.ticketId,
-        html: commentFormatting.html,
-        cidScope: 'comment',
-      }),
-      { tenantId, ticketId: payload.ticketId, commentId: payload.comment?.id },
-    );
-
-    inlineCommentImageRewrite.outcomes.forEach((outcome) => {
-      logger.info('[TicketEmailSubscriber] Comment inline image processing outcome', {
-        tenantId,
-        ticketId: payload.ticketId,
-        commentId: payload.comment?.id,
-        sourceUrl: outcome.sourceUrl,
-        resolvedFileId: outcome.resolvedFileId,
-        strategy: outcome.strategy,
-        reason: outcome.reason,
-      });
-    });
-
     const commentContext = {
       ...(payload.comment ?? {}),
-      content: inlineCommentImageRewrite.html,
-      html: inlineCommentImageRewrite.html,
+      content: commentFormatting.html,
+      html: commentFormatting.html,
       text: commentFormatting.text,
       plainText: commentFormatting.text,
       rawContent: payload.comment?.content ?? null
     };
-    const inlineCommentImageAttachments = inlineCommentImageRewrite.attachments;
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -3478,7 +3459,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
             relationshipId: coManagedStep.plan.relationshipId, sponsorTenant: coManagedStep.plan.sponsorTenant,
             principalId: recipient.principalId,
           } } : {}),
-          attachments: projection?.conversationSuppressed ? [] : inlineCommentImageAttachments,
           ...commentThreadHeaderParams,
         }, 'Ticket Comment Added', recipient.kind === 'customer_user' ? recipient.principalId : undefined);
       }
@@ -3509,7 +3489,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           commentId: payload.comment?.id,
           threadId: ticket.email_metadata?.threadId
         },
-        attachments: inlineCommentImageAttachments,
         ...commentThreadHeaderParams,
         // Real Cc/Bcc headers, so the requester sees who was copied and
         // reply-all reaches them. One message, one Message-ID, one reply token.
@@ -3549,14 +3528,12 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         addressedAs: 'client' as const,
         context: buildContext(portalUrl),
         replyContext: fallbackReplyContext,
-        attachments: inlineCommentImageAttachments,
         ...commentThreadHeaderParams,
         ...(ticket.client_id ? { recipientClientId: ticket.client_id } : {}),
       };
 
       if (oneOffCc.length > 0) {
-        // The first Cc address carries the `To` so the delivery claim and the
-        // per-recipient attachment gate still key on a single address.
+        // The first Cc address carries `To` so the delivery claim has one key.
         const [primaryOneOff, ...remainingCc] = oneOffCc;
         const sent = await sendIfUnique({
           ...fallbackBase,
@@ -3630,7 +3607,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
               ticketId: child.ticket_id,
               threadId: childMeta.threadId
             },
-            attachments: inlineCommentImageAttachments,
             headers: Object.keys(headers).length > 0 ? headers : undefined,
             recipientClientId: child.client_id || undefined
           }, 'Ticket Comment Added (Bundled Child)');
@@ -3702,7 +3678,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           commentId: payload.comment?.id,
           threadId: ticket.email_metadata?.threadId
         },
-        attachments: inlineCommentImageAttachments,
       }, 'Ticket Comment Added', ticket.assigned_to);
     }
 
@@ -3730,7 +3705,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
             commentId: payload.comment?.id,
             threadId: ticket.email_metadata?.threadId
           },
-          attachments: inlineCommentImageAttachments,
         }, 'Ticket Comment Added', resource.user_id);
       }
     }
@@ -3777,7 +3751,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           template: 'ticket-board-client-reply-unassigned',
           context: buildContext(internalUrl),
           replyContext: boardReplyReplyContext,
-          attachments: inlineCommentImageAttachments,
         }, 'Board Client Reply Unassigned', recipient.userId);
       }
 
@@ -3795,7 +3768,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           template: 'ticket-board-client-reply-unassigned',
           context: buildContext(internalUrl),
           replyContext: { ...boardReplyReplyContext, issueReplyToken: false },
-          attachments: inlineCommentImageAttachments,
         }, 'Board Client Reply Unassigned');
         if (sentToAddress) addressesSent += 1;
       }
@@ -3985,6 +3957,13 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       latestResolutionComment,
       latestClientVisibleResolutionComment,
     );
+    const externalResolutionSource = latestClientVisibleResolutionComment?.comment_id &&
+      !latestClientVisibleResolutionComment.is_internal
+      ? { ticketId: payload.ticketId, commentId: latestClientVisibleResolutionComment.comment_id, audience: 'public' as const }
+      : undefined;
+    const internalResolutionSource = latestResolutionComment?.comment_id
+      ? { ticketId: payload.ticketId, commentId: latestResolutionComment.comment_id, audience: 'authorized' as const }
+      : undefined;
     // A resolution written to close the ticket has its own comment email
     // suppressed (metadata.closes_ticket), so this message is the one that
     // carries its one-off Cc/Bcc. Only that comment's recipients are used: a
@@ -4188,6 +4167,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
         subject: `Ticket Closed: ${ticket.title}`,
         template: 'ticket-closed',
         context: externalContext,
+        ticketResolutionSource: externalResolutionSource,
         replyContext: closeReplyContext,
         // Real Cc/Bcc headers from the resolution that closed the ticket, so
         // the requester sees who was copied and reply-all reaches them.
@@ -4212,6 +4192,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
         template: 'ticket-closed',
         addressedAs: 'client' as const,
         context: externalContext,
+        ticketResolutionSource: externalResolutionSource,
         replyContext: closeReplyContext,
         ...(ticket.client_id ? { recipientClientId: ticket.client_id } : {}),
       };
@@ -4294,6 +4275,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
                 url: childPortalUrl
               }
             },
+            ticketResolutionSource: externalResolutionSource,
             replyContext: {
               ticketId: child.ticket_id,
               threadId: childMeta.threadId
@@ -4321,6 +4303,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
         subject: `Ticket Closed: ${ticket.title}`,
         template: 'ticket-closed',
         context: internalContext,
+        ticketResolutionSource: internalResolutionSource,
         replyContext: {
           ticketId: ticket.ticket_id || payload.ticketId,
           threadId: ticket.email_metadata?.threadId
@@ -4343,6 +4326,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
             subject: `Ticket Closed: ${ticket.title}`,
             template: 'ticket-closed',
             context: internalContext,
+            ticketResolutionSource: internalResolutionSource,
             replyContext: {
               ticketId: ticket.ticket_id || payload.ticketId,
               threadId: ticket.email_metadata?.threadId
@@ -4379,6 +4363,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
           subject: `Ticket Closed: ${ticket.title}`,
           template: 'ticket-closed',
           context: watcherContext,
+          ticketResolutionSource: isInternalWatcher ? internalResolutionSource : externalResolutionSource,
           replyContext: {
             ticketId: ticket.ticket_id || payload.ticketId,
             threadId: ticket.email_metadata?.threadId

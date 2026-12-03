@@ -21,6 +21,7 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import {
   buildTicketDescriptionEmailParts,
   resolveTicketRawDescription,
+  resolveTicketDescriptionSource,
 } from '../../../lib/eventBus/subscribers/ticketDescriptionEmail';
 
 const DESCRIPTION_BLOCKS = [
@@ -211,5 +212,20 @@ describe('resolveTicketRawDescription', () => {
       { ticket_id: 'ticket-1', attributes: {} },
       { db, tenantId: 'tenant-1' }
     )).toBe('inbound email body');
+  });
+
+  it('retains the comment identity for delivery-time visibility checks without overriding a ticket description', async () => {
+    const first = vi.fn().mockResolvedValue({ note: 'inbound body', comment_id: 'comment-1' });
+    const query: any = { select: () => query, where: () => query, orderBy: () => query, first };
+    const db: any = vi.fn().mockReturnValue(query);
+
+    expect(await resolveTicketDescriptionSource(
+      { ticket_id: 'ticket-1' }, { db, tenantId: 'tenant-1' },
+    )).toEqual({ rawDescription: 'inbound body', commentId: 'comment-1' });
+    first.mockClear();
+    expect(await resolveTicketDescriptionSource(
+      { ticket_id: 'ticket-1', description: 'ticket description' }, { db, tenantId: 'tenant-1' },
+    )).toEqual({ rawDescription: 'ticket description' });
+    expect(first).not.toHaveBeenCalled();
   });
 });

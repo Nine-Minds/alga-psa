@@ -1,12 +1,15 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
-import { runWithTenant } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import type { EmailAttachment } from '../../../types/email.types';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { isProtectedDocumentUrl, referencedDocumentFileId } from '../../notifications/ticketEmailContentPolicy';
 import { resolveProviderAttachmentBudget } from '../../notifications/providerAttachmentBudget';
 
-const IMG_SRC_REGEX = /<img\b[^>]*\bsrc=(["'])(.*?)\1/gi;
-const DOCUMENT_VIEW_PATH_REGEX = /^\/api\/documents\/view\/([^/?#]+)$/i;
+const IMG_TAG_REGEX = /<img\b[^>]*>/gi;
+// Anchored on whitespace so `data-src=` and similar attributes never match.
+const IMG_SRC_ATTRIBUTE_REGEX = /(\s)src\s*=\s*(["'])(.*?)\2/i;
+const IMG_SRCSET_ATTRIBUTE_REGEX = /\s(?:srcset|data-src|data-srcset)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
 const DEFAULT_MAX_INLINE_IMAGE_BYTES = 5 * 1024 * 1024;
 const DEFAULT_MAX_INLINE_IMAGE_TOTAL_BYTES = 15 * 1024 * 1024;
 const DEFAULT_MAX_INLINE_IMAGE_COUNT = 10;
@@ -14,13 +17,18 @@ const DEFAULT_MAX_INLINE_IMAGE_COUNT = 10;
 export interface InlineImageRewriteOutcome {
   sourceUrl: string;
   resolvedFileId?: string;
-  strategy: 'cid' | 'url-fallback';
+  strategy: 'cid' | 'url-fallback' | 'placeholder';
   reason:
     | 'converted_to_cid'
+    | 'audience_not_internal'
     | 'not_document_view_url'
+    | 'unverified_document_url'
     | 'missing_file_id'
     | 'not_ticket_document'
     | 'non_image_document'
+    | 'authorization_denied'
+    | 'attachments_not_supported'
+    | 'attachment_type_blocked'
     | 'attachment_count_exceeded'
     | 'attachment_over_max_bytes'
     | 'attachment_total_bytes_exceeded'
@@ -31,6 +39,14 @@ interface InlineImageRewriteLimits {
   maxInlineImageBytes: number;
   maxInlineImageTotalBytes: number;
   maxInlineImageCount: number;
+}
+
+export interface TicketInlineImageDocument {
+  document_id: string;
+  document_name: string | null;
+  file_id: string;
+  mime_type: string | null;
+  file_size: number | string | null;
 }
 
 function parsePositiveInteger(
@@ -95,38 +111,53 @@ export interface RewriteTicketImagesResult {
  */
 export type TicketImageCidScope = 'comment' | 'description';
 
+/** The quoted `src` of one `<img>` tag; the single parser both passes use. */
+function imageTagSource(tag: string): string | null {
+  const src = IMG_SRC_ATTRIBUTE_REGEX.exec(tag)?.[3]?.trim();
+  return src || null;
+}
+
 export function extractImageSourcesFromHtml(html: string): string[] {
   if (!html || typeof html !== 'string') return [];
   const sources: string[] = [];
-  let match: RegExpExecArray | null;
-  IMG_SRC_REGEX.lastIndex = 0;
-  while ((match = IMG_SRC_REGEX.exec(html)) !== null) {
-    const src = (match[2] || '').trim();
-    if (!src) continue;
-    sources.push(src);
+  for (const tag of html.match(IMG_TAG_REGEX) ?? []) {
+    const src = imageTagSource(tag);
+    if (src) sources.push(src);
   }
   return sources;
 }
 
 export function extractDocumentViewFileId(src: string): string | null {
-  if (!src || typeof src !== 'string') return null;
-
-  try {
-    const url = new URL(src, 'https://example.invalid');
-    const match = DOCUMENT_VIEW_PATH_REGEX.exec(url.pathname);
-    if (!match?.[1]) return null;
-    return decodeURIComponent(match[1]);
-  } catch {
-    return null;
-  }
+  return referencedDocumentFileId(src, 'view');
 }
 
-function rewriteHtmlImageSources(html: string, replacementMap: Map<string, string>): string {
-  if (replacementMap.size === 0) return html;
-  return html.replace(IMG_SRC_REGEX, (fullMatch: string, quote: string, srcValue: string) => {
-    const replacement = replacementMap.get(srcValue.trim());
-    if (!replacement) return fullMatch;
-    return fullMatch.replace(`${quote}${srcValue}${quote}`, `${quote}${replacement}${quote}`);
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]!);
+}
+
+/**
+ * Applies the per-source decisions. `strict` (recipient policy) fails closed:
+ * an image whose source was not explicitly approved, including one without a
+ * parseable quoted `src`, becomes the marker, and alternate sources are dropped.
+ */
+function rewriteHtmlImageSources(
+  html: string,
+  replacementMap: Map<string, string | null>,
+  missingImageText: string,
+  strict: boolean,
+): string {
+  if (replacementMap.size === 0 && !strict) return html;
+  const marker = `<span>${escapeHtml(missingImageText)}</span>`;
+  return html.replace(IMG_TAG_REGEX, (tag: string) => {
+    const source = imageTagSource(tag);
+    if (!source || !replacementMap.has(source)) return strict ? marker : tag;
+    const replacement = replacementMap.get(source);
+    if (!replacement) return marker;
+    const kept = strict ? tag.replace(IMG_SRCSET_ATTRIBUTE_REGEX, '') : tag;
+    if (replacement === source) return kept;
+    return kept.replace(IMG_SRC_ATTRIBUTE_REGEX, (_match, space: string) => `${space}src="${escapeHtml(replacement)}"`);
   });
 }
 
@@ -165,6 +196,9 @@ function isImageMimeType(mimeType: string | null | undefined): boolean {
  * that does not fit the configured limits or the tenant provider's attachment
  * allowance — a provider refuses an oversized attachment by refusing the
  * message, which would cost the notification itself.
+ *
+ * With `authorizeDocument` (recipient policy), an image that cannot be inlined
+ * for every recipient is replaced by `missingImageText` instead of keeping a URL.
  */
 export async function rewriteTicketImagesToCid(params: {
   db: Knex;
@@ -172,12 +206,23 @@ export async function rewriteTicketImagesToCid(params: {
   ticketId: string;
   html: string;
   cidScope: TicketImageCidScope;
+  authorizeDocument?: (documentId: string, document: TicketInlineImageDocument) => Promise<boolean>;
+  missingImageText?: string;
+  allowInlineImages?: boolean;
+  supportsAttachments?: boolean;
+  blockedAttachmentExtensions?: readonly string[];
   limits?: Partial<InlineImageRewriteLimits>;
 }): Promise<RewriteTicketImagesResult> {
+  const enforceRecipientPolicy = Boolean(params.authorizeDocument);
+  const missingImageText = params.missingImageText ?? '';
+  if ((enforceRecipientPolicy || params.allowInlineImages === false) && !missingImageText.trim()) {
+    throw new Error('An unavailable inline-image marker is required');
+  }
+  const strict = enforceRecipientPolicy || params.allowInlineImages === false;
   const imageSources = extractImageSourcesFromHtml(params.html);
   if (imageSources.length === 0) {
     return {
-      html: params.html,
+      html: strict ? rewriteHtmlImageSources(params.html, new Map(), missingImageText, true) : params.html,
       attachments: [],
       outcomes: [],
     };
@@ -185,15 +230,24 @@ export async function rewriteTicketImagesToCid(params: {
 
   const uniqueSources = Array.from(new Set(imageSources));
   const sourceFileIds = new Map<string, string>();
+  const replacementMap = new Map<string, string | null>();
   const outcomes: InlineImageRewriteOutcome[] = [];
 
   for (const source of uniqueSources) {
+    if (params.allowInlineImages === false) {
+      replacementMap.set(source, null);
+      outcomes.push({ sourceUrl: source, strategy: 'placeholder', reason: 'audience_not_internal' });
+      continue;
+    }
     const fileId = extractDocumentViewFileId(source);
     if (!fileId) {
+      const protectedDocument = isProtectedDocumentUrl(source);
+      const externallyRenderable = !protectedDocument && /^(?:https?:\/\/|data:image\/|cid:)/i.test(source);
+      if (enforceRecipientPolicy) replacementMap.set(source, externallyRenderable ? source : null);
       outcomes.push({
         sourceUrl: source,
-        strategy: 'url-fallback',
-        reason: 'not_document_view_url',
+        strategy: !enforceRecipientPolicy || externallyRenderable ? 'url-fallback' : 'placeholder',
+        reason: protectedDocument ? 'unverified_document_url' : 'not_document_view_url',
       });
       continue;
     }
@@ -202,7 +256,7 @@ export async function rewriteTicketImagesToCid(params: {
 
   if (sourceFileIds.size === 0) {
     return {
-      html: params.html,
+      html: rewriteHtmlImageSources(params.html, replacementMap, missingImageText, strict),
       attachments: [],
       outcomes,
     };
@@ -213,20 +267,20 @@ export async function rewriteTicketImagesToCid(params: {
   const ticketImageDocumentsQuery = db.table('documents as d');
   db.tenantJoin(ticketImageDocumentsQuery, 'document_associations as da', 'da.document_id', 'd.document_id');
 
-  const ticketImageDocuments = await ticketImageDocumentsQuery
+  const ticketImageDocuments: TicketInlineImageDocument[] = await ticketImageDocumentsQuery
     .whereIn('d.file_id', fileIds)
     .andWhere('da.entity_type', 'ticket')
     .andWhere('da.entity_id', params.ticketId)
     .select('d.document_id', 'd.document_name', 'd.file_id', 'd.mime_type', 'd.file_size');
 
   const managedFiles = ticketImageDocuments.length ? await db.table('ticket_comment_attachments')
-    .whereIn('document_id', ticketImageDocuments.map((doc: any) => doc.document_id)).select('document_id') : [];
+    .whereIn('document_id', ticketImageDocuments.map(doc => doc.document_id)).select('document_id') : [];
   const managedIds = new Set(managedFiles.map(row => row.document_id));
   const documentByFileId = new Map(
     ticketImageDocuments
-      .filter((doc: any) => !managedIds.has(doc.document_id))
-      .filter((doc: any) => typeof doc.file_id === 'string' && doc.file_id.length > 0)
-      .map((doc: any) => [doc.file_id as string, doc])
+      .filter(doc => !managedIds.has(doc.document_id))
+      .filter(doc => typeof doc.file_id === 'string' && doc.file_id.length > 0)
+      .map(doc => [doc.file_id, doc])
   );
 
   // Asked for only once there is a ticket image to weigh, so an email with no
@@ -238,51 +292,69 @@ export async function rewriteTicketImagesToCid(params: {
 
   const attachments: EmailAttachment[] = [];
   let totalInlineAttachmentBytes = 0;
-  const replacementMap = new Map<string, string>();
+  const decisions = new Map<string, {
+    replacement: string | null;
+    strategy: InlineImageRewriteOutcome['strategy'];
+    reason: InlineImageRewriteOutcome['reason'];
+  }>();
 
   for (const [source, fileId] of sourceFileIds.entries()) {
+    const record = (decision: {
+      replacement: string | null;
+      strategy: InlineImageRewriteOutcome['strategy'];
+      reason: InlineImageRewriteOutcome['reason'];
+    }) => {
+      const resolved = !enforceRecipientPolicy && decision.strategy === 'placeholder'
+        ? { ...decision, replacement: source, strategy: 'url-fallback' as const }
+        : decision;
+      decisions.set(fileId, decision);
+      replacementMap.set(source, resolved.replacement);
+      outcomes.push({ sourceUrl: source, resolvedFileId: fileId, strategy: resolved.strategy, reason: resolved.reason });
+    };
+    const cached = decisions.get(fileId);
+    if (cached) {
+      record(cached);
+      continue;
+    }
+
     const document = documentByFileId.get(fileId);
     if (!document) {
-      outcomes.push({
-        sourceUrl: source,
-        resolvedFileId: fileId,
-        strategy: 'url-fallback',
-        reason: 'not_ticket_document',
-      });
+      record({ replacement: null, strategy: 'placeholder', reason: 'not_ticket_document' });
       continue;
     }
 
     if (!isImageMimeType(document.mime_type)) {
-      outcomes.push({
-        sourceUrl: source,
-        resolvedFileId: fileId,
-        strategy: 'url-fallback',
-        reason: 'non_image_document',
-      });
+      record({ replacement: null, strategy: 'placeholder', reason: 'non_image_document' });
+      continue;
+    }
+
+    if (params.authorizeDocument && !await params.authorizeDocument(document.document_id, document)) {
+      record({ replacement: null, strategy: 'placeholder', reason: 'authorization_denied' });
+      continue;
+    }
+
+    if (params.supportsAttachments === false) {
+      record({ replacement: null, strategy: 'placeholder', reason: 'attachments_not_supported' });
+      continue;
+    }
+
+    const extension = document.document_name?.split('.').pop()?.toLowerCase();
+    if (extension && params.blockedAttachmentExtensions?.some(blocked => blocked.toLowerCase() === extension)) {
+      record({ replacement: null, strategy: 'placeholder', reason: 'attachment_type_blocked' });
       continue;
     }
 
     if (attachments.length >= limits.maxInlineImageCount) {
-      outcomes.push({
-        sourceUrl: source,
-        resolvedFileId: fileId,
-        strategy: 'url-fallback',
-        reason: 'attachment_count_exceeded',
-      });
+      record({ replacement: null, strategy: 'placeholder', reason: 'attachment_count_exceeded' });
       continue;
     }
 
     // A provider that accepts no attachments leaves no room for any image, so
     // none is downloaded first.
     const declaredSize = Number(document.file_size || 0);
-    const declaredTooLarge = Number.isFinite(declaredSize) && declaredSize > 0 && declaredSize > limits.maxInlineImageBytes;
-    if (limits.maxInlineImageBytes <= 0 || declaredTooLarge) {
-      outcomes.push({
-        sourceUrl: source,
-        resolvedFileId: fileId,
-        strategy: 'url-fallback',
-        reason: 'attachment_over_max_bytes',
-      });
+    if (limits.maxInlineImageBytes <= 0 ||
+      (Number.isFinite(declaredSize) && declaredSize > 0 && declaredSize > limits.maxInlineImageBytes)) {
+      record({ replacement: null, strategy: 'placeholder', reason: 'attachment_over_max_bytes' });
       continue;
     }
 
@@ -290,25 +362,21 @@ export async function rewriteTicketImagesToCid(params: {
       // The storage layer resolves its tenant from async context, which an
       // event subscriber has not entered.
       const downloadResult = await runWithTenant(params.tenantId, () => StorageService.downloadFile(fileId));
-      const inlineBytes = Buffer.isBuffer(downloadResult.buffer)
-        ? downloadResult.buffer.length
-        : Buffer.byteLength(String(downloadResult.buffer || ''), 'utf-8');
+      if (!Buffer.isBuffer(downloadResult.buffer)) {
+        throw new Error('Storage returned an invalid inline-image buffer');
+      }
+      const mimeType = downloadResult.metadata.mime_type || document.mime_type;
+      if (!isImageMimeType(mimeType)) {
+        record({ replacement: null, strategy: 'placeholder', reason: 'non_image_document' });
+        continue;
+      }
+      const inlineBytes = downloadResult.buffer.length;
       if (inlineBytes > limits.maxInlineImageBytes) {
-        outcomes.push({
-          sourceUrl: source,
-          resolvedFileId: fileId,
-          strategy: 'url-fallback',
-          reason: 'attachment_over_max_bytes',
-        });
+        record({ replacement: null, strategy: 'placeholder', reason: 'attachment_over_max_bytes' });
         continue;
       }
       if (totalInlineAttachmentBytes + inlineBytes > limits.maxInlineImageTotalBytes) {
-        outcomes.push({
-          sourceUrl: source,
-          resolvedFileId: fileId,
-          strategy: 'url-fallback',
-          reason: 'attachment_total_bytes_exceeded',
-        });
+        record({ replacement: null, strategy: 'placeholder', reason: 'attachment_total_bytes_exceeded' });
         continue;
       }
       const cid = buildInlineCid({
@@ -321,35 +389,25 @@ export async function rewriteTicketImagesToCid(params: {
       attachments.push({
         filename: document.document_name || `inline-image-${attachments.length + 1}`,
         content: downloadResult.buffer,
-        contentType: downloadResult.metadata.mime_type || document.mime_type || 'application/octet-stream',
+        contentType: mimeType || 'application/octet-stream',
         cid,
       });
       totalInlineAttachmentBytes += inlineBytes;
 
-      replacementMap.set(source, `cid:${cid}`);
-      outcomes.push({
-        sourceUrl: source,
-        resolvedFileId: fileId,
-        strategy: 'cid',
-        reason: 'converted_to_cid',
-      });
+      record({ replacement: `cid:${cid}`, strategy: 'cid', reason: 'converted_to_cid' });
     } catch (error) {
-      console.warn('[TicketEmailSubscriber] inline image download failed', {
+      logger.warn('[TicketEmail] Unable to retrieve inline image', {
         tenantId: params.tenantId,
+        ticketId: params.ticketId,
         fileId,
         error: error instanceof Error ? error.message : String(error),
       });
-      outcomes.push({
-        sourceUrl: source,
-        resolvedFileId: fileId,
-        strategy: 'url-fallback',
-        reason: 'storage_download_failed',
-      });
+      record({ replacement: null, strategy: 'placeholder', reason: 'storage_download_failed' });
     }
   }
 
   return {
-    html: rewriteHtmlImageSources(params.html, replacementMap),
+    html: rewriteHtmlImageSources(params.html, replacementMap, missingImageText, strict),
     attachments,
     outcomes,
   };

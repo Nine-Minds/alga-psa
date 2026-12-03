@@ -4,18 +4,20 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
     downloadFile: vi.fn(),
   },
 }));
-// The provider's own attachment allowance; unknown (undefined) unless a test says otherwise.
 vi.mock('../../../lib/notifications/providerAttachmentBudget', () => ({
   resolveProviderAttachmentBudget: vi.fn(async () => undefined),
 }));
+import { resolveProviderAttachmentBudget } from '../../../lib/notifications/providerAttachmentBudget';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getTenantContext } from '@alga-psa/db';
-import { resolveProviderAttachmentBudget } from '../../../lib/notifications/providerAttachmentBudget';
 import {
   extractDocumentViewFileId,
-  isInlineTicketImageCid,
   rewriteTicketImagesToCid,
 } from '../../../lib/eventBus/subscribers/ticketCommentInlineImageEmail';
+
+const rewriteTicketCommentImagesToCid = (
+  params: Omit<Parameters<typeof rewriteTicketImagesToCid>[0], 'cidScope'>,
+) => rewriteTicketImagesToCid({ ...params, cidScope: 'comment' });
 
 function createMockDb(rows: any[]) {
   const builder = {
@@ -32,6 +34,44 @@ function createMockDb(rows: any[]) {
 }
 
 describe('ticketCommentInlineImageEmail', () => {
+  const authorized = async () => true;
+  const missingImageText = '[Image not included]';
+
+  it.each([0, 100])('honors provider budget %s before downloading an authorized description image', async (budget) => {
+    const { db } = createMockDb([{
+      document_id: 'doc-1', document_name: 'image.png', file_id: 'file-1',
+      mime_type: 'image/png', file_size: 200,
+    }]);
+    vi.mocked(resolveProviderAttachmentBudget).mockResolvedValue(budget);
+    const result = await rewriteTicketImagesToCid({
+      db, tenantId: 'tenant-1', ticketId: 'ticket-1', cidScope: 'description',
+      html: '<img src="/api/documents/view/file-1">',
+      authorizeDocument: authorized, missingImageText, allowInlineImages: true, supportsAttachments: true,
+    });
+    expect(result.html).toContain(missingImageText);
+    expect(result.attachments).toEqual([]);
+    expect(StorageService.downloadFile).not.toHaveBeenCalled();
+  });
+
+  it('uses the upstream description CID scope with recipient authorization', async () => {
+    const { db } = createMockDb([{
+      document_id: 'doc-1', document_name: 'image.png', file_id: 'file-1',
+      mime_type: 'image/png', file_size: 5,
+    }]);
+    vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({
+      buffer: Buffer.from('image'),
+      metadata: { original_name: 'image.png', mime_type: 'image/png', size: 5 },
+    });
+    const result = await rewriteTicketImagesToCid({
+      db, tenantId: 'tenant-1', ticketId: 'ticket-1', cidScope: 'description',
+      html: '<img src="/api/documents/view/file-1">',
+      authorizeDocument: authorized, missingImageText, allowInlineImages: true, supportsAttachments: true,
+    });
+    expect(result.attachments).toHaveLength(1);
+    expect(result.attachments[0].cid).toBe('ticket-description-ticket-1-file-1-1@alga-psa');
+    expect(result.html).toContain('src="cid:ticket-description-ticket-1-file-1-1@alga-psa"');
+  });
+
   afterEach(() => {
     // Vitest 4's restoreAllMocks only restores vi.spyOn spies; reset the
     // vi.fn() module mocks too so call history cannot leak between tests.
@@ -49,21 +89,27 @@ describe('ticketCommentInlineImageEmail', () => {
       },
     ]);
 
-    vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({
-      buffer: Buffer.from('png-bytes'),
-      metadata: {
-        original_name: 'clipboard-image.png',
-        mime_type: 'image/png',
-        size: 9,
-      },
+    vi.spyOn(StorageService, 'downloadFile').mockImplementation(async () => {
+      expect(getTenantContext()).toBe('tenant-1');
+      return {
+        buffer: Buffer.from('png-bytes'),
+        metadata: {
+          original_name: 'clipboard-image.png',
+          mime_type: 'image/png',
+          size: 9,
+        },
+      };
     });
 
-    const result = await rewriteTicketImagesToCid({
+    const result = await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'comment',
       html: '<p>Hello<img src="/api/documents/view/file-1" /></p>',
+      authorizeDocument: authorized,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: true,
     });
 
     expect(result.attachments).toHaveLength(1);
@@ -93,18 +139,21 @@ describe('ticketCommentInlineImageEmail', () => {
     });
 
     expect(getTenantContext()).toBeUndefined();
-    await rewriteTicketImagesToCid({
+    await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'comment',
       html: '<p><img src="/api/documents/view/file-1" /></p>',
+      authorizeDocument: authorized,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: true,
     });
 
     expect(tenantDuringDownload).toBe('tenant-1');
   });
 
-  it('T018: falls back to original URL when CID generation fails', async () => {
+  it('T018: shows a marker instead of an authenticated URL when CID generation fails', async () => {
     const { db } = createMockDb([
       {
         document_id: 'doc-1',
@@ -117,27 +166,31 @@ describe('ticketCommentInlineImageEmail', () => {
     vi.spyOn(StorageService, 'downloadFile').mockRejectedValue(new Error('download failure'));
 
     const html = '<p>Hello<img src="/api/documents/view/file-1" /></p>';
-    const result = await rewriteTicketImagesToCid({
+    const result = await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'comment',
       html,
+      authorizeDocument: authorized,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: true,
     });
 
     expect(result.attachments).toHaveLength(0);
-    expect(result.html).toContain('src="/api/documents/view/file-1"');
+    expect(result.html).toContain(missingImageText);
+    expect(result.html).not.toContain('/api/documents/view/file-1');
     expect(result.outcomes).toEqual([
       expect.objectContaining({
         sourceUrl: '/api/documents/view/file-1',
         resolvedFileId: 'file-1',
-        strategy: 'url-fallback',
+        strategy: 'placeholder',
         reason: 'storage_download_failed',
       }),
     ]);
   });
 
-  it('falls back to URL when inline image exceeds configured per-image limit', async () => {
+  it('shows a marker when an inline image exceeds the per-image limit', async () => {
     const { db } = createMockDb([
       {
         document_id: 'doc-1',
@@ -158,12 +211,15 @@ describe('ticketCommentInlineImageEmail', () => {
     });
 
     const html = '<p>Hello<img src="/api/documents/view/file-1" /></p>';
-    const result = await rewriteTicketImagesToCid({
+    const result = await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'comment',
       html,
+      authorizeDocument: authorized,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: true,
       limits: {
         maxInlineImageBytes: 10,
         maxInlineImageTotalBytes: 100,
@@ -172,19 +228,20 @@ describe('ticketCommentInlineImageEmail', () => {
     });
 
     expect(result.attachments).toHaveLength(0);
-    expect(result.html).toContain('src="/api/documents/view/file-1"');
+    expect(result.html).toContain(missingImageText);
+    expect(result.html).not.toContain('/api/documents/view/file-1');
     expect(result.outcomes).toEqual([
       expect.objectContaining({
         sourceUrl: '/api/documents/view/file-1',
         resolvedFileId: 'file-1',
-        strategy: 'url-fallback',
+        strategy: 'placeholder',
         reason: 'attachment_over_max_bytes',
       }),
     ]);
     expect(downloadSpy).not.toHaveBeenCalled();
   });
 
-  it('falls back to URL when cumulative inline image bytes exceed configured total limit', async () => {
+  it('shows a marker when cumulative image bytes exceed the total limit', async () => {
     const { db } = createMockDb([
       {
         document_id: 'doc-1',
@@ -211,12 +268,15 @@ describe('ticketCommentInlineImageEmail', () => {
       },
     }));
 
-    const result = await rewriteTicketImagesToCid({
+    const result = await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'comment',
       html: '<p><img src="/api/documents/view/file-1" /><img src="/api/documents/view/file-2" /></p>',
+      authorizeDocument: authorized,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: true,
       limits: {
         maxInlineImageBytes: 10,
         maxInlineImageTotalBytes: 6,
@@ -226,7 +286,8 @@ describe('ticketCommentInlineImageEmail', () => {
 
     expect(result.attachments).toHaveLength(1);
     expect(result.html).toContain('src="cid:ticket-comment-ticket-1-file-1-1@alga-psa"');
-    expect(result.html).toContain('src="/api/documents/view/file-2"');
+    expect(result.html).toContain(missingImageText);
+    expect(result.html).not.toContain('/api/documents/view/file-2');
     expect(result.outcomes).toEqual([
       expect.objectContaining({
         sourceUrl: '/api/documents/view/file-1',
@@ -237,103 +298,209 @@ describe('ticketCommentInlineImageEmail', () => {
       expect.objectContaining({
         sourceUrl: '/api/documents/view/file-2',
         resolvedFileId: 'file-2',
-        strategy: 'url-fallback',
+        strategy: 'placeholder',
         reason: 'attachment_total_bytes_exceeded',
       }),
     ]);
   });
 
-  it('keeps the URL for an image the tenant provider would reject, so the email still sends', async () => {
-    // Microsoft Graph refuses the whole message for an attachment over its 3 MB
-    // simple-attachment limit, which would cost the notification itself.
-    const { db } = createMockDb([
-      { document_id: 'doc-1', document_name: 'screenshot.png', file_id: 'file-1', mime_type: 'image/png', file_size: 2_500_000 },
-    ]);
-    const downloadSpy = vi.spyOn(StorageService, 'downloadFile');
-    vi.mocked(resolveProviderAttachmentBudget).mockResolvedValue(2_031_616);
+  it('does not download denied documents and escapes the marker in HTML', async () => {
+    const { db } = createMockDb([{
+      document_id: 'doc-1',
+      document_name: 'private.png',
+      file_id: 'file-1',
+      mime_type: 'image/png',
+    }]);
+    const authorizeDocument = vi.fn().mockResolvedValue(false);
 
-    const result = await rewriteTicketImagesToCid({
+    const result = await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'description',
-      html: '<p><img src="/api/documents/view/file-1" /></p>',
+      html: '<p><img src="/api/documents/view/file-1" /><img src="https://example.test/public.png" /></p>',
+      authorizeDocument,
+      missingImageText: '[Image <not included>]',
+      allowInlineImages: true,
+      supportsAttachments: true,
     });
 
-    expect(result.attachments).toHaveLength(0);
-    expect(result.html).toContain('src="/api/documents/view/file-1"');
-    expect(result.outcomes).toEqual([
-      expect.objectContaining({ resolvedFileId: 'file-1', strategy: 'url-fallback', reason: 'attachment_over_max_bytes' }),
-    ]);
-    expect(downloadSpy).not.toHaveBeenCalled();
+    expect(authorizeDocument).toHaveBeenCalledWith('doc-1', expect.objectContaining({ file_id: 'file-1' }));
+    expect(StorageService.downloadFile).not.toHaveBeenCalled();
+    expect(result.attachments).toEqual([]);
+    expect(result.html).toContain('[Image &lt;not included&gt;]');
+    expect(result.html).toContain('src="https://example.test/public.png"');
+    expect(result.html).not.toContain('file-1');
+    expect(result.outcomes).toContainEqual(expect.objectContaining({
+      strategy: 'placeholder',
+      reason: 'authorization_denied',
+    }));
   });
 
-  it('inlines nothing for a provider that accepts no attachments', async () => {
-    const { db } = createMockDb([
-      { document_id: 'doc-1', document_name: 'shot.png', file_id: 'file-1', mime_type: 'image/png' },
-    ]);
-    const downloadSpy = vi.spyOn(StorageService, 'downloadFile');
-    vi.mocked(resolveProviderAttachmentBudget).mockResolvedValue(0);
+  it('authorizes encoded document-view paths instead of treating them as external images', async () => {
+    const { db } = createMockDb([{
+      document_id: 'doc-1',
+      document_name: 'private.png',
+      file_id: 'file-1',
+      mime_type: 'image/png',
+    }]);
+    const authorizeDocument = vi.fn().mockResolvedValue(false);
 
-    const result = await rewriteTicketImagesToCid({
+    const result = await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'description',
-      html: '<p><img src="/api/documents/view/file-1" /></p>',
+      html: '<img src="https://alga.test/api/%64ocuments/view/file-1" />',
+      authorizeDocument,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: true,
     });
 
-    expect(result.attachments).toHaveLength(0);
-    expect(result.html).toContain('src="/api/documents/view/file-1"');
-    expect(downloadSpy).not.toHaveBeenCalled();
+    expect(authorizeDocument).toHaveBeenCalledWith('doc-1', expect.objectContaining({ file_id: 'file-1' }));
+    expect(result.html).toContain(missingImageText);
+    expect(result.html).not.toContain('file-1');
+    expect(result.attachments).toEqual([]);
+    expect(StorageService.downloadFile).not.toHaveBeenCalled();
   });
 
-  it('does not read the provider settings when no image belongs to the ticket', async () => {
+  it('does not pass through other protected document routes as external image URLs', async () => {
     const { db } = createMockDb([]);
-
-    const result = await rewriteTicketImagesToCid({
-      db,
-      tenantId: 'tenant-1',
-      ticketId: 'ticket-1',
-      cidScope: 'comment',
-      html: '<p><img src="/api/documents/view/file-1" /></p>',
+    const authorizeDocument = vi.fn();
+    const result = await rewriteTicketCommentImagesToCid({
+      db, tenantId: 'tenant-1', ticketId: 'ticket-1',
+      html: '<img src="https://alga.test/api/documents/document-1/preview">' +
+        '<img src="https://alga.test/api/client-portal/%64ocuments/document-2/file">' +
+        '<img src="https://example.test/public.png">',
+      authorizeDocument, missingImageText, allowInlineImages: true, supportsAttachments: true,
     });
 
-    expect(result.outcomes).toEqual([
-      expect.objectContaining({ resolvedFileId: 'file-1', strategy: 'url-fallback', reason: 'not_ticket_document' }),
-    ]);
-    expect(resolveProviderAttachmentBudget).not.toHaveBeenCalled();
+    expect(result.html.match(/\[Image not included\]/g)).toHaveLength(2);
+    expect(result.html).not.toMatch(/document-1|document-2/);
+    expect(result.html).toContain('src="https://example.test/public.png"');
+    expect(result.outcomes.filter(outcome => outcome.reason === 'unverified_document_url')).toHaveLength(2);
+    expect(result.attachments).toEqual([]);
+    expect(db).not.toHaveBeenCalled();
+    expect(authorizeDocument).not.toHaveBeenCalled();
+    expect(StorageService.downloadFile).not.toHaveBeenCalled();
   });
 
-  it('names the CID after the scope, so a description image is its own part', async () => {
-    const { db } = createMockDb([
-      { document_id: 'doc-1', document_name: 'shot.png', file_id: 'file-1', mime_type: 'image/png' },
-    ]);
+  it('shares one CID attachment when multiple URL forms reference the same document', async () => {
+    const { db } = createMockDb([{
+      document_id: 'doc-1',
+      document_name: 'image.png',
+      file_id: 'file-1',
+      mime_type: 'image/png',
+    }]);
     vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({
-      buffer: Buffer.from('png-bytes'),
-      metadata: { original_name: 'shot.png', mime_type: 'image/png', size: 9 },
+      buffer: Buffer.from('image'),
+      metadata: { original_name: 'image.png', mime_type: 'image/png', size: 5 },
     });
+    const authorizeDocument = vi.fn().mockResolvedValue(true);
 
-    const result = await rewriteTicketImagesToCid({
+    const result = await rewriteTicketCommentImagesToCid({
       db,
       tenantId: 'tenant-1',
       ticketId: 'ticket-1',
-      cidScope: 'description',
-      html: '<p><img src="/api/documents/view/file-1" /></p>',
+      html: '<img src="/api/documents/view/file-1" /><img src="https://alga.test/api/documents/view/file-1" />',
+      authorizeDocument,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: true,
     });
 
-    expect(result.attachments[0]?.cid).toBe('ticket-description-ticket-1-file-1-1@alga-psa');
-    expect(result.html).toContain('src="cid:ticket-description-ticket-1-file-1-1@alga-psa"');
-    // The send drops an unreferenced part only for the CIDs minted here.
-    expect(isInlineTicketImageCid(result.attachments[0]?.cid)).toBe(true);
+    expect(result.attachments).toHaveLength(1);
+    expect(StorageService.downloadFile).toHaveBeenCalledTimes(1);
+    expect(authorizeDocument).toHaveBeenCalledTimes(1);
+    expect(result.html.match(/src="cid:ticket-comment-ticket-1-file-1-1@alga-psa"/g)).toHaveLength(2);
   });
 
-  it('isInlineTicketImageCid ignores CIDs other senders mint', () => {
-    expect(isInlineTicketImageCid('ticket-comment-ticket-1-file-1-1@alga-psa')).toBe(true);
-    // prepareCommentAttachmentEmail's CID for a comment's image file, which is an
-    // attachment in its own right even when the body never links to it.
-    expect(isInlineTicketImageCid('comment-c1-doc-1@alga-psa')).toBe(false);
-    expect(isInlineTicketImageCid(undefined)).toBe(false);
+  it('shows a marker when the provider cannot send attachments', async () => {
+    const { db } = createMockDb([{
+      document_id: 'doc-1',
+      document_name: 'image.png',
+      file_id: 'file-1',
+      mime_type: 'image/png',
+    }]);
+    const result = await rewriteTicketCommentImagesToCid({
+      db,
+      tenantId: 'tenant-1',
+      ticketId: 'ticket-1',
+      html: '<img src="/api/documents/view/file-1" />',
+      authorizeDocument: authorized,
+      missingImageText,
+      allowInlineImages: true,
+      supportsAttachments: false,
+    });
+
+    expect(result.html).toContain(missingImageText);
+    expect(result.attachments).toEqual([]);
+    expect(StorageService.downloadFile).not.toHaveBeenCalled();
+    expect(result.outcomes).toContainEqual(expect.objectContaining({
+      strategy: 'placeholder',
+      reason: 'attachments_not_supported',
+    }));
+  });
+
+  it('suppresses managed, external, data and CID images before authorization for a non-internal audience', async () => {
+    const { db } = createMockDb([]);
+    const authorizeDocument = vi.fn();
+    const result = await rewriteTicketCommentImagesToCid({
+      db, tenantId: 'tenant-1', ticketId: 'ticket-1',
+      html: '<img src="/api/documents/view/file-1"><img src="https://example.test/a.png">' +
+        '<img src="data:image/png;base64,YQ=="><img src="cid:old-image">',
+      authorizeDocument, missingImageText, allowInlineImages: false, supportsAttachments: true,
+    });
+
+    expect(result.html.match(/\[Image not included\]/g)).toHaveLength(4);
+    expect(result.html).not.toContain('<img');
+    expect(result.outcomes).toHaveLength(4);
+    expect(result.outcomes.every(outcome => outcome.reason === 'audience_not_internal')).toBe(true);
+    expect(result.attachments).toEqual([]);
+    expect(db).not.toHaveBeenCalled();
+    expect(authorizeDocument).not.toHaveBeenCalled();
+    expect(StorageService.downloadFile).not.toHaveBeenCalled();
+  });
+
+  it('fails closed on alternate and unquoted image sources under recipient policy', async () => {
+    const { db } = createMockDb([]);
+    const authorizeDocument = vi.fn();
+    const result = await rewriteTicketCommentImagesToCid({
+      db, tenantId: 'tenant-1', ticketId: 'ticket-1',
+      html: '<img data-src="/api/documents/view/file-9" src="https://example.test/a.png">' +
+        '<img src=https://example.test/unquoted.png>' +
+        '<img src="https://example.test/b.png" srcset="/api/documents/view/file-2 2x" data-srcset="/x 1x">',
+      authorizeDocument, missingImageText, allowInlineImages: true, supportsAttachments: true,
+    });
+
+    expect(result.html).toBe(
+      '<img src="https://example.test/a.png">' +
+      '<span>[Image not included]</span>' +
+      '<img src="https://example.test/b.png">',
+    );
+    expect(db).not.toHaveBeenCalled();
+    expect(authorizeDocument).not.toHaveBeenCalled();
+  });
+
+  it('leaves approved URLs byte-for-byte, including entities and replacement patterns', async () => {
+    const { db } = createMockDb([]);
+    const html = '<img src="https://example.test/a.png?x=1&amp;y=$&amp;z=$1">';
+    const result = await rewriteTicketCommentImagesToCid({
+      db, tenantId: 'tenant-1', ticketId: 'ticket-1', html,
+      authorizeDocument: authorized, missingImageText, allowInlineImages: true, supportsAttachments: true,
+    });
+
+    expect(result.html).toBe(html);
+  });
+
+  it('replaces images without a parseable source when inline images are not allowed', async () => {
+    const { db } = createMockDb([]);
+    const result = await rewriteTicketCommentImagesToCid({
+      db, tenantId: 'tenant-1', ticketId: 'ticket-1',
+      html: '<p>Before</p><img src=/api/documents/view/file-1>',
+      missingImageText, allowInlineImages: false, supportsAttachments: true,
+    });
+
+    expect(result.html).toBe('<p>Before</p><span>[Image not included]</span>');
   });
 
   it('extractDocumentViewFileId parses relative and absolute document-view URLs', () => {
@@ -341,6 +508,12 @@ describe('ticketCommentInlineImageEmail', () => {
     expect(extractDocumentViewFileId('https://acme.example.com/api/documents/view/file-def?x=1')).toBe(
       'file-def'
     );
+    expect(extractDocumentViewFileId('/api/%64ocuments/view/file-abc')).toBe('file-abc');
+    expect(extractDocumentViewFileId('/api/documents/view/file-abc/')).toBe('file-abc');
+    expect(extractDocumentViewFileId('https://acme.example.com/api%2Fdocuments%2Fview%2Ffile-def')).toBe(
+      'file-def'
+    );
     expect(extractDocumentViewFileId('https://acme.example.com/not-documents/view/file-def')).toBeNull();
+    expect(extractDocumentViewFileId('/api/documents/document-1/preview')).toBeNull();
   });
 });
