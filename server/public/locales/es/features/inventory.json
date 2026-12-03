@@ -1605,6 +1605,9 @@
     "fromQuote": "Desde cotización",
     "fulfillDialog": {
       "allocatedToThis": "Asignado a esta orden",
+      "assetOwnership": "Propiedad del activo",
+      "assetOwnershipClient": "Propiedad del cliente",
+      "assetOwnershipMsp": "Propiedad del MSP",
       "hardHeldMany": "{{count}} unidades están reservadas en firme por otras órdenes y no se muestran.",
       "hardHeldOne": "{{count}} unidad está reservada en firme por otras órdenes y no se muestra.",
       "loadingUnits": "Cargando unidades…",

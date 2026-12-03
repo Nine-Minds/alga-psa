@@ -1605,6 +1605,9 @@
     "fromQuote": "Depuis le devis",
     "fulfillDialog": {
       "allocatedToThis": "Alloué à cette commande",
+      "assetOwnership": "Propriété de l'actif",
+      "assetOwnershipClient": "Appartient au client",
+      "assetOwnershipMsp": "Appartient au MSP",
       "hardHeldMany": "{{count}} unités sont réservées fermement par d'autres commandes et ne sont pas affichées.",
       "hardHeldOne": "{{count}} unité est réservée fermement par d'autres commandes et n'est pas affichée.",
       "loadingUnits": "Chargement des unités…",

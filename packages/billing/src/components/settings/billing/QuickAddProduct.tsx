@@ -136,6 +136,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     reorder_quantity: string;
     kit_pricing_mode: KitPricingMode;
     default_asset_type: string;
+    default_asset_ownership: 'client' | 'msp';
     /** flat spec field map (os_type, model, ...) for the selected default asset type */
     default_asset_metadata: AssetSpecValues;
   };
@@ -147,6 +148,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     reorder_quantity: '',
     kit_pricing_mode: 'sum',
     default_asset_type: '',
+    default_asset_ownership: 'client',
     default_asset_metadata: {},
   });
   const [invSectionOpen, setInvSectionOpen] = useState(false);
@@ -237,6 +239,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               reorder_quantity: s.reorder_quantity != null ? String(s.reorder_quantity) : '',
               kit_pricing_mode: s.kit_pricing_mode ?? 'sum',
               default_asset_type: s.default_asset_type ?? '',
+              default_asset_ownership: s.default_asset_ownership ?? 'client',
               default_asset_metadata: normalizeAssetSpecValues(s.default_asset_type ?? '', s.default_asset_metadata),
             });
           } else {
@@ -575,6 +578,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               if (inv.creates_asset_on_delivery && inv.default_asset_type) {
                 createModePatch.default_asset_type = inv.default_asset_type;
                 createModePatch.default_asset_metadata = cleanSpecMetadata(inv.default_asset_metadata);
+              }
+              if (inv.creates_asset_on_delivery) {
+                createModePatch.default_asset_ownership = inv.default_asset_ownership;
               }
               if (Object.keys(createModePatch).length > 0) {
                 const pricingResult = await updateInventorySettings(created.service_id, createModePatch);
@@ -1131,6 +1137,39 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                             onValueChange={(value) => {
                               setInv((prev) => ({ ...prev, default_asset_type: value, default_asset_metadata: {} }));
                               persistInventoryPatch({ default_asset_type: value || null, default_asset_metadata: null });
+                            }}
+                          />
+                        </div>
+                      )}
+
+                      {inv.creates_asset_on_delivery && (
+                        <div>
+                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                            {t('quickAddProduct.fields.inventory.defaultAssetOwnership', {
+                              defaultValue: 'Default asset ownership',
+                            })}
+                          </label>
+                          <CustomSelect
+                            id="quick-add-product-default-asset-ownership"
+                            options={[
+                              {
+                                value: 'client',
+                                label: t('quickAddProduct.fields.inventory.assetOwnershipClient', {
+                                  defaultValue: 'Client-owned',
+                                }),
+                              },
+                              {
+                                value: 'msp',
+                                label: t('quickAddProduct.fields.inventory.assetOwnershipMsp', {
+                                  defaultValue: 'MSP-owned',
+                                }),
+                              },
+                            ]}
+                            value={inv.default_asset_ownership}
+                            onValueChange={(value) => {
+                              const ownership = value === 'msp' ? 'msp' : 'client';
+                              setInv((prev) => ({ ...prev, default_asset_ownership: ownership }));
+                              persistInventoryPatch({ default_asset_ownership: ownership });
                             }}
                           />
                         </div>

@@ -1605,6 +1605,9 @@
     "fromQuote": "Uit offerte",
     "fulfillDialog": {
       "allocatedToThis": "Toegewezen aan deze order",
+      "assetOwnership": "Eigendom van asset",
+      "assetOwnershipClient": "Eigendom van klant",
+      "assetOwnershipMsp": "Eigendom van MSP",
       "hardHeldMany": "{{count}} eenheden zijn hard gereserveerd door andere orders en worden niet getoond.",
       "hardHeldOne": "{{count}} eenheid is hard gereserveerd door andere orders en wordt niet getoond.",
       "loadingUnits": "Eenheden laden…",
