@@ -12,6 +12,7 @@
  * Pure: no I/O. Hourly/usage entries are compared per service, so merging
  * several lines that share every attribute into one line passes.
  */
+import { wizardLineBillingFrequency } from './wizardLineBillingFrequency';
 import type { ContractWizardFixedLine, ContractDraftBucketOverlayInput } from '@alga-psa/types';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 
@@ -81,6 +82,7 @@ export interface StoredRecurringLine {
 /* ------------------------------ wizard side ------------------------------ */
 
 export interface WizardRecurringInput {
+  client_billing_cycle?: string | null;
   billing_frequency?: string | null;
   billing_timing?: string | null;
   cadence_owner?: string | null;
@@ -350,7 +352,10 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       identity: `hourly:${h.service_id}`,
       attrs: {
         rate: roundOrNull(h.hourly_rate),
-        frequency: h.billing_frequency ?? data.hourly_billing_frequency ?? contractFrequency,
+        frequency: wizardLineBillingFrequency(h, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle,
+          groupFrequency: data.hourly_billing_frequency, contractFrequency,
+        }) ?? contractFrequency,
         // Creation stores hourly lines arrears-only (arrearsOnlyLinePolicy); project what it writes.
         timing: resolveEffectiveBillingTiming('Hourly', contractTiming),
         cadence_owner: normOwner(h.cadence_owner ?? owner),
@@ -366,7 +371,10 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
     if ((block.services ?? []).length === 0) return;
     shape.push(prepaidEntry({
       label: block.name || `Prepaid Block ${index + 1}`,
-      frequency: block.billing_frequency ?? data.hourly_billing_frequency ?? contractFrequency,
+      frequency: wizardLineBillingFrequency(block, {
+        cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle,
+        groupFrequency: data.hourly_billing_frequency, contractFrequency,
+      }) ?? contractFrequency,
       cadenceOwner: normOwner(block.cadence_owner ?? owner),
       serviceIds: block.services.map((s) => s.service_id),
     }));
@@ -380,7 +388,10 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       attrs: {
         rate: roundOrNull(u.unit_rate),
         unit_of_measure: u.unit_of_measure ?? null,
-        frequency: u.billing_frequency ?? data.usage_billing_frequency ?? contractFrequency,
+        frequency: wizardLineBillingFrequency(u, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle,
+          groupFrequency: data.usage_billing_frequency, contractFrequency,
+        }) ?? contractFrequency,
         // Creation stores usage lines arrears-only (arrearsOnlyLinePolicy); project what it writes.
         timing: resolveEffectiveBillingTiming('Usage', contractTiming),
         cadence_owner: normOwner(u.cadence_owner ?? owner),

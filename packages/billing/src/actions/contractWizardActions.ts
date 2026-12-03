@@ -1,5 +1,7 @@
 'use server';
 
+import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
+
 
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { resolveUnitOfMeasure, withUnitCode } from '@alga-psa/core/unitOfMeasure';
@@ -2251,7 +2253,12 @@ async function runClientContractWizardSave(
       const groupPolicy = resolveRecurringAuthoringPolicy({
         lineType: 'Hourly',
         cadenceOwner: hourlyServices[0].cadence_owner ?? arrearsOnlyLinePolicy.cadenceOwner,
-        billingFrequency: hourlyServices[0].billing_frequency ?? arrearsOnlyLinePolicy.billingFrequency,
+        billingFrequency: wizardLineBillingFrequency(hourlyServices[0], {
+          cadenceOwner: arrearsOnlyLinePolicy.cadenceOwner,
+          clientBillingCycle,
+          groupFrequency: arrearsOnlyLinePolicy.billingFrequency,
+          contractFrequency: contractWideBillingFrequency,
+        }),
         billingTiming: arrearsOnlyLinePolicy.billingTiming,
         enableProration: arrearsOnlyLinePolicy.enableProration,
         clientBillingCycle,
@@ -2319,7 +2326,12 @@ async function runClientContractWizardSave(
       const groupPolicy = resolveRecurringAuthoringPolicy({
         lineType: 'Usage',
         cadenceOwner: usageServices[0].cadence_owner ?? usageLinePolicy.cadenceOwner,
-        billingFrequency: usageServices[0].billing_frequency ?? usageLinePolicy.billingFrequency,
+        billingFrequency: wizardLineBillingFrequency(usageServices[0], {
+          cadenceOwner: usageLinePolicy.cadenceOwner,
+          clientBillingCycle,
+          groupFrequency: usageLinePolicy.billingFrequency,
+          contractFrequency: contractWideBillingFrequency,
+        }),
         billingTiming: usageLinePolicy.billingTiming,
         enableProration: usageLinePolicy.enableProration,
         clientBillingCycle,
@@ -2393,7 +2405,12 @@ async function runClientContractWizardSave(
       const groupPolicy = resolveRecurringAuthoringPolicy({
         lineType: 'Hourly',
         cadenceOwner: entry.cadence_owner ?? arrearsOnlyLinePolicy.cadenceOwner,
-        billingFrequency: entry.billing_frequency ?? arrearsOnlyLinePolicy.billingFrequency,
+        billingFrequency: wizardLineBillingFrequency(entry, {
+          cadenceOwner: arrearsOnlyLinePolicy.cadenceOwner,
+          clientBillingCycle,
+          groupFrequency: arrearsOnlyLinePolicy.billingFrequency,
+          contractFrequency: contractWideBillingFrequency,
+        }),
         billingTiming: arrearsOnlyLinePolicy.billingTiming,
         enableProration: arrearsOnlyLinePolicy.enableProration,
         clientBillingCycle,

@@ -46,6 +46,7 @@ vi.mock('../src/components/billing-dashboard/contracts/BillingFrequencyOverrideS
   BillingFrequencyOverrideSelect: ({ value, onChange }: any) => (
     <div data-testid="alternate-frequency" data-value={value ?? ''}>
       <button type="button" onClick={() => onChange('monthly')}>pick monthly</button>
+      <button type="button" onClick={() => onChange('annually')}>pick annual</button>
       <button type="button" onClick={() => onChange(undefined)}>clear</button>
     </div>
   ),
@@ -238,6 +239,32 @@ describe('HourlyServicesStep alternate frequency control', () => {
       hourly_billing_frequency: 'monthly',
       hourly_services: [],
       prepaid_block_drafts: [expect.objectContaining({ name: 'Prepaid Block', billing_frequency: 'monthly' })],
+    });
+  });
+
+  it('changes only contract-cadence hourly and prepaid lines in a mixed resumed draft', () => {
+    const clientHours = { ...resumedQuarterlyDraft.hourly_services[0], service_id: 'client-hours', cadence_owner: 'client' as const, billing_frequency: 'monthly' };
+    const block = { name: 'Block', services: [{ service_id: 'block-service', hourly_rate: 12500 }], block: { issueMode: 'cadence', hours: '10', priceMinor: 90000 } };
+    const clientBlock = { ...block, cadence_owner: 'client', billing_frequency: 'monthly' };
+    const contractBlock = { ...block, cadence_owner: 'contract', billing_frequency: 'quarterly' };
+    render(<HourlyServicesStep data={{ ...resumedQuarterlyDraft, client_billing_cycle: 'monthly',
+      hourly_services: [clientHours, ...resumedQuarterlyDraft.hourly_services],
+      prepaid_block_drafts: [clientBlock, contractBlock],
+    } as any} updateData={mocks.updateData} />);
+
+    // The client line must not make this group control display monthly.
+    expect(screen.getByTestId('alternate-frequency').getAttribute('data-value')).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'pick annual' }));
+    expect(mocks.updateData).toHaveBeenLastCalledWith({
+      hourly_billing_frequency: 'annually',
+      hourly_services: [clientHours, expect.objectContaining({ cadence_owner: 'contract', billing_frequency: 'annually' })],
+      prepaid_block_drafts: [clientBlock, expect.objectContaining({ cadence_owner: 'contract', billing_frequency: 'annually' })],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+    expect(mocks.updateData).toHaveBeenLastCalledWith({
+      hourly_billing_frequency: undefined,
+      hourly_services: [clientHours, expect.objectContaining({ cadence_owner: 'contract', billing_frequency: undefined })],
+      prepaid_block_drafts: [clientBlock, expect.objectContaining({ cadence_owner: 'contract', billing_frequency: undefined })],
     });
   });
 
