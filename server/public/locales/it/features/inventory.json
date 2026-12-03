@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Esistono già impostazioni di giacenza per questo prodotto. Aggiorna la pagina e riprova.",
+      "invalidDefaultAssetOwnership": "Scegli una proprietà predefinita dell’asset valida.",
       "invalidKitPricingMode": "Scegli una modalità di prezzo del kit valida.",
       "productNotFound": "Prodotto non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiorna la pagina e riprova.",
       "productsOnly": "La gestione della giacenza può essere abilitata solo sui prodotti.",
