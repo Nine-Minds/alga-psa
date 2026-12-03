@@ -95,7 +95,7 @@ vi.mock('@alga-psa/ui/components/UserAvatar', () => ({
 }));
 
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
-  withDataAutomationId: () => ({}),
+  withDataAutomationId: ({ id }: { id?: string }) => ({ id }),
 }));
 
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
@@ -298,6 +298,25 @@ describe('TicketConversation status-after-posting picker', () => {
     expect(onAddNewComment.mock.calls[0][2]).toBe('status-in-progress');
   });
 
+  it('passes both notification choices for a public reply with an open status', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const { container } = renderConversation({ onAddNewComment });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    fireEvent.change(container.querySelector(SELECT_ID)!, { target: { value: 'status-waiting' } });
+    fireEvent.click(container.querySelector('#ticket-conversation-status-after-posting-suppression-suppress-contact-notifications')!);
+    fireEvent.click(container.querySelector('#ticket-conversation-status-after-posting-suppression-suppress-internal-notifications')!);
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0].slice(0, 4)).toEqual([
+      false, false, 'status-waiting',
+      { suppressContactNotifications: true, suppressInternalNotifications: true },
+    ]);
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    fireEvent.change(container.querySelector(SELECT_ID)!, { target: { value: 'status-waiting' } });
+    expect(container.querySelector<HTMLInputElement>('#ticket-conversation-status-after-posting-suppression-suppress-contact-notifications')!.checked).toBe(false);
+  });
+
   it('resets the picker after a successful submit', async () => {
     const onAddNewComment = vi.fn().mockResolvedValue(true);
     const { container } = renderConversation({ onAddNewComment });
@@ -387,7 +406,7 @@ describe('TicketConversation status-after-posting picker', () => {
     expect(select().value).toBe('status-waiting');
   });
 
-  it('shows one "Don\'t notify the customer" control, only for a closed pick or an internal note', () => {
+  it('shows one "Don\'t notify the customer" control, for every selected status', () => {
     const { container } = renderConversation();
     fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
 
@@ -395,10 +414,9 @@ describe('TicketConversation status-after-posting picker', () => {
     const controls = () => container.querySelectorAll(`[data-testid="${SUPPRESSION_TESTID}"]`);
     expect(controls()).toHaveLength(0);
 
-    // Public comment + open status: the comment email is the customer's one
-    // email for the action, so there is nothing for a checkbox to govern.
+    // Public comment + open status: the checkbox governs the comment email.
     fireEvent.change(select, { target: { value: 'status-waiting' } });
-    expect(controls()).toHaveLength(0);
+    expect(controls()).toHaveLength(1);
 
     fireEvent.change(select, { target: { value: 'status-closed' } });
     expect(controls()).toHaveLength(1);

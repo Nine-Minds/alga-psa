@@ -538,14 +538,9 @@ export function BentoTimelineTile({
     (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
     [statusAfterPostingOptions]
   );
-  const isClosedStatusAfterPostingSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
-  // The checkbox only ever governs the status-change half of the send: a closed
-  // pick (today's resolution-close behaviour) or an internal note paired with a
-  // status. A public comment is the customer's one email for the send, so its
-  // paired status change is force-suppressed server-side — no checkbox shown.
-  const showStatusAfterPostingSuppression =
-    statusAfterPostingSelection !== NO_STATUS_CHANGE
-    && (isClosedStatusAfterPostingSelected || composerVisibility === 'internal');
+  // Every selected status offers the same notification choices. Public replies
+  // still suppress the paired status notification to avoid duplicate delivery.
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   const handleStatusAfterPostingChange = useCallback((value: string) => {
     setStatusAfterPostingId(value);
     if (isClosedStatusValue(value)) {

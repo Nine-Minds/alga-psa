@@ -16,13 +16,14 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useTicketDataSource } from './TicketDataSourceContext';
 import type { CommentEmailRecipientsPayload } from './CommentEmailRecipientsControl';
 import type { ComposerAudience } from './CommentAudienceControl';
+import type { TicketNotificationSuppressionValue } from './TicketNotificationSuppressionControl';
 
 /**
  * A non-closing status change paired with a comment in one submit (the
  * composer's "status after posting" picker). The server forces
  * `suppressContactNotifications: true` for a customer-visible comment — the
- * comment email is the customer's one email for the action — and otherwise
- * honors the checkbox value an internal note carries.
+ * comment email carries the notification unless explicitly suppressed. Internal
+ * notes use the checkbox value for the status-change notification.
  */
 export interface TicketCommentStatusAfterPosting {
   statusId: string;
@@ -45,6 +46,7 @@ export type AddTicketCommentHandler = (
   emailRecipients?: CommentEmailRecipientsPayload,
   audienceId?: ComposerAudience | null,
   statusAfterPosting?: TicketCommentStatusAfterPosting,
+  notificationSuppression?: TicketNotificationSuppressionValue,
 ) => Promise<boolean>;
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
@@ -85,6 +87,7 @@ export function useAddTicketComment({
     emailRecipients,
     audienceId,
     statusAfterPosting,
+    notificationSuppression,
   ) => {
     if (!session?.user) {
       toast.error(t('errors.authRequiredComment', 'You must be logged in to add comments'));
@@ -99,7 +102,7 @@ export function useAddTicketComment({
         isInternal,
         isResolution,
         closesTicket,
-        undefined,
+        notificationSuppression,
         schedule,
         emailRecipients,
         // LEVERAGE: friction comment-audience-seam — the seam types this param as the native audience, but a shared-ticket source accepts `shared_it` too.

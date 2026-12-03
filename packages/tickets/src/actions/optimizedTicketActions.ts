@@ -3942,17 +3942,17 @@ export async function addTicketCommentInTransaction(
   // "Don't notify the customer" checkbox) governs the status-change email, the
   // same way it does from the ticket info panel.
   //
-  // `contactNotificationCarriedByComment` records the pairing reason. Disabled
-  // comment emails do not allow a fallback status-change email.
+  // Explicitly suppressed comment emails must not claim contact delivery in
+  // the activity row, and never allow a fallback status-change email.
   const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
     ? {
         suppressContactNotifications: !effectiveIsInternal
           ? true
           : requestedStatusAfterPosting.suppressContactNotifications === true,
-        suppressInternalNotifications: !effectiveIsInternal
-          ? false
-          : requestedStatusAfterPosting.suppressInternalNotifications === true,
-        ...(effectiveIsInternal ? {} : { contactNotificationCarriedByComment: true }),
+        suppressInternalNotifications: requestedStatusAfterPosting.suppressInternalNotifications === true,
+        ...(!effectiveIsInternal && !suppressContactNotifications
+          ? { contactNotificationCarriedByComment: true }
+          : {}),
         propagateToChildren: requestedStatusAfterPosting.propagateToChildren,
       }
     : null;

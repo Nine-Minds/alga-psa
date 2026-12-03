@@ -282,13 +282,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
     [statusAfterPostingOptions]
   );
-  const isClosedStatusAfterPostingSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
-  // The suppression control only ever applies to the status-change half of the
-  // submit: a closed pick (today's resolution-close behaviour) or an internal
-  // note paired with any status. A public comment paired with an open status
-  // is forced-suppressed server-side — no checkbox needed, none shown.
-  const showStatusAfterPostingSuppression =
-    statusAfterPostingSelection !== NO_STATUS_CHANGE && (isClosedStatusAfterPostingSelected || isInternalToggle);
+  // Every selected status offers the same notification choices. Public replies
+  // still suppress the paired status notification to avoid duplicate delivery.
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   const handleStatusAfterPostingChange = (value: string) => {
     setStatusAfterPostingId(value);
     if (isClosedStatusValue(value)) {

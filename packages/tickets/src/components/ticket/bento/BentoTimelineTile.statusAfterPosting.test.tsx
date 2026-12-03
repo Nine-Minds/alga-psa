@@ -185,8 +185,9 @@ vi.mock('../TicketConversation', () => ({
 vi.mock('../TicketNotificationSuppressionControl', () => ({
   // Rendered as a marker so a test can count the controls on screen and read
   // which picker each one is bound to.
-  default: ({ idPrefix }: { idPrefix: string }) => (
-    <div data-testid="suppression-control" data-id-prefix={idPrefix} />
+  default: ({ idPrefix, onChange }: { idPrefix: string; onChange: (value: { suppressContactNotifications: boolean; suppressInternalNotifications: boolean }) => void }) => (
+    <button type="button" data-testid="suppression-control" data-id-prefix={idPrefix}
+      onClick={() => onChange({ suppressContactNotifications: true, suppressInternalNotifications: true })} />
   ),
 }));
 
@@ -324,16 +325,13 @@ describe('BentoTimelineTile status-after-posting picker', () => {
     expect(select.value).not.toBe('status-closed');
   });
 
-  // One suppression control, bound to the one picker: never a second copy of
-  // the same checkbox, and never shown for a public comment + open status
-  // (that status change is force-suppressed for the customer server-side).
-  it('shows exactly one suppression control, and only for a closed pick or an internal note', () => {
+  it('shows exactly one suppression control for every selected status', () => {
     renderTimeline();
     const select = document.getElementById(SELECT_ID) as HTMLSelectElement;
     expect(screen.queryAllByTestId('suppression-control')).toHaveLength(0);
 
     fireEvent.change(select, { target: { value: 'status-in-progress' } });
-    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(0);
+    expect(screen.queryAllByTestId('suppression-control')).toHaveLength(1);
 
     fireEvent.change(select, { target: { value: 'status-closed' } });
     const closedControls = screen.queryAllByTestId('suppression-control');
@@ -360,6 +358,20 @@ describe('BentoTimelineTile status-after-posting picker', () => {
 
     await waitFor(() => expect(onAddNewComment).toHaveBeenCalled());
     expect(onAddNewComment.mock.calls[0][2]).toBe('status-in-progress');
+  });
+
+  it('passes notification choices when sending a public reply with an open status', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    renderTimeline({ onAddNewComment });
+    fireEvent.change(document.getElementById(SELECT_ID)!, { target: { value: 'status-in-progress' } });
+    fireEvent.click(screen.getByTestId('suppression-control'));
+    fireEvent.click(screen.getByTestId('composer-editor'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0].slice(0, 4)).toEqual([
+      false, false, 'status-in-progress',
+      { suppressContactNotifications: true, suppressInternalNotifications: true },
+    ]);
   });
 
   it('resets the picker after a successful send', async () => {

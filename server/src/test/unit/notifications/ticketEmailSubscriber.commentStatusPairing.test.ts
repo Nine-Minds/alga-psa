@@ -268,6 +268,26 @@ describe('a comment paired with a status change sends the customer one email', (
     expect(toContact[0].context.ticket.status).toBe(WAITING_STATUS);
   });
 
+  it.each([false, true])('suppresses a public reply and its status when explicitly requested (internal=%s)', async (suppressInternalNotifications) => {
+    await handleTicketCommentAdded({
+      id: 'event-silent-comment',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT, ticketId: 'ticket-1', actorUserId: AGENT,
+        suppressContactNotifications: true,
+        suppressInternalNotifications,
+        comment: { id: 'comment-1', content: 'Silent reply', author: 'Jane Smith', isInternal: false },
+      },
+    });
+    const statusEvent = updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true);
+    statusEvent.payload.suppressInternalNotifications = suppressInternalNotifications;
+    await handleAccumulatedTicketUpdates(accumulated([statusEvent]));
+
+    expect(contactSends()).toHaveLength(0);
+    expect(internalSends().filter((send) => send.template === 'ticket-updated')).toHaveLength(suppressInternalNotifications ? 0 : 1);
+    if (suppressInternalNotifications) expect(internalSends()).toHaveLength(0);
+  });
+
   it('does not send the contact a "Ticket Updated" for the status change that rode with it', async () => {
     await handleAccumulatedTicketUpdates(
       accumulated([

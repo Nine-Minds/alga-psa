@@ -282,10 +282,8 @@ describe('TicketConversation comment submission', () => {
 
   // Submit-argument contract for the "status after posting" picker: the status
   // travels as the third argument (where the close-status used to), and the
-  // suppression options ride along only when a checkbox was on screen to set
-  // them — a public comment paired with an open status has none, because its
-  // paired status change is force-suppressed for the customer server-side.
-  it('submits a public comment with the picked status and no suppression options', async () => {
+  // suppression options ride along for every selected status.
+  it('submits a public comment with the picked status and suppression choices', async () => {
     const onAddNewComment = vi.fn().mockResolvedValue(true);
     const { container } = renderConversation({ onAddNewComment });
 
@@ -300,7 +298,7 @@ describe('TicketConversation comment submission', () => {
       false,
       false,
       'status-waiting',
-      undefined,
+      { suppressContactNotifications: false, suppressInternalNotifications: false },
       null,
       undefined,
     ]);

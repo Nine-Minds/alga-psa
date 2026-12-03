@@ -369,6 +369,18 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('carries public reply suppression to both writes (internal=%s)', async (suppressInternalNotifications) => {
+    const suppression = { suppressContactNotifications: true, suppressInternalNotifications };
+    expect(await submit(false, 'status-waiting', suppression)).toBe(true);
+    expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
+    const call = addTicketCommentForCurrentUserMock.mock.calls[0];
+    expect(call[5]).toEqual(suppression);
+    expect(call[9]).toEqual({ statusId: 'status-waiting', ...suppression });
+    expect(createCommentMock).not.toHaveBeenCalled();
+    expect(updateTicketMock).not.toHaveBeenCalled();
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
+  });
+
   it('lets the checkbox govern the status change on an internal note', async () => {
     expect(await submit(true, 'status-waiting', {
       suppressContactNotifications: false,
