@@ -46,6 +46,7 @@ import { BucketUsageError } from './bucketUsageErrors';
 import { canonicalCadenceName, effectiveBillingCadence } from './clientCadenceFrequencyRule';
 import { getBillingPeriodForDate, normalizeAnchorSettingsForCycle } from './billingCycleAnchors';
 import { dbDateObjectToDateOnly } from './dbDateOnly';
+import { resolveRecurringLineSchedule } from './recurringLineSchedule';
 import {
     computeWeightedMinutes,
     type AfterHoursRule,
@@ -464,6 +465,8 @@ async function calculatePeriod(
             'cc.start_date',
             'cl.billing_frequency',
             'cl.cadence_owner',
+            'cl.billing_profile_id as line_billing_profile_id',
+            'cc.billing_profile_id as contract_billing_profile_id',
             'cli.client_id as owning_client_id',
             'cli.billing_cycle as client_billing_cycle',
          )
@@ -475,6 +478,8 @@ async function calculatePeriod(
             start_date: ISO8601String;
             billing_frequency: string;
             cadence_owner: 'client' | 'contract' | null;
+            line_billing_profile_id: string | null;
+            contract_billing_profile_id: string | null;
             owning_client_id: string | null;
             client_billing_cycle: string | null;
         } | undefined>();
@@ -549,7 +554,7 @@ async function calculatePeriod(
     }
 
     const planStartDate = toPlainDate(clientPlan.start_date);
-    const frequency = billedFrequency;
+    let frequency = billedFrequency;
 
     let billedWindow: UsageWindow | null;
     let storedFrequencyWindow: UsageWindow | null;
@@ -558,15 +563,27 @@ async function calculatePeriod(
             if (!clientPlan.owning_client_id) {
                 throw new Error('Client not found');
             }
-            // Use an existing client window first (including rolling schedules).
+            const schedule = await resolveRecurringLineSchedule(trx, tenant, {
+                clientId,
+                clientCycle: (clientPlan.client_billing_cycle ?? 'monthly') as BillingCycleType,
+                lineProfileId: clientPlan.line_billing_profile_id,
+                contractProfileId: clientPlan.contract_billing_profile_id,
+            });
+            frequency = schedule.billingCycle;
+            // Use an existing window from this line's invoice profile first.
             // Otherwise use the same anchor/default rules as client invoicing;
             // the assignment start must never become a client schedule anchor.
-            const cycle = await db.table('client_billing_cycles')
+            const cycleQuery = () => db.table('client_billing_cycles')
                 .where({ client_id: clientId, is_active: true })
                 .andWhere('period_start_date', '<=', targetDateISO)
                 .andWhere('period_end_date', '>', targetDateISO)
-                .orderBy('period_start_date', 'desc')
+                .orderBy('period_start_date', 'desc');
+            let cycle = await cycleQuery().where({ billing_profile_id: schedule.billingProfileId })
                 .first<{ period_start_date: ISO8601String; period_end_date: ISO8601String }>();
+            // Pre-profile windows belong only to the default invoice calendar.
+            if (!cycle && schedule.isDefaultProfile) {
+                cycle = await cycleQuery().where({ billing_profile_id: null }).first();
+            }
             if (cycle) {
                 billedWindow = {
                     periodStart: toPlainDate(cycle.period_start_date),
@@ -579,7 +596,7 @@ async function calculatePeriod(
                     .select('billing_cycle_anchor_day_of_month', 'billing_cycle_anchor_month_of_year',
                         'billing_cycle_anchor_day_of_week', 'billing_cycle_anchor_reference_date')
                     .first();
-                const billingCycle = (clientPlan.client_billing_cycle ?? 'monthly') as BillingCycleType;
+                const billingCycle = schedule.billingCycle;
                 const referenceDate = settings?.billing_cycle_anchor_reference_date;
                 const anchor = normalizeAnchorSettingsForCycle(billingCycle, {
                     dayOfMonth: settings?.billing_cycle_anchor_day_of_month,

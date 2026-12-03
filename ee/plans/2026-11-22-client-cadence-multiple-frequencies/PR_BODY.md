@@ -895,3 +895,29 @@ and baseline comparison. No new browser walkthrough, database work, production
 query, external resources, full-suite run, CI polling or push. Mission Control
 owns pushing. The REST client billing-cycle writer remains explicitly out of
 scope, as described above.
+
+## Competing billing-profile calendars (2026-12-03)
+
+Bucket fallback and rolling seat-boundary lookup now resolve the line's invoice
+profile before selecting a persisted client window. The shared resolver reuses
+line-over-assignment attribution and invoice landing rules: active separately
+billed profiles keep their own calendar; reporting-only and inactive profiles
+land on the default calendar. Schedule fallback uses that profile's effective
+cycle. Unprofiled legacy windows are eligible only for the default calendar,
+after looking for its explicitly profiled window. Recorded bucket history and
+materialized service-period precedence remain unchanged.
+
+The new competing-calendar regression has a monthly default profile plus a
+separately billed weekly profile, with two 60-minute entries in different weekly
+windows. Both entries resolve to one monthly bucket: 120 minutes used and
+60 minutes of overage against its 60-minute allowance. Additional cases cover
+line/assignment precedence, inactive and reporting-only profiles, legacy null
+profile windows, and rolling seat boundaries.
+
+Validation: 118 tests passed across five focused suites; shared, billing
+application and billing tooling TypeScript checks and whitespace checks passed.
+The seat-editor suite initially encountered four unhandled mock errors under
+the server harness (`getTenantContext` missing); its package harness passed all
+16 tests cleanly. The engine timing suite also passed independently. No schema
+changed, so existing generated API artifacts remain applicable. No browser,
+database, production, CI polling or push was performed in this repair round.

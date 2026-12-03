@@ -102,6 +102,9 @@ function buildBucketUsageTransaction(config: {
   };
 
   const listRowsFor = (tableName: string): unknown[] => {
+    if (tableName === "client_billing_profiles") {
+      return [{ billing_profile_id: "default-profile", is_default: true, is_active: true }];
+    }
     if (tableName === "contract_line_service_configuration") {
       // The line's roster of configured services — the catch-all draw set.
       return lineConfiguredServices.map((service_id) => ({ service_id }));

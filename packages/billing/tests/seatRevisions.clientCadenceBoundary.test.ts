@@ -43,6 +43,43 @@ describe('next editable boundary without materialized line periods', () => {
     expect(cycleQuery.where).toHaveBeenCalledWith('period_start_date', '<=', '2026-10-06T00:00:00Z');
   });
 
+  it.each([
+    { lineProfileId: null, contractProfileId: null, expected: '2026-10-16' },
+    { lineProfileId: null, contractProfileId: 'separate', expected: '2026-10-12' },
+    { lineProfileId: 'separate', contractProfileId: null, expected: '2026-10-12' },
+    { lineProfileId: 'segment', contractProfileId: 'separate', expected: '2026-10-16' },
+    { lineProfileId: 'inactive', contractProfileId: 'separate', expected: '2026-10-16' },
+  ])('scopes rolling boundaries to line $lineProfileId / assignment $contractProfileId', async (assignment) => {
+    const fixture = dormantLineBoundaryFixture('bi-weekly', {
+      ...assignment,
+      profiles: [
+        { billing_profile_id: 'default-profile', is_default: true, is_active: true },
+        { billing_profile_id: 'separate', is_active: true, bills_separately: true, billing_cycle: 'weekly' },
+        { billing_profile_id: 'segment', is_active: true, bills_separately: false },
+        { billing_profile_id: 'inactive', is_active: false, bills_separately: true },
+      ],
+      cycleWindows: [
+        { billing_profile_id: 'default-profile', period_start_date: '2026-10-02' },
+        { billing_profile_id: 'separate', period_start_date: '2026-10-05' },
+        // Future windows must not become the rolling anchor either.
+        { billing_profile_id: 'default-profile', period_start_date: '2026-10-09' },
+      ].map((window) => ({ ...window, client_id: 'client-1', is_active: true })),
+    });
+    expect(await resolve(fixture)).toBe(assignment.expected);
+  });
+
+  it.each([null, 'separate'])('only the default rolling schedule can use an unprofiled window (%s)', async (lineProfileId) => {
+    const fixture = dormantLineBoundaryFixture('bi-weekly', {
+      lineProfileId,
+      profiles: [
+        { billing_profile_id: 'default-profile', is_default: true, is_active: true },
+        { billing_profile_id: 'separate', is_active: true, bills_separately: true, billing_cycle: 'weekly' },
+      ],
+      cycleWindows: [{ billing_profile_id: null, period_start_date: '2026-10-02', client_id: 'client-1', is_active: true }],
+    });
+    expect(await resolve(fixture)).toBe(lineProfileId ? '2026-10-08' : '2026-10-16');
+  });
+
   it('keeps an exact boundary and respects future assignment starts', async () => {
     vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
     expect(await resolve(dormantLineBoundaryFixture('monthly'))).toBe('2026-10-01');

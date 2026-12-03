@@ -331,3 +331,35 @@ with those commits remains blocked, not complete.
 scope; this round adds only the bucket fixes, focused regressions, translations
 and these handoff notes. The unrelated evidence directory remains untracked
 and untouched. Nothing was pushed.
+
+## Profile-scoped fallback review repair (2026-12-03)
+
+Resolved the P1 competing-profile finding in `bucketUsageService.ts` and
+`seatRevisions.ts` through the read-only shared `recurringLineSchedule.ts`
+resolver. Both persisted-window queries filter the resolved invoice profile;
+legacy null-profile rows are a default-only fallback. Existing invoice landing
+rules decide line/assignment precedence and roll reporting-only/inactive
+profiles into the default schedule. Profile-specific cycle overrides apply to
+the fallback calculation too. No historical bucket rows are rewritten.
+
+Focused validation (118 tests, five suites):
+
+- Server harness: `bucketUsageService.periods.test.ts` (51),
+  `bucketUsageService.test.ts` (17),
+  `seatRevisions.clientCadenceBoundary.test.ts` (29), and
+  `billingEngine.bucketTiming.test.ts` (5).
+- Billing package harness: `contractLineServiceMembershipEditing.test.tsx` (16).
+  Running this UI suite under the server harness first produced four unhandled
+  missing-`getTenantContext` mock errors despite passing assertions; its own
+  package harness completed without errors.
+- `tsc --noEmit -p shared/tsconfig.json` and billing `npm run typecheck`
+  (application plus tooling tests) passed. `git diff --check` passed.
+
+The current `origin/main` tracking ref is an ancestor of HEAD. Existing
+integration commits, atomic Quick Add with client-cycle load guards, conditional
+schedule notices, header frequency edit guard, and unanswered client-cadence
+template resume choices remain intact. This round changes only the two fallback
+readers, their shared resolver, focused fixtures/tests and these review notes.
+No schema or generated artifact changed. Prior invoice/browser evidence is
+reused; no new browser or database run is claimed. The unrelated evidence
+directory remains untracked and untouched. No push or CI polling was performed.

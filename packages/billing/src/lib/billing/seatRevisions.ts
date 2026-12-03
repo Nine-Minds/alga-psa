@@ -3,7 +3,8 @@ import { toPlainDate } from '@alga-psa/core';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/billingSchedule';
-import { getBillingPeriodForDate, getNextBillingBoundaryAfter } from '@alga-psa/shared/billingClients/billingCycleAnchors';
+import { getBillingPeriodForDate, getNextBillingBoundaryAfter, normalizeAnchorSettingsForCycle } from '@alga-psa/shared/billingClients/billingCycleAnchors';
+import { resolveRecurringLineSchedule } from '@alga-psa/shared/billingClients/recurringLineSchedule';
 import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import type { IContractLineUnitPricingRevision } from '@alga-psa/types';
 import type {
@@ -90,15 +91,27 @@ export async function resolveNextUnbilledSeatBoundary(params: {
       // Dormant lines may have no service periods, including after a client
       // cycle change. Their stored frequency can also be a legacy mismatch:
       // the client's schedule, not that label, determines the next boundary.
-      const { billingCycle, anchor } = await getClientBillingCycleAnchor(trx, tenant, assignment.client_id);
+      const clientSchedule = await getClientBillingCycleAnchor(trx, tenant, assignment.client_id);
+      const schedule = await resolveRecurringLineSchedule(trx, tenant, {
+        clientId: assignment.client_id,
+        clientCycle: clientSchedule.billingCycle,
+        lineProfileId: line.billing_profile_id,
+        contractProfileId: assignment.billing_profile_id,
+      });
+      const { billingCycle } = schedule;
+      const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);
       const target = boundary.toString() > today ? boundary.toString() : today;
       const rolling = (billingCycle === 'weekly' && !anchor.dayOfWeek)
         || (billingCycle === 'bi-weekly' && !anchor.referenceDate);
       if (rolling) {
-        const cycle = await tenantScopedTable(trx, tenant, 'client_billing_cycles')
+        const cycleQuery = () => tenantScopedTable(trx, tenant, 'client_billing_cycles')
           .where({ client_id: assignment.client_id, is_active: true })
           .where('period_start_date', '<=', `${target}T00:00:00Z`)
-          .whereNotNull('period_start_date').orderBy('period_start_date', 'desc').first();
+          .whereNotNull('period_start_date').orderBy('period_start_date', 'desc');
+        let cycle = await cycleQuery().where({ billing_profile_id: schedule.billingProfileId }).first();
+        if (!cycle && schedule.isDefaultProfile) {
+          cycle = await cycleQuery().where({ billing_profile_id: null }).first();
+        }
         if (cycle) boundary = toPlainDate(toBoundaryDay(cycle.period_start_date));
         while (boundary.toString() < target) {
           boundary = toPlainDate(getNextBillingBoundaryAfter(`${boundary}T00:00:00Z`, billingCycle, anchor).slice(0, 10));
