@@ -222,6 +222,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     addTicketMaterial: lazy(materialCatalogActionsModule, 'addTicketMaterial'),
     deleteTicketMaterial: lazy(materialCatalogActionsModule, 'deleteTicketMaterial'),
     updateTicketMaterial: lazy(materialCatalogActionsModule, 'updateTicketMaterial'),
+    listClientActiveContractsForMaterial: lazy(materialCatalogActionsModule, 'listClientActiveContractsForMaterial'),
     searchServiceCatalogForPicker: lazy(materialCatalogActionsModule, 'searchServiceCatalogForPicker'),
     getTicketCatalogCategories: lazy(materialCatalogActionsModule, 'getTicketCatalogCategories'),
     getServicePrices: lazy(materialCatalogActionsModule, 'getServicePrices'),
