@@ -58,8 +58,16 @@ export const getCoManagedSeatClientState = withAuth(async (user, { tenant }, cli
   // Starting an arrangement needs `admits`; a served-only sponsor is shown existing state and no chooser.
   const admitted = (await admits(SEAT, tenant)).admitted;
   const enable = !panel && admitted && canManage ? await readCoManagedSeatEnableState(knex, { sponsorTenant: tenant, clientId }) : null;
-  return { panel, enable, canManage: canManage && admitted };
+  // Free pool seats an invitation may draw on once the arrangement's own seats are used (see inviteCoManagedSeatTechnician).
+  const poolAvailable = panel && admitted && canManage ? await readInvitablePoolSeats(knex, tenant) : 0;
+  return { panel, enable, canManage: canManage && admitted, poolAvailable };
 });
+
+/** Seats the pool can still hand out: none while it is lapsed, read-only or full. */
+async function readInvitablePoolSeats(knex: Knex, tenant: string): Promise<number> {
+  const pool = await getCoManagedEntitlementState(knex, tenant);
+  return pool.isReadOnly || pool.graceEndsAt ? 0 : pool.available;
+}
 
 /** The choices behind the panel's and chooser's pickers. */
 export const getCoManagedSeatAdminOptions = withAuth(async (user, { tenant }, clientId: string) => {
