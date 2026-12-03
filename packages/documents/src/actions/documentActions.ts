@@ -1,6 +1,11 @@
 'use server'
 
-import { applyAssociationTargetSearchScope, assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
+import {
+  applyAssociationTargetSearchScope,
+  assertAuthorizedAssociationTarget,
+  authorizedAssociationEntityTypes,
+  PICKABLE_ASSOCIATION_ENTITY_TYPES,
+} from '@shared/lib/documentAssociationTargetAuthorization';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
 import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
@@ -2029,6 +2034,25 @@ export const getAllDocuments = withAuth(async (
   }
 });
 
+/**
+ * The association entity types the documents screens may offer the user: `read` for the filter (types they can
+ * search and filter by), `create` for the upload picker (types they can attach a document to). A type the user
+ * holds no permission for is not offered, rather than offered and then answered with an empty list or a refusal.
+ */
+export const getDocumentAssociationEntityTypes = withAuth(async (
+  user,
+  { tenant },
+  action: 'read' | 'create' = 'read',
+): Promise<string[]> => {
+  const documentAction = action === 'create' ? 'create' : 'read';
+  if (!await hasPermission(user, 'document', documentAction)) {
+    return [];
+  }
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, (trx: Knex.Transaction) =>
+    authorizedAssociationEntityTypes(trx, tenant, user, documentAction));
+});
+
 export const searchDocumentAssociationEntities = withAuth(async (
   user,
   { tenant },
@@ -2803,7 +2827,11 @@ export const getDistinctEntityTypes = withAuth(async (user, { tenant }): Promise
           readScope.apply(this, 'scope_d');
         });
       }
-      return await query;
+      const rows = await query;
+      // A pickable type the user holds no permission for is not offered, even when a readable document has one.
+      const allowed = new Set<string>(await authorizedAssociationEntityTypes(trx, tenant, user, 'read'));
+      return rows.filter((row: { entity_type: string }) =>
+        !(PICKABLE_ASSOCIATION_ENTITY_TYPES as readonly string[]).includes(row.entity_type) || allowed.has(row.entity_type));
     });
 
     return result.map((row: { entity_type: string }) => row.entity_type);

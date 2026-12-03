@@ -449,6 +449,37 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
   },
 };
 
+/** Entity types a document can be associated with from the documents screens (the upload and filter pickers). */
+export const PICKABLE_ASSOCIATION_ENTITY_TYPES: readonly AssociationTargetEntity[] = Object.freeze([
+  'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+]);
+
+/**
+ * Which of {@link PICKABLE_ASSOCIATION_ENTITY_TYPES} the user may reach at all: `read` to search and filter by
+ * them, `create` to attach a document to one. It is the permission half of the same adapters that authorize the
+ * search and the attachment, so a picker built from it offers no type the action would then refuse (a seat
+ * technician, who holds no billing permission, is never offered a contract or a quote). Record scope is still
+ * applied by the search and the attachment themselves.
+ */
+export async function authorizedAssociationEntityTypes(
+  conn: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  action: 'read' | 'create',
+): Promise<AssociationTargetEntity[]> {
+  const principal = await resolveAssociationUser(conn, tenant, user);
+  if (!principal) return [];
+  const allowed: AssociationTargetEntity[] = [];
+  for (const entityType of PICKABLE_ASSOCIATION_ENTITY_TYPES) {
+    // The task target checks task permissions for MSP principals (see the `project_task` adapter).
+    const resource = action === 'create' && entityType === 'project_task' && principal.user_type !== 'client'
+      ? 'project_task'
+      : adapters[entityType].permissionResource;
+    if (await hasTargetPermission(principal, resource, action, conn)) allowed.push(entityType);
+  }
+  return allowed;
+}
+
 export async function applyAssociationTargetSearchScope(
   query: Knex.QueryBuilder,
   conn: Knex.Transaction,
