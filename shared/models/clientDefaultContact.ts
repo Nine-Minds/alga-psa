@@ -41,6 +41,18 @@ export function readClientDefaultContactRefs(properties: unknown): ClientDefault
   };
 }
 
+async function readStoredClientDefaultContactRefs(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+): Promise<ClientDefaultContactRefs> {
+  const client = await tenantDb(trx, tenant).table('clients')
+    .select('properties')
+    .where({ client_id: clientId })
+    .first<{ properties?: unknown } | undefined>();
+  return readClientDefaultContactRefs(client?.properties);
+}
+
 /**
  * The client's default contact (`primary_contact_id`), or null when it is unset or no longer an
  * active contact of that client.
@@ -51,12 +63,22 @@ export async function findValidClientDefaultContactId(
   clientId: string,
 ): Promise<string | null> {
   if (!clientId) return null;
-  const client = await tenantDb(trx, tenant).table('clients')
-    .select('properties')
-    .where({ client_id: clientId })
-    .first<{ properties?: unknown } | undefined>();
-  const { contactId } = readClientDefaultContactRefs(client?.properties);
+  const { contactId } = await readStoredClientDefaultContactRefs(trx, tenant, clientId);
   return contactId ? findActiveClientContactId(trx, tenant, clientId, contactId) : null;
+}
+
+/**
+ * The client's default contact group (`primary_contact_group_id`), or null when it is unset or no
+ * longer an active group of that client.
+ */
+export async function findValidClientDefaultContactGroupId(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+): Promise<string | null> {
+  if (!clientId) return null;
+  const { contactGroupId } = await readStoredClientDefaultContactRefs(trx, tenant, clientId);
+  return contactGroupId ? findActiveClientContactGroupId(trx, tenant, clientId, contactGroupId) : null;
 }
 
 /** The contact id when it is an active contact of the client, otherwise null. */

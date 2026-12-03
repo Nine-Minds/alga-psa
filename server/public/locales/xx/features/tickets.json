@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ḓḗşƈřīƥŧīȯƞ⟧",
     "prepareTimeEntryFailed": "⟦Ȧƞ ḗřřȯř ȯƈƈŭřřḗḓ ẇħīŀḗ ƥřḗƥȧřīƞɠ ŧħḗ ŧīḿḗ ḗƞŧřẏ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
     "updateContactFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈȯƞŧȧƈŧ⟧",
+    "contactGroupUpdated": "⟦Ƈȯƞŧȧƈŧ ɠřȯŭƥ ŭƥḓȧŧḗḓ⟧",
+    "updateContactGroupFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
     "updateClientFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈŀīḗƞŧ⟧",
     "updateLocationFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ŀȯƈȧŧīȯƞ⟧",
     "deleteCommentFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ƈȯḿḿḗƞŧ⟧",
@@ -1372,7 +1374,13 @@
     "removeContactTitle": "⟦Řḗḿȯṽḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ?⟧",
     "changeContactPrompt": "⟦Ŧħḗ ƈȯƞŧȧƈŧ, ȧşşīɠƞḗḗ ȧƞḓ ẇȧŧƈħḗřş ȧřḗ ŧȯŀḓ ȧƀȯŭŧ ŧħīş ŭƥḓȧŧḗ ŭƞŀḗşş ẏȯŭ ŧŭřƞ ŧħḗīř ƞȯŧīƒīƈȧŧīȯƞş ȯƒƒ.⟧",
     "changeContact": "⟦Ƈħȧƞɠḗ ƈȯƞŧȧƈŧ⟧",
-    "removeContact": "⟦Řḗḿȯṽḗ ƈȯƞŧȧƈŧ⟧"
+    "removeContact": "⟦Řḗḿȯṽḗ ƈȯƞŧȧƈŧ⟧",
+    "changeContactGroupTitle": "⟦Ƈħȧƞɠḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ ɠřȯŭƥ?⟧",
+    "removeContactGroupTitle": "⟦Řḗḿȯṽḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ ɠřȯŭƥ?⟧",
+    "changeContactGroup": "⟦Ƈħȧƞɠḗ ɠřȯŭƥ⟧",
+    "removeContactGroup": "⟦Řḗḿȯṽḗ ɠřȯŭƥ⟧",
+    "changeContactAndGroupTitle": "⟦Ŭƥḓȧŧḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ ȧƞḓ ɠřȯŭƥ?⟧",
+    "changeContactAndGroup": "⟦Ŭƥḓȧŧḗ ƈȯƞŧȧƈŧ ȧƞḓ ɠřȯŭƥ⟧"
   },
   "properties": {
     "timeEntry": "⟦Ŧīḿḗ Ḗƞŧřẏ⟧",
@@ -1431,9 +1439,7 @@
     "billingProfileUnassigned": "⟦Ŭşḗ ŧħḗ ḓḗƒȧŭŀŧ ƥřȯƒīŀḗ⟧",
     "billingProfileHint": "⟦Ȯƞŀẏ ŭşḗḓ ẇħḗƞ ƞȯ ƈȯƞŧřȧƈŧ ȧşşīɠƞş ŧħīş ẇȯřķ ŧȯ ȧ ƥřȯƒīŀḗ.⟧",
     "contactGroup": "⟦Ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
-    "contactGroupAssigned": "⟦Ɠřȯŭƥ ȧşşīɠƞḗḓ⟧",
-    "noContactGroup": "⟦Ƞȯ ɠřȯŭƥ şḗŀḗƈŧḗḓ⟧",
-    "selectContactGroup": "⟦Şḗŀḗƈŧ ȧ ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧"
+    "contactGroupAssigned": "⟦Ɠřȯŭƥ ȧşşīɠƞḗḓ⟧"
   },
   "settings": {
     "categories": {
@@ -2440,10 +2446,7 @@
       "useContactLocation": "⟦Ŭşḗ ƈȯƞŧȧƈŧ'ş ŀȯƈȧŧīȯƞ⟧",
       "remote": "⟦Řḗḿȯŧḗ⟧",
       "contactGroup": "⟦Ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
-      "contactGroupAssigned": "⟦Ɠřȯŭƥ ȧşşīɠƞḗḓ⟧",
-      "noContactGroup": "⟦Ƞȯƞḗ⟧",
-      "selectContactGroup": "⟦Şḗŀḗƈŧ ȧ ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
-      "editContactGroup": "⟦Ḗḓīŧ ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧"
+      "contactGroupAssigned": "⟦Ɠřȯŭƥ ȧşşīɠƞḗḓ⟧"
     },
     "timeline": {
       "subtitle": "⟦Řḗƥŀīḗş, ŧīḿḗ, ȧƞḓ şẏşŧḗḿ ƈħȧƞɠḗş īƞ ȯƞḗ ƥŀȧƈḗ⟧",

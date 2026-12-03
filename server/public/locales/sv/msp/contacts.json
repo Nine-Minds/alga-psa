@@ -1143,7 +1143,8 @@
       "quickView": "Snabbvisning",
       "editGroup": "Redigera grupp",
       "deleteGroup": "Ta bort grupp",
-      "addGroup": "Lägg till grupp"
+      "addGroup": "Lägg till grupp",
+      "collapse": "Dölj medlemmar"
     },
     "table": {
       "name": "Gruppnamn",
@@ -1166,8 +1167,6 @@
       "prompt": "Ta bort \"{{name}}\"? Medlemmarna tas inte bort, bara gruppen och medlemskapet."
     },
     "edit": {
-      "title": "Redigera gruppmedlemmar",
-      "remove": "Ta bort",
       "addLabel": "Lägg till kontakter",
       "addBtn": "Lägg till i gruppen"
     },
@@ -1222,6 +1221,22 @@
     "create": {
       "clientLabel": "Kund",
       "clientRequired": "Välj en kund först."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Läser in grupp...",
+    "loadFailed": "Det gick inte att läsa in gruppen."
+  },
+  "contactGroupMembers": {
+    "primary": "Primär",
+    "primaryHint": "Första aktiva medlem: används där bara en adress tillåts",
+    "orderHint": "Dra för att ändra ordning. Den första aktiva medlemmen används där bara en adress tillåts.",
+    "reorder": "Flytta {{name}}",
+    "remove": "Ta bort {{name}}",
+    "columns": {
+      "name": "Namn",
+      "email": "E-post",
+      "phones": "Telefonnummer"
     }
   }
 }

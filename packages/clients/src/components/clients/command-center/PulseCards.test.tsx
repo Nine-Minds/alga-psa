@@ -471,6 +471,7 @@ describe('RecordCard', () => {
         id="rec"
         data={{
           url: null, accountManagerName: 'Dorothy Gale', defaultContactName: null, defaultContactId: null,
+          defaultContactGroupName: null, defaultContactGroupId: null,
           inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
         }}
         onOpen={null}
@@ -491,6 +492,7 @@ describe('RecordCard', () => {
           id="rec"
           data={{
             url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+            defaultContactGroupName: null, defaultContactGroupId: null,
             inboundDomains: [], taxRegion: null, clientSince: '2019-04-01', isInactive: false,
           }}
           onOpen={null}
@@ -511,6 +513,7 @@ describe('RecordCard', () => {
         id="rec"
         data={{
           url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+          defaultContactGroupName: null, defaultContactGroupId: null,
           inboundDomains: [], taxRegion: null, clientSince: '2015-01-01', isInactive: false,
         }}
         onOpen={null}
@@ -526,7 +529,8 @@ describe('RecordCard', () => {
     const onOpenContact = vi.fn();
     const data = {
       url: null, accountManagerName: null, defaultContactName: 'Glinda Good',
-      defaultContactId: 'contact-1', inboundDomains: [], taxRegion: null,
+      defaultContactId: 'contact-1', defaultContactGroupName: null, defaultContactGroupId: null,
+      inboundDomains: [], taxRegion: null,
       clientSince: null, isInactive: false,
     };
 
@@ -542,10 +546,33 @@ describe('RecordCard', () => {
     expect(screen.getByText('Glinda Good')).toBeInTheDocument();
   });
 
+  it('opens the default contact group when there is a handler and a resolved group', () => {
+    const onOpenContactGroup = vi.fn();
+    const data = {
+      url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+      defaultContactGroupName: 'Support Team', defaultContactGroupId: 'group-1',
+      inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
+    };
+
+    render(
+      <RecordCard
+        id="rec"
+        data={data}
+        onOpen={null}
+        onOpenAdditionalInfo={null}
+        onOpenContactGroup={onOpenContactGroup}
+        t={t}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Support Team' }));
+    expect(onOpenContactGroup).toHaveBeenCalledWith('group-1');
+  });
+
   it('renders the additional-info footer link only when it has a destination', () => {
     const onOpenAdditionalInfo = vi.fn();
     const data = {
       url: null, accountManagerName: null, defaultContactName: null, defaultContactId: null,
+      defaultContactGroupName: null, defaultContactGroupId: null,
       inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
     };
 

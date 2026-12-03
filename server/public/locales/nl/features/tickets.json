@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "Beschrijving kon niet worden bijgewerkt",
     "prepareTimeEntryFailed": "Er is een fout opgetreden bij het voorbereiden van de tijdregistratie. Probeer het opnieuw.",
     "updateContactFailed": "Contact kon niet worden bijgewerkt",
+    "contactGroupUpdated": "Contactgroep bijgewerkt",
+    "updateContactGroupFailed": "Contactgroep kon niet worden bijgewerkt",
     "updateClientFailed": "Klant kon niet worden bijgewerkt",
     "updateLocationFailed": "Locatie kon niet worden bijgewerkt",
     "deleteCommentFailed": "Opmerking kon niet worden verwijderd",
@@ -1372,7 +1374,13 @@
     "removeContactTitle": "Ticketcontact verwijderen?",
     "changeContactPrompt": "De contactpersoon, de toegewezen medewerker en de volgers worden over deze wijziging geïnformeerd, tenzij u hun meldingen uitschakelt.",
     "changeContact": "Contact wijzigen",
-    "removeContact": "Contact verwijderen"
+    "removeContact": "Contact verwijderen",
+    "changeContactGroupTitle": "Contactgroep van het ticket wijzigen?",
+    "removeContactGroupTitle": "Contactgroep van het ticket verwijderen?",
+    "changeContactGroup": "Groep wijzigen",
+    "removeContactGroup": "Groep verwijderen",
+    "changeContactAndGroupTitle": "Contact en groep van het ticket bijwerken?",
+    "changeContactAndGroup": "Contact en groep bijwerken"
   },
   "properties": {
     "timeEntry": "Tijdregistratie",
@@ -1431,9 +1439,7 @@
     "billingProfileUnassigned": "Standaardprofiel gebruiken",
     "billingProfileHint": "Wordt alleen gebruikt als geen enkel contract dit werk aan een profiel toewijst.",
     "contactGroup": "Contactgroep",
-    "contactGroupAssigned": "Groep toegewezen",
-    "noContactGroup": "Geen groep geselecteerd",
-    "selectContactGroup": "Selecteer een contactgroep"
+    "contactGroupAssigned": "Groep toegewezen"
   },
   "settings": {
     "categories": {
@@ -2440,10 +2446,7 @@
       "acrossEntries_few": "over {{count}} registraties",
       "acrossEntries_many": "over {{count}} registraties",
       "contactGroup": "Contactgroep",
-      "contactGroupAssigned": "Groep toegewezen",
-      "noContactGroup": "Geen",
-      "selectContactGroup": "Selecteer een contactgroep",
-      "editContactGroup": "Contactgroep bewerken"
+      "contactGroupAssigned": "Groep toegewezen"
     },
     "timeline": {
       "subtitle": "Reacties, tijd en systeemwijzigingen op één plek",

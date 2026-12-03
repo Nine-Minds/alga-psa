@@ -23,7 +23,7 @@ import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
 import { InteractionIcon } from '@alga-psa/ui/components/InteractionIcon';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyAction } from '@alga-psa/ui/components/bento/BentoTile';
-import { documentBadge, statusChipClass, ticketPill } from './contactBentoShared';
+import { documentBadge, phoneType, statusChipClass, ticketPill } from './contactBentoShared';
 import { Eyebrow, RelatedWorkTile, TileRow, TileRows } from './ContactBentoTiles';
 import { ContentCardVariantProvider } from '@alga-psa/ui/components/ContentCard';
 import { TagManager } from '@alga-psa/tags/components';
@@ -115,10 +115,6 @@ function relativeDays(value: string | null | undefined, t: BentoT): string | nul
 function emailType(contact: IContact, t: BentoT): string {
   return contact.primary_email_type || contact.primary_email_custom_type || contact.primary_email_canonical_type
     || t('contactBento.emailType.primary', { defaultValue: 'Primary' });
-}
-
-function phoneType(phone: IContact['phone_numbers'][number], t: BentoT): string {
-  return phone.custom_type || phone.canonical_type || t('contactBento.phoneType.other', { defaultValue: 'Other' });
 }
 
 export function ContactBentoLayout({

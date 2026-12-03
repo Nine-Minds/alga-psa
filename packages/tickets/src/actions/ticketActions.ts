@@ -40,6 +40,7 @@ import type {
   IUser,
   IUserWithRoles,
   IContactGroup,
+  IContactGroupMember,
   TicketResponseState,
   TicketTemplateDraftFromTicket,
 } from '@alga-psa/types';
@@ -87,6 +88,7 @@ import {
   prepareTicketFieldPatchOrThrow,
 } from '../lib/ticketFieldReferences';
 import { TicketModel, CreateTicketInput } from '@alga-psa/shared/models/ticketModel';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { resolveAssetBillingProfileIdForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import {
   assetIdForBillingProfileInheritance,
@@ -1113,6 +1115,7 @@ export const getTicketContactGroupsByClient = withAuth(async (
   { tenant },
   clientId: string,
   includeInactive = false,
+  includeMembers = false,
 ): Promise<IContactGroup[]> => {
   if (!clientId || user.user_type !== 'internal') return [];
 
@@ -1140,10 +1143,55 @@ export const getTicketContactGroupsByClient = withAuth(async (
       'g.updated_at',
     ).orderBy('g.name', 'asc') as IContactGroup[];
 
-    const counts = await getContactGroupMemberCounts(trx, tenant, rows.map((group) => group.group_id));
+    const groupIds = rows.map((group) => group.group_id);
+    const counts = await getContactGroupMemberCounts(trx, tenant, groupIds);
+    const membersByGroup = new Map<string, IContactGroupMember[]>();
+    if (includeMembers && groupIds.length > 0) {
+      const memberQuery = dbx.table('contact_group_members as m')
+        .whereIn('m.group_id', groupIds)
+        .orderBy('m.group_id', 'asc')
+        .orderBy('m.position', 'asc')
+        .orderBy('m.added_at', 'asc');
+      dbx.tenantJoin(memberQuery, 'contacts as c', 'c.contact_name_id', 'm.contact_name_id');
+      (await scope.narrowing('contact', 'c')).apply(memberQuery);
+      const memberRows = await memberQuery.select(
+        'm.group_id',
+        'm.contact_name_id',
+        'm.added_at',
+        'c.full_name',
+        'c.email',
+        'c.is_inactive',
+      ) as Array<{
+        group_id: string;
+        contact_name_id: string;
+        added_at: string;
+        full_name: string;
+        email: string | null;
+        is_inactive: boolean | null;
+      }>;
+      const phoneNumbers = await ContactModel.getPhoneNumbersForContacts(
+        [...new Set(memberRows.map((member) => String(member.contact_name_id)))],
+        tenant,
+        trx,
+      );
+      for (const member of memberRows) {
+        const members = membersByGroup.get(String(member.group_id)) ?? [];
+        members.push({
+          contact_name_id: String(member.contact_name_id),
+          full_name: member.full_name,
+          email: member.email,
+          phone_numbers: phoneNumbers.get(String(member.contact_name_id)) ?? [],
+          is_inactive: Boolean(member.is_inactive),
+          added_at: String(member.added_at),
+        });
+        membersByGroup.set(String(member.group_id), members);
+      }
+    }
+
     return rows.map((group) => ({
       ...group,
       member_count: counts.get(group.group_id) ?? 0,
+      ...(includeMembers ? { members: membersByGroup.get(String(group.group_id)) ?? [] } : {}),
     }));
   });
 });
