@@ -18,6 +18,7 @@ import {
     DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
     resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 
 
@@ -578,11 +579,11 @@ export const createCustomContractLine = withAuth(async (
 
             // 2. Create the contract line
             const minBillableTime = input.contract_line_type === 'Hourly'
-                ? (input.minimum_billable_time ?? 15)
+                ? (input.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES)
                 : undefined;
 
             const roundUpToNearest = input.contract_line_type === 'Hourly'
-                ? (input.round_up_to_nearest ?? 15)
+                ? (input.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES)
                 : undefined;
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: input.contract_line_type ?? null,

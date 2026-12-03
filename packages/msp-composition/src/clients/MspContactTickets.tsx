@@ -5,7 +5,7 @@ import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import CategoryPicker from '@alga-psa/tickets/components/CategoryPicker';
@@ -461,12 +461,13 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
 
             <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 
-            <Input
+            <SearchInput
               id="contact-tickets-search-input"
               placeholder={t('contactTabs.tickets.filters.searchPlaceholder', { defaultValue: 'Search tickets...' })}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-[38px] min-w-[350px] text-sm"
+              onClear={() => setSearchQuery('')}
+              className="h-[38px] min-w-[350px] text-sm w-full"
               containerClassName=""
             />
 

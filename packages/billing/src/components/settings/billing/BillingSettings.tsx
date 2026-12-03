@@ -20,6 +20,7 @@ import RenewalAutomationSettings from './RenewalAutomationSettings';
 import CostRatesSettings from './CostRatesSettings';
 import QuoteSettings from './QuoteSettings';
 import DefaultPaymentTermsSettings from './DefaultPaymentTermsSettings';
+import { DefaultBillingSettingsProvider } from './DefaultBillingSettingsProvider';
 
 // Payment Settings Skeleton Component
 const PaymentSettingsSkeleton: React.FC = () => {
@@ -168,6 +169,9 @@ const BillingSettings: React.FC = () => {
       id: 'general',
       label: t('tabs.general', { defaultValue: 'General' }),
       content: (
+        // Every card below reads the same tenant billing settings row; the
+        // provider reads it once for the tab instead of eight times over.
+        <DefaultBillingSettingsProvider>
         <div className="space-y-6">
           <Card>
             <CardHeader>
@@ -276,6 +280,7 @@ const BillingSettings: React.FC = () => {
             </CardContent>
           </Card>
         </div>
+        </DefaultBillingSettingsProvider>
       ),
     },
     {

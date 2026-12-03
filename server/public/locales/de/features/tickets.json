@@ -1702,6 +1702,9 @@
     "validateDeletionFailed": "Die Löschung konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
     "deleteTicketUnexpected": "Beim Löschen des Tickets ist ein unerwarteter Fehler aufgetreten.",
     "action": {
+      "bundledAssignmentLocked": "Dieses Ticket ist gebündelt; die Zuweisung ist gesperrt. Aktualisieren Sie stattdessen das Hauptticket.",
+      "assigneeOutOfScope": "Dadurch würde einem Kunden-IT-Techniker Arbeit außerhalb seines Zuständigkeitsbereichs zugewiesen. Kunden-IT-Techniker bearbeiten nur Tickets ihres eigenen Kunden auf mit ihnen geteilten Boards.",
+      "assigneeInvalid": "Mindestens ein ausgewählter Agent kann nicht zugewiesen werden. Wählen Sie aktive interne Agenten und versuchen Sie es erneut.",
       "ticketNotFound": "Ticket nicht gefunden. Es wurde möglicherweise gelöscht oder verschoben. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "ticketResourceNotFound": "Ticket-Ressource nicht gefunden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "agentAlreadyAssigned": "Dieser Benutzer ist bereits als zusätzlicher Bearbeiter zugewiesen.",
@@ -1802,6 +1805,9 @@
       "deleteDenied": "Zugriff verweigert: Ticketkategorien können nicht gelöscht werden"
     },
     "import": {
+      "saveRowFailed": "Diese Importzeile konnte nicht gespeichert werden. Prüfen Sie die Pflichtfelder und zugeordneten Referenzen.",
+      "teamLeadMissingRow": "Zeile {{row}}: Das Team „{{team}}“ hat keine Teamleitung",
+      "rowCreateFailed": "Zeile {{row}}: Ticket „{{title}}“ konnte nicht erstellt werden: {{reason}}",
       "invalidValue": "Einer der importierten Ticketwerte ist ungültig. Bitte aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
       "conflict": "Ein Ticket-Importdatensatz steht im Konflikt mit einem vorhandenen Datensatz. Prüfen Sie doppelte Kunden, Kontakte, Status, Prioritäten, Kategorien oder Tags.",
       "referenceMissing": "Ein referenzierter Kunde, Kontakt, ein Board, Status, eine Priorität, Kategorie, ein Team oder Benutzer wurde nicht gefunden. Aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
@@ -3386,5 +3392,57 @@
     "technicianNone": "Zuständigen unverändert lassen",
     "handToMsp": "An MSP übergeben",
     "noteLabelMsp": "Gemeinsame Notiz für den MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Dienste",
+    "add": "Dienst hinzufügen",
+    "service": "Dienst",
+    "selectService": "Dienste suchen",
+    "currency": "Währung",
+    "quantity": "Menge",
+    "decreaseQuantity": "Menge verringern",
+    "increaseQuantity": "Menge erhöhen",
+    "rate": "Stückpreis",
+    "total": "Gesamt",
+    "description": "Beschreibung",
+    "loading": "Dienste werden geladen…",
+    "empty": "Keine Dienste hinzugefügt.",
+    "billed": "Abgerechnet",
+    "unbilled": "Nicht abgerechnet",
+    "remove": "Dienst entfernen",
+    "confirmRemove": "Diesen nicht abgerechneten Dienst vom Ticket entfernen?",
+    "errors": {
+      "load": "Dienste konnten nicht geladen werden. Bitte erneut versuchen.",
+      "prices": "Katalogpreise konnten nicht geladen werden. Bitte erneut versuchen.",
+      "add": "Dieser Dienst konnte nicht hinzugefügt werden. Bitte erneut versuchen.",
+      "remove": "Dieser Dienst konnte nicht entfernt werden. Bitte erneut versuchen.",
+      "invalidInput": "Wählen Sie einen Dienst, eine Währung und eine positive ganzzahlige Menge.",
+      "ticketMissing": "Das Ticket existiert nicht mehr. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "serviceInvalid": "Wählen Sie einen aktiven Dienst mit Festpreis.",
+      "priceInvalid": "Für diese Währung und Menge ist ein gültiger Katalogpreis erforderlich.",
+      "cannotDelete": "Dieser Diensteintrag wurde bereits abgerechnet oder entfernt. Aktualisieren Sie die Seite und versuchen Sie es erneut."
+    }
+  },
+  "chargeEdit": {
+    "title": "Ticketposition bearbeiten",
+    "save": "Änderungen speichern",
+    "edit": "Position bearbeiten",
+    "errors": {
+      "save": "Diese Position konnte nicht gespeichert werden. Bitte erneut versuchen.",
+      "invalidInput": "Geben Sie eine positive ganzzahlige Menge und eine Beschreibung mit höchstens 2.000 Zeichen ein.",
+      "notEditable": "Abgerechnete oder entfernte Einträge können nicht bearbeitet werden. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "amountTooLarge": "Diese Menge würde den unterstützten Gesamtbetrag überschreiten.",
+      "serialized": "Materialien mit Seriennummer müssen die Menge 1 behalten. Fügen Sie stattdessen einzelne Einheiten hinzu oder entfernen Sie diese.",
+      "trackingChanged": "Die Bestandsverfolgung wurde nach dem Hinzufügen dieses Materials geändert. Gleichen Sie den Bestand ab, bevor Sie die Menge ändern.",
+      "locationInvalid": "Der ursprüngliche Lagerort fehlt oder ist uneinheitlich. Gleichen Sie dieses Material ab, bevor Sie die Menge ändern.",
+      "costCurrency": "Die Lagerkosten verwenden unterschiedliche Währungen. Gleichen Sie dieses Material ab, bevor Sie die Menge verringern."
+    }
+  },
+  "catalogFilter": {
+    "category": "Kategorie",
+    "allCategories": "Alle Kategorien",
+    "loading": "Kategorien werden geladen...",
+    "loadError": "Kategorien konnten nicht geladen werden. Bitte erneut versuchen.",
+    "retry": "Erneut versuchen"
   }
 }

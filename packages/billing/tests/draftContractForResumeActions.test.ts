@@ -1,5 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { hasPermission } from '@alga-psa/auth/rbac';
+
+// Read, not imported: a static JSON import from server/ records a
+// @alga-psa/billing -> server project edge and closes a dependency cycle.
+const frContracts = JSON.parse(
+  readFileSync(path.resolve(__dirname, '../../../server/public/locales/fr/msp/contracts.json'), 'utf8'),
+);
+
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const { createInstance } = await import('i18next');
+    const i18n = createInstance();
+    await i18n.init({
+      lng: 'fr',
+      defaultNS: namespace,
+      resources: { fr: { 'msp/contracts': frContracts } },
+      interpolation: { escapeValue: false },
+    });
+    return { t: i18n.t.bind(i18n) };
+  },
+}));
 
 const createTenantKnex = vi.fn();
 
@@ -16,7 +38,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth:
     (fn: any) =>
     (...args: any[]) =>
-      fn({ id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/getCurrentUser', () => ({
@@ -87,12 +109,14 @@ const makeKnex = (rows: {
   contracts?: KnexRow;
   client_contracts?: KnexRow;
   contract_templates?: KnexRow;
+  contract_template_lines?: Array<{ template_line_id: string }>;
   service_catalog_mode_defaults?: Array<{ service_id: string; rate: number }>;
 }) => {
   const builderFor = (table: string) => {
     const builder: any = {};
     let modeDefaultFilter: { serviceIds?: string[]; billingMode?: string; currencyCode?: string } = {};
     builder.where = vi.fn(() => builder);
+    builder.orderBy = vi.fn(() => builder);
     builder.whereIn = vi.fn((column: string, values: string[]) => {
       if (table === 'service_catalog_mode_defaults' && column === 'service_id') {
         modeDefaultFilter = { ...modeDefaultFilter, serviceIds: values };
@@ -109,7 +133,9 @@ const makeKnex = (rows: {
       }
       return builder;
     });
+    builder.pluck = vi.fn(async () => []);
     builder.select = vi.fn(async () => {
+      if (table === 'contract_template_lines') return rows.contract_template_lines ?? [];
       if (table !== 'service_catalog_mode_defaults') {
         return [];
       }
@@ -529,6 +555,79 @@ describe('getDraftContractForResume action', () => {
     });
   });
 
+  // The resumed minimum/rounding must be the ones the line bills under:
+  // resolveHourlyMinutes (line value first, an explicit 0 included), not the
+  // per-service copy alone. That the line's columns actually reach this action
+  // is covered by contractLineDetailedHourlyTermsProjection.test.ts — the
+  // repository is mocked here.
+  it.each([
+    {
+      name: 'a line set to 0/0 over services carrying 15/15',
+      line: { minimum_billable_time: 0, round_up_to_nearest: 0 },
+      service: { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      expected: { minimum: 0 as number | undefined, roundUp: 0 as number | undefined },
+    },
+    {
+      name: 'the per-service 30/10 when the line carries none',
+      line: { minimum_billable_time: null, round_up_to_nearest: null },
+      service: { minimum_billable_time: 30, round_up_to_nearest: 10 },
+      expected: { minimum: 30, roundUp: 10 },
+    },
+    {
+      // Neither side states a term: the field stays unset so the wizard shows
+      // the authoring default and finishing cannot quietly turn the line into
+      // "no minimum, no rounding" (raw minutes).
+      name: 'a line and services that both state nothing as unset, not as 0',
+      line: { minimum_billable_time: null, round_up_to_nearest: null },
+      service: { minimum_billable_time: null, round_up_to_nearest: null },
+      expected: { minimum: undefined, roundUp: undefined },
+    },
+  ])('resumes $name', async ({ line, service, expected }) => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'contract-1',
+        contract_name: 'Draft Alpha',
+        contract_description: null,
+        status: 'draft',
+        billing_frequency: 'monthly',
+        currency_code: 'USD',
+      },
+      client_contracts: {
+        contract_id: 'contract-1',
+        client_id: 'client-1',
+        start_date: '2026-01-01T00:00:00.000Z',
+        end_date: null,
+        po_required: false,
+        po_number: null,
+        po_amount: null,
+        template_contract_id: null,
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    fetchDetailedContractLines.mockResolvedValue([
+      {
+        contract_line_id: 'hourly-1',
+        contract_line_type: 'Hourly',
+        billing_frequency: 'monthly',
+        ...line,
+      },
+    ]);
+    getContractLineServicesWithConfigurations.mockResolvedValue([
+      {
+        service: { service_id: 'svc-hourly', service_name: 'Hourly Service', item_kind: 'service' },
+        configuration: {},
+        typeConfig: { hourly_rate: 12500, ...service },
+        bucketConfig: null,
+      },
+    ]);
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = await getDraftContractForResume('contract-1');
+
+    expect(result.minimum_billable_time).toBe(expected.minimum);
+    expect(result.round_up_to_nearest).toBe(expected.roundUp);
+  });
+
   it('T026: resume preserves decoupled selections and mode-default prefills when stored rates are empty', async () => {
     const knex = makeKnex({
       contracts: {
@@ -648,6 +747,44 @@ describe('getDraftContractForResume action', () => {
     });
   });
 
+  // A renewal draft is a clone of the live contract it renews. Finish Setup deletes every line
+  // and rebuilds the draft from the wizard's smaller model (and re-clones the template for a
+  // template-derived draft), which would silently drop usage tiers, the Prepaid Block overlay
+  // and negotiated rates. The wizard refuses it instead; the contract page is where it is
+  // reviewed and activated.
+  it('refuses to resume a renewal draft in the wizard', async () => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'renewal-draft-1',
+        contract_name: 'Gold Support (Renewal Draft)',
+        contract_description: null,
+        status: 'draft',
+        billing_frequency: 'monthly',
+        currency_code: 'USD',
+        renewal_of_contract_id: 'contract-1',
+      },
+      client_contracts: {
+        contract_id: 'renewal-draft-1',
+        client_id: 'client-1',
+        start_date: '2027-01-01T00:00:00.000Z',
+        end_date: '2027-12-31T00:00:00.000Z',
+        po_required: false,
+        po_number: null,
+        po_amount: null,
+        template_contract_id: null,
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    fetchDetailedContractLines.mockResolvedValue([]);
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    await expect(getDraftContractForResume('renewal-draft-1')).resolves.toMatchObject({
+      messageKey: 'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    });
+    // Refused before it reads any line: nothing can be rebuilt from it.
+    expect(fetchDetailedContractLines).not.toHaveBeenCalled();
+  });
+
   it('user without contract create permission cannot resume drafts (T063)', async () => {
     vi.mocked(hasPermission).mockImplementation((_user, _domain, action) => action !== 'create');
     createTenantKnex.mockResolvedValue({ knex: makeKnex({ contracts: null, client_contracts: null }) });
@@ -655,6 +792,122 @@ describe('getDraftContractForResume action', () => {
     const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
     await expect(getDraftContractForResume('contract-1')).resolves.toMatchObject({
       permissionError: 'Permission denied: Cannot resume billing contracts',
+    });
+  });
+});
+
+describe('getDraftContractForResume: template hourly terms', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasPermission).mockReturnValue(true);
+    createTenantKnex.mockResolvedValue({ knex: makeKnex({
+      contracts: {
+        contract_id: 'contract-1', contract_name: 'Template draft', status: 'draft',
+        billing_frequency: 'monthly', currency_code: 'USD',
+      },
+      client_contracts: {
+        client_id: 'client-1', start_date: '2026-01-01', template_contract_id: 'template-1',
+      },
+      contract_template_lines: [{ template_line_id: 'template-hourly' }],
+    }) });
+  });
+
+  /**
+   * Members carry an Hourly configuration unless the case says
+   * `configuration_type: 'Bucket'` — a standalone time pool attached to the
+   * hourly line, whose own config states nothing about the two terms.
+   */
+  const arrange = (line: Record<string, unknown>, members: Array<Record<string, unknown>>) => {
+    fetchDetailedContractLines.mockResolvedValue([{
+      contract_line_id: 'hourly-1', contract_line_name: 'Support',
+      contract_line_type: 'Hourly', billing_frequency: 'monthly', ...line,
+    }]);
+    getContractLineServicesWithConfigurations.mockResolvedValue(members.map((member, index) => {
+      const { configuration_type = 'Hourly', ...terms } = member;
+      return {
+        service: { service_id: `svc-${index}`, service_name: `Service ${index}`, item_kind: 'service' },
+        configuration: { configuration_type },
+        typeConfig: configuration_type === 'Bucket'
+          ? { total_minutes: 600, overage_rate: 15000, allow_rollover: false }
+          : { hourly_rate: 12500, ...terms },
+        bucketConfig: null,
+      };
+    }));
+  };
+
+  it.each([
+    { minimum_billable_time: 30, round_up_to_nearest: 10 },
+    { minimum_billable_time: 0, round_up_to_nearest: 0 },
+  ])('preserves line overrides $minimum_billable_time/$round_up_to_nearest despite differing services', async (terms) => {
+    arrange(terms, [
+      { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      { minimum_billable_time: 60, round_up_to_nearest: 20 },
+    ]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = await getDraftContractForResume('contract-1');
+    expect(result).toMatchObject({ template_lines: [{ template_line_id: 'template-hourly', ...terms }] });
+  });
+
+  it('preserves equal inherited terms when the line has no values', async () => {
+    const terms = { minimum_billable_time: 30, round_up_to_nearest: 10 };
+    arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [terms, terms]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({ template_lines: [terms] });
+  });
+
+  it.each(['minimum_billable_time', 'round_up_to_nearest'])(
+    'rejects differing inherited %s instead of keeping the last member', async (field) => {
+      arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [
+        { minimum_billable_time: 15, round_up_to_nearest: 15 },
+        { minimum_billable_time: 15, round_up_to_nearest: 15, [field]: 30 },
+      ]);
+      const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+      const result = await getDraftContractForResume('contract-1');
+      expect(result).toMatchObject({
+        messageKey: 'msp/contracts:errors.wizard.resumeHourlyTermsVaryByService',
+        messageParams: { lineName: 'Support' },
+        actionError: expect.stringContaining('Support'),
+      });
+      // Exercise the withAuth localization boundary with the checked-in French
+      // catalog: only the customer's line name may remain untranslated.
+      const { localizeActionError } = await import('../../auth/src/lib/localizeActionError');
+      const localized = await localizeActionError(result);
+      expect(localized.actionError).toBe(
+        "Ce brouillon ne peut pas être repris dans l'assistant sans modifier sa tarification : le minimum de temps facturable ou l'arrondi varie selon le service sur la ligne « Support ».",
+      );
+    },
+  );
+
+  it('keeps line terms even without service configurations', async () => {
+    arrange({ minimum_billable_time: 30, round_up_to_nearest: 0 }, []);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({
+      template_lines: [{ minimum_billable_time: 30, round_up_to_nearest: 0 }],
+    });
+  });
+
+  it('resumes an hourly line whose other member is a standalone time pool', async () => {
+    // A Bucket member has no hourly terms at all; counting it as "0 minutes"
+    // would make an unvarying line look mixed and block the resume outright.
+    arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [
+      { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      { configuration_type: 'Bucket' },
+    ]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({
+      template_lines: [{ minimum_billable_time: 15, round_up_to_nearest: 15 }],
+    });
+  });
+
+  it('refuses when two hourly members disagree even beside a time pool', async () => {
+    arrange({ minimum_billable_time: null, round_up_to_nearest: null }, [
+      { minimum_billable_time: 15, round_up_to_nearest: 15 },
+      { configuration_type: 'Bucket' },
+      { minimum_billable_time: 30, round_up_to_nearest: 15 },
+    ]);
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    expect(await getDraftContractForResume('contract-1')).toMatchObject({
+      messageKey: 'msp/contracts:errors.wizard.resumeHourlyTermsVaryByService',
     });
   });
 });
@@ -863,5 +1116,72 @@ describe('getDraftContractForResume: per-line fixed pricing and fidelity', () =>
     expect(result.messageKey).toBe('msp/contracts:errors.wizard.permissions.resumeContracts');
     expect(result.fixed_lines).toBeUndefined();
     expect(clientScopePermits).toHaveBeenCalledWith('client', 'client-1');
+  });
+});
+
+/**
+ * The save side of the same rule. Refusing a renewal draft only where the wizard LOADS a
+ * draft still left the finalize/save path open to a direct call, and that path deletes the
+ * assignment and every line of an existing draft before rebuilding it from the wizard's
+ * smaller model — which would throw the live clone (usage tiers, the Prepaid Block overlay,
+ * negotiated rates, lines added after the source contract was created) away.
+ */
+describe('createClientContractFromWizard: a renewal draft is not rebuilt', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasPermission).mockReturnValue(true);
+  });
+
+  const submission = {
+    client_id: 'client-1',
+    contract_name: 'Gold Support (Renewal Draft)',
+    billing_frequency: 'monthly',
+    currency_code: 'USD',
+    start_date: '2027-01-01',
+    end_date: '2027-12-31',
+    contract_id: 'renewal-draft-1',
+  } as any;
+
+  it('refuses the save and writes nothing', async () => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'renewal-draft-1',
+        status: 'draft',
+        renewal_of_contract_id: 'contract-1',
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+
+    const { createClientContractFromWizard } = await import('../src/actions/contractWizardActions');
+    const result = await createClientContractFromWizard(submission, { isDraft: false });
+
+    expect(result).toMatchObject({
+      messageKey: 'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    });
+    // Refused before the rebuild reads this draft's value or deletes a single row.
+    expect(getContractMonthlyFixedValuesByContract).not.toHaveBeenCalled();
+    const touchedTables = (knex as any).mock.calls.map((call: unknown[]) => call[0]);
+    expect(touchedTables).not.toContain('contract_lines');
+    expect(touchedTables).not.toContain('client_contracts');
+  });
+
+  it('still rebuilds an ordinary draft that renews nothing', async () => {
+    const knex = makeKnex({
+      contracts: { contract_id: 'draft-1', status: 'draft', renewal_of_contract_id: null },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+
+    const { createClientContractFromWizard } = await import('../src/actions/contractWizardActions');
+    // The gate lets this draft through to the rebuild, which reads its monthly value and
+    // then runs the delete the fake knex does not implement: the refusal is the renewal
+    // draft's alone.
+    await expect(
+      createClientContractFromWizard({ ...submission, contract_id: 'draft-1' }, { isDraft: false }),
+    ).rejects.toThrow(/delete is not a function/);
+    expect(getContractMonthlyFixedValuesByContract).toHaveBeenCalledWith(
+      expect.anything(),
+      'tenant-1',
+      ['draft-1'],
+    );
   });
 });

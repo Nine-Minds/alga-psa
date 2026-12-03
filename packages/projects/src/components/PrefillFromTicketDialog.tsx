@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -282,11 +282,12 @@ export default function PrefillFromTicketDialog({
           {/* Search and Category on same line */}
           <div className="flex gap-4">
             <div className="flex-1">
-              <Input
+              <SearchInput
                 placeholder={t('dialogs.prefillFromTicket.searchTicketsPlaceholder', 'Search tickets...')}
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                className="w-full"
+                onClear={() => setSearchValue('')}
+                className="w-full h-9 text-sm"
               />
             </div>
             <div className="flex-1">

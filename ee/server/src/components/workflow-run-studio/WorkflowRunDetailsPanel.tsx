@@ -11,7 +11,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -1623,15 +1623,21 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               })}
             </div>
             <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(12rem,1fr)_minmax(12rem,14rem)]">
-              <Input
-                id="workflow-run-logs-search"
-                label={t('runDetails.logs.searchLabel', { defaultValue: 'Search' })}
-                value={logFilters.search}
-                onChange={(event) => setLogFilters((prev) => ({ ...prev, search: event.target.value }))}
-                placeholder={t('runDetails.logs.searchPlaceholder', {
-                  defaultValue: 'Search log message',
-                })}
-              />
+              <div>
+                <label htmlFor="workflow-run-logs-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('runDetails.logs.searchLabel', { defaultValue: 'Search' })}
+                </label>
+                <SearchInput
+                  id="workflow-run-logs-search"
+                  value={logFilters.search}
+                  onChange={(event) => setLogFilters((prev) => ({ ...prev, search: event.target.value }))}
+                  onClear={() => setLogFilters((prev) => ({ ...prev, search: '' }))}
+                  placeholder={t('runDetails.logs.searchPlaceholder', {
+                    defaultValue: 'Search log message',
+                  })}
+                  className="w-full h-9 text-sm"
+                />
+              </div>
               <CustomSelect
                 id="workflow-run-logs-level"
                 label={t('runDetails.logs.levelLabel', { defaultValue: 'Level' })}

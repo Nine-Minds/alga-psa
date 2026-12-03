@@ -549,6 +549,26 @@ describe('workflow ticket assignment model runtime', () => {
     expect(parse.error.issues.some((issue) => issue.message === 'additional_user_ids requires a primary assignment')).toBe(true);
   });
 
+  it('clears a team and resources through model update when workflow primary is null', async () => {
+    setTenantTx({
+      tickets: [{ tenant: 'tenant-1', ticket_id: IDS.ticket, board_id: IDS.board,
+        title: 'Assigned', assigned_to: IDS.userOld, assigned_team_id: IDS.team1,
+        attributes: {}, updated_at: '2026-04-19T00:00:00.000Z' }],
+      ticket_resources: [{ tenant: 'tenant-1', ticket_id: IDS.ticket,
+        assigned_to: IDS.userOld, additional_user_id: IDS.userC, role: 'support' }],
+    });
+    const action = getAction('tickets.update_fields');
+    const input = action.inputSchema.parse({ ticket_id: IDS.ticket, patch: { assignment: { primary: null } } });
+    await action.handler(input, createActionContext());
+    expect(runtimeState.updateTicketMock).toHaveBeenCalledWith(IDS.ticket,
+      expect.objectContaining({ assigned_to: null, assigned_team_id: null }),
+      'tenant-1', expect.anything(), {}, undefined, undefined, expect.any(String));
+    expect(runtimeState.tables.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(runtimeState.tables.ticket_resources).toEqual([]);
+    // tickets.assign requires a primary; its nullable assigned_to is an output field.
+    expect(getAction('tickets.assign').inputSchema.safeParse({ ticket_id: IDS.ticket, assignment: { primary: null } }).success).toBe(false);
+  });
+
   it('T004: tickets.update_fields with patch.assignment atomically replaces both primary assignment and additional users', async () => {
     setTenantTx({
       tickets: [

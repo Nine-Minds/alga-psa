@@ -1870,6 +1870,7 @@ export const updateCreditExpiration = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_expiration_update',
                 tableName: 'credit_tracking',
@@ -1969,6 +1970,7 @@ export const manuallyExpireCredit = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_manual_expiration',
                 tableName: 'credit_tracking',
@@ -2158,6 +2160,7 @@ export const transferCredit = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_transfer',
                 tableName: 'credit_tracking',

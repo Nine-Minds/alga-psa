@@ -25,12 +25,15 @@ import {
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
+import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
   writeTemplatePriceSet,
 } from '@alga-psa/shared/billingClients/templateAmounts';
 import { cloneTemplateDefaultDiscounts } from '../lib/billing/utils/templateClone';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
+import { resolveHourlyMinutes, resolveHourlyMinutesOrNull, resolveLineHourlyMinutes } from '../lib/billing/compute/hourlyTerms';
 import {
   toStoredDiscountValue,
   validateDiscountInput,
@@ -100,6 +103,7 @@ import {
 import { createBucketPoolInTransaction } from './bucketPoolActions';
 import { syncRecurringServicePeriodsForContract } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContract } from '../services/prepaidBlockIssuanceSync';
+import { completeRenewalActivation } from '../services/renewalActivationService';
 import {
   upsertContractLinePrepaidBlockInTransaction,
   upsertTemplateLinePrepaidBlockInTransaction,
@@ -1040,8 +1044,8 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
       const hourlyPlanId = createdHourlyLine.contract_line_id!;
       createdContractLineIds.push(hourlyPlanId);
@@ -1089,8 +1093,8 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
           overtime_rate: null,
           overtime_threshold: null,
@@ -1134,8 +1138,8 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
       const blockPlanId = blockLine.contract_line_id!;
       createdContractLineIds.push(blockPlanId);
@@ -1177,8 +1181,8 @@ export const createContractTemplateFromWizard = withAuth(async (
           tenant,
           config_id: configId,
           hourly_rate: normalizedHourlyRate ?? null,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
           enable_overtime: false,
           overtime_rate: null,
           overtime_threshold: null,
@@ -1559,7 +1563,7 @@ async function runClientContractWizardSave(
       const existing = await tenantDb(trx, tenant).table('contracts')
         .where({ contract_id: existingContractId })
         .andWhere((builder) => builder.whereNull('is_template').orWhere('is_template', false))
-        .first('contract_id', 'status');
+        .first('contract_id', 'status', 'renewal_of_contract_id');
 
       if (!existing) {
         throw new Error('Draft contract not found');
@@ -1567,6 +1571,20 @@ async function runClientContractWizardSave(
 
       if (existing.status !== 'draft') {
         throw new Error('Only draft contracts can be updated via the wizard');
+      }
+
+      // A renewal draft is a clone of a LIVE contract, and this save deletes its assignment
+      // and every line below and rebuilds them from the wizard's smaller model. Refusing it
+      // here too (not only where the wizard LOADS a draft) means calling the save directly
+      // cannot throw the clone away: nothing has been written at this point.
+      if (
+        typeof existing.renewal_of_contract_id === 'string' &&
+        existing.renewal_of_contract_id.length > 0
+      ) {
+        return actionError(
+          'This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.',
+          'msp/contracts:errors.wizard.renewalDraftNotResumable',
+        );
       }
 
       // The wizard rebuilds assignments and lines. Once standing terms exist,
@@ -2158,8 +2176,8 @@ async function runClientContractWizardSave(
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Hourly',
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         contract_id: contractId,
         display_order: nextDisplayOrder,
         custom_rate: null,
@@ -2190,8 +2208,8 @@ async function runClientContractWizardSave(
 
         await planServiceConfigService.upsertPlanServiceHourlyConfiguration(hourlyPlanId, service.service_id, {
           hourly_rate: normalizedHourlyRate,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         }, user);
 
         if (service.bucket_overlay) {
@@ -2284,8 +2302,8 @@ async function runClientContractWizardSave(
         is_custom: true,
         service_category: null as any,
         contract_line_type: 'Hourly',
-        minimum_billable_time: submission.minimum_billable_time ?? 15,
-        round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+        minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         contract_id: contractId,
         display_order: nextDisplayOrder,
         custom_rate: null,
@@ -2314,8 +2332,8 @@ async function runClientContractWizardSave(
         });
         await planServiceConfigService.upsertPlanServiceHourlyConfiguration(blockLineId, service.service_id, {
           hourly_rate: normalizedHourlyRate,
-          minimum_billable_time: submission.minimum_billable_time ?? 15,
-          round_up_to_nearest: submission.round_up_to_nearest ?? 15,
+          minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+          round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
         }, user);
       }
 
@@ -2438,6 +2456,17 @@ async function runClientContractWizardSave(
         sourceRunPrefix: 'contract_wizard_save',
       });
       await syncPrepaidBlockIssuancesForContract(trx, tenant, contractId);
+
+      if (existingContractId) {
+        // Finalizing a resumed draft is one of the ways a renewal draft goes live (the
+        // header UPDATE above preserves renewal_of_contract_id): same shared completion
+        // as the other activation paths, in this transaction. A non-renewal draft is a
+        // no-op there.
+        await completeRenewalActivation(trx, tenant, {
+          activatedContractId: contractId,
+          actorUserId: typeof user?.user_id === 'string' ? user.user_id : null,
+        });
+      }
     }
 
     createdForWorkflow = {
@@ -2621,6 +2650,9 @@ function presetCopyActionErrorFrom(error: unknown): ContractWizardActionError | 
 function quickAddActionErrorFrom(error: unknown): ContractWizardActionError | null {
   const presetRefusal = presetCopyActionErrorFrom(error);
   if (presetRefusal) return presetRefusal;
+  if (error instanceof RenewalAssignmentActivationRequiredError) {
+    return actionError(error.message, 'msp/contracts:errors.renewals.activation.assignmentActivationRequired');
+  }
   if (error instanceof ClientContractError || error instanceof ContractUpdateError) {
     return actionError(error.message);
   }
@@ -2763,7 +2795,7 @@ export const saveQuickAddContract = withAuth(async (
         status: saveAsActive ? 'active' : 'draft',
         currency_code:
           current.currency_code ?? (await resolveClientContractCurrency(trx, tenant, submission.client_id)),
-      });
+      }, user.user_id);
 
       const createdContractLineIds = await copyPresetLinesInTransaction(
         trx, user, tenant, editingContractId, presetLines, copiedLineAnalytics,
@@ -3099,6 +3131,17 @@ export const getDraftContractForResume = withAuth(async (
     return actionError('Contract is not a draft', 'msp/contracts:errors.wizard.notDraft');
   }
 
+  // A renewal draft is a clone of a LIVE contract (renewalsQueueActions), and Finish Setup
+  // deletes every line and rebuilds the draft from the wizard's smaller model — usage
+  // tiers, measurement mode, the Prepaid Block overlay and negotiated rates included. The
+  // successor is reviewed and activated on the contract page instead.
+  if (typeof contract.renewal_of_contract_id === 'string' && contract.renewal_of_contract_id.length > 0) {
+    return actionError(
+      'This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.',
+      'msp/contracts:errors.wizard.renewalDraftNotResumable',
+    );
+  }
+
   const clientContract = await tenantDb(knex, tenant).table('client_contracts')
     .where({ contract_id: contractId })
     .first();
@@ -3265,8 +3308,10 @@ export const getDraftContractForResume = withAuth(async (
           pricing_basis: fixedTypeConfig?.pricing_basis ?? null,
           unit_rate: fixedTypeConfig?.base_rate != null ? Math.round(Number(fixedTypeConfig.base_rate)) : null,
           resolved_rate: resolvedRate ?? null,
-          minimum_billable_time: hourlyCfg?.minimum_billable_time != null ? Number(hourlyCfg.minimum_billable_time) : null,
-          round_up_to_nearest: hourlyCfg?.round_up_to_nearest != null ? Number(hourlyCfg.round_up_to_nearest) : null,
+          // The terms this member bills under, resolved line-first like the engine,
+          // so the fidelity diff below compares what bills against what the wizard shows.
+          minimum_billable_time: resolveHourlyMinutes(line.minimum_billable_time, hourlyCfg?.minimum_billable_time),
+          round_up_to_nearest: resolveHourlyMinutes(line.round_up_to_nearest, hourlyCfg?.round_up_to_nearest),
           unit_of_measure: usageCfg?.unit_of_measure || service.unit_of_measure || null,
           bucket: bucketOverlayFromConfig(bucketConfig) ?? null,
         };
@@ -3299,16 +3344,17 @@ export const getDraftContractForResume = withAuth(async (
           service.default_rate
         );
 
-        const minimumBillable =
-          hourlyConfig && hourlyConfig.minimum_billable_time != null
-            ? Number(hourlyConfig.minimum_billable_time)
-            : minimumBillableTime;
-        const roundUp =
-          hourlyConfig && hourlyConfig.round_up_to_nearest != null
-            ? Number(hourlyConfig.round_up_to_nearest)
-            : roundUpToNearest;
-        minimumBillableTime = minimumBillable;
-        roundUpToNearest = roundUp;
+        // Resumed terms are the ones the line bills under: the line's own value
+        // (an explicit 0 included), else the per-service copy — the engine's
+        // precedence, not the per-service copy alone. When neither side states
+        // a term the field stays unset, so the wizard shows the authoring
+        // default and finishing cannot silently switch the line to raw minutes.
+        minimumBillableTime =
+          resolveHourlyMinutesOrNull(line.minimum_billable_time, hourlyConfig?.minimum_billable_time) ??
+          minimumBillableTime;
+        roundUpToNearest =
+          resolveHourlyMinutesOrNull(line.round_up_to_nearest, hourlyConfig?.round_up_to_nearest) ??
+          roundUpToNearest;
 
         hourlyServices.push({
           service_id: service.service_id,
@@ -3444,7 +3490,8 @@ export const getDraftContractForResume = withAuth(async (
       const centsOrNull = (value: unknown): number | null =>
         value != null && Number.isFinite(Number(value)) ? Math.round(Number(value)) : null;
 
-      templateLineEdits = detailedLines.map((line, index) => {
+      templateLineEdits = [];
+      for (const [index, line] of detailedLines.entries()) {
         const members = servicesByLineId.get(line.contract_line_id) ?? [];
         const templateLineId = templateLineRows[index].template_line_id;
         const edit: ClientTemplateLineEditInput = {
@@ -3465,12 +3512,36 @@ export const getDraftContractForResume = withAuth(async (
         if (line.contract_line_type === 'Fixed') {
           edit.fixed_base_rate = line.rate != null ? Math.round(Number(line.rate)) : null;
         }
+        if (line.contract_line_type === 'Hourly') {
+          // The replacement line must bill under the saved line's terms, including
+          // explicit zero. A single line override cannot represent differing
+          // inherited service terms; refuse resume rather than silently reprice.
+          // Only Hourly members state these terms: an Hourly line can also carry a
+          // standalone Bucket member, whose config says nothing about them, so it
+          // must not read as "0 minutes" and make an unvarying line look mixed.
+          // Same filter as the contract page's reader (ContractLines.tsx).
+          const hourlyConfigs = members
+            .filter(({ configuration }) => configuration?.configuration_type === 'Hourly')
+            .map(({ typeConfig }) => isHourlyConfig(typeConfig) ? typeConfig : null);
+          edit.minimum_billable_time = resolveLineHourlyMinutes(
+            line.minimum_billable_time, hourlyConfigs.map((config) => config?.minimum_billable_time),
+          );
+          edit.round_up_to_nearest = resolveLineHourlyMinutes(
+            line.round_up_to_nearest, hourlyConfigs.map((config) => config?.round_up_to_nearest),
+          );
+          if (edit.minimum_billable_time === null || edit.round_up_to_nearest === null) {
+            const lineName = line.contract_line_name ?? '';
+            return actionError(
+              `This draft can't be resumed in the wizard without changing its pricing: hourly minimum or rounding varies by service on line "${lineName}".`,
+              'msp/contracts:errors.wizard.resumeHourlyTermsVaryByService',
+              { lineName },
+            );
+          }
+        }
         edit.services = members.map(({ service, configuration, typeConfig }) => {
           let rate: number | null = null;
           if (line.contract_line_type === 'Hourly' && isHourlyConfig(typeConfig)) {
             rate = typeConfig.hourly_rate != null ? Math.round(Number(typeConfig.hourly_rate)) : null;
-            edit.minimum_billable_time = typeConfig.minimum_billable_time ?? null;
-            edit.round_up_to_nearest = typeConfig.round_up_to_nearest ?? null;
           } else if (line.contract_line_type === 'Usage' && isUsageConfig(typeConfig)) {
             rate = typeConfig.base_rate != null ? Math.round(Number(typeConfig.base_rate)) : null;
           } else if (line.contract_line_type === 'Fixed') {
@@ -3503,8 +3574,8 @@ export const getDraftContractForResume = withAuth(async (
               : {}),
           };
         });
-        return edit;
-      });
+        templateLineEdits.push(edit);
+      }
     }
   }
 

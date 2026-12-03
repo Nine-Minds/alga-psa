@@ -285,6 +285,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
   const pendingPriorityValue = pendingChanges.priority_id !== undefined
     ? pendingChanges.priority_id
     : (originalTicketValues.priority_id ?? null);
+  const pendingAssigneeValue = pendingChanges.assigned_to !== undefined
+    ? pendingChanges.assigned_to
+    : originalTicketValues.assigned_to;
   const pendingStatusValue = hasPendingStatusOverride
     ? (pendingChanges.status_id ?? '')
     : (originalTicketValues.status_id ?? '');
@@ -1028,8 +1031,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
         setPendingTeamId(null);
       }
 
-      // Remove team if pending removal (user switched to individual agent)
-      if (pendingTeamRemoval && onRemoveTeamAssignment) {
+      // Unassignment drops the team and resources in the same server transaction.
+      // A switch to another person retains the form's separate team removal.
+      if (pendingTeamRemoval && allChanges.assigned_to !== null && onRemoveTeamAssignment) {
         await onRemoveTeamAssignment();
         setPendingTeamRemoval(false);
       }
@@ -1045,6 +1049,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             ...(allChanges.title ? { title: allChanges.title as string } : {}),
           }));
           setPendingChanges({});
+          setPendingTeamRemoval(false);
           setPendingItilChanges({});
           setNotificationSuppression(defaultNotificationSuppression());
           setPendingBoardConfig(null);
@@ -1075,6 +1080,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
           ...(allChanges.title ? { title: allChanges.title as string } : {}),
         }));
         setPendingChanges({});
+        setPendingTeamRemoval(false);
         setPendingItilChanges({});
         setNotificationSuppression(defaultNotificationSuppression());
         setPendingBoardConfig(null);
@@ -1438,9 +1444,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               <h5 className="font-bold mb-2">{t('fields.assignedTo', 'Assigned To')}</h5>
               <div className={`flex items-center gap-1.5 transition-opacity ${isFieldRemotelyEdited('assigned_to') ? 'opacity-60' : ''}`}>
                 <UserAndTeamPicker
-                  value={pendingChanges.assigned_to ?? originalTicketValues.assigned_to ?? ''}
+                  value={pendingAssigneeValue ?? ''}
                   onValueChange={(value) => {
-                    handlePendingChange('assigned_to', value);
+                    handlePendingChange('assigned_to', value || null);
                     // Clear team when switching to an individual agent
                     if (pendingTeamId) {
                       setPendingTeamId(null);
@@ -1474,7 +1480,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   placeholder={unresolvedAssigneeLabel({
                     savedAssigneeId: originalTicketValues.assigned_to,
                     savedAssigneeName: savedAssigneeName(originalTicketValues.assigned_to, ticket.assigned_to_name, usersList),
-                    currentValue: pendingChanges.assigned_to ?? originalTicketValues.assigned_to,
+                    currentValue: pendingAssigneeValue,
                     selectableUserIds: assignableAgentsOf(usersList).map((user) => user.user_id),
                   }) ?? t('info.notAssigned', 'Not assigned')}
                   disabled={workflowLocked || isFieldFrozen('assigned_to')}

@@ -1840,6 +1840,9 @@
     "validateDeletionFailed": "Échec de la validation de la suppression. Veuillez réessayer.",
     "deleteTicketUnexpected": "Une erreur inattendue s'est produite lors de la suppression du ticket.",
     "action": {
+      "bundledAssignmentLocked": "Ce ticket est regroupé ; son affectation est verrouillée. Modifiez plutôt le ticket principal.",
+      "assigneeOutOfScope": "Cela laisserait un technicien informatique client sur une tâche hors de son périmètre. Ces techniciens travaillent uniquement sur les tickets de leur propre client, dans les tableaux partagés avec eux.",
+      "assigneeInvalid": "Un ou plusieurs agents sélectionnés ne peuvent pas être affectés. Choisissez des agents internes actifs et réessayez.",
       "ticketNotFound": "Ticket introuvable. Il a peut-être été supprimé ou déplacé. Veuillez actualiser la page et réessayer.",
       "ticketResourceNotFound": "Ressource du ticket introuvable. Veuillez actualiser la page et réessayer.",
       "agentAlreadyAssigned": "Cet utilisateur est déjà affecté comme intervenant supplémentaire.",
@@ -1940,6 +1943,9 @@
       "deleteDenied": "Accès refusé : impossible de supprimer les catégories de tickets"
     },
     "import": {
+      "saveRowFailed": "Impossible d’enregistrer cette ligne d’importation. Vérifiez les champs obligatoires et les références associées.",
+      "teamLeadMissingRow": "Ligne {{row}} : l’équipe « {{team}} » n’a pas de responsable",
+      "rowCreateFailed": "Ligne {{row}} : impossible de créer le ticket « {{title}} » : {{reason}}",
       "invalidValue": "L’une des valeurs de ticket importées n’est pas valide. Veuillez actualiser les données de référence et réessayer.",
       "conflict": "Un enregistrement d’import de tickets entre en conflit avec un enregistrement existant. Vérifiez les clients, contacts, statuts, priorités, catégories ou étiquettes en double.",
       "referenceMissing": "Un client, contact, tableau, statut, priorité, catégorie, équipe ou utilisateur référencé est introuvable. Actualisez les données de référence et réessayez.",
@@ -3532,5 +3538,57 @@
     "technicianNone": "Laisser l'assigné inchangé",
     "handToMsp": "Transmettre au MSP",
     "noteLabelMsp": "Note partagée pour le MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Services",
+    "add": "Ajouter un service",
+    "service": "Service",
+    "selectService": "Rechercher des services",
+    "currency": "Devise",
+    "quantity": "Quantité",
+    "decreaseQuantity": "Diminuer la quantité",
+    "increaseQuantity": "Augmenter la quantité",
+    "rate": "Prix unitaire",
+    "total": "Total",
+    "description": "Description",
+    "loading": "Chargement des services…",
+    "empty": "Aucun service ajouté.",
+    "billed": "Facturé",
+    "unbilled": "Non facturé",
+    "remove": "Retirer le service",
+    "confirmRemove": "Retirer ce service non facturé du ticket ?",
+    "errors": {
+      "load": "Impossible de charger les services. Réessayez.",
+      "prices": "Impossible de charger les prix du catalogue. Réessayez.",
+      "add": "Impossible d’ajouter ce service. Réessayez.",
+      "remove": "Impossible de retirer ce service. Réessayez.",
+      "invalidInput": "Sélectionnez un service, une devise et une quantité entière positive.",
+      "ticketMissing": "Le ticket n’existe plus. Actualisez la page et réessayez.",
+      "serviceInvalid": "Sélectionnez un service à tarif fixe actif.",
+      "priceInvalid": "Un prix de catalogue valide est requis pour cette devise et cette quantité.",
+      "cannotDelete": "Cette entrée de service a déjà été facturée ou retirée. Actualisez la page et réessayez."
+    }
+  },
+  "chargeEdit": {
+    "title": "Modifier les frais du ticket",
+    "save": "Enregistrer les modifications",
+    "edit": "Modifier les frais",
+    "errors": {
+      "save": "Impossible d’enregistrer ces frais. Réessayez.",
+      "invalidInput": "Saisissez une quantité entière positive et une description de 2 000 caractères maximum.",
+      "notEditable": "Les entrées facturées ou retirées ne peuvent pas être modifiées. Actualisez la page et réessayez.",
+      "amountTooLarge": "Cette quantité dépasserait le montant total pris en charge.",
+      "serialized": "Les matériaux avec numéro de série doivent conserver une quantité de 1. Ajoutez ou retirez des unités individuelles.",
+      "trackingChanged": "Le suivi des stocks a changé après l’ajout de ce matériau. Rapprochez son stock avant de modifier la quantité.",
+      "locationInvalid": "L’emplacement de stock d’origine est manquant ou incohérent. Rapprochez ce matériau avant de modifier la quantité.",
+      "costCurrency": "Les coûts de stock utilisent des devises différentes. Rapprochez ce matériau avant de réduire la quantité."
+    }
+  },
+  "catalogFilter": {
+    "category": "Catégorie",
+    "allCategories": "Toutes les catégories",
+    "loading": "Chargement des catégories...",
+    "loadError": "Impossible de charger les catégories. Réessayez.",
+    "retry": "Réessayer"
   }
 }
