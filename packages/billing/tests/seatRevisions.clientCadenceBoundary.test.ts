@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveNextUnbilledSeatBoundary } from '../src/lib/billing/seatRevisions';
+import { dormantLineBoundaryFixture } from './helpers/dormantLineBoundaryFixture';
+
+vi.mock('@alga-psa/db', () => ({ tenantDb: (trx: unknown) => trx }));
+
+describe('next editable boundary without materialized line periods', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-06T12:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const resolve = (fixture: ReturnType<typeof dormantLineBoundaryFixture>) =>
+    resolveNextUnbilledSeatBoundary({ trx: fixture.trx, tenant: 'tenant-1', contractLineId: 'line-1' });
+
+  it.each([
+    ['weekly', '2026-10-08'], ['bi-weekly', '2026-10-08'],
+    ['monthly', '2026-11-01'], ['quarterly', '2027-01-01'],
+    ['semi-annually', '2027-01-01'], ['annually', '2027-01-01'],
+  ])('allows a dormant line refreshed to %s to be edited', async (cycle, expected) => {
+    expect(await resolve(dormantLineBoundaryFixture(cycle))).toBe(expected);
+  });
+
+  it.each(['client', null])('uses the client cycle for a legacy mismatch with cadence owner %s', async (cadenceOwner) => {
+    const fixture = dormantLineBoundaryFixture('monthly', { storedFrequency: 'quarterly', cadenceOwner });
+    expect(await resolve(fixture)).toBe('2026-11-01');
+    expect(fixture.line.billing_frequency).toBe('quarterly');
+  });
+
+  it.each([
+    ['weekly', { billing_cycle_anchor_day_of_week: 5 }, '2026-10-09'],
+    ['bi-weekly', { billing_cycle_anchor_reference_date: '2026-10-05T00:00:00Z' }, '2026-10-19'],
+    ['semi-annually', { billing_cycle_anchor_day_of_month: 15, billing_cycle_anchor_month_of_year: 4 }, '2026-10-15'],
+  ])('respects the configured %s client anchor', async (cycle, settings, expected) => {
+    expect(await resolve(dormantLineBoundaryFixture(cycle, { settings }))).toBe(expected);
+  });
+
+  it('uses the active client window for rolling bi-weekly parity', async () => {
+    const fixture = dormantLineBoundaryFixture('bi-weekly', { cycleStart: '2026-10-02' });
+    expect(await resolve(fixture)).toBe('2026-10-16');
+    const cycleQuery = fixture.table.mock.results[fixture.table.mock.calls.findIndex(([name]) => name === 'client_billing_cycles')].value;
+    expect(cycleQuery.where).toHaveBeenCalledWith('period_start_date', '<=', '2026-10-06T00:00:00Z');
+  });
+
+  it('keeps an exact boundary and respects future assignment starts', async () => {
+    vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
+    expect(await resolve(dormantLineBoundaryFixture('monthly'))).toBe('2026-10-01');
+    expect(await resolve(dormantLineBoundaryFixture('monthly', { assignmentStart: '2027-02-12' }))).toBe('2027-03-01');
+  });
+
+  it.each(['quarterly', 'semi-annually', 'semi_annually', 'semiannually', 'annually', 'yearly'])('preserves contract-owned %s cadence', async (storedFrequency) => {
+    const fixture = dormantLineBoundaryFixture('weekly', { storedFrequency, cadenceOwner: 'contract' });
+    expect(await resolve(fixture)).toBe('2027-01-01');
+    expect(fixture.table.mock.calls.map(([name]) => name)).not.toContain('clients');
+  });
+
+  it('returns null for an unassigned line', async () => {
+    expect(await resolve(dormantLineBoundaryFixture('weekly', { assigned: false }))).toBeNull();
+  });
+
+  it.each([
+    { unbilledPeriod: { service_period_start: '2026-09-01' } },
+    { latestPeriod: { service_period_end: '2026-09-01' } },
+  ])('retains stored-period precedence', async (options) => {
+    const fixture = dormantLineBoundaryFixture('weekly', options);
+    expect(await resolve(fixture)).toBe('2026-09-01');
+    expect(fixture.table.mock.calls.map(([name]) => name)).not.toContain('clients');
+  });
+});

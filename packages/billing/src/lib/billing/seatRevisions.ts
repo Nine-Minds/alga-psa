@@ -2,6 +2,9 @@ import { Knex } from 'knex';
 import { toPlainDate } from '@alga-psa/core';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
+import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/billingSchedule';
+import { getBillingPeriodForDate, getNextBillingBoundaryAfter } from '@alga-psa/shared/billingClients/billingCycleAnchors';
+import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import type { IContractLineUnitPricingRevision } from '@alga-psa/types';
 import type {
   RecurringPricePolicy,
@@ -59,8 +62,8 @@ function toBoundaryDay(value: unknown): string {
  * The earliest not-yet-billed service-period boundary for a contract line —
  * where a "change the seats now" edit takes effect: billed/locked periods stay
  * immutable, the first unbilled period (in-flight or future) picks up the new
- * values. Returns null when the line has no unbilled materialized periods, in
- * which case there is nothing prospective to protect.
+ * values. Without materialized periods, derive a boundary from the effective
+ * schedule; unassigned authoring configuration returns null.
  */
 export async function resolveNextUnbilledSeatBoundary(params: {
   trx: Knex.Transaction;
@@ -83,7 +86,30 @@ export async function resolveNextUnbilledSeatBoundary(params: {
     if (!assignment) return null; // Unassigned authoring configuration has no priced history.
     let boundary = toPlainDate(toBoundaryDay(assignment.start_date));
     const today = new Date().toISOString().slice(0, 10);
-    const months = ({ monthly: 1, quarterly: 3, semi_annually: 6, semiannually: 6, annually: 12, yearly: 12 } as Record<string, number>)[line.billing_frequency];
+    if (line.cadence_owner !== 'contract') {
+      // Dormant lines may have no service periods, including after a client
+      // cycle change. Their stored frequency can also be a legacy mismatch:
+      // the client's schedule, not that label, determines the next boundary.
+      const { billingCycle, anchor } = await getClientBillingCycleAnchor(trx, tenant, assignment.client_id);
+      const target = boundary.toString() > today ? boundary.toString() : today;
+      const rolling = (billingCycle === 'weekly' && !anchor.dayOfWeek)
+        || (billingCycle === 'bi-weekly' && !anchor.referenceDate);
+      if (rolling) {
+        const cycle = await tenantScopedTable(trx, tenant, 'client_billing_cycles')
+          .where({ client_id: assignment.client_id, is_active: true })
+          .where('period_start_date', '<=', `${target}T00:00:00Z`)
+          .whereNotNull('period_start_date').orderBy('period_start_date', 'desc').first();
+        if (cycle) boundary = toPlainDate(toBoundaryDay(cycle.period_start_date));
+        while (boundary.toString() < target) {
+          boundary = toPlainDate(getNextBillingBoundaryAfter(`${boundary}T00:00:00Z`, billingCycle, anchor).slice(0, 10));
+        }
+        return boundary.toString();
+      }
+      const period = getBillingPeriodForDate(`${target}T00:00:00Z`, billingCycle, anchor);
+      return toBoundaryDay(period.periodStartDate) === target ? target : toBoundaryDay(period.periodEndDate);
+    }
+    const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
+    const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
     if (!months) throw new Error('Materialize a service period before editing quantities for this cadence.');
     while (boundary.toString() < today) boundary = boundary.add({ months });
     return boundary.toString();

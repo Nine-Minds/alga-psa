@@ -5,6 +5,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ContractLines from '../src/components/billing-dashboard/contracts/ContractLines';
 import { ServiceSelectionDialog } from '../src/components/billing-dashboard/service-config/ServiceSelectionDialog';
+import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
+import { resolveNextUnbilledSeatBoundary } from '../src/lib/billing/seatRevisions';
+import { dormantLineBoundaryFixture } from './helpers/dormantLineBoundaryFixture';
+
+vi.mock('@alga-psa/db', () => ({ tenantDb: (trx: unknown) => trx }));
 
 const actionMocks = vi.hoisted(() => ({
   saveContractLineEdit: vi.fn(),
@@ -290,6 +295,7 @@ const renderContractLines = () => render(
 describe('contract line service membership editing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getNextContractServiceBoundary).mockResolvedValue('2026-10-01');
     actionMocks.getContractLineEditVersion.mockResolvedValue('v1');
     actionMocks.saveContractLineEdit.mockResolvedValue({ status: 'saved', line: { contract_line_id: 'line-1' }, version: 'v2', rematerialized: false });
     actionMocks.updateContractLine.mockReset();
@@ -323,6 +329,38 @@ describe('contract line service membership editing', () => {
     actionMocks.updateConfiguration.mockResolvedValue(true);
     actionMocks.updateContractLine.mockResolvedValue({ contract_line_id: 'line-1' });
     actionMocks.upsertBucketConfiguration.mockResolvedValue(true);
+  });
+
+  it.each(['weekly', 'bi-weekly', 'semi-annually'])('opens and saves an unrelated edit on a dormant %s line without periods', async (cycle) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-06T12:00:00Z'));
+    try {
+      const fixture = dormantLineBoundaryFixture(cycle);
+      actionMocks.getDetailedContractLines.mockResolvedValue([{
+        ...fixture.line, contract_line_name: 'Dormant line', contract_line_type: 'Fixed',
+        billing_timing: 'arrears', display_order: 1, custom_rate: 90000,
+        invoice_line_description: 'Original dormant invoice text',
+      }]);
+      actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([]);
+      vi.mocked(getNextContractServiceBoundary).mockImplementationOnce((contractLineId) =>
+        resolveNextUnbilledSeatBoundary({ trx: fixture.trx, tenant: 'tenant-1', contractLineId }));
+      renderContractLines();
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      fireEvent.change(await screen.findByDisplayValue('Original dormant invoice text'), {
+        target: { value: 'Updated dormant invoice text' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+        line: expect.objectContaining({
+          cadence_owner: 'client', invoice_line_description: 'Updated dormant invoice text',
+        }),
+      })));
+      const submittedLine = actionMocks.saveContractLineEdit.mock.calls[0][1].line;
+      expect(submittedLine.billing_frequency).toBeUndefined();
+      expect(fixture.line.billing_frequency).toBe(cycle);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('edits billed fixed-line invoice text and dates through saveContractLineEdit and displays a protected-period rejection', async () => {

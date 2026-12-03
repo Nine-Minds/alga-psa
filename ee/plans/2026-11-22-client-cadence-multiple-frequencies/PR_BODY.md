@@ -65,6 +65,12 @@ changed, so generated API artifacts remain unchanged.
 - The shared authoring policy distinguishes requested changes from stored values.
   Unrelated edits and payloads repeating stored cadence/frequency leave legacy
   mismatches editable and preserve the stored frequency byte-for-byte.
+- Dormant assigned lines without materialized periods remain editable after a
+  client cycle change to weekly, bi-weekly or semi-annual. The editor's boundary
+  fallback reads the client's effective schedule and anchors instead of the
+  line's stored frequency. Stored periods still take precedence, and contract
+  cadence retains its own frequency. Regression coverage calls the real boundary
+  resolver while opening and saving an unrelated edit in the line editor.
 - **A line that has already been invoiced can clear its own mismatch.** History
   protection keeps its ordinary terms locked, which also hid the resolution: the
   badge appeared with nothing to act on. The editor of such a line now offers the
