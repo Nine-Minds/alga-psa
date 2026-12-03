@@ -104,7 +104,7 @@ beforeEach(() => {
     ticket_fixed_fee_services: query({ ...fee }),
     ticket_materials: query({
       ticket_material_id: 'material-a', ticket_id: 'ticket-a', client_id: 'client-a',
-      service_id: 'service-a', quantity: 2, rate: 2500, currency_code: 'USD', updated_at: version,
+      service_id: 'service-a', quantity: 2, rate: 2500, currency_code: 'USD', billing_mode: 'billable', updated_at: version,
     }),
     invoices: query({ ticket_id: 'ticket-a', client_id: 'client-a', is_manual: true, currency_code: 'USD' }),
     service_catalog: query({ service_id: 'service-a', service_name: 'Setup', billing_method: 'fixed', tax_rate_id: null }),
@@ -185,7 +185,7 @@ describe('ticket fixed-fee quick invoice selection', () => {
       'f.ticket_id': 'ticket-a', 'f.client_id': 'client-a', 'f.is_billed': false,
     });
     expect(tables['ticket_materials as tm'].where).toHaveBeenCalledWith({
-      'tm.ticket_id': 'ticket-a', 'tm.client_id': 'client-a', 'tm.is_billed': false,
+      'tm.ticket_id': 'ticket-a', 'tm.client_id': 'client-a', 'tm.is_billed': false, 'tm.billing_mode': 'billable',
     });
     expect(mocks.recordAccess).toHaveBeenCalledWith(expect.objectContaining({
       tenant: 'tenant-a', ticketId: 'ticket-a', action: 'read',
@@ -366,7 +366,7 @@ describe('manual invoice fixed-fee and edited material source lifecycle', () => 
   it('applies the exact stored material rate the claim requires', async () => {
     tables.ticket_materials = query({
       ticket_material_id: 'material-a', ticket_id: 'ticket-a', client_id: 'client-a',
-      service_id: 'service-a', quantity: 2, rate: 2500.4, currency_code: 'USD', updated_at: version,
+      service_id: 'service-a', quantity: 2, rate: 2500.4, currency_code: 'USD', billing_mode: 'billable', updated_at: version,
     });
     await expect(persist({ kind: 'ticket_material', materialId: 'material-a', updatedAt: version }))
       .rejects.toMatchObject({ code: 'SOURCE_NOT_ELIGIBLE' });

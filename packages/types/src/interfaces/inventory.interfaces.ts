@@ -1,4 +1,5 @@
 import { TenantEntity } from './index';
+import type { AssetOwnership } from './assetCustody.interfaces';
 
 /**
  * Inventory module interfaces.
@@ -170,6 +171,8 @@ export interface IProductInventorySettings extends TenantEntity {
    * on delivery for this product. Keys not valid for the asset type are ignored.
    */
   default_asset_metadata?: Record<string, unknown> | null;
+  /** Ownership applied to assets auto-created on delivery ('client' | 'msp'); null/absent resolves to 'client'. Column arrives with the asset-ownership slice. */
+  default_asset_ownership?: AssetOwnership | null;
   created_at?: string | Date;
   updated_at?: string | Date;
 }

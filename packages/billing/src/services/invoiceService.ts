@@ -29,6 +29,7 @@ import { getCurrentUserAsync, hasPermissionAsync, getSessionAsync, getAnalyticsA
 import { buildBundleSnapshot, loadPreviousBundlePeriods, type BundleSnapshotDetailInput, type PreviousPeriodRequest } from '../lib/invoiceBundleComponents';
 import { distributeExternalTaxToFixedDetails, zeroFixedDetailTaxForInvoice } from './delegatedFixedDetailTax';
 import { claimTicketChargeSources, type TicketChargeSourceClaim, type TicketChargeSourceKind } from '../lib/billing/ticketChargeClaims';
+import { BILLABLE_TICKET_MATERIAL_MODE } from '../lib/billing/ticketMaterialBilling';
 
 
 // Helper interface for tax calculation
@@ -904,6 +905,8 @@ async function validateManualTicketSources(
       if (!material || material.is_billed) {
         throw new ManualInvoiceError('SOURCE_ALREADY_BILLED', 'The selected product is already billed or removed.');
       }
+      // Non-billable and contract-covered materials are never invoiced, even by a hand-built link.
+      if (material.billing_mode !== BILLABLE_TICKET_MATERIAL_MODE) throw reject();
       if (material.ticket_id !== ticket.ticket_id || material.client_id !== invoice.client_id || Number(material.quantity) <= 0) {
         throw reject();
       }

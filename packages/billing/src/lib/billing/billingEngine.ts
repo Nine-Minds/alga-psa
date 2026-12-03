@@ -139,6 +139,7 @@ import {
 } from "./chargeResolution";
 
 import { getClientDefaultBillingProfileId } from "./billingProfileLookup";
+import { BILLABLE_TICKET_MATERIAL_MODE } from "./ticketMaterialBilling";
 import { listSeparatelyBillingProfiles } from "@alga-psa/shared/billingClients/billingProfileSettings";
 import {
   normalizeRecurringBoundary,
@@ -7514,6 +7515,7 @@ export class BillingEngine {
             "tm.tenant": tenant,
             "tm.client_id": clientId,
             "tm.is_billed": false,
+            "tm.billing_mode": BILLABLE_TICKET_MATERIAL_MODE,
             "tm.currency_code": currencyCode,
           })
           .where("tm.created_at", "<", billingPeriod.endDate);
