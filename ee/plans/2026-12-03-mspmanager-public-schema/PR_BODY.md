@@ -1,7 +1,27 @@
-MSP Manager exports enter Settings > Migrations as a complete feed set and
-continue through board-scoped configuration, preflight, and apply. AMP 2.1
-carries ticket dates, comment dates and authors, and searchable source ticket
-numbers. Generic spreadsheet and AMP uploads remain available.
+Settings > Migrations accepts complete N-able MSP Manager and ConnectWise PSA
+export sets and converts them server-side before configuration, preflight,
+and apply. Operators can select Generic, N-able MSP Manager, or ConnectWise
+without renaming native headers or preparing an AMP package in a terminal.
+Missing, duplicate, unrecognized, and oversized files produce actionable
+errors. Generic CSV/XLSX and existing AMP uploads remain available.
+
+Ticket statuses, priorities, categories, and subcategories follow the selected
+board's existing configuration rules. Changing boards clears incompatible
+defaults and source mappings; saved mappings reload with the same constraints.
+Configuration, preflight, and application validate board consistency on the
+server as well.
+
+AMP 2.1 carries ticket dates, comment dates and authors, and searchable source
+ticket numbers while retaining AMP 2.0 reader compatibility. Invalid historical
+dates fall back with a warning. Source numbers use origin links, leaving Alga's
+ticket number under model control. Imports preserve references and comment
+visibility, create no Alga users from source authors, remain silent, and retain
+ledger idempotency. Preflight and results report carried history.
+
+The pure MSP Manager connector accepts saved JSON, CSV, and XLSX feeds. A
+separate GET-only CLI pull supports paging and in-memory credentials. Its
+descriptor and documentation declare omitted entities, including credential
+knowledge-base items, which are never read or exported.
 
 A runner failure before the migration handler starts previously left the
 migration queued indefinitely. The job readers now reconcile a terminal
@@ -18,33 +38,40 @@ appointment picker checks ticket-read permission and applies the established
 board/contact/billing-profile visibility filter before limiting records or
 loading origin identifiers.
 
-Validation in this repair: 49 focused tests passed, covering dispatch,
-reconciliation, stale completions, duplicate delivery, retry navigation,
-source-number field restrictions, and restricted appointment records. The
-19 tests affected by the final adjustments passed again. A targeted TypeScript
-check covering the changed modules and their imports passed, as did the worker
-build and git diff checks. The existing Temporal integration fixture now sends
-the same attempt identity as application dispatch. Its full forwarding scenario
-was not rerun here. Earlier importer, connector, CLI, upload, board-mapping,
-PostgreSQL history, silence, and idempotency results remain in the card ledger.
-The recovery UI reuses existing translated steps and failure labels.
+Latest validation: 86 tests passed across nine focused suites: spreadsheet
+route, source-selector UI, upload errors, board configuration, configuration
+UI, results navigation, preflight recovery, dispatch, and runner recovery.
+The route tests use real converters and synthetic exports to check history,
+references, source numbers, visibility, stable identities, input validation,
+cleanup, and the existing generic/N-able/ConnectWise paths. Mapping tests cover
+board switching, saved selections, and invalid combinations. Earlier importer,
+connector, CLI, PostgreSQL history, silence, and idempotency validation remains
+in the card ledger; those suites were not repeated in this check. Visible text
+uses the established locale workflow. No full test suite or CI polling was run.
 
-Actual browser apply remains unverified; this card is not ready. The existing
-mc5 migration was recovered without replacing it and retried through the real
-authenticated application actions. That runner reached a terminal forwarding
-timeout without starting the handler; the new reader reconciliation surfaced
-the failure on the existing migration. No imported records were created by
-that retry. Its private job and runner identifiers are in the operator handoff.
+Actual browser apply remains unverified; this card is not ready. A fresh
+tenant-scoped, read-only check of the disposable mc5 database found both
+reported migrations failed, with linked runners reporting a timeout waiting
+for the application server to complete the forwarded job. The later retry has
+no migration started_at. The current runner and Temporal identifiers are in the
+operator handoff. Recovery is visible, but successful application is still owed.
 
-The worker rebuilt successfully, but sandbox signal permissions prevented
-stopping the original app and worker, so a consistent isolated app/worker pair
-could not be established. The original app retained port 3105; its startup log
-also records missing credential-vault encryption configuration before event
-subscriber initialization. The sole quick headless render attempt failed at
-Chromium startup with a macOS Mach-port permission error. The pipeline still
-owes raw-feed upload, board switching, completed apply, retained history and
-source-number search, silent behavior, and an idempotent rerun after the slot's
-environment is repaired. Queue acceptance is not apply acceptance.
+The app still owns port 3105 and the original worker still has local database,
+Redis, and Temporal connections. Signal-permission checks for both processes
+return EPERM, preventing a controlled restart from this session. The app log
+records missing credential-vault encryption configuration; the worker build
+marker predates the current branch. These are environment repair leads, not
+proof of the timeout's cause. Host assistance is needed to verify the slot's
+configuration and restart a consistent app/worker pair with isolated event
+delivery. Shared services were not modified.
+
+The latest operator instruction reserves the full browser walkthrough for the
+pipeline; no browser was driven in this check. After environment recovery the
+pipeline must upload the raw N-able feeds, exercise board selection/reset,
+preflight, complete apply, inspect ticket/comment history and author display,
+verify source-number search and silent behavior, and rerun idempotently.
+ConnectWise remains in the browser acceptance scope. Queue acceptance and
+passing route tests do not establish completed browser application.
 
 A run against a real MSP Manager account is still owed. Public-schema checks
 and stub-server tests do not substitute for that run. Fixtures and documentation
@@ -60,8 +87,7 @@ Out-of-scope follow-ups:
   before customer import and communicates the migration timeline.
 
 No push, merge, production action, or background agent was used. Pre-existing
-untracked plan directories were preserved. The slot-specific temporary Redis
-container was removed and its environment-file changes restored. A replacement
-worker launched in this worktree could not be signalled by the sandbox; the
-operator must stop that process along with the original slot processes before
-restarting the environment.
+untracked files were preserved. This check created no external resources and
+changed no database or service state. The prior handoff also records a
+replacement worker that could not be signalled; host recovery should account
+for it before restarting the slot.
