@@ -270,6 +270,7 @@ interface TicketDetailsProps {
         clients: IClient[];
         userId?: string;
     }) => React.ReactNode;
+    onContactGroupClick?: (groupId: string) => void;
 
     /**
      * Optional injected UI for creating project tasks from tickets.
@@ -375,6 +376,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     bootstrap,
     associatedAssets = null,
     renderContactDetails,
+    onContactGroupClick,
     renderCreateProjectTask,
     renderQuickInvoice,
     renderReceiveEquipment,
@@ -713,7 +715,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         setDocuments(initialDocuments);
     }, [initialDocuments]);
     const [client, setClient] = useState<IClient | null>(initialClient);
-    const { groups: contactGroups, error: contactGroupsError } = useTicketContactGroups(client?.client_id);
+    const { groups: contactGroups, error: contactGroupsError } = useTicketContactGroups(client?.client_id, true);
     useEffect(() => {
       if (contactGroupsError) {
         toast.error(t('messages.contactGroupsLoadError', 'Unable to load contact groups.'), {
@@ -2849,32 +2851,70 @@ const handleClose = () => {
         setTags(updatedTags);
     };
 
-    // Changing the contact is a ticket update that notifies the contact, assignee
-    // and watchers, so it asks the same notification question status changes do.
-    const [contactChangePrompt, setContactChangePrompt] = useState<{
+    // Changing the contact or the contact group is a ticket update that notifies the
+    // contact, assignee and watchers, so it asks the same notification question status
+    // changes do. One picker save can change both; the second change joins the open
+    // prompt so both go out as one write behind one question.
+    type ContactChangePromptState = {
         isOpen: boolean;
-        contactId: string | null;
+        contactChange: { contactId: string | null } | null;
+        groupChange: { groupId: string | null } | null;
         suppression: TicketNotificationSuppressionValue;
-    }>({ isOpen: false, contactId: null, suppression: defaultNotificationSuppression() });
+    };
+    const closedContactChangePrompt = (): ContactChangePromptState => ({
+        isOpen: false,
+        contactChange: null,
+        groupChange: null,
+        suppression: defaultNotificationSuppression(),
+    });
+    const [contactChangePrompt, setContactChangePrompt] = useState<ContactChangePromptState>(closedContactChangePrompt);
     const [isSubmittingContactChange, setIsSubmittingContactChange] = useState(false);
+
+    const openContactChangePrompt = (change: Pick<ContactChangePromptState, 'contactChange'> | Pick<ContactChangePromptState, 'groupChange'>) => {
+        setContactChangePrompt((prev) => {
+            const base = prev.isOpen ? prev : closedContactChangePrompt();
+            return { ...base, ...change, isOpen: true };
+        });
+    };
 
     const handleContactChange = async (newContactId: string | null) => {
         if ((ticket.contact_name_id ?? null) === newContactId) {
             setIsChangeContactDialogOpen(false);
             return;
         }
-        setContactChangePrompt({ isOpen: true, contactId: newContactId, suppression: defaultNotificationSuppression() });
+        openContactChangePrompt({ contactChange: { contactId: newContactId } });
+    };
+
+    const handleContactGroupChange = (newGroupId: string | null) => {
+        if ((ticket.contact_group_id ?? null) === newGroupId) {
+            return;
+        }
+        openContactChangePrompt({ groupChange: { groupId: newGroupId } });
     };
 
     const applyContactChange = async (
-        newContactId: string | null,
+        contactChange: ContactChangePromptState['contactChange'],
+        groupChange: ContactChangePromptState['groupChange'],
         suppression?: TicketNotificationSuppressionValue,
     ) => {
+        const changes: Partial<ITicket> = {};
+        const liveFields: string[] = [];
+        if (contactChange) {
+            changes.contact_name_id = contactChange.contactId;
+            liveFields.push('contact_name_id');
+        }
+        if (groupChange) {
+            changes.contact_group_id = groupChange.groupId;
+            liveFields.push('contact_group_id');
+        }
+        if (liveFields.length === 0) {
+            return;
+        }
         try {
-            await runWithPendingLiveFields(['contact_name_id'], async () => {
+            await runWithPendingLiveFields(liveFields, async () => {
                 const result = await updateTicket(
                     ticket.ticket_id!,
-                    { contact_name_id: newContactId },
+                    changes,
                     suppression?.suppressContactNotifications ? suppression : undefined,
                 );
                 if (isReturnedActionError(result)) {
@@ -2884,10 +2924,23 @@ const handleClose = () => {
             });
 
             // Header "Updated … by …": local UI state only; the server stamps the row.
-            setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
+            setTicket(prev => ({
+                ...prev,
+                ...(groupChange ? { contact_group_id: groupChange.groupId } : {}),
+                updated_at: new Date().toISOString(),
+            }));
             setUpdatedByUser(localActor);
+            if (groupChange) {
+                setActivityLogRefreshKey((value) => value + 1);
+            }
             onSaved?.();
 
+            if (!contactChange) {
+                toast.success(t('messages.contactGroupUpdated', 'Contact group updated'));
+                return;
+            }
+
+            const newContactId = contactChange.contactId;
             if (newContactId) {
                 const contactData = await getContactByContactNameId(newContactId);
                 setContactInfo(contactData);
@@ -2910,23 +2963,62 @@ const handleClose = () => {
             setIsChangeContactDialogOpen(false);
             toast.success(t('messages.contactUpdated'));
         } catch (error) {
-            handleTicketActionError(error, t('messages.updateContactFailed'));
+            handleTicketActionError(
+                error,
+                contactChange
+                    ? t('messages.updateContactFailed')
+                    : t('messages.updateContactGroupFailed', 'Failed to update contact group'),
+            );
         }
     };
 
     const closeContactChangePrompt = () => {
-        setContactChangePrompt({ isOpen: false, contactId: null, suppression: defaultNotificationSuppression() });
+        setContactChangePrompt(closedContactChangePrompt());
     };
 
     const confirmContactChangePrompt = async () => {
         setIsSubmittingContactChange(true);
         try {
-            await applyContactChange(contactChangePrompt.contactId, contactChangePrompt.suppression);
+            await applyContactChange(
+                contactChangePrompt.contactChange,
+                contactChangePrompt.groupChange,
+                contactChangePrompt.suppression,
+            );
             closeContactChangePrompt();
         } finally {
             setIsSubmittingContactChange(false);
         }
     };
+
+    const contactChangePromptCopy = (() => {
+        const { contactChange, groupChange } = contactChangePrompt;
+        if (contactChange && groupChange) {
+            return {
+                title: t('info.changeContactAndGroupTitle', 'Update the ticket contact and group?'),
+                confirm: t('info.changeContactAndGroup', 'Update contact and group'),
+            };
+        }
+        if (groupChange) {
+            return groupChange.groupId
+                ? {
+                    title: t('info.changeContactGroupTitle', 'Change the ticket contact group?'),
+                    confirm: t('info.changeContactGroup', 'Change group'),
+                }
+                : {
+                    title: t('info.removeContactGroupTitle', 'Remove the ticket contact group?'),
+                    confirm: t('info.removeContactGroup', 'Remove group'),
+                };
+        }
+        return contactChange?.contactId === null
+            ? {
+                title: t('info.removeContactTitle', 'Remove the ticket contact?'),
+                confirm: t('info.removeContact', 'Remove contact'),
+            }
+            : {
+                title: t('info.changeContactTitle', 'Change the ticket contact?'),
+                confirm: t('info.changeContact', 'Change contact'),
+            };
+    })();
 
     /**
      * R4: Impact and Urgency are one value. A write that carries both halves goes in **one**
@@ -4408,28 +4500,9 @@ const handleClose = () => {
                             closeContactChangePrompt();
                         }
                     }}
-                    title={
-                        contactChangePrompt.contactId
-                            ? t('info.changeContactTitle', 'Change the ticket contact?')
-                            : t('info.removeContactTitle', 'Remove the ticket contact?')
-                    }
-                >
-                    <DialogContent>
-                        <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
-                            {t(
-                                'info.changeContactPrompt',
-                                'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
-                            )}
-                        </p>
-                        <TicketNotificationSuppressionControl
-                            idPrefix={`${id}-contact-change-prompt-notification-suppression`}
-                            value={contactChangePrompt.suppression}
-                            onChange={(suppression) =>
-                                setContactChangePrompt((prev) => ({ ...prev, suppression }))
-                            }
-                            disabled={isSubmittingContactChange}
-                        />
-                        <DialogFooter>
+                    title={contactChangePromptCopy.title}
+                    footer={
+                        <div className="flex justify-end space-x-2">
                             <Button
                                 id={`${id}-contact-change-prompt-cancel`}
                                 type="button"
@@ -4447,11 +4520,26 @@ const handleClose = () => {
                             >
                                 {isSubmittingContactChange
                                     ? t('info.saving', 'Saving…')
-                                    : contactChangePrompt.contactId
-                                        ? t('info.changeContact', 'Change contact')
-                                        : t('info.removeContact', 'Remove contact')}
+                                    : contactChangePromptCopy.confirm}
                             </Button>
-                        </DialogFooter>
+                        </div>
+                    }
+                >
+                    <DialogContent>
+                        <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
+                            {t(
+                                'info.changeContactPrompt',
+                                'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
+                            )}
+                        </p>
+                        <TicketNotificationSuppressionControl
+                            idPrefix={`${id}-contact-change-prompt-notification-suppression`}
+                            value={contactChangePrompt.suppression}
+                            onChange={(suppression) =>
+                                setContactChangePrompt((prev) => ({ ...prev, suppression }))
+                            }
+                            disabled={isSubmittingContactChange}
+                        />
                     </DialogContent>
                 </Dialog>
 
@@ -4800,9 +4888,11 @@ const handleClose = () => {
                     displayTags={displayTags}
                     client={client}
                     contactGroups={contactGroups}
+                    onContactGroupClick={onContactGroupClick}
                     onContactClick={handleContactClick}
                     onClientClick={handleClientClick}
                     onChangeContact={handleContactChange}
+                    onChangeContactGroup={handleContactGroupChange}
                     onChangeClient={handleClientChange}
                     onChangeLocation={handleLocationChange}
                     onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
@@ -5036,6 +5126,7 @@ const handleClose = () => {
                                 isLaunchingTimeEntry={isLaunchingTimeEntry}
                                 onClientClick={handleClientClick}
                                 onContactClick={handleContactClick}
+                                onContactGroupClick={onContactGroupClick}
                                 team={team}
                                 teams={teams}
                                 additionalAgents={additionalAgents}
@@ -5053,7 +5144,7 @@ const handleClose = () => {
                                 clientFilterState={clientFilterState}
                                 clientTypeFilter={clientTypeFilter}
                                 onChangeContact={handleContactChange}
-                                onChangeContactGroup={(groupId) => handleSelectChange('contact_group_id', groupId)}
+                                onChangeContactGroup={handleContactGroupChange}
                                 onChangeClient={handleClientChange}
                                 onChangeLocation={handleLocationChange}
                                 onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}

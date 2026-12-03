@@ -329,7 +329,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/clients/command-center/PulseCards.tsx', 12],
   ['packages/clients/src/components/clients/command-center/SoftwareCard.tsx', 2],
   ['packages/clients/src/components/clients/panels/ClientNotesPanel.tsx', 9],
-  ['packages/clients/src/components/contacts/ClientContactsList.tsx', 10],
+  ['packages/clients/src/components/contacts/ClientContactsList.tsx', 7],
   ['packages/clients/src/components/contacts/ContactBillingProfileAssociations.tsx', 1],
   ['packages/clients/src/components/contacts/ContactDetailsEdit.tsx', 3],
   ['packages/clients/src/components/contacts/ContactDetailsView.tsx', 14],

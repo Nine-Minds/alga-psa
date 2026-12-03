@@ -2346,5 +2346,9 @@
       "enter": "Focusmodus",
       "exit": "Focusmodus verlaten"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Pictogram van {{name}}",
+    "defaultAlt": "Pictogram contactgroep"
   }
 }

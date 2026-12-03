@@ -2346,5 +2346,9 @@
       "enter": "Fokusmodus",
       "exit": "Fokusmodus beenden"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Symbol von {{name}}",
+    "defaultAlt": "Kontaktgruppensymbol"
   }
 }

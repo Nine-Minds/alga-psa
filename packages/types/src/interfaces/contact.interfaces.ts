@@ -241,14 +241,22 @@ export interface IContactGroup extends TenantEntity {
   /** Client name for cross-client list columns; set by the msp-side list loader. */
   client_name?: string | null;
   client_logo_url?: string | null;
+  /** Uploaded group icon; null renders the name's initials. */
+  avatarUrl?: string | null;
 }
 
-/** A contact's membership in a group, with the read-through contact identity. */
+/**
+ * A contact's membership in a group, with the read-through contact identity.
+ * Members are ordered by the group's saved `position`; the first active member
+ * is the group's address wherever only one fits (e.g. a Stripe customer).
+ */
 export interface IContactGroupMember {
   contact_name_id: string;
   full_name: string;
   email: string | null;
-  default_phone_number?: string | null;
+  /** Every number on the contact, in the contact's own display order. */
+  phone_numbers?: IContactPhoneNumber[];
+  avatarUrl?: string | null;
   is_inactive: boolean;
   added_at: string;
 }

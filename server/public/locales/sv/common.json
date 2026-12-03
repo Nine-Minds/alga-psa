@@ -2346,5 +2346,9 @@
       "enter": "Fokusläge",
       "exit": "Avsluta fokusläge"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Ikon för {{name}}",
+    "defaultAlt": "Kontaktgruppsikon"
   }
 }
