@@ -960,6 +960,7 @@
       "success_many": "Tickets {{count}} excluídos"
     },
     "bundle": {
+      "ambiguousNumber": "Mais de um ticket corresponde a este número. Selecione um ticket nas sugestões.",
       "dialogTitle": "Pacote de tickets",
       "multiClientTitle": "O pacote abrange vários clientes",
       "multiClientMessage": "Este pacote inclui tickets de vários clientes. Confirme que deseja prosseguir.",

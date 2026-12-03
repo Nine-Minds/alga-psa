@@ -960,6 +960,7 @@
       "success_many": "{{count}} tickets deleted"
     },
     "bundle": {
+      "ambiguousNumber": "More than one ticket matches this number. Select a ticket from the suggestions.",
       "dialogTitle": "Bundle Tickets",
       "multiClientTitle": "Bundle spans multiple clients",
       "multiClientMessage": "This bundle includes tickets from multiple clients. Confirm that you want to proceed.",

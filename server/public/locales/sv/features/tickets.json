@@ -886,6 +886,7 @@
       "success": "{{count}} ärenden har raderats"
     },
     "bundle": {
+      "ambiguousNumber": "Flera ärenden matchar detta nummer. Välj ett ärende bland förslagen.",
       "dialogTitle": "Gruppera ärenden",
       "multiClientTitle": "Gruppen omfattar flera kunder",
       "multiClientMessage": "Den här gruppen innehåller ärenden från flera kunder. Bekräfta att du vill fortsätta.",

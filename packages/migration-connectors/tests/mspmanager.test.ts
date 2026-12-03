@@ -45,6 +45,33 @@ async function produce(inputDir: string, name: string) {
 }
 
 describe('mspmanager-odata', () => {
+  it('retains subsecond chronology across mixed UTC and offset history', async () => {
+    const inputDir = join(workDir, 'fractional-history');
+    await mkdir(inputDir);
+    for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
+      const data = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8'));
+      if (feed === 'TicketsView') data.value[0].CreatedDate = '2026-03-02T14:00:00.050Z';
+      if (feed === 'TicketsNotes') {
+        data.value[0].CreatedDate = '2026-03-02T09:00:00.100-05:00';
+        data.value[1].CreatedDate = '2026-03-02T09:00:00.900-05:00';
+      }
+      await writeFile(join(inputDir, `${feed}.json`), JSON.stringify(data));
+    }
+    const { outputPath } = await produce(inputDir, 'fractional-history');
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const ticket = reader.allRows('tickets').find(row => row.source_ticket_number === '10421')!;
+      const comments = reader.allRows('ticket_comments')
+        .filter(row => row.ticket_package_record_id === ticket.package_record_id)
+        .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+      expect(comments.slice(0, 2).map(row => row.created_at)).toEqual([
+        '2026-03-02T14:00:00.100Z', '2026-03-02T14:00:00.900Z',
+      ]);
+      expect(Date.parse(String(comments[0].created_at))).toBeGreaterThan(Date.parse(String(ticket.created_at)));
+      expect(checkProducerConformance(outputPath, { expectedCounts: EXPECTED_COUNTS }).conformant).toBe(true);
+    } finally { reader.close(); }
+  });
+
   it('is discoverable through the connector registry', () => {
     const names = listConnectors().map((connector) => connector.descriptor.name);
     expect(names).toContain('mspmanager-odata');

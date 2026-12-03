@@ -3,6 +3,7 @@
 'use server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { narrowTicketsToReadable } from '../lib/ticketReadNarrowing';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -422,7 +423,8 @@ export const searchPickerWorkItems = withAuth(async (
       )
        .where(function () {
          this.whereILike('t.title', `%${searchTerm}%`)
-           .orWhereILike('t.ticket_number', `%${searchTerm}%`);
+           .orWhereILike('t.ticket_number', `%${searchTerm}%`)
+           .orWhereExists(ticketOriginSearch(db, tenant, `%${searchTerm}%`));
        })
        .distinctOn('t.ticket_id')
        .modify((queryBuilder) => {

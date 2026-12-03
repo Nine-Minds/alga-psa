@@ -886,6 +886,7 @@
       "success": "{{count}} Tickets gelöscht"
     },
     "bundle": {
+      "ambiguousNumber": "Mehrere Tickets stimmen mit dieser Nummer überein. Wählen Sie ein Ticket aus den Vorschlägen aus.",
       "dialogTitle": "Tickets bündeln",
       "multiClientTitle": "Bündel umfasst mehrere Kunden",
       "multiClientMessage": "Dieses Bündel umfasst Tickets mehrerer Kunden. Bestätigen Sie, dass Sie fortfahren möchten.",

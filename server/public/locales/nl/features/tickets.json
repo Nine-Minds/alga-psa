@@ -960,6 +960,7 @@
       "success_many": "{{count}} tickets verwijderd"
     },
     "bundle": {
+      "ambiguousNumber": "Meerdere tickets komen overeen met dit nummer. Selecteer een ticket uit de suggesties.",
       "dialogTitle": "Tickets bundelen",
       "multiClientTitle": "Bundel bevat meerdere klanten",
       "multiClientMessage": "Deze bundel bevat tickets van meerdere klanten. Bevestig dat u wilt doorgaan.",

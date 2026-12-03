@@ -52,6 +52,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: /^@alga-psa\/reference-data\/(.*)$/, replacement: path.resolve(__dirname, '../reference-data/src/$1') },
       // Lets component tests vi.mock the same specifier the components import.
       { find: /^@alga-psa\/scheduling\/actions$/, replacement: path.resolve(__dirname, 'src/actions/index.ts') },
       // EntryPopup/ScheduleCalendar self-import deep component paths the

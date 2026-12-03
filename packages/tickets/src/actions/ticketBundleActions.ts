@@ -221,11 +221,23 @@ export const findTicketByNumberAction = withAuth(async (user, { tenant }, input:
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
-    const ticket = await tenantScopedTable(trx, 'tickets', tenant)
-      .select('ticket_id', 'ticket_number', 'title', 'client_id', 'master_ticket_id')
-      .andWhere('ticket_number', 'ilike', data.ticketNumber)
-      .first();
-    return ticket || null;
+    const readable = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
+    // This is an exact lookup: source numbers may contain LIKE wildcards.
+    const number = data.ticketNumber.replace(/[\\%_]/g, '\\$&');
+    const query = tenantScopedTable(trx, 'tickets as t', tenant)
+      .select('t.ticket_id', 't.ticket_number', 't.title', 't.client_id', 't.master_ticket_id')
+      .andWhere(builder => builder.whereILike('t.ticket_number', number)
+        .orWhereExists(ticketOriginSearch(trx, tenant, number)))
+      .limit(2);
+    readable.apply(query, 't');
+    const tickets = await query;
+    if (tickets.length > 1) {
+      return actionError(
+        'More than one ticket matches this number. Select a ticket from the suggestions.',
+        'features/tickets:errors.bundle.ambiguousNumber',
+      );
+    }
+    return tickets[0] || null;
   });
   } catch (error) {
     const expected = ticketBundleActionErrorFrom(error);

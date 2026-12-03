@@ -960,6 +960,7 @@
       "success_many": "{{count}} tickets supprimés"
     },
     "bundle": {
+      "ambiguousNumber": "Plusieurs tickets correspondent à ce numéro. Sélectionnez un ticket parmi les suggestions.",
       "dialogTitle": "Regrouper les tickets",
       "multiClientTitle": "Le regroupement concerne plusieurs clients",
       "multiClientMessage": "Ce forfait comprend les tickets de plusieurs clients. Confirmez que vous souhaitez continuer.",

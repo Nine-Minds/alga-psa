@@ -960,6 +960,7 @@
       "success_many": "{{count}} tickets eliminados"
     },
     "bundle": {
+      "ambiguousNumber": "Más de un ticket coincide con este número. Seleccione un ticket de las sugerencias.",
       "dialogTitle": "Agrupar tickets",
       "multiClientTitle": "La agrupación abarca varias empresas",
       "multiClientMessage": "Esta agrupación incluye tickets de varias empresas. Confirme que quiere continuar.",

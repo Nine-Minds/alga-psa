@@ -964,6 +964,7 @@
       "success_many": "Usunięto {{count}} zgłoszeń"
     },
     "bundle": {
+      "ambiguousNumber": "Więcej niż jedno zgłoszenie pasuje do tego numeru. Wybierz zgłoszenie z podpowiedzi.",
       "dialogTitle": "Połącz zgłoszenia",
       "multiClientTitle": "Połączenie obejmuje wielu klientów",
       "multiClientMessage": "To połączenie obejmuje zgłoszenia od wielu klientów. Potwierdź, że chcesz kontynuować.",

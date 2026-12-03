@@ -1558,6 +1558,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
     ticket_id: string;
     ticket_number: string;
     title: string;
+    source_ticket_numbers: string[];
   }>;
 }>> => {
   try {
@@ -1652,7 +1653,8 @@ export const getAvailableServicesAndTickets = withAuth(async (
 
     // Get open tickets for the client
     const tickets = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).table('tickets')
+      const scopedDb = tenantDb(trx, tenant);
+      const rows = await scopedDb.table('tickets')
         .where({
           client_id: clientId
         })
@@ -1660,6 +1662,19 @@ export const getAvailableServicesAndTickets = withAuth(async (
         .select('ticket_id', 'ticket_number', 'title')
         .orderBy('entered_at', 'desc')
         .limit(50); // Limit to recent 50 tickets
+      // Only public origin links on tickets already authorized for this client
+      // may reach the browser. Keep separate tickets when source numbers overlap.
+      const origins = rows.length === 0 ? [] : await scopedDb.table('external_entity_links')
+        .where({ entity_type: 'ticket', relationship: 'origin', portal_visible: true })
+        .whereColumn('entity_id', 'ticket_id')
+        .whereIn('ticket_id', rows.map(row => row.ticket_id))
+        .select('ticket_id', 'external_id');
+      return rows.map(row => ({
+        ...row,
+        source_ticket_numbers: [...new Set(origins
+          .filter(origin => origin.ticket_id === row.ticket_id)
+          .map(origin => origin.external_id as string))],
+      }));
     });
 
     return {
@@ -1681,7 +1696,8 @@ export const getAvailableServicesAndTickets = withAuth(async (
         tickets: tickets.map(t => ({
           ticket_id: t.ticket_id,
           ticket_number: t.ticket_number,
-          title: t.title
+          title: t.title,
+          source_ticket_numbers: t.source_ticket_numbers,
         }))
       }
     };
