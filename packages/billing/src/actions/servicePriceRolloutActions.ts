@@ -25,6 +25,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
 import { getTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 import {
   normalizeProvenance,
   type RateProvenance,
@@ -211,8 +212,7 @@ export const previewServicePriceChange = withAuth(
         const priceCurrency =
           currency ||
           (
-            await db
-              .table('service_prices')
+            await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
               .where({ service_id: serviceId })
               .first('currency_code')
           )?.currency_code ||
@@ -224,8 +224,7 @@ export const previewServicePriceChange = withAuth(
           );
         }
 
-        const currentPrice = await db
-          .table('service_prices')
+        const currentPrice = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
           .where({ service_id: serviceId, currency_code: priceCurrency })
           // The dialog header shows this as the "old" rate. Without the date
           // filter a scheduled future row would be reported as the current

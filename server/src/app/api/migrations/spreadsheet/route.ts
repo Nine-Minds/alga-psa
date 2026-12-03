@@ -10,7 +10,7 @@ import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alg
 import { featureFlags } from '@alga-psa/core/server';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { findOrCreateDraftPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { discardDraftPriceBook, findOrCreateDraftPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { isServiceCatalogPricingError, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -80,6 +80,7 @@ export async function POST(request: Request) {
   // package is produced by convertSpreadsheets and its digest depends on the
   // namespace this hash derives.
   const sourceDigest = createHash('sha256');
+  let newlyCreatedPriceBookId: string | null = null;
   const meter = new Transform({ transform(chunk, _encoding, callback) { bytes += chunk.length; sourceDigest.update(chunk); callback(bytes > AMP_MAX_PACKAGE_BYTES ? new Error('AMP_LIMIT_EXCEEDED') : null, chunk); } });
   try {
     // Storage/file-store layers resolve the tenant from AsyncLocalStorage, so
@@ -97,7 +98,25 @@ export async function POST(request: Request) {
       const { knex: currencyKnex } = await createTenantKnex(user.tenant);
       // The job currency (the upload form's picker) outranks the tenant default for blank currency cells.
       const defaultCurrency = (jobCurrency || (await resolveConfiguredTenantCurrency(currencyKnex, user.tenant))) ?? undefined;
-      const namespace = spreadsheetImportNamespace(user.tenant, sourceDigest.digest('hex'));
+      let priceBookId: string | null = null;
+      if (isPriceBook) {
+        // Resolve name/date conflicts before creating an artifact or a generic
+        // migration job. A failed upload must leave no orphaned Migrations row.
+        const { knex } = await createTenantKnex(user.tenant);
+        const created = await withTransaction(knex, (trx) => findOrCreateDraftPriceBook(trx, user.tenant, {
+          name: priceBookName,
+          effectiveDate: priceBookDate,
+          createdBy: user.user_id,
+        }));
+        priceBookId = created.priceBook.price_book_id;
+        if (!created.reused) newlyCreatedPriceBookId = priceBookId;
+      }
+      const mappingIdentity = Object.entries(mapping).sort(([a], [b]) => a.localeCompare(b));
+      const rawSourceDigest = sourceDigest.digest('hex');
+      const identityDigest = isPriceBook
+        ? createHash('sha256').update(JSON.stringify({ sourceDigest: rawSourceDigest, priceBookId, mapping: mappingIdentity })).digest('hex')
+        : rawSourceDigest;
+      const namespace = spreadsheetImportNamespace(user.tenant, identityDigest);
       const conversion = isPriceBook
         ? await convertPriceBookSpreadsheet({ outputPath, namespace, sourceSystem: 'csv-upload', defaultCurrency, path: inputPath, mapping }, directory)
         : await convertSpreadsheets({ outputPath, namespace, sourceSystem: 'csv-upload', defaultCurrency, files: [{ entityType: entityType as never, path: inputPath, mapping }] }, directory);
@@ -110,17 +129,22 @@ export async function POST(request: Request) {
       const upload = StorageService.uploadStream(user.tenant, storageInput, `${name}.amp`, { mime_type: 'application/vnd.sqlite3', uploaded_by_id: user.user_id, size: packageSize, origin: 'system-artifact' });
       const [stored] = await Promise.all([upload, pipeline(packageStream, storageInput)]); const sha256 = digest.digest('hex');
       const { knex } = await createTenantKnex(user.tenant); const db = tenantDb(knex, user.tenant); const [inserted] = await db.table('migration_jobs').insert({ tenant: user.tenant, owner_user_id: user.user_id, source_file_id: stored.file_id, source_file_name: `${name}.amp`, package_sha256: sha256, state: 'inspecting' }).returning('migration_job_id'); const migrationJobId = inserted.migration_job_id ?? inserted;
-      let priceBookId: string | null = null;
       if (isPriceBook) {
-        // The draft price book exists from upload on, so the job and the book share one id for the whole flow.
-        const created = await withTransaction(knex, (trx) => findOrCreateDraftPriceBook(trx, user.tenant, { name: priceBookName, effectiveDate: priceBookDate, createdBy: user.user_id, sourceMigrationJobId: migrationJobId }));
-        priceBookId = created.priceBook.price_book_id;
+        await db.table('catalog_price_books').where({ price_book_id: priceBookId }).update({ source_migration_job_id: migrationJobId });
         await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({ configuration: JSON.stringify({ priceBook: { priceBookId, effectiveDate: priceBookDate, currency: jobCurrency || null } }) });
       }
       const staged = await new MigrationStager(knex, user.tenant).stage(migrationJobId, outputPath);
       return NextResponse.json({ migrationJobId, priceBookId, state: staged.rejected ? 'rejected' : 'needs_configuration', diagnostics: staged.validation.diagnostics, rowCounts: staged.validation.rowCounts, conversionDiagnostics: conversion.diagnostics }, { status: 201 });
     });
   } catch (error) {
+    if (newlyCreatedPriceBookId) {
+      try {
+        const { knex } = await createTenantKnex(user.tenant);
+        await withTransaction(knex, (trx) => discardDraftPriceBook(trx, user.tenant!, newlyCreatedPriceBookId!, user.user_id));
+      } catch (cleanupError) {
+        console.error('[migrations] failed to clean up an unpublished price book after upload failure', cleanupError);
+      }
+    }
     if (isServiceCatalogPricingError(error)) return NextResponse.json({ error: 'PRICE_BOOK_INVALID', message: error.message }, { status: 400 });
     const code = migrationUploadErrorCode(error, 'AMP_SPREADSHEET_FAILED');
     if (code === 'AMP_SPREADSHEET_FAILED' || code === 'AMP_STORAGE_REJECTED') {

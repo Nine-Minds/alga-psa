@@ -7,6 +7,8 @@ import { MIGRATION_PHASE_ORDER } from '../types';
 import { ApplierContext } from './context';
 import { ENTITY_APPLIERS } from './entityAppliers';
 import { markPriceBookApplied } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
+import { featureFlags } from '@alga-psa/core/server';
 
 const APPLY_BATCH_SIZE = 25;
 
@@ -54,7 +56,13 @@ export class MigrationDomainApplier {
     // The apply run is asynchronous, so a price book import re-checks the
     // permission its server action already checked before touching anything.
     if (context.configuration.priceBook) {
-      await withTransaction(this.knex, (trx) => context.requirePermission(trx, 'service', 'update'));
+      if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
+        throw new Error('Price books are not enabled for this account.');
+      }
+      await withTransaction(this.knex, async (trx) => {
+        await context.requirePermission(trx, 'import_export', 'manage');
+        await context.requirePermission(trx, 'service', 'update');
+      });
     }
 
     for (const entityType of MIGRATION_PHASE_ORDER) {
@@ -90,6 +98,18 @@ export class MigrationDomainApplier {
     const priceBook = context.configuration.priceBook;
     if (!priceBook) return;
     const db = tenantDb(this.knex, this.tenant);
+    const eligiblePrices = await db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', validation_state: 'valid' })
+      .count<{ count: string }>({ count: '*' })
+      .first();
+    if (Number(eligiblePrices?.count ?? 0) === 0) {
+      await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+        error: 'No catalog prices could be applied. The price book remains a draft and the previously active prices are unchanged.',
+        updated_at: this.knex.fn.now(),
+      });
+      return;
+    }
     const pending = await db
       .table('migration_staged_records as s')
       .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'catalog_prices', 's.validation_state': 'valid' })

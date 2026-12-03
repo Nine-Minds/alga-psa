@@ -226,6 +226,32 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(line.endsWith('this price book')).toBe(true);
   });
 
+  it('selects the newest effective rate before display order and neutralizes formula-like export text', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Safe export', billing_method: 'fixed', default_rate: 100 });
+    const sourceDate = addDays(TODAY, -30);
+    const latestDate = addDays(TODAY, -10);
+    const bookId = await book('Rate order', latestDate);
+    await row(serviceId, 120, sourceDate, null);
+    // Display order can change independently of rate history. The most recent
+    // date must win for download and for making this book active again.
+    await row(serviceId, 150, latestDate, bookId);
+    await context.db('service_catalog').where({ service_id: serviceId }).update({
+      service_name: '=HYPERLINK("https://example.invalid","click")', sku: '@SUM(1,1)',
+    });
+    await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, effective_date: latestDate })
+      .update({ display_order: 0 });
+    await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, effective_date: sourceDate })
+      .update({ display_order: 10 });
+
+    const asOf = await loadCatalogAsOf(context.db, context.tenantId, TODAY, null);
+    expect(asOf.find((candidate) => candidate.serviceId === serviceId)?.rateMinor).toBe(150);
+    const download = await downloadPriceBookCsvAction(bookId);
+    if (!('csv' in download)) throw new Error('failed');
+    expect(download.csv).toContain("'=HYPERLINK(".replaceAll('"', '""'));
+    expect(download.csv).toContain("'@SUM(1,1)");
+    expect(download.csv).toContain(',1.50,');
+  });
+
   it('T15: the lifecycle actions need service:update, the preview needs billing:read, and a flagged-off tenant is refused', async () => {
     const b = await book('RBAC', addDays(TODAY, 40));
     grant('billing:read');

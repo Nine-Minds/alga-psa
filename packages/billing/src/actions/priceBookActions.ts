@@ -75,8 +75,13 @@ export const listPriceBooksAction = withAuth(async (user, { tenant }): Promise<P
 });
 
 const csvCell = (value: unknown): string => {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  const raw = value === null || value === undefined ? '' : String(value);
+  // Supplier-controlled labels can be interpreted as formulas by spreadsheet
+  // software. Keep numeric text (including signed amounts) numeric.
+  const text = typeof value === 'string' && !/^-?\d+(?:\.\d+)?$/.test(raw) && /^[\t\r ]*[=+@-]/.test(raw)
+    ? `'${raw}`
+    : raw;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
 /**

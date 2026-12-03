@@ -45,6 +45,9 @@ export default function PriceBooksTab(): React.JSX.Element {
   const [importOpen, setImportOpen] = React.useState(false);
   const [confirm, setConfirm] = React.useState<{ kind: 'withdraw' | 'discard'; book: PriceBookSummary } | null>(null);
   const [reactivate, setReactivate] = React.useState<{ book: PriceBookSummary; name: string; date: Date; preview: MakeActiveAgainPreview | null } | null>(null);
+  const reactivateRequestId = React.useRef(0);
+  const [reactivatePending, setReactivatePending] = React.useState(false);
+  const [reactivatePreviewKey, setReactivatePreviewKey] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     const result = await listPriceBooksAction();
@@ -66,17 +69,37 @@ export default function PriceBooksTab(): React.JSX.Element {
   const openReactivate = async (book: PriceBookSummary) => {
     const date = new Date();
     setReactivate({ book, name: `${book.name} (re-activated ${iso(date)})`, date, preview: null });
-    const preview = await previewMakePriceBookActiveAgainAction(book.price_book_id, iso(date));
-    if ('impact' in preview) setReactivate((current) => current && { ...current, preview });
+    await refreshPreviewFor(book, date);
+  };
+  const refreshPreviewFor = async (book: PriceBookSummary, date: Date) => {
+    const requestId = ++reactivateRequestId.current;
+    const key = `${book.price_book_id}|${iso(date)}`;
+    setReactivatePending(true);
+    setReactivatePreviewKey(null);
+    try {
+      const preview = await previewMakePriceBookActiveAgainAction(book.price_book_id, iso(date));
+      if (requestId !== reactivateRequestId.current) return;
+      if ('impact' in preview) {
+        setReactivate((current) => current && current.book.price_book_id === book.price_book_id && iso(current.date) === iso(date)
+          ? { ...current, preview }
+          : current);
+        setReactivatePreviewKey(key);
+      } else {
+        setReactivate((current) => current && { ...current, preview: null });
+      }
+    } catch {
+      if (requestId === reactivateRequestId.current) setReactivate((current) => current && { ...current, preview: null });
+    } finally {
+      if (requestId === reactivateRequestId.current) setReactivatePending(false);
+    }
   };
   const refreshReactivatePreview = async (date: Date) => {
     if (!reactivate) return;
     setReactivate({ ...reactivate, date, preview: null });
-    const preview = await previewMakePriceBookActiveAgainAction(reactivate.book.price_book_id, iso(date));
-    if ('impact' in preview) setReactivate((current) => current && { ...current, preview });
+    await refreshPreviewFor(reactivate.book, date);
   };
   const confirmReactivate = async () => {
-    if (!reactivate) return;
+    if (!reactivate || !reactivate.preview || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}` || reactivatePending) return;
     const result = await makePriceBookActiveAgainAction(reactivate.book.price_book_id, { name: reactivate.name, effectiveDate: iso(reactivate.date) });
     if ('priceBookId' in result) { toast.success(t('priceBooks.toast.reactivated', { defaultValue: 'Price book created.' })); setReactivate(null); await load(); }
     else handleError(result);
@@ -143,7 +166,7 @@ export default function PriceBooksTab(): React.JSX.Element {
         confirmLabel={confirm?.kind === 'withdraw' ? t('priceBooks.actions.withdraw', { defaultValue: 'Withdraw' }) : t('priceBooks.actions.discard', { defaultValue: 'Discard' })}
       />
 
-      <Dialog id="price-book-reactivate-dialog" isOpen={reactivate !== null} onClose={() => setReactivate(null)} title={t('priceBooks.reactivate.title', { defaultValue: 'Make price book active again' })}>
+      <Dialog id="price-book-reactivate-dialog" isOpen={reactivate !== null} onClose={() => { reactivateRequestId.current += 1; setReactivatePending(false); setReactivatePreviewKey(null); setReactivate(null); }} title={t('priceBooks.reactivate.title', { defaultValue: 'Make price book active again' })}>
         {reactivate && (
           <div className="space-y-4">
             <p className="text-sm text-gray-600">{t('priceBooks.reactivate.help', { defaultValue: 'This creates a new price book with the rates of "{{name}}". The original is not changed.', name: reactivate.book.name })}</p>
@@ -155,14 +178,16 @@ export default function PriceBooksTab(): React.JSX.Element {
               <Label htmlFor="price-book-reactivate-date">{t('priceBooks.reactivate.date', { defaultValue: 'Effective date' })}</Label>
               <DatePicker id="price-book-reactivate-date" value={reactivate.date} onChange={(date) => void refreshReactivatePreview(date)} minDate={new Date()} />
             </div>
-            {reactivate.preview && (
+            {reactivatePending && <p id="price-book-reactivate-preview-pending" className="text-sm text-gray-600">{t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })}</p>}
+            {!reactivatePending && !reactivate.preview && <p id="price-book-reactivate-preview-failed" className="text-sm text-destructive">{t('priceBooks.reactivate.previewFailed', { defaultValue: 'Impact preview is unavailable. Change the date to try again.' })}</p>}
+            {reactivate.preview && reactivatePreviewKey === `${reactivate.book.price_book_id}|${iso(reactivate.date)}` && (
               <p id="price-book-reactivate-impact" className="text-sm">
                 {t('priceBooks.reactivate.impact', { defaultValue: '{{willChange}} contract lines will change, {{custom}} keep a custom price, {{unreviewed}} are not yet reviewed.', willChange: reactivate.preview.impact.willChange.length, custom: reactivate.preview.impact.custom.length, unreviewed: reactivate.preview.impact.unreviewed.length })}
               </p>
             )}
             <div className="flex justify-end gap-2">
               <Button id="price-book-reactivate-cancel" variant="outline" onClick={() => setReactivate(null)}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
-              <Button id="price-book-reactivate-confirm" onClick={confirmReactivate} disabled={!reactivate.name.trim()}>{t('priceBooks.reactivate.confirm', { defaultValue: 'Create price book' })}</Button>
+              <Button id="price-book-reactivate-confirm" onClick={confirmReactivate} disabled={!reactivate.name.trim() || reactivatePending || !reactivate.preview || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}`}>{t('priceBooks.reactivate.confirm', { defaultValue: 'Create price book' })}</Button>
             </div>
           </div>
         )}

@@ -156,12 +156,7 @@ export async function applyPriceBookImport(migrationJobId: string): Promise<{ jo
   const { knex } = await createTenantKnex(first.tenant);
   const reports = new MigrationReportService(knex, first.tenant);
   const plan = await reports.getCatalogPricePlan(migrationJobId);
-  const staged = await tenantDb(knex, first.tenant)
-    .table('migration_staged_records')
-    .where({ migration_job_id: migrationJobId, validation_state: 'valid' })
-    .whereIn('entity_type', ['products', 'services'])
-    .first();
-  if (staged || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
+  if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
     const create = await authorize([['service', 'create']]);
     if ('error' in create) return create;
   }
@@ -187,8 +182,13 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
 }
 
 const csvCell = (value: unknown): string => {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  const raw = value === null || value === undefined ? '' : String(value);
+  // Keep numeric price strings numeric, while neutralizing spreadsheet formulas
+  // in supplier-controlled item names, results and report notes.
+  const text = typeof value === 'string' && !/^-?\d+(?:\.\d+)?$/.test(raw) && /^[\t\r ]*[=+@-]/.test(raw)
+    ? `'${raw}`
+    : raw;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
 /** The price report as CSV, in upload row order, with the original row number. */

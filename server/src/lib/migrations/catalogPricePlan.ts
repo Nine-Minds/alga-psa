@@ -12,12 +12,13 @@ import {
   catalogPriceRowKey,
   describeCatalogCandidate,
   resolveCatalogItemKey,
+  type CatalogItem,
   type CatalogIndex,
   type CatalogItemKeyRow,
   type CatalogItemResolution,
 } from '@alga-psa/billing/lib/catalog/catalogItemKey';
 import { loadCatalogIndex } from '@alga-psa/billing/lib/catalog/catalogItemIndex';
-import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { getTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
 import {
@@ -200,14 +201,22 @@ export async function planCatalogPrices(
     const resolution = resolveCatalogItemKey(keyOf(row.payload, linked, row.payload.item_kind ?? null), index, { allowCreate: true });
     resolutions.set(row.packageRecordId, resolution);
     if (resolution.outcome === 'matched') matchedIds.add(resolution.item.serviceId);
+    if (resolution.outcome === 'ambiguous') resolution.candidates.forEach((candidate) => matchedIds.add(candidate.serviceId));
+    if (resolution.outcome === 'conflict') resolution.items.forEach((candidate) => matchedIds.add(candidate.serviceId));
   }
   type RateRow = { service_id: string; currency_code: string; rate: number; effective_date: string; price_book_id: string | null };
+  const tenantDefault = await getTenantDefaultCurrency(knex, tenant);
+  const jobCurrency = config?.currency ?? tenantDefault;
+  const resolvedCurrency = (row: StagedRow<AmpCatalogPriceRecord>): string | null => {
+    const code = row.payload.currency || jobCurrency || null;
+    return code && isSupportedCurrency(code) ? code : null;
+  };
   const ratesByKey = new Map<string, RateRow[]>();
   if (effectiveDate && matchedIds.size > 0) {
     const ids = [...matchedIds];
     for (let offset = 0; offset < ids.length; offset += 1000) {
       const chunk = ids.slice(offset, offset + 1000);
-      const rows = await db.table('service_prices').whereIn('service_id', chunk).where('effective_date', '<=', effectiveDate)
+      const rows = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices').whereIn('service_id', chunk).where('effective_date', '<=', effectiveDate)
         .orderBy('effective_date', 'desc')
         .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id');
       for (const row of rows as any[]) {
@@ -226,12 +235,16 @@ export async function planCatalogPrices(
   }
 
   // ---- duplicates: the same item (or the same new item) and currency twice in the file
-  const tenantDefault = await getTenantDefaultCurrency(knex, tenant);
-  const jobCurrency = config?.currency ?? tenantDefault;
-  const resolvedCurrency = (row: StagedRow<AmpCatalogPriceRecord>): string | null => {
-    const code = row.payload.currency || jobCurrency || null;
-    return code && isSupportedCurrency(code) ? code : null;
-  };
+  const candidatesWithCurrentPrice = (items: CatalogItem[], currency: string | null): string[] => items.map((item) => {
+    const description = describeCatalogCandidate(item);
+    if (!currency) return `${description} · No applicable currency is configured`;
+    const history = ratesByKey.get(`${item.serviceId}|${currency}`) ?? [];
+    const current = history[0];
+    const formatted = current
+      ? new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(current.rate) / 100)
+      : 'not set';
+    return `${description} · Current ${currency} price: ${formatted}`;
+  });
   const groups = new Map<string, string[]>();
   for (const row of pendingPrices) {
     const currency = resolvedCurrency(row);
@@ -313,14 +326,14 @@ export async function planCatalogPrices(
       continue;
     }
     if (resolution.outcome === 'ambiguous') {
-      const candidates = resolution.candidates.map(describeCatalogCandidate);
+      const candidates = candidatesWithCurrentPrice(resolution.candidates, resolvedCurrency(row));
       const message = `${candidates.length} items match; add an Item ref to the file to pick one.`;
       rows.push({ ...base, outcome: 'ambiguous', code: 'CATALOG_ITEM_AMBIGUOUS', message, candidates });
       addBlock(row, 'CATALOG_ITEM_AMBIGUOUS', message);
       continue;
     }
     if (resolution.outcome === 'conflict') {
-      const candidates = resolution.items.map(describeCatalogCandidate);
+      const candidates = candidatesWithCurrentPrice(resolution.items, resolvedCurrency(row));
       rows.push({ ...base, outcome: 'conflict', code: 'CATALOG_ITEM_CONFLICT', message: resolution.reason, candidates });
       addBlock(row, 'CATALOG_ITEM_CONFLICT', resolution.reason);
       continue;

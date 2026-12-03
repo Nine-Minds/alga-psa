@@ -10,10 +10,8 @@ import {
 
 /**
  * T18: Billing settings → Price books smoke: upload → map → preview → apply →
- * report download. NOT RUN in the draft: it needs the app server (and the
- * `catalog-price-books` flag enabled for the tenant), which was deliberately
- * not started. Run it with the usual Playwright integration setup before
- * general availability (docs/plans/2026-11-18-pricebooks-csv-import.md §8).
+ * persisted publication → report download. Run with the standard Playwright
+ * integration setup and the `catalog-price-books` flag enabled for the tenant.
  */
 applyPlaywrightAuthEnvDefaults();
 const baseUrl = resolvePlaywrightBaseUrl();
@@ -45,10 +43,20 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     await db('default_billing_settings').insert({ tenant: tenantId, default_currency_code: 'CAD' }).onConflict('tenant').merge({ default_currency_code: 'CAD' });
     const serviceTypeId = uuidv4();
     await db('service_types').insert({ tenant: tenantId, id: serviceTypeId, name: 'Smoke type', is_active: true });
+    const serviceId = uuidv4();
     await db('service_catalog').insert({
-      tenant: tenantId, service_id: uuidv4(), service_name: 'Smoke Router', item_kind: 'product', sku: 'SMOKE-1',
+      tenant: tenantId, service_id: serviceId, service_name: 'Smoke Router', item_kind: 'product', sku: 'SMOKE-1',
       billing_method: 'usage', custom_service_type_id: serviceTypeId, default_rate: 1000, unit_of_measure: 'each', is_active: true,
     });
+    await db('service_prices').insert({
+      tenant: tenantId, price_id: uuidv4(), service_id: serviceId, currency_code: 'CAD', rate: 1000,
+      effective_date: '1970-01-01', display_order: 0, price_book_id: null,
+    });
+    const snapshotCatalogPrices = async () => (await db('service_prices')
+      .where({ tenant: tenantId })
+      .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'price_book_id')
+      .orderBy([{ column: 'service_id' }, { column: 'currency_code' }, { column: 'effective_date' }]))
+      .map((row) => [row.service_id, row.currency_code, String(row.rate), String(row.effective_date).slice(0, 10), row.display_order, row.price_book_id]);
 
     await page.goto(`${baseUrl}/msp/settings?tab=billing&section=price-books`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.locator('#price-book-new-from-csv').click();
@@ -64,22 +72,30 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
 
     // Map step: the inferred mapping is a default the operator can confirm.
     await expect(page.locator('#price-book-import-mapping-table')).toBeVisible({ timeout: 30_000 });
+    const beforePreview = await snapshotCatalogPrices();
+    expect(beforePreview).toEqual([[serviceId, 'CAD', '1000', '1970-01-01', 0, null]]);
     await page.locator('#price-book-import-upload').click();
 
     // Preview: counts and grid, nothing written yet.
     await expect(page.locator('#price-book-preview-grid')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('#price-book-preview-no-writes')).toBeVisible();
-    expect(await db('service_prices').where({ tenant: tenantId }).count({ c: '*' }).first()).toMatchObject({ c: expect.anything() });
+    // Compare identities and values: a row-count-only assertion misses in-place edits.
+    expect(await snapshotCatalogPrices()).toEqual(beforePreview);
 
     await page.locator('#price-book-apply').click();
     await expect(page.locator('#price-book-result-counts')).toBeVisible({ timeout: 120_000 });
+    const published = await db('catalog_price_books').where({ tenant: tenantId, name: 'Smoke 2027' }).first();
+    expect(published?.status).toBe('scheduled');
+    const appliedRows = await db('service_prices').where({ tenant: tenantId, service_id: beforePreview[0][0] })
+      .orderBy('effective_date').select('currency_code', 'rate', 'price_book_id');
+    expect(appliedRows.map((row) => [row.currency_code, String(row.rate), row.price_book_id])).toEqual([
+      ['CAD', '1000', null], ['CAD', '1250', published.price_book_id],
+    ]);
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#price-book-download-report').click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('price-book-import-report.csv');
 
-    const row = await db('catalog_price_books').where({ tenant: tenantId, name: 'Smoke 2027' }).first();
-    expect(row?.status).toBe('scheduled');
     await page.locator('#price-book-import-done').click();
     await expect(page.locator('#price-books-table')).toContainText('Smoke 2027');
   } finally {

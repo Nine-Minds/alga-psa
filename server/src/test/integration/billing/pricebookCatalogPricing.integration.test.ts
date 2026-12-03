@@ -4,7 +4,7 @@ import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../test-utils/testContext';
-import { createTestService } from '../../../../test-utils/billingTestHelpers';
+import { createFixedPlanAssignment, createTestService } from '../../../../test-utils/billingTestHelpers';
 
 vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
@@ -352,6 +352,42 @@ describe('pricebook catalog pricing: the single writer', () => {
         trxWrite(serviceId, { scheduledAt: { effectiveDate: FUTURE_2, prices: [{ currency_code: 'USD', rate: 310 }] } }),
       ).rejects.toThrow(/already has/);
     });
+  });
+
+  it('draft price rows stay invisible to billing resolution until the book publishes', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Atomic visibility', billing_method: 'fixed', default_rate: 100 });
+    const assignment = await createFixedPlanAssignment(context, serviceId, { planName: 'Atomic visibility contract' });
+    await context.db('contract_lines').where({ contract_line_id: assignment.contractLineId })
+      .update({ rate_provenance: 'inherited', custom_rate: null });
+    await context.db('contract_line_service_fixed_config')
+      .whereIn('config_id', context.db('contract_line_service_configuration').select('config_id').where({ contract_line_id: assignment.contractLineId }))
+      .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
+
+    const draftId = await makeBook('Interrupted today', TODAY, 'draft');
+    await stamp(serviceId, 250, TODAY, draftId);
+
+    // This action reads rates through the same fixed-line resolver used by billing.
+    // A partially processed draft must leave both the displayed old rate and the
+    // contract's current calculation on the prior published catalog price.
+    const unpublished = await previewServicePriceChange(serviceId, 300, TODAY);
+    expect('oldRateCents' in unpublished && unpublished.oldRateCents).toBe(100);
+    if ('willChange' in unpublished) {
+      expect(unpublished.willChange.map((line) => [line.currentRateCents, line.newRateCents])).toEqual([[100, 300]]);
+    } else {
+      throw new Error('price preview failed');
+    }
+
+    await context.db('catalog_price_books').where({ price_book_id: draftId }).update({ status: 'scheduled' });
+    const published = await previewServicePriceChange(serviceId, 300, TODAY);
+    expect('oldRateCents' in published && published.oldRateCents).toBe(250);
+    if ('willChange' in published) expect(published.willChange[0].currentRateCents).toBe(250);
+
+    // Discard removes any unpublished rows so a replacement can use the same date.
+    const abandonedId = await makeBook('Abandoned', FUTURE, 'draft');
+    await stamp(serviceId, 999, FUTURE, abandonedId);
+    const { discardDraftPriceBook } = await import('@alga-psa/billing/lib/catalog/priceBooks');
+    await context.db.transaction((trx) => discardDraftPriceBook(trx, context.tenantId, abandonedId, context.userId));
+    expect(await context.db('service_prices').where({ price_book_id: abandonedId })).toHaveLength(0);
   });
 
   describe('removing a currency (spec 3.3)', () => {

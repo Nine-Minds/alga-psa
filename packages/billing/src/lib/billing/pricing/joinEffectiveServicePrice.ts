@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import type { TenantDb } from "@alga-psa/db";
+import { onlyPublishedPriceBookRows } from "../../catalog/priceBooks";
 
 export interface JoinEffectiveServicePriceOptions {
   db: TenantDb;
@@ -47,6 +48,7 @@ export function joinEffectiveServicePrice(
       type: "left",
       rootTenantColumn: `${catalogAlias}.tenant`,
       where: (query, sourceAlias) => {
+        onlyPublishedPriceBookRows(query, sourceAlias);
         query.where(`${sourceAlias}.currency_code`, options.currency);
         query.where(`${sourceAlias}.effective_date`, "<=", options.asOf);
       },

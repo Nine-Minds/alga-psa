@@ -8,6 +8,7 @@
  */
 
 import type { Knex } from "knex";
+import { onlyPublishedPriceBookRows } from "../../catalog/priceBooks";
 import { tenantDb } from "@alga-psa/db";
 import type {
   ContractLineRateRow,
@@ -234,8 +235,7 @@ export async function loadFixedLineRateInputs(
   ];
   const priceRows =
     allServiceIds.length > 0
-      ? await db
-          .table("service_prices")
+      ? await onlyPublishedPriceBookRows(db.table("service_prices"), "service_prices")
           .whereIn("service_id", allServiceIds)
           .select("price_id", "service_id", "currency_code", "rate", "effective_date", "created_at")
       : [];

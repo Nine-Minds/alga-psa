@@ -34,7 +34,10 @@ export async function loadCatalogIndex(
   }
   if (refs.size === 0 && skus.size === 0 && names.size === 0) return buildCatalogIndex([]);
 
-  const refList = [...refs].filter((ref) => /^[0-9a-f-]{36}$/.test(ref));
+  // Validate the canonical UUID shape before sending a supplier-controlled
+  // item_ref to PostgreSQL's uuid parameter parser. A UUID-shaped typo should
+  // become a row-level unmatched result, not abort the whole preview query.
+  const refList = [...refs].filter((ref) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(ref));
   const db = tenantDb(trx, tenant);
   const records = await db
     .tenantJoin(db.table('service_catalog as sc'), 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' })

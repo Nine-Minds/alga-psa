@@ -14,6 +14,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { SpreadsheetColumnMappingStep } from '@alga-psa/ui/components/SpreadsheetColumnMappingStep';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
+import { CURRENCY_OPTIONS } from '@alga-psa/core';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getMigrationConfigurationOptions } from '@/lib/migrations/migrationActions';
 import { getTenantDefaultCurrencyCode } from '@alga-psa/billing/actions/billingCurrencyActions';
@@ -98,11 +99,13 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
 
   const targets = React.useMemo(() => [
     ...TARGET_KEYS.map((key) => ({ value: key, label: t(`priceBooks.import.targets.${key}`, { defaultValue: key }) })),
-    ...(currency ? [{ value: `price:${currency}`, label: t('priceBooks.import.targets.priceIn', { defaultValue: 'Price in {{currency}}', currency }) }] : []),
-    // Any per-currency price column the inference already recognised stays selectable.
-    ...Object.values(mapping).filter((value) => value.startsWith('price:') && value !== `price:${currency}`)
-      .map((value) => ({ value, label: t('priceBooks.import.targets.priceIn', { defaultValue: 'Price in {{currency}}', currency: value.slice(6) }) })),
-  ], [t, currency, mapping]);
+    // Mapping choices come from tenant-supported currencies, not only headers
+    // the inference recognized or currencies selected in another row.
+    ...CURRENCY_OPTIONS.map(({ value }) => ({
+      value: `price:${value}`,
+      label: t('priceBooks.import.targets.priceIn', { defaultValue: 'Price in {{currency}}', currency: value }),
+    })),
+  ], [t]);
 
   const inspect = async () => {
     if (!file) return;

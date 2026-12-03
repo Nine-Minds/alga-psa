@@ -3,6 +3,8 @@
 import { createTenantKnex, tenantDb, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
+import { featureFlags } from '@alga-psa/core/server';
+import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
@@ -36,6 +38,24 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
   return { tenant: currentUser.tenant, userId: currentUser.user_id };
 }
 
+/** Generic AMP entry points can also receive a price book job id directly. */
+async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
+  const dbConn = await createTenantKnex(tenant);
+  const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+  if (!job || !parseConfiguration(job.configuration).priceBook) return;
+  const user = await getCurrentUser();
+  if (!user || !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
+    throw new Error('Price books are not enabled for this account.');
+  }
+  if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+  if (!applying) return;
+  if (!(await hasPermission(user, 'service', 'update'))) throw new Error('Permission denied: service:update is required for price book imports.');
+  const plan = await new MigrationReportService(dbConn.knex, tenant).getCatalogPricePlan(migrationJobId);
+  if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
+    if (!(await hasPermission(user, 'service', 'create'))) throw new Error('Permission denied: service:create is required for new catalog items.');
+  }
+}
+
 export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   const { tenant } = await requirePermission('read');
   const { knex } = await createTenantKnex(tenant);
@@ -55,6 +75,7 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
 
 export async function getMigrationJobDetails(migrationJobId: string): Promise<MigrationJobDetails> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -92,6 +113,7 @@ export async function getMigrationConfigurationOptions(
   migrationJobId: string
 ): Promise<MigrationConfigurationOptions> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -185,6 +207,7 @@ export async function saveMigrationConfiguration(
   configuration: MigrationJobConfiguration
 ): Promise<void> {
   const { tenant } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -207,6 +230,7 @@ export async function saveMigrationConfiguration(
 
 export async function preflightMigrationJob(migrationJobId: string): Promise<PreflightResult> {
   const { tenant } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -249,6 +273,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
 
 export async function executeMigrationJob(migrationJobId: string): Promise<{ jobId: string }> {
   const { tenant, userId } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId, true);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -287,6 +312,7 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
 
 export async function cancelMigrationJob(migrationJobId: string): Promise<void> {
   const { tenant } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -309,6 +335,7 @@ export async function getMigrationInspectionDiagnostics(
   migrationJobId: string
 ): Promise<unknown[]> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
   const row = await db
@@ -326,6 +353,7 @@ export async function getMigrationPreflightReport(
   migrationJobId: string
 ): Promise<PreflightResult | null> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getPreflightReport(migrationJobId);
 }
@@ -334,6 +362,7 @@ export async function getMigrationOutcomeSummary(
   migrationJobId: string
 ): Promise<MigrationOutcomeSummary[]> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getOutcomeSummary(migrationJobId);
 }
@@ -347,6 +376,7 @@ export async function getMigrationOutcomeRecords(
   } = {}
 ): Promise<MigrationOutcomeRecord[]> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getOutcomeRecords(migrationJobId, options);
 }
@@ -359,6 +389,7 @@ export async function getMigrationSkipProvenance(
   migrationJobId: string
 ): Promise<MigrationSkipProvenance> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getSkipProvenance(migrationJobId);
 }
@@ -369,6 +400,7 @@ export async function getMigrationReportCsv(
   reportType: 'preflight' | 'outcome'
 ): Promise<string> {
   const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
 

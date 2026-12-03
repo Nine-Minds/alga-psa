@@ -39,6 +39,23 @@ export interface PriceBookSummary extends PriceBookRow {
   appliedByName: string | null;
 }
 
+/**
+ * Draft rows are written by resumable AMP batches, but they are not catalog
+ * prices until the book is successfully published. Every effective-price read
+ * uses this predicate so one commit that changes the book to `scheduled` makes
+ * all of its rows visible together.
+ */
+export function onlyPublishedPriceBookRows(query: Knex.QueryBuilder, alias: string): Knex.QueryBuilder {
+  return query.whereRaw(
+    `(${alias}.price_book_id IS NULL OR EXISTS (
+      SELECT 1 FROM catalog_price_books AS published_book
+      WHERE published_book.tenant = ${alias}.tenant
+        AND published_book.price_book_id = ${alias}.price_book_id
+        AND published_book.status IN ('scheduled', 'superseded')
+    ))`,
+  );
+}
+
 const dateOf = (value: unknown): string =>
   value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 
@@ -271,7 +288,12 @@ export async function discardDraftPriceBook(
   if (book.status !== 'draft') {
     throw new ServiceCatalogPricingError(['Only a draft price book can be discarded. Withdraw a scheduled one instead.']);
   }
-  await tenantDb(trx, tenant).table('catalog_price_books').where({ price_book_id: priceBookId })
+  const db = tenantDb(trx, tenant);
+  // A failed or interrupted import can have staged effective rows attached to
+  // a still-draft book. They were never billing-visible and must not reserve
+  // unique (service, currency, date) keys after the operator discards it.
+  await db.table('service_prices').where({ price_book_id: priceBookId }).del();
+  await db.table('catalog_price_books').where({ price_book_id: priceBookId })
     .update({ status: 'discarded', updated_by: actor, updated_at: trx.fn.now() });
 }
 
@@ -330,9 +352,17 @@ export async function loadCatalogAsOf(
   const db = tenantDb(trx, tenant);
   const rows = await db
     .tenantJoin(db.table('service_prices as sp'), 'service_catalog as sc', 'sp.service_id', 'sc.service_id')
+    .modify((query) => onlyPublishedPriceBookRows(query, 'sp'))
     .where('sp.effective_date', '<=', asOf)
     .select('sp.service_id', 'sp.currency_code', 'sp.rate', 'sp.effective_date', 'sp.price_book_id', 'sp.display_order', 'sc.service_name', 'sc.sku', 'sc.item_kind')
-    .orderBy([{ column: 'sc.service_name' }, { column: 'sp.display_order' }, { column: 'sp.currency_code' }, { column: 'sp.effective_date', order: 'desc' }]);
+    // Select the effective row before applying presentation order. `display_order`
+    // is only for how currencies are shown; it must never outrank a later rate.
+    .orderBy([
+      { column: 'sc.service_name' },
+      { column: 'sp.currency_code' },
+      { column: 'sp.effective_date', order: 'desc' },
+      { column: 'sp.display_order' },
+    ]);
   const seen = new Set<string>();
   const result: CatalogAsOfRow[] = [];
   for (const row of rows as any[]) {
