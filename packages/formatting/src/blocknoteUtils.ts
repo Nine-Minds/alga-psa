@@ -86,52 +86,7 @@ function isEffectivelyEmpty(html: string, text: string): boolean {
   return cleanedHtml.length === 0 && cleanedText.length === 0;
 }
 
-// One unrepresentable block must not abort a whole email or worksheet. It is
-// always logged, and replaced by the caller's localized marker when one is
-// supplied; without a marker it is dropped so no hardcoded English leaks out.
-
-export interface RichTextRenderOptions {
-  unsupportedContentPlaceholder?: string;
-  missingImagePlaceholder?: string;
-  onUnsupportedContent?: (blockType: string) => void;
-}
-
-function unsupportedPlaceholder(options?: RichTextRenderOptions): string {
-  const placeholder = options?.unsupportedContentPlaceholder;
-  if (placeholder !== undefined && !placeholder.trim()) {
-    throw new Error('The unsupported rich-text content placeholder must not be empty');
-  }
-  return placeholder ?? '';
-}
-
-function missingImagePlaceholder(options?: RichTextRenderOptions): string {
-  const placeholder = options?.missingImagePlaceholder;
-  if (placeholder !== undefined && !placeholder.trim()) {
-    throw new Error('The missing rich-text image placeholder must not be empty');
-  }
-  return placeholder ?? '';
-}
-
-function markerElement(tag: 'p' | 'div', attributes: string, marker: string): string {
-  return marker ? `<${tag}${attributes}>${escapeHtml(marker)}</${tag}>` : '';
-}
-
-function validateRenderOptions(options?: RichTextRenderOptions): void {
-  unsupportedPlaceholder(options);
-  missingImagePlaceholder(options);
-}
-
-function unsupportedBlock(type: unknown, options?: RichTextRenderOptions): string {
-  const blockType = String(type);
-  if (options?.onUnsupportedContent) {
-    options.onUnsupportedContent(blockType);
-  } else {
-    console.warn(`[BlockNoteUtils] Replacing unsupported rich-text block with a placeholder: ${blockType}`);
-  }
-  return unsupportedPlaceholder(options);
-}
-
-function tableCellInlineContent(cell: unknown, options?: RichTextRenderOptions): unknown[] {
+function tableCellInlineContent(cell: unknown): unknown[] {
   if (Array.isArray(cell)) return cell;
   if (typeof cell === 'string') return [{ type: 'text', text: cell, styles: {} }];
   if (cell && typeof cell === 'object') {
@@ -140,13 +95,12 @@ function tableCellInlineContent(cell: unknown, options?: RichTextRenderOptions):
     if (Array.isArray(content)) return content;
     if (typeof content === 'string') return [{ type: 'text', text: content, styles: {} }];
   }
-  return [{ type: 'text', text: unsupportedBlock('invalid table cell', options), styles: {} }];
+  return [];
 }
 
 const TABLE_STYLE = 'border-collapse:collapse;max-width:100%;';
 const TABLE_CELL_STYLE = 'border:1px solid #9ca3af;padding:6px 10px;vertical-align:top;';
 const STRUCK_STYLE = 'text-decoration:line-through;';
-const LINK_ONLY_BLOCK_TYPES = new Set(['video', 'audio', 'file', 'embed']);
 
 function tableCellAttributes(props?: Record<string, unknown> | null): string {
   const cellProps = props ?? {};
@@ -159,18 +113,6 @@ function tableCellAttributes(props?: Record<string, unknown> | null): string {
   }
   const alignment = sanitizeTextAlignment(cellProps.textAlignment);
   return `${attributes} style="${TABLE_CELL_STYLE}${alignment ? `text-align:${alignment};` : ''}"`;
-}
-
-function mediaLink(props: Record<string, unknown>, type: string, options?: RichTextRenderOptions): { url: string; label: string } | null {
-  const url = sanitizeHref(props.url ?? props.src);
-  if (!url) {
-    unsupportedBlock(type, options);
-    return null;
-  }
-  const label = [props.caption, props.name, props.alt].find(
-    (value): value is string => typeof value === 'string' && value.trim().length > 0,
-  );
-  return { url, label: label ?? url };
 }
 
 // Email clients inherit wildly different `p { margin }` defaults, and an empty
@@ -219,11 +161,7 @@ export function normalizeBlockHtmlForEmail(html: unknown): string {
     .replace(BLANK_PARAGRAPH, EMAIL_BLANK_PARAGRAPH);
 }
 
-export function formatBlockNoteContent(
-  content: unknown,
-  options?: RichTextRenderOptions,
-): { html: string; text: string } {
-  validateRenderOptions(options);
+export function formatBlockNoteContent(content: unknown): { html: string; text: string } {
   if (content === null || content === undefined) {
     return { html: '', text: '' };
   }
@@ -234,8 +172,8 @@ export function formatBlockNoteContent(
       // "\n" inside text/link nodes; both renderers would collapse them and
       // swallow the following text into the link.
       const normalized = Array.isArray(input) ? splitEmbeddedNewlineBlocks(input) : input;
-      const htmlResult = convertBlockContentToHTML(normalized, options);
-      const textResult = convertBlockContentToMarkdown(normalized, options);
+      const htmlResult = convertBlockContentToHTML(normalized);
+      const textResult = convertBlockContentToMarkdown(normalized);
 
       if (!isEffectivelyEmpty(htmlResult || '', textResult || '')) {
         return { html: normalizeBlockHtmlForEmail(htmlResult), text: textResult };
@@ -283,8 +221,7 @@ export function formatBlockNoteContent(
  * @param blocks - BlockNote content as Block array, PartialBlock array, JSON string, or undefined
  * @returns A string containing the markdown representation, never undefined
  */
-export function convertBlockNoteToMarkdown(blocks: any, options?: RichTextRenderOptions): string {
-  validateRenderOptions(options);
+export function convertBlockNoteToMarkdown(blocks: any): string {
   console.log("[BlockNoteUtils] Converting to markdown:", typeof blocks === 'string' ? 'JSON string' : (blocks ? 'blocks array' : 'undefined'));
 
   // Handle empty input
@@ -319,7 +256,7 @@ export function convertBlockNoteToMarkdown(blocks: any, options?: RichTextRender
 
   // 1. Try custom converter first
   try {
-    markdown = customBlocksToMarkdown(blockData, options);
+    markdown = customBlocksToMarkdown(blockData);
     if (markdown && markdown.trim() !== '') {
       return markdown;
     }
@@ -522,12 +459,8 @@ function extractStyledTextFromContent(content: unknown): string {
  * @param blocks - The blocks to convert to markdown
  * @returns The markdown representation as a string
  */
-function customBlocksToMarkdown(blocks: Block[] | PartialBlock[], options?: RichTextRenderOptions): string {
+function customBlocksToMarkdown(blocks: Block[] | PartialBlock[]): string {
   const convertBlock = (block: Block | PartialBlock): string => {
-    if (LINK_ONLY_BLOCK_TYPES.has(String(block.type))) {
-      const link = mediaLink(block.props ?? {}, String(block.type), options);
-      return link ? `[${link.label}](${link.url})` : unsupportedPlaceholder(options);
-    }
     // Check for block-level styling (like paragraph background color)
     let blockWrapper = (content: string): string => content;
 
@@ -572,7 +505,7 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[], options?: Rich
         break;
 
       case 'table':
-        return convertTableToMarkdown(block, options);
+        return convertTableToMarkdown(block);
 
       case 'numberedListItem':
         if (block.content && Array.isArray(block.content)) {
@@ -617,7 +550,7 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[], options?: Rich
         const props = (block.props as any) || {};
         const url = typeof props.url === 'string' ? props.url.trim() : '';
         const safeUrl = sanitizeImageSrc(url);
-        if (!safeUrl) return missingImagePlaceholder(options);
+        if (!safeUrl) return '';
         const alt = typeof props.caption === 'string' && props.caption.trim().length > 0
           ? props.caption.trim()
           : typeof props.name === 'string'
@@ -626,14 +559,10 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[], options?: Rich
         return `![${alt}](${safeUrl})`;
       }
 
-      default: {
-        const unknownBlock = block as unknown as { type: string; content?: unknown; children?: unknown[] };
-        console.warn(`[BlockNoteUtils] Exporting text from unknown block type: ${unknownBlock.type}`);
-        if (typeof unknownBlock.content === 'string') return unknownBlock.content;
-        if (Array.isArray(unknownBlock.content)) return extractStyledTextFromContent(unknownBlock.content);
-        if (unknownBlock.children?.length) return '';
-        return unsupportedBlock(unknownBlock.type, options);
-      }
+      default:
+        // Unknown block type
+        console.log(`[BlockNoteUtils] Unknown block type: ${block.type}`);
+        return '';
     }
 
     return '';
@@ -642,7 +571,7 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[], options?: Rich
     const ownContent = convertBlock(block);
     if (!block.children?.length) return ownContent;
 
-    const children = customBlocksToMarkdown(block.children, options);
+    const children = customBlocksToMarkdown(block.children);
     if (block.type === 'quote') {
       return `${ownContent}\n${children.split('\n').map(line => line ? `> ${line}` : '>').join('\n')}`;
     }
@@ -660,13 +589,13 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[], options?: Rich
  * @param block - The table block to convert
  * @returns The markdown representation of the table
  */
-function convertTableToMarkdown(block: Block | PartialBlock, options?: RichTextRenderOptions): string {
+function convertTableToMarkdown(block: Block | PartialBlock): string {
   try {
     const content = block.content as any;
 
     // Validate table structure
     if (!content || typeof content !== 'object' || !content.rows) {
-      return unsupportedBlock('invalid table', options);
+      return '[Invalid table structure]';
     }
 
     const rows = content.rows || [];
@@ -690,7 +619,7 @@ function convertTableToMarkdown(block: Block | PartialBlock, options?: RichTextR
       // Add cells for this row
       let rowMarkdown = '|';
       for (let colIndex = 0; colIndex < numCols; colIndex++) {
-        const cellInline = tableCellInlineContent(cells[colIndex] ?? [], options);
+        const cellInline = tableCellInlineContent(cells[colIndex] ?? []);
         let cellText = ' ';
 
         // Use our styled text extraction function
@@ -820,8 +749,7 @@ function extractStyledTextToHTML(content: unknown): string {
  * @param blocks - BlockNote content as Block array, PartialBlock array, or JSON string.
  * @returns An HTML string representation of the BlockNote content.
  */
-export function convertBlockNoteToHTML(blocks: any, options?: RichTextRenderOptions): string {
-  validateRenderOptions(options);
+export function convertBlockNoteToHTML(blocks: any): string {
   if (!blocks) return '<p>[No content]</p>';
 
   let blockData: Block[] | PartialBlock[];
@@ -885,16 +813,6 @@ export function convertBlockNoteToHTML(blocks: any, options?: RichTextRenderOpti
 
       let content = '';
       let isListItem = false;
-
-      if (LINK_ONLY_BLOCK_TYPES.has(String(block.type))) {
-        flushListBuffer();
-        const link = mediaLink(block.props ?? {}, String(block.type), options);
-        output.push(link
-          ? `<p${styleAttribute}><a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a></p>`
-          : `<p${styleAttribute}>${escapeHtml(unsupportedPlaceholder(options))}</p>`);
-        if (block.children?.length) processBlocksRecursive(block.children as Block[], currentLevel + 1);
-        return;
-      }
 
       switch (block.type) {
         case 'paragraph':
@@ -977,7 +895,7 @@ export function convertBlockNoteToHTML(blocks: any, options?: RichTextRenderOpti
             ? (rawTable as { rows: Array<{ cells: any[] }> })
             : null;
           if (!tableContent || !Array.isArray(tableContent.rows)) {
-            output.push(markerElement('p', styleAttribute, unsupportedBlock('invalid table', options)));
+            output.push('<!-- Invalid table structure -->');
             break;
           }
           let tableHTML = `<table style="${TABLE_STYLE}"><tbody>`;
@@ -987,7 +905,7 @@ export function convertBlockNoteToHTML(blocks: any, options?: RichTextRenderOpti
             tableHTML += '<tr>';
             const cells = Array.isArray(row?.cells) ? row.cells : [];
             cells.forEach((cell, columnIndex) => {
-              const inlineArray = tableCellInlineContent(cell, options);
+              const inlineArray = tableCellInlineContent(cell);
               const tag = rowIndex < headerRows || columnIndex < headerCols ? 'th' : 'td';
               const props = !Array.isArray(cell) && cell?.type === 'tableCell' ? cell.props : undefined;
               tableHTML += `<${tag}${tableCellAttributes(props)}>${extractStyledTextToHTML(inlineArray)}</${tag}>`;
@@ -1023,8 +941,6 @@ export function convertBlockNoteToHTML(blocks: any, options?: RichTextRenderOpti
           const imageUrl = typeof props.url === 'string' ? props.url.trim() : '';
           const safeImageUrl = sanitizeImageSrc(imageUrl);
           if (!safeImageUrl) {
-            console.warn('[BlockNoteUtils] Replacing an image without a safe source with a placeholder');
-            output.push(markerElement('p', styleAttribute, missingImagePlaceholder(options)));
             break;
           }
 
@@ -1040,20 +956,23 @@ export function convertBlockNoteToHTML(blocks: any, options?: RichTextRenderOpti
           );
           break;
         }
-        default: {
+        default:
           flushListBuffer();
-          const unknownBlock = block as unknown as { type: string; content?: unknown; children?: unknown[] };
-          console.warn(`[BlockNoteUtils] Exporting text from unknown block type: ${unknownBlock.type}`);
-          if (Array.isArray(unknownBlock.content)) {
-            output.push(`<div${styleAttribute}>${extractStyledTextToHTML(unknownBlock.content)}</div>`);
-          } else if (typeof unknownBlock.content === 'string') {
-            output.push(`<div${styleAttribute}>${escapeHtml(unknownBlock.content)}</div>`);
-          } else if (!unknownBlock.children?.length) {
-            output.push(markerElement('div', styleAttribute, unsupportedBlock(unknownBlock.type, options)));
+          const anyBlock = block as any;
+          console.log(`[BlockNoteUtils] HTML Conversion: Unknown block type: ${anyBlock?.type}`);
+          if (anyBlock?.content && Array.isArray(anyBlock.content)) {
+             content = extractStyledTextToHTML(anyBlock.content as any[]);
+             output.push(`<div${styleAttribute}>${content}</div>`);
+          } else if (anyBlock?.content && typeof anyBlock.content === 'string') {
+             const escapedContent = escapeHtml(anyBlock.content);
+             output.push(`<div${styleAttribute}>${escapedContent}</div>`);
+          } else {
+             output.push(`<!-- Unsupported block type: ${escapeHtml(String(anyBlock?.type))} -->`);
           }
-          if (unknownBlock.children?.length) processBlocksRecursive(unknownBlock.children as Block[], currentLevel + 1);
+          if (anyBlock?.children && (anyBlock.children as any[]).length > 0) {
+            processBlocksRecursive(anyBlock.children as Block[], currentLevel + 1);
+          }
           break;
-        }
       }
       if (!isListItem) {
         flushListBuffer();
@@ -1133,10 +1052,10 @@ function renderPMInlineContent(nodes: PMNode[] | undefined): string {
   }).join('');
 }
 
-function renderPMNode(node: PMNode, options?: RichTextRenderOptions, struck = false): string {
+function renderPMNode(node: PMNode, struck = false): string {
   switch (node.type) {
     case 'doc':
-      return (node.content ?? []).map(child => renderPMNode(child, options)).join('\n');
+      return (node.content ?? []).map(child => renderPMNode(child)).join('\n');
 
     case 'paragraph': {
       const inner = renderPMInlineContent(node.content);
@@ -1151,7 +1070,7 @@ function renderPMNode(node: PMNode, options?: RichTextRenderOptions, struck = fa
 
     case 'bullet_list':
     case 'bulletList': {
-      const items = (node.content ?? []).map(child => renderPMNode(child, options, struck)).join('\n');
+      const items = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<ul>${items}</ul>`;
     }
 
@@ -1159,62 +1078,52 @@ function renderPMNode(node: PMNode, options?: RichTextRenderOptions, struck = fa
     case 'orderedList': {
       const start = Number(node.attrs?.order ?? node.attrs?.start ?? 1);
       const startAttr = start !== 1 ? ` start="${start}"` : '';
-      const items = (node.content ?? []).map(child => renderPMNode(child, options, struck)).join('\n');
+      const items = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<ol${startAttr}>${items}</ol>`;
     }
 
     case 'list_item':
     case 'listItem': {
-      const inner = (node.content ?? []).map(child => renderPMNode(child, options, struck)).join('\n');
+      const inner = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<li>${inner}</li>`;
     }
 
     case 'task_list':
     case 'taskList':
-      return (node.content ?? []).map(child => renderPMNode(child, options, struck)).join('\n');
+      return (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
 
     case 'task_item':
     case 'taskItem': {
       const checked = node.attrs?.checked === true;
       // <s> is phrasing content, so a completed item strikes the text inside its
       // own blocks and passes the state down to nested lists, quotes and items.
-      const inner = (node.content ?? []).map(child => renderPMNode(child, options, struck || checked)).join('\n');
+      const inner = (node.content ?? []).map(child => renderPMNode(child, struck || checked)).join('\n');
       return `<div><span style="font-family:Arial,sans-serif;">${checked ? '&#9745;' : '&#9744;'}</span> ${inner}</div>`;
     }
 
     case 'table':
-      return `<table style="${TABLE_STYLE}"><tbody>${(node.content ?? []).map(child => renderPMNode(child, options, struck)).join('')}</tbody></table>`;
+      return `<table style="${TABLE_STYLE}"><tbody>${(node.content ?? []).map(child => renderPMNode(child, struck)).join('')}</tbody></table>`;
 
     case 'table_row':
     case 'tableRow':
-      return `<tr>${(node.content ?? []).map(child => renderPMNode(child, options, struck)).join('')}</tr>`;
+      return `<tr>${(node.content ?? []).map(child => renderPMNode(child, struck)).join('')}</tr>`;
 
     case 'table_cell':
     case 'tableCell':
     case 'table_header':
     case 'tableHeader': {
       const tag = node.type === 'table_header' || node.type === 'tableHeader' ? 'th' : 'td';
-      return `<${tag}${tableCellAttributes(node.attrs)}>${(node.content ?? []).map(child => renderPMNode(child, options, struck)).join('\n')}</${tag}>`;
+      return `<${tag}${tableCellAttributes(node.attrs)}>${(node.content ?? []).map(child => renderPMNode(child, struck)).join('\n')}</${tag}>`;
     }
 
     case 'image':
       return convertBlockNoteToHTML([{
         type: 'image',
         props: { url: node.attrs?.src ?? node.attrs?.url, name: node.attrs?.alt, caption: node.attrs?.caption },
-      }], options);
-
-    case 'video':
-    case 'audio':
-    case 'file':
-    case 'embed': {
-      const link = mediaLink(node.attrs ?? {}, node.type, options);
-      return link
-        ? `<p><a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a></p>`
-        : markerElement('p', '', unsupportedBlock(node.type, options));
-    }
+      }]);
 
     case 'blockquote': {
-      const inner = (node.content ?? []).map(child => renderPMNode(child, options, struck)).join('\n');
+      const inner = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<blockquote>${inner}</blockquote>`;
     }
 
@@ -1250,9 +1159,9 @@ function renderPMNode(node: PMNode, options?: RichTextRenderOptions, struck = fa
 
     default: {
       // Unknown block — try to render children
-      if (node.content) return (node.content).map(child => renderPMNode(child, options)).join('\n');
+      if (node.content) return (node.content).map(child => renderPMNode(child, struck)).join('\n');
       if (node.text != null) return escapeHtml(node.text);
-      return markerElement('p', '', unsupportedBlock(node.type, options));
+      return `<!-- unsupported node type: ${escapeHtml(String(node.type))} -->`;
     }
   }
 }
@@ -1262,8 +1171,7 @@ function renderPMNode(node: PMNode, options?: RichTextRenderOptions, struck = fa
  * Handles paragraphs, headings, lists, code blocks, blockquotes, marks
  * (bold, italic, underline, strike, code, link), mention nodes, and emoji.
  */
-export function convertProseMirrorToHTML(doc: unknown, options?: RichTextRenderOptions): string {
-  validateRenderOptions(options);
+export function convertProseMirrorToHTML(doc: unknown): string {
   if (!doc) return '<p>[No content]</p>';
 
   let parsed: unknown = doc;
@@ -1284,7 +1192,7 @@ export function convertProseMirrorToHTML(doc: unknown, options?: RichTextRenderO
     return '<p>[Invalid ProseMirror document]</p>';
   }
 
-  return renderPMNode(pmDoc, options);
+  return renderPMNode(pmDoc);
 }
 
 // ── ProseMirror JSON → Markdown conversion ─────────────────────────
@@ -1355,13 +1263,12 @@ function renderPMInlineMarkdown(nodes: PMNode[] | undefined): string {
 
 function renderPMNodeMarkdown(
   node: PMNode,
-  options?: RichTextRenderOptions,
   listContext?: { ordered: boolean; index: number },
 ): string {
   switch (node.type) {
     case 'doc':
       return (node.content ?? [])
-        .map(child => renderPMNodeMarkdown(child, options))
+        .map(child => renderPMNodeMarkdown(child))
         .join('\n\n');
 
     case 'paragraph': {
@@ -1378,7 +1285,7 @@ function renderPMNodeMarkdown(
     case 'bullet_list':
     case 'bulletList': {
       return (node.content ?? [])
-        .map(item => renderPMNodeMarkdown(item, options, { ordered: false, index: 0 }))
+        .map(item => renderPMNodeMarkdown(item, { ordered: false, index: 0 }))
         .join('\n');
     }
 
@@ -1386,14 +1293,14 @@ function renderPMNodeMarkdown(
     case 'orderedList': {
       const start = Number(node.attrs?.order ?? node.attrs?.start ?? 1);
       return (node.content ?? [])
-        .map((item, i) => renderPMNodeMarkdown(item, options, { ordered: true, index: start + i }))
+        .map((item, i) => renderPMNodeMarkdown(item, { ordered: true, index: start + i }))
         .join('\n');
     }
 
     case 'list_item':
     case 'listItem': {
       const marker = listContext?.ordered ? `${listContext.index}.` : '-';
-      const childBlocks = (node.content ?? []).map(child => renderPMNodeMarkdown(child, options));
+      const childBlocks = (node.content ?? []).map(child => renderPMNodeMarkdown(child));
       const first = (childBlocks[0] ?? '').trim();
       const rest = childBlocks.slice(1)
         .map(block => block.split('\n').map(l => (l ? `  ${l}` : l)).join('\n'))
@@ -1404,19 +1311,19 @@ function renderPMNodeMarkdown(
     case 'task_list':
     case 'taskList': {
       return (node.content ?? [])
-        .map(item => renderPMNodeMarkdown(item, options))
+        .map(item => renderPMNodeMarkdown(item))
         .join('\n');
     }
 
     case 'task_item':
     case 'taskItem': {
       const checked = Boolean(node.attrs?.checked);
-      const inner = (node.content ?? []).map(child => renderPMNodeMarkdown(child, options)).join('\n').trim();
+      const inner = (node.content ?? []).map(child => renderPMNodeMarkdown(child)).join('\n').trim();
       return `- [${checked ? 'x' : ' '}] ${inner}`;
     }
 
     case 'blockquote': {
-      const inner = (node.content ?? []).map(child => renderPMNodeMarkdown(child, options)).join('\n\n');
+      const inner = (node.content ?? []).map(child => renderPMNodeMarkdown(child)).join('\n\n');
       return inner.split('\n').map(line => `> ${line}`).join('\n');
     }
 
@@ -1438,21 +1345,13 @@ function renderPMNodeMarkdown(
     case 'image': {
       const src = sanitizeImageSrc(node.attrs?.src ?? node.attrs?.url);
       const alt = String(node.attrs?.alt ?? '');
-      return src ? `![${alt}](${src})` : missingImagePlaceholder(options);
-    }
-
-    case 'video':
-    case 'audio':
-    case 'file':
-    case 'embed': {
-      const link = mediaLink(node.attrs ?? {}, node.type, options);
-      return link ? `[${link.label}](${link.url})` : unsupportedPlaceholder(options);
+      return src ? `![${alt}](${src})` : '';
     }
 
     case 'table': {
       const rows = (node.content ?? []).map(row =>
         `| ${(row.content ?? []).map(cell =>
-          (cell.content ?? []).map(child => renderPMNodeMarkdown(child, options)).join(' ').replace(/\|/g, '\\|').replace(/\n/g, ' '),
+          (cell.content ?? []).map(child => renderPMNodeMarkdown(child)).join(' ').replace(/\|/g, '\\|').replace(/\n/g, ' '),
         ).join(' | ')} |`,
       );
       if (!rows.length) return '';
@@ -1471,9 +1370,9 @@ function renderPMNodeMarkdown(
     }
 
     default: {
-      if (node.content) return (node.content).map(child => renderPMNodeMarkdown(child, options)).join('\n');
+      if (node.content) return (node.content).map(child => renderPMNodeMarkdown(child)).join('\n');
       if (node.text != null) return node.text;
-      return unsupportedBlock(node.type, options);
+      return '';
     }
   }
 }
@@ -1483,8 +1382,7 @@ function renderPMNodeMarkdown(
  * Handles paragraphs, headings, lists, code blocks, blockquotes, marks
  * (bold, italic, underline, strike, code, link), mention nodes, and emoji.
  */
-export function convertProseMirrorToMarkdown(doc: unknown, options?: RichTextRenderOptions): string {
-  validateRenderOptions(options);
+export function convertProseMirrorToMarkdown(doc: unknown): string {
   if (!doc) return '';
 
   let parsed: unknown = doc;
@@ -1501,15 +1399,14 @@ export function convertProseMirrorToMarkdown(doc: unknown, options?: RichTextRen
   const pmDoc = parsed as PMNode;
   if (pmDoc.type !== 'doc') return '';
 
-  return renderPMNodeMarkdown(pmDoc, options);
+  return renderPMNodeMarkdown(pmDoc);
 }
 
 /**
  * Auto-detects whether block_data is BlockNote or ProseMirror format
  * and converts it to Markdown using the appropriate converter.
  */
-export function convertBlockContentToMarkdown(blockData: unknown, options?: RichTextRenderOptions): string {
-  validateRenderOptions(options);
+export function convertBlockContentToMarkdown(blockData: unknown): string {
   if (!blockData) return '';
 
   let parsed: unknown = blockData;
@@ -1517,7 +1414,7 @@ export function convertBlockContentToMarkdown(blockData: unknown, options?: Rich
     try {
       parsed = JSON.parse(blockData);
     } catch {
-      return convertBlockNoteToMarkdown(blockData, options);
+      return convertBlockNoteToMarkdown(blockData);
     }
   }
 
@@ -1525,12 +1422,12 @@ export function convertBlockContentToMarkdown(blockData: unknown, options?: Rich
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
     const maybeDoc = parsed as { type?: string };
     if (maybeDoc.type === 'doc') {
-      return convertProseMirrorToMarkdown(parsed, options);
+      return convertProseMirrorToMarkdown(parsed);
     }
   }
 
   // BlockNote format: [{type: '...', props: {...}, content: [...]}]
-  return convertBlockNoteToMarkdown(blockData, options);
+  return convertBlockNoteToMarkdown(blockData);
 }
 
 /** Converts block content only when it contains readable content. */
@@ -1545,8 +1442,7 @@ export function getMeaningfulBlockContentMarkdown(blockData: unknown): string | 
  * Auto-detects whether block_data is BlockNote or ProseMirror format
  * and converts it to HTML using the appropriate converter.
  */
-export function convertBlockContentToHTML(blockData: unknown, options?: RichTextRenderOptions): string {
-  validateRenderOptions(options);
+export function convertBlockContentToHTML(blockData: unknown): string {
   if (!blockData) return '<p>[No content]</p>';
 
   let parsed: unknown = blockData;
@@ -1554,7 +1450,7 @@ export function convertBlockContentToHTML(blockData: unknown, options?: RichText
     try {
       parsed = JSON.parse(blockData);
     } catch {
-      return convertBlockNoteToHTML(blockData, options);
+      return convertBlockNoteToHTML(blockData);
     }
   }
 
@@ -1562,12 +1458,12 @@ export function convertBlockContentToHTML(blockData: unknown, options?: RichText
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
     const maybeDoc = parsed as { type?: string };
     if (maybeDoc.type === 'doc') {
-      return convertProseMirrorToHTML(parsed, options);
+      return convertProseMirrorToHTML(parsed);
     }
   }
 
   // BlockNote format: [{type: '...', props: {...}, content: [...]}]
-  return convertBlockNoteToHTML(blockData, options);
+  return convertBlockNoteToHTML(blockData);
 }
 
 // ── Structured content → plain text projection ─────────────────────

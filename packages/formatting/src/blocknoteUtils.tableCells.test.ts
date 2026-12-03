@@ -56,12 +56,11 @@ describe('table cell shapes (alga-2026-0003184)', () => {
     expect(html).toContain(td('') + td('y'));
   });
 
-  it('preserves string cells and marks unsupported shapes without throwing', () => {
+  it('preserves string cells and keeps unsupported shapes empty', () => {
     const blocks = [table([['str', null, 5, { type: 'tableCell' }]])];
-    const { html } = formatBlockNoteContent(blocks as any, { unsupportedContentPlaceholder: '[Unsupported content]' });
+    const { html } = formatBlockNoteContent(blocks as any);
     expect(html).toContain(td('str'));
-    expect(html.match(/\[Unsupported content\]/g)).toHaveLength(2);
-    expect(html).toContain(td('<br>'));
+    expect(html.split(td('<br>'))).toHaveLength(4);
   });
 
   it('paragraph-only output is unchanged', () => {

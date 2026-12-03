@@ -176,52 +176,6 @@ describe('rich-text export structures', () => {
     }
   });
 
-  it.each([
-    ['BlockNote', [
-      { type: 'paragraph', content: text('[Unsupported content]') },
-      { type: 'quote', content: text('Parent'), children: [{ type: 'unknownBlock' }] },
-      { type: 'file', props: { url: 'javascript:unsafe' } },
-      { type: 'table', content: null },
-    ]],
-    ['ProseMirror', {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: '[Unsupported content]' }] },
-        { type: 'blockquote', content: [{ type: 'unknownNode' }] },
-        { type: 'file', attrs: { url: 'javascript:unsafe' } },
-      ],
-    }],
-  ])('uses the caller-provided unsupported-content marker for %s without rewriting authored text', (_format, input) => {
-    const marker = '[Contenu <indisponible>]';
-    const { html, text: plainText } = formatBlockNoteContent(input, {
-      unsupportedContentPlaceholder: marker,
-    });
-
-    expect(html).toContain('[Contenu &lt;indisponible&gt;]');
-    expect(html).toContain('[Unsupported content]');
-    expect(plainText).toContain(marker);
-    expect(plainText).toContain('[Unsupported content]');
-  });
-
-  it.each([
-    ['BlockNote', [{ type: 'image', props: { url: 'javascript:unsafe' } }]],
-    ['ProseMirror', { type: 'doc', content: [{ type: 'image', attrs: { src: '' } }] }],
-  ])('marks an unusable %s image in HTML and text', (_format, input) => {
-    const { html, text: plainText } = formatBlockNoteContent(input, {
-      missingImagePlaceholder: '[Image <not included>]',
-    });
-
-    expect(html).toContain('[Image &lt;not included&gt;]');
-    expect(plainText).toContain('[Image <not included>]');
-    expect(html).not.toContain('javascript:');
-    expect(plainText).not.toContain('javascript:');
-  });
-
-  it('rejects empty custom rich-text markers', () => {
-    expect(() => formatBlockNoteContent([], { unsupportedContentPlaceholder: ' ' })).toThrow(/must not be empty/);
-    expect(() => formatBlockNoteContent([], { missingImagePlaceholder: '' })).toThrow(/must not be empty/);
-  });
-
   it('preserves code token boundaries and authored line breaks without inline markup', () => {
     const content = [
       { type: 'text', text: 'const ', styles: {} },
@@ -237,38 +191,6 @@ describe('rich-text export structures', () => {
       expect(formatted.text).toContain('const value = 1;\nreturn value;');
       expect(formatted.text).not.toContain('**value**');
     }
-  });
-
-  it.each(['video', 'audio', 'file', 'embed'])('exports %s as a safe, non-executable link', (type) => {
-    const content = [{ type, props: { url: 'https://example.com/media', name: '<Media>' } }];
-    const { html, text: plainText } = formatBlockNoteContent(content);
-    expect(html).toContain('href="https://example.com/media"');
-    expect(html).toContain('&lt;Media&gt;');
-    expect(html).not.toMatch(/<(?:iframe|video|audio|embed)\b/);
-    expect(plainText).toBe('[<Media>](https://example.com/media)');
-  });
-
-  it.each([
-    [{ type: 'unsupportedWidget' }],
-    [{ type: 'embed', props: { url: 'javascript:alert(1)' } }],
-    [{ type: 'table', content: { rows: [{ cells: [{ invalid: true }] }] } }],
-  ])('replaces unsupported content with the caller marker instead of failing: %j', (block) => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const options = { unsupportedContentPlaceholder: '[Contenu indisponible]' };
-    const content = [{ type: 'paragraph', content: [{ type: 'text', text: 'Before', styles: {} }] }, block];
-    for (const value of [content, JSON.stringify(content)]) {
-      const { html, text: plainText } = formatBlockNoteContent(value, options);
-      const markdown = convertBlockContentToMarkdown(value, options);
-      for (const output of [html, plainText, markdown]) {
-        expect(output).toContain('Before');
-        expect(output).toContain('[Contenu indisponible]');
-        expect(output).not.toContain('javascript:');
-      }
-      const unmarked = formatBlockNoteContent(value);
-      expect(`${unmarked.html}${unmarked.text}${convertBlockContentToMarkdown(value)}`).not.toMatch(/Unsupported|javascript:/);
-    }
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
   });
 
   it('strikes the nested content of a completed checklist item', () => {
@@ -296,7 +218,25 @@ describe('rich-text export structures', () => {
     expect(proseMirror).toContain('&#9744;');
   });
 
-  it('does not treat placeholder-only content as meaningful', () => {
+  it.each(['video', 'audio', 'file', 'embed'])('keeps existing handling of unsupported %s blocks', (type) => {
+    const content = [
+      { type: 'paragraph', content: text('Keep this text') },
+      { type, props: { url: '/api/documents/download/private-file', name: 'Private file' } },
+    ];
+    const result = formatBlockNoteContent(content);
+    expect(result.html).toContain('Keep this text');
+    expect(result.text).toContain('Keep this text');
+    expect(result.html + result.text).not.toContain('/api/documents/download/private-file');
+    expect(result.html + result.text).not.toContain('Private file');
+  });
+
+  it('keeps existing malformed-table output without introducing replacement markers', () => {
+    const result = formatBlockNoteContent([{ type: 'table', content: null }]);
+    expect(result.html).toBe('<!-- Invalid table structure -->');
+    expect(result.text).toBe('[Invalid table structure]');
+  });
+
+  it('does not treat unsupported-only content as meaningful', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(getMeaningfulBlockContentMarkdown([{ type: 'unsupportedWidget' }])).toBeNull();
     expect(getMeaningfulBlockContentMarkdown([{ type: 'image', props: { url: 'javascript:unsafe' } }])).toBeNull();
