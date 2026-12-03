@@ -3129,6 +3129,7 @@
       "entityFallback": "este rol"
     },
     "adminDeleteDisabled": "Los roles de administrador no se pueden eliminar porque son roles del sistema",
+    "seatRoleLocked": "El rol Seat Technician se gestiona mediante los puestos cogestionados y no se puede cambiar.",
     "errors": {
       "createFailed": "No se pudo crear el rol",
       "updateFailed": "No se pudo actualizar el rol",
@@ -3580,6 +3581,7 @@
   "permissions": {
     "messages": {
       "adminLocked": "Los permisos del rol de administrador no se pueden modificar",
+      "seatRoleLocked": "El rol Seat Technician se gestiona mediante los puestos cogestionados y no se puede cambiar.",
       "permissionsUpdated": "Permisos actualizados correctamente"
     },
     "title": "Administrar permisos",
@@ -4398,6 +4400,7 @@
       "missingFieldNamed": "Falta un campo obligatorio del rol de usuario: {{field}}.",
       "nameRequired": "El nombre del rol es obligatorio.",
       "builtInRename": "Los roles integrados no se pueden renombrar.",
+      "seatRoleLocked": "El rol Seat Technician se gestiona mediante los puestos cogestionados y no se puede cambiar.",
       "duplicateName": "Ya existe un rol llamado «{{name}}» para este portal.",
       "lastMspAdmin": "Un inquilino debe conservar al menos un usuario MSP Admin activo.",
       "lastRole": "Un usuario debe conservar al menos un rol. Asigne primero otro rol y luego quite este."

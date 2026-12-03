@@ -25,6 +25,7 @@ import { ensureInlineImageFolder } from './inlineImageFiling';
 import { authorizeAssetAssociationWrite } from './assetAssociationAuthorization';
 import { scheduleDocumentPreviews } from './documentPreviewJob';
 import { areDocumentUploadTargetsAuthorized, getDocumentUploadTargets, type DocumentUploadTarget } from './documentPermissions';
+import { seatHomeClientForUnattachedDocument } from './seatDocumentHome';
 
 // LEVERAGE: pattern action-permission-error-guard — identical guard lives in documentActions.ts (not exportable from a 'use server' module); one shared export in @alga-psa/ui/lib/errorHandling would replace both.
 export function isActionPermissionErrorResult(value: unknown): value is ActionPermissionError {
@@ -188,6 +189,16 @@ export async function createDocumentFromCommittedFile(
     })) {
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
+    // A seat technician's unattached document belongs to their own client, and is client-visible: documents reach a
+    // seat only through its client, so an unattached one would be stored and never served back to its uploader.
+    const seatClientId = await seatHomeClientForUnattachedDocument(trx, tenant, user, options);
+    if (seatClientId && !await isDocumentAssociationCreateAllowed(trx, {
+      tenant,
+      user,
+      targets: [{ entityType: 'client', entityId: seatClientId }],
+    })) {
+      return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
+    }
     // Auto-file into entity folder if folder_path not set and entity context exists
     // Best-effort: never fails the upload, wraps in try/catch
     let resolvedFolderPath: string | undefined = options.folder_path || undefined;
@@ -258,7 +269,7 @@ export async function createDocumentFromCommittedFile(
     // Create document record
     // Documents uploaded by client users are automatically client-visible.
     // For internal users, inherit visibility from the target folder.
-    let isClientVisible = options.isClientVisible === true || user.user_type === 'client';
+    let isClientVisible = options.isClientVisible === true || user.user_type === 'client' || seatClientId !== null;
     if (!isClientVisible && options.isClientVisible !== false && resolvedFolderPath) {
       try {
         const folderVisibilityQuery = tenantScopedTable(trx, 'document_folders', tenant)
@@ -339,10 +350,11 @@ export async function createDocumentFromCommittedFile(
 
     }
 
-    if (options.clientId) {
+    const clientId = options.clientId ?? seatClientId;
+    if (clientId) {
       associations.push({
         document_id: documentWithId.document_id,
-        entity_id: options.clientId,
+        entity_id: clientId,
         entity_type: 'client',
         tenant
       });

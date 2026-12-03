@@ -17,7 +17,7 @@ import {
   setCoManagedSeatProjectGrants, type CoManagedOverviewEntry,
   readCoManagedSeatProjectShares, setCoManagedSeatProjectShared,
   endCoManagedSeatArrangement, previewCoManagedSeatArrangementEnd, readCoManagedSeatArrangementClientId,
-  readCoManagedSeatTechnicianUsers,
+  readCoManagedSeatTechnicianUsers, revokeCoManagedSeatAssignment,
   type CoManagedSeatArrangementEndPreview, type CoManagedSeatArrangementEndResult,
   type CoManagedSeatProjectGrantResult, type CoManagedSeatProjectOption,
 } from '@alga-psa/co-managed';
@@ -206,6 +206,22 @@ export const revokeCoManagedSeatInvitationAction = withAuth(async (user, { tenan
   const knex = await authorizeSeatAdministration(user, tenant, 'admits', 'manage', { assignmentId: input.assignmentId });
   try { return { ...(await revokeCoManagedSeatInvitation(knex, { sponsorTenant: tenant, assignmentId: input.assignmentId })) }; }
   catch (error) { return refused(error); }
+});
+
+/**
+ * Ends an accepted technician's seat: the assignment is revoked and its seat goes back to the arrangement, the
+ * technician's user is deactivated with no role, and their sessions end. Idempotent: an assignment that has
+ * already ended changes nothing. A pending invitation is withdrawn with `revokeCoManagedSeatInvitationAction`.
+ */
+export const revokeCoManagedSeatTechnicianAction = withAuth(async (user, { tenant }, input: { arrangementId: string; assignmentId: string }) => {
+  await requireCapabilityForAction(SEAT, tenant, 'admits');
+  const knex = await authorizeSeatAdministration(user, tenant, 'admits', 'manage', { assignmentId: input.assignmentId });
+  try {
+    const result = await revokeCoManagedSeatAssignment(knex, {
+      sponsorTenant: tenant, arrangementId: input.arrangementId, assignmentId: input.assignmentId,
+    });
+    return { revoked: result.revoked };
+  } catch (error) { return refused(error); }
 });
 
 export interface CoManagedOverviewPage {

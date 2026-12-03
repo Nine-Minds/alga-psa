@@ -7,7 +7,7 @@ import { Flex, Text } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { createRole, updateRole, deleteRole, getRoles } from '../../../actions/policyActions';
-import { IRole, DeletionValidationResult } from '@alga-psa/types';
+import { IRole, DeletionValidationResult, isCoManagedSeatRole } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import GenericDialog from '@alga-psa/ui/components/GenericDialog';
@@ -211,6 +211,11 @@ export default function RoleManagement() {
       width: '64px',
       render: (roleId: string, role: IRole) => {
         const isAdminRole = role.role_name.toLowerCase() === 'admin';
+        // The seat role is seat admission's closed grant list: neither edited nor deleted here.
+        const isSeatRole = isCoManagedSeatRole(role);
+        const seatRoleLocked = isSeatRole
+          ? t('roleManagement.seatRoleLocked', { defaultValue: 'The Seat Technician role is managed by co-managed seats and cannot be changed.' })
+          : undefined;
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -220,14 +225,19 @@ export default function RoleManagement() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem id={`edit-role-${roleId}`} onClick={() => openEditDialog(role)}>
+              <DropdownMenuItem
+                id={`edit-role-${roleId}`}
+                disabled={isSeatRole}
+                title={seatRoleLocked}
+                onClick={() => openEditDialog(role)}
+              >
                 {t('common:common.edit')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 id={`delete-role-${roleId}`}
                 className="text-destructive focus:text-destructive"
-                disabled={isAdminRole}
-                title={isAdminRole ? t('roleManagement.adminDeleteDisabled') : undefined}
+                disabled={isAdminRole || isSeatRole}
+                title={isAdminRole ? t('roleManagement.adminDeleteDisabled') : seatRoleLocked}
                 onClick={() => handleDeleteRole(role)}
               >
                 {t('common:common.delete')}

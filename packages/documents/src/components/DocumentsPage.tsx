@@ -8,7 +8,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { UnsavedChangesProvider } from '@alga-psa/ui/context';
 import { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { getDistinctEntityTypes } from '../actions/documentActions';
+import { getDistinctEntityTypes, getDocumentAssociationEntityTypes } from '../actions/documentActions';
 import { getCurrentUser, getAllUsersBasic } from '@alga-psa/user-composition/actions';
 import type { IUser } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
@@ -172,10 +172,11 @@ export default function DocumentsPage() {
       try {
         setError(null);
 
-        const [user, allUsersResponse, dbEntityTypes] = await Promise.all([
+        const [user, allUsersResponse, dbEntityTypes, permittedEntityTypes] = await Promise.all([
           getCurrentUser(),
           getAllUsersBasic(),
-          getDistinctEntityTypes()
+          getDistinctEntityTypes(),
+          getDocumentAssociationEntityTypes('read').catch(() => [] as string[]),
         ]);
 
         if (!mounted) return;
@@ -195,8 +196,10 @@ export default function DocumentsPage() {
         }
 
         if (dbEntityTypes && Array.isArray(dbEntityTypes)) {
+          // The standard types are offered only where the viewer holds the permission to search them.
+          const permitted = new Set(permittedEntityTypes);
           const availableEntityTypes = Array.from(new Set([
-            ...DOCUMENT_FILTER_ENTITY_TYPES,
+            ...DOCUMENT_FILTER_ENTITY_TYPES.filter((entityType) => permitted.has(entityType)),
             ...dbEntityTypes
           ]));
           const options = availableEntityTypes.map(et => ({

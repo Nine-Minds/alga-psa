@@ -20,6 +20,7 @@ vi.mock('@alga-psa/user-composition/hooks', () => ({
 }));
 vi.mock('../actions/documentActions', () => ({
   getDistinctEntityTypes: vi.fn().mockResolvedValue([]),
+  getDocumentAssociationEntityTypes: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('./DocumentFilters', () => ({ default: () => null }));
 vi.mock('./Documents', () => ({ default: () => null }));

@@ -474,7 +474,8 @@
         "arrangementGone": "Questo accordo di postazioni non è più attivo. Aggiorna per vederne lo stato.",
         "generic": "Non ha funzionato. Aggiorna e riprova.",
         "load": "Impossibile caricare le opzioni. Aggiorna e riprova.",
-        "submit": "La richiesta potrebbe non essere stata completata. Riprova; non verrà applicata due volte."
+        "submit": "La richiesta potrebbe non essere stata completata. Riprova; non verrà applicata due volte.",
+        "assignmentGone": "Questo tecnico non occupa più un posto. Aggiorna per vedere l’elenco attuale."
       },
       "purchase": {
         "checking": "Controllo del pool…",
@@ -525,7 +526,11 @@
         "invite": "Invita tecnico",
         "withdrawTitle": "Ritira invito",
         "withdrawMessage": "Ritirare l’invito per {{email}}? La postazione torna a questo accordo.",
-        "withdrawn": "Invito ritirato."
+        "withdrawn": "Invito ritirato.",
+        "revoke": "Revoca posto",
+        "revokeTitle": "Revoca posto",
+        "revokeMessage": "Revocare il posto di {{email}}? La sessione viene chiusa, l’account viene disattivato e il posto torna a questo accordo.",
+        "revoked": "Posto revocato."
       },
       "panel": {
         "title": "Accordo di postazioni",

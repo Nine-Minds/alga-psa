@@ -474,7 +474,8 @@
         "arrangementGone": "Cet accord de postes n’est plus actif. Actualisez pour voir son état.",
         "generic": "Cela n’a pas fonctionné. Actualisez et réessayez.",
         "load": "Impossible de charger les choix. Actualisez et réessayez.",
-        "submit": "La demande n’a peut-être pas abouti. Réessayez ; elle ne sera pas appliquée deux fois."
+        "submit": "La demande n’a peut-être pas abouti. Réessayez ; elle ne sera pas appliquée deux fois.",
+        "assignmentGone": "Ce technicien n’occupe plus de siège. Actualisez pour voir la liste à jour."
       },
       "purchase": {
         "checking": "Vérification du pool…",
@@ -525,7 +526,11 @@
         "invite": "Inviter un technicien",
         "withdrawTitle": "Retirer l’invitation",
         "withdrawMessage": "Retirer l’invitation de {{email}} ? Le poste revient à cet accord.",
-        "withdrawn": "Invitation retirée."
+        "withdrawn": "Invitation retirée.",
+        "revoke": "Révoquer le siège",
+        "revokeTitle": "Révoquer le siège",
+        "revokeMessage": "Révoquer le siège de {{email}} ? La personne est déconnectée, son compte est désactivé et le siège revient à cet accord.",
+        "revoked": "Siège révoqué."
       },
       "panel": {
         "title": "Accord de postes",

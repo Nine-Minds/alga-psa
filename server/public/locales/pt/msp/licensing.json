@@ -474,7 +474,8 @@
         "arrangementGone": "Este acordo de lugares já não está ativo. Atualize para ver o estado.",
         "generic": "Não funcionou. Atualize e tente novamente.",
         "load": "Não foi possível carregar as opções. Atualize e tente novamente.",
-        "submit": "A solicitação pode não ter sido concluída. Tente novamente; ela não será aplicada duas vezes."
+        "submit": "A solicitação pode não ter sido concluída. Tente novamente; ela não será aplicada duas vezes.",
+        "assignmentGone": "Este técnico já não tem um lugar. Atualize para ver a lista atual."
       },
       "purchase": {
         "checking": "A verificar o conjunto…",
@@ -525,7 +526,11 @@
         "invite": "Convidar técnico",
         "withdrawTitle": "Retirar convite",
         "withdrawMessage": "Retirar o convite de {{email}}? O lugar volta para este acordo.",
-        "withdrawn": "Convite retirado."
+        "withdrawn": "Convite retirado.",
+        "revoke": "Revogar lugar",
+        "revokeTitle": "Revogar lugar",
+        "revokeMessage": "Revogar o lugar de {{email}}? A sessão é encerrada, a conta é desativada e o lugar volta para este acordo.",
+        "revoked": "Lugar revogado."
       },
       "panel": {
         "title": "Acordo de lugares",
