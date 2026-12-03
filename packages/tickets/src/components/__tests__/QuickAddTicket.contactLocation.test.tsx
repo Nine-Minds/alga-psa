@@ -541,12 +541,16 @@ describe('QuickAddTicket client default contact', () => {
     priorities: [],
   };
 
-  const prefilledFormData = (defaultContactId: string | null, contacts: unknown[] = [DOROTHY, TOTO]) => ({
+  const prefilledFormData = (
+    defaultContactId: string | null,
+    contacts: unknown[] = [DOROTHY, TOTO],
+    clientType: 'company' | 'individual' = 'company'
+  ) => ({
     ...baseFormData,
     selectedClient: {
       client_id: 'client-1',
       client_name: 'Emerald City',
-      client_type: 'company',
+      client_type: clientType,
       default_contact_id: defaultContactId,
     },
     contacts,
@@ -585,6 +589,16 @@ describe('QuickAddTicket client default contact', () => {
     });
     await waitFor(() => {
       expect(screen.getByTestId('ticket-quick-add-location')).toHaveValue('head-office');
+    });
+    expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('toto');
+  });
+
+  it('selects the default contact of a prefilled individual client', async () => {
+    getTicketFormDataMock.mockResolvedValue(prefilledFormData('toto', [DOROTHY, TOTO], 'individual'));
+    renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Emerald City' } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveValue('toto');
     });
     expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('toto');
   });
@@ -653,6 +667,27 @@ describe('QuickAddTicket client default contact', () => {
       expect(screen.getByTestId('contact-picker')).toHaveValue('uncle-henry');
     });
     expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('uncle-henry');
+  });
+
+  it('selects the default contact when an individual client is picked in the dialog', async () => {
+    getTicketFormDataMock.mockResolvedValue(baseFormData);
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'client-2',
+      client_name: 'Dorothy Gale',
+      client_type: 'individual',
+      properties: { primary_contact_id: 'dorothy' },
+    });
+    getContactsByClientMock.mockResolvedValue([
+      { ...DOROTHY, client_id: 'client-2' },
+    ]);
+    renderQuickAdd();
+
+    fireEvent.click(await screen.findByTestId('client-picker'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveValue('dorothy');
+    });
+    expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('dorothy');
   });
 
   it('leaves the contact empty for a picked client without a default', async () => {
