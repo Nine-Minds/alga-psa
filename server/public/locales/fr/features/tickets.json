@@ -2025,7 +2025,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Statut de clôture",
-      "noStatusChange": "Ne pas changer le statut"
+      "noStatusChange": "Ne pas changer le statut",
+      "statusAfterPosting": "Statut après publication"
     }
   },
   "common": {
@@ -2523,6 +2524,7 @@
       "loadError": "Impossible de charger la chronologie",
       "closeStatus": "Statut de fermeture",
       "noStatusChange": "Ne pas modifier le statut",
+      "statusAfterPosting": "Statut après publication",
       "showAllActivity": "Afficher toute l'activité",
       "collapseActivity": "Réduire l'activité plus ancienne",
       "replyingToComment": "Réponse à {{name}}",
@@ -3383,7 +3385,8 @@
     "externalSystemFallback": "un système externe",
     "annotation": {
       "silentAll": "silencieux — aucune notification",
-      "silentContact": "silencieux — contact non notifié"
+      "silentContact": "silencieux — contact non notifié",
+      "contactNotifiedInComment": "contact notifié dans le commentaire"
     },
     "events": {
       "created": "{{actor}} a créé le ticket",

@@ -126,6 +126,22 @@ describe('delivered inventory asset identity', () => {
     });
   });
 
+  it.each([
+    ['no override, no product default', undefined, null, 'client'],
+    ['product default only', undefined, 'msp', 'msp'],
+    ['override wins over the product default', 'client', 'msp', 'client'],
+    ['override on a product without a default', 'msp', null, 'msp'],
+    ['null override falls through to the default', null, 'msp', 'msp'],
+  ] as const)('resolves ownership: %s', async (_label, override, productDefault, expected) => {
+    h.firsts.product_inventory_settings = { default_asset_type: 'unknown', default_asset_ownership: productDefault };
+    await createAndLinkDeliveredAsset(database(), 'tenant-1', {
+      unit: { unit_id: 'unit-1', serial_number: 'SERIAL-99' } as any,
+      serviceId: 'service-1', serviceName: 'Laptop', clientId: 'client-1',
+      assetOwnership: override,
+    });
+    expect(h.createAsset.mock.calls[0][0].ownership).toBe(expected);
+  });
+
   it('carries the product manufacturer onto the created asset', async () => {
     await createAndLinkDeliveredAsset(database(), 'tenant-1', {
       unit: { unit_id: 'unit-1', serial_number: 'SERIAL-99' } as any,

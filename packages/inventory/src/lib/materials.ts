@@ -7,6 +7,7 @@ import {
 } from '@alga-psa/db';
 import { Knex } from 'knex';
 import {
+  type AssetOwnership,
   IProjectMaterial,
   IServicePrice,
   IStockUnit,
@@ -100,6 +101,11 @@ export interface AddMaterialInput {
    * whose `overrideable` was true.
    */
   allow_reserved_override?: boolean;
+  /**
+   * Serialized, creates_asset_on_delivery: ownership of the asset created for the delivered unit.
+   * Overrides the product's default_asset_ownership; omit to use the product default.
+   */
+  asset_ownership?: AssetOwnership | null;
 }
 
 /**
@@ -271,6 +277,10 @@ export async function addMaterial(
   if (input.parent_type === 'project'
     && ((input.billing_mode ?? 'billable') !== 'billable' || input.contract_id)) {
     throw new MaterialValidationError('billing_mode and contract_id are only supported for ticket materials', 'billing_mode');
+  }
+
+  if (input.asset_ownership != null && input.asset_ownership !== 'client' && input.asset_ownership !== 'msp') {
+    throw new MaterialValidationError("asset_ownership must be 'client' or 'msp'", 'asset_ownership');
   }
 
   const row = await runInTransaction(db, async (trx: Knex.Transaction) => {
@@ -466,6 +476,7 @@ export async function addMaterial(
         parentType: input.parent_type,
         parentId: input.parent_id,
         createdBy: performedBy,
+        assetOwnership: input.asset_ownership ?? null,
       };
       registerAfterCommitWithConnection(trx, async (rootConnection) => {
         try {
@@ -697,6 +708,8 @@ export interface CatalogPickerQueryRow {
   on_hand_total?: number | null;
   free_total?: number | null;
   reorder_point?: number | null;
+  creates_asset_on_delivery?: boolean;
+  default_asset_ownership?: AssetOwnership | null;
 }
 
 export async function queryCatalogPickerItems(
@@ -753,6 +766,8 @@ export async function queryCatalogPickerItems(
       'sc.cost_currency',
       'pis.track_stock',
       'pis.reorder_point',
+      'pis.creates_asset_on_delivery',
+      'pis.default_asset_ownership',
       trx.raw(
         `(SELECT COALESCE(SUM(sl.quantity_on_hand), 0) FROM stock_levels sl
           WHERE sl.tenant = sc.tenant AND sl.service_id = sc.service_id) as on_hand_total`
@@ -779,6 +794,8 @@ export async function queryCatalogPickerItems(
       on_hand_total: r.track_stock ? Number(r.on_hand_total ?? 0) : null,
       free_total: r.track_stock ? Number(r.free_total ?? 0) : null,
       reorder_point: r.reorder_point ?? null,
+      creates_asset_on_delivery: !!r.creates_asset_on_delivery,
+      default_asset_ownership: r.default_asset_ownership ?? null,
     })) as CatalogPickerQueryRow[],
     totalCount,
   };

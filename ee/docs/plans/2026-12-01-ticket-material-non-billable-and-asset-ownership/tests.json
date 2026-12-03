@@ -21,13 +21,13 @@
     "id": "T004",
     "description": "DB-backed serialized asset ownership & ticket delivery: deliver a serialized unit via ticket material with product default_asset_ownership='msp' and with an explicit per-delivery override; verify asset is created under the client with the expected ownership, auto-generated Unique Asset Tag, PR #4290 default spec metadata, stock_unit backlink, and ticket asset_associations link",
     "featureIds": ["F003", "F008", "F009", "F010"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",
     "description": "DB-backed sales order fulfillment ownership: fulfill a serialized sales order line with default_asset_ownership and with an explicit asset_ownership override; verify delivered asset receives the resolved ownership and preserves actual unit cogs_cost",
     "featureIds": ["F003", "F008", "F009", "F010"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T006",

@@ -1,6 +1,6 @@
 import { Knex } from 'knex';
 import { tenantDb, withTransaction, admitOperationalWrite } from '@alga-psa/db';
-import { IStockUnit, CreateAssetRequest } from '@alga-psa/types';
+import { IStockUnit, CreateAssetRequest, AssetOwnership } from '@alga-psa/types';
 import { createAsset } from '@alga-psa/assets/actions';
 import { buildDefaultAssetSeeds } from './assetDefaultMetadata';
 
@@ -23,6 +23,11 @@ export interface PendingAssetLink {
   parentId?: string;
   /** User credited with the association; falls back to the tenant's earliest user. */
   createdBy?: string | null;
+  /**
+   * Per-delivery ownership override. Wins over the product's default_asset_ownership,
+   * which in turn wins over 'client'. Null/undefined means "no override".
+   */
+  assetOwnership?: AssetOwnership | null;
 }
 
 export interface UnwindDeliveredAssetInput {
@@ -108,13 +113,16 @@ export async function createAndLinkDeliveredAsset(
   // delivered assets start out filled out (QuickAddAsset "unknown" fill semantics).
   const settings = await db('product_inventory_settings')
     .where({ tenant, service_id: p.serviceId })
-    .select('default_asset_type', 'default_asset_metadata')
+    .select('default_asset_type', 'default_asset_metadata', 'default_asset_ownership')
     .first();
   const assetType = (settings?.default_asset_type as string | null | undefined)?.trim() || 'unknown';
   const { base: specBase, extension } = buildDefaultAssetSeeds(
     assetType,
     (settings?.default_asset_metadata as Record<string, unknown> | null | undefined) ?? null,
   );
+  // The one ownership rule: per-delivery override ?? product default ?? 'client'.
+  const ownership: AssetOwnership =
+    p.assetOwnership ?? (settings?.default_asset_ownership as AssetOwnership | null | undefined) ?? 'client';
   const manufacturer = p.manufacturer?.trim();
   const req: CreateAssetRequest & Record<string, unknown> = {
     asset_type: assetType,
@@ -123,6 +131,7 @@ export async function createAndLinkDeliveredAsset(
     // Omit asset_tag so the shared tenant sequence assigns the physical label.
     name: p.serviceName ? `${p.serviceName} ${serial}`.trim() : serial,
     status: 'active',
+    ownership,
     serial_number: p.unit.serial_number || undefined,
     ...(manufacturer ? { manufacturer } : {}),
     ...(typeof p.unit.mac_address === 'string' && p.unit.mac_address.trim()

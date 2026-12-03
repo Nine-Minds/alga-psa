@@ -103,13 +103,19 @@ interface BentoTimelineTileProps {
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
-    closeStatusId?: string | null,
+    statusAfterPostingId?: string | null,
     options?: TicketNotificationSuppressionValue,
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
   ) => Promise<boolean>;
-  closedStatusOptions?: { value: string; label: string }[];
+  /**
+   * Every status of the ticket's board (open and closed), minus the current
+   * one. Backs the composer's "status after posting" picker; a closed pick
+   * takes the resolution-close path, exactly as the conversation view's
+   * picker does.
+   */
+  statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
   /** Threaded reply pipeline (same handler the conversation view gets). */
   onAddReplyComment?: (
     content: PartialBlock[],
@@ -413,7 +419,7 @@ export function BentoTimelineTile({
   isSubmitting,
   onNewCommentContentChange,
   onAddNewComment,
-  closedStatusOptions = [],
+  statusAfterPostingOptions = [],
   onAddReplyComment,
   initialEntries,
   initialReactions,
@@ -484,8 +490,27 @@ export function BentoTimelineTile({
   const preferredAudience = usePreferredComposerAudience();
   const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
   const [isResolutionToggle, setIsResolutionToggle] = useState(false);
-  // A resolution closes the ticket through the native path, so it never offers `shared_it`.
-  const offeredAudiences = configuredAudiences == null ? [] : isResolutionToggle ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
+  // "Status after posting": any status of the board, open or closed. A closed
+  // pick takes over the resolution-close path (auto-enables the resolution
+  // toggle); an open pick rides along with the comment on its own.
+  const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
+  // A pick can outlive the options it was made from: the ticket's board can move
+  // mid-draft (from this screen or a remote update), and a live-edit conflict or
+  // a bundle lock empties the list outright. Every reader below goes through the
+  // current options, so a status the screen no longer offers counts as "no
+  // status change" instead of being sent — the server would refuse it inside the
+  // comment's own transaction and take the comment down with it.
+  const selectedStatusAfterPostingOption = useMemo(
+    () => statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId),
+    [statusAfterPostingOptions, statusAfterPostingId]
+  );
+  const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
+  // A resolution closes the ticket through the native path, so it never offers
+  // `shared_it` — and neither does a comment that carries a status change: a
+  // `shared_it` message is written to the shared thread rather than this
+  // ticket's own comment seam, which is the only path the status write travels.
+  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
   // The author's choice while it is offered; otherwise (none yet, audiences still loading, or a resolution that
   // narrowed the list) the default among what is offered. The author's choice is kept for when it is offered again.
   const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
@@ -502,6 +527,12 @@ export function BentoTimelineTile({
   }, []);
   const [isScheduleToggle, setIsScheduleToggle] = useState(false);
   const [scheduledPublishAt, setScheduledPublishAt] = useState<Date | undefined>(undefined);
+  useEffect(() => {
+    if (composerVisibility === 'internal') {
+      setIsScheduleToggle(false);
+      setScheduledPublishAt(undefined);
+    }
+  }, [composerVisibility]);
   const scheduledInstant = useMemo(() => {
     if (!isScheduleToggle || !scheduledPublishAt) return null;
     try {
@@ -513,11 +544,40 @@ export function BentoTimelineTile({
   const isClientComposer = composerVisibility === 'client';
   const scheduleIsValid = !isClientComposer || !isScheduleToggle || Boolean(scheduledInstant && scheduledInstant.getTime() > Date.now());
   const [hasDraft, setHasDraft] = useState(false);
-  const [resolutionCloseStatusId, setResolutionCloseStatusId] = useState<string>(NO_STATUS_CHANGE);
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
     defaultNotificationSuppression
   );
+  const isClosedStatusValue = useCallback(
+    (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
+    [statusAfterPostingOptions]
+  );
+  // Every selected status offers the same notification choices. Public replies
+  // still suppress the paired status notification to avoid duplicate delivery.
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  const handleStatusAfterPostingChange = useCallback((value: string) => {
+    setStatusAfterPostingId(value);
+    if (isClosedStatusValue(value)) {
+      setIsResolutionToggle(true);
+    }
+  }, [isClosedStatusValue]);
+  // Turning resolution off drops a closed pick with it: closed statuses only
+  // ever reach the server through the resolution-close path.
+  const applyResolutionToggle = useCallback((checked: boolean) => {
+    setIsResolutionToggle(checked);
+    if (!checked) {
+      setStatusAfterPostingId((current) => (isClosedStatusValue(current) ? NO_STATUS_CHANGE : current));
+    }
+  }, [isClosedStatusValue]);
+  // A scheduled comment publishes later, so no status can ride with it; the
+  // picker is disabled while scheduling and any pick is dropped here rather
+  // than silently ignored at send time.
+  const handleScheduleToggleChange = useCallback((checked: boolean) => {
+    setIsScheduleToggle(checked);
+    if (checked) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+    }
+  }, []);
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
   // Threading: which comment currently has its inline reply composer open.
@@ -801,20 +861,19 @@ export function BentoTimelineTile({
 
   const handleSend = useCallback(async () => {
     const isResolution = isResolutionToggle;
-    const closeStatusId =
-      isResolution && resolutionCloseStatusId !== NO_STATUS_CHANGE
-        ? resolutionCloseStatusId
-        : null;
+    // One picker carries any status (open or closed); the server tells them
+    // apart by looking the status up, the same way closeStatusId used to mean
+    // "a closed one was chosen".
+    const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
+    const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
     if (composeUploadSession.isUploading) return;
     // Fail closed: a co-managed comment with no audience is never sent.
     if (audienceMissing) return false;
     const success = await onAddNewComment(
       composerVisibility === 'internal',
       isResolution,
-      closeStatusId,
-      closeStatusId && notificationSuppression.suppressContactNotifications
-        ? notificationSuppression
-        : undefined,
+      selectedStatusId,
+      suppressionOptions,
       isScheduleToggle && composerVisibility === 'client' && scheduledInstant
         ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
         : null,
@@ -830,14 +889,14 @@ export function BentoTimelineTile({
       setComposeHasContent(false);
       setShowComposer(false);
       setIsResolutionToggle(false);
-      setResolutionCloseStatusId(NO_STATUS_CHANGE);
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
       setNotificationSuppression(defaultNotificationSuppression());
       setIsScheduleToggle(false);
       setScheduledPublishAt(undefined);
       composeUploadSession.resetDraftTracking();
     }
     return success;
-  }, [composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, resolutionCloseStatusId, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience]);
+  }, [composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, statusAfterPostingSelection, showStatusAfterPostingSuppression, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience]);
 
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
@@ -848,12 +907,25 @@ export function BentoTimelineTile({
     await composeUploadSession.requestDiscard();
   }, [composeUploadSession]);
 
+  // The picker is independent of the resolution toggle (an open pick survives
+  // it flipping), so it resets with the composer closing instead.
   useEffect(() => {
-    if (!isResolutionToggle) {
-      setResolutionCloseStatusId(NO_STATUS_CHANGE);
+    if (!showComposer) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
       setNotificationSuppression(defaultNotificationSuppression());
     }
-  }, [isResolutionToggle]);
+  }, [showComposer]);
+
+  // ...and a pick the screen has stopped offering (the board moved, or a
+  // live-edit conflict / bundle lock closed the picker) is dropped where it is
+  // made, so the control shows what will actually be sent instead of an id
+  // resolved against a different board.
+  useEffect(() => {
+    if (statusAfterPostingId !== NO_STATUS_CHANGE && !selectedStatusAfterPostingOption) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      setNotificationSuppression(defaultNotificationSuppression());
+    }
+  }, [statusAfterPostingId, selectedStatusAfterPostingOption]);
 
   // Keyboard parity with the conversation view: "c" focuses the composer, and
   // mod+s/mod+Enter sends the draft. The dialog scope only activates while a
@@ -1014,7 +1086,7 @@ export function BentoTimelineTile({
           <Switch
             id={`${id}-composer-resolution-toggle`}
             checked={isResolutionToggle}
-            onCheckedChange={setIsResolutionToggle}
+            onCheckedChange={applyResolutionToggle}
           />
           <Label htmlFor={`${id}-composer-resolution-toggle`}>
             {isResolutionToggle
@@ -1022,6 +1094,18 @@ export function BentoTimelineTile({
               : t('conversation.markAsResolution', 'Mark as Resolution')}
           </Label>
         </div>
+        {isClientComposer ? (
+          <div className="flex items-center gap-2">
+            <Switch
+              id={`${id}-composer-schedule-toggle`}
+              checked={isScheduleToggle}
+              onCheckedChange={handleScheduleToggleChange}
+            />
+            <Label htmlFor={`${id}-composer-schedule-toggle`}>
+              {t('conversation.schedule', 'Schedule')}
+            </Label>
+          </div>
+        ) : null}
         <div className="flex-1" />
         <Button
           id={`${id}-composer-cancel`}
@@ -1052,73 +1136,62 @@ export function BentoTimelineTile({
               : t('bento.timeline.send', 'Send')}
         </Button>
       </div>
-      {isClientComposer ? (
+      {isClientComposer && isScheduleToggle ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[rgb(var(--color-border-100))] pt-3">
-          <div className="flex items-center gap-2">
-            <Switch
-              id={`${id}-composer-schedule-toggle`}
-              checked={isScheduleToggle}
-              onCheckedChange={setIsScheduleToggle}
-            />
-            <Label htmlFor={`${id}-composer-schedule-toggle`}>
-              {t('conversation.schedule', 'Schedule')}
-            </Label>
-          </div>
-          {isScheduleToggle ? (
-            <>
-              <DateTimePicker
-                id={`${id}-composer-scheduled-publish-at`}
-                label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
-                value={scheduledPublishAt}
-                onChange={setScheduledPublishAt}
-                minDate={new Date()}
-                clearable
-              />
-              {scheduledPublishAt && !scheduleIsValid ? (
-                <span className="text-sm text-[rgb(var(--color-accent-500))]">
-                  {t('conversation.invalidScheduleTime', 'Choose an unambiguous future time in this time zone.')}
-                </span>
-              ) : null}
-              {scheduleIsValid && scheduledInstant ? (
-                <span className="text-sm text-[rgb(var(--color-text-600))]">
-                  {t('conversation.resolvedPublishInstant', 'Resolved instant')}: {scheduledInstant.toISOString()}
-                </span>
-              ) : null}
-            </>
+          <DateTimePicker
+            id={`${id}-composer-scheduled-publish-at`}
+            label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
+            value={scheduledPublishAt}
+            onChange={setScheduledPublishAt}
+            minDate={new Date()}
+            clearable
+          />
+          {scheduledPublishAt && !scheduleIsValid ? (
+            <span className="text-sm text-[rgb(var(--color-accent-500))]">
+              {t('conversation.invalidScheduleTime', 'Choose an unambiguous future time in this time zone.')}
+            </span>
+          ) : null}
+          {scheduleIsValid && scheduledInstant ? (
+            <span className="text-sm text-[rgb(var(--color-text-600))]">
+              {t('conversation.resolvedPublishInstant', 'Resolved instant')}: {scheduledInstant.toISOString()}
+            </span>
           ) : null}
         </div>
       ) : null}
-      {isResolutionToggle ? (
-        <div
-          id={`${id}-composer-resolution-options`}
-          className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
-        >
-          <div className="flex items-center gap-2">
-            <Label htmlFor={`${id}-composer-close-status-select`}>
-              {t('bento.timeline.closeStatus', 'Close status')}
-            </Label>
-            <CustomSelect
-              id={`${id}-composer-close-status-select`}
-              value={resolutionCloseStatusId}
-              options={[
-                {
-                  value: NO_STATUS_CHANGE,
-                  label: t('bento.timeline.noStatusChange', 'Do not change status'),
-                },
-                ...closedStatusOptions,
-              ]}
-              onValueChange={setResolutionCloseStatusId}
-              className="!w-64"
-              disabled={closedStatusOptions.length === 0}
-            />
-          </div>
-          <TicketNotificationSuppressionControl
-            idPrefix={`${id}-composer-notification-suppression`}
-            value={notificationSuppression}
-            onChange={setNotificationSuppression}
-            disabled={resolutionCloseStatusId === NO_STATUS_CHANGE}
+      {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
+      {dataSource.capabilities.commentStatusChange ? (
+      <div
+        id={`${id}-composer-status-after-posting-options`}
+        className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
+      >
+        <div className="flex items-center gap-2">
+          <Label htmlFor={`${id}-composer-status-after-posting-select`}>
+            {t('bento.timeline.statusAfterPosting', 'Status after posting')}
+          </Label>
+          <CustomSelect
+            id={`${id}-composer-status-after-posting-select`}
+            value={statusAfterPostingSelection}
+            options={[
+              {
+                value: NO_STATUS_CHANGE,
+                label: t('bento.timeline.noStatusChange', 'Do not change status'),
+              },
+              ...statusAfterPostingOptions,
+            ]}
+            onValueChange={handleStatusAfterPostingChange}
+            className="!w-64"
+            disabled={statusAfterPostingOptions.length === 0 || isScheduleToggle}
           />
         </div>
+        {showStatusAfterPostingSuppression ? (
+          <TicketNotificationSuppressionControl
+            idPrefix={`${id}-composer-status-after-posting-suppression`}
+            value={notificationSuppression}
+            onChange={setNotificationSuppression}
+            disabled={statusAfterPostingSelection === NO_STATUS_CHANGE}
+          />
+        ) : null}
+      </div>
       ) : null}
     </div>
   );
