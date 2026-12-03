@@ -2,7 +2,7 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction, tenantDb } from '@alga-psa/db';
-import { resolveProductCode } from '@alga-psa/types';
+import { isMspPrincipalUserType, resolveProductCode } from '@alga-psa/types';
 import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -213,6 +213,10 @@ export const previewClientCadenceChangeAsync = withAuth(async (
   { tenant },
   input: { clientId: string; billingCycle: BillingCycleType; anchor: BillingCycleAnchorSettingsInput }
 ): Promise<ClientCadenceChangePreview> => {
+  // Contract rates require MSP billing access; client scope only narrows it.
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
+    throw new Error('Permission denied: billing read required');
+  }
   const { knex } = await createTenantKnex();
 
   // The preview reports how many of this client's contract lines follow the

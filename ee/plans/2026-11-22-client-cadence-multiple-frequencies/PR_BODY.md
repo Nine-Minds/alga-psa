@@ -6,6 +6,13 @@ that behavior explicit: client-cadence rates are per client billing period, and
 reports normalize by the client's cycle. Engine invoice amounts and the supported
 contract-anniversary schedules are unchanged. There is no data migration.
 
+Preview authorization review: both cadence-change entry points now require an
+MSP principal with `billing:read` before accessing client data, and retain client
+scope narrowing. All 41 tests across four focused suites passed, including
+unauthorized internal and portal callers, allowed MSP callers, and scoped
+refusals. Billing application and tooling TypeScript checks passed. No schema
+changed, so generated API artifacts remain unchanged.
+
 ## Authoring and existing contracts
 
 - The wizard, quick-add, custom-line dialog, template wizard, line editor and
@@ -106,10 +113,11 @@ contract-anniversary schedules are unchanged. There is no data migration.
   included, so reactivating one never resurrects a stale cycle label; legacy
   mismatches are not rewritten. Because that preview now states contract
   amounts, both cadence-change previews
-  (`previewClientCadenceChange`, `previewClientCadenceChangeAsync`) gate on the
-  caller's client read scope, so a client a bundle hides reports no line count
-  and no example rate. A user who reached the client's Billing tab already has
-  that client in scope, so no ordinary flow changes.
+  (`previewClientCadenceChange`, `previewClientCadenceChangeAsync`) require an
+  MSP principal with `billing:read` before accessing client data, then enforce
+  the caller's client read scope. Portal billing permissions and client scope
+  alone do not grant access to contract rates. A client a bundle hides reports
+  no line count and no example rate.
 - Mismatch chips and the billing-dashboard audit expose existing divergent lines.
   The audit is authorized per client, not just per tenant: the caller's client
   read scope is compiled into both the paged read and the total, so an MSP user a

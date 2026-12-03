@@ -3,6 +3,7 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { BillingCycleType } from '@alga-psa/types';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import type { ISO8601String } from '@alga-psa/types';
 import {
   ensureUtcMidnightIsoDate,
@@ -144,7 +145,8 @@ export const previewClientCadenceChange = withAuth(async (
   { tenant },
   input: PreviewClientCadenceChangeInput
 ): Promise<ClientCadenceChangePreview | BillingScheduleActionError> => {
-  if (!await hasPermission(user as any, 'billing', 'read')) {
+  // Portal billing permissions do not grant access to MSP contract rates.
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
