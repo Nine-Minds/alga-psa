@@ -1818,6 +1818,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           escalated: updatedTicket.escalated,
         },
         actorUserId: user.user_id,
+        statusChangedPayloadExtras: { suppressContactNotifications, suppressInternalNotifications },
       });
 
       // Build structured changes object with old/new values

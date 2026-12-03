@@ -423,6 +423,27 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(createCommentMock).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('preserves close pairing and suppression without custom save handlers (internal=%s)', async (isInternal) => {
+    const suppression = { suppressContactNotifications: true, suppressInternalNotifications: true };
+    checkTicketClosureMock.mockResolvedValue({ wouldClose: true, allowed: true, failures: [], canOverride: false });
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      expect(await conversationProps.onAddNewComment(isInternal, true, 'status-closed', suppression)).toBe(true);
+    });
+
+    expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
+    const call = addTicketCommentForCurrentUserMock.mock.calls[0];
+    expect(call[2]).toBe(isInternal);
+    expect(call[3]).toBe(true); // isResolution
+    expect(call[4]).toBe(true); // closesTicket: the close email carries the resolution
+    expect(call[9]).toBeUndefined(); // retain the existing separate close flow
+    expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed');
+    expect(updateTicketMock).toHaveBeenCalledExactlyOnceWith('ticket-1', { status_id: 'status-closed' }, suppression);
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
+    expect(createCommentMock).not.toHaveBeenCalled();
+  });
+
   it.each([true, false])('refreshes canonical closure and bundle state after a drawer reopen (propagate=%s)', async (propagate) => {
     const closedFields = { is_closed: true, closed_at: '2026-12-01T12:00:00Z', closed_by: 'user-1' };
     const openFields = { is_closed: false, closed_at: null, closed_by: null };
