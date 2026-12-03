@@ -113,6 +113,7 @@
     "signOut": "Wyloguj się",
     "coManaged": "IT w współzarządzaniu",
     "coManagedArchive": "Archiwum współzarządzania",
+    "coManagedSla": "Mapowanie priorytetów SLA",
     "coManagedExport": "Eksport przestrzeni roboczej",
     "coManagedAdministration": "Dostęp i administracja",
     "assetsAudits": "Audyty lokalizacji"

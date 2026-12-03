@@ -84,6 +84,8 @@ export interface MenuItem {
    * and to keep the parent row highlighted across the whole subtree.
    */
   relatedPaths?: readonly string[];
+  /** A leaf row that also highlights on its `relatedPaths` (pages reached from it with no row of their own). */
+  highlightOnRelatedPaths?: boolean;
   subItems?: MenuItem[];
   requiredFeature?: TIER_FEATURES;
   availableEditions?: readonly MenuEdition[];

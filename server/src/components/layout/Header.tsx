@@ -32,6 +32,7 @@ import { NotificationBell } from '@alga-psa/notifications/components/Notificatio
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isLicensedUserType, type IUserWithRoles } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
+import { usePageBreadcrumbLeaf } from './pageBreadcrumbLeaf';
 import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { useUserAvatar, useContactAvatar } from '@alga-psa/user-composition/hooks';
@@ -592,7 +593,17 @@ export default function Header({
     analytics.capture('ui.workflow_designer.quick_ask.opened', { source: 'header' });
     openQuickAsk();
   };
-  const breadcrumbItems = useMemo(() => getBreadcrumbItems(pathname), [pathname, t]);
+  const pageLeaf = usePageBreadcrumbLeaf(pathname);
+  const breadcrumbItems = useMemo(() => {
+    const items = getBreadcrumbItems(pathname);
+    // A page-supplied leaf (e.g. the open record) follows the route's own trail, which becomes a link.
+    if (pageLeaf && pathname) {
+      const last = items[items.length - 1];
+      if (last && last.href === '#') last.href = pathname;
+      items.push({ name: pageLeaf, href: '#leaf' });
+    }
+    return items;
+  }, [pathname, t, pageLeaf]);
   const homeLabel = t('header.breadcrumb.home', { defaultValue: 'Home' });
   const tenantBadgeAriaLabel = userData?.tenant
     ? t('header.tenantBadge.ariaLabel', {
@@ -603,11 +614,12 @@ export default function Header({
 
   return (
     <header className="flex items-center justify-between border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm">
-      <div className="flex items-center gap-3">
-        <nav aria-label={t('header.breadcrumb.label', { defaultValue: 'Breadcrumb' })}>
-          <ol className="flex items-center space-x-2">
+      <div className="flex min-w-0 items-center gap-3">
+        <nav aria-label={t('header.breadcrumb.label', { defaultValue: 'Breadcrumb' })} className="min-w-0">
+          <ol className="flex min-w-0 items-center space-x-2">
             {breadcrumbItems.map((item, index) => (
-              <li key={`${item.href}-${index}`} className="flex items-center">
+              <li key={`${item.href}-${index}`}
+                className={`flex items-center whitespace-nowrap ${index === breadcrumbItems.length - 1 ? 'min-w-0' : 'shrink-0'}`}>
                 {index > 0 && (
                   <ChevronRight className="w-4 h-4 mx-2 text-[rgb(var(--color-text-400))]" />
                 )}
@@ -622,7 +634,7 @@ export default function Header({
                     <span className="sr-only">{homeLabel}</span>
                   </Link>
                 ) : index === breadcrumbItems.length - 1 ? (
-                  <span className="text-xl font-semibold text-main-800">
+                  <span className="truncate text-xl font-semibold text-main-800" title={item.name}>
                     {item.name}
                   </span>
                 ) : item.href === '#' ? (

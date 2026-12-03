@@ -428,7 +428,7 @@
       "spareSeatTerms": "Użyj jednego z dostępnych płatnych stanowisk. Łączna liczba stanowisk w puli pozostanie bez zmian.",
       "confirmSpareSeat": "Potwierdź użycie jednego płatnego stanowiska",
       "keepSeat": "Zachowaj to stanowisko",
-      "refresh": "Odśwież stan okresu próbnego",
+      "refresh": "Odśwież status",
       "returnToTrial": "Wróć do okresu próbnego stanowiska klienta",
       "notice": {
         "invitationSaved": "Zapisano zaproszenie. Ponów wysyłkę poniżej.",
@@ -662,7 +662,17 @@
       "capacity": "Przydzielono {{allocated}} z {{count}} stanowisk współzarządzania.",
       "openClient": "Skonfiguruj współzarządzane IT dla tego klienta",
       "readOnly": "Współzarządzane IT jest w tym obszarze roboczym tylko do odczytu. Wyświetlane są istniejące relacje; nowa konfiguracja jest niedostępna.",
-      "slaPriorities": "Mapowanie priorytetów SLA"
+      "slaPriorities": "Mapowanie priorytetów SLA",
+      "archive": "Archiwum",
+      "clientsHeading": "Klienci współzarządzani",
+      "searchPlaceholder": "Szukaj klientów…",
+      "accessType": "Typ dostępu",
+      "trialBadge": "Bezpłatny okres próbny",
+      "trialNote": "Miejsca z bezpłatnego okresu próbnego nie są pobierane z zakupionej puli miejsc.",
+      "trialSeats": "{{total}} (próbne)",
+      "emptyNone": "Brak jeszcze klientów współzarządzanych",
+      "emptyNoneDescription": "Otwórz rekord klienta i skonfiguruj współzarządzane IT na jego karcie Współzarządzanie, aby zobaczyć go tutaj.",
+      "clearSearch": "Wyczyść wyszukiwanie"
     },
     "provisioning": {
       "administrator": "Administrator",
@@ -978,12 +988,19 @@
       "projectNotFound": "Ten projekt jest niedostępny. Możliwe, że nie jest już Ci udostępniany."
     },
     "sla": {
-      "title": "Priorytety SLA we współzarządzaniu",
-      "description": "Wybierz, który z Twoich priorytetów, a tym samym który z Twoich celów SLA, obowiązuje, gdy klient eskaluje zgłoszenie o danym priorytecie.",
+      "title": "Mapowanie priorytetów SLA",
+      "description": "Gdy zespół IT klienta eskaluje do Ciebie zgłoszenie, wybierz, który z Twoich priorytetów otrzyma, a tym samym który cel SLA obowiązuje.",
       "missingPolicy": "Nie skonfigurowano polityki SLA",
       "settings": "Zarządzaj politykami SLA",
       "mappingFor": "Priorytet klienta {{name}} odpowiada",
-      "unmapped": "Nieprzypisany"
+      "unmapped": "Nieprzypisany",
+      "loading": "Ładowanie mapowania priorytetów SLA…",
+      "emptyTitle": "Brak jeszcze klientów eskalujących zgłoszenia",
+      "emptyDescription": "Mapowania dotyczą klientów, których zespół IT pracuje we własnym połączonym obszarze roboczym i eskaluje do Ciebie zgłoszenia. Aby połączyć klienta, otwórz go i skonfiguruj współzarządzane IT na karcie Współzarządzanie.",
+      "emptyAction": "Przejdź do klientów",
+      "client": "Klient",
+      "cardHint": "Zmiany dotyczą eskalacji rozpoczętych po zapisaniu; otwarte eskalacje zachowują bieżący cel.",
+      "discard": "Odrzuć zmiany"
     },
     "section": {
       "title": "Współzarządzanie",
@@ -1327,7 +1344,9 @@
     "whoNeedsSeat": {
       "label": "Kto potrzebuje stanowiska?",
       "answer": "Tylko technicy Twoich klientów. Osoby, które tylko zgłaszają sprawy, nie płacą, a Twoi technicy są objęci licencjami AlgaPSA."
-    }
+    },
+    "backToOverview": "Współzarządzane IT",
+    "trialSeatsNote": "Miejsce z bezpłatnego okresu próbnego jest dodatkowe i nie jest tu liczone."
   },
   "common": {
     "cancel": "Anuluj",

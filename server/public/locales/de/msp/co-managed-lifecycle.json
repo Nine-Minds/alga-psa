@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Wird geladen…",
+    "loading": "Archive werden geladen…",
     "denied": "Sie haben keine Berechtigung, dieses Archiv anzuzeigen.",
     "empty": "Noch keine Archive. Eines wird erstellt, wenn eine Beziehung endet.",
     "unknownClient": "Unbenannter Kunde",
@@ -59,7 +59,32 @@
       "integrityFailed": "Die Integritätsprüfung des ursprünglichen Anhangs ist fehlgeschlagen"
     },
     "retentionFailuresHeading": "Nicht aufbewahrte Anhänge",
-    "retentionFailed": "Anhang nicht aufbewahrt: {{reason}}"
+    "retentionFailed": "Anhang nicht aufbewahrt: {{reason}}",
+    "title": "Co-Managed-Archiv",
+    "description": "Ein schreibgeschütztes Protokoll beendeter Co-Managed-Beziehungen: was mit jedem Kunden geteilt wurde, aufbewahrt nach Ende des Zugriffs.",
+    "backToOverview": "Co-Managed IT",
+    "backToList": "Alle Archive",
+    "opening": "Wird geöffnet…",
+    "loadingMore": "Wird geladen…",
+    "emptyTitle": "Noch keine Archive",
+    "notRetainedHeading": "Nicht in diesem Archiv enthalten",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Kommentar",
+      "privateConversation": "Privater Kommentar",
+      "handoff": "Eskalation",
+      "time": "Zeiteintrag",
+      "workAudit": "Änderung",
+      "workSnapshot": "Momentaufnahme"
+    },
+    "recordSubtitle": "Archiviert am {{sealed}} · Einträge bis {{date}} · Schreibgeschützt",
+    "recordSubtitleSameDay": "Archiviert am {{sealed}} · Schreibgeschützt",
+    "untitledTicket": "Ticket",
+    "groupCount": "{{total}} Einträge",
+    "missingTitle": "Archiveintrag nicht gefunden",
+    "missing": "Dieser Archiveintrag existiert nicht oder ist für diesen Arbeitsbereich nicht verfügbar."
   },
   "seatEnd": {
     "title": "Sitzplatz-Vereinbarung für {{name}} beenden?",

@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Chargement…",
+    "loading": "Chargement des archives…",
     "denied": "Vous n'avez pas l'autorisation de consulter cette archive.",
     "empty": "Aucune archive pour l'instant. Une archive est créée lorsqu'une relation prend fin.",
     "unknownClient": "Client sans nom",
@@ -59,7 +59,32 @@
       "integrityFailed": "La vérification de l’intégrité de la pièce jointe source a échoué"
     },
     "retentionFailuresHeading": "Pièces jointes non conservées",
-    "retentionFailed": "Pièce jointe non conservée : {{reason}}"
+    "retentionFailed": "Pièce jointe non conservée : {{reason}}",
+    "title": "Archive de cogestion",
+    "description": "Un historique en lecture seule des relations de cogestion terminées : ce qui a été partagé avec chaque client, conservé après la fin de l'accès.",
+    "backToOverview": "Cogestion informatique",
+    "backToList": "Toutes les archives",
+    "opening": "Ouverture…",
+    "loadingMore": "Chargement…",
+    "emptyTitle": "Aucune archive pour le moment",
+    "notRetainedHeading": "Non inclus dans cette archive",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Commentaire",
+      "privateConversation": "Commentaire privé",
+      "handoff": "Escalade",
+      "time": "Saisie de temps",
+      "workAudit": "Modification",
+      "workSnapshot": "Instantané"
+    },
+    "recordSubtitle": "Archivé le {{sealed}} · Éléments jusqu'au {{date}} · Lecture seule",
+    "recordSubtitleSameDay": "Archivé le {{sealed}} · Lecture seule",
+    "untitledTicket": "Ticket",
+    "groupCount": "{{total}} éléments",
+    "missingTitle": "Élément d'archive introuvable",
+    "missing": "Cet élément d'archive n'existe pas ou n'est pas disponible pour cet espace de travail."
   },
   "seatEnd": {
     "title": "Mettre fin à l'accord de sièges de {{name}} ?",

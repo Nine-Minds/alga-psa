@@ -428,7 +428,7 @@
       "spareSeatTerms": "Använd en tillgänglig betald plats nu. Det totala antalet platser i poolen förblir detsamma.",
       "confirmSpareSeat": "Bekräfta användning av en betald plats",
       "keepSeat": "Behåll den här platsen",
-      "refresh": "Uppdatera provperiodens status",
+      "refresh": "Uppdatera status",
       "returnToTrial": "Tillbaka till provperioden för kundens plats",
       "notice": {
         "invitationSaved": "Inbjudan har sparats. Försök skicka den igen nedan.",
@@ -662,7 +662,17 @@
       "capacity": "{{allocated}} av {{count}} samhanterade platser tilldelade.",
       "openClient": "Konfigurera samhanterad IT för den här kunden",
       "readOnly": "Samhanterad IT är skrivskyddad för den här arbetsytan. Befintliga relationer visas; ny konfiguration är inte tillgänglig.",
-      "slaPriorities": "SLA-prioritetsmappningar"
+      "slaPriorities": "SLA-prioritetsmappningar",
+      "archive": "Arkiv",
+      "clientsHeading": "Samhanterade kunder",
+      "searchPlaceholder": "Sök kunder…",
+      "accessType": "Åtkomsttyp",
+      "trialBadge": "Gratis provperiod",
+      "trialNote": "Platser i den kostnadsfria provperioden tas inte från din köpta platspool.",
+      "trialSeats": "{{total}} (prov)",
+      "emptyNone": "Inga samhanterade kunder ännu",
+      "emptyNoneDescription": "Öppna en kundpost och konfigurera samhanterad IT på dess flik Samhanterad för att se den här.",
+      "clearSearch": "Rensa sökning"
     },
     "provisioning": {
       "administrator": "Administratör",
@@ -972,12 +982,19 @@
       "projectNotFound": "Det här projektet är inte tillgängligt. Det kanske inte längre delas med dig."
     },
     "sla": {
-      "title": "SLA-prioriteringar vid samförvaltning",
-      "description": "Välj vilken av dina prioriteringar, och därmed vilket av dina SLA-mål, som gäller när en kund eskalerar ett ärende med respektive prioritet.",
+      "title": "SLA-prioritetsmappningar",
+      "description": "När en kunds IT-team eskalerar ett ärende till dig väljer du vilken av dina prioriteter det får, och därmed vilket SLA-mål som gäller.",
       "missingPolicy": "Ingen SLA-policy är konfigurerad",
       "settings": "Hantera SLA-policyer",
       "mappingFor": "Kundprioritet {{name}} motsvarar",
-      "unmapped": "Inte kopplad"
+      "unmapped": "Inte kopplad",
+      "loading": "Läser in SLA-prioritetsmappningar…",
+      "emptyTitle": "Inga eskalerande kunder ännu",
+      "emptyDescription": "Mappningar gäller kunder vars IT-team arbetar i en egen ansluten arbetsyta och eskalerar ärenden till dig. Öppna kunden och konfigurera samhanterad IT på fliken Samhanterad för att ansluta en.",
+      "emptyAction": "Gå till kunder",
+      "client": "Kund",
+      "cardHint": "Ändringar gäller eskaleringar som startar efter att du sparat; öppna eskaleringar behåller sitt nuvarande mål.",
+      "discard": "Ignorera ändringar"
     },
     "section": {
       "title": "Samförvaltning",
@@ -1305,7 +1322,9 @@
     "whoNeedsSeat": {
       "label": "Vem behöver en plats?",
       "answer": "Bara dina kunders tekniker. De som bara skickar in ärenden är kostnadsfria, och dina egna tekniker täcks av dina AlgaPSA-licenser."
-    }
+    },
+    "backToOverview": "Samhanterad IT",
+    "trialSeatsNote": "Din kostnadsfria provplats är extra och räknas inte här."
   },
   "common": {
     "cancel": "Avbryt",

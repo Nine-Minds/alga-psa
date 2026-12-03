@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Caricamento…",
+    "loading": "Caricamento degli archivi…",
     "denied": "Non hai il permesso di visualizzare questo archivio.",
     "empty": "Nessun archivio per ora. Ne viene creato uno quando una relazione termina.",
     "unknownClient": "Cliente senza nome",
@@ -59,7 +59,32 @@
       "integrityFailed": "La verifica dell’integrità dell’allegato originale non è riuscita"
     },
     "retentionFailuresHeading": "Allegati non conservati",
-    "retentionFailed": "Allegato non conservato: {{reason}}"
+    "retentionFailed": "Allegato non conservato: {{reason}}",
+    "title": "Archivio co-gestito",
+    "description": "Un registro di sola lettura delle relazioni di co-gestione terminate: ciò che è stato condiviso con ogni cliente, conservato dopo la chiusura dell'accesso.",
+    "backToOverview": "IT co-gestito",
+    "backToList": "Tutti gli archivi",
+    "opening": "Apertura…",
+    "loadingMore": "Caricamento…",
+    "emptyTitle": "Ancora nessun archivio",
+    "notRetainedHeading": "Non incluso in questo archivio",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Commento",
+      "privateConversation": "Commento privato",
+      "handoff": "Escalation",
+      "time": "Inserimento ore",
+      "workAudit": "Modifica",
+      "workSnapshot": "Istantanea"
+    },
+    "recordSubtitle": "Archiviato il {{sealed}} · Record fino al {{date}} · Sola lettura",
+    "recordSubtitleSameDay": "Archiviato il {{sealed}} · Sola lettura",
+    "untitledTicket": "Ticket",
+    "groupCount": "{{total}} record",
+    "missingTitle": "Record di archivio non trovato",
+    "missing": "Questo record di archivio non esiste o non è disponibile per questo spazio di lavoro."
   },
   "seatEnd": {
     "title": "Terminare l'accordo di postazioni per {{name}}?",

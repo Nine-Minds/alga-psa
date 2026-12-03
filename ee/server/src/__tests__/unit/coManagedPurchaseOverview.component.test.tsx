@@ -78,7 +78,7 @@ describe('purchase-only co-managed overview', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(container.querySelector('#co-managed-pool-editor')).not.toBeNull();
     // The first-purchase explainer rides with the pool; a commercial-only actor gets no Clients link.
-    expect(mocks.editorProps[0]).toEqual({ showTotals: true, explainer: expect.anything(), clientsHref: undefined });
+    expect(mocks.editorProps[0]).toEqual({ showTotals: true, explainer: expect.anything(), clientsHref: undefined, trialSeats: 0 });
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Co-managed IT lets a client's own IT staff work alongside your team in AlgaPSA/)).toBeInTheDocument();
     expect(screen.getByText(/Each client technician uses one seat from a pool you buy here\./)).toBeInTheDocument();
@@ -93,9 +93,9 @@ describe('purchase-only co-managed overview', () => {
       pilot: { trialId: 'pilot', status: 'active', pendingPurchase: null } });
     renderOnMspRoute(<CoManagedSeatTrial />, '/msp/co-managed');
 
-    const setup = await screen.findByRole('link', { name: 'Open client Seat setup' });
+    const setup = await screen.findByRole('link', { name: 'Open client seat setup' });
     const keep = screen.getByRole('button', { name: 'Keep this seat' });
-    const refresh = screen.getByRole('button', { name: 'Refresh trial' });
+    const refresh = screen.getByRole('button', { name: 'Refresh status' });
     expect(setup).toHaveAttribute('href', '/msp/clients/pilot-client?tab=co-managed');
     expect(setup).toHaveClass('inline-flex', 'border');
     expect(refresh).toHaveClass('border');

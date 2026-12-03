@@ -401,7 +401,7 @@
   },
   "coManaged": {
     "trial": {
-      "title": "15-day co-managed Seat trial",
+      "title": "15-day co-managed seat trial",
       "description": "Invite one client technician to work on the boards you choose. The 15 days start at their first sign-in. Access requires an active base subscription or base trial.",
       "terms": "A paid seat costs {{amount}} per month. The trial ends without a charge unless you confirm paid capacity.",
       "status": {
@@ -417,7 +417,7 @@
       "conversionFailed": "The seat conversion did not complete. Review available paid capacity or try checkout again.",
       "deadline": "Seat trial ends {{date}}.",
       "baseUntil": "Current base access ends {{date}}.",
-      "openSetup": "Open client Seat setup",
+      "openSetup": "Open client seat setup",
       "invite": "Invite technician for 15 days",
       "resend": "Resend invitation",
       "replace": "Replace technician",
@@ -428,8 +428,8 @@
       "spareSeatTerms": "Use one available paid seat now. Your recurring pool total stays the same.",
       "confirmSpareSeat": "Confirm use of one paid seat",
       "keepSeat": "Keep this seat",
-      "refresh": "Refresh trial",
-      "returnToTrial": "Return to client Seat trial",
+      "refresh": "Refresh status",
+      "returnToTrial": "Return to client seat trial",
       "notice": {
         "invitationSaved": "Invitation saved. Retry delivery below.",
         "deliveryFailed": "Delivery failed. You can retry.",
@@ -662,7 +662,17 @@
       "capacity": "{{allocated}} of {{count}} co-managed seats allocated.",
       "openClient": "Set up co-managed IT for this client",
       "readOnly": "Co-managed IT is read-only for this workspace. Existing relationships are shown; new setup is not available.",
-      "slaPriorities": "SLA priority mappings"
+      "slaPriorities": "SLA priority mappings",
+      "archive": "Archive",
+      "clientsHeading": "Co-managed clients",
+      "searchPlaceholder": "Search clients…",
+      "accessType": "Access type",
+      "trialBadge": "Free trial",
+      "trialNote": "Free-trial seats are not taken from your purchased seat pool.",
+      "trialSeats": "{{total}} (trial)",
+      "emptyNone": "No co-managed clients yet",
+      "emptyNoneDescription": "Open a client record and set up co-managed IT on its Co-managed tab to see it here.",
+      "clearSearch": "Clear search"
     },
     "provisioning": {
       "administrator": "Administrator",
@@ -1127,12 +1137,19 @@
       }
     },
     "sla": {
-      "title": "Co-managed SLA priorities",
-      "description": "Choose which of your priorities, and so which of your SLA targets, applies when a customer escalates a ticket of each priority.",
+      "title": "SLA priority mappings",
+      "description": "When a client's IT team escalates a ticket to you, choose which of your priorities it gets, and so which of your SLA targets applies.",
       "missingPolicy": "No SLA policy is configured",
       "settings": "Manage SLA policies",
       "mappingFor": "Customer priority {{name}} maps to",
-      "unmapped": "Not mapped"
+      "unmapped": "Not mapped",
+      "loading": "Loading SLA priority mappings…",
+      "emptyTitle": "No escalating clients yet",
+      "emptyDescription": "Mappings apply to clients whose IT team works in their own connected workspace and escalates tickets to you. To connect one, open the client and set up co-managed IT on its Co-managed tab.",
+      "emptyAction": "Go to Clients",
+      "client": "Client",
+      "cardHint": "Changes apply to escalations started after you save; open escalations keep their current target.",
+      "discard": "Discard changes"
     },
     "attachments": {
       "title": "Attachments",
@@ -1305,7 +1322,9 @@
     "whoNeedsSeat": {
       "label": "Who needs a seat?",
       "answer": "Only your clients' technicians. People who just submit tickets are free, and your own technicians are covered by your AlgaPSA licences."
-    }
+    },
+    "backToOverview": "Co-managed IT",
+    "trialSeatsNote": "Your free-trial seat is extra and not counted here."
   },
   "common": {
     "cancel": "Cancel",

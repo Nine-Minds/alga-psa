@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "A carregar…",
+    "loading": "Carregando arquivos…",
     "denied": "Não tem permissão para ver este arquivo.",
     "empty": "Ainda não há arquivos. É criado um quando uma relação termina.",
     "unknownClient": "Cliente sem nome",
@@ -59,7 +59,32 @@
       "integrityFailed": "O anexo original falhou na verificação de integridade"
     },
     "retentionFailuresHeading": "Anexos não retidos",
-    "retentionFailed": "Anexo não retido: {{reason}}"
+    "retentionFailed": "Anexo não retido: {{reason}}",
+    "title": "Arquivo de cogerenciamento",
+    "description": "Um registro somente leitura de relacionamentos de cogerenciamento encerrados: o que foi compartilhado com cada cliente, mantido após o fim do acesso.",
+    "backToOverview": "TI cogerenciada",
+    "backToList": "Todos os arquivos",
+    "opening": "Abrindo…",
+    "loadingMore": "Carregando…",
+    "emptyTitle": "Ainda não há arquivos",
+    "notRetainedHeading": "Não incluído neste arquivo",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Comentário",
+      "privateConversation": "Comentário privado",
+      "handoff": "Escalonamento",
+      "time": "Lançamento de tempo",
+      "workAudit": "Alteração",
+      "workSnapshot": "Instantâneo"
+    },
+    "recordSubtitle": "Arquivado em {{sealed}} · Registros até {{date}} · Somente leitura",
+    "recordSubtitleSameDay": "Arquivado em {{sealed}} · Somente leitura",
+    "untitledTicket": "Ticket",
+    "groupCount": "{{total}} registros",
+    "missingTitle": "Registro de arquivo não encontrado",
+    "missing": "Este registro de arquivo não existe ou não está disponível para este espaço de trabalho."
   },
   "seatEnd": {
     "title": "Encerrar o acordo de assentos de {{name}}?",
