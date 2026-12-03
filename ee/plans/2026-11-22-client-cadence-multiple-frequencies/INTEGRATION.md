@@ -445,3 +445,27 @@ the documented excluded gap. No schemas or generated artifacts changed.
 
 No new browser, DB, external resource, production query, CI polling or push was
 performed. The unrelated evidence directory remains untracked and untouched.
+
+## Copied semiannual pricing boundaries (2026-12-03)
+
+The client-calendar repair above did not cover contract-owned semiannual
+copies. `validateProspectivePricingBoundary` still read the raw frequency,
+rejecting the canonical `semi-annually` spelling persisted by the copy resolver.
+It now uses `canonicalCadenceName`, matching boundary resolution and preserving
+the existing anniversary calculation and billed-history guards.
+
+The new `contractLinePresetCopy.semiannualBoundary.test.ts` calls the actual
+transactional preset-copy service with mocked persistence, then feeds its
+persisted cadence into boundary resolution and validation without materialized
+periods. All four semiannual spellings are covered for contract-owned sources
+and client-owned sources explicitly resolved to contract cadence. The copied
+90000 rate is preserved; the January 1, 2027 boundary is accepted when evaluated
+on October 6, 2026, while off-cycle and mid-period dates are rejected. The
+existing contract-owned boundary cases now validate the resolved date too.
+
+Before the fix, nine regressions failed with the reviewer's materialization
+refusal. Afterward, 88 tests passed across the copy, boundary and cadence-wiring
+suites. Billing application and tooling TypeScript checks and whitespace checks
+passed. No schema, generated artifact, engine amount or client calendar changed.
+Prior reproduction and browser evidence are reused; no new database, browser,
+external resource, production query, CI polling or push was performed.

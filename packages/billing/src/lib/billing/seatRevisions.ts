@@ -284,8 +284,8 @@ export async function validateProspectivePricingBoundary(trx: Knex.Transaction, 
   }
   const anchor = last?.service_period_start ?? assignments[0]?.start_date;
   if (!anchor) return assignments.length ? 'Materialize a service period to establish the pricing boundary.' : null;
-  const frequency = line.billing_frequency;
-  const months = ({monthly: 1, quarterly: 3, semi_annually: 6, semiannually: 6, annually: 12, yearly: 12} as Record<string, number>)[frequency];
+  const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
+  const months = ({monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12} as Record<string, number>)[frequency];
   if (!months) return 'Materialize the future service period before changing this billing cadence.';
   const anchorDay = toPlainDate(toBoundaryDay(anchor));
   const distance = (day.year - anchorDay.year) * 12 + day.month - anchorDay.month;

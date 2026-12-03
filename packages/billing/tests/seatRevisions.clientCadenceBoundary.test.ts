@@ -143,7 +143,7 @@ describe('next editable boundary without materialized line periods', () => {
 
   it.each(['quarterly', 'semi-annually', 'semi_annually', 'semiannually', 'annually', 'yearly'])('preserves contract-owned %s cadence', async (storedFrequency) => {
     const fixture = dormantLineBoundaryFixture('weekly', { storedFrequency, cadenceOwner: 'contract' });
-    expect(await resolve(fixture)).toBe('2027-01-01');
+    await expectEditable(fixture, '2027-01-01');
     expect(fixture.table.mock.calls.map(([name]) => name)).not.toContain('clients');
   });
 

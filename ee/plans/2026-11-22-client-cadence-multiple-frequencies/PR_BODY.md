@@ -935,3 +935,19 @@ No schema changed, so existing generated API artifacts remain applicable.
 No browser, database, production query, CI polling or push was performed in this
 repair round. The REST client-cycle writer remains the documented out-of-scope
 gap. Existing invoice/browser evidence and integration commits are preserved.
+
+### Semiannual copy-to-edit regression
+
+Prospective pricing validation now canonicalizes contract-owned frequencies with
+the same helper as boundary resolution. A copied `semiannually` or
+`semi_annually` preset, persisted as `semi-annually`, accepts its next half-year
+boundary even without materialized service periods. Rates and billing calendars
+are unchanged. Regression coverage runs the actual preset-copy service with
+mocked persistence through boundary resolution and validation, for all four
+semiannual spellings and both original contract cadence and explicit conversion
+to contract cadence. Invalid dates remain rejected.
+
+Validation: nine regression cases failed before the fix; afterward all 88 tests
+across the copy, boundary and cadence-wiring suites passed. Billing application
+and tooling TypeScript checks and whitespace checks passed. No fresh browser or
+database verification was needed for this validator-only change.
