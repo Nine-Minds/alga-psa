@@ -1314,6 +1314,7 @@ const loadWorkflowScheduleStateMap = async (
 const auditWorkflowEvent = async (
   knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
   user: AuthUser,
+  tenant: string,
   params: {
     operation: string;
     tableName: 'workflow_definitions' | 'workflow_runs';
@@ -1324,38 +1325,18 @@ const auditWorkflowEvent = async (
   }
 ) => {
   const roleNames = user.roles?.map((role) => role.role_name) ?? [];
-  const tenantId = typeof user.tenant === 'string' && user.tenant.trim().length ? user.tenant : null;
-
-  if (!tenantId) {
-    await auditLog(knex, {
-      userId: user.user_id,
-      operation: params.operation,
-      tableName: params.tableName,
-      recordId: params.recordId,
-      changedData: params.changedData ?? {},
-      details: {
-        ...params.details,
-        actorRoles: roleNames,
-        source: params.source ?? 'api'
-      }
-    });
-    return;
-  }
-
-  await knex.transaction(async (trx) => {
-    await trx.raw("select set_config('app.current_tenant', ?, true)", [tenantId]);
-    await auditLog(trx, {
-      userId: user.user_id,
-      operation: params.operation,
-      tableName: params.tableName,
-      recordId: params.recordId,
-      changedData: params.changedData ?? {},
-      details: {
-        ...params.details,
-        actorRoles: roleNames,
-        source: params.source ?? 'api'
-      }
-    });
+  await auditLog(knex, {
+    tenant,
+    userId: user.user_id,
+    operation: params.operation,
+    tableName: params.tableName,
+    recordId: params.recordId,
+    changedData: params.changedData ?? {},
+    details: {
+      ...params.details,
+      actorRoles: roleNames,
+      source: params.source ?? 'api'
+    }
   });
 };
 
@@ -1600,7 +1581,7 @@ export const createWorkflowDefinitionAction = withAuth(async (user, { tenant }, 
     updated_by: user.user_id
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_create',
     tableName: 'workflow_definitions',
     recordId: record.workflow_id,
@@ -2062,7 +2043,7 @@ export const updateWorkflowDefinitionDraftAction = withAuth(async (user, { tenan
     return throwHttpError(404, 'Not found');
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_update',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2117,7 +2098,7 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
     });
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_metadata_update',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2287,7 +2268,7 @@ export const deleteWorkflowDefinitionAction = withAuth(async (
     };
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_delete',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2496,7 +2477,7 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
     }
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_publish',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2747,7 +2728,7 @@ export const startWorkflowRunAction = withAuth(async (user, { tenant }, input: u
       reason: error.reason,
       message: error.message
     });
-    await auditWorkflowEvent(knex, user, {
+    await auditWorkflowEvent(knex, user, tenant, {
       operation: 'workflow_run_start',
       tableName: 'workflow_runs',
       recordId: error.runId,
@@ -2788,7 +2769,7 @@ export const startWorkflowRunAction = withAuth(async (user, { tenant }, input: u
   }
 
   const run = await WorkflowRunModelV2.getById(knex, launchResult.runId, tenant);
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_start',
     tableName: 'workflow_runs',
     recordId: launchResult.runId,
@@ -3504,7 +3485,7 @@ export const cancelWorkflowRunAction = withAuth(async (user, { tenant }, input: 
     source: parsed.source ?? 'api'
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_cancel',
     tableName: 'workflow_runs',
     recordId: parsed.runId,
@@ -3602,7 +3583,7 @@ export const resumeWorkflowRunFromQuotaPauseAction = withAuth(async (user, { ten
     source: parsed.source ?? 'api',
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_resume',
     tableName: 'workflow_runs',
     recordId: parsed.runId,
@@ -3665,7 +3646,7 @@ export const replayWorkflowRunAction = withAuth(async (user, { tenant }, input: 
     source: parsed.source ?? 'api'
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_replay',
     tableName: 'workflow_runs',
     recordId: run.run_id,
