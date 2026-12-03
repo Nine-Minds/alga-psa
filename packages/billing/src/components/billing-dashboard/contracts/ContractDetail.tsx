@@ -55,6 +55,7 @@ import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCa
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
 import {
   ClientCadenceFrequencyNotice,
+  ClientCadenceCycleUnavailableNotice,
   ContractCadenceFrequencyNotice,
 } from './ClientCadenceFrequencyNotice';
 import { AssignmentBillingProfileField } from './AssignmentBillingProfileField';
@@ -359,7 +360,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // lines on the contract's own schedule", and saving the card on that
   // assumption would rewrite the stored frequency of a contract that has them.
   const headerFrequencyFollowsClient =
-    contractClientBillingCycle !== null && summary !== null && summary.billedContractCadenceLineCount === 0;
+    summary !== null && summary.billedClientCadenceLineCount > 0 && summary.billedContractCadenceLineCount === 0;
   // What the contract actually bills on, derived from the lines' effective
   // schedules rather than the stored header value: a contract whose only line
   // is a quarterly contract-cadence line bills quarterly even though quick add
@@ -1876,11 +1877,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       </div>
                       <div className="space-y-1">
                         {headerFrequencyFollowsClient ? (
+                          <>
+                          {!contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice />}
                           <ClientCadenceFrequencyNotice
                             clientBillingCycle={contractClientBillingCycle}
                             pointerTarget="contract-lines-tab"
                             automationId="contract-detail-client-cadence-frequency"
                           />
+                          </>
                         ) : headerFrequencyFollowsLines ? (
                           <ContractCadenceFrequencyNotice
                             billedFrequency={
