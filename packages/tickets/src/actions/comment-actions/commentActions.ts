@@ -34,6 +34,7 @@ import {
   type CommentEmailRecipientsInput,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../../lib/ticketRecordAuthorization';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
 import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../../lib/commentVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
@@ -659,6 +660,15 @@ async function assertMayChangeComment(
   tenant: string,
   operation: 'update' | 'delete',
 ): Promise<void> {
+  // A subject a built-in rule resolver governs (a co-managed seat technician) works a ticket's conversation, not
+  // the ticket's lifecycle: removing their own comment is an update of a ticket they may work, as it is on a
+  // project task (withTaskCommentAccess), and never reaches anyone else's comment. Everyone else keeps the
+  // delete-specific ticket rules below.
+  if (operation === 'delete' && existing.ticket_id && await isResolverGovernedUser(trx, { tenant, user: user as any })) {
+    await assertMayChangeComment(trx, user, existing, tenant, 'update');
+    if (existing.user_id !== user.user_id) throw new Error('You can only delete your own comments');
+    return;
+  }
   // authorizeTicketRecordAccess performs the coarse delete permission check
   // itself after its per-record decision. Keep update's coarse RBAC check here,
   // where the record authorization kernel intentionally evaluates only the
@@ -672,7 +682,14 @@ async function assertMayChangeComment(
   // Every principal is denied indistinguishably when the ticket is no longer
   // visible, even if the comment author still matches.
   if (existing.ticket_id) {
-    await authorizeTicketRecordAccessConcealed({ trx, tenant, user: user as any, ticketId: existing.ticket_id, action: operation, conceal: 'all' });
+    await authorizeTicketRecordAccessConcealed({ trx, tenant, user: user as any, ticketId: existing.ticket_id, action: operation, conceal: 'all' })
+      .catch((error: unknown) => {
+        // The ticket's delete rule stands in for the comment's: report the refusal as the comment's.
+        if (error instanceof Error && error.message === 'Permission denied: Cannot delete ticket') {
+          throw new Error('Permission denied: Cannot delete comment');
+        }
+        throw error;
+      });
   }
   if (existing.actor_reference_id) throw new Error('This comment belongs to a co-managed collaborator and cannot be changed here.');
   if (existing.user_id === user.user_id) return;
