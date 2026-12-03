@@ -1,5 +1,7 @@
 'use server';
 
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -56,6 +58,7 @@ export const setUsageMeasurementMode = withAuth(
     try {
       const { knex } = await createTenantKnex();
       const result = await knex.transaction(async (trx) => {
+        await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
         const transition = await setUsageMeasurementModeInTransaction({ trx, tenant, input });
         if (!transition.ok) {
           return actionError(transition.error);
@@ -76,5 +79,8 @@ export const setUsageMeasurementMode = withAuth(
 export const getNextContractServiceBoundary = withAuth(async (user, {tenant}, contractLineId: string) => {
   if (!(await hasPermission(user, 'billing', 'read'))) return permissionError('Permission denied: billing read required');
   const {knex} = await createTenantKnex();
-  return knex.transaction(trx => resolveNextUnbilledSeatBoundary({trx, tenant, contractLineId}));
+  return knex.transaction(async trx => {
+    await assertContractLineClientScope(trx, tenant, user, contractLineId);
+    return resolveNextUnbilledSeatBoundary({trx, tenant, contractLineId});
+  });
 });

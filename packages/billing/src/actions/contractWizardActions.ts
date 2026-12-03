@@ -1589,9 +1589,7 @@ async function runClientContractWizardSave(
     // Under client cadence the engine derives every service period from the
     // client's billing cycle and never reads a frequency, so the client's cycle
     // is what the lines and the header below are recorded with.
-    const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')
-      .where({ client_id: submission.client_id })
-      .first('billing_cycle')) as { billing_cycle?: string | null } | undefined)?.billing_cycle ?? null;
+    const clientBillingCycle = await readScopedClientBillingCycle(trx, tenant, user, submission.client_id);
     // The contract's own stored frequency IS the client's cycle when the
     // contract follows the client schedule — the wizard states that instead of
     // offering a choice, and a template's default frequency (copied onto the

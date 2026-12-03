@@ -3,6 +3,7 @@
  * Comprehensive service layer for contract line operations with validation, business logic, and API integration
  */
 
+import { assertContractLineClientScope, assertContractClientScope } from '@alga-psa/billing/lib/billing/contractLineClientScope';
 import { Knex } from 'knex';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
@@ -850,6 +851,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Validate plan exists
         const plan = await this.getExistingPlan(planId, context, trx);
         
@@ -992,6 +994,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Get existing configuration
         const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
           .where('contract_line_id', planId)
@@ -1837,6 +1840,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
     await this.validateContractExists(contractId, context, trx);
+    await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
 
     try {
       return await repositoryAddContractLine(
@@ -2205,6 +2209,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), data.source_contract_line_id);
       // Get source plan
       const sourcePlan = await this.getExistingPlan(data.source_contract_line_id, context, trx);
       
@@ -2261,6 +2266,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         contractLineId: newPlan.contract_line_id,
         sourceRunPrefix: 'api_contract_line_copy',
       });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, newPlan.contract_line_id);
       
       return addHateoasLinks(newPlan, this.generatePlanLinks(newPlan.contract_line_id, context)) as ContractLineResponse;
     });
@@ -3117,6 +3123,17 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
+    const prepaid = await tenantDb(trx, context.tenant).table('contract_line_prepaid_blocks')
+      .where({ contract_line_id: sourcePlanId }).first();
+    if (prepaid) {
+      // Copy configuration, never the source's issued or consumed blocks.
+      const { created_at, updated_at, ...configuration } = prepaid;
+      await tenantDb(trx, context.tenant).table('contract_line_prepaid_blocks').insert({
+        ...configuration,
+        contract_line_id: targetPlanId,
+      });
+    }
+
     // Copy fixed plan configuration if exists
     const fixedConfigModel = new ContractLineFixedConfig(trx, context.tenant);
     const fixedConfig = await fixedConfigModel.getByPlanId(sourcePlanId);

@@ -9,7 +9,7 @@ import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contra
 import { resolveNextUnbilledSeatBoundary } from '../src/lib/billing/seatRevisions';
 import { dormantLineBoundaryFixture } from './helpers/dormantLineBoundaryFixture';
 
-vi.mock('@alga-psa/db', () => ({ tenantDb: (trx: unknown) => trx }));
+vi.mock('@alga-psa/db', () => ({ tenantDb: (trx: unknown) => trx, getTenantContext: () => 'tenant-1' }));
 
 const actionMocks = vi.hoisted(() => ({
   saveContractLineEdit: vi.fn(),

@@ -199,6 +199,28 @@ describe.runIf(enabled)('REST cadence resolution persists its invoicing schedule
     copy_services: false, copy_configurations: false, divergent_frequency_resolution: resolution,
   }, context()));
 
+  it('copies prepaid configuration and creates issuances in the copy transaction', async () => {
+    await trx('contracts').where({ tenant, contract_id: contractId }).update({ status: 'active' });
+    await trx('contract_lines').where({ tenant, contract_line_id: lineId }).update({
+      contract_line_type: 'Hourly', billing_frequency: 'monthly', cadence_owner: 'client',
+    });
+    await trx('contract_line_prepaid_blocks').insert({
+      tenant, contract_line_id: lineId, block_minutes: 2400, block_price: 440000,
+      expiry_months: 12, trigger_on_exhaustion: true, trigger_threshold_percent: 20,
+      trigger_on_expiry: true, trigger_on_renewal: false, replenishment_tier: 'auto_issue',
+    });
+    const copy = await scoped(() => service.copyPlan({
+      source_contract_line_id: lineId, new_contract_line_name: 'Prepaid copy',
+      copy_services: false, copy_configurations: true,
+    }, context()));
+    expect(await trx('contract_line_prepaid_blocks')
+      .where({ tenant, contract_line_id: copy.contract_line_id }).first()).toMatchObject({ block_minutes: 2400 });
+    const issuances = await trx('contract_line_block_issuances')
+      .where({ tenant, contract_line_id: copy.contract_line_id });
+    expect(issuances.length).toBeGreaterThan(0);
+    expect(issuances.every(row => row.client_contract_id === assignmentId)).toBe(true);
+  });
+
   it.each(['contract-cadence', 'client-period'] as const)('persists invoice-selectable periods for a live REST copy resolved as %s', async (resolution) => {
     const source = await trx('contract_lines').where({ tenant, contract_line_id: lineId }).first();
     const copy = await copyPlan(resolution);

@@ -1,5 +1,7 @@
 'use server';
 
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { IContractLineServiceRateTier, IUserTypeRate, IContractLineServiceConfiguration, IContractLineServiceFixedConfig, IContractLineServiceHourlyConfig, IContractLineServiceUsageConfig, IContractLineServiceBucketConfig } from '@alga-psa/types';
 import { IContractLineService } from '@alga-psa/types';
@@ -291,8 +293,9 @@ export const addServiceToContractLine = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return await withTransaction(db, (trx: Knex.Transaction) =>
-      addServiceToContractLineInTransaction(
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      return addServiceToContractLineInTransaction(
         trx,
         tenant,
         user,
@@ -303,8 +306,8 @@ export const addServiceToContractLine = withAuth(async (
         configType,
         typeConfig,
         rateTiers,
-      )
-    );
+      );
+    });
   } catch (error) {
     console.error(`Error adding service ${serviceId} to contract line ${contractLineId}:`, error);
     const expected = contractLineServiceActionErrorFrom(error);
@@ -339,6 +342,7 @@ export const updateContractLineService = withAuth(async (
       throw new Error('tenant context not found');
     }
     return withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
       if (await findTemplateLine(trx, tenant, contractLineId)) {
         if (rateTiers && rateTiers.length > 0) {
@@ -485,6 +489,7 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, changes);
       return true;
     });

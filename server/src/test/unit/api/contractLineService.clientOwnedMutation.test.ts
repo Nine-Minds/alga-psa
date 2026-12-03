@@ -92,6 +92,7 @@ vi.mock('server/src/lib/repositories/contractLineRepository', () => ({
 function attachmentTransaction(liveContractLineId?: string) {
   return (table: string) => ({
     where: (column: string, id: string) => ({
+      select: async () => [],
       async first() {
         if (table === 'contracts' && column === 'contract_id' && id === 'cloned-contract-1') {
           return { contract_id: id };

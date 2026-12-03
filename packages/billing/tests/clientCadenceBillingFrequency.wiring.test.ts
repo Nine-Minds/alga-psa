@@ -12,7 +12,7 @@ const read = (relative: string) => readFileSync(path.resolve(__dirname, relative
 describe('client-cadence frequency: every write path is wired', () => {
   it('the contract wizard reads the client cycle and persists the resolved frequency', () => {
     const source = read('../src/actions/contractWizardActions.ts');
-    expect(source).toContain("const clientBillingCycle = ((await tenantDb(trx, tenant).table('clients')");
+    expect(source).toContain("const clientBillingCycle = await readScopedClientBillingCycle(trx, tenant, user, submission.client_id);");
     expect(source).toContain('clientBillingCycle,');
     expect(source).toContain('billing_frequency: fixedLinePolicy.billingFrequency ?? \'monthly\'');
     // Every line kind resolves its own frequency by owner. In particular, a
@@ -379,9 +379,9 @@ describe('client-cadence frequency: the authoring screens', () => {
     const detail = read('../src/components/billing-dashboard/contracts/ContractDetail.tsx');
     // The select only survives where a line bills on the contract's own schedule.
     expect(detail).toContain(
-      "contractClientBillingCycle !== null && summary !== null && summary.billedContractCadenceLineCount === 0",
+      "summary !== null && summary.billedClientCadenceLineCount > 0 && summary.billedContractCadenceLineCount === 0",
     );
-    expect(detail).toContain('headerFrequencyFollowsClient ? (\n                          <ClientCadenceFrequencyNotice');
+    expect(detail).toContain('!contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice');
     expect(detail).toContain('pointerTarget="contract-lines-tab"');
     // The stat is derived from the lines' effective schedules: a contract whose
     // only line is a quarterly contract-cadence line never reads the monthly
