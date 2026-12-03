@@ -502,7 +502,8 @@
       "role": "Rola",
       "rolePlaceholder": "np. Manager, Developer itd.",
       "notes": "Notatki",
-      "notesPlaceholder": "Dodaj dodatkowe notatki o kontakcie..."
+      "notesPlaceholder": "Dodaj dodatkowe notatki o kontakcie...",
+      "client": "Klient *"
     },
     "status": {
       "label": "Status",
@@ -540,7 +541,13 @@
       "validationPrefix": "Popraw następujące:",
       "emailExistsPrefix": "E-mail już istnieje:",
       "invalidReferencePrefix": "Nieprawidłowe odwołanie:",
-      "systemPrefix": "Błąd systemu:"
+      "systemPrefix": "Błąd systemu:",
+      "clientRequired": "Klient jest wymagany"
+    },
+    "duplicate": {
+      "message": "Kontakt z tym adresem e-mail już istnieje.",
+      "existing": "Istniejący kontakt: {{name}}",
+      "useExisting": "Użyj istniejącego kontaktu"
     }
   },
   "contactDetailsEdit": {
@@ -1025,7 +1032,8 @@
       "field": "pole",
       "locationClientMismatch": "Ta lokalizacja należy do innego klienta.",
       "importLocationUnknown": "Nie można zaimportować {{name}}: lokalizacja „{{location}}” nie istnieje dla tego klienta",
-      "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu"
+      "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu",
+      "emailInUse": "Ten adres e-mail jest już używany."
     }
   },
   "portal": {

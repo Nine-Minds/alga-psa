@@ -55,6 +55,7 @@ import { isTeamActionError } from '@alga-psa/teams/actions/team-actions/teamActi
 import type { ITeam } from '@alga-psa/types';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { useContactCreatePermission } from '../hooks/useContactCreatePermission';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import QuickAddCategory from './QuickAddCategory';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
@@ -222,6 +223,7 @@ export function QuickAddTicket({
 }: QuickAddTicketProps) {
   const router = useRouter();
   const { data: session } = useSession();
+  const canCreateContact = useContactCreatePermission();
   const { renderQuickAddClient, renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
   const [error, setError] = useState<string | null>(null);
@@ -1756,7 +1758,7 @@ export function QuickAddTicket({
                           : t('quickAdd.selectContact', 'Select contact')
                       }
                       buttonWidth="full"
-                      onAddNew={() => setIsQuickAddContactOpen(true)}
+                      onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   )}
                   {clientId && (

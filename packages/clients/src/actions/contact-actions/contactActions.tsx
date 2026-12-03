@@ -28,7 +28,7 @@ import {
   isMspUser,
 } from '../../lib/authHelpers';
 import type { IBoard } from '@alga-psa/types';
-import { assertContactCreateAllowed, createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
+import { assertContactCreateAllowed, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { assertContactIsNotSharedMailbox, deleteContactCascade, ContactModel, CreateContactInput, UpdateContactInput } from '@alga-psa/shared/models/contactModel';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -55,6 +55,7 @@ import {
   normalizePhone,
   parseSubmittedFields
 } from '@alga-psa/validation';
+import { CONTACT_EMAIL_IN_USE_MESSAGE_KEY } from '../../lib/contactActionErrorCodes';
 import { collectReportContactIds } from '../../lib/managerSubtree';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { attachContactLocations } from '../../lib/contactLocations';
@@ -234,6 +235,11 @@ async function contactEmailConflictMessageFrom(error: unknown): Promise<string |
 }
 
 async function contactUpdateActionErrorFrom(error: unknown): Promise<ContactUpdateActionError | null> {
+  // Before the generic EMAIL_EXISTS handling: the create command's in-use refusal carries an English
+  // message and no key, and names no one.
+  if (isContactEmailInUseError(error)) {
+    return actionError(await contactText('errors.contact.emailInUse'), CONTACT_EMAIL_IN_USE_MESSAGE_KEY);
+  }
   const localized = localizedContactActionError(error);
   if (localized) return localized;
   if (isContactLocationClientMismatch(error)) {
@@ -390,7 +396,7 @@ type ContactImportData = Omit<Partial<IContact>, 'additional_email_addresses' | 
 
 export type AddContactResult =
   | { success: true; contact: IContact }
-  | { success: false; error: string };
+  | { success: false; error: string; errorKey?: string };
 
 function getDerivedDefaultPhone(contact: Pick<IContact, 'default_phone_number' | 'phone_numbers'>): string {
   return contact.default_phone_number
@@ -697,6 +703,15 @@ export const addContact = withAuth(async (
     return { success: true, contact: created };
   } catch (err) {
     console.error('Error adding contact:', err);
+
+    if (isContactEmailInUseError(err)) {
+      // Keeps the EMAIL_EXISTS prefix for legacy callers; the key is what the form branches on.
+      return {
+        success: false,
+        error: `EMAIL_EXISTS: ${await contactText('errors.contact.emailInUse')}`,
+        errorKey: CONTACT_EMAIL_IN_USE_MESSAGE_KEY,
+      };
+    }
 
     return {
       success: false,

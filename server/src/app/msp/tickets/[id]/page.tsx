@@ -2,6 +2,7 @@ import React from 'react';
 import { cache } from 'react';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { Suspense } from 'react';
 import { TicketDetailsSkeleton } from '@alga-psa/tickets/components/ticket/TicketDetailsSkeleton';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
@@ -158,6 +159,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       displaySettings,
       tags,
       onMyActivityList,
+      canCreateContact,
     ] = await Promise.all([
       getConsolidatedTicketData(id, capabilities),
       firstPaintPreloads.surveySummary,
@@ -172,6 +174,9 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       // The hero's personal "My group" chip (MSP only): answered here so it is on the first paint
       // rather than popping in above the hero form once a client check returns.
       isAlgaDesk ? Promise.resolve(null) : isActivityOnMyList('ticket', id).catch(() => null),
+      // `contact:create` for the contact picker's "Add new": the same rbac check the contact create action
+      // enforces, resolved in this batch so the button is on the first paint. null on error -> client fallback.
+      hasPermission(user, 'contact', 'create').catch(() => null),
     ]);
 
     const ticketDataError = getActionErrorMessage(ticketData);
@@ -213,6 +218,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       autoCloseState,
       canViewCommentMetadataDebug: permissions ? hasAdminSettingsViewAccess(permissions) : null,
       canManageWorkflows: permissions ? hasWorkflowManageAccess(permissions) : null,
+      canCreateContact,
       canApplyChecklistTemplates: permissions ? hasChecklistTemplateApplyAccess(permissions) : null,
       teams: safeTeams,
       displaySettings,

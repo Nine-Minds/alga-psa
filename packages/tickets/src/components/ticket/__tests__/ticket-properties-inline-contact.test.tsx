@@ -15,6 +15,13 @@ const getUserContactIdMock = vi.fn();
 
 vi.mock('../TicketStopwatchControls', () => ({ TicketStopwatchControls: () => null }));
 
+// The real useContactCreatePermission hook runs; only the server permission check is stubbed, so the
+// tests below exercise the gate end to end from the permission result to the picker's Add new.
+const checkCurrentUserPermissionsMock = vi.fn();
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
+}));
+
 vi.mock('next/server', () => ({
   NextRequest: class NextRequest {},
   NextResponse: {
@@ -351,7 +358,9 @@ describe('TicketProperties quick add contact', () => {
     getContactAvatarUrlActionMock.mockReset();
     getUserAvatarUrlsBatchActionMock.mockReset();
     getUserContactIdMock.mockReset();
+    checkCurrentUserPermissionsMock.mockReset();
 
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'create', granted: true }]);
     getScheduledHoursForTicketMock.mockResolvedValue({ scheduledHours: 0 });
     getTicketAppointmentRequestsMock.mockResolvedValue([]);
     getTicketingDisplaySettingsMock.mockResolvedValue({ date_time_format: 'MMM d, yyyy h:mm a' });
@@ -375,5 +384,63 @@ describe('TicketProperties quick add contact', () => {
       expect(screen.getByTestId('quick-add-contact-dialog')).toBeInTheDocument();
       expect(screen.getByTestId('quick-add-contact-client')).toHaveTextContent('ticket-client-1');
     });
+  });
+
+  it('T009: the contact picker offers no Add new to a user without contact:create', async () => {
+    checkCurrentUserPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'create', granted: false }]);
+    const view = render(<TicketProperties {...defaultProps()} />);
+
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+    expect(await screen.findByTestId('contact-picker')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(checkCurrentUserPermissionsMock).toHaveBeenCalledWith([{ resource: 'contact', action: 'create' }]),
+    );
+    // Let the resolved permission settle into state before asserting the absence.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByRole('button', { name: '+ Add new contact' })).toBeNull();
+    expect(screen.queryByTestId('quick-add-contact-dialog')).toBeNull();
+  });
+
+  it('T009: the contact picker offers Add new to a user granted contact:create', async () => {
+    const view = render(<TicketProperties {...defaultProps()} />);
+
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+
+    expect(await screen.findByRole('button', { name: '+ Add new contact' })).toBeInTheDocument();
+    expect(checkCurrentUserPermissionsMock).toHaveBeenCalledWith([{ resource: 'contact', action: 'create' }]);
+  });
+
+  it('T009: the contact picker offers no Add new when the permission check fails', async () => {
+    checkCurrentUserPermissionsMock.mockRejectedValue(new Error('permission service unavailable'));
+    const view = render(<TicketProperties {...defaultProps()} />);
+
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+    expect(await screen.findByTestId('contact-picker')).toBeInTheDocument();
+    await waitFor(() => expect(checkCurrentUserPermissionsMock).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByRole('button', { name: '+ Add new contact' })).toBeNull();
+  });
+
+  it('T009: a bootstrap canCreateContact=true offers Add new on first render with no client check', async () => {
+    checkCurrentUserPermissionsMock.mockReturnValue(new Promise(() => {}));
+    const view = render(<TicketProperties {...defaultProps()} canCreateContact />);
+
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+
+    expect(screen.getByRole('button', { name: '+ Add new contact' })).toBeInTheDocument();
+    expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
+  });
+
+  it('T009: a bootstrap canCreateContact=false offers no Add new and makes no client check', async () => {
+    const view = render(<TicketProperties {...defaultProps()} canCreateContact={false} />);
+
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+    expect(await screen.findByTestId('contact-picker')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByRole('button', { name: '+ Add new contact' })).toBeNull();
+    expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
   });
 });
