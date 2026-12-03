@@ -132,6 +132,45 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     ]);
   });
 
+  it('updates the schedule notice and rate label while retaining both cadence choices', () => {
+    render(<Harness view={makeView({ frequency: 'quarterly' })} />);
+    const clientNotice = "Lines follow the client's billing schedule (monthly).";
+    const contractNotice = "Lines bill quarterly on the contract's own schedule.";
+    expect(screen.getByText(clientNotice)).toBeInTheDocument();
+    expect(screen.queryByText(/open the Contract Lines tab/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /on the contract’s own schedule/ }));
+    expect(screen.getByText(contractNotice)).toBeInTheDocument();
+    expect(screen.queryByText(clientNotice)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This line invoices on the client billing schedule/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/per client billing period/)).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /on the contract’s own schedule/ })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: /every monthly \(client schedule\)/ }));
+    expect(screen.getByText(clientNotice)).toBeInTheDocument();
+    expect(screen.queryByText(contractNotice)).not.toBeInTheDocument();
+    expect(screen.getByText('Fixed base rate (per client billing period (monthly))')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /every monthly \(client schedule\)/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /on the contract’s own schedule/ })).toBeInTheDocument();
+  });
+
+  it('honors a resumed contract-cadence choice even when the frequencies match', () => {
+    render(
+      <CurrencyFormatProvider currencyCode="USD">
+        <TemplateLinesStep
+          view={makeView({ frequency: 'monthly' })}
+          isLoading={false}
+          loadError={null}
+          edits={[{ template_line_id: 'l1', divergent_frequency_resolution: 'contract-cadence' }]}
+          onChange={vi.fn()}
+        />
+      </CurrencyFormatProvider>,
+    );
+    expect(screen.getByText("Lines bill monthly on the contract's own schedule.")).toBeInTheDocument();
+    expect(screen.queryByText(/Lines follow the client's billing schedule/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/per client billing period/)).not.toBeInTheDocument();
+  });
+
   it('qualifies a mixed fixed bundle amount and its additional unit charges before approval', () => {
     const view = makeView({ frequency: 'quarterly' });
     view.lines[0].services.push({

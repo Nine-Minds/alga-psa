@@ -308,7 +308,9 @@ function TemplateLinesBody({
         // per CLIENT period whatever its own frequency says, so this step names
         // the cycle instead of offering a frequency the engine ignores — and
         // asks, before anything is written, when the two differ.
-        const followsClientSchedule = (line.cadence_owner ?? 'client') === 'client';
+        const templateFollowsClientSchedule = (line.cadence_owner ?? 'client') === 'client';
+        const followsClientSchedule =
+          templateFollowsClientSchedule && edit.divergent_frequency_resolution !== 'contract-cadence';
         const cadenceIntent = templateLineClientCadenceIntent(line, view.client_billing_cycle, edit);
         const unsupportedContractCadenceFrequency = unsupportedContractCadenceTemplateFrequency(line, edit);
         const rateInContractCurrency = line.line_type !== 'Fixed' || lineRate == null ? null : contractMoney(lineRate);
@@ -339,13 +341,29 @@ function TemplateLinesBody({
                   onChange={(event) => patchLine(lineId, { line_name: event.target.value })}
                 />
               </div>
-              {followsClientSchedule ? (
+              {templateFollowsClientSchedule ? (
                 <div className="space-y-2">
-                  <ClientCadenceFrequencyNotice
-                    clientBillingCycle={view.client_billing_cycle}
-                    pointerTarget="contract-lines-tab"
-                    automationId={`tpl-line-client-cadence-${lineId}`}
-                  />
+                  {!followsClientSchedule ? (
+                    <p className="text-sm text-[rgb(var(--color-text-600))]">
+                      {t('clientCadenceFrequency.contractCadenceLinesBill', {
+                        defaultValue: "Lines bill {{frequency}} on the contract's own schedule.",
+                        frequency: formatCadenceName(edit.billing_frequency ?? line.billing_frequency),
+                      })}
+                    </p>
+                  ) : cadenceIntent?.status === 'choice-required' ? (
+                    <p className="text-sm text-[rgb(var(--color-text-600))]">
+                      {t('clientCadenceFrequency.followsClientSchedule', {
+                        defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
+                        cycle: formatCadenceName(cadenceIntent.clientCycle),
+                      })}
+                    </p>
+                  ) : (
+                    <ClientCadenceFrequencyNotice
+                      clientBillingCycle={view.client_billing_cycle}
+                      pointerTarget="contract-lines-tab"
+                      automationId={`tpl-line-client-cadence-${lineId}`}
+                    />
+                  )}
                   {cadenceIntent?.status === 'unsupported' && (
                     <Alert variant="destructive" id={`tpl-line-frequency-unsupported-${lineId}`}>
                       <AlertDescription>{intentMessage(cadenceIntent)}</AlertDescription>
@@ -356,7 +374,9 @@ function TemplateLinesBody({
                       className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3"
                       data-automation-id={`tpl-line-frequency-choice-${lineId}`}
                     >
-                      <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(cadenceIntent)}</p>
+                      {!edit.divergent_frequency_resolution && (
+                        <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(cadenceIntent)}</p>
+                      )}
                       {line.line_type === 'Fixed' && (
                         <p className="text-sm">{t('divergentPresetFrequency.bundleRateScope', {
                           defaultValue: 'Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule.',
@@ -452,7 +472,7 @@ function TemplateLinesBody({
                       t('wizardTemplateLines.fixedBaseRate', { defaultValue: 'Fixed base rate' }),
                       // The amount is charged once per CLIENT period under client
                       // cadence, so the label says which period that is.
-                      followsClientSchedule && edit.divergent_frequency_resolution !== 'contract-cadence'
+                      followsClientSchedule
                         ? `(${clientPeriodRateLabel})`
                         : '',
                     ].filter(Boolean).join(' ')
