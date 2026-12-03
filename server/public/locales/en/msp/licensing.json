@@ -474,7 +474,8 @@
         "arrangementGone": "This seat arrangement is no longer active. Refresh to see its state.",
         "generic": "That did not work. Refresh and try again.",
         "load": "Could not load the choices. Refresh and try again.",
-        "submit": "The request may not have finished. Try again; it will not be applied twice."
+        "submit": "The request may not have finished. Try again; it will not be applied twice.",
+        "assignmentGone": "This technician no longer holds a seat. Refresh to see the current list."
       },
       "purchase": {
         "checking": "Checking the pool…",
@@ -525,7 +526,11 @@
         "invite": "Invite technician",
         "withdrawTitle": "Withdraw invitation",
         "withdrawMessage": "Withdraw the invitation for {{email}}? The seat goes back to this arrangement.",
-        "withdrawn": "Invitation withdrawn."
+        "withdrawn": "Invitation withdrawn.",
+        "revoke": "Revoke seat",
+        "revokeTitle": "Revoke seat",
+        "revokeMessage": "Revoke the seat held by {{email}}? They are signed out, their account is deactivated, and the seat goes back to this arrangement.",
+        "revoked": "Seat revoked."
       },
       "panel": {
         "title": "Seat arrangement",

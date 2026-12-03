@@ -54,7 +54,9 @@ export type CoManagedSeatCondition =
   /** Every ticket the record is attached to is one the technician can see (own client, board in scope). */
   | 'attached_tickets_in_scope'
   /** The record is client-visible, or is attached to a ticket the technician can see. */
-  | 'client_visible_or_in_scope_ticket';
+  | 'client_visible_or_in_scope_ticket'
+  /** The technician created the record (the kernel's `own` relationship: the record's owner is the subject). */
+  | 'own_record';
 
 export type CoManagedSeatResourcePolicy =
   /** The resource type is closed to seat subjects; the string says why. */
@@ -80,10 +82,12 @@ export const SEAT_AUTHORITY_POLICY: Readonly<Record<string, CoManagedSeatResourc
   } },
   // A document reaches the technician through its client, and is refused when any ticket it is attached to is
   // outside their scope. It must be client-visible, unless it is attached to a ticket they can see. An upload
-  // is a create of a document attached to its ticket, so it is held to the same ticket scope.
+  // is a create of a document attached to its ticket, so it is held to the same ticket scope. The technician
+  // edits (renames, saves, co-edits) only documents they created themselves; the MSP's documents stay read-only.
   document: { granted: {
     read: ['own_client', 'attached_tickets_in_scope', 'client_visible_or_in_scope_ticket'],
     create: ['own_client', 'attached_tickets_in_scope'],
+    update: ['own_client', 'attached_tickets_in_scope', 'own_record'],
   } },
   // The kernel resource type of a knowledge base article. An article has no client, so audience is the whole rule.
   knowledge_base_article: { granted: { read: ['external_audience'] } },
@@ -231,6 +235,7 @@ function conditionRule(resource: string, action: string, condition: CoManagedSea
     case 'shared_project': return { ...rule, templateKey: 'selected_records', selectedRecordIds: scope.projectIds };
     case 'client_visible': return { ...rule, constraintKey: 'client_visible_only' };
     case 'external_audience': return { ...rule, constraintKey: 'external_audience_only' };
+    case 'own_record': return { ...rule, templateKey: 'own' };
     // Guards that read the technician's ticket scope carry it: the arrangement's client and its boards.
     case 'attached_tickets_in_scope':
     case 'client_visible_or_in_scope_ticket':

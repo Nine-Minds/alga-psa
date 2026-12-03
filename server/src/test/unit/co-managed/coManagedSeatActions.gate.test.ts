@@ -9,6 +9,7 @@ const gate = vi.hoisted(() => ({ clientInScope: true, workspace: true, serves: t
 const domain = vi.hoisted(() => ({
   create: vi.fn(), scope: vi.fn(), invite: vi.fn(), revoke: vi.fn(), refresh: vi.fn(), panel: vi.fn(), enable: vi.fn(),
   grants: vi.fn(), handoff: vi.fn(), resize: vi.fn(), overview: vi.fn(), seatRows: vi.fn(), choices: vi.fn(),
+  revokeSeat: vi.fn(),
 }));
 const createTenantKnex = vi.hoisted(() => vi.fn());
 const browserActor = vi.hoisted(() => vi.fn());
@@ -48,6 +49,8 @@ vi.mock('@alga-psa/licensing', () => ({
 }));
 vi.mock('@alga-psa/co-managed', () => ({
   CoManagedSeatArrangementError: SeatError, CoManagedSeatInvitationError: class extends SeatError {},
+  CoManagedSeatEndError: class extends SeatError {},
+  revokeCoManagedSeatAssignment: (...a: any[]) => domain.revokeSeat(...a),
   coManagedSeatCommitmentCounter: () => () => 0,
   createCoManagedSeatArrangement: (...a: any[]) => domain.create(...a),
   setCoManagedSeatBoardScope: (...a: any[]) => domain.scope(...a),
@@ -96,6 +99,7 @@ describe('seat administration gate', () => {
       () => actions.inviteCoManagedSeatTechnicianAction({ arrangementId: 'a', contactId: 'contact-1' }),
       () => actions.resendCoManagedSeatInvitationAction({ assignmentId: 'x' }),
       () => actions.revokeCoManagedSeatInvitationAction({ assignmentId: 'x' }),
+      () => actions.revokeCoManagedSeatTechnicianAction({ arrangementId: 'a', assignmentId: 'x' }),
       () => actions.getCoManagedCombinedOverviewAction({}),
     ]) await expect(run()).rejects.toThrow('CAPABILITY_UNAVAILABLE');
     expect(createTenantKnex).not.toHaveBeenCalled();
@@ -149,8 +153,9 @@ describe('client scope', () => {
       () => actions.enableCoManagedSeatArrangementAction(enableInput),
       () => actions.setCoManagedSeatProjectGrantsAction({ arrangementId: 'a', projectIds: [] }),
       () => actions.revokeCoManagedSeatInvitationAction({ assignmentId: 'x' }),
+      () => actions.revokeCoManagedSeatTechnicianAction({ arrangementId: 'a', assignmentId: 'x' }),
     ]) await expect(run()).rejects.toThrow('Permission denied');
-    for (const fn of [domain.create, domain.grants, domain.revoke, domain.panel, domain.enable]) expect(fn).not.toHaveBeenCalled();
+    for (const fn of [domain.create, domain.grants, domain.revoke, domain.revokeSeat, domain.panel, domain.enable]) expect(fn).not.toHaveBeenCalled();
   });
 });
 
@@ -246,6 +251,20 @@ describe('panel actions', () => {
     await expect(actions.resendCoManagedSeatInvitationAction({ assignmentId: 'x' })).resolves.toEqual({ resent: true, delivered: true });
     await expect(actions.setCoManagedSeatHandoffDefaultsAction({ arrangementId: 'a', assignedTo: null })).resolves.toEqual({ changed: true, defaults: {} });
     expect(domain.handoff).toHaveBeenCalledWith('knex', { sponsorTenant: 't', arrangementId: 'a', defaults: {} });
+  });
+
+  it('revoking an accepted technician ends their assignment in the named arrangement', async () => {
+    domain.revokeSeat.mockResolvedValue({ assignment_id: 'x', arrangement_id: 'a', user_id: 'u', revoked: true, sessions_revoked: 2 });
+    const { revokeCoManagedSeatTechnicianAction } = await load();
+    await expect(revokeCoManagedSeatTechnicianAction({ arrangementId: 'a', assignmentId: 'x' })).resolves.toEqual({ revoked: true });
+    expect(domain.revokeSeat).toHaveBeenCalledWith('knex', { sponsorTenant: 't', arrangementId: 'a', assignmentId: 'x' });
+  });
+
+  it('a manager without the manage permission cannot revoke a technician', async () => {
+    gate.permissions.delete('co_management:manage');
+    const { revokeCoManagedSeatTechnicianAction } = await load();
+    await expect(revokeCoManagedSeatTechnicianAction({ arrangementId: 'a', assignmentId: 'x' })).rejects.toThrow('Permission denied');
+    expect(domain.revokeSeat).not.toHaveBeenCalled();
   });
 
   it('an accepted technician cannot be withdrawn: the command refuses and the code comes back', async () => {

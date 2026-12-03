@@ -1,7 +1,7 @@
 'use client';
 
 import { toast } from 'react-hot-toast';
-import { CommentAudienceSelect, audienceIsInternal, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
+import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, usePreferredComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
 import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PartialBlock } from '@blocknote/core';
@@ -476,18 +476,26 @@ export function BentoTimelineTile({
   // Visibility and resolution are independent, same as the legacy composer: an
   // internal note can also be the resolution.
   const [composerVisibility, setComposerVisibility] = useState<'client' | 'internal'>(defaultReplyInternal ? 'internal' : 'client');
-  // Shared tickets and co_managed workspaces replace the Client/Internal lane switch with a required
-  // audience choice (no default unless the data source names one; send stays blocked until the author picks one). The data source's
-  // conversation config decides, never a tenant-wide capability.
+  // Shared tickets, co_managed workspaces and seat tickets replace the Client/Internal lane switch with an
+  // audience choice. The data source's conversation config decides, never a tenant-wide capability.
   const configuredAudiences = useComposerAudiences();
-  // The data source may name the audience a fresh composer starts on (the seat shape does).
+  // The audience a fresh composer starts on: the data source's default, else the narrowest it offers.
   const defaultAudience = useDefaultComposerAudience();
+  const preferredAudience = usePreferredComposerAudience();
   const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
   const [isResolutionToggle, setIsResolutionToggle] = useState(false);
   // A resolution closes the ticket through the native path, so it never offers `shared_it`.
   const offeredAudiences = configuredAudiences == null ? [] : isResolutionToggle ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
-  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
+  // The author's choice while it is offered; otherwise (none yet, audiences still loading, or a resolution that
+  // narrowed the list) the default among what is offered. The author's choice is kept for when it is offered again.
+  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
+    ? composerAudience : defaultAudienceAmong(offeredAudiences, preferredAudience);
+  // Fail closed: only when nothing at all is offered.
   const audienceMissing = configuredAudiences != null && chosenAudience == null;
+  // The lane follows the audience actually shown, including a fallen-back default.
+  useEffect(() => {
+    if (configuredAudiences != null && chosenAudience != null) setComposerVisibility(audienceIsInternal(chosenAudience) ? 'internal' : 'client');
+  }, [configuredAudiences, chosenAudience]);
   const handleAudienceChange = useCallback((next: ComposerAudience) => {
     setComposerAudience(next);
     setComposerVisibility(audienceIsInternal(next) ? 'internal' : 'client');

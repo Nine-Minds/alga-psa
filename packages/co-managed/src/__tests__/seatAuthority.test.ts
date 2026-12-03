@@ -47,6 +47,7 @@ const decide = (subject: AuthorizationSubject, resource: string, action: string,
 /** A record that meets every condition the policy can ask for. */
 const goodRecord = {
   id: 'project-shared', clientId: OWN, boardId: 'board-create', is_client_visible: true, audience: 'client', attachedTickets: [],
+  ownerUserId: 'tech-1',
 };
 /** The resource types the seat policy classifies: the bundle catalog, and the kernel types a bundle cannot name. */
 const NON_CATALOG_RESOURCES = ['knowledge_base_article', 'credential'] as const;
@@ -61,6 +62,7 @@ const broken: Record<CoManagedSeatCondition, Record<string, unknown>> = {
   external_audience: { ...goodRecord, audience: 'internal' },
   attached_tickets_in_scope: { ...goodRecord, attachedTickets: [{ clientId: OWN, boardId: 'board-elsewhere' }] },
   client_visible_or_in_scope_ticket: { ...goodRecord, is_client_visible: false, attachedTickets: [] },
+  own_record: { ...goodRecord, ownerUserId: 'msp-user' },
 };
 const deniedRuleIds = (decision: AuthorizationDecision) => decision.reasons
   .filter((reason) => reason.code === RESOLVER_TEMPLATE_DENIED_CODE || reason.code === RESOLVER_CLIENT_VISIBLE_ONLY_DENIED_CODE ||
@@ -140,6 +142,19 @@ describe('T015: a seat subject against every resource type and action in the ker
     expect(deniedRuleIds(await decide(seat, 'document', 'read', { id: 'd', clientId: OWN, is_client_visible: false, attachedTickets: [] })))
       .toEqual(['seat:document:read:client_visible_or_in_scope_ticket']);
     expect((await decide(seat, 'ticket', 'read', { id: 't', clientId: OWN, boardId: 'board-work' })).allowed).toBe(true);
+  });
+
+  // A technician edits only the documents they created for their own client; the MSP's documents stay read-only.
+  it('allows a document update only on a document the technician created for their own client', async () => {
+    const own = { id: 'd', clientId: OWN, is_client_visible: true, attachedTickets: [], ownerUserId: 'tech-1' };
+    expect((await decide(seat, 'document', 'update', own)).allowed).toBe(true);
+    expect(deniedRuleIds(await decide(seat, 'document', 'update', { ...own, ownerUserId: 'msp-user' })))
+      .toEqual(['seat:document:update:own_record']);
+    expect(deniedRuleIds(await decide(seat, 'document', 'update', { ...own, clientId: OTHER })))
+      .toEqual(['seat:document:update:own_client']);
+    expect((await decide(seat, 'document', 'read', { ...own, ownerUserId: 'msp-user' })).allowed).toBe(true);
+    // Delete is not granted, even on the technician's own document.
+    expect((await decide(seat, 'document', 'delete', own)).allowed).toBe(false);
   });
 
   // Slice S29: a write on a project's task is decided on the project (`shared_project`), and the allowed read carries the

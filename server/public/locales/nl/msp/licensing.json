@@ -474,7 +474,8 @@
         "arrangementGone": "Deze plekkenregeling is niet meer actief. Vernieuw de pagina om de status te zien.",
         "generic": "Dat is niet gelukt. Vernieuw de pagina en probeer het opnieuw.",
         "load": "De keuzes konden niet worden geladen. Vernieuw de pagina en probeer het opnieuw.",
-        "submit": "Het verzoek is mogelijk niet voltooid. Probeer het opnieuw; het wordt niet dubbel toegepast."
+        "submit": "Het verzoek is mogelijk niet voltooid. Probeer het opnieuw; het wordt niet dubbel toegepast.",
+        "assignmentGone": "Deze technicus heeft geen plaats meer. Vernieuw om de actuele lijst te zien."
       },
       "purchase": {
         "checking": "Pool controleren…",
@@ -525,7 +526,11 @@
         "invite": "Technicus uitnodigen",
         "withdrawTitle": "Uitnodiging intrekken",
         "withdrawMessage": "De uitnodiging voor {{email}} intrekken? De plek gaat terug naar deze regeling.",
-        "withdrawn": "Uitnodiging ingetrokken."
+        "withdrawn": "Uitnodiging ingetrokken.",
+        "revoke": "Plaats intrekken",
+        "revokeTitle": "Plaats intrekken",
+        "revokeMessage": "De plaats van {{email}} intrekken? Deze persoon wordt afgemeld, het account wordt gedeactiveerd en de plaats gaat terug naar deze regeling.",
+        "revoked": "Plaats ingetrokken."
       },
       "panel": {
         "title": "Plekkenregeling",
