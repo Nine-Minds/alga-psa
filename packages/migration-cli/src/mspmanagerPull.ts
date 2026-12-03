@@ -34,8 +34,8 @@ export const MSPMANAGER_PULL_FEEDS = [
 export const MSPMANAGER_DEFAULT_BASE_URL = 'https://api.mspmanager.com/odata';
 
 /**
- * Default to 30, one of the documented `$top` choices. The caller can lower
- * this for an endpoint with a smaller limit. Prefer the service's own
+ * All eight feed GETs declare `$top` as 10, 20 or 30 in the public OpenAPI.
+ * Default to 30 and allow either smaller documented choice. Prefer the service's own
  * `@odata.nextLink` when supplied; page size is an upper bound, not a contract.
  */
 export const MSPMANAGER_PAGE_SIZE = 30;
@@ -155,8 +155,8 @@ export async function pullMspManagerFeeds(
     return next.toString();
   };
   const pageSize = options.pageSize ?? MSPMANAGER_PAGE_SIZE;
-  if (!Number.isInteger(pageSize) || pageSize < 1) {
-    throw new Error(`Page size must be a positive whole number; received ${String(pageSize)}.`);
+  if (![10, 20, 30].includes(pageSize)) {
+    throw new Error(`Page size must be 10, 20 or 30, as required by the MSP Manager API; received ${String(pageSize)}.`);
   }
   const doFetch = options.fetchImpl ?? globalThis.fetch;
   if (typeof doFetch !== 'function') {

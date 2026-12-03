@@ -223,15 +223,24 @@ describe('mspmanager pull', () => {
     }
   });
 
-  it('rejects a non-positive page size rather than looping', async () => {
+  it.each([0, -1, 1, 15, 31, 100, 10.5, NaN, Infinity])('rejects undocumented page size %s before I/O', async (pageSize) => {
+    const outDir = join(workDir, 'bad-page-size');
     await expect(
       pullMspManagerFeeds({
-        outDir: join(workDir, 'bad-page-size'),
+        outDir,
         baseUrl,
-        pageSize: 0,
+        pageSize,
         auth: { kind: 'apiKey', apiKey: API_KEY },
       })
-    ).rejects.toThrow(/positive whole number/);
+    ).rejects.toThrow(/10, 20 or 30/);
+    expect(requests).toEqual([]);
+    await expect(readdir(outDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('accepts the middle documented page size and finishes paging', async () => {
+    const { result } = await pull('twenty-per-page', 20);
+    expect(result.feeds.find(entry => entry.feed === 'TicketsNotes')).toMatchObject({ records: 71, pages: 4 });
+    expect(requests.every(request => new URL(request.url, baseUrl).searchParams.get('$top') === '20')).toBe(true);
   });
 });
 

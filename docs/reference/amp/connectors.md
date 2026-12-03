@@ -151,6 +151,11 @@ file names and spreadsheet headers are matched case-insensitively. Downloading
 is a separate step — `alga-migrate mspmanager pull` (see [cli.md](cli.md)) —
 because a connector is pure and never holds credentials or touches the network.
 
+The public OpenAPI confirms API-key authentication through `X-API-Key` or
+HTTP Basic and page sizes of 10, 20 or 30 for all eight feeds. See the
+[pull command documentation](cli.md#mspmanager-pull) for
+authentication and paging details. No real-account run has been performed.
+
 Notable mapping decisions:
 
 - `TicketsView`, not the plain `Tickets` entity: only the view carries

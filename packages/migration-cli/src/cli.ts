@@ -23,7 +23,7 @@ Usage:
 
 mspmanager pull options:
   --base-url <url>   OData service root (default ${MSPMANAGER_DEFAULT_BASE_URL}).
-  --page-size <n>    Records per request (default 30, the largest $top the API documents).
+  --page-size <n>    Records per request: 10, 20 or 30 (default 30).
 
   Credentials come from MSPMANAGER_API_KEY, or MSPMANAGER_USERNAME with
   MSPMANAGER_PASSWORD, and are prompted for when neither is set. They are never

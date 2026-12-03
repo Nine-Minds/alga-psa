@@ -154,7 +154,8 @@ ever created or guessed.
 - Date-only AMP columns (`purchase_date`) keep the calendar date as written.
   N-able documents some date fields as local time, so shifting them by a zone
   this connector cannot know would move real dates.
-- `Description` bodies are rich text. A body that looks like HTML is reduced to
+- The public schemas type `Description` as a string without declaring HTML or
+  plain text. Plain text is retained. A body that looks like HTML is reduced to
   its words — block tags become line breaks, `script`/`style` content is
   removed, common entities are decoded — and one
   `MSPM_RICH_TEXT_FLATTENED` diagnostic per feed records that formatting and
@@ -166,6 +167,13 @@ ever created or guessed.
   identifies the source account. Reuse the same namespace for later exports of
   the same account so Alga's idempotency ledger recognizes already-applied
   records.
+
+The [OData metadata](https://api.mspmanager.com/odata/$metadata), checked on
+2026-12-03, declares `CreatedDate` on `TicketView`, `TicketNote` and
+`TicketResponse` as `Edm.DateTimeOffset`. Use that metadata for response history:
+the OpenAPI `TicketResponse` model omits `CreatedDate` and `UserId`, while the
+OData entity includes both. The connector accepts those fields when present;
+it does not invent a timestamp when an export omits one.
 
 ## Known omissions
 

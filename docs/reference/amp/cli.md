@@ -1,7 +1,8 @@
 # alga-migrate CLI
 
-`alga-migrate` works entirely on package files. It never connects to a
-database and cannot mutate an Alga tenant.
+`alga-migrate` validates and converts local package files. The MSP Manager
+pull command also downloads source feeds through read-only API requests.
+It never connects to a database and cannot mutate an Alga tenant.
 
 ```text
 alga-migrate validate <package.amp>        Validate a package
@@ -93,7 +94,7 @@ never hold a credential. Three properties it keeps:
 | Option | Meaning |
 | --- | --- |
 | `--base-url <url>` | OData service root (default `https://api.mspmanager.com/odata`) |
-| `--page-size <n>` | Records per request (default 30; lower it if your endpoint requires a smaller page) |
+| `--page-size <n>` | Records per request: 10, 20 or 30 (default 30) |
 
 Credentials come from `MSPMANAGER_API_KEY`, or `MSPMANAGER_USERNAME` with
 `MSPMANAGER_PASSWORD` (the Basic route N-able documents for Excel and Power
@@ -110,3 +111,11 @@ path. Redirects are refused before credentials can be forwarded; configure the
 canonical endpoint explicitly if the service has moved. API-key mode sends
 `X-API-Key` only; Basic mode sends the Basic authorization header. Credentials
 are never added to dump metadata.
+
+The [public OpenAPI](https://api.mspmanager.com/odata/swagger/v1/swagger.json),
+checked on 2026-12-03, declares the `X-API-Key` header and HTTP Basic as
+alternative security schemes. All eight feed GETs declare `$top` values of
+10, 20 and 30; other page sizes are rejected locally before any request or
+directory creation. The schema publishes no request-rate limit or retry
+policy. Requests run sequentially, and a non-success response (including 429)
+stops the pull without saving a partial feed. A real-account run is still owed.
