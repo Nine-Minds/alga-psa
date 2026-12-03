@@ -327,6 +327,17 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
     } finally { await sqlDb.destroy(); }
   });
 
+  it.each(['external_links.external_id', 'external_entity_links', 'ticket_number'])(
+    'never searches origin IDs hidden by %s', async (field) => {
+      currentBundleRules = [{ resource: 'ticket', action: 'read', constraintKey: 'hide_sensitive_fields', redactedFields: [field] }];
+      const searchQueries: any[] = [];
+      const trx = buildTrx({ listTickets: [], detailTicketsById: {}, searchQueries });
+      withTransactionMock.mockImplementation(async (_db: unknown, callback: any) => callback(trx));
+      await getTicketsForList({ boardFilterState: 'all', searchQuery: 'OLD-10421' } as any);
+      expect(searchQueries).toEqual([]);
+    },
+  );
+
   it('preserves client board narrowing semantics on list/detail ticket reads', async () => {
     currentUser = {
       user_id: 'client-user-1',

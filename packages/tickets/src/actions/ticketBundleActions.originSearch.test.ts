@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
-const state = vi.hoisted(() => ({ db: null as any }));
+const state = vi.hoisted(() => ({ searchOrigins: true, db: null as any }));
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => state.searchOrigins }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (input: unknown) => fn({ user_id: 'user', user_type: 'internal' }, { tenant: 'tenant-a' }, input) }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/db', async importOriginal => ({ ...await importOriginal<any>(),
@@ -12,6 +13,7 @@ import { findTicketByNumberAction, searchEligibleChildTicketsAction } from './ti
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const board = '11111111-1111-4111-8111-111111111111';
 beforeEach(async () => {
+  state.searchOrigins = true;
   fixture = itilSqliteKnex(); state.db = fixture.db;
   const execute = (fixture.db.client as any)._query;
   (fixture.db.client as any)._query = (_: unknown, query: any) => execute(_, { ...query, sql: query.sql.replace(/\bilike (\$\d+)/gi, "like $1 escape '\\'") });
@@ -56,4 +58,11 @@ it('ignores non-origin links and duplicate links to the same ticket', async () =
   ]);
   expect(await findTicketByNumberAction({ ticketNumber: '10421' })).toMatchObject({ ticket_id: 'allowed' });
   expect(await findTicketByNumberAction({ ticketNumber: 'unrelated' })).toBeNull();
+});
+
+it('does not find hidden origin identifiers through exact lookup or suggestions', async () => {
+  state.searchOrigins = false;
+  expect(await findTicketByNumberAction({ ticketNumber: '10421' })).toBeNull();
+  expect(await searchEligibleChildTicketsAction({ boardId: board, searchQuery: '10421' })).toEqual([]);
+  expect(await findTicketByNumberAction({ ticketNumber: 'allowed' })).toMatchObject({ ticket_id: 'allowed' });
 });

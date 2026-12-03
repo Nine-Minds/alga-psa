@@ -1,5 +1,6 @@
 'use server'
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -289,12 +290,13 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         .select(trx.raw("COALESCE(json_agg(json_build_object('user_id', uu.user_id, 'name', CONCAT(uu.first_name, ' ', uu.last_name), 'role', 'staff')), '[]'::json)"))
         .as('additional_agents');
 
-      const sourceNumber = scopedDb.table('external_entity_links as origin')
+      const canReadOrigins = await canSearchTicketOrigins(trx, tenant, userForPermission);
+      const sourceNumber = canReadOrigins ? scopedDb.table('external_entity_links as origin')
         .select('origin.external_id')
         .whereRaw('origin.tenant = t.tenant')
         .whereRaw('origin.entity_id = t.ticket_id')
         .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
-        .as('source_ticket_number');
+        .as('source_ticket_number') : trx.raw('NULL as source_ticket_number');
       let query = scopedDb.table('tickets as t');
       scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });

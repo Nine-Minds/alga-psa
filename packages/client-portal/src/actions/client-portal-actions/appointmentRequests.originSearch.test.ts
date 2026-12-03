@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
-const state = vi.hoisted(() => ({ db: null as any }));
+const state = vi.hoisted(() => ({ searchOrigins: true, db: null as any }));
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => state.searchOrigins }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => () => fn(
   { user_id: 'portal-user', user_type: 'client', contact_id: 'contact' }, { tenant: 'tenant-a' },
 ) }));
@@ -23,6 +24,7 @@ import { getAvailableServicesAndTickets } from './appointmentRequestActions';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 beforeEach(async () => {
+  state.searchOrigins = true;
   fixture = itilSqliteKnex(); state.db = fixture.db;
   fixture.sqlite.exec(`CREATE TABLE contacts (tenant text, contact_name_id text, client_id text);
     CREATE TABLE tickets (tenant text, ticket_id text, ticket_number text, title text, client_id text, entered_at text, closed_at text);
@@ -58,4 +60,12 @@ it('keeps tickets with no origin and handles clients with no tickets', async () 
   expect((await getAvailableServicesAndTickets()).data?.tickets.every(ticket => ticket.source_ticket_numbers.length === 0)).toBe(true);
   await fixture.db('tickets').delete();
   expect((await getAvailableServicesAndTickets()).data?.tickets).toEqual([]);
+});
+
+it('does not send hidden source identifiers to the browser picker', async () => {
+  state.searchOrigins = false;
+  const result = await getAvailableServicesAndTickets();
+  expect(result.success).toBe(true);
+  expect(result.data?.tickets).toHaveLength(2);
+  expect(result.data?.tickets.every(ticket => ticket.source_ticket_numbers.length === 0)).toBe(true);
 });

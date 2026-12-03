@@ -1,5 +1,6 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction, normalizeIanaTimeZone, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -1664,7 +1665,8 @@ export const getAvailableServicesAndTickets = withAuth(async (
         .limit(50); // Limit to recent 50 tickets
       // Only public origin links on tickets already authorized for this client
       // may reach the browser. Keep separate tickets when source numbers overlap.
-      const origins = rows.length === 0 ? [] : await scopedDb.table('external_entity_links')
+      const canReadOrigins = rows.length > 0 && await canSearchTicketOrigins(trx, tenant, currentUser);
+      const origins = !canReadOrigins ? [] : await scopedDb.table('external_entity_links')
         .where({ entity_type: 'ticket', relationship: 'origin', portal_visible: true })
         .whereColumn('entity_id', 'ticket_id')
         .whereIn('ticket_id', rows.map(row => row.ticket_id))

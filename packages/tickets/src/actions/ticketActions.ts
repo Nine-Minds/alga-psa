@@ -1,5 +1,6 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
 import { projectTicketWatchListForCaller } from '../lib/watchListProjection';
 import { assertAssigneesInActorProjection } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -2125,6 +2126,8 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
         rbacEvaluator: async () => true,
       });
 
+      const searchOrigins = validatedFilters.searchQuery
+        ? await canSearchTicketOrigins(trx, tenant, user, requestCache, authorizationSubject) : false;
       const tenantFacade = tenantDb(trx, tenant);
       let query = tenantFacade.table('tickets as t')
       .select(
@@ -2198,8 +2201,8 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
       const searchTerm = `%${validatedFilters.searchQuery}%`;
       query = query.where(function(this: any) {
         this.where('t.title', 'ilike', searchTerm)
-            .orWhere('t.ticket_number', 'ilike', searchTerm)
-            .orWhereExists(
+            .orWhere('t.ticket_number', 'ilike', searchTerm);
+        if (searchOrigins) this.orWhereExists(
               tenantScopedTable(trx, 'external_entity_links as origin', tenant)
                 .select('origin.link_id')
                 .whereRaw('origin.tenant = t.tenant')

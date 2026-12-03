@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../shared/test-utils/itilSqliteKnex';
 
-const state = vi.hoisted(() => ({ db: null as any, ticketQuery: null as any }));
+const state = vi.hoisted(() => ({ searchOrigins: true, db: null as any, ticketQuery: null as any }));
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => state.searchOrigins }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (options: unknown) => fn(
   { user_id: 'tech' }, { tenant: 'tenant-a' }, options,
 ) }));
@@ -26,6 +27,7 @@ import { searchPickerWorkItems } from '../src/actions/workItemActions';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 beforeEach(async () => {
+  state.searchOrigins = true;
   fixture = itilSqliteKnex(); state.db = fixture.db;
   const execute = (fixture.db.client as any)._query;
   (fixture.db.client as any)._query = (_: unknown, query: any) => execute(_, { ...query,
@@ -63,4 +65,10 @@ it('preserves native number, title and client filtering', async () => {
   expect(await search({ searchTerm: 'NEW-one' })).toEqual(['one']);
   expect(await search({ searchTerm: 'Imported' })).toEqual(['one', 'two']);
   expect(await search({ searchTerm: 'OLD-42', clientId: 'denied-client' })).toEqual([]);
+});
+
+it('does not match a field-redacted source number', async () => {
+  state.searchOrigins = false;
+  expect(await search({ searchTerm: 'OLD-42' })).toEqual([]);
+  expect(await search({ searchTerm: 'NEW-one' })).toEqual(['one']);
 });

@@ -4,6 +4,8 @@ const TICKET_1 = '00000000-0000-4000-8000-000000000001';
 const TICKET_HIDDEN = '00000000-0000-4000-8000-000000000002';
 const SIBLING_TICKET = '00000000-0000-4000-8000-000000000003';
 
+const originPolicy = vi.hoisted(() => ({ readable: true }));
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => originPolicy.readable }));
 vi.mock('../../lib/portalTicketExternalLinks', () => ({ loadPortalTicketExternalLinks: vi.fn(async () => []) }));
 vi.mock('@shared/lib/ticketCommentAttachments', () => ({
   reconcileCommentAttachments: vi.fn(), filterReadableCommentAttachments: vi.fn(async (_trx, _tenant, _userId, rows) => rows),
@@ -198,6 +200,7 @@ function makeDetailBuilder(ticket: any) {
 describe('client portal ticket visibility enforcement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    originPolicy.readable = true;
     applyTicketVisibilityFilterMock.mockImplementation((query) => query);
     currentUser = {
       user_id: 'client-user-1',
@@ -262,7 +265,8 @@ describe('client portal ticket visibility enforcement', () => {
     }]);
   });
 
-  it('T008: client portal ticket list applies the assigned visibility group boards', async () => {
+  it.each([true, false])('T008: portal board scope with origin readability %s', async readable => {
+    originPolicy.readable = readable;
     const originQuery = makeChainable();
     const ticketsBuilder = makeListBuilder([
       {
@@ -311,9 +315,13 @@ describe('client portal ticket visibility enforcement', () => {
 
     const { getClientTickets } = await import('./client-tickets');
     await getClientTickets('all');
-    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.tenant = t.tenant');
-    expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.entity_id = t.ticket_id');
-    expect(originQuery.where).toHaveBeenCalledWith({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true });
+    if (readable) {
+      expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.tenant = t.tenant');
+      expect(originQuery.whereRaw).toHaveBeenCalledWith('origin.entity_id = t.ticket_id');
+      expect(originQuery.where).toHaveBeenCalledWith({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true });
+    } else {
+      expect(originQuery.select).not.toHaveBeenCalled();
+    }
 
     expect(applyTicketVisibilityFilterMock).toHaveBeenCalledWith(
       ticketsBuilder,
