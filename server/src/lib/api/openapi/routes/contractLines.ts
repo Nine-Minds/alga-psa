@@ -80,8 +80,10 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       contract_line_type: PlanType,
       cadence_owner: zOpenApi.enum(['client', 'contract']).optional(),
       hourly_rate: zOpenApi.number().min(0).optional(),
-      minimum_billable_time: zOpenApi.number().min(0).optional(),
-      round_up_to_nearest: zOpenApi.number().min(1).optional(),
+      minimum_billable_time: zOpenApi.number().int().min(0).optional()
+        .describe('Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum.'),
+      round_up_to_nearest: zOpenApi.number().int().min(0).optional()
+        .describe('Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding.'),
       enable_overtime: zOpenApi.boolean().optional(),
       overtime_rate: zOpenApi.number().min(0).optional(),
       overtime_threshold: zOpenApi.number().min(0).optional(),

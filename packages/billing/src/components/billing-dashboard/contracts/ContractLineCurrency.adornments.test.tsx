@@ -107,6 +107,7 @@ describe('ContractLinePresetPicker currency', () => {
       handleServiceRateChange: vi.fn(),
       handleServiceRateBlur: vi.fn(),
       getHourlyInput: () => '',
+      getEffectiveHourlyMinutes: () => 15,
       handleHourlyInputChange: vi.fn(),
       handleHourlyInputBlur: vi.fn(),
     } as any;

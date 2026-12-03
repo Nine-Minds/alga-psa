@@ -1,5 +1,8 @@
 'use server';
 
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -9,6 +12,8 @@ import {
 } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { keepThisClientsSeatTechnicians, resolveTicketSeatContext } from '@alga-psa/shared/lib/humanWork/ticketSeatContext';
 import { resolveSeatEffortSummary } from '@alga-psa/shared/lib/humanWork/seatEffortSummary';
+import { attachRetainedCategoryFilterIds, listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { attachThreadAudiences } from './comment-actions/commentAudienceRead';
 import {
   isClientUserType,
@@ -71,7 +76,7 @@ import {
 import { Knex } from 'knex';
 import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
 import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
-import { findTicketUpdatePriorityBoardTypeProblem, PriorityBoardTypeError } from '../lib/ticketFieldReferences';
+import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
@@ -88,7 +93,6 @@ import {
   ticketListFiltersSchema
 } from '../schemas/ticket.schema';
 import { Temporal } from '@js-temporal/polyfill';
-import { calculateItilPriority } from '@alga-psa/tickets/lib/itilUtils';
 import { withAuth } from '@alga-psa/auth';
 import { getContactAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { CLIENT_BILLING_PERMISSION, omitClientBillingColumns } from '@alga-psa/auth/lib/clientBillingProjection';
@@ -149,7 +153,6 @@ import {
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractActiveWatcherContactIds } from '@alga-psa/authorization/portal/visibility';
 import { buildTicketCommunicationWorkflowEvents, publishTicketCommunicationWorkflowEvent } from '../lib/workflowTicketCommunicationEvents';
-import { buildTicketResolutionSlaStageCompletionEvent, publishWorkflowTicketSlaStageEvent } from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
 import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
   propagateBundleMasterStatus,
@@ -712,26 +715,15 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       // Categories for the ticket's current board. This must match
       // getTicketCategoriesByBoard so the hydrated dropdown doesn't briefly
       // show tenant-wide categories before the client-side board fetch returns.
+      // Both go through the shared rule (R2): a board's categories are the rows
+      // it owns, ITIL board or not.
       (async () => {
         if (!ticket.board_id) {
           return tenantScopedTable(trx, 'categories', tenant)
             .orderBy('category_name', 'asc');
         }
 
-        const ticketBoard = await tenantScopedTable(trx, 'boards', tenant)
-          .where({ board_id: ticket.board_id })
-          .select('category_type')
-          .first();
-
-        if (ticketBoard?.category_type === 'itil') {
-          return tenantScopedTable(trx, 'categories', tenant)
-            .where('is_from_itil_standard', true)
-            .orderBy('category_name', 'asc');
-        }
-
-        return tenantScopedTable(trx, 'categories', tenant)
-          .where({ board_id: ticket.board_id })
-          .orderBy('category_name', 'asc');
+        return listCategoriesForBoard(trx, tenant, ticket.board_id);
       })()
     ]);
 
@@ -2000,7 +1992,9 @@ function buildTicketListItemsQuery(
       't.entered_at', 't.updated_at', 't.closed_at', 't.due_date',
       't.is_closed', 't.attributes',
       't.master_ticket_id', 't.tenant',
-      't.itil_impact', 't.itil_urgency', 't.itil_priority_level',
+      't.itil_impact', 't.itil_urgency',
+      // D8: the ticket's ITIL level is its priority's level, not a stored ticket column.
+      'p.itil_priority_level as itil_priority_level',
       't.response_state', 't.ticket_origin',
       't.sla_policy_id', 't.sla_started_at',
       't.sla_response_due_at', 't.sla_response_at', 't.sla_response_met',
@@ -2793,10 +2787,16 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       onReadableBoards(tenantScopedTable(trx, 'boards', tenant), 'board_id')
         .orderBy('board_name', 'asc'),
 
-      // Fetch only tenant-specific categories (includes ITIL ones copied to tenant)
+      // Every category of the boards the caller may read: this list is rendered on the all-boards
+      // tab and on a single board's tab alike. R9 keeps one entry per standard category, whichever
+      // board's copy it is, and the aliases let a stored filter holding another board's copy be
+      // translated rather than dropped.
       onReadableBoards(tenantScopedTable(trx, 'categories', tenant))
         .orderBy('display_order', 'asc')
-        .orderBy('category_name', 'asc'),
+        .orderBy('category_name', 'asc')
+        .then(async (rows) => standardCategoryFilterOptions(
+          await attachRetainedCategoryFilterIds(trx, tenant, rows as ITicketCategory[])
+        )),
       
       // Assignee and user options are internal staff only: a portal (client) user is never a valid assignee,
       // for any client, whoever is asking. A seat technician is offered the people projection instead of the
@@ -2892,7 +2892,12 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         priorityOptions,
         boardOptions,
         agentOptions,
-        categories,
+        categories: categories.categories,
+        categoryAliases: categories.aliases,
+        // Keep historical selections as ids: the SQL predicate matches both their exact row
+        // (if retained as a custom category) and the surviving standard copies. They are not
+        // label aliases and must not turn a custom category into a standard display row.
+        retainedCategoryIds: Object.keys(categories.retainedAliases),
       users: safeUsers,
         contactTagDefinitions,
         clientTagDefinitions,
@@ -2973,9 +2978,7 @@ export async function updateTicketInTransaction(
         throw new Error('suppressInternalNotifications requires suppressContactNotifications');
       }
 
-    // Co-managed collaborator edits (admitted by the shared-work domain). Every
-    // statement in this block is conditional on `collaboration`: a native caller
-    // issues exactly the queries it issued before, and takes no additional lock.
+    // Co-managed collaborator edits are admitted by the shared-work domain.
     if (authorizationContext !== undefined && authorizationContext !== AUTO_CLOSE_TICKET_AUTHORIZATION) {
       throw new Error('Invalid ticket update authorization context');
     }
@@ -3010,16 +3013,12 @@ export async function updateTicketInTransaction(
       });
     }
 
-    // Get current ticket state before update
-    // An update that carries `attributes` re-writes the stored watch_list mirror, so it
-    // takes the same row lock as watcher writes (TicketWatcherService) to avoid
-    // restoring a stale mirror.
-    const currentTicketQuery = tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id });
-    // A shared edit always serializes on the owner row so its baseline cannot move.
-    if ((validatedData as Record<string, unknown>).attributes !== undefined || collaboration) {
-      currentTicketQuery.forUpdate();
-    }
-    const currentTicket = await currentTicketQuery.first();
+    // Serialize the assignment snapshot with its mutation, including team drops.
+    // This also protects shared-edit baselines and the watch_list mirror.
+    const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ ticket_id: id })
+      .forUpdate()
+      .first();
 
     if (!currentTicket) {
       throw new Error('Ticket not found');
@@ -3053,6 +3052,13 @@ export async function updateTicketInTransaction(
       if (isChildWorkflowLocked({ isBundledChild: true, masterSettings })) {
         const lockedFields = new Set<string>(BUNDLE_CHILD_LOCKED_FIELDS);
         const attempted = Object.keys(validatedData).filter((k) => lockedFields.has(k));
+        // Setting a team on an unassigned child also changes its locked principal.
+        if (validatedData.assigned_team_id && !currentTicket.assigned_to && !attempted.includes('assigned_to')) {
+          if (attempted.length === 0) {
+            throw new TicketBundleAssignmentLockedError();
+          }
+          attempted.push('assigned_to');
+        }
         if (attempted.length > 0) {
           throw new Error(`This ticket is bundled; workflow fields are locked (${attempted.join(', ')}). Update the master ticket instead.`);
         }
@@ -3060,7 +3066,10 @@ export async function updateTicketInTransaction(
     }
 
     // Clean up the data before update
+    const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+    const nextTeamId = validatedData.assigned_team_id ?? null;
     const updateData = { ...validatedData };
+    delete updateData.assigned_team_id;
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it
@@ -3080,31 +3089,12 @@ export async function updateTicketInTransaction(
       updateData.subcategory_id = null;
     }
 
-    // Handle ITIL priority calculation if impact or urgency is being updated
-    if (('itil_impact' in updateData || 'itil_urgency' in updateData)) {
-      const newImpact = 'itil_impact' in updateData ? updateData.itil_impact : currentTicket.itil_impact;
-      const newUrgency = 'itil_urgency' in updateData ? updateData.itil_urgency : currentTicket.itil_urgency;
-
-      if (newImpact && newUrgency) {
-        // Calculate ITIL priority level
-        const priorityLevel = calculateItilPriority(newImpact, newUrgency);
-
-        // Map priority level to ITIL priority name pattern
-        const priorityNamePattern = `P${priorityLevel} -%`;
-
-        // Get the corresponding ITIL priority record from tenant's priorities table
-        const itilPriorityRecord = await tenantScopedTable(trx, 'priorities', tenant)
-          .where('is_from_itil_standard', true)
-          .where('priority_name', 'like', priorityNamePattern)
-          .where('item_type', 'ticket')
-          .first();
-
-        if (itilPriorityRecord) {
-          updateData.priority_id = itilPriorityRecord.priority_id;
-          updateData.itil_priority_level = priorityLevel;
-        }
-      }
-    }
+    // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
+    // board that uses ITIL priorities (by level, D8), a direct priority change clears a stored
+    // assessment (D5), one value without the other is refused, the family must fit the board, and
+    // the category must be the board's own copy. Runs only when the patch touches one of those
+    // fields or the board (D3).
+    await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
 
     // Check if we're updating the assigned_to field
     const isChangingAssignment = 'assigned_to' in updateData &&
@@ -3113,10 +3103,6 @@ export async function updateTicketInTransaction(
       'board_id' in updateData &&
       !!updateData.board_id &&
       updateData.board_id !== currentTicket.board_id;
-
-    // Priority family must match the board's priority_type; only checked when the patch changes either.
-    const priorityProblem = await findTicketUpdatePriorityBoardTypeProblem(trx, tenant, currentTicket, updateData);
-    if (priorityProblem) throw new PriorityBoardTypeError(priorityProblem);
 
     if (isBoardChange && !updateData.status_id) {
       throw new Error('Changing the board requires selecting a status for the destination board');
@@ -3189,33 +3175,6 @@ export async function updateTicketInTransaction(
             displayName: formatLiveUpdateDisplayName(user),
           };
 
-    // Pre-close validation gates: when this update flips the ticket from an
-    // open to a closed status, enforce the board's close rules before any
-    // writes. Throws TicketCloseValidationError (aborting the transaction)
-    // unless gates pass, a permissioned override applies, or the caller is an
-    // exempt automation path (bypassCloseRules).
-    if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
-      if (isClosingTicket) {
-        const merged = { ...currentTicket, ...updateData };
-        await enforceTicketCloseRules(trx, tenant, {
-          ticket: {
-            ticket_id: id,
-            board_id: merged.board_id ?? null,
-            category_id: merged.category_id ?? null,
-            subcategory_id: merged.subcategory_id ?? null,
-            priority_id: merged.priority_id ?? null,
-            assigned_to: merged.assigned_to ?? null,
-          },
-          override: options?.overrideCloseRules
-            ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
-            : undefined,
-          bypass: options?.bypassCloseRules,
-          actor: actorInfo,
-          source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
-        });
-      }
-    }
-
     // A public resolution comment moves the ticket to awaiting_client just
     // before the UI closes it. Persist the close and response-state reset in
     // the same write so a closed ticket never reloads as awaiting a response.
@@ -3225,7 +3184,7 @@ export async function updateTicketInTransaction(
     if (clearsResponseStateOnClose) {
       updateData.response_state = null;
     }
-    const updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+    let updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
 
     // Sync-mode bundle masters require an explicit propagation choice before a
     // boundary-crossing status write. Nothing is written when we bail here.
@@ -3258,75 +3217,29 @@ export async function updateTicketInTransaction(
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
 
-    let updatedTicket;
-    
-    // If we're changing the assigned_to field, we need to handle the ticket_resources table
-    if (isChangingAssignment) {
-      // Use the existing transaction instead of creating a nested one
-        // Step 1: Delete any ticket_resources where the new assigned_to is an additional_user_id
-        // to avoid constraint violations after the update
-        await tenantScopedTable(trx, 'ticket_resources', tenant)
-          .where({
-            ticket_id: id,
-            additional_user_id: updateData.assigned_to
-          })
-          .delete();
-        
-        // Step 2: Get existing resources with the old assigned_to value
-        const existingResources = await tenantScopedTable(trx, 'ticket_resources', tenant)
-          .where({
-            ticket_id: id,
-            assigned_to: currentTicket.assigned_to
-          })
-          .select('*');
-          
-        // Step 3: Store resources for recreation, excluding those that would violate constraints
-        const resourcesToRecreate: any[] = [];
-        for (const resource of existingResources) {
-          // Skip resources where additional_user_id would equal the new assigned_to
-          if (resource.additional_user_id !== updateData.assigned_to) {
-            // Clone the resource but exclude the primary key fields
-            const { assignment_id, ...resourceData } = resource;
-            resourcesToRecreate.push(resourceData);
-          }
-        }
-        
-        // Step 4: Delete the existing resources with the old assigned_to
-        if (existingResources.length > 0) {
-          await tenantScopedTable(trx, 'ticket_resources', tenant)
-            .where({
-              ticket_id: id,
-              assigned_to: currentTicket.assigned_to
-            })
-            .delete();
-        }
-        
-        // Step 5: Update the ticket with the new assigned_to
-        // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-        const [updated] = await tenantScopedTable(trx, 'tickets', tenant)
-          .where({ ticket_id: id })
-          .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
-          .returning('*');
-          
-        // Step 6: Re-create the resources with the new assigned_to
-        for (const resourceData of resourcesToRecreate) {
-          await tenantScopedTable(trx, 'ticket_resources', tenant).insert({
-            ...resourceData,
-            assigned_to: updateData.assigned_to
-          });
-        }
-        
-        // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-        await recordTicketAssigneeChange(trx, tenant, id);
+    // Remove resource foreign keys before changing the principal, retaining
+    // their roles until the final principal is known.
+    let finalizeResourceReassignment = isChangingAssignment
+      ? await prepareTicketResourceReassignment(
+        trx, tenant, id, currentTicket.assigned_to, updateData.assigned_to,
+      )
+      : null;
 
-        updatedTicket = updated;
-    } else {
-      // Regular update without changing assignment
-      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-      [updatedTicket] = await tenantScopedTable(trx, 'tickets', tenant)
-        .where({ ticket_id: id })
-        .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
-        .returning('*');
+    // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
+    const [updatedTicket] = await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ ticket_id: id })
+      .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
+      .returning('*');
+
+    // Retain detached resources until a temporarily null principal is resolved.
+    if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      finalizeResourceReassignment = null;
+    }
+
+    if (isChangingAssignment) {
+      // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+      await recordTicketAssigneeChange(trx, tenant, id);
     }
 
     if (!updatedTicket) {
@@ -3334,8 +3247,59 @@ export async function updateTicketInTransaction(
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if ((await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket)).assigneeCleared) {
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
+    }
+
+    // Keep final event values separate from the fields requested for bundle
+    // propagation. A team-only edit must not reassign children unless it fills
+    // a missing principal on the master.
+    const propagationData = { ...updateData };
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+      Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+      if (propagationData.assigned_to !== undefined || updatedTicket.assigned_to !== currentTicket.assigned_to) {
+        propagationData.assigned_to = updatedTicket.assigned_to;
+      }
+      updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
+    }
+
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      // Settle placement after explicit team resolution and resource finalization.
+      await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    }
+
+    // Evaluate close rules against the final assignment after team resolution and
+    // resource changes. A refusal rolls back this transaction before publication.
+    if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
+      if (isClosingTicket) {
+        await enforceTicketCloseRules(trx, tenant, {
+          ticket: {
+            ticket_id: id,
+            board_id: updatedTicket.board_id ?? null,
+            category_id: updatedTicket.category_id ?? null,
+            subcategory_id: updatedTicket.subcategory_id ?? null,
+            priority_id: updatedTicket.priority_id ?? null,
+            assigned_to: updatedTicket.assigned_to ?? null,
+          },
+          override: options?.overrideCloseRules
+            ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
+            : undefined,
+          bypass: options?.bypassCloseRules,
+          actor: actorInfo,
+          source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
+        });
+      }
     }
 
     // Emit expanded domain transition events for workflow v2 triggers.
@@ -3406,6 +3370,13 @@ export async function updateTicketInTransaction(
       structuredChanges.assigned_to = {
         old: currentTicket.assigned_to,
         new: updateData.assigned_to
+      };
+    }
+
+    if ((updatedTicket.assigned_team_id ?? null) !== (currentTicket.assigned_team_id ?? null)) {
+      structuredChanges.assigned_team_id = {
+        old: currentTicket.assigned_team_id,
+        new: updatedTicket.assigned_team_id,
       };
     }
 
@@ -3513,22 +3484,12 @@ export async function updateTicketInTransaction(
         `TICKET_CLOSED ticket=${id}`
       );
 
-      const slaCompletionEvent = buildTicketResolutionSlaStageCompletionEvent({
-        tenantId: tenant,
-        ticketId: id,
-        itilPriorityLevel: currentTicket.itil_priority_level,
-        enteredAt: currentTicket.entered_at,
-        closedAt: occurredAt,
-      });
-      if (slaCompletionEvent) {
-        registerAfterCommit(trx, () =>
-          publishWorkflowTicketSlaStageEvent(slaCompletionEvent, workflowCtx),
-          `${slaCompletionEvent.eventType} ticket=${id}`
-        );
-      }
-    } else if (updateData.assigned_to && updateData.assigned_to !== currentTicket.assigned_to) {
+    } else if (updatedTicket.assigned_to && (
+      updatedTicket.assigned_to !== currentTicket.assigned_to ||
+      (updatedTicket.assigned_team_id && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id)
+    )) {
       // Ticket was assigned - userId should be the user being assigned, not the one making the update
-      const newAssigneeId = updateData.assigned_to;
+      const newAssigneeId = updatedTicket.assigned_to;
       registerAfterCommit(trx, () =>
         publishWorkflowEvent({
           eventType: 'TICKET_ASSIGNED',
@@ -3536,6 +3497,9 @@ export async function updateTicketInTransaction(
             ticketId: id,
             userId: newAssigneeId, // Legacy: assigned user
             assignedByUserId: user.user_id,
+            assignedTeamId: updatedTicket.assigned_team_id !== currentTicket.assigned_team_id
+              ? updatedTicket.assigned_team_id ?? undefined
+              : undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
             newAssigneeId,
@@ -3693,7 +3657,7 @@ export async function updateTicketInTransaction(
         collaborator: Boolean(collaboration),
       },
       id,
-      updateData as Record<string, unknown>,
+      propagationData as Record<string, unknown>,
       { propagateToChildren: options?.propagateToChildren },
     );
 

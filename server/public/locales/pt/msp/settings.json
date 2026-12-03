@@ -640,7 +640,8 @@
         "down": "Abaixo",
         "remove": "Remover",
         "addStatus": "Adicionar status",
-        "back": "Voltar para Quadros"
+        "back": "Voltar para Quadros",
+        "changeBoardType": "Alterar o tipo de quadro"
       },
       "fields": {
         "boardName": {
@@ -673,6 +674,7 @@
           "label": "Prioridade padrão",
           "placeholder": "Selecione a prioridade padrão",
           "help": "Novos tickets neste quadro usarão esta prioridade por padrão",
+          "mismatch": "A prioridade padrão salva não é uma das oferecidas por este painel, por isso é ignorada. Escolha uma prioridade para este painel.",
           "none": "Nenhum"
         },
         "slaPolicy": {
@@ -729,6 +731,12 @@
         "defaultBoard": {
           "label": "Quadro padrão para tickets do portal do cliente",
           "help": "Novos tickets enviados pelo portal do cliente são atribuídos a este quadro. Apenas um quadro pode ser o padrão."
+        },
+        "boardType": {
+          "label": "Tipo de quadro",
+          "itil": "Categorias e prioridades ITIL padrão",
+          "custom": "Categorias e prioridades próprias deste espaço de trabalho",
+          "mixed": "Categorias: {{categories}}. Prioridades: {{priorities}}."
         }
       },
       "dialog": {
@@ -752,7 +760,20 @@
         "importNewName": "Importar com nome diferente:",
         "importWithOrder": "Importar com pedido {{order}}",
         "importWithResolutions": "Importar com resoluções",
-        "removesIntro": "Excluir este quadro também remove:"
+        "removesIntro": "Excluir este quadro também remove:",
+        "changeBoardTypeTitle": "Alterar o tipo de quadro",
+        "changeBoardTypeConfirm": "Alterar o tipo de quadro",
+        "changeBoardTypeLoading": "Verificando o conteúdo deste quadro…",
+        "changeBoardTypeToItil": "O quadro “{{board}}” passará a usar as categorias e prioridades ITIL padrão.",
+        "changeBoardTypeToCustom": "O quadro “{{board}}” passará a usar as categorias e prioridades próprias deste espaço de trabalho.",
+        "changeBoardTypeKeeps": "Nada no quadro é reescrito. Estes mantêm uma prioridade que o quadro deixará de oferecer e precisam de atenção:",
+        "changeBoardTypeTickets": "{{count}} tickets abertos",
+        "changeBoardTypeInboundDefaults": "{{count}} padrões de e-mail recebido",
+        "changeBoardTypeTemplates": "{{count}} modelos de ticket",
+        "changeBoardTypeSchedules": "{{count}} agendamentos recorrentes",
+        "changeBoardTypeSlaNone": "Este quadro não tem política de SLA, por isso os novos tickets não recebem prazos.",
+        "changeBoardTypeSlaNoTargets": "A política “{{policy}}” não tem metas para as prioridades que este quadro passará a usar, por isso os novos tickets não recebem prazos.",
+        "changeBoardTypeSlaOk": "A política “{{policy}}” continua atribuída a este quadro."
       },
       "importTable": {
         "active": "Ativo"
@@ -804,7 +825,10 @@
           "created": "Quadro criado com sucesso",
           "updated": "Quadro atualizado com sucesso",
           "deleted": "Quadro excluído com sucesso",
-          "imported": "Quadros importados com sucesso"
+          "imported": "Quadros importados com sucesso",
+          "deletedWithCategories": "Quadro excluído. Categorias excluídas: {{deletedCount}}. Categorias mantidas para tickets em outros quadros: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Prioridades ITIL excluídas: {{count}}.",
+          "itilPrioritiesRetained": "Algumas prioridades ITIL foram mantidas porque ainda estão em uso."
         },
         "error": {
           "fetchFailed": "Falha ao carregar quadros",
@@ -984,6 +1008,9 @@
         "cannedResponses_other": "respostas prontas do quadro",
         "cannedResponses_few": "respostas prontas do quadro",
         "cannedResponses_many": "respostas prontas do quadro"
+      },
+      "errors": {
+        "noCustomPriorities": "Esta organização não tem prioridades de ticket próprias, pelo que não é possível deixar de usar as prioridades ITIL num quadro. Crie primeiro uma prioridade."
       }
     },
     "priorities": {
@@ -2550,7 +2577,15 @@
         "missingRequired": "Campos obrigatórios não associados: {{fields}}",
         "duplicate": "Um campo personalizado está associado mais de uma vez. Escolha um destino único para cada origem.",
         "samples_few": "{{sample}} · {{count}} registros",
-        "samples_many": "{{sample}} · {{count}} registros"
+        "samples_many": "{{sample}} · {{count}} registros",
+        "kinds": {
+          "text": "Texto",
+          "number": "Número",
+          "boolean": "Booleano",
+          "date": "Data",
+          "select": "Seleção",
+          "url": "URL"
+        }
       },
       "actions": {
         "back": "Voltar para migrações",
@@ -2573,7 +2608,14 @@
         "unknown": "O upload falhou. Tente novamente.",
         "loadJobs": "Não foi possível carregar os trabalhos de migração.",
         "loadJob": "Não foi possível carregar o trabalho de migração.",
-        "jobNotFound": "Trabalho de migração não encontrado."
+        "jobNotFound": "Trabalho de migração não encontrado.",
+        "notAuthenticated": "Nenhum usuário autenticado encontrado.",
+        "noTenant": "Nenhum tenant encontrado.",
+        "configurationState": "A configuração não pode ser alterada enquanto o trabalho estiver no estado “{{state}}”.",
+        "preflightState": "Não é possível executar a verificação prévia de um trabalho no estado “{{state}}”.",
+        "cancelState": "Não é possível cancelar um trabalho no estado “{{state}}”.",
+        "cleanPreflightRequired": "Somente um trabalho com verificação prévia sem erros pode ser executado. Execute a verificação primeiro.",
+        "schedulingFailed": "O agendamento do trabalho de migração foi concluído sem retornar um ID de trabalho."
       },
       "preflight": {
         "title": "Verificação prévia",
@@ -2615,7 +2657,23 @@
       },
       "run": {
         "queued": "Migração na fila",
-        "applying": "Migração em andamento"
+        "applying": "Migração em andamento",
+        "description": "As entidades são aplicadas na ordem de dependência, uma fase por vez. Esta visualização é atualizada automaticamente a cada poucos segundos.",
+        "cancel": "Cancelar migração",
+        "cancelError": "Não foi possível solicitar o cancelamento.",
+        "waiting": "Aguardando o processo de trabalho informar o progresso por entidade…",
+        "cancelTitle": "Cancelar esta migração?",
+        "cancelMessage": "O processo de trabalho para no próximo ponto de controle. Os registros já aplicados são mantidos e apresentados nos resultados; nenhuma alteração é revertida.",
+        "keepRunning": "Continuar executando",
+        "columns": {
+          "phase": "Fase",
+          "entity": "Entidade",
+          "state": "Estado",
+          "applied": "Aplicados",
+          "skipped": "Ignorados",
+          "failed": "Com falha",
+          "planned": "Planejados"
+        }
       },
       "badges": {
         "nothingImported": "Nada foi importado"
@@ -2750,7 +2808,11 @@
           "descriptionPrefix": "Um pacote de migração do Alga (",
           "descriptionSuffix": ") é um arquivo portátil e validado com organizações, locais, contatos, tickets, comentários e ativos exportados de outro sistema. Envie um pacote para inspecionar seu conteúdo, mapear seus dados de referência para este tenant e executar uma importação com verificação prévia que pode ser repetida com segurança.",
           "docsLink": "Ler a referência do pacote AMP"
-        }
+        },
+        "failedCount_one": "{{count}} com falha",
+        "failedCount_other": "{{count}} com falha",
+        "failedCount_few": "{{count}} com falha",
+        "failedCount_many": "{{count}} com falha"
       },
       "upload": {
         "title": "Enviar pacote de migração",
@@ -2762,7 +2824,9 @@
         "stagedWithDiagnostics": "Os registros do pacote foram preparados, mas alguns dados de origem precisam de atenção antes de executar a importação:",
         "continueToConfigure": "Continuar para a configuração",
         "uploading": "Enviando…",
-        "submit": "Enviar"
+        "submit": "Enviar",
+        "tableCaption": "(tabela: {{table}})",
+        "recordCaption": "(registro: {{recordId}})"
       },
       "detail": {
         "source": "Origem: {{system}}",
@@ -2775,6 +2839,172 @@
         "inspectingRefresh": ". Esta visualização é atualizada automaticamente.",
         "rejectedBody": "Este pacote foi rejeitado durante a inspeção; nenhum registro foi preparado e nada será importado dele. Corrija o pacote no sistema de origem e envie um novo.",
         "rejectionDetails": "Detalhes da rejeição"
+      },
+      "entities": {
+        "organizations": "Organizações",
+        "locations": "Locais",
+        "contacts": "Contatos",
+        "tickets": "Tickets",
+        "ticket_comments": "Comentários de tickets",
+        "assets": "Ativos",
+        "products": "Produtos",
+        "vendor_products": "Lista de preços do fornecedor",
+        "people": "Pessoas",
+        "work_boards": "Quadros",
+        "work_statuses": "Status",
+        "work_priorities": "Prioridades",
+        "projects": "Projetos",
+        "project_phases": "Fases do projeto",
+        "project_states": "Status do projeto",
+        "work_items": "Tarefas",
+        "work_dependencies": "Dependências de tarefas",
+        "work_checklists": "Listas de verificação de tarefas",
+        "work_messages": "Comentários de tarefas",
+        "work_reactions": "Reações a tarefas",
+        "time_periods": "Períodos",
+        "time_sheets": "Planilhas de horas",
+        "time_records": "Lançamentos de horas",
+        "time_comments": "Comentários de planilhas de horas",
+        "calendar_entries": "Entradas do calendário",
+        "interactions": "Interações",
+        "appointments": "Agendamentos",
+        "meetings": "Reuniões",
+        "document_types": "Tipos de documentos",
+        "documents": "Documentos",
+        "document_revisions": "Revisões de documentos",
+        "document_text": "Texto dos documentos",
+        "document_blocks": "Blocos de documentos",
+        "knowledge_articles": "Artigos da base de conhecimento",
+        "knowledge_relations": "Relações entre artigos de conhecimento",
+        "workflow_definitions": "Definições de fluxos de trabalho",
+        "workflow_versions": "Versões de fluxos de trabalho",
+        "workflow_forms": "Formulários de fluxos de trabalho",
+        "workflow_form_schemas": "Esquemas de formulários de fluxos de trabalho",
+        "workflow_task_types": "Tipos de tarefas de fluxos de trabalho",
+        "workflow_tasks": "Tarefas de fluxos de trabalho",
+        "workflow_history": "Histórico de fluxos de trabalho",
+        "teams": "Equipes",
+        "roles": "Funções",
+        "permissions": "Permissões",
+        "ticket_checklists": "Listas de verificação de tickets",
+        "ticket_reactions": "Reações a tickets",
+        "business_calendars": "Calendários comerciais",
+        "business_hours": "Horários comerciais",
+        "holidays": "Feriados",
+        "service_policies": "Políticas de serviço",
+        "service_targets": "Metas de serviço",
+        "time_change_requests": "Solicitações de alteração de lançamentos de horas",
+        "availability": "Disponibilidade",
+        "availability_exceptions": "Exceções de disponibilidade",
+        "document_folders": "Pastas de documentos",
+        "knowledge_reviewers": "Revisores de artigos de conhecimento",
+        "knowledge_templates": "Modelos de artigos de conhecimento",
+        "files": "Arquivos",
+        "meeting_artifacts": "Artefatos de reuniões",
+        "document_links": "Vínculos de documentos",
+        "interaction_kinds": "Tipos de interação",
+        "service_types": "Tipos de serviço",
+        "services": "Serviços",
+        "team_memberships": "Participações em equipes",
+        "person_roles": "Funções de usuários",
+        "role_grants": "Permissões de funções",
+        "calendar_assignees": "Responsáveis do calendário",
+        "working_hours": "Horários de trabalho",
+        "project_ticket_links": "Vínculos entre projetos e tickets",
+        "conversation_threads": "Tópicos de conversa",
+        "conversation_files": "Arquivos de conversas",
+        "workspaces": "Espaços de trabalho",
+        "work_categories": "Categorias",
+        "ticket_assignments": "Atribuições de tickets",
+        "work_assignments": "Atribuições de tarefas",
+        "checklist_templates": "Modelos de listas de verificação",
+        "checklist_template_items": "Itens de modelos de listas de verificação",
+        "checklist_rules": "Regras de listas de verificação",
+        "time_rules": "Regras de períodos",
+        "asset_kinds": "Tipos de ativos",
+        "asset_workstations": "Ativos de estações de trabalho",
+        "asset_servers": "Ativos de servidores",
+        "asset_network_devices": "Ativos de dispositivos de rede",
+        "asset_printers": "Ativos de impressoras",
+        "asset_mobile_devices": "Ativos de dispositivos móveis",
+        "software": "Software",
+        "software_installations": "Instalações de software",
+        "asset_facts": "Dados dos ativos",
+        "asset_changes": "Alterações de ativos",
+        "asset_relationships": "Relações entre ativos",
+        "asset_service_records": "Registros de serviço de ativos",
+        "asset_maintenance_rules": "Regras de manutenção de ativos",
+        "asset_maintenance_records": "Registros de manutenção de ativos",
+        "asset_maintenance_occurrences": "Ocorrências de manutenção de ativos",
+        "asset_documents": "Documentos de ativos",
+        "asset_tickets": "Tickets de ativos",
+        "contact_phone_labels": "Rótulos de telefones de contatos",
+        "contact_email_labels": "Rótulos de emails de contatos",
+        "contact_phones": "Números de telefone de contatos",
+        "contact_emails": "Endereços de email de contatos",
+        "historical_people": "Pessoas históricas",
+        "work_severities": "Gravidades",
+        "work_urgencies": "Urgências",
+        "work_impacts": "Impactos",
+        "work_activity": "Atividade de tickets",
+        "handoff_activity": "Atividade de transferência",
+        "asset_links": "Vínculos de ativos",
+        "time_period_kinds": "Tipos de períodos",
+        "service_policy_settings": "Configurações de políticas de serviço",
+        "service_policy_alerts": "Alertas de políticas de serviço",
+        "service_categories": "Categorias de serviço",
+        "document_folder_rules": "Regras de pastas de documentos"
+      },
+      "states": {
+        "uploaded": "Enviado",
+        "inspecting": "Inspecionando",
+        "needs_configuration": "Requer configuração",
+        "rejected": "Rejeitado",
+        "preflighting": "Verificação prévia em andamento",
+        "ready": "Pronto para executar",
+        "blocked": "Bloqueado",
+        "queued": "Na fila",
+        "applying": "Aplicando",
+        "completed": "Concluído",
+        "completed_with_errors": "Concluído com erros",
+        "failed": "Falhou",
+        "cancelled": "Cancelado",
+        "pending": "Pendente"
+      },
+      "steps": {
+        "inspect": "Inspecionar",
+        "configure": "Configurar",
+        "preflight": "Verificação prévia",
+        "run": "Executar",
+        "results": "Resultados"
+      },
+      "targetEntities": {
+        "client": "Cliente",
+        "client_location": "Local do cliente",
+        "contact": "Contato",
+        "ticket": "Ticket",
+        "comment": "Comentário",
+        "asset": "Ativo",
+        "product": "Produto",
+        "vendor": "Fornecedor",
+        "audit_logs": "Logs de auditoria"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Há tickets preparados, mas nenhuma configuração foi fornecida (quadro, mapeamentos de status e prioridades, cliente solicitante padrão).",
+        "CONFIG_BOARD_NOT_FOUND": "O quadro de destino configurado não existe neste tenant.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "O cliente solicitante padrão configurado não existe neste tenant.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "O responsável padrão configurado não existe neste tenant.",
+        "CONFIG_ASSETS_MISSING": "Há ativos preparados, mas nenhum mapeamento de tipos de ativos foi fornecido.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Os mapeamentos de campos personalizados devem apontar para campos de um tipo personalizado mapeado de pelo menos um tipo de origem, sem chaves de destino duplicadas.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "O tipo de serviço de produto configurado não existe ou está inativo neste tenant.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Alguns valores de produtos não têm moeda e este tenant não tem uma moeda de faturamento padrão; defina uma nas configurações de faturamento ou adicione uma coluna de moeda.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "O cliente padrão configurado não existe neste tenant.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Produtos correspondentes a um SKU existente: {{count}}. Eles serão vinculados e mantidos sem alterações, sem nova criação.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Linhas da lista de preços do fornecedor sem produto existente ou preparado correspondente ao SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Registros sem organização ({{entity}}): {{count}}. Configure um cliente padrão para eles.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de locais sem os campos de endereço obrigatórios: {{count}}.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de ativos sem campos personalizados obrigatórios: {{count}}. Preencha esses campos ao editar os ativos.",
+        "AMP_UNKNOWN_TABLE": "A tabela “{{table}}” não faz parte do AMP 2.0."
       }
     },
     "jobDetails": {

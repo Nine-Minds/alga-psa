@@ -428,6 +428,7 @@ export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): P
       .andWhere('l.fulfillment_type', dropShip ? 'drop_ship' : 'from_stock')
       .groupBy('so.so_id', 'so.so_number', 'so.status', 'so.order_date', 'so.client_id', 'so.currency_code', 'c.client_name')
       .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0)),0) > 0')
+      .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0) * l.unit_price),0) > 0')
       .select<any[]>(
         'so.so_id as so_id',
         'so.so_number as so_number',

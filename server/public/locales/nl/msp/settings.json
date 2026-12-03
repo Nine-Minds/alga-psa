@@ -640,7 +640,8 @@
         "down": "Omlaag",
         "remove": "Verwijderen",
         "addStatus": "Status toevoegen",
-        "back": "Terug naar Borden"
+        "back": "Terug naar Borden",
+        "changeBoardType": "Bordtype wijzigen"
       },
       "fields": {
         "boardName": {
@@ -673,6 +674,7 @@
           "label": "Standaardprioriteit",
           "placeholder": "Selecteer standaardprioriteit",
           "help": "Nieuwe tickets op dit bord gebruiken standaard deze prioriteit",
+          "mismatch": "De opgeslagen standaardprioriteit is geen prioriteit die dit bord aanbiedt en wordt daarom genegeerd. Kies een prioriteit voor dit bord.",
           "none": "Geen"
         },
         "slaPolicy": {
@@ -729,6 +731,12 @@
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
           "help": "Nieuwe tickets die via het klantportaal worden ingediend, komen op dit bord terecht. Slechts één bord kan het standaardbord zijn."
+        },
+        "boardType": {
+          "label": "Bordtype",
+          "itil": "Standaard ITIL-categorieën en -prioriteiten",
+          "custom": "Eigen categorieën en prioriteiten van deze werkruimte",
+          "mixed": "Categorieën: {{categories}}. Prioriteiten: {{priorities}}."
         }
       },
       "dialog": {
@@ -752,7 +760,20 @@
         "importNewName": "Importeren met een andere naam:",
         "importWithOrder": "Importeren met volgorde {{order}}",
         "importWithResolutions": "Importeren met oplossingen",
-        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:"
+        "removesIntro": "Als u dit bord verwijdert, wordt ook het volgende verwijderd:",
+        "changeBoardTypeTitle": "Bordtype wijzigen",
+        "changeBoardTypeConfirm": "Bordtype wijzigen",
+        "changeBoardTypeLoading": "Controleren wat er op dit bord staat…",
+        "changeBoardTypeToItil": "Bord “{{board}}” gaat de standaard ITIL-categorieën en -prioriteiten gebruiken.",
+        "changeBoardTypeToCustom": "Bord “{{board}}” gaat de eigen categorieën en prioriteiten van deze werkruimte gebruiken.",
+        "changeBoardTypeKeeps": "Er wordt niets op het bord overschreven. Deze behouden een prioriteit die het bord niet meer aanbiedt en vragen aandacht:",
+        "changeBoardTypeTickets": "{{count}} openstaande tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} standaardwaarden voor inkomende e-mail",
+        "changeBoardTypeTemplates": "{{count}} ticketsjablonen",
+        "changeBoardTypeSchedules": "{{count}} terugkerende planningen",
+        "changeBoardTypeSlaNone": "Dit bord heeft geen SLA-beleid, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaNoTargets": "Beleid “{{policy}}” heeft geen doelen voor de prioriteiten die dit bord gaat gebruiken, dus nieuwe tickets krijgen geen vervaldatum.",
+        "changeBoardTypeSlaOk": "Beleid “{{policy}}” blijft aan dit bord toegewezen."
       },
       "importTable": {
         "active": "Actief"
@@ -804,7 +825,10 @@
           "created": "Bord succesvol aangemaakt",
           "updated": "Bord succesvol bijgewerkt",
           "deleted": "Bord succesvol verwijderd",
-          "imported": "Borden succesvol geïmporteerd"
+          "imported": "Borden succesvol geïmporteerd",
+          "deletedWithCategories": "Bord verwijderd. Verwijderde categorieën: {{deletedCount}}. Behouden categorieën voor tickets op andere borden: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Verwijderde ITIL-prioriteiten: {{count}}.",
+          "itilPrioritiesRetained": "Sommige ITIL-prioriteiten zijn behouden omdat ze nog in gebruik zijn."
         },
         "error": {
           "fetchFailed": "Kan borden niet laden",
@@ -984,6 +1008,9 @@
         "cannedResponses_other": "standaardantwoorden van het bord",
         "cannedResponses_few": "standaardantwoorden van het bord",
         "cannedResponses_many": "standaardantwoorden van het bord"
+      },
+      "errors": {
+        "noCustomPriorities": "Deze organisatie heeft geen eigen ticketprioriteiten. Daarom kan een bord niet van ITIL-prioriteiten worden omgeschakeld. Maak eerst een prioriteit aan."
       }
     },
     "priorities": {
@@ -2550,7 +2577,15 @@
         "missingRequired": "Niet-gekoppelde verplichte velden: {{fields}}",
         "duplicate": "Een aangepast veld is meerdere keren gekoppeld. Kies een uniek doel voor elke bron.",
         "samples_few": "{{sample}} · {{count}} gegevensrijen",
-        "samples_many": "{{sample}} · {{count}} gegevensrijen"
+        "samples_many": "{{sample}} · {{count}} gegevensrijen",
+        "kinds": {
+          "text": "Tekst",
+          "number": "Getal",
+          "boolean": "Booleaans",
+          "date": "Datum",
+          "select": "Keuzelijst",
+          "url": "URL"
+        }
       },
       "actions": {
         "back": "Terug naar migraties",
@@ -2573,7 +2608,14 @@
         "unknown": "De upload is mislukt. Probeer het opnieuw.",
         "loadJobs": "Migratieachtergrondtaken konden niet worden geladen.",
         "loadJob": "De migratieachtergrondtaak kon niet worden geladen.",
-        "jobNotFound": "Migratieachtergrondtaak niet gevonden."
+        "jobNotFound": "Migratieachtergrondtaak niet gevonden.",
+        "notAuthenticated": "Geen geauthenticeerde gebruiker gevonden.",
+        "noTenant": "Geen tenant gevonden.",
+        "configurationState": "De configuratie kan niet worden gewijzigd zolang de taak de status ‘{{state}}’ heeft.",
+        "preflightState": "Voorafgaande controle is niet mogelijk voor een taak met de status ‘{{state}}’.",
+        "cancelState": "Een taak met de status ‘{{state}}’ kan niet worden geannuleerd.",
+        "cleanPreflightRequired": "Alleen een taak met een geslaagde voorafgaande controle kan worden uitgevoerd. Voer eerst de controle uit.",
+        "schedulingFailed": "Het inplannen van de migratietaak is voltooid, maar er is geen taak-ID teruggegeven."
       },
       "preflight": {
         "title": "Voorcontrole",
@@ -2615,7 +2657,23 @@
       },
       "run": {
         "queued": "Migratie in wachtrij",
-        "applying": "Migratie wordt uitgevoerd"
+        "applying": "Migratie wordt uitgevoerd",
+        "description": "Entiteiten worden in afhankelijkheidsvolgorde toegepast, één fase tegelijk. Deze weergave wordt om de paar seconden automatisch vernieuwd.",
+        "cancel": "Migratie annuleren",
+        "cancelError": "Annulering aanvragen mislukt.",
+        "waiting": "Wachten tot het achtergrondproces de voortgang per entiteit meldt…",
+        "cancelTitle": "Deze migratie annuleren?",
+        "cancelMessage": "Het achtergrondproces stopt bij het volgende controlepunt. Reeds toegepaste records blijven behouden en worden in de resultaten vermeld; er wordt niets teruggedraaid.",
+        "keepRunning": "Doorgaan",
+        "columns": {
+          "phase": "Fase",
+          "entity": "Entiteit",
+          "state": "Status",
+          "applied": "Toegepast",
+          "skipped": "Overgeslagen",
+          "failed": "Mislukt",
+          "planned": "Gepland"
+        }
       },
       "badges": {
         "nothingImported": "Niets geïmporteerd"
@@ -2750,7 +2808,11 @@
           "descriptionPrefix": "Een Alga Migration Package (",
           "descriptionSuffix": ") is een overdraagbaar, gevalideerd archief met organisaties, locaties, contacten, tickets, opmerkingen en assets die uit een ander systeem zijn geëxporteerd. Upload een pakket om de inhoud te inspecteren, de referentiegegevens aan deze tenant te koppelen en een vooraf gecontroleerde import uit te voeren die veilig kan worden herhaald.",
           "docsLink": "Lees de documentatie over AMP-pakketten"
-        }
+        },
+        "failedCount_one": "{{count}} mislukt",
+        "failedCount_other": "{{count}} mislukt",
+        "failedCount_few": "{{count}} mislukt",
+        "failedCount_many": "{{count}} mislukt"
       },
       "upload": {
         "title": "Migratiepakket uploaden",
@@ -2762,7 +2824,9 @@
         "stagedWithDiagnostics": "De records uit het pakket zijn klaargezet, maar sommige brongegevens vereisen uw aandacht voordat u de import uitvoert:",
         "continueToConfigure": "Doorgaan naar configuratie",
         "uploading": "Uploaden…",
-        "submit": "Uploaden"
+        "submit": "Uploaden",
+        "tableCaption": "(tabel: {{table}})",
+        "recordCaption": "(gegevensrecord: {{recordId}})"
       },
       "detail": {
         "source": "Bron: {{system}}",
@@ -2775,6 +2839,172 @@
         "inspectingRefresh": ". Deze weergave wordt automatisch vernieuwd.",
         "rejectedBody": "Dit pakket is tijdens de inspectie afgewezen; er zijn geen records klaargezet en er wordt niets uit geïmporteerd. Corrigeer het pakket in het bronsysteem en upload een nieuw pakket.",
         "rejectionDetails": "Details van de afwijzing"
+      },
+      "entities": {
+        "organizations": "Organisaties",
+        "locations": "Locaties",
+        "contacts": "Contacten",
+        "tickets": "Tickets",
+        "ticket_comments": "Ticketopmerkingen",
+        "assets": "Assets",
+        "products": "Producten",
+        "vendor_products": "Leveranciersprijslijst",
+        "people": "Personen",
+        "work_boards": "Borden",
+        "work_statuses": "Statussen",
+        "work_priorities": "Prioriteiten",
+        "projects": "Projecten",
+        "project_phases": "Projectfasen",
+        "project_states": "Projectstatussen",
+        "work_items": "Taken",
+        "work_dependencies": "Taakafhankelijkheden",
+        "work_checklists": "Taakcontrolelijsten",
+        "work_messages": "Taakopmerkingen",
+        "work_reactions": "Taakreacties",
+        "time_periods": "Tijdperioden",
+        "time_sheets": "Urenstaten",
+        "time_records": "Tijdsvermeldingen",
+        "time_comments": "Opmerkingen bij urenstaten",
+        "calendar_entries": "Agenda-items",
+        "interactions": "Interacties",
+        "appointments": "Afspraken",
+        "meetings": "Vergaderingen",
+        "document_types": "Documenttypen",
+        "documents": "Documenten",
+        "document_revisions": "Documentrevisies",
+        "document_text": "Documenttekst",
+        "document_blocks": "Documentblokken",
+        "knowledge_articles": "Kennisbankartikelen",
+        "knowledge_relations": "Relaties tussen kennisbankartikelen",
+        "workflow_definitions": "Workflowdefinities",
+        "workflow_versions": "Workflowversies",
+        "workflow_forms": "Workflowformulieren",
+        "workflow_form_schemas": "Workflowformulierschema’s",
+        "workflow_task_types": "Workflowtaaktypen",
+        "workflow_tasks": "Workflowtaken",
+        "workflow_history": "Workflowgeschiedenis",
+        "teams": "Teams",
+        "roles": "Rollen",
+        "permissions": "Machtigingen",
+        "ticket_checklists": "Ticketcontrolelijsten",
+        "ticket_reactions": "Ticketreacties",
+        "business_calendars": "Bedrijfskalenders",
+        "business_hours": "Openingstijden",
+        "holidays": "Feestdagen",
+        "service_policies": "Servicebeleid",
+        "service_targets": "Servicedoelen",
+        "time_change_requests": "Wijzigingsverzoeken voor tijdsvermeldingen",
+        "availability": "Beschikbaarheid",
+        "availability_exceptions": "Beschikbaarheidsuitzonderingen",
+        "document_folders": "Documentmappen",
+        "knowledge_reviewers": "Beoordelaars van kennisbankartikelen",
+        "knowledge_templates": "Sjablonen voor kennisbankartikelen",
+        "files": "Bestanden",
+        "meeting_artifacts": "Vergadermateriaal",
+        "document_links": "Documentkoppelingen",
+        "interaction_kinds": "Interactietypen",
+        "service_types": "Servicetypen",
+        "services": "Services",
+        "team_memberships": "Teamlidmaatschappen",
+        "person_roles": "Gebruikersrollen",
+        "role_grants": "Rolmachtigingen",
+        "calendar_assignees": "Aan agenda-items toegewezen personen",
+        "working_hours": "Werktijden",
+        "project_ticket_links": "Projectticketkoppelingen",
+        "conversation_threads": "Gespreksthreads",
+        "conversation_files": "Gespreksbestanden",
+        "workspaces": "Werkruimten",
+        "work_categories": "Categorieën",
+        "ticket_assignments": "Tickettoewijzingen",
+        "work_assignments": "Taaktoewijzingen",
+        "checklist_templates": "Controlelijstsjablonen",
+        "checklist_template_items": "Items van controlelijstsjablonen",
+        "checklist_rules": "Controlelijstregels",
+        "time_rules": "Tijdperioderegels",
+        "asset_kinds": "Assettypen",
+        "asset_workstations": "Werkstationassets",
+        "asset_servers": "Serverassets",
+        "asset_network_devices": "Netwerkapparaatassets",
+        "asset_printers": "Printerassets",
+        "asset_mobile_devices": "Mobiele apparaten (assets)",
+        "software": "Software",
+        "software_installations": "Software-installaties",
+        "asset_facts": "Assetgegevens",
+        "asset_changes": "Assetwijzigingen",
+        "asset_relationships": "Assetrelaties",
+        "asset_service_records": "Assetserviceregistraties",
+        "asset_maintenance_rules": "Assetonderhoudsregels",
+        "asset_maintenance_records": "Assetonderhoudsregistraties",
+        "asset_maintenance_occurrences": "Assetonderhoudsmomenten",
+        "asset_documents": "Assetdocumenten",
+        "asset_tickets": "Assettickets",
+        "contact_phone_labels": "Telefoontypen van contacten",
+        "contact_email_labels": "E-mailtypen van contacten",
+        "contact_phones": "Telefoonnummers van contacten",
+        "contact_emails": "E-mailadressen van contacten",
+        "historical_people": "Historische personen",
+        "work_severities": "Ernstniveaus",
+        "work_urgencies": "Urgenties",
+        "work_impacts": "Impactniveaus",
+        "work_activity": "Ticketactiviteit",
+        "handoff_activity": "Overdrachtsactiviteit",
+        "asset_links": "Assetkoppelingen",
+        "time_period_kinds": "Tijdperiodetypen",
+        "service_policy_settings": "Instellingen voor servicebeleid",
+        "service_policy_alerts": "Waarschuwingen voor servicebeleid",
+        "service_categories": "Servicecategorieën",
+        "document_folder_rules": "Documentmapregels"
+      },
+      "states": {
+        "uploaded": "Geüpload",
+        "inspecting": "Wordt geïnspecteerd",
+        "needs_configuration": "Configuratie vereist",
+        "rejected": "Afgewezen",
+        "preflighting": "Voorafgaande controle actief",
+        "ready": "Klaar voor uitvoering",
+        "blocked": "Geblokkeerd",
+        "queued": "In wachtrij",
+        "applying": "Wordt toegepast",
+        "completed": "Voltooid",
+        "completed_with_errors": "Voltooid met fouten",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd",
+        "pending": "In afwachting"
+      },
+      "steps": {
+        "inspect": "Inspecteren",
+        "configure": "Configureren",
+        "preflight": "Voorafgaande controle",
+        "run": "Uitvoeren",
+        "results": "Resultaten"
+      },
+      "targetEntities": {
+        "client": "Klant",
+        "client_location": "Klantlocatie",
+        "contact": "Contact",
+        "ticket": "Ticket",
+        "comment": "Opmerking",
+        "asset": "Asset",
+        "product": "Product",
+        "vendor": "Leverancier",
+        "audit_logs": "Auditlogboeken"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Er staan tickets klaar, maar er is geen ticketconfiguratie opgegeven (bord, status- en prioriteitskoppelingen, klant die als standaardaanvrager is ingesteld).",
+        "CONFIG_BOARD_NOT_FOUND": "Het ingestelde doelbord bestaat niet in deze tenant.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "De klant die als standaardaanvrager is ingesteld, bestaat niet in deze tenant.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "De ingestelde standaardverantwoordelijke bestaat niet in deze tenant.",
+        "CONFIG_ASSETS_MISSING": "Er staan assets klaar, maar er is geen assettypekoppeling opgegeven.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Koppelingen voor aangepaste velden moeten verwijzen naar velden van een aangepast type dat aan minstens één brontype is gekoppeld. Doelsleutels mogen niet dubbel voorkomen.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "Het ingestelde productservicetype bestaat niet of is inactief in deze tenant.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Sommige productbedragen hebben geen valuta en deze tenant heeft geen standaardvaluta voor facturatie. Stel er een in bij de facturatie-instellingen of voeg een valutakolom toe.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "De ingestelde standaardklant bestaat niet in deze tenant.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Producten met een bestaande SKU: {{count}}. Ze worden gekoppeld en blijven ongewijzigd; ze worden niet opnieuw aangemaakt.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Rijen in de leveranciersprijslijst zonder bestaand of klaargezet product met overeenkomende SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
+        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0."
       }
     },
     "jobDetails": {

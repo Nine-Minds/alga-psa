@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { z } from 'zod';
 
@@ -23,6 +24,7 @@ import {
   retryFailedDeliveriesForWebhook,
 } from '@/lib/webhooks/deliveryRetry';
 import { WEBHOOK_EVENT_NAMES, disallowedEventTypes } from '@/lib/webhooks/eventRegistry';
+import { unevaluableEventFilterReason } from '@/lib/webhooks/eventFilterValidation';
 import { webhookModel, type WebhookDeliveryRecord, type WebhookRecord } from '@/lib/webhooks/webhookModel';
 import { payloadFieldsByEntitySchema } from '@/lib/webhooks/payloadFields';
 
@@ -204,6 +206,30 @@ function normalizeEntityIds(entityIds: string[]): string[] {
   return [...new Set(entityIds.map((value) => value.trim()).filter(Boolean))];
 }
 
+/**
+ * The settings UI edits exactly one part of `event_filter`: the entity id list
+ * behind its "Ticket Filter". `entity_types`, `conditions` and `tags` can only
+ * be set through the REST API and are enforced at delivery time
+ * (lib/webhooks/eventFilter.ts), so a UI save merges into the stored filter
+ * instead of replacing the column - otherwise saving an unrelated field here
+ * would silently drop those filters and widen delivery back to every event.
+ */
+function mergeEntityIdsIntoEventFilter(
+  storedFilter: Record<string, unknown> | null | undefined,
+  entityIds: string[],
+): Record<string, unknown> | null {
+  const preserved: Record<string, unknown> =
+    storedFilter && typeof storedFilter === 'object' && !Array.isArray(storedFilter)
+      ? Object.fromEntries(Object.entries(storedFilter).filter(([key]) => key !== 'entity_ids'))
+      : {};
+
+  if (entityIds.length > 0) {
+    preserved.entity_ids = entityIds;
+  }
+
+  return Object.keys(preserved).length > 0 ? preserved : null;
+}
+
 export const listWebhookEvents = withAuth(async (user): Promise<string[] | WebhookActionError> => {
   const permissionFailure = await getWebhookPermissionError(user, 'read');
   if (permissionFailure) {
@@ -241,9 +267,10 @@ export const upsertWebhook = withAuth(async (
     return permissionFailure;
   }
 
-  const existingEventTypes = parsed.webhookId
-    ? ((await webhookModel.getById(parsed.webhookId, user.tenant))?.eventTypes ?? [])
-    : [];
+  const existing = parsed.webhookId
+    ? await webhookModel.getById(parsed.webhookId, user.tenant)
+    : null;
+  const existingEventTypes = existing?.eventTypes ?? [];
   const rejectedEventTypes = disallowedEventTypes(parsed.eventTypes, existingEventTypes);
   if (rejectedEventTypes.length > 0) {
     return actionError(
@@ -255,9 +282,19 @@ export const upsertWebhook = withAuth(async (
 
   const normalizedHeaders = normalizeCustomHeaders(parsed.customHeaders);
   const normalizedEntityIds = normalizeEntityIds(parsed.entityIds);
-  const eventFilter = normalizedEntityIds.length > 0
-    ? { entity_ids: normalizedEntityIds }
-    : null;
+  const eventFilter = mergeEntityIdsIntoEventFilter(existing?.eventFilter, normalizedEntityIds);
+
+  // This screen cannot show or edit the API-only filter parts, so it never
+  // blocks the save on them; it does leave a trail when the chosen event types
+  // no longer fit the preserved filter and the webhook will stop delivering.
+  // The REST API rejects the same combination with a 400.
+  const unevaluableFilter = unevaluableEventFilterReason(eventFilter, parsed.eventTypes);
+  if (unevaluableFilter) {
+    logger.warn(
+      `[webhooks] tenant ${user.tenant} webhook ${parsed.webhookId ?? '(new)'} keeps an API-managed `
+        + `event_filter that cannot match the selected event types; deliveries will stop: ${unevaluableFilter}`,
+    );
+  }
 
   if (parsed.webhookId) {
     const updated = await webhookModel.update(parsed.webhookId, user.tenant, {

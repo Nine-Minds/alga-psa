@@ -523,6 +523,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'project_task_comments', deletion: 'ordered', export: { rank: 14 }, clientKeyed: { by: 'parent', chain: [{ column: 'task_id', table: 'project_tasks' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }] } },
   { table: 'project_materials', deletion: 'ordered', export: { rank: 15 }, clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'ticket_materials', deletion: 'ordered', export: { rank: 6 }, clientKeyed: { by: 'column', column: 'client_id' } },
+  { table: 'ticket_fixed_fee_services', deletion: 'ordered', export: { rank: 6.5 }, clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'project_template_checklist_items', deletion: 'ordered' },
   { table: 'project_template_dependencies', deletion: 'ordered' },
   { table: 'project_template_task_resources', deletion: 'ordered' },
@@ -976,6 +977,9 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'tickets', deletion: 'ordered', export: { rank: 4 }, clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'contact_locations', deletion: 'ordered' },
   { table: 'client_locations', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
+  // Journal of the per-board ITIL category migration: it holds category ids with no foreign keys,
+  // so it is deleted just before the categories it remembers.
+  { table: 'itil_category_remap', deletion: 'ordered' },
   { table: 'categories', deletion: 'ordered' },
   { table: 'boards', deletion: 'ordered' },
   { table: 'statuses', deletion: 'ordered', references: [{ table: 'boards', column: 'board_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },

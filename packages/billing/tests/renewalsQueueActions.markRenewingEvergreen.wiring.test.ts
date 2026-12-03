@@ -9,7 +9,7 @@ const source = readFileSync(
 describe('renewalsQueueActions evergreen mark-renewing wiring', () => {
   it('allows evergreen queue rows to use mark-renewing status transition', () => {
     expect(source).toContain("contract_type: row.end_date ? ('fixed-term' as const) : ('evergreen' as const)");
-    expect(source).toContain("return ['mark_renewing', 'mark_non_renewing', 'create_renewal_draft', 'snooze', 'assign_owner'];");
+    expect(source).toContain("return ['mark_renewing', 'mark_non_renewing', draftAction, 'snooze', 'assign_owner'];");
 
     const markRenewingSection = source
       .split('export const markRenewalQueueItemRenewing = withAuth(async (')[1]

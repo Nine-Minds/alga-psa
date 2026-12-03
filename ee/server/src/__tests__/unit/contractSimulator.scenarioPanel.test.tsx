@@ -6,8 +6,12 @@ import type {
   ScenarioLine,
   ScenarioLineService,
   ScenarioPricingSchedule,
+  ScenarioDiscount,
+  IBillingCharge,
 } from "@alga-psa/types";
 import ScenarioPanel from "@ee/components/billing/simulator/ScenarioPanel";
+import { calculateContractBilling } from '@alga-psa/billing/lib/billing/domain';
+import { applyScenarioDiscounts } from '../../lib/billing/simulator/applyScenarioDiscounts';
 
 vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
   useOptionalI18n: () => ({ locale: "en" }),
@@ -77,10 +81,30 @@ const initialLine: ScenarioLine = {
   services: [usageService],
 };
 
-function Harness({ initialLines = [initialLine], initialSchedules = [], currencyCode = 'USD' }: { initialLines?: ScenarioLine[]; initialSchedules?: ScenarioPricingSchedule[]; currencyCode?: string }) {
+function Harness({
+  initialSchedules = [],
+  onSchedules,
+  initialLines = [initialLine],
+  initialDiscounts = [],
+  onDiscounts,
+  currencyCode = 'USD',
+}: {
+  initialSchedules?: ScenarioPricingSchedule[];
+  onSchedules?: (schedules: ScenarioPricingSchedule[]) => void;
+  initialLines?: ScenarioLine[];
+  initialDiscounts?: ScenarioDiscount[];
+  onDiscounts?: (discounts: ScenarioDiscount[]) => void;
+  currencyCode?: string;
+} = {}) {
   const pristine = useMemo(() => structuredClone(initialLines), []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
-  const [schedules, setSchedules] = useState<ScenarioPricingSchedule[]>(initialSchedules);
+  const [discounts, setDiscounts] = useState(initialDiscounts);
+  const [schedules, setSchedulesState] =
+    useState<ScenarioPricingSchedule[]>(initialSchedules);
+  const setSchedules = (next: ScenarioPricingSchedule[]) => {
+    setSchedulesState(next);
+    onSchedules?.(next);
+  };
   const modified = new Set(
     lines
       .filter(
@@ -132,7 +156,7 @@ function Harness({ initialLines = [initialLine], initialSchedules = [], currency
         },
       ]}
       pricingSchedules={schedules}
-      discounts={[]}
+      discounts={discounts}
       adjustments={[]}
       currencyCode={currencyCode}
       modifiedLineKeys={modified}
@@ -148,7 +172,7 @@ function Harness({ initialLines = [initialLine], initialSchedules = [], currency
       }}
       onLinesChange={setLines}
       onPricingSchedulesChange={setSchedules}
-      onDiscountsChange={vi.fn()}
+      onDiscountsChange={(next) => { setDiscounts(next); onDiscounts?.(next); }}
       onAdjustmentsChange={vi.fn()}
     />
     </>
@@ -156,6 +180,82 @@ function Harness({ initialLines = [initialLine], initialSchedules = [], currency
 }
 
 describe("contract simulator ScenarioPanel", () => {
+  it.each([
+    { minimum: null, rounding: null },
+    { minimum: 0, rounding: null },
+    { minimum: null, rounding: 0 },
+    { minimum: 0, rounding: 0 },
+    { minimum: 30, rounding: 10 },
+  ])("identifies only overridden hourly terms ($minimum/$rounding)", ({ minimum, rounding }) => {
+    render(<Harness initialLines={[{
+      ...initialLine,
+      contract_line_type: "Hourly",
+      minimum_billable_time: minimum,
+      round_up_to_nearest: rounding,
+      services: [{
+        ...usageService,
+        configuration: {
+          configuration_type: "Hourly",
+          hourly_rate: 12000,
+          minimum_billable_time: 15,
+          round_up_to_nearest: 10,
+          user_type_rates: [],
+        },
+      }],
+    }]} />);
+    fireEvent.click(screen.getByText("Edit rules"));
+
+    const minimumHint = screen.queryByText("The line's minimum replaces this service's minimum.");
+    const roundingHint = screen.queryByText("The line's rounding replaces this service's rounding.");
+    if (minimum !== null) expect(minimumHint).toBeVisible();
+    else expect(minimumHint).not.toBeInTheDocument();
+    if (rounding !== null) expect(roundingHint).toBeVisible();
+    else expect(roundingHint).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['percentage', 0.1, 90000, 95000],
+    ['fixed', 10000, 90000, 90000],
+  ] as const)("settles a saved %s line discount after selecting all lines and back", (discountType, value, allLinesNet, oneLineNet) => {
+    const lines = ['a', 'b'].map((key) => ({ ...initialLine, key, contract_line_type: 'Fixed' as const,
+      contract_line_name: key, custom_rate: 50000, services: [] }));
+    let discounts: ScenarioDiscount[] = [{ discount_id: 'saved', source_identity: 'quote-converted',
+      discount_name: 'Converted discount', discount_type: discountType, value, scope: 'line',
+      contract_line_keys: ['a'], start_date: '2026-01-01T00:00:00Z', end_date: null }];
+    const gross = calculateContractBilling({
+      schemaVersion: 1, execution: { mode: 'simulate', tenantId: 'tenant', calculationId: 'test', asOf: '2026-01-15' },
+      document: { clientId: 'client', currencyCode: 'USD', invoiceWindow: { start: '2026-01-01', endExclusive: '2026-02-01' } },
+      obligations: [], taxContexts: {}, supplementalCharges: lines.map((line) => ({
+        type: 'fixed', serviceId: 'service', serviceName: 'Fee', client_contract_line_id: line.key,
+        client_contract_id: 'cc', quantity: 1, rate: 50000, total: 50000, tax_amount: 0, is_taxable: false,
+        servicePeriodStart: '2026-01-01', servicePeriodEnd: '2026-01-31',
+      } as IBillingCharge)),
+    });
+    render(<Harness initialLines={lines} initialDiscounts={discounts} onDiscounts={(next) => { discounts = next; }} />);
+    fireEvent.click(screen.getByText('Advanced contract changes'));
+    fireEvent.change(screen.getByLabelText('Discount line'), { target: { value: '' } });
+    expect(discounts[0]).toMatchObject({ scope: 'contract', contract_line_keys: ['a', 'b'], source_identity: 'quote-converted' });
+    expect(applyScenarioDiscounts(gross, discounts, 'tenant').subtotal).toBe(allLinesNet);
+    fireEvent.change(screen.getByLabelText('Discount line'), { target: { value: 'b' } });
+    expect(discounts[0]).toMatchObject({ scope: 'line', contract_line_keys: ['b'] });
+    expect(applyScenarioDiscounts(gross, discounts, 'tenant').subtotal).toBe(oneLineNet);
+  });
+
+  it("heads every column of the discount table, scope included", () => {
+    // The scope picker is the 4th of five grid columns: drop its label and the
+    // trailing spacer slides under it, leaving the remove button unheaded.
+    render(<Harness initialDiscounts={[{
+      discount_id: 'd1', discount_name: 'Scenario discount', discount_type: 'percentage',
+      value: 0.1, scope: 'contract', contract_line_keys: ['line-1'],
+      start_date: '2026-01-01T00:00:00Z', end_date: null,
+    }]} />);
+    fireEvent.click(screen.getByText('Advanced contract changes'));
+    const header = screen.getByText('Name').parentElement!;
+    const row = header.nextElementSibling!;
+    expect(header.children).toHaveLength(row.children.length);
+    expect(header.children[3]).toHaveTextContent('Applies to');
+  });
+
   it("T016 edits and resets the complete in-memory scenario surface", () => {
     render(<Harness />);
 
@@ -233,6 +333,40 @@ describe("contract simulator ScenarioPanel", () => {
     expect(
       screen.queryByDisplayValue("Scenario line 1"),
     ).not.toBeInTheDocument();
+  });
+
+  it("preserves a pricing schedule's line scope through a rate edit", () => {
+    // A scoped schedule prices its own line and outranks contract-wide rows, so
+    // the scenario must never quietly widen one to the whole contract.
+    const saved: ScenarioPricingSchedule[][] = [];
+    render(
+      <Harness
+        initialSchedules={[
+          {
+            effective_date: "2026-11-01T00:00:00Z",
+            end_date: null,
+            custom_rate: 90000,
+            contract_line_key: "line-1",
+          },
+        ]}
+        onSchedules={(next) => saved.push(next)}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Advanced contract changes"));
+    expect(screen.queryByLabelText("Schedule line")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Schedule rate"), {
+      target: { value: "950" },
+    });
+    expect(saved.at(-1)).toEqual([
+      expect.objectContaining({
+        custom_rate: 95000,
+        contract_line_key: "line-1",
+      }),
+    ]);
+
+
   });
 });
 

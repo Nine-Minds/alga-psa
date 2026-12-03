@@ -741,6 +741,7 @@
       "pauseTitle": "Attivo: i nuovi eventi avviano esecuzioni. Fai clic per metterlo in pausa.",
       "pausedBadge": "In pausa",
       "activeBadge": "Attivo",
+      "autoPausedTitle": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}). Fai clic per attivarlo.",
       "runPausedReason": "In pausa: riprendi il workflow per eseguirlo.",
       "pauseTitleDate": "Attivo: le esecuzioni partono nelle date osservate da questo workflow. Fai clic per metterlo in pausa.",
       "resumeTitleDate": "In pausa: le date osservate non avviano esecuzioni. Fai clic per attivarlo.",
@@ -1395,6 +1396,7 @@
       "autoPauseFailureRate": "Pausa automatica sul tasso di errore",
       "failureRateThreshold": "Soglia del tasso di errore",
       "minRunsBeforeAutoPause": "Esecuzioni minime prima della pausa automatica",
+      "autoPausedNotice": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}).",
       "resizeHint": "Trascina per ridimensionare. Fai doppio clic per allargare o restringere."
     },
     "trigger": {

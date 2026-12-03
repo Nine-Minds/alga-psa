@@ -176,7 +176,9 @@ Assets and tickets can be linked to each other (the same association surfaced in
 | `POST` | `/tickets/{id}/assets` | Link an asset to a ticket. Requires `asset_id`; accepts optional `relationship_type` (default `affected`) and `notes` |
 | `DELETE` | `/tickets/{id}/assets/{assetId}` | Remove the link between a ticket and an asset |
 
-**Permissions:** the asset-side routes require `asset:update` plus `ticket:read`; the ticket-side routes require `ticket:update` plus `asset:read`. In each case you need *update* on the resource whose links you are changing and *read* on the one you reference.
+**Permissions:** reading links from the asset side (`GET /assets/{id}/tickets`) requires `asset:read` plus `ticket:read`. Creating or removing a link from the asset side (`POST` and `DELETE /assets/{id}/tickets`) requires `asset:update` **and** `ticket:update`, because a link changes the ticket as well as the asset. Both record decisions are made inside the write transaction: the caller must be allowed to update this particular asset and this particular ticket under their client scope and authorization policies, with both rows locked. A ticket that does not exist and one the caller may not update both return `404`, so the response does not reveal whether the ticket exists. The ticket-side routes require `ticket:update` plus `asset:read`.
+
+**Asset documents.** `POST /assets/{id}/documents` requires `asset:update` and `document:update`, and the document itself must pass the shared document update policy in the same transaction as the asset check; a missing or refused document returns `404`. `GET /assets/{id}/documents` and the `documents` array in `GET /assets/{id}` pass every attached document through the document read policy: documents the caller cannot read are left out, and document fields the policy hides (file name, size, MIME type, upload time) are returned as `null`. Removing a document association still checks only the asset.
 
 #### Ticket Agents and Team Assignment
 

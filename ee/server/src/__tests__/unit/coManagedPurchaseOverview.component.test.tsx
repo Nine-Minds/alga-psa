@@ -78,7 +78,7 @@ describe('purchase-only co-managed overview', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(container.querySelector('#co-managed-pool-editor')).not.toBeNull();
     // The first-purchase explainer rides with the pool; a commercial-only actor gets no Clients link.
-    expect(mocks.editorProps[0]).toEqual({ showTotals: true, explainer: expect.anything(), clientsHref: undefined });
+    expect(mocks.editorProps[0]).toEqual({ showTotals: true, explainer: expect.anything(), clientsHref: undefined, trialSeats: 0 });
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Co-managed IT lets a client's own IT staff work alongside your team in AlgaPSA/)).toBeInTheDocument();
     expect(screen.getByText(/Each client technician uses one seat from a pool you buy here\./)).toBeInTheDocument();
@@ -86,6 +86,22 @@ describe('purchase-only co-managed overview', () => {
     expect(container.querySelector('input[type="search"]')).toBeNull();
     expect(container.textContent).not.toMatch(/archive|SLA|Search clients|Set up co-managed/i);
     for (const reader of Object.values(mocks.readers)) expect(reader).not.toHaveBeenCalled();
+  });
+
+  it('groups the active trial actions in a wrapping row and styles the setup link as a button', async () => {
+    mocks.offer.mockResolvedValue({ canStart: false, canPurchase: true, clientId: 'pilot-client',
+      pilot: { trialId: 'pilot', status: 'active', pendingPurchase: null } });
+    renderOnMspRoute(<CoManagedSeatTrial />, '/msp/co-managed');
+
+    const setup = await screen.findByRole('link', { name: 'Open client seat setup' });
+    const keep = screen.getByRole('button', { name: 'Keep this seat' });
+    const refresh = screen.getByRole('button', { name: 'Refresh status' });
+    expect(setup).toHaveAttribute('href', '/msp/clients/pilot-client?tab=co-managed');
+    expect(setup).toHaveClass('inline-flex', 'border');
+    expect(refresh).toHaveClass('border');
+    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-3');
+    expect(setup.parentElement).toContainElement(keep);
+    expect(setup.parentElement).toContainElement(refresh);
   });
 
   it('shows local cutoffs on a bound client and requires confirmation before taking a spare paid seat', async () => {
@@ -118,13 +134,13 @@ describe('purchase-only co-managed overview', () => {
     expect(screen.getByText(/Un poste payant coûte 11,49\s€ par mois/)).toBeInTheDocument();
     expect(screen.getByText('Abonnement de base suspendu')).toBeInTheDocument();
     expect(screen.getByText('Achat en attente de vérification')).toBeInTheDocument();
-    expect(screen.getByText(/L’essai du poste se termine le 29\/11\/2026.*18:00:00\./)).toBeInTheDocument();
+    expect(screen.getByText(/L’essai du poste se termine le 29\/11\/2026.*18:00\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reprendre l’achat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Rétablir l’accès de base dans Compte' })).toHaveAttribute(
       'href', '/msp/account?seatTrialClient=pilot-client',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Annuler le passage à un poste payant' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de terminer cette action. Actualisez l’essai et réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de terminer cette action. Actualisez le statut et réessayez.');
     expect(mocks.cancelConversion).toHaveBeenCalledWith('pilot');
   });
 
@@ -157,7 +173,7 @@ describe('purchase-only co-managed overview', () => {
       mocks.cancelTrial.mockRejectedValue(new Error('redacted'));
       renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
       fireEvent.click(await screen.findByRole('button', { name: /cancel/i }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Could not complete this action. Refresh the trial and try again.');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not complete this action. Refresh the status and try again.');
     });
   });
 

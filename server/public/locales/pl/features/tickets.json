@@ -142,6 +142,7 @@
       },
       "required": "Wymagane",
       "itilCreateDisabled": "Tablica ITIL — tworzenie wyłączone",
+      "itilCategoryCreateDisabled": "Tablica ITIL — tworzenie wyłączone",
       "needsInterpretation": "Wymaga interpretacji",
       "createNew": "Utwórz nowy element",
       "mapToExisting": "Zmapuj na istniejący element",
@@ -461,6 +462,8 @@
     "watchListUpdateFailed": "Nie udało się zaktualizować listy obserwowanych",
     "loadAllContactsFailed": "Nie udało się załadować wszystkich kontaktów",
     "contactUpdated": "Pomyślnie zaktualizowano kontakt",
+    "itilAssessmentUpdateFailed": "Nie udało się zaktualizować wpływu i pilności ITIL",
+    "itilAssessmentUpdated": "Pomyślnie zaktualizowano wpływ i pilność ITIL",
     "itilImpactUpdated": "Pomyślnie zaktualizowano wpływ ITIL",
     "itilUrgencyUpdated": "Pomyślnie zaktualizowano pilność ITIL",
     "itilImpactUpdateFailed": "Nie udało się zaktualizować wpływu ITIL",
@@ -1304,7 +1307,9 @@
       "3": "Średnia\nPilność (3)",
       "4": "Średnio-niska\nPilność (4)",
       "5": "Niska\nPilność (5)"
-    }
+    },
+    "notAssessed": "Nieoceniony",
+    "priorityLabel": "Priorytet:"
   },
   "info": {
     "saveTitle": "Zapisz tytuł",
@@ -1514,6 +1519,8 @@
       "copyEmpty": "Brak kategorii na tej tablicy.",
       "copying": "Kopiowanie…",
       "copyBoardTypeMismatch": "Kategorie zgłoszeń można kopiować tylko między tablicami tego samego typu kategorii.",
+      "standardBadge": "Standardowa",
+      "itilBoardNotice": "Ta tablica korzysta ze standardowych kategorii ITIL. Nie można ich zmieniać nazw, przenosić ani usuwać, a do tej tablicy nie można dodać innej kategorii.",
       "copyConflicts_one": "{{count}} pominięta kategoria ma inną kategorię nadrzędną na tablicy docelowej.",
       "copyConflicts_other": "{{count}} pominięte kategorie mają inną kategorię nadrzędną na tablicy docelowej.",
       "copyConflicts_few": "{{count}} pominięte kategorie mają inną kategorię nadrzędną na tablicy docelowej.",
@@ -1843,6 +1850,9 @@
     "validateDeletionFailed": "Nie udało się zweryfikować usunięcia. Spróbuj ponownie.",
     "deleteTicketUnexpected": "Wystąpił nieoczekiwany błąd podczas usuwania zgłoszenia.",
     "action": {
+      "bundledAssignmentLocked": "To zgłoszenie jest zgrupowane; przypisanie jest zablokowane. Zaktualizuj zgłoszenie główne.",
+      "assigneeOutOfScope": "Spowodowałoby to przypisanie technikowi IT klienta pracy poza jego zakresem. Tacy technicy pracują wyłącznie nad zgłoszeniami własnego klienta, na udostępnionych im tablicach.",
+      "assigneeInvalid": "Nie można przypisać co najmniej jednego z wybranych agentów. Wybierz aktywnych agentów wewnętrznych i spróbuj ponownie.",
       "ticketNotFound": "Nie znaleziono zgłoszenia. Mogło zostać usunięte lub przeniesione. Odśwież stronę i spróbuj ponownie.",
       "ticketResourceNotFound": "Nie znaleziono zasobu zgłoszenia. Odśwież stronę i spróbuj ponownie.",
       "agentAlreadyAssigned": "Ten użytkownik jest już przypisany jako dodatkowy agent.",
@@ -1879,7 +1889,9 @@
       "conflict": "Ta zmiana zgłoszenia koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
       "valueNotAllowed": "Jedna z wartości zgłoszenia jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "priorityItilBoardCustom": "Priorytet „{{priority}}” jest priorytetem ITIL, ale tablica „{{board}}” używa priorytetów niestandardowych.",
-      "priorityCustomBoardItil": "Priorytet „{{priority}}” jest priorytetem niestandardowym, ale tablica „{{board}}” używa priorytetów ITIL."
+      "priorityCustomBoardItil": "Priorytet „{{priority}}” jest priorytetem niestandardowym, ale tablica „{{board}}” używa priorytetów ITIL.",
+      "impactUrgencyTogether": "Wpływ i pilność trzeba ustawić razem na tablicy, która używa priorytetów ITIL.",
+      "itilPriorityMissingForAssessment": "Tablica „{{board}}” używa priorytetów ITIL, ale żaden nie odpowiada temu wpływowi i tej pilności."
     },
     "board": {
       "invalidReference": "Wybrana tablica, status lub reguła jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
@@ -1895,7 +1907,12 @@
       "notificationEmailIsUser": "Reguła powiadomień {{rule}}: {{address}} to adres e-mail użytkownika Alga. Wybierz zamiast tego użytkownika.",
       "notificationEmailIsContact": "Reguła powiadomień {{rule}}: {{address}} należy do kontaktu lub lokalizacji klienta i nie może być odbiorcą.",
       "notificationEmailClientDomain": "Reguła powiadomień {{rule}}: {{address}} należy do domeny e-mail klienta i nie może być odbiorcą.",
-      "notificationEmailInboundMailbox": "Reguła powiadomień {{rule}}: {{address}} to połączona skrzynka odbiorcza i nie może być odbiorcą."
+      "notificationEmailInboundMailbox": "Reguła powiadomień {{rule}}: {{address}} to połączona skrzynka odbiorcza i nie może być odbiorcą.",
+      "defaultPriorityMissing": "Wybrany domyślny priorytet już nie istnieje.",
+      "defaultPriorityNotTicket": "Priorytet „{{priority}}” nie jest priorytetem zgłoszenia.",
+      "defaultPriorityRequiresItil": "Priorytet „{{priority}}” nie jest priorytetem ITIL i nie może być domyślny dla tej tablicy.",
+      "defaultPriorityRequiresCustom": "Priorytet „{{priority}}” jest priorytetem ITIL i nie może być domyślny dla tablicy z własnymi priorytetami.",
+      "itilPriorityNameCollision": "Nie można dodać priorytetu ITIL „{{priority}}”, ponieważ priorytet o tej nazwie już istnieje. Zmień nazwę istniejącego priorytetu i spróbuj ponownie."
     },
     "material": {
       "invalidValue": "Jedna z wybranych wartości materiału jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
@@ -1930,15 +1947,23 @@
       "missingFieldNamed": "Brakuje wymaganego pola kategorii: {{field}}.",
       "referenceInvalid": "Wybrana tablica lub kategoria nadrzędna nie jest już prawidłowa. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Kategoria o tych ustawieniach już istnieje.",
-      "invalidValue": "Jedna z wartości kategorii jest nieprawidłowa. Odśwież stronę i spróbuj ponownie."
+      "invalidValue": "Jedna z wartości kategorii jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
+      "standardLocked": "Standardowej kategorii ITIL nie można zmienić, dopóki jej tablica korzysta ze standardowych kategorii ITIL.",
+      "itilBoardOwnsItsSet": "Ta tablica korzysta ze standardowych kategorii ITIL; dodaj kategorię do tablicy z własnymi kategoriami.",
+      "deleteDenied": "Odmowa dostępu: nie można usuwać kategorii zgłoszeń"
     },
     "import": {
+      "saveRowFailed": "Nie można zapisać tego wiersza importu. Sprawdź wymagane pola i zmapowane odwołania.",
+      "teamLeadMissingRow": "Wiersz {{row}}: zespół „{{team}}” nie ma lidera",
+      "rowCreateFailed": "Wiersz {{row}}: nie udało się utworzyć zgłoszenia „{{title}}”: {{reason}}",
       "invalidValue": "Jedna z zaimportowanych wartości zgłoszenia jest nieprawidłowa. Odśwież dane referencyjne i spróbuj ponownie.",
       "conflict": "Rekord importu zgłoszeń koliduje z istniejącym rekordem. Sprawdź zduplikowanych klientów, kontakty, statusy, priorytety, kategorie lub tagi.",
       "referenceMissing": "Nie znaleziono powiązanego klienta, kontaktu, tablicy, statusu, priorytetu, kategorii, zespołu lub użytkownika. Odśwież dane referencyjne i spróbuj ponownie.",
       "missingValue": "Brakuje wymaganej wartości importu.",
       "missingValueNamed": "Brakuje wymaganej wartości importu: {{field}}.",
-      "invalidForField": "Jedna z zaimportowanych wartości jest nieprawidłowa dla tego pola."
+      "invalidForField": "Jedna z zaimportowanych wartości jest nieprawidłowa dla tego pola.",
+      "boardFieldRow": "Wiersz {{row}}: nie można zaimportować „{{title}}” — {{reason}}",
+      "noBoardPriorityRow": "Wiersz {{row}}: nie można zaimportować „{{title}}” — żaden priorytet nie pasuje do tablicy docelowej"
     },
     "checklist": {
       "invalidReference": "Wybrany element listy kontrolnej, szablon lub reguła jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
@@ -1979,6 +2004,18 @@
       "actorNotAllowedMsp": "Nie możesz przekazać tego zgłoszenia do MSP.",
       "unavailableMsp": "Przekazywanie zgłoszeń do MSP jest niedostępne.",
       "unexpected": "Nie udało się przekazać tego zgłoszenia. Odśwież listę, aby zobaczyć jego stan, i spróbuj ponownie."
+    },
+    "boardFields": {
+      "priorityMissing": "Wybrany priorytet już nie istnieje",
+      "notTicketPriority": "Priorytet „{{priority}}” nie jest priorytetem zgłoszenia",
+      "subcategoryNeedsCategory": "Podkategoria wymaga kategorii",
+      "categoryMissing": "Wybrana kategoria już nie istnieje",
+      "categoryIsChild": "Kategoria „{{category}}” jest podkategorią",
+      "subcategoryMissing": "Wybrana podkategoria już nie istnieje",
+      "subcategoryWrongParent": "Podkategoria „{{subcategory}}” nie należy do wybranej kategorii",
+      "categoryBoardless": "Kategoria „{{category}}” nie należy do żadnej tablicy",
+      "categoryWrongBoard": "Kategoria „{{category}}” nie należy do tablicy „{{board}}”",
+      "categoryWrongSelectedBoard": "Kategoria „{{category}}” nie należy do wybranej tablicy"
     }
   },
   "ticketSection": {
@@ -2221,7 +2258,107 @@
       "overdueBy": "Po terminie o {{duration}}",
       "left": "Pozostało {{duration}}",
       "noPolicy": "Brak obowiązujących zasad SLA",
-      "pausedHint": "Licznik jest wstrzymany, gdy zgłoszenie oczekuje w statusie wstrzymanym."
+      "pausedHint": "Licznik jest wstrzymany, gdy zgłoszenie oczekuje w statusie wstrzymanym.",
+      "detail": {
+        "open": "Wyjaśnij ten termin",
+        "none": "brak",
+        "notRated": "nie oceniono",
+        "notRecorded": "Nie zarejestrowano",
+        "notYet": "Jeszcze nie",
+        "currentPolicy": "Polityka zgłoszenia dziś: {{name}}. Jej obecne ustawienia mogą różnić się od tych, na których działał ten zegar.",
+        "timesShownRecorded": "Czasy są pokazane w strefie {{timezone}}, w której działał ten zegar.",
+        "timesShownLocal": "Czasy są pokazane w Twojej strefie czasowej ({{timezone}}). Strefa czasowa, w której działał ten zegar, nie została zarejestrowana.",
+        "discrepanciesTitle": "Zgłoszenie i jego zarejestrowane zdarzenia nie zgadzają się",
+        "gapsTitle": "Brakujące dowody historyczne",
+        "noEvents": "Nie zarejestrowano żadnych zdarzeń.",
+        "loading": "Wczytywanie zarejestrowanych dowodów…",
+        "unavailable": "Wyjaśnienie terminu nie jest dostępne dla tego zgłoszenia.",
+        "loadFailed": "Nie udało się wczytać wyjaśnienia terminu. Być może nie masz dostępu do tego zgłoszenia.",
+        "close": "Zamknij",
+        "title": {
+          "response": "Termin pierwszej odpowiedzi",
+          "resolution": "Termin rozwiązania"
+        },
+        "section": {
+          "inputs": "Na czym działał zegar",
+          "clock": "Zegar",
+          "pauses": "Wstrzymania",
+          "events": "Zdarzenia źródłowe, od najstarszego"
+        },
+        "field": {
+          "policy": "Polityka",
+          "target": "Cel",
+          "businessHours": "Godziny pracy",
+          "timezone": "Strefa czasowa",
+          "inputsSource": "Zarejestrowane przez",
+          "started": "Rozpoczęto",
+          "calculatedDue": "Termin według obliczenia",
+          "recordedDue": "Termin na zgłoszeniu",
+          "responded": "Pierwsza odpowiedź",
+          "resolved": "Rozwiązano",
+          "outcome": "Wynik"
+        },
+        "schedule": {
+          "always": "{{name}} — całą dobę",
+          "closed": "zamknięte",
+          "holidays": "Wyłączone dni wolne: {{dates}}"
+        },
+        "outcome": {
+          "met": "Dotrzymano",
+          "missed": "Nie dotrzymano",
+          "completed": "Zakończono, brak celu do oceny",
+          "running": "W toku",
+          "overdue": "Po terminie",
+          "paused": "Wstrzymane",
+          "no_target": "Brak celu"
+        },
+        "pause": {
+          "none": "Nie zarejestrowano wstrzymań podczas działania tego zegara.",
+          "closed": "Wstrzymano {{from}}, wznowiono {{to}}",
+          "open": "Wstrzymano {{from}}, nie wznowiono",
+          "movedDeadline": "termin przesunięty o ten sam czas"
+        },
+        "eventDetail": {
+          "reason": "powód: {{reason}}",
+          "threshold": "{{percent}}% celu",
+          "due": "termin {{time}}",
+          "paused": "wstrzymano na {{duration}}",
+          "by": "przez {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Dla tego zgłoszenia nie zarejestrowano zdarzeń SLA. Pokazane są tylko wartości zapisane na zgłoszeniu.",
+          "start_event_missing": "Żadne zarejestrowane zdarzenie nie pokazuje, jak obliczono ten termin. Obowiązująca polityka, cel i godziny pracy nie są znane.",
+          "policy_name_not_recorded": "Nazwa obowiązującej polityki nie została zarejestrowana.",
+          "target_not_recorded": "Obowiązujący cel nie został zarejestrowany.",
+          "schedule_not_recorded": "Obowiązujące godziny pracy i strefa czasowa nie zostały zarejestrowane. Ten zegar ruszył, zanim zaczęto je zapisywać.",
+          "pause_history_missing": "Zgłoszenie zawiera czas wstrzymania, ale nie zarejestrowano zdarzeń wstrzymania ani wznowienia, które by go wyjaśniały."
+        },
+        "discrepancy": {
+          "due_mismatch": "Termin na zgłoszeniu ({{onTicket}}) różni się od tego, który wynika z zarejestrowanych zdarzeń ({{fromEvents}}).",
+          "outcome_mismatch": "Wynik na zgłoszeniu ({{onTicket}}) różni się od zarejestrowanego zdarzenia ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Wynik na zgłoszeniu ({{onTicket}}) różni się od tego, co zarejestrował proces licznika ({{fromWorker}}).",
+          "policy_mismatch": "Polityka na zgłoszeniu nie jest polityką z ostatniego zarejestrowanego obliczenia terminu.",
+          "pause_open_in_events_only": "Zdarzenia pokazują wstrzymanie od {{pausedAt}} bez wznowienia, ale zgłoszenie nie jest wstrzymane.",
+          "pause_on_ticket_only": "Zgłoszenie jest wstrzymane od {{pausedAt}}, ale nie zarejestrowano odpowiadającego zdarzenia wstrzymania.",
+          "pause_total_mismatch": "Zarejestrowane wstrzymania sumują się do {{fromEvents}}, ale zgłoszenie przechowuje {{onTicket}} czasu wstrzymania."
+        },
+        "event": {
+          "sla_started": "Zegar uruchomiony",
+          "sla_paused": "Zegar wstrzymany",
+          "sla_resumed": "Zegar wznowiony",
+          "response_recorded": "Zarejestrowano pierwszą odpowiedź",
+          "resolution_recorded": "Zarejestrowano rozwiązanie",
+          "resolution_failed": "Nie udało się zarejestrować rozwiązania",
+          "priority_changed": "Zmieniono priorytet, przeliczono terminy",
+          "sla_policy_changed": "Zmieniono politykę, przeliczono terminy",
+          "sla_policy_cleared": "Usunięto politykę",
+          "notification_sent": "Wysłano powiadomienie",
+          "ticket_escalated": "Zgłoszenie eskalowane",
+          "sla_response_completed": "Proces licznika zamknął zegar odpowiedzi",
+          "sla_resolution_completed": "Proces licznika zamknął zegar rozwiązania",
+          "self_healed_on_closed": "Proces licznika uzupełnił zamknięte zgłoszenie"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Otwarte przez {{name}}",
@@ -3272,6 +3409,7 @@
     },
     "events": {
       "created": "{{actor}}: utworzono zgłoszenie",
+      "boardFieldAdjusted": "{{actor}} zapisał to zgłoszenie z własnymi wartościami tablicy",
       "createdFromTemplateNamed": "{{actor}}: utworzono to zgłoszenie z szablonu „{{templateName}}”",
       "createdFromTemplate": "{{actor}}: utworzono to zgłoszenie z szablonu",
       "duplicatedFromNumber": "{{actor}}: utworzono to zgłoszenie jako duplikat zgłoszenia #{{ticketNumber}}",
@@ -3341,6 +3479,7 @@
         "documentRemoved": "Usunięto dokument",
         "inboundEmail": "Przychodząca wiadomość e-mail",
         "createdFromTemplate": "Utworzono z szablonu",
+        "boardFieldAdjusted": "Zastosowano wartości tablicy",
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",
@@ -3390,6 +3529,10 @@
     "empty": {
       "noActivity": "Brak aktywności. Nowe zdarzenia będą pojawiać się tutaj wraz ze zmianami w zgłoszeniu.",
       "noMatches": "Brak wpisów pasujących do bieżących filtrów."
+    },
+    "boardFieldAdjusted": {
+      "none": "brak",
+      "unknownValue": "wartość, która już nie istnieje"
     }
   },
   "bundle": {
@@ -3417,5 +3560,57 @@
     "technicianNone": "Pozostaw przypisaną osobę bez zmian",
     "handToMsp": "Przekaż do MSP",
     "noteLabelMsp": "Wspólna notatka dla MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Usługi",
+    "add": "Dodaj usługę",
+    "service": "Usługa",
+    "selectService": "Szukaj usług",
+    "currency": "Waluta",
+    "quantity": "Ilość",
+    "decreaseQuantity": "Zmniejsz ilość",
+    "increaseQuantity": "Zwiększ ilość",
+    "rate": "Cena jednostkowa",
+    "total": "Razem",
+    "description": "Opis",
+    "loading": "Ładowanie usług…",
+    "empty": "Nie dodano usług.",
+    "billed": "Zafakturowane",
+    "unbilled": "Niezafakturowane",
+    "remove": "Usuń usługę",
+    "confirmRemove": "Usunąć tę niezafakturowaną usługę ze zgłoszenia?",
+    "errors": {
+      "load": "Nie można wczytać usług. Spróbuj ponownie.",
+      "prices": "Nie można wczytać cen katalogowych. Spróbuj ponownie.",
+      "add": "Nie można dodać tej usługi. Spróbuj ponownie.",
+      "remove": "Nie można usunąć tej usługi. Spróbuj ponownie.",
+      "invalidInput": "Wybierz usługę, walutę i dodatnią całkowitą ilość.",
+      "ticketMissing": "Zgłoszenie już nie istnieje. Odśwież stronę i spróbuj ponownie.",
+      "serviceInvalid": "Wybierz aktywną usługę z opłatą stałą.",
+      "priceInvalid": "Dla tej waluty i ilości wymagana jest prawidłowa cena katalogowa.",
+      "cannotDelete": "Ta pozycja usługi została już zafakturowana lub usunięta. Odśwież stronę i spróbuj ponownie."
+    }
+  },
+  "chargeEdit": {
+    "title": "Edytuj opłatę w zgłoszeniu",
+    "save": "Zapisz zmiany",
+    "edit": "Edytuj opłatę",
+    "errors": {
+      "save": "Nie można zapisać tej opłaty. Spróbuj ponownie.",
+      "invalidInput": "Wprowadź dodatnią całkowitą ilość i opis o długości do 2000 znaków.",
+      "notEditable": "Nie można edytować zafakturowanych ani usuniętych pozycji. Odśwież stronę i spróbuj ponownie.",
+      "amountTooLarge": "Ta ilość spowodowałaby przekroczenie obsługiwanej kwoty łącznej.",
+      "serialized": "Materiały z numerem seryjnym muszą zachować ilość 1. Dodaj lub usuń pojedyncze jednostki.",
+      "trackingChanged": "Śledzenie zapasów zmieniło się po dodaniu tego materiału. Uzgodnij stan zapasów przed zmianą ilości.",
+      "locationInvalid": "Pierwotna lokalizacja magazynowa nie istnieje lub jest niespójna. Uzgodnij ten materiał przed zmianą ilości.",
+      "costCurrency": "Koszty zapasów są w różnych walutach. Uzgodnij ten materiał przed zmniejszeniem ilości."
+    }
+  },
+  "catalogFilter": {
+    "category": "Kategoria",
+    "allCategories": "Wszystkie kategorie",
+    "loading": "Ładowanie kategorii...",
+    "loadError": "Nie można wczytać kategorii. Spróbuj ponownie.",
+    "retry": "Spróbuj ponownie"
   }
 }

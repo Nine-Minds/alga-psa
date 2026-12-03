@@ -40,6 +40,7 @@ export default defineConfig({
       'src/lib/currency/rateInput.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
       'src/lib/billing/pricing/**/*.test.ts',
+      'src/lib/billing/ticketFixedFeeWindow.test.ts',
       // Preview/generation consistency for scheduled recurring quantity/price
       // revisions — listed explicitly so this package's own `npm test` target
       // covers the stale-source comparison, not only the server-wide glob.
@@ -77,6 +78,10 @@ export default defineConfig({
       'src/components/settings/billing/ServiceCatalogManager.rollout.contract.test.tsx',
       'src/components/settings/billing/DefaultTimeEntryServiceSettings.test.tsx',
       'src/components/settings/billing/DefaultPaymentTermsSettings.test.tsx',
+      // The Billing → General tab reads the tenant settings once and shares the
+      // result with its eight cards; listed here for the same reason as its
+      // sibling card suites above.
+      'src/components/settings/billing/DefaultBillingSettingsProvider.test.tsx',
       'src/components/settings/billing/PriceChangeRolloutDialog.contract.test.tsx',
       // Multi-select bulk actions on the catalog and product lists — listed for
       // the same reason as the suites above.
@@ -85,6 +90,9 @@ export default defineConfig({
       // same reason as the suites above.
       'src/components/settings/billing/ServiceCatalogManager.search.contract.test.tsx',
       'src/components/settings/billing/ProductsManager.bulkActions.contract.test.tsx',
+      // Server-side sorting on both catalog lists — listed for the same reason as
+      // the suites above.
+      'src/components/settings/billing/catalogSorting.contract.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tenantBranding.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.existingQuote.test.tsx',
       'src/components/invoice-designer/DesignerVisualWorkspace.test.tsx',
@@ -197,6 +205,7 @@ export default defineConfig({
       // Per-seat unit-rate rendering on the template detail page and the
       // currency-neutral template review step — listed for the same reason as above.
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.unitRate.test.tsx',
+      'src/components/billing-dashboard/contracts/ContractTemplateDetail.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.manageServices.test.tsx',
       'src/components/billing-dashboard/contracts/template-wizard/steps/TemplateReviewContractStep.unitRate.test.tsx',
       // Contract-line service rates are stored in minor units; the services list
@@ -205,6 +214,11 @@ export default defineConfig({
       // Live contract-line adornments (preset picker, bucket overlay) follow the contract currency.
       'src/components/billing-dashboard/contracts/ContractLineCurrency.adornments.test.tsx',
       'src/components/billing-dashboard/contracts/ContractLineCurrency.inputs.test.tsx',
+      // Hourly minimum/rounding must be stated wherever a line is created from.
+      'src/components/billing-dashboard/ContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/ContractLinePresetPicker.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/BucketPoolEditor.currency.test.tsx',
       // Wizard quantity input draft/commit behavior.
       'src/components/billing-dashboard/contracts/QuantityInput.test.tsx',
@@ -214,6 +228,9 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/templateLineAmounts.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/templatePickerOption.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.fallback.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractWizard.templateErrors.test.tsx',
       // Template saves must stay valid upserts on Citus distributed tables.
       'src/models/templateSaveUpsert.citus.test.ts',
@@ -288,6 +305,7 @@ export default defineConfig({
         find: /^@alga-psa\/workflows\/(.*)$/,
         replacement: `${path.resolve(__dirname, '../../ee/packages/workflows/src')}/$1`,
       },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       {
         find: /^@alga-psa\/core\/fileNames$/,
         replacement: `${path.resolve(__dirname, '../core/src/lib/fileNames.ts')}`,
@@ -339,6 +357,10 @@ export default defineConfig({
       {
         find: /^@alga-psa\/product-extension-actions$/,
         replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts'),
+      },
+      {
+        find: /^@product\/service-principals\/entry$/,
+        replacement: path.resolve(__dirname, '../product-service-principals/oss/entry.ts'),
       },
       {
         find: /^@enterprise$/,

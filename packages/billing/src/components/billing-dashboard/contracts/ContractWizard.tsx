@@ -79,6 +79,7 @@ import {
   getFixedServiceBasisIssue,
   hasBundleFixedService,
 } from "../../../lib/fixedServiceBasis";
+import { DEFAULT_HOURLY_MINUTES } from "../../../constants/billing";
 
 const REQUIRED_STEPS = [0, 5];
 const MIN_NOTICE_PERIOD_DAYS = 0;
@@ -279,8 +280,9 @@ export const createDefaultContractWizardData = (): ContractWizardData => ({
   product_services: [],
   enable_proration: true,
   hourly_services: [],
-  minimum_billable_time: undefined,
-  round_up_to_nearest: undefined,
+  // Prefilled, not a placeholder: the hourly default is a value the user sees and can change.
+  minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+  round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
   usage_services: [],
   prepaid_block_drafts: [],
   bucket_pools: [],
@@ -344,6 +346,13 @@ export const buildInitialContractWizardData = (
   if (!initial.fixed_lines || initial.fixed_lines.length === 0) {
     initial.fixed_lines = [createEmptyFixedLine(initial.enable_proration)];
   }
+
+  // An edited contract that carries no hourly terms still shows the default
+  // rather than an empty input the server would fill in silently. An explicit 0 stays 0.
+  initial.minimum_billable_time =
+    initial.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
+  initial.round_up_to_nearest =
+    initial.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
 
   if (editingContract?.prepaid_block_lines?.length) {
     initial.prepaid_block_drafts = editingContract.prepaid_block_lines.map(

@@ -90,6 +90,7 @@ describe('logSecurityEvent', () => {
     await logSecurityEvent('t1', 'password_reset_requested', { recordId: 'u1', ip: '10.0.0.1' });
     expect(createTenantKnexMock).toHaveBeenCalledWith('t1');
     expect(auditLogMock).toHaveBeenCalledWith({ fake: true }, {
+      tenant: 't1',
       operation: 'password_reset_requested',
       tableName: 'audit_log',
       recordId: 'u1',
