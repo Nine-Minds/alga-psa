@@ -123,7 +123,7 @@ describe('ticketEmailSubscriber suppression policy', () => {
           suppressInternalNotifications: false,
         },
       },
-    ], true);
+    ]);
 
     expect(shouldSendContactFacingTicketEmail(allSilent)).toBe(false);
     expect(shouldSendInternalTicketEmail(allSilent)).toBe(true);
@@ -146,7 +146,7 @@ describe('ticketEmailSubscriber suppression policy', () => {
         eventType: 'TICKET_UPDATED',
         payload: {},
       },
-    ], true);
+    ]);
 
     expect(shouldSendContactFacingTicketEmail(mixed)).toBe(true);
     expect(shouldSendInternalTicketEmail(mixed)).toBe(true);
@@ -232,7 +232,7 @@ describe('ticketEmailSubscriber suppression policy', () => {
       const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
         silentStatusChange,
         loudPriorityChange,
-      ], true);
+      ]);
 
       expect(allChanges).toHaveLength(2);
       expect(allChanges.flatMap((change) => Object.keys(change.changes))).toEqual(
@@ -248,7 +248,7 @@ describe('ticketEmailSubscriber suppression policy', () => {
       const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
         event({ suppressContactNotifications: true }),
         event({ changes: { priority_id: { old: 1, new: 2 } }, suppressContactNotifications: true }),
-      ], true);
+      ]);
 
       expect(allChanges).toHaveLength(2);
       expect(contactFacingChanges).toHaveLength(0);
@@ -257,7 +257,7 @@ describe('ticketEmailSubscriber suppression policy', () => {
     it('a batch with no suppression flag set at all reaches the contact in full', () => {
       const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
         event({ suppressContactNotifications: undefined }),
-      ], true);
+      ]);
 
       expect(contactFacingChanges).toEqual(allChanges);
       expect(contactFacingChanges).toHaveLength(1);
@@ -266,7 +266,7 @@ describe('ticketEmailSubscriber suppression policy', () => {
     it('drops events with no changes, the same way the accumulator skip-check does today', () => {
       const { allChanges, contactFacingChanges } = splitAccumulatedChangesForContact([
         event({ changes: {} }),
-      ], true);
+      ]);
 
       expect(allChanges).toHaveLength(0);
       expect(contactFacingChanges).toHaveLength(0);
