@@ -465,8 +465,6 @@ async function calculatePeriod(
             'cc.start_date',
             'cl.billing_frequency',
             'cl.cadence_owner',
-            'cl.billing_profile_id as line_billing_profile_id',
-            'cc.billing_profile_id as contract_billing_profile_id',
             'cli.client_id as owning_client_id',
             'cli.billing_cycle as client_billing_cycle',
          )
@@ -478,8 +476,6 @@ async function calculatePeriod(
             start_date: ISO8601String;
             billing_frequency: string;
             cadence_owner: 'client' | 'contract' | null;
-            line_billing_profile_id: string | null;
-            contract_billing_profile_id: string | null;
             owning_client_id: string | null;
             client_billing_cycle: string | null;
         } | undefined>();
@@ -566,11 +562,9 @@ async function calculatePeriod(
             const schedule = await resolveRecurringLineSchedule(trx, tenant, {
                 clientId,
                 clientCycle: (clientPlan.client_billing_cycle ?? 'monthly') as BillingCycleType,
-                lineProfileId: clientPlan.line_billing_profile_id,
-                contractProfileId: clientPlan.contract_billing_profile_id,
             });
             frequency = schedule.billingCycle;
-            // Use an existing window from this line's invoice profile first.
+            // Use an existing window from the canonical client calendar first.
             // Otherwise use the same anchor/default rules as client invoicing;
             // the assignment start must never become a client schedule anchor.
             const cycleQuery = () => db.table('client_billing_cycles')
@@ -606,7 +600,29 @@ async function calculatePeriod(
                         ? `${dbDateObjectToDateOnly(referenceDate)}T00:00:00Z`
                         : referenceDate ?? null,
                 });
-                const period = getBillingPeriodForDate(`${targetDateISO}T00:00:00Z`, billingCycle, anchor);
+                let reference = targetDate;
+                const rolling = (billingCycle === 'weekly' && !anchor.dayOfWeek)
+                    || (billingCycle === 'bi-weekly' && !anchor.referenceDate);
+                if (rolling) {
+                    const previousQuery = () => db.table('client_billing_cycles')
+                        .where({ client_id: clientId, is_active: true })
+                        .andWhere('period_end_date', '<=', targetDateISO)
+                        .orderBy('period_end_date', 'desc');
+                    let previous = await previousQuery()
+                        .where({ billing_profile_id: schedule.billingProfileId }).first();
+                    if (!previous && schedule.isDefaultProfile) {
+                        previous = await previousQuery().where({ billing_profile_id: null }).first();
+                    }
+                    if (previous) {
+                        // Cycle creation continues from the last exclusive end,
+                        // including when the previous window was a partial one.
+                        const previousEnd = toPlainDate(previous.period_end_date);
+                        const days = billingCycle === 'weekly' ? 7 : 14;
+                        const elapsed = previousEnd.until(targetDate).days;
+                        reference = previousEnd.add({ days: Math.floor(elapsed / days) * days });
+                    }
+                }
+                const period = getBillingPeriodForDate(`${reference}T00:00:00Z`, billingCycle, anchor);
                 billedWindow = {
                     periodStart: toPlainDate(period.periodStartDate),
                     periodEnd: toPlainDate(period.periodEndDate).subtract({ days: 1 }),

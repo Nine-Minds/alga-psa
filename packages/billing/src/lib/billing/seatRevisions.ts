@@ -95,8 +95,6 @@ export async function resolveNextUnbilledSeatBoundary(params: {
       const schedule = await resolveRecurringLineSchedule(trx, tenant, {
         clientId: assignment.client_id,
         clientCycle: clientSchedule.billingCycle,
-        lineProfileId: line.billing_profile_id,
-        contractProfileId: assignment.billing_profile_id,
       });
       const { billingCycle } = schedule;
       const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);

@@ -363,3 +363,50 @@ readers, their shared resolver, focused fixtures/tests and these review notes.
 No schema or generated artifact changed. Prior invoice/browser evidence is
 reused; no new browser or database run is claimed. The unrelated evidence
 directory remains untracked and untouched. No push or CI polling was performed.
+
+## Canonical service-calendar review repair (2026-12-03)
+
+Supersedes the preceding profile-scoped fallback repair's calendar selection.
+Invoice landing and service cadence are separate decisions: the fallback now
+uses the default client's service calendar, consistent with synchronization,
+valuation, the line editor and trace. `recurringLineSchedule.ts` no longer lets
+an invoice-profile override redefine bucket or seat periods. Invoice routing
+itself is unchanged. `bucketUsageService.ts` also continues unanchored weekly
+and bi-weekly periods from the previous exclusive end when the current window
+is absent, matching cycle creation even after a partial prior window.
+
+The revised bucket and seat tests failed on the reviewed implementation (10
+failures) before the repair. Final focused validation passed 184 tests across
+nine suites:
+
+- Server harness: `bucketUsageService.periods.test.ts` (55),
+  `seatRevisions.clientCadenceBoundary.test.ts` (29),
+  `bucketUsageService.test.ts` (17), `billingEngine.bucketTiming.test.ts` (5),
+  `billingCycleAnchors.test.ts` (8),
+  `clientCadenceServicePeriods.domain.test.ts` (10),
+  `recurringServicePeriodSync.wiring.test.ts` (1), and
+  `contractBillingTrace.test.ts` (43).
+- Billing harness: `contractLineServiceMembershipEditing.test.tsx` (16).
+- `tsc --noEmit -p shared/tsconfig.json` and billing `npm run typecheck`
+  (application and tooling tests) passed; `git diff --check` passed.
+
+The rolling regressions compare creation/reconciliation with absent and present
+service periods, explicit default-profile and unprofiled history, and a partial
+prior window. The monthly/weekly-profile regressions cover line and assignment
+attribution, absent/present default client windows and absent/present service
+periods: all retain one monthly allowance and the same overage.
+
+Standing feedback rechecked: Quick Add keeps atomic saving, blocks until the
+client cycle is known and limits its notice to client-cadence selections;
+header saves only write an edited frequency; template resume leaves the client
+frequency choice unanswered; the cycle refresh preserves legacy mismatches;
+quote conversion still uses the shared builder/cadence helper. The REST client
+cycle writer stays out of scope. Existing policy, authoring, reports, audit,
+Option 2 follow-up and generated artifacts are retained without product changes.
+The origin/main tracking ref is already an ancestor of HEAD; existing two-parent
+integration merges remain intact. No fetch or new integration was needed for
+these two findings. The branch diff remains within this card's existing files.
+
+No browser, DB, production, external service, CI polling or push was used.
+Existing invoice and browser evidence is reused. The unrelated evidence
+folder remains untracked and untouched.

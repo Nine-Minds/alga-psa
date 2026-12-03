@@ -623,55 +623,116 @@ describe("bucketUsageService period selection", () => {
     expect(recorded).toEqual(beforeMaterialization);
   });
 
-  it("shares the monthly allowance across competing weekly profile windows", async () => {
-    const recorded: BucketUsageRow[] = [];
+  it.each([
+    { frequency: "weekly", previousStart: "2026-12-01", nextStart: "2026-12-15", nextEnd: "2026-12-22" },
+    { frequency: "weekly", previousStart: "2026-12-03", nextStart: "2026-12-15", nextEnd: "2026-12-22" },
+    { frequency: "bi-weekly", previousStart: "2026-11-24", nextStart: "2026-12-22", nextEnd: "2027-01-05" },
+  ])("continues the established rolling $frequency calendar across missing windows", async ({ frequency, previousStart, nextStart, nextEnd }) => {
     const bucket = {
       bucket_id: "bucket-1", contract_line_id: "plan-1", total_minutes: 60,
       allow_rollover: false, covers_all_services: false,
     };
-    const base = {
-      cadenceOwner: "client" as const, clientContractLineId: "plan-1", contractLineId: "plan-1",
-      billingFrequency: "quarterly", clientBillingCycle: "monthly",
-      currentRecurringPeriod: null, previousRecurringPeriod: null,
-      recordedBucketUsage: recorded, bucket,
-      profiles: [
-        { billing_profile_id: "default-profile", is_default: true, is_active: true },
-        { billing_profile_id: "weekly-profile", is_active: true, bills_separately: true, billing_cycle: "weekly" },
-      ],
-      clientCycleWindows: [
-        { billing_profile_id: "default-profile", period_start_date: "2026-12-01", period_end_date: "2027-01-01" },
-        { billing_profile_id: "weekly-profile", period_start_date: "2026-12-07", period_end_date: "2026-12-14" },
-        { billing_profile_id: "weekly-profile", period_start_date: "2026-12-14", period_end_date: "2026-12-21" },
-      ].map((window) => ({ ...window, tenant: "test-tenant", client_id: "client-1", is_active: true })),
-    };
-    for (const date of ["2026-12-08", "2026-12-15"]) {
-      const { trx, state } = buildBucketUsageTransaction(base);
-      const usage = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", date);
-      expect(usage).toMatchObject({ period_start: "2026-12-01", period_end: "2026-12-31" });
-      if (state.insertedRecord) recorded.push(usage);
-      else expect(usage.usage_id).toBe(recorded[0].usage_id);
+    const windows = [
+      { date: "2026-12-10", start: "2026-12-08", end: nextStart },
+      { date: nextStart, start: nextStart, end: nextEnd },
+    ];
+    const entries = windows.map(({ date }) => ({
+      entry_id: date, service_id: "service-1", billing_mode: "commercial",
+      start_time: `${date}T10:00:00Z`, end_time: `${date}T11:00:00Z`, billable_duration: 60,
+    }));
+    for (const materialized of [false, true]) {
+      for (const profileId of ["default-profile", null]) {
+        const recorded: BucketUsageRow[] = [];
+        for (const window of windows) {
+          const { trx } = buildBucketUsageTransaction({
+            cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
+            billingFrequency: frequency, planStartDate: "2026-12-02", bucket,
+            recordedBucketUsage: recorded, previousRecurringPeriod: null,
+            clientCycleWindows: [
+              { billing_profile_id: profileId, period_start_date: previousStart, period_end_date: "2026-12-08" },
+              // Another invoice calendar must not reset this allowance's anchor.
+              { billing_profile_id: "separate", period_start_date: "2026-12-03", period_end_date: "2026-12-10" },
+            ].map((cycle) => ({ ...cycle, tenant: "test-tenant", client_id: "client-1", is_active: true })),
+            currentRecurringPeriod: materialized ? {
+              schedule_key: "schedule-client", service_period_start: window.start, service_period_end: window.end,
+            } : null,
+          });
+          const created = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", window.date);
+          expect(created.period_start).toBe(window.start);
+          expect(created.period_end).toBe(new Date(Date.parse(window.end) - 86400000).toISOString().slice(0, 10));
+          recorded.push({ ...created, usage_id: `usage-${window.date}` });
+          const update = buildBucketUsageUpdateTransaction({
+            currentUsage: { ...recorded.at(-1)!, ...bucket }, timeEntries: entries,
+            members: [{ bucket_id: "bucket-1", service_id: "service-1", burn_multiplier: 1 }],
+          });
+          await reconcileBucketUsageRecord(update.trx, recorded.at(-1)!.usage_id);
+          expect(update.state.updates).toEqual([
+            { tableName: "bucket_usage", payload: { minutes_used: 60, overage_minutes: 0 } },
+          ]);
+        }
+        expect(recorded).toHaveLength(2);
+      }
     }
-    expect(recorded).toHaveLength(1);
-    const update = buildBucketUsageUpdateTransaction({
-      currentUsage: { ...recorded[0], ...bucket },
-      members: [{ bucket_id: "bucket-1", service_id: "service-1", burn_multiplier: 1 }],
-      timeEntries: ["2026-12-08", "2026-12-15"].map((date) => ({
-        entry_id: date, service_id: "service-1", billing_mode: "commercial",
-        start_time: `${date}T10:00:00Z`, end_time: `${date}T11:00:00Z`, billable_duration: 60,
-      })),
-    });
-    await reconcileBucketUsageRecord(update.trx, recorded[0].usage_id);
-    expect(update.state.updates).toEqual([
-      { tableName: "bucket_usage", payload: { minutes_used: 120, overage_minutes: 60 } },
-    ]);
   });
 
   it.each([
-    { lineProfileId: null, contractProfileId: "separate", expectedStart: "2026-12-07" },
-    { lineProfileId: "separate", contractProfileId: null, expectedStart: "2026-12-07" },
+    { lineProfileId: "weekly-profile", contractProfileId: null },
+    { lineProfileId: null, contractProfileId: "weekly-profile" },
+  ])("keeps monthly allowances independent of materialization for line $lineProfileId / assignment $contractProfileId", async (assignment) => {
+    for (const materialized of [false, true]) {
+      for (const hasClientWindow of [false, true]) {
+        const recorded: BucketUsageRow[] = [];
+        const bucket = {
+          bucket_id: "bucket-1", contract_line_id: "plan-1", total_minutes: 60,
+          allow_rollover: false, covers_all_services: false,
+        };
+        const base = {
+          cadenceOwner: "client" as const, clientContractLineId: "plan-1", contractLineId: "plan-1",
+          ...assignment, billingFrequency: "monthly", clientBillingCycle: "monthly",
+          currentRecurringPeriod: materialized ? {
+            schedule_key: "schedule-client", service_period_start: "2026-12-01", service_period_end: "2027-01-01",
+          } : null, previousRecurringPeriod: null,
+          recordedBucketUsage: recorded, bucket,
+          profiles: [
+            { billing_profile_id: "default-profile", is_default: true, is_active: true },
+            { billing_profile_id: "weekly-profile", is_active: true, bills_separately: true, billing_cycle: "weekly" },
+          ],
+          clientCycleWindows: [
+            ...(hasClientWindow ? [{ billing_profile_id: "default-profile", period_start_date: "2026-12-01", period_end_date: "2027-01-01" }] : []),
+            { billing_profile_id: "weekly-profile", period_start_date: "2026-12-07", period_end_date: "2026-12-14" },
+            { billing_profile_id: "weekly-profile", period_start_date: "2026-12-14", period_end_date: "2026-12-21" },
+          ].map((window) => ({ ...window, tenant: "test-tenant", client_id: "client-1", is_active: true })),
+        };
+        for (const date of ["2026-12-08", "2026-12-15"]) {
+          const { trx, state } = buildBucketUsageTransaction(base);
+          const usage = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", date);
+          expect(usage).toMatchObject({ period_start: "2026-12-01", period_end: "2026-12-31" });
+          if (state.insertedRecord) recorded.push(usage);
+          else expect(usage.usage_id).toBe(recorded[0].usage_id);
+        }
+        expect(recorded).toHaveLength(1);
+        const update = buildBucketUsageUpdateTransaction({
+          currentUsage: { ...recorded[0], ...bucket },
+          members: [{ bucket_id: "bucket-1", service_id: "service-1", burn_multiplier: 1 }],
+          timeEntries: ["2026-12-08", "2026-12-15"].map((date) => ({
+            entry_id: date, service_id: "service-1", billing_mode: "commercial",
+            start_time: `${date}T10:00:00Z`, end_time: `${date}T11:00:00Z`, billable_duration: 60,
+          })),
+        });
+        await reconcileBucketUsageRecord(update.trx, recorded[0].usage_id);
+        expect(update.state.updates).toEqual([
+          { tableName: "bucket_usage", payload: { minutes_used: 120, overage_minutes: 60 } },
+        ]);
+      }
+    }
+  });
+
+  it.each([
+    { lineProfileId: null, contractProfileId: "separate", expectedStart: "2026-12-01" },
+    { lineProfileId: "separate", contractProfileId: null, expectedStart: "2026-12-01" },
     { lineProfileId: "segment", contractProfileId: "separate", expectedStart: "2026-12-01" },
     { lineProfileId: "inactive", contractProfileId: "separate", expectedStart: "2026-12-01" },
-  ])("selects the landing calendar for line $lineProfileId and assignment $contractProfileId", async (assignment) => {
+  ])("uses the canonical client calendar for line $lineProfileId and assignment $contractProfileId", async (assignment) => {
     const { trx } = buildBucketUsageTransaction({
       ...assignment, cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
       billingFrequency: "monthly", currentRecurringPeriod: null, previousRecurringPeriod: null,
@@ -692,7 +753,7 @@ describe("bucketUsageService period selection", () => {
     expect(usage.period_end).toBe(assignment.expectedStart === "2026-12-01" ? "2026-12-31" : "2026-12-13");
   });
 
-  it.each([null, "separate"])("uses unprofiled legacy windows only for the default calendar (%s)", async (lineProfileId) => {
+  it.each([null, "separate"])("uses legacy client windows regardless of invoice profile (%s)", async (lineProfileId) => {
     const { trx } = buildBucketUsageTransaction({
       lineProfileId, cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
       billingFrequency: "monthly", currentRecurringPeriod: null, previousRecurringPeriod: null,
@@ -707,9 +768,7 @@ describe("bucketUsageService period selection", () => {
       }],
     });
     const usage = await findOrCreateCurrentBucketUsageRecord(trx, "client-1", "service-1", "2026-12-08");
-    expect(usage).toMatchObject(lineProfileId
-      ? { period_start: "2026-12-07", period_end: "2026-12-13" }
-      : { period_start: "2026-12-02", period_end: "2027-01-01" });
+    expect(usage).toMatchObject({ period_start: "2026-12-02", period_end: "2027-01-01" });
   });
 
   it.each([

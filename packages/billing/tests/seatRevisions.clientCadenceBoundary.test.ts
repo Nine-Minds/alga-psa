@@ -45,11 +45,11 @@ describe('next editable boundary without materialized line periods', () => {
 
   it.each([
     { lineProfileId: null, contractProfileId: null, expected: '2026-10-16' },
-    { lineProfileId: null, contractProfileId: 'separate', expected: '2026-10-12' },
-    { lineProfileId: 'separate', contractProfileId: null, expected: '2026-10-12' },
+    { lineProfileId: null, contractProfileId: 'separate', expected: '2026-10-16' },
+    { lineProfileId: 'separate', contractProfileId: null, expected: '2026-10-16' },
     { lineProfileId: 'segment', contractProfileId: 'separate', expected: '2026-10-16' },
     { lineProfileId: 'inactive', contractProfileId: 'separate', expected: '2026-10-16' },
-  ])('scopes rolling boundaries to line $lineProfileId / assignment $contractProfileId', async (assignment) => {
+  ])('keeps canonical client boundaries for line $lineProfileId / assignment $contractProfileId', async (assignment) => {
     const fixture = dormantLineBoundaryFixture('bi-weekly', {
       ...assignment,
       profiles: [
@@ -68,7 +68,7 @@ describe('next editable boundary without materialized line periods', () => {
     expect(await resolve(fixture)).toBe(assignment.expected);
   });
 
-  it.each([null, 'separate'])('only the default rolling schedule can use an unprofiled window (%s)', async (lineProfileId) => {
+  it.each([null, 'separate'])('uses the legacy client calendar regardless of invoice profile (%s)', async (lineProfileId) => {
     const fixture = dormantLineBoundaryFixture('bi-weekly', {
       lineProfileId,
       profiles: [
@@ -77,7 +77,7 @@ describe('next editable boundary without materialized line periods', () => {
       ],
       cycleWindows: [{ billing_profile_id: null, period_start_date: '2026-10-02', client_id: 'client-1', is_active: true }],
     });
-    expect(await resolve(fixture)).toBe(lineProfileId ? '2026-10-08' : '2026-10-16');
+    expect(await resolve(fixture)).toBe('2026-10-16');
   });
 
   it('keeps an exact boundary and respects future assignment starts', async () => {
