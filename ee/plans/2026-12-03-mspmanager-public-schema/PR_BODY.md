@@ -1,4 +1,18 @@
-The latest review fixes close two ticket-activity reader gaps. Both timeline
+The Grid timeline now preserves imported comment order through its separate
+conversation reader. `Comment.getAllbyTicketId` projects creation timestamps as
+UTC text with PostgreSQL microseconds; the Grid sorter uses the same instant
+comparator as the shared timeline. Mixed fractional precision and time-zone
+offsets no longer cause lexical misordering, and IDs break only real ties.
+
+Validation for this Grid fix: 24 tests passed across four focused suites,
+including the conversation-reader SQL projection, reader-to-Grid ordering,
+mixed timestamp precision, equivalent instants, and existing comment model
+tests. These use compiled SQL and response fixtures, not live PostgreSQL.
+No browser, database, or service was driven in this round. Actual browser apply
+and current worker health remain unverified and reserved for the pipeline;
+this change does not establish that the card is ready.
+
+The preceding review fixes close two ticket-activity reader gaps. Both timeline
 and activity-only actions now apply the same source-identity policy as link
 panels and search. Restricted readers receive no external-link audit events;
 the tenant-scoped query filters them before limiting results. This also
