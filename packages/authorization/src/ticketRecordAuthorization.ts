@@ -301,6 +301,14 @@ export async function authorizeTicketRecordAccess(input: {
     : await context.authorizationKernel.authorizeMutation(evaluation);
 
   if (!decision.allowed) {
+    // A delete the rules refuse on a ticket the principal can still read is a refused delete, not a hidden
+    // ticket: say so. A ticket they cannot read keeps the access denial, which conceals that it exists.
+    if (input.action === 'delete' && (await context.authorizationKernel.authorizeResource({
+      ...evaluation,
+      resource: { ...evaluation.resource, action: 'read' },
+    })).allowed) {
+      throw new Error('Permission denied: Cannot delete ticket');
+    }
     throw new TicketRecordAccessDeniedError();
   }
 
