@@ -42,6 +42,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { dedupeStandardCategoriesForFilter } from '@shared/lib/tickets/standardCategoryFilterOptions';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -100,6 +101,7 @@ interface PriorityFormData {
 export function TicketingConfigStep({ data, updateData }: StepProps) {
   const { data: session } = useSession();
   const { t } = useTranslation('msp/onboarding');
+  const { t: tTickets } = useTranslation('features/tickets');
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [expandedSections, setExpandedSections] = useState<SectionState>({
     numbering: false,
@@ -176,6 +178,14 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
     statuses: false,
     priorities: false
   });
+  // Starts true: no fetch has completed yet, so a freshly opened import dialog
+  // shows "loading" instead of a premature "already imported" message.
+  const [isLoadingAvailable, setIsLoadingAvailable] = useState<Record<string, boolean>>({
+    boards: true,
+    categories: true,
+    statuses: true,
+    priorities: true
+  });
 
   // Imported items tracking
   const [importedBoards, setImportedBoards] = useState<any[]>([]);
@@ -202,6 +212,18 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   // ITIL configuration
   const [showItilInfoModal, setShowItilInfoModal] = useState(false);
   const [importBoardItilSettings, setImportBoardItilSettings] = useState<Record<string, boolean>>({});
+
+  // This table spans boards (D10). Keep the wizard's board-owned rows intact for writes.
+  const currentCategories = useMemo(() => {
+    const uniqueCategories: ITicketCategory[] = [];
+    const seen = new Set<string>();
+    for (const category of data.categories) {
+      if (typeof category !== 'object' || !category?.category_id || seen.has(category.category_id)) continue;
+      seen.add(category.category_id);
+      uniqueCategories.push(category);
+    }
+    return dedupeStandardCategoriesForFilter(uniqueCategories);
+  }, [data.categories]);
 
   const effectiveStatusBoardId = useMemo(() => {
     const preferredBoardId =
@@ -334,6 +356,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   useEffect(() => {
     setSelectedStatuses([]);
     setAvailableStatuses([]);
+    // The cleared list is stale, not "all imported", until the board refetch lands.
+    setIsLoadingAvailable(prev => ({ ...prev, statuses: true }));
   }, [effectiveStatusBoardId]);
 
   useEffect(() => {
@@ -343,6 +367,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   }, [showImportDialogs.priorities]);
 
   const loadAvailableBoards = async () => {
+    setIsLoadingAvailable(prev => ({ ...prev, boards: true }));
     try {
       const boards = await getAvailableReferenceData('boards');
       setAvailableBoards(boards);
@@ -353,10 +378,13 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       }
     } catch (error) {
       console.error('Error loading available boards:', error);
+    } finally {
+      setIsLoadingAvailable(prev => ({ ...prev, boards: false }));
     }
   };
 
   const loadAvailableCategories = async () => {
+    setIsLoadingAvailable(prev => ({ ...prev, categories: true }));
     try {
       // For categories, we need a board first
       if (data.boardId || importedBoards.length > 0) {
@@ -382,10 +410,13 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       }
     } catch (error) {
       console.error('Error loading available categories:', error);
+    } finally {
+      setIsLoadingAvailable(prev => ({ ...prev, categories: false }));
     }
   };
 
   const loadAvailableStatuses = async () => {
+    setIsLoadingAvailable(prev => ({ ...prev, statuses: true }));
     try {
       const activeBoardId = effectiveStatusBoardId;
       if (!activeBoardId) {
@@ -405,6 +436,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       }
     } catch (error) {
       console.error('Error loading available statuses:', error);
+    } finally {
+      setIsLoadingAvailable(prev => ({ ...prev, statuses: false }));
     }
   };
 
@@ -417,6 +450,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   }, [showImportDialogs.statuses, effectiveStatusBoardId]);
 
   const loadAvailablePriorities = async () => {
+    setIsLoadingAvailable(prev => ({ ...prev, priorities: true }));
     try {
       const priorities = await getAvailableReferenceData('priorities', { item_type: 'ticket' });
       setAvailablePriorities(priorities);
@@ -427,6 +461,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       }
     } catch (error) {
       console.error('Error loading available priorities:', error);
+    } finally {
+      setIsLoadingAvailable(prev => ({ ...prev, priorities: false }));
     }
   };
 
@@ -583,8 +619,10 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
     }
     
     setIsImporting(prev => ({ ...prev, categories: true }));
+    setImportResults(({ categories: _previous, ...rest }) => rest);
     try {
       const result = await importReferenceData('categories', selectedCategories, { board_id: importTargetBoard });
+      if (isReturnedActionError(result)) throw result;
       setImportResults(prev => ({ ...prev, categories: { 
         imported: result.imported?.length || 0, 
         skipped: result.skipped?.length || 0 
@@ -619,7 +657,9 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       setShowImportDialogs(prev => ({ ...prev, categories: false }));
       await loadAvailableCategories();
     } catch (error) {
-      console.error('Error importing categories:', error);
+      handleError(error, t('ticketingConfigStep.categories.errors.import', {
+        defaultValue: 'Failed to import categories. Please try again.'
+      }));
     } finally {
       setIsImporting(prev => ({ ...prev, categories: false }));
     }
@@ -1055,7 +1095,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       setIsCategoryDeleteProcessing(true);
       const result = await deleteReferenceDataItem('categories', categoryToDelete.id);
       if (!result.success) {
-        setCategoryDeleteValidation(result);
+        setCategoryDeleteValidation({
+          ...result,
+          message: result.messageKey
+            ? tTickets(result.messageKey, { defaultValue: result.message, ...result.messageParams })
+            : result.message,
+        });
         return;
       }
 
@@ -1298,6 +1343,16 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       }));
     }
   };
+
+  // Import dialogs: show a loading line while fetching, and an informational
+  // "already imported" message instead of a bare table header when nothing is left.
+  const importLoadingText = t('ticketingConfigStep.common.import.loading', {
+    defaultValue: 'Loading available items...'
+  });
+  const isBoardsImportEmpty = !isLoadingAvailable.boards && availableBoards.length === 0;
+  const isCategoriesImportEmpty = !isLoadingAvailable.categories && availableCategories.length === 0;
+  const isStatusesImportEmpty = !isLoadingAvailable.statuses && availableStatuses.length === 0;
+  const isPrioritiesImportEmpty = !isLoadingAvailable.priorities && availablePriorities.length === 0;
 
   if (isLoadingData) {
     return (
@@ -1745,6 +1800,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   </div>
                 )}
 
+                {isLoadingAvailable.boards ? (
+                  <p className="text-sm text-muted-foreground">{importLoadingText}</p>
+                ) : isBoardsImportEmpty ? (
+                  <p id="import-boards-empty-state" className="text-sm text-muted-foreground">
+                    {t('ticketingConfigStep.boards.import.empty', {
+                      defaultValue: 'All standard boards are already imported.'
+                    })}
+                  </p>
+                ) : (
                 <div className="border rounded-lg overflow-hidden bg-white">
                   <div className="max-h-48 overflow-y-auto">
                     <table className="w-full">
@@ -1838,6 +1902,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     </table>
                   </div>
                 </div>
+                )}
 
                 <div className="flex gap-2">
                   <Button
@@ -1855,22 +1920,24 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                       defaultValue: 'Cancel'
                     })}
                   </Button>
-                  <Button
-                    id="confirm-import-boards"
-                    type="button"
-                    onClick={handleImportBoards}
-                    disabled={selectedBoards.length === 0 || isImporting.boards}
-                    className="flex-1"
-                  >
-                    {isImporting.boards
-                      ? t('ticketingConfigStep.common.actions.importing', {
-                          defaultValue: 'Importing...'
-                        })
-                      : t('ticketingConfigStep.common.actions.importCount', {
-                          defaultValue: 'Import ({{count}})',
-                          count: selectedBoards.length
-                        })}
-                  </Button>
+                  {!isBoardsImportEmpty && (
+                    <Button
+                      id="confirm-import-boards"
+                      type="button"
+                      onClick={handleImportBoards}
+                      disabled={selectedBoards.length === 0 || isImporting.boards}
+                      className="flex-1"
+                    >
+                      {isImporting.boards
+                        ? t('ticketingConfigStep.common.actions.importing', {
+                            defaultValue: 'Importing...'
+                          })
+                        : t('ticketingConfigStep.common.actions.importCount', {
+                            defaultValue: 'Import ({{count}})',
+                            count: selectedBoards.length
+                          })}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
@@ -2238,10 +2305,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     value={importTargetBoard}
                     onValueChange={setImportTargetBoard}
                     options={[
-                      ...importedBoards.map(ch => ({
-                        value: ch.board_id,
-                        label: ch.board_name
-                      }))
+                      // R2: an ITIL board already owns its copy of the standard ITIL set and takes
+                      // no other category, so it is not an import target — the same filter the
+                      // Categories settings dialog applies. The action refuses one anyway.
+                      ...importedBoards
+                        .filter(ch => ch.category_type !== 'itil')
+                        .map(ch => ({
+                          value: ch.board_id,
+                          label: ch.board_name
+                        }))
                     ]}
                     placeholder={t('ticketingConfigStep.categories.import.targetBoard.placeholder', {
                       defaultValue: 'Select a board for imported categories'
@@ -2255,6 +2327,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   </p>
                 </div>
 
+                {isLoadingAvailable.categories ? (
+                  <p className="text-sm text-muted-foreground">{importLoadingText}</p>
+                ) : isCategoriesImportEmpty ? (
+                  <p id="import-categories-empty-state" className="text-sm text-muted-foreground">
+                    {t('ticketingConfigStep.categories.import.empty', {
+                      defaultValue: 'This board already has all the standard categories.'
+                    })}
+                  </p>
+                ) : (
                 <div className="border rounded-lg overflow-hidden bg-white">
                   <div className="max-h-48 overflow-y-auto">
                     <table className="w-full">
@@ -2375,6 +2456,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     </table>
                   </div>
                 </div>
+                )}
 
                 <div className="flex gap-2">
                   <Button
@@ -2392,33 +2474,35 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                       defaultValue: 'Cancel'
                     })}
                   </Button>
-                  <Button
-                    id="confirm-import-categories"
-                    type="button"
-                    onClick={handleImportCategories}
-                    disabled={selectedCategories.length === 0 || !importTargetBoard || isImporting.categories}
-                    className="flex-1"
-                  >
-                    {isImporting.categories
-                      ? t('ticketingConfigStep.common.actions.importing', {
-                          defaultValue: 'Importing...'
-                        })
-                      : t('ticketingConfigStep.common.actions.importCount', {
-                          defaultValue: 'Import ({{count}})',
-                          count: selectedCategories.length
-                        })}
-                  </Button>
+                  {!isCategoriesImportEmpty && (
+                    <Button
+                      id="confirm-import-categories"
+                      type="button"
+                      onClick={handleImportCategories}
+                      disabled={selectedCategories.length === 0 || !importTargetBoard || isImporting.categories}
+                      className="flex-1"
+                    >
+                      {isImporting.categories
+                        ? t('ticketingConfigStep.common.actions.importing', {
+                            defaultValue: 'Importing...'
+                          })
+                        : t('ticketingConfigStep.common.actions.importCount', {
+                            defaultValue: 'Import ({{count}})',
+                            count: selectedCategories.length
+                          })}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
 
             {/* Existing Categories */}
-            {data.categories.length > 0 && (
+            {currentCategories.length > 0 && (
               <div>
                 <Label className="mb-2 block">
                   {t('ticketingConfigStep.categories.current.title', {
                     defaultValue: 'Current Categories ({{count}} total)',
-                    count: data.categories.filter(c => typeof c === 'object' && c.category_id).length
+                    count: currentCategories.length
                   })}
                 </Label>
                 <div className="border rounded-lg overflow-hidden">
@@ -2455,23 +2539,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           console.warn('Found categories without IDs:', invalidCategories);
                         }
                         
-                        // First, filter out any string entries and deduplicate categories
-                        const uniqueCategories: ITicketCategory[] = data.categories
-                          .filter(cat => typeof cat === 'object' && cat !== null && cat.category_id)
-                          .reduce((acc: ITicketCategory[], category) => {
-                            // Check for duplicates by category_id
-                            const existingIndex = acc.findIndex((c: ITicketCategory) => 
-                              c.category_id === category.category_id
-                            );
-                            
-                            if (existingIndex === -1) {
-                              acc.push(category);
-                            }
-                            return acc;
-                          }, [] as ITicketCategory[]);
-                        
                         // Sort categories hierarchically: parents first, then their children
-                        const sortedCategories = [...uniqueCategories].sort((a, b) => {
+                        const sortedCategories = [...currentCategories].sort((a, b) => {
                           // Parent categories first
                           if (!a.parent_category && b.parent_category) return -1;
                           if (a.parent_category && !b.parent_category) return 1;
@@ -2925,6 +2994,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   </div>
                 )}
 
+                {isLoadingAvailable.statuses ? (
+                  <p className="text-sm text-muted-foreground">{importLoadingText}</p>
+                ) : isStatusesImportEmpty ? (
+                  <p id="import-statuses-empty-state" className="text-sm text-muted-foreground">
+                    {t('ticketingConfigStep.statuses.import.empty', {
+                      defaultValue: 'This board already has all the standard statuses.'
+                    })}
+                  </p>
+                ) : (
                 <div className="border rounded-lg overflow-hidden bg-white">
                   <div className="max-h-48 overflow-y-auto">
                     <table className="w-full">
@@ -2997,6 +3075,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     </table>
                   </div>
                 </div>
+                )}
 
                 <div className="flex gap-2">
                   <Button
@@ -3013,22 +3092,24 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                       defaultValue: 'Cancel'
                     })}
                   </Button>
-                  <Button
-                    id="confirm-import-statuses"
-                    type="button"
-                    onClick={handleImportStatuses}
-                    disabled={selectedStatuses.length === 0 || isImporting.statuses}
-                    className="flex-1"
-                  >
-                    {isImporting.statuses
-                      ? t('ticketingConfigStep.common.actions.importing', {
-                          defaultValue: 'Importing...'
-                        })
-                      : t('ticketingConfigStep.common.actions.importCount', {
-                          defaultValue: 'Import ({{count}})',
-                          count: selectedStatuses.length
-                        })}
-                  </Button>
+                  {!isStatusesImportEmpty && (
+                    <Button
+                      id="confirm-import-statuses"
+                      type="button"
+                      onClick={handleImportStatuses}
+                      disabled={selectedStatuses.length === 0 || isImporting.statuses}
+                      className="flex-1"
+                    >
+                      {isImporting.statuses
+                        ? t('ticketingConfigStep.common.actions.importing', {
+                            defaultValue: 'Importing...'
+                          })
+                        : t('ticketingConfigStep.common.actions.importCount', {
+                            defaultValue: 'Import ({{count}})',
+                            count: selectedStatuses.length
+                          })}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
@@ -3364,6 +3445,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   </div>
                 )}
 
+                {isLoadingAvailable.priorities ? (
+                  <p className="text-sm text-muted-foreground">{importLoadingText}</p>
+                ) : isPrioritiesImportEmpty ? (
+                  <p id="import-priorities-empty-state" className="text-sm text-muted-foreground">
+                    {t('ticketingConfigStep.priorities.import.empty', {
+                      defaultValue: 'All standard priorities are already imported.'
+                    })}
+                  </p>
+                ) : (
                 <div className="border rounded-lg overflow-hidden bg-white">
                   <div className="max-h-48 overflow-y-auto">
                     <table className="w-full">
@@ -3431,6 +3521,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     </table>
                   </div>
                 </div>
+                )}
 
                 <div className="flex gap-2">
                   <Button
@@ -3447,22 +3538,24 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                       defaultValue: 'Cancel'
                     })}
                   </Button>
-                  <Button
-                    id="confirm-import-priorities"
-                    type="button"
-                    onClick={handleImportPriorities}
-                    disabled={selectedPriorities.length === 0 || isImporting.priorities}
-                    className="flex-1"
-                  >
-                    {isImporting.priorities
-                      ? t('ticketingConfigStep.common.actions.importing', {
-                          defaultValue: 'Importing...'
-                        })
-                      : t('ticketingConfigStep.common.actions.importCount', {
-                          defaultValue: 'Import ({{count}})',
-                          count: selectedPriorities.length
-                        })}
-                  </Button>
+                  {!isPrioritiesImportEmpty && (
+                    <Button
+                      id="confirm-import-priorities"
+                      type="button"
+                      onClick={handleImportPriorities}
+                      disabled={selectedPriorities.length === 0 || isImporting.priorities}
+                      className="flex-1"
+                    >
+                      {isImporting.priorities
+                        ? t('ticketingConfigStep.common.actions.importing', {
+                            defaultValue: 'Importing...'
+                          })
+                        : t('ticketingConfigStep.common.actions.importCount', {
+                            defaultValue: 'Import ({{count}})',
+                            count: selectedPriorities.length
+                          })}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}

@@ -14,6 +14,7 @@ import {
 } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -22,8 +23,6 @@ import {
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
-
-const DEFAULT_HOURLY_MINUTES = 15;
 
 export interface ContractLinePresetServiceWithName extends IContractLinePresetService {
   service_name?: string;
@@ -148,10 +147,11 @@ export function useContractLinePresetSelection({
     setTypeFilter('all');
   }, []);
 
+  /** Idempotent: re-expanding a row must not discard terms the user already typed. */
   const initializeHourlyPreset = useCallback((presetId: string, preset: IContractLinePreset | undefined) => {
     const defaults = hourlyDefaults(preset);
 
-    setHourlyPresetInputs(prev => ({
+    setHourlyPresetInputs(prev => (prev[presetId] ? prev : {
       ...prev,
       [presetId]: {
         minimum_billable_time: defaults.minimum_billable_time.toString(),
@@ -159,7 +159,7 @@ export function useContractLinePresetSelection({
       },
     }));
 
-    setHourlyPresetOverrides(prev => ({
+    setHourlyPresetOverrides(prev => (prev[presetId] ? prev : {
       ...prev,
       [presetId]: defaults,
     }));
@@ -182,6 +182,14 @@ export function useContractLinePresetSelection({
       ...prev,
       [presetId]: !isExpanded,
     }));
+
+    const preset = availablePresets.find(p => p.preset_id === presetId);
+
+    // Hourly terms are line-level, so they are seeded as soon as the row opens
+    // rather than waiting on (or depending on) the service fetch below.
+    if (!isExpanded && preset?.contract_line_type === 'Hourly') {
+      initializeHourlyPreset(presetId, preset);
+    }
 
     // Load services and type config if expanding and not already loaded
     if (isExpanded || presetServices[presetId]) return;
@@ -228,8 +236,6 @@ export function useContractLinePresetSelection({
       }));
 
       // Load config for type-specific presets
-      const preset = availablePresets.find(p => p.preset_id === presetId);
-
       if (preset?.contract_line_type === 'Fixed') {
         const fixedConfig = await getContractLinePresetFixedConfig(presetId);
         if (isReturnedActionError(fixedConfig)) {
@@ -248,8 +254,6 @@ export function useContractLinePresetSelection({
             [presetId]: (fixedConfig.base_rate! / 100).toFixed(2),
           }));
         }
-      } else if (preset?.contract_line_type === 'Hourly') {
-        initializeHourlyPreset(presetId, preset);
       }
     } catch (error) {
       console.error(`Error loading services for preset ${presetId}:`, error);
@@ -335,9 +339,28 @@ export function useContractLinePresetSelection({
     }));
   }, [getServiceRateInput]);
 
+  // Nullish, not falsy: an edited "0" (or a field being cleared) must show as typed,
+  // or the picker would display 15 while copying the preset with 0.
   const getHourlyInput = useCallback(
     (presetId: string, field: HourlyPresetField) =>
-      hourlyPresetInputs[presetId]?.[field] || DEFAULT_HOURLY_MINUTES.toString(),
+      hourlyPresetInputs[presetId]?.[field] ?? DEFAULT_HOURLY_MINUTES.toString(),
+    [hourlyPresetInputs],
+  );
+
+  /**
+   * Minutes the preset will actually be copied with: an edited input when one was
+   * typed, otherwise the preset's stored value, otherwise the shared default. The
+   * collapsed preset row states this so selecting a preset never applies terms the
+   * user was not shown.
+   */
+  const getEffectiveHourlyMinutes = useCallback(
+    (preset: IContractLinePreset, field: HourlyPresetField): number => {
+      const typed = preset.preset_id ? hourlyPresetInputs[preset.preset_id]?.[field] : undefined;
+      if (typed !== undefined && typed.trim() !== '') {
+        return Math.max(0, parseInt(typed, 10) || 0);
+      }
+      return hourlyDefaults(preset)[field];
+    },
     [hourlyPresetInputs],
   );
 
@@ -352,6 +375,17 @@ export function useContractLinePresetSelection({
         [field]: value,
       },
     }));
+
+    // The override follows the typed value immediately: a preset saved without
+    // blurring the field must not be copied with the value it replaced. An empty
+    // field waits for the blur that coerces it to 0.
+    if (value.trim() !== '') {
+      const minutes = Math.max(0, parseInt(value, 10) || 0);
+      setHourlyPresetOverrides(prev => ({
+        ...prev,
+        [presetId]: { ...(prev[presetId] || {}), [field]: minutes },
+      }));
+    }
   }, []);
 
   const handleHourlyInputBlur = useCallback((presetId: string, field: HourlyPresetField) => {
@@ -448,6 +482,7 @@ export function useContractLinePresetSelection({
     handleServiceRateChange,
     handleServiceRateBlur,
     getHourlyInput,
+    getEffectiveHourlyMinutes,
     handleHourlyInputChange,
     handleHourlyInputBlur,
     loadPresets,

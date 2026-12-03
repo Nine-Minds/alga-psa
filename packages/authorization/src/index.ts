@@ -10,3 +10,7 @@ export * from './subject';
 export * from './pagination';
 export * from './readScope';
 export * from './projectRecordAuthorization';
+// Ticket read scope as SQL, for callers outside the ticket list (workflow ticket selectors).
+export { createTicketReadScopeFromRules } from './ticketScopeAuthorization';
+export type { TicketReadScope, TicketReadScopeInput } from './ticketScopeAuthorization';
+export { createTicketRelationshipSqlAdapter } from './clientScopeSqlAdapters';

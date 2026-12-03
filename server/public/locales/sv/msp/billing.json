@@ -526,7 +526,8 @@
   "templateRenderer": {
     "loading": "Läser in förhandsgranskning av mallen…",
     "errorPrefix": "Fel:",
-    "empty": "Välj en faktura och en mall att förhandsgranska."
+    "empty": "Välj en faktura och en mall att förhandsgranska.",
+    "frameTitle": "Förhandsgranskning av faktura"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -685,7 +686,8 @@
       "duplicate": "Denna tilldelning av kundavtal finns redan.",
       "missingField": "Ett obligatoriskt fält för kundavtalet saknas.",
       "missingFieldNamed": "Ett obligatoriskt fält för kundavtalet saknas: {{field}}.",
-      "alreadyActiveScheduled": "Det här avtalet är redan aktivt och börjar den {{startDate}}; det finns inget att aktivera."
+      "alreadyActiveScheduled": "Det här avtalet är redan aktivt och börjar den {{startDate}}; det finns inget att aktivera.",
+      "clientScopeDenied": "Åtkomst nekad: avtalstilldelningar för den här kunden kan inte ändras"
     },
     "cycle": {
       "cannotCreateNext": "Det går inte att skapa nästa faktureringscykel just nu"

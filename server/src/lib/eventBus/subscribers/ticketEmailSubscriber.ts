@@ -59,7 +59,11 @@ import {
   type CountryDateFormat,
 } from '@alga-psa/core/i18n/countryDateFormat';
 import { resolveEffectiveTimeZone } from '../../utils/workDate';
-import { rewriteTicketCommentImagesToCid } from './ticketCommentInlineImageEmail';
+import { rewriteTicketImagesToCid } from './ticketCommentInlineImageEmail';
+import {
+  buildTicketDescriptionEmailParts,
+  resolveTicketRawDescription,
+} from './ticketDescriptionEmail';
 import {
   normalizeRecipientEmail,
   extractActiveWatcherEmails,
@@ -1244,7 +1248,8 @@ function formatTicketDateTime(
  * Shared "ticket summary" email context (the ticket-created body variables).
  * Used by the ticket-created handler and the board status-entered handler.
  */
-async function buildTicketSummaryEmailContext(
+// Exported for unit tests of the description sanitising path.
+export async function buildTicketSummaryEmailContext(
   db: Knex,
   tenantId: string,
   ticket: NonNullable<TicketEmailRow>,
@@ -1340,37 +1345,20 @@ async function buildTicketSummaryEmailContext(
   }
   const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-  let rawDescription = '';
-  if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-    rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-  }
-  if (!rawDescription && 'description' in ticket) {
-    rawDescription = safeString((ticket as Record<string, unknown>).description);
-  }
-  // Email-ingested tickets store the inbound body as the first comment, not
-  // on the ticket row. Fall back to the initial-description comment (or the
-  // oldest comment) so the "New Ticket" email carries the user's original
-  // message instead of "No description provided".
-  if (!rawDescription) {
-    const descriptionComment = await tenantDb(db, tenantId).table('comments')
-      .select('note')
-      .where({ ticket_id: ticket.ticket_id })
-      .orderBy('created_at', 'asc')
-      .first();
-    if (descriptionComment?.note) {
-      rawDescription = safeString(descriptionComment.note);
-    }
-  }
-  // formatBlockNoteContent returns { html:'', text:'' } when the input is
-  // empty or is a BlockNote blob that has no extractable text — do NOT fall
-  // back to rawDescription here because it may be raw JSON which we'd
-  // otherwise leak into the email body.
-  const descriptionFormatting = formatBlockNoteContent(rawDescription);
-  const descriptionText = descriptionFormatting.text.trim();
-  const description = descriptionText || 'No description provided.';
-  const descriptionHtml = descriptionText
-    ? descriptionFormatting.html
-    : `<p>${description}</p>`;
+  // Email-ingested tickets store the inbound body as the first comment, not on
+  // the ticket row, so the summary emails look there too.
+  const rawDescription = await resolveTicketRawDescription(
+    ticket as Record<string, unknown>,
+    { db, tenantId }
+  );
+  const descriptionParts = await buildTicketDescriptionEmailParts({
+    db,
+    tenantId,
+    ticketId: ticket.ticket_id,
+    rawDescription,
+  });
+  const description = descriptionParts.text;
+  const descriptionHtml = descriptionParts.html;
 
   const requesterDetailsForText = requesterDetails;
   const assignedDetailsForText = assignedDetails;
@@ -1406,7 +1394,15 @@ async function buildTicketSummaryEmailContext(
     metaLine
   };
 
-  return { baseTicketContext, priorityName, boardName, internalUrl, portalUrl };
+  return {
+    baseTicketContext,
+    priorityName,
+    boardName,
+    internalUrl,
+    portalUrl,
+    // Inline images of the description, as CID parts every send of this context must carry.
+    descriptionAttachments: descriptionParts.attachments,
+  };
 }
 
 async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
@@ -1532,7 +1528,7 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       });
     }
 
-    const { baseTicketContext, priorityName, boardName, internalUrl, portalUrl } =
+    const { baseTicketContext, priorityName, boardName, internalUrl, portalUrl, descriptionAttachments } =
       await buildTicketSummaryEmailContext(db, tenantId, ticket, creatorUserId);
 
     const buildContext = (url: string) => ({
@@ -1570,7 +1566,15 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       }
 
       sentEmails.add(key);
-      await sendNotificationIfEnabled({ ...params, audienceContent: TICKET_FACTS_AUDIENCE, mailClass: 'ticket', boardId: params.boardId ?? ticket.board_id }, subtypeName, recipientUserId ?? undefined);
+      // Every template this handler sends (ticket-created, its client variant and
+      // ticket-board-created) renders the description, so its inline images ride along.
+      await sendNotificationIfEnabled({
+        ...params,
+        attachments: params.attachments ?? descriptionAttachments,
+        audienceContent: TICKET_FACTS_AUDIENCE,
+        mailClass: 'ticket',
+        boardId: params.boardId ?? ticket.board_id,
+      }, subtypeName, recipientUserId ?? undefined);
     };
     const activeWatcherEmails = extractActiveWatcherEmails(ticket.attributes);
 
@@ -1746,7 +1750,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
       return;
     }
 
-    const { baseTicketContext, priorityName, boardName, internalUrl } =
+    const { baseTicketContext, priorityName, boardName, internalUrl, descriptionAttachments } =
       await buildTicketSummaryEmailContext(db, tenantId, ticket, actorUserId);
 
     const statusNames = await tenantDb(db, tenantId).table('statuses')
@@ -1782,6 +1786,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
         subject: statusSubject,
         template: 'ticket-board-status-entered',
         context,
+        attachments: descriptionAttachments,
         audienceContent: TICKET_FACTS_AUDIENCE,
         mailClass: 'ticket',
         boardId: ticket.board_id,
@@ -1804,6 +1809,7 @@ async function handleTicketStatusChanged(event: { id?: string; payload: any }): 
         subject: statusSubject,
         template: 'ticket-board-status-entered',
         context,
+        attachments: descriptionAttachments,
         audienceContent: TICKET_FACTS_AUDIENCE,
         mailClass: 'ticket',
         boardId: ticket.board_id,
@@ -1986,19 +1992,17 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The ticket-updated templates show the change list, not the description, so
+    // its images are not inlined here (they would ride along as orphan parts).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     // Format changes with database lookups
     const changeItems = await resolveChangeItems(db, payload.changes || {}, tenantId, emailTimeZone, emailLocale);
@@ -2017,6 +2021,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -2431,19 +2436,17 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The ticket-updated templates show the change list, not the description, so
+    // its images are not inlined here (they would ride along as orphan parts).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     // Resolve timezone for email formatting (tenant-level, no single userId for accumulated changes)
     const emailTimeZone = await resolveEffectiveTimeZone(db, tenantId);
@@ -2463,6 +2466,7 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -2751,19 +2755,17 @@ async function sendTicketAssignedNotifications(
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // ticket-assigned and ticket-team-assigned both render the description, so its
+    // images go out as CID parts on every send that carries this context.
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+    });
+    const description = descriptionParts.text;
+    const descriptionAttachments = descriptionParts.attachments;
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -2771,6 +2773,7 @@ async function sendTicketAssignedNotifications(
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -2847,6 +2850,7 @@ async function sendTicketAssignedNotifications(
         subject: `You have been assigned to ticket: ${ticket.title}`,
         template: 'ticket-assigned',
         context: buildContext(internalUrl),
+        attachments: descriptionAttachments,
         replyContext
       }, 'Ticket Assigned', ticket.assigned_to);
     }
@@ -2892,6 +2896,7 @@ async function sendTicketAssignedNotifications(
         subject: `Team Assigned to Your Ticket: ${ticket.title}`,
         template: 'ticket-team-assigned',
         context: teamContext,
+        attachments: descriptionAttachments,
         replyContext
       }, 'Ticket Team Assigned');
     } else if (isValidEmail(primaryEmail) && ticket.assigned_to) {
@@ -2963,6 +2968,7 @@ async function sendTicketAssignedNotifications(
             subject: `You have been added as additional resource to ticket: ${ticket.title}`,
             template: 'ticket-assigned',
             context: buildContext(internalUrl),
+            attachments: descriptionAttachments,
             replyContext
           }, 'Ticket Assigned', resource.user_id);
         }
@@ -2990,6 +2996,7 @@ async function sendTicketAssignedNotifications(
             context: {
               ticket: { ...baseTicketContext, teamName, url: isInternalWatcher ? internalUrl : portalUrl },
             },
+            attachments: descriptionAttachments,
             replyContext
           }, 'Ticket Team Assigned');
         },
@@ -3201,19 +3208,17 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The comment templates quote the comment, not the description, so the
+    // description's images are not inlined here (they would ride along as orphan parts).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     // Get all additional resources
     const additionalResources = await fetchAdditionalTicketResources(db, tenantId, payload.ticketId);
@@ -3223,11 +3228,12 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     const inlineCommentImageRewrite = await optionalEmailData(
       'the comment inline images',
       { html: commentFormatting.html, attachments: [], outcomes: [] },
-      () => rewriteTicketCommentImagesToCid({
+      () => rewriteTicketImagesToCid({
         db,
         tenantId,
         ticketId: payload.ticketId,
         html: commentFormatting.html,
+        cidScope: 'comment',
       }),
       { tenantId, ticketId: payload.ticketId, commentId: payload.comment?.id },
     );
@@ -3260,6 +3266,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,
@@ -3728,6 +3735,81 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
+    // Board notification rules (trigger: client replied on an unassigned ticket). The reply flips
+    // the response state to "waiting on internal" but reaches nobody when the ticket has no
+    // assignee, so the rule's users and teams are mailed. `author_type` (already read from the
+    // comment row above) is the single author classification: 'client' is a portal user or an
+    // inbound email from a contact. Deliberately NOT deduped against watchers the way the
+    // created/status triggers are: a client-authored comment sends watchers no standard email, so
+    // excluding them would silence a watcher who is a rule recipient. `sentEmails` already keeps
+    // every recipient to one message.
+    if (
+      isPublicComment &&
+      commentAuthorType === 'client' &&
+      !ticket.assigned_to &&
+      !ticket.is_closed &&
+      ticket.board_id &&
+      shouldSendTicketCommentNotification(suppression, 'internal')
+    ) {
+      const { users: ruleUsers, addresses: ruleAddresses } = await resolveBoardNotificationAudience(
+        db,
+        tenantId,
+        { kind: 'client_reply_unassigned', boardId: ticket.board_id },
+        { excludeUserIds: [commentAuthorUserId] }
+      );
+      // Only principals go through the visibility filter. Plain addresses have no principal.
+      const ruleRecipients = ruleUsers.length > 0
+        ? await filterRecipientsWhoCanReadTicket(db, tenantId, payload.ticketId, ruleUsers)
+        : [];
+      const boardReplySubject = `Client Reply, Unassigned on ${boardName} • ${ticket.title}`;
+      const boardReplyReplyContext = {
+        ticketId: ticket.ticket_id || payload.ticketId,
+        commentId: payload.comment?.id,
+        threadId: ticket.email_metadata?.threadId,
+      };
+      for (const recipient of ruleRecipients) {
+        await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          to: recipient.email,
+          addressedAs: 'msp',
+          subject: boardReplySubject,
+          template: 'ticket-board-client-reply-unassigned',
+          context: buildContext(internalUrl),
+          replyContext: boardReplyReplyContext,
+          attachments: inlineCommentImageAttachments,
+        }, 'Board Client Reply Unassigned', recipient.userId);
+      }
+
+      // Address recipients: same template and subtype as users, no recipientUserId (no principal,
+      // so no per-user preference). `issueReplyToken: false` keeps the thread headers but mints no
+      // reply token, so a reply is matched by thread headers, which check the sender.
+      let addressesSent = 0;
+      for (const address of ruleAddresses) {
+        const sentToAddress = await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          to: address.email,
+          addressedAs: 'msp',
+          subject: boardReplySubject,
+          template: 'ticket-board-client-reply-unassigned',
+          context: buildContext(internalUrl),
+          replyContext: { ...boardReplyReplyContext, issueReplyToken: false },
+          attachments: inlineCommentImageAttachments,
+        }, 'Board Client Reply Unassigned');
+        if (sentToAddress) addressesSent += 1;
+      }
+      if (addressesSent > 0) {
+        // Never log the addresses themselves.
+        logger.info('[TicketEmailSubscriber] Sent board notification rule emails to address recipients (client reply on unassigned ticket)', {
+          eventId: event.id,
+          ticketId: payload.ticketId,
+          boardId: ticket.board_id,
+          addressCount: addressesSent,
+        });
+      }
+    }
+
   } catch (error) {
     logger.error('Error handling ticket comment added event:', {
       error,
@@ -3865,19 +3947,17 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     }
     const locationSummary = locationSegments.length > 0 ? locationSegments.join(' • ') : 'Not specified';
 
-    let rawDescription = '';
-    if (ticket.attributes && typeof ticket.attributes === 'object' && 'description' in ticket.attributes) {
-      rawDescription = safeString((ticket.attributes as Record<string, unknown>).description);
-    }
-    if (!rawDescription && 'description' in ticket) {
-      rawDescription = safeString((ticket as Record<string, unknown>).description);
-    }
-    // formatBlockNoteContent returns { html:'', text:'' } for empty or
-    // non-extractable BlockNote input — do NOT fall back to rawDescription
-    // here because it may be raw JSON we'd otherwise leak into the email.
-    const descriptionFormatting = formatBlockNoteContent(rawDescription);
-    const descriptionText = descriptionFormatting.text.trim();
-    const description = descriptionText || 'No description provided.';
+    const rawDescription = await resolveTicketRawDescription(ticket as Record<string, unknown>);
+    // The close templates show the resolution and the detail blocks, not the
+    // description, so its images are not inlined here (orphan parts otherwise).
+    const descriptionParts = await buildTicketDescriptionEmailParts({
+      db,
+      tenantId,
+      ticketId: payload.ticketId,
+      rawDescription,
+      inlineImages: false,
+    });
+    const description = descriptionParts.text;
 
     const optionalMeta = { tenantId, ticketId: payload.ticketId };
     const changes = await optionalEmailData('the close change list', '',
@@ -3971,6 +4051,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       id: ticket.ticket_number,
       title: ticket.title,
       description,
+      descriptionHtml: descriptionParts.html,
       priority: priorityName,
       priorityColor,
       status: statusName,

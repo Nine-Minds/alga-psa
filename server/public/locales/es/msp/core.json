@@ -113,6 +113,8 @@
     "signOut": "Cerrar sesión",
     "coManaged": "TI cogestionada",
     "coManagedArchive": "Archivo de TI cogestionada",
+    "coManagedSla": "Asignaciones de prioridad de SLA",
+    "coManagedExport": "Exportar espacio de trabajo",
     "coManagedAdministration": "Acceso y administración",
     "assetsAudits": "Auditorías de sitios"
   },

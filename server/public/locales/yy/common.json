@@ -152,7 +152,8 @@
     "toDate": "〖Ŧȯ ḓȧŧḗ ···〗",
     "noResults": "〖Ƞȯ řḗşŭŀŧş ƒȯŭƞḓ ·······〗",
     "searchPlaceholder": "〖Şḗȧřƈħ... ····〗",
-    "showingOfTotal": "〖Şħȯẇīƞɠ {{shown}} ȯƒ {{total}} — ŧẏƥḗ ŧȯ ƞȧřřȯẇ ···················〗"
+    "showingOfTotal": "〖Şħȯẇīƞɠ {{shown}} ȯƒ {{total}} — ŧẏƥḗ ŧȯ ƞȧřřȯẇ ···················〗",
+    "selected": "〖Şḗŀḗƈŧḗḓ ····〗"
   },
   "pickers": {
     "addNewClient": "〖Ȧḓḓ ƞḗẇ ƈŀīḗƞŧ ······〗",
@@ -181,7 +182,9 @@
     "filterByStatus": "〖Ƒīŀŧḗř ƀẏ şŧȧŧŭş ·······〗",
     "statusFilter": "〖Şŧȧŧŭş Ƒīŀŧḗř ······〗",
     "boards": "〖Ɓȯȧřḓş ···〗",
-    "inactiveSuffix": "〖(Īƞȧƈŧīṽḗ) ····〗"
+    "inactiveSuffix": "〖(Īƞȧƈŧīṽḗ) ····〗",
+    "searchClients": "〖Şḗȧřƈħ ƈŀīḗƞŧş... ·······〗",
+    "noClientsFound": "〖Ƞȯ ƈŀīḗƞŧş ƒȯŭƞḓ. ·······〗"
   },
   "serviceTypeSelect": {
     "placeholder": "〖Şḗŀḗƈŧ şḗřṽīƈḗ ŧẏƥḗ... ·········〗",
@@ -2304,5 +2307,11 @@
   },
   "entityChip": {
     "moreTags": "〖{{count}} ḿȯřḗ ŧȧɠş: {{names}} ············〗"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "〖Ƒȯƈŭş ḿȯḓḗ ····〗",
+      "exit": "〖Ḗẋīŧ ƒȯƈŭş ḿȯḓḗ ······〗"
+    }
   }
 }

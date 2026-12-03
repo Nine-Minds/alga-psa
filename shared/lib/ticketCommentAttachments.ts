@@ -6,7 +6,8 @@ import { createProjectActionDecider } from '@alga-psa/authorization/projectRecor
 import { randomUUID } from 'node:crypto';
 import { resolveTicketEventActor, scrubLegacyTicketIdActor, ticketEventActorFields } from '@alga-psa/event-schemas';
 import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
-import { COMMENT_UPLOAD_URL_PATTERN, admitCommentAudienceReader, isCommentAudienceVisible, resolveCommentAudienceForRead, admitInternalReaderAudienceSql, isKnownStaffReader } from './commentAudience';
+import { COMMENT_UPLOAD_URL_PATTERN, admitCommentAudienceReader, resolveCommentAudienceForRead, admitInternalReaderAudienceSql, isKnownStaffReader } from './commentAudience';
+import { isContentAudienceVisible } from './contentAudience';
 
 type Connection = Knex | Knex.Transaction;
 
@@ -222,7 +223,7 @@ export async function canReadCommentAttachment(conn: Connection, tenant: string,
     const decideProject = await createProjectActionDecider(conn, tenant, authorizationUser, 'read');
     if (!(await decideProject(task)).allowed) return false;
     const audience = resolveCommentAudienceForRead(thread);
-    return isCommentAudienceVisible(audience, { tenant, clientId: task.client_id }, readerAudience);
+    return isContentAudienceVisible(audience, { tenant, clientId: task.client_id }, readerAudience);
   }
   const row = await db.table('ticket_comment_attachments').where({ document_id: documentId }).first();
   if (!row) {

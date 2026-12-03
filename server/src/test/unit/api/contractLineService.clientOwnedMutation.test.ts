@@ -79,14 +79,30 @@ vi.mock('server/src/lib/repositories/contractLineRepository', () => ({
   removeContractLine: vi.fn(),
 }));
 
+function attachmentTransaction(liveContractLineId?: string) {
+  return (table: string) => ({
+    where: (column: string, id: string) => ({
+      async first() {
+        if (table === 'contracts' && column === 'contract_id' && id === 'cloned-contract-1') {
+          return { contract_id: id };
+        }
+        if (table === 'contract_lines' && column === 'contract_line_id' && id === liveContractLineId) {
+          return { contract_line_id: id, contract_id: null };
+        }
+        return undefined;
+      },
+    }),
+  });
+}
+
 describe('ContractLineService client-owned mutation paths', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('T044: API/service contract-line mutation paths continue to work for client-owned non-template contracts after cloning and owner enforcement', async () => {
+  it('T044: attaches a template-only line to a client-owned contract and returns the cloned line', async () => {
     const knex = { scope: 'root-knex' };
-    const trx = { scope: 'transaction-knex' };
+    const trx = attachmentTransaction();
     const mapping = {
       tenant: 'tenant-1',
       contract_id: 'cloned-contract-1',
@@ -101,19 +117,13 @@ describe('ContractLineService client-owned mutation paths', () => {
       expect(receivedKnex).toBe(knex);
       return callback(trx);
     });
-    repositoryAddContractLine.mockResolvedValue(mapping);
+    repositoryAddContractLine.mockResolvedValueOnce(mapping);
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
     const service = new ContractLineService();
-    const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+    const context = { tenant: 'tenant-1', userId: 'user-1' };
 
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
-    const validateContractExists = vi
-      .spyOn(service as any, 'validateContractExists')
-      .mockResolvedValue(undefined);
-    const getExistingPlan = vi.spyOn(service as any, 'getExistingPlan').mockResolvedValue({
-      contract_line_id: 'template-line-1',
-    });
 
     const result = await service.addContractLine(
       'cloned-contract-1',
@@ -122,8 +132,6 @@ describe('ContractLineService client-owned mutation paths', () => {
       context
     );
 
-    expect(validateContractExists).toHaveBeenCalledWith('cloned-contract-1', context, trx);
-    expect(getExistingPlan).toHaveBeenCalledWith('template-line-1', context, trx);
     expect(repositoryAddContractLine).toHaveBeenCalledWith(
       trx,
       'tenant-1',
@@ -132,6 +140,38 @@ describe('ContractLineService client-owned mutation paths', () => {
       149.5
     );
     expect(result).toEqual(mapping);
+  });
+
+  it.each([
+    { source: 'a standalone live line', liveLineId: 'requested-line-1', statusCode: 400, code: 'VALIDATION_ERROR' },
+    { source: 'an unknown line', liveLineId: undefined, statusCode: 404, code: 'NOT_FOUND' },
+  ])('rejects attachment of $source with $statusCode', async ({ liveLineId, statusCode, code }) => {
+    const { ContractTemplateLineNotFoundError } = await import('@alga-psa/billing/repositories/contractLineRepository');
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' };
+    const trx = attachmentTransaction(liveLineId);
+
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+    withTransaction.mockImplementation(async (_knex, callback) => callback(trx));
+    repositoryAddContractLine.mockRejectedValueOnce(new ContractTemplateLineNotFoundError('requested-line-1'));
+
+    await expect(service.addContractLine('cloned-contract-1', 'requested-line-1', undefined, context))
+      .rejects.toMatchObject({ statusCode, code });
+  });
+
+  it('rejects attachment to a missing contract before writing a line', async () => {
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' };
+    const trx = attachmentTransaction();
+
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+    withTransaction.mockImplementation(async (_knex, callback) => callback(trx));
+
+    await expect(service.addContractLine('missing-contract-1', 'template-line-1', undefined, context))
+      .rejects.toMatchObject({ statusCode: 404, message: 'Contract not found' });
+    expect(repositoryAddContractLine).not.toHaveBeenCalled();
   });
 
   it('deactivates a client-owned cloned line without touching client_contract_lines', async () => {
@@ -443,5 +483,94 @@ describe('ContractLineService client-owned mutation paths', () => {
         amounts: expect.objectContaining({ target_currency: 'USD' }),
       }),
     );
+  });
+
+  it('T011b: assignPlanToClient carries the source hourly terms so the column default cannot override a 0', async () => {
+    const knex = { scope: 'root-knex' };
+    const inserted: Array<Record<string, unknown>> = [];
+
+    const trx = ((table: string) => {
+      if (table === 'client_contracts') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              template_contract_id: 'template-contract-1',
+              contract_id: 'live-contract-1',
+            };
+          },
+        };
+        return builder;
+      }
+
+      if (table === 'contract_lines') {
+        const builder = {
+          insert(row: Record<string, unknown>) {
+            inserted.push(row);
+            return builder;
+          },
+          async returning() {
+            return [{ contract_line_id: 'new-line-1', contract_id: 'live-contract-1' }];
+          },
+        };
+        return builder;
+      }
+
+      throw new Error(`Unexpected table ${table}`);
+    }) as any;
+
+    withTransaction.mockImplementation(async (receivedKnex, callback) => {
+      expect(receivedKnex).toBe(knex);
+      return callback(trx);
+    });
+
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
+    // The source line says "no minimum, no rounding"; the clone must say so too.
+    vi.spyOn(service as any, 'getExistingPlan').mockResolvedValue({
+      contract_line_id: 'template-line-1',
+      contract_line_name: 'Template Hourly Line',
+      description: null,
+      billing_frequency: 'monthly',
+      contract_line_type: 'Hourly',
+      service_category: null,
+      billing_timing: 'arrears',
+      cadence_owner: 'client',
+      custom_rate: null,
+      display_order: 0,
+      enable_proration: false,
+      enable_overtime: false,
+      overtime_rate: null,
+      overtime_threshold: null,
+      enable_after_hours_rate: false,
+      after_hours_multiplier: null,
+      minimum_billable_time: 0,
+      round_up_to_nearest: 0,
+    });
+    vi.spyOn(service as any, 'validateClientExists').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'validateNoOverlappingAssignments').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'generateClientPlanLinks').mockReturnValue([]);
+    vi.spyOn(service as any, 'addCreateAuditFields').mockImplementation(async (_trx: unknown, row: any) => row);
+    vi.spyOn(service as any, 'filterAuditFields').mockImplementation(async (_trx: unknown, row: any) => row);
+
+    await service.assignPlanToClient(
+      {
+        client_contract_id: 'client-contract-1',
+        client_id: 'client-1',
+        contract_line_id: 'template-line-1',
+        start_date: '2026-03-20',
+        end_date: null,
+        custom_rate: null,
+      } as any,
+      context,
+    );
+
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ minimum_billable_time: 0, round_up_to_nearest: 0 });
   });
 });

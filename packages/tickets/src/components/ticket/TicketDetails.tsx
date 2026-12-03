@@ -123,6 +123,7 @@ import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { pickCloseRulePendingFields } from '../../lib/closeRuleConstants';
 import { hasAdminSettingsViewAccess } from './commentMetadataDebug';
 import { hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
 import { persistResolutionComment } from './resolutionCommentPersistence';
@@ -136,12 +137,24 @@ const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
 const LIVE_UPDATE_HIGHLIGHT_MS = 600;
 
 /**
- * A save that moves the ticket (its client or board) can be settled further by the server in the
- * same write: a seat technician who may no longer work the ticket is unassigned. After such a save
- * the screen re-reads the ticket instead of trusting its own merge of what it sent.
+ * Routing and assignment saves can resolve a different principal on the server:
+ * moving a ticket can unassign a seat technician, and clearing a team's principal
+ * drops its team. Re-read the saved assignment instead of merging the request.
  */
-const movesTicket = (fields: Iterable<string>): boolean =>
-    [...fields].some((field) => field === 'client_id' || field === 'board_id');
+const needsAssignmentRefresh = (fields: Iterable<string>): boolean =>
+    [...fields].some((field) => ['client_id', 'board_id', 'assigned_to', 'assigned_team_id'].includes(field));
+
+/**
+ * An ITIL write the server settles in the same statement: Impact and Urgency derive the priority
+ * (R4), and a direct priority change clears an assessment the ticket already carries (D5). The
+ * screen's own merge of what it sent would keep showing the old priority, or an assessment that
+ * no longer exists, so such a save is followed by a re-read.
+ */
+const settlesItilFields = (fields: Iterable<string>, hasAssessment: boolean): boolean =>
+    [...fields].some((field) =>
+        field === 'itil_impact'
+        || field === 'itil_urgency'
+        || (field === 'priority_id' && hasAssessment));
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
     isActionMessageError(value) || isActionPermissionError(value);
@@ -1143,6 +1156,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
             const normalizedUpdatedFields = new Set(updatedFields.map((field) => normalizeTicketLiveField(field)));
 
+            if (needsAssignmentRefresh(updatedFields)) {
+                const resources = await getTicketResources(ticket.ticket_id);
+                if (isReturnedActionError(resources)) {
+                    throw resources;
+                }
+                setAdditionalAgents(resources);
+            }
             setTicket(latestTicket);
             // Resolve who made the latest write. The live-update payload carries the
             // actor's display name; without it keep the name only if it still matches.
@@ -1230,6 +1250,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         getContactByContactNameId,
         getClientById,
         getContactsByClient,
+        getTicketResources,
         isRemoteUpdateAccessError,
         router,
         ticketsListHref,
@@ -1416,8 +1437,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }, [savedBoardId]);
 
     // Use pre-fetched options directly
-    const [userMap, setUserMap] = useState<Record<string, { user_id: string; first_name: string; last_name: string; email?: string, user_type: string, avatarUrl: string | null }>>(initialUserMap);
-    const conversationUserMap = liveUserMap ?? userMap;
+    // Read refreshed author maps from props so an in-place refresh resolves newly encountered authors.
+    const conversationUserMap = liveUserMap ?? initialUserMap;
 
     // Identity stamped into the "Updated … by" header after a local save. The drawer passes a
     // full currentUser; full-page callers do not, so derive one from the session (resolving the
@@ -1437,11 +1458,21 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             user_type: mapped?.user_type ?? 'internal',
         } as unknown as IUser;
     }, [currentUser, session?.user?.id, session?.user?.name, session?.user?.email, conversationUserMap]);
-    const [contactMap] = useState<Record<string, { contact_id: string; full_name: string; email?: string; avatarUrl: string | null }>>(initialContactMap);
-    const conversationContactMap = liveContactMap ?? contactMap;
+    const conversationContactMap = liveContactMap ?? initialContactMap;
 
     const [availableAgents, setAvailableAgents] = useState<IUserWithRoles[]>(initialAvailableAgents);
     const [additionalAgents, setAdditionalAgents] = useState<ITicketResource[]>(initialAdditionalAgents);
+
+    // The bootstrap's "on my activities list" answer holds for the saved assignment the page loaded
+    // with. Once a save changes it, the answer is stale: hand the control nothing and let it re-check.
+    const loadedAssignmentKey = useRef(buildTicketAssignmentKey(
+        initialTicket.assigned_to,
+        initialAdditionalAgents.map((a) => a.additional_user_id || a.assigned_to),
+    )).current;
+    const initialOnMyActivityList = buildTicketAssignmentKey(
+        ticket.assigned_to,
+        additionalAgents.map((a) => a.additional_user_id || a.assigned_to),
+    ) === loadedAssignmentKey ? bootstrap?.onMyActivityList ?? null : null;
 
     const additionalAgentsForInfo = useMemo(() => {
         return additionalAgents.map(a => {
@@ -1519,6 +1550,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // ITIL-specific state for editing
     const [itilImpact, setItilImpact] = useState<number | undefined>(ticket.itil_impact || undefined);
     const [itilUrgency, setItilUrgency] = useState<number | undefined>(ticket.itil_urgency || undefined);
+    // Only an assessed ticket has an assessment for a direct priority change to clear (D5).
+    const hasItilAssessment = Boolean(itilImpact || itilUrgency);
     // NOTE: ITIL categories are now managed through the unified category system
 
     const { openDrawer, closeDrawer, replaceDrawer } = useDrawer();
@@ -1906,9 +1939,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     if (field === 'board_id') {
                         setSavedBoardId(normalizedValue);
                     }
-
-                    // If we're changing the assigned_to field, we need to handle additional resources
-                    // This will be handled by the container component and passed back in props
                 } else {
                     // Fallback to the original implementation if no optimized handler is provided
                     const result = await updateTicket(ticket.ticket_id || '', { [field]: normalizedValue });
@@ -1921,22 +1951,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         console.log(`${field} changed to: ${normalizedValue}`);
                         if (field === 'board_id') {
                             setSavedBoardId(normalizedValue);
-                        }
-
-                        // If we're changing the assigned_to field, refresh the additional resources
-                        if (field === 'assigned_to') {
-                            try {
-                                // Refresh the additional resources
-                                const resources = await getTicketResources(ticket.ticket_id!);
-                                if (isReturnedActionError(resources)) {
-                                    handleTicketActionError(resources, t('messages.updateTicketFailed', 'Failed to update ticket'));
-                                    return;
-                                }
-                                setAdditionalAgents(resources);
-                                console.log('Additional resources refreshed after assignment change');
-                            } catch (resourceError) {
-                                console.error('Error refreshing additional resources:', resourceError);
-                            }
                         }
                     } else {
                         console.error(`Failed to update ticket ${field}`);
@@ -1957,6 +1971,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // stamps updated_at/updated_by itself; browsers never send them.
                 setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
                 setUpdatedByUser(localActor);
+                // D5: a direct priority change clears Impact and Urgency, so re-read the ticket
+                // instead of leaving the screen on the assessment the write has just cleared.
+                if (
+                    needsAssignmentRefresh([field as string])
+                    || settlesItilFields([field as string], hasItilAssessment)
+                ) {
+                    await refreshTicketSnapshot([field as string]);
+                }
                 onSaved?.();
             }
         } catch (error) {
@@ -2820,35 +2842,28 @@ const handleClose = () => {
         }
     };
 
-    const handleItilFieldChange = async (field: string, value: any) => {
+    /**
+     * R4: Impact and Urgency are one value. A write that carries both halves goes in **one**
+     * statement, whichever host rendered this screen — on a ticket with no assessment yet each half
+     * on its own is refused, and writing them one after the other would refuse the first and lose
+     * the pair. Hosts that pass `onBatchTicketUpdate` route through their own batch; the drawers
+     * that do not land here.
+     */
+    const handleItilFieldsChange = async (fields: Record<string, unknown>) => {
+        const changedFields = Object.keys(fields);
+        if (changedFields.length === 0) return;
+        const pair = changedFields.includes('itil_impact') && changedFields.includes('itil_urgency');
         try {
             // First update local state immediately for UI responsiveness
-            switch (field) {
-                case 'itil_impact':
-                    setItilImpact(value);
-                    break;
-                case 'itil_urgency':
-                    setItilUrgency(value);
-                    break;
-                // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
-            }
+            // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
+            if ('itil_impact' in fields) setItilImpact(fields.itil_impact as number | undefined);
+            if ('itil_urgency' in fields) setItilUrgency(fields.itil_urgency as number | undefined);
 
-            // Create update object with the specific ITIL field
-            const updateData: any = {};
-            updateData[field] = value;
+            // NOTE: the priority mapping is the server's: it derives the matrix priority from
+            // Impact × Urgency in the same write (R4).
+            const updateData: any = { ...fields };
 
-            // If we're updating impact or urgency, calculate the new ITIL priority
-            if (field === 'itil_impact' || field === 'itil_urgency') {
-                const currentImpact = field === 'itil_impact' ? value : itilImpact;
-                const currentUrgency = field === 'itil_urgency' ? value : itilUrgency;
-
-                // NOTE: Priority mapping is now handled in the backend
-                // The backend will calculate and map ITIL priority to the correct priority_id
-            }
-
-            // NOTE: Category management is now unified through the CategoryPicker
-
-            await runWithPendingLiveFields([field], async () => {
+            await runWithPendingLiveFields(changedFields, async () => {
                 const result = await updateTicketWithCache(ticket.ticket_id!, updateData);
                 if (isReturnedActionError(result)) {
                     throw result;
@@ -2863,20 +2878,31 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            // R4: the server derives the priority from Impact × Urgency in the same write, so the
+            // screen re-reads rather than keep showing the priority the ticket held before.
+            await refreshTicketSnapshot(changedFields);
             onSaved?.();
 
-            if (field === 'itil_impact') {
+            if (pair) {
+                toast.success(t('messages.itilAssessmentUpdated'));
+            } else if (changedFields.includes('itil_impact')) {
                 toast.success(t('messages.itilImpactUpdated'));
-            } else if (field === 'itil_urgency') {
+            } else if (changedFields.includes('itil_urgency')) {
                 toast.success(t('messages.itilUrgencyUpdated'));
             }
         } catch (error) {
-            if (field === 'itil_urgency') {
+            if (pair) {
+                handleTicketActionError(error, t('messages.itilAssessmentUpdateFailed'));
+            } else if (changedFields.includes('itil_urgency')) {
                 handleTicketActionError(error, t('messages.itilUrgencyUpdateFailed'));
             } else {
                 handleTicketActionError(error, t('messages.itilImpactUpdateFailed'));
             }
         }
+    };
+
+    const handleItilFieldChange = async (field: string, value: any) => {
+        await handleItilFieldsChange({ [field]: value });
     };
 
     // Handler for batch save changes from TicketInfo
@@ -2940,7 +2966,10 @@ const handleClose = () => {
                 // which bumps per field on its own.
                 setActivityLogRefreshKey((value) => value + 1);
                 // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
-                if (movesTicket(Object.keys(changes))) {
+                if (
+                    needsAssignmentRefresh(Object.keys(changes))
+                    || settlesItilFields(Object.keys(changes), hasItilAssessment)
+                ) {
                     await refreshTicketSnapshot(Object.keys(changes));
                 }
                 onSaved?.();
@@ -2973,23 +3002,24 @@ const handleClose = () => {
                 setUpdatedByUser(localActor);
                 setActivityLogRefreshKey((value) => value + 1);
                 // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
-                if (movesTicket(Object.keys(ticketChanges))) {
+                if (
+                    needsAssignmentRefresh(Object.keys(ticketChanges))
+                    || settlesItilFields(Object.keys(ticketChanges), hasItilAssessment)
+                ) {
                     await refreshTicketSnapshot(Object.keys(ticketChanges));
                 }
-                for (const [field, value] of itilEntries) {
-                    await handleItilFieldChange(field, value);
-                }
+                // Both halves in one statement (R4), never one write per half.
+                await handleItilFieldsChange(Object.fromEntries(itilEntries));
                 onSaved?.();
                 return true;
             }
 
-            for (const [field, value] of entries) {
-                if (field === 'itil_impact' || field === 'itil_urgency') {
-                    await handleItilFieldChange(field, value);
-                } else {
-                    await handleSelectChange(field as keyof ITicket, value as string | null);
-                }
+            for (const [field, value] of ticketEntries) {
+                await handleSelectChange(field as keyof ITicket, value as string | null);
             }
+            // The assessment last and in one statement: the board or category this batch also
+            // carries is in place by then, and a pair is never split into two refused halves (R4).
+            await handleItilFieldsChange(Object.fromEntries(itilEntries));
             return true;
         } catch (error) {
             console.error('Error in batch save:', error);
@@ -2997,8 +3027,9 @@ const handleClose = () => {
         }
     }, [
         confirmBundlePropagation,
-        handleItilFieldChange,
+        handleItilFieldsChange,
         handleSelectChange,
+        hasItilAssessment,
         localActor,
         onBatchTicketUpdate,
         refreshTicketSnapshot,
@@ -4631,6 +4662,7 @@ const handleClose = () => {
                     workflowLocked={bundleWorkflowLocked}
                     onOpenAllFields={() => setIsAllFieldsDrawerOpen(true)}
                     tags={tags}
+                    initialOnMyActivityList={initialOnMyActivityList}
                     onTagsChange={capabilities.tags ? handleTagsChange : undefined}
                     taskActions={effectiveRenderCreateProjectTask?.({ ticket, additionalAgents: additionalAgentsForInfo })}
                     quickInvoiceActions={effectiveRenderQuickInvoice?.({ ticket })}
@@ -4763,6 +4795,7 @@ const handleClose = () => {
                                     isSubmitting={isSubmitting}
                                     users={availableAgents}
                                     tags={tags}
+                                    initialOnMyActivityList={initialOnMyActivityList}
                                     allTagTexts={allTags.filter(tag => tag.tagged_type === 'ticket').map(tag => tag.tag_text)}
                                     onTagsChange={capabilities.tags ? handleTagsChange : undefined}
                                     isInDrawer={isInDrawer}
@@ -5005,6 +5038,7 @@ const handleClose = () => {
                             isSubmitting={isSubmitting}
                             users={availableAgents}
                             tags={tags}
+                            initialOnMyActivityList={initialOnMyActivityList}
                             allTagTexts={allTags.filter(tag => tag.tagged_type === 'ticket').map(tag => tag.tag_text)}
                             onTagsChange={capabilities.tags ? handleTagsChange : undefined}
                             isInDrawer

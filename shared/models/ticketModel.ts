@@ -1,3 +1,6 @@
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { dropTicketTeamOnUnassignment, assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
+import { assertImplicitTeamAssignmentUnlocked } from '../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
  * Shared Ticket Model - Core business logic for ticket operations
@@ -12,8 +15,11 @@ import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
 import {
-  nativeReplyAudience, nativeThreadAudience, type CommentAudienceReader, type NativeCommentAudience,
+  nativeReplyAudience,
+  nativeThreadAudience,
+  type NativeCommentAudience,
 } from '../lib/commentAudience';
+import { type ContentAudienceReader } from '../lib/contentAudience';
 import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { assertHumanWorkAssignee } from '../lib/humanWork/assertHumanWorkAssignee';
 import { v4 as uuidv4 } from 'uuid';
@@ -32,7 +38,18 @@ import { TicketWatcherService } from '../services/tickets/ticketWatcherService';
 import { parseTicketWatchListAttributes } from '../lib/tickets/watchList';
 import { resolveAssetBillingProfileId } from './assetBillingProfileModel';
 import { resolveContactLocationId, shouldResolveContactLocation } from './contactLocation';
+import {
+  BoardFieldRuleError,
+  prepareTicketCreateFields,
+  prepareTicketFieldPatch,
+  type BoardFieldPolicy,
+} from '../lib/tickets/boardFieldRules';
+import {
+  recordBoardFieldFallback,
+  type BoardFieldSelection,
+} from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
+import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
 const TICKET_ORIGINS = {
@@ -42,6 +59,15 @@ const TICKET_ORIGINS = {
   API: 'api',
   RECURRING: 'recurring',
 } as const;
+
+/** The activity source that matches how the ticket arrived. */
+function ticketActivitySourceForOrigin(origin?: string | null, source?: string | null): string {
+  if (origin === TICKET_ORIGINS.INBOUND_EMAIL || source === 'email') return TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL;
+  if (source === 'workflow') return TICKET_ACTIVITY_SOURCE.WORKFLOW;
+  if (origin === TICKET_ORIGINS.CLIENT_PORTAL) return TICKET_ACTIVITY_SOURCE.CLIENT_PORTAL;
+  if (origin === TICKET_ORIGINS.API) return TICKET_ACTIVITY_SOURCE.API;
+  return TICKET_ACTIVITY_SOURCE.SYSTEM;
+}
 
 // =============================================================================
 // VALIDATION SCHEMAS
@@ -145,6 +171,9 @@ export const ticketUpdateSchema = ticketSchema.partial().omit({
   duplicated_from_ticket_id: true,
   is_closed: true,
   created_from_template_id: true,
+  // D8: the ITIL level is the level of the ticket's priority, read from the priority row, so no
+  // caller (workflow `update_fields`, inbound webhook update) may send it.
+  itil_priority_level: true,
 });
 
 // Comment validation schema
@@ -281,6 +310,13 @@ export interface ValidationOptions {
   skipSubcategoryValidation?: boolean;
   skipStatusBoardValidation?: boolean;
   allowEmptyFields?: boolean;
+  /**
+   * R6. How a priority or category that does not fit the board is handled: `refuse` (the default)
+   * throws a `BoardFieldRuleError` naming the field, `fallback` repairs the values — the board's
+   * default priority, no category — so an automated path never loses the ticket. Every creation
+   * path funnels through `createTicket`, so this is where the rule is applied once.
+   */
+  boardFieldPolicy?: BoardFieldPolicy;
 }
 
 export interface BusinessRuleResult {
@@ -343,7 +379,7 @@ export interface CreateCommentInput {
   /** Who may read this comment (see `nativeThreadAudience`). */
   collaboration_audience?: NativeCommentAudience;
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
-  audience_author?: CommentAudienceReader | null;
+  audience_author?: ContentAudienceReader | null;
 }
 
 export interface CreateCommentOutput {
@@ -580,7 +616,7 @@ const CREATE_TICKET_FIELD_HANDLING: { [K in keyof CreateTicketInput]-?: TicketCr
   },
   status_id: { kind: 'column', column: 'status_id' },
   assigned_to: { kind: 'column', column: 'assigned_to' },
-  assigned_team_id: { kind: 'column', column: 'assigned_team_id' },
+  assigned_team_id: { kind: 'excluded', reason: 'applied through the team assignment core after insert' },
   priority_id: { kind: 'column', column: 'priority_id' },
   category_id: { kind: 'column', column: 'category_id' },
   subcategory_id: { kind: 'column', column: 'subcategory_id' },
@@ -947,6 +983,45 @@ export class TicketModel {
   }
 
   /**
+   * R2/R4/R6 on a create: resolves the board-owned fields in place.
+   *
+   * A standard category of another board becomes this board's copy; Impact × Urgency decides the
+   * priority on an ITIL board; a value that still does not fit is refused with a field error or
+   * repaired, depending on the policy the caller passed (R6). A create without a board has no
+   * board rule to apply.
+   *
+   * What the fall-back changed is written down by `recordBoardFieldFallback` after the row exists;
+   * the caller keeps the values it configured, because this one resolves them in place.
+   */
+  static async applyBoardFieldRules(
+    input: CreateTicketInput,
+    tenant: string,
+    trx: Knex.Transaction,
+    policy: BoardFieldPolicy
+  ): Promise<void> {
+    if (!input.board_id) return;
+
+    const prepared = await prepareTicketCreateFields(trx, tenant, {
+      boardId: input.board_id,
+      priorityId: input.priority_id ?? null,
+      categoryId: input.category_id ?? null,
+      subcategoryId: input.subcategory_id ?? null,
+      itilImpact: input.itil_impact ?? null,
+      itilUrgency: input.itil_urgency ?? null,
+      policy,
+    });
+
+    const [problem] = prepared.problems;
+    if (problem) throw new BoardFieldRuleError(problem);
+
+    input.priority_id = prepared.priority_id ?? undefined;
+    input.category_id = prepared.category_id ?? undefined;
+    input.subcategory_id = prepared.subcategory_id ?? undefined;
+    input.itil_impact = prepared.itil_impact ?? undefined;
+    input.itil_urgency = prepared.itil_urgency ?? undefined;
+  }
+
+  /**
    * Create a new ticket with retry logic for deadlock handling
    */
   static async createTicketWithRetry(
@@ -1076,6 +1151,19 @@ export class TicketModel {
       }
     }
 
+    // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
+    // whether a value that does not fit the board is refused (a person or API caller sees the
+    // error) or repaired (nobody would).
+    const boardFieldPolicy = validationOptions.boardFieldPolicy ?? 'refuse';
+    // What the caller asked for, before the rules resolve the fields in place: the fall-back's
+    // trace is written from this and the row, once the row exists.
+    const configuredBoardFields: BoardFieldSelection = {
+      priority_id: cleanedInput.priority_id ?? null,
+      category_id: cleanedInput.category_id ?? null,
+      subcategory_id: cleanedInput.subcategory_id ?? null,
+    };
+    await this.applyBoardFieldRules(cleanedInput, tenant, trx, boardFieldPolicy);
+
     // Perform business rule validation
     const businessRuleValidation = await this.validateBusinessRules(
       cleanedInput,
@@ -1192,17 +1280,38 @@ export class TicketModel {
     // Insert the ticket
     await tenantDb(trx, tenant).table('tickets').insert(dbData);
 
+    // Initialize the creator's seat responsibility before team routing can
+    // advance its revision. Both bookkeeping calls may write the same work row.
+    await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
+
     // Apply the team through the same core used by explicit team assignment.
     // This stays in the creation transaction and precedes TICKET_CREATED so
     // subscribers observe the final routing. Stale defaults are soft failures.
-    if (boardDefaults.defaultTeamId) {
+    if (cleanedInput.assigned_team_id) {
+      cleanedInput.assigned_to = await assignTeamToTicketCore(trx, tenant, userId ?? null, ticketId, cleanedInput.assigned_team_id);
+    } else if (boardDefaults.defaultTeamId) {
       await applyBoardDefaultTeam(
         trx, tenant, userId ?? null, ticketId, boardDefaults.defaultTeamId, cleanedInput.board_id!,
       );
     }
 
-    // A ticket a seat technician raises for their own client starts with client IT. Nothing is written for any other creator.
-    await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
+    // The fall-back's trace (R6/D7): one activity entry naming each configured board-owned field
+    // that did not fit and the value the ticket was saved with. The same function the writers that
+    // insert their own row call, so there is one opinion about what an adjustment is.
+    if (boardFieldPolicy === 'fallback') {
+      await recordBoardFieldFallback(trx, tenant, {
+        ticketId,
+        configured: configuredBoardFields,
+        used: {
+          priority_id: dbData.priority_id ?? null,
+          category_id: dbData.category_id ?? null,
+          subcategory_id: dbData.subcategory_id ?? null,
+        },
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
+    }
 
     // Bring ticket_watchers in line with the initial attributes.watch_list (inbound To/Cc,
     // board defaults); the mirror is then rewritten from the table.
@@ -1406,11 +1515,12 @@ export class TicketModel {
 
     const validatedData = validation.data;
 
-    // Get current ticket state
+    // Serialize the assignment snapshot with its mutation, including team drops.
     const db = tenantDb(trx, tenant);
 
     const currentTicket = await db.table('tickets')
       .where({ ticket_id: ticketId })
+      .forUpdate()
       .first();
 
     if (!currentTicket) {
@@ -1418,7 +1528,11 @@ export class TicketModel {
     }
 
     // Clean up the data before update
+    const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+    const nextTeamId = validatedData.assigned_team_id ?? null;
+    await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
+    delete updateData.assigned_team_id;
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;
     const isBoardChange =
       'board_id' in updateData &&
@@ -1461,23 +1575,19 @@ export class TicketModel {
       }
     }
 
-    // If updating category or subcategory, ensure they are compatible
-    if (!validationOptions.skipCategoryValidation && ('subcategory_id' in updateData || 'category_id' in updateData)) {
-      const newSubcategoryId = updateData.subcategory_id;
-      const newCategoryId = updateData.category_id || currentTicket?.category_id;
-
-      if (newSubcategoryId) {
-        const categoryResult = await this.validateCategorySubcategoryRelationship(
-          newSubcategoryId,
-          newCategoryId,
-          tenant,
-          trx
-        );
-        if (!categoryResult.valid && categoryResult.error) {
-          throw new Error(categoryResult.error);
-        }
-      }
-    }
+    // R2/R4/R5/R6 for an update, applied in the model so the paths with no funnel of their own —
+    // workflow `tickets.update_fields` and the inbound webhook update — are covered too. Only what
+    // the patch touches is checked, so an unrelated edit still saves on a ticket whose stored
+    // values already break a rule (D3).
+    const patchProblems = await prepareTicketFieldPatch(
+      trx,
+      tenant,
+      currentTicket,
+      updateData,
+      validationOptions.boardFieldPolicy ?? 'refuse'
+    );
+    const [patchProblem] = patchProblems;
+    if (patchProblem) throw new BoardFieldRuleError(patchProblem);
 
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
@@ -1489,6 +1599,10 @@ export class TicketModel {
     }
     // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
     // after the write, clears and drops the seat technicians it strands (F094).
+
+    let finalizeResourceReassignment = reassigning
+      ? await prepareTicketResourceReassignment(trx, tenant, ticketId, currentTicket.assigned_to, updateData.assigned_to)
+      : null;
 
     // Update the ticket
     const [updatedTicket] = await db.table('tickets')
@@ -1504,15 +1618,44 @@ export class TicketModel {
       throw new Error('Ticket not found or update failed');
     }
 
+    // A null intermediate principal may still resolve an explicitly supplied team.
+    // Keep detached resources until then; explicit principals finalize before seat cleanup.
+    if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      finalizeResourceReassignment = null;
+    }
+
     if ('assigned_to' in updateData && (updateData.assigned_to ?? null) !== (currentTicket.assigned_to ?? null)) {
       // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
       await recordTicketAssigneeChange(trx, tenant, ticketId);
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if ((await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket)).assigneeCleared) {
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
+
+    // Clearing a principal drops its team unless this patch explicitly supplies one.
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, input.updated_by ?? userId ?? null, ticketId, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, input.updated_by ?? userId ?? null, ticketId, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+      Object.assign(updatedTicket, await db.table('tickets').where({ ticket_id: ticketId }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+    }
+    if (finalizeResourceReassignment) {
+      await finalizeResourceReassignment(updatedTicket.assigned_to);
+      // Settle placement after explicit team resolution and resource finalization.
+      await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    }
+
+    const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
 
     // Publish update event if publisher provided
     if (eventPublisher) {
@@ -1521,7 +1664,7 @@ export class TicketModel {
           tenantId: tenant,
           ticketId: ticketId,
           userId: userId,
-          changes: buildTicketModelChanges(currentTicket, updateData),
+          changes: buildTicketModelChanges(currentTicket, finalChanges),
           metadata: {
             updated_fields: Object.keys(updateData)
           }
@@ -1550,105 +1693,6 @@ export class TicketModel {
       } catch (error) {
         console.error('Failed to track ticket update analytics:', error);
       }
-    }
-
-    return updatedTicket;
-  }
-
-  /**
-   * Handle assignment changes with ticket_resources table management
-   * This is the complex assignment logic extracted from server actions
-   */
-  static async updateTicketWithAssignmentChange(
-    ticketId: string,
-    updateData: UpdateTicketInput,
-    tenant: string,
-    trx: Knex.Transaction
-  ): Promise<any> {
-    const db = tenantDb(trx, tenant);
-
-    // Get current ticket state
-    const currentTicket = await db.table('tickets')
-      .where({ ticket_id: ticketId })
-      .first();
-
-    if (!currentTicket) {
-      throw new Error('Ticket not found');
-    }
-
-    // Check if we're updating the assigned_to field
-    const isChangingAssignment = 'assigned_to' in updateData &&
-                                updateData.assigned_to !== currentTicket.assigned_to;
-
-    if (!isChangingAssignment) {
-      // Regular update without changing assignment
-      return this.updateTicket(ticketId, updateData, tenant, trx);
-    }
-
-    // Handle the complex assignment change logic from server actions
-    // Step 1: Delete any ticket_resources where the new assigned_to is an additional_user_id
-    // to avoid constraint violations after the update
-    await db.table('ticket_resources')
-      .where({
-        ticket_id: ticketId,
-        additional_user_id: updateData.assigned_to
-      })
-      .delete();
-    
-    // Step 2: Get existing resources with the old assigned_to value
-    const existingResources = await db.table('ticket_resources')
-      .where({
-        ticket_id: ticketId,
-        assigned_to: currentTicket.assigned_to
-      })
-      .select('*');
-      
-    // Step 3: Store resources for recreation, excluding those that would violate constraints
-    // Explicitly type to avoid never[] inference
-    const resourcesToRecreate: any[] = [];
-    for (const resource of existingResources) {
-      // Skip resources where additional_user_id would equal the new assigned_to
-      if (resource.additional_user_id !== updateData.assigned_to) {
-        // Clone the resource but exclude the primary key fields
-        const { assignment_id, ...resourceData } = resource;
-        resourcesToRecreate.push(resourceData);
-      }
-    }
-    
-    // Step 4: Delete the existing resources with the old assigned_to
-    if (existingResources.length > 0) {
-      await db.table('ticket_resources')
-        .where({
-          ticket_id: ticketId,
-          assigned_to: currentTicket.assigned_to
-        })
-        .delete();
-    }
-    
-    // Step 5: Update the ticket with the new assigned_to
-    const [updatedTicket] = await db.table('tickets')
-      .where({ ticket_id: ticketId })
-      .update({
-        ...updateData,
-        ...ticketStatusClockPatch(trx, updateData.status_id),
-        ...ticketUpdateStamp(trx, updateData.updated_by ?? null)
-      })
-      .returning('*');
-      
-    // Step 6: Re-create the resources with the new assigned_to
-    for (const resourceData of resourcesToRecreate) {
-      await db.table('ticket_resources').insert({
-        ...resourceData,
-        assigned_to: updateData.assigned_to
-      });
-    }
-
-    // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-    await recordTicketAssigneeChange(trx, tenant, ticketId);
-
-    // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if (updatedTicket && (await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket)).assigneeCleared) {
-      updatedTicket.assigned_to = null;
     }
 
     return updatedTicket;
@@ -2000,46 +2044,6 @@ export class TicketModel {
       .first();
 
     return firstStatus?.status_id || null;
-  }
-
-  /**
-   * Find or create a board by name
-   */
-  static async findOrCreateBoard(
-    boardName: string,
-    tenant: string,
-    trx: Knex.Transaction,
-    description?: string
-  ): Promise<string> {
-    // Try to find existing board
-    const db = tenantDb(trx, tenant);
-
-    const existingBoard = await db.table('boards')
-      .where({
-        board_name: boardName
-      })
-      .first();
-
-    if (existingBoard) {
-      return existingBoard.board_id;
-    }
-
-    // Create new board
-    const boardId = uuidv4();
-    const now = new Date();
-
-    await db.table('boards').insert({
-      board_id: boardId,
-      tenant,
-      board_name: boardName,
-      description: description || '',
-      is_default: false,
-      is_active: true,
-      created_at: now,
-      updated_at: now
-    });
-
-    return boardId;
   }
 
   /**

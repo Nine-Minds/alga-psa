@@ -2,6 +2,159 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-01 — Ticket team assignment follows one rule on every write path
+
+**Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`
+
+Team assignment used to be applied only by `PUT`/`DELETE /api/v1/tickets/{id}/team`. Other writes changed `assigned_to` and the additional agents directly, so a ticket's team could go stale. The same team rule now runs on REST, the web app, inbound webhook updates, CSV import, bundle propagation, co-managed handoffs, Teams sync and user deactivation.
+
+**Changes:**
+
+- `PUT /api/v1/tickets/{id}` now accepts `assigned_team_id` (uuid or `null`). `POST /api/v1/tickets` already accepted it and now applies the same rule.
+- Supplying a team keeps an explicit or existing `assigned_to`. Otherwise the team lead becomes the assignee. Active team members are added as additional agents.
+- A team without a lead is refused with `400` ("The selected team does not have a team lead"). An unknown team returns `404`.
+- `"assigned_team_id": null` clears the team and keeps the assignee and additional agents.
+- **Behavior change:** setting `assigned_to` to `null` without supplying `assigned_team_id` in the same request now also removes the team and all additional agents. Send the team id alongside the cleared assignee to keep the team.
+- An explicit `assigned_team_id` on create takes precedence over the board's default-assignee routing.
+- A bundled child whose master syncs updates refuses a team-only patch that would fill its locked assignee, the same as a direct `assigned_to` change.
+- `TICKET_ASSIGNED` is published from REST and inbound-webhook writes when the write supplies a team, carrying `assignedTeamId`. On REST it suppresses contact and internal notifications, because `TICKET_UPDATED` already notifies the resolved assignee and resources.
+
+## 2026-12-01 — Board kind, per-board ITIL categories and board type switch
+
+**Affected endpoints:** `POST /api/v1/boards`, `PUT /api/v1/boards/{id}`, `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`, `POST /api/v1/tickets/from-asset`
+
+Board create, update, delete and type switch now run through the same lifecycle as the settings screen. The board-field rules are described in full in `docs/itil/itil-integration.md`.
+
+**Changes:**
+
+- `category_type` and `priority_type` must be equal (`custom` or `itil`). A create or update that would leave them different is refused with `400`. A board that already holds a mixed pair keeps accepting other edits.
+- Changing both kinds on `PUT /api/v1/boards/{id}` is a board type switch. Switching to `itil` seeds the ITIL priorities if missing and the board's own copy of the standard categories. Switching to `custom` requires at least one custom ticket priority. The board's default priority is re-settled for the new kind. No ticket, inbound default, template, schedule or SLA assignment changes.
+- Every ITIL board created over REST gets its own copy of the 35 standard categories and, on AlgaPSA tenants, the "ITIL Standard" SLA policy if the tenant has none (assigned unless the board already has a policy). Previously categories were shared tenant-wide and only the first ITIL board worked correctly.
+- `display_itil_impact` and `display_itil_urgency` are still accepted on board create and update for compatibility but are no longer persisted.
+- Ticket writes check that `category_id` belongs to the ticket's board and `subcategory_id` is its child, and refuse a mismatch with `400`. A standard category id from another ITIL board is translated to this board's copy first. The checks only run when the write changes the priority, category, subcategory or board.
+
+## 2026-11-28 — Invoice finalize and apply-credit derive status from recorded payments
+
+**Affected endpoints:** `POST /api/v1/invoices/{id}/finalize`, `POST /api/v1/invoices/{id}/credit`
+
+Finalizing used to set status `sent` every time, even when the invoice already had payments recorded. Payments stay on an invoice when it is unfinalized, so an invoice that was paid, unfinalized, edited and finalized again lost its payment status.
+
+**Changes:**
+
+- Finalize sets the status from net recorded payments (payments less refunds): `sent` when nothing is paid, `partially_applied` when `total_amount - credit_applied - net_paid` is still above 0, `paid` when that balance is 0 or less. Credit alone never yields `paid`. The finalize engine is shared with the MSP app, so both produce the same status.
+- Apply credit no longer overwrites the status written while the credit was applied. It derives the status the same way and computes the balance due from total, credit and net payments. `INVOICE_STATUS_CHANGED` is published only when the derived status differs from the status before the credit was applied, and a prepaid replenishment invoice is settled when the derived status is `paid`.
+- `draft`, `cancelled` and `void` are never replaced by a payment status.
+- A one-time migration re-derives the status of existing finalized invoices in `sent`, `paid` or `partially_applied` that have recorded payments, so `GET` and list responses for those invoices may show a different `status` after upgrade. Drafts, cancelled and void invoices are not changed.
+
+## 2026-11-27 — `GET /api/v1/assets/stats` reports asset value per currency
+
+**Affected endpoint:** `GET /api/v1/assets/stats`
+
+Asset value used to be one number added up across every asset regardless of currency, and the published schema described it as a sum of a `purchase_price` column that does not exist.
+
+**Changes:**
+
+- New `asset_value_by_currency`: an object keyed by ISO currency code. Each value is the sum of `purchase_cost` for readable assets in that currency. An asset with no `purchase_cost_currency` is counted under the tenant's default currency. Assets with no `purchase_cost` are not counted, and the object is `{}` when no asset has a cost. Amounts in different currencies are never added together.
+- `total_asset_value` is now present only when every valued asset uses the same currency, together with new `total_asset_value_currency`. A tenant with no valued assets gets `0` in its default currency. **Inventories with more than one currency no longer receive `total_asset_value`.** Read `asset_value_by_currency` instead.
+- All three value fields are omitted (not reported as partial totals) when `purchase_cost` or `purchase_cost_currency` is redacted or closed to the caller for any readable asset.
+- The OpenAPI schema now matches what the endpoint returns. The statistics object is `data` itself, with no nested `data` and no `_links`. The schema also documents `deployed_assets`, and `assets_by_client` includes every client.
+
+## 2026-11-27 — `GET /api/v1/software/search` works with API keys
+
+**Affected endpoint:** `GET /api/v1/software/search`
+
+Calls authenticated with `x-api-key` always failed with `500`, because the route did not pass the key's identity to the search action. Session callers were not affected.
+
+**Changes:**
+
+- API-key callers now get `200` with the paginated results. The search runs as the key's user, requires `asset:read`, and applies record-level read authorization.
+- Missing or invalid credentials return `401`, and a co-managed workspace still awaiting acceptance returns `409` (`CO_MANAGED_NOT_ACTIVE`). Both use the standard `{ "error": { "code", "message" } }` body. A caller without `asset:read` gets `403`, and invalid parameters get `400`, with the route's existing `{ "error": "<message>" }` body. Other failures are still `500`.
+- `limit` is documented as 1–100, matching what the route already enforced (the schema said 200). `limit=101` or more returns `400`.
+
+## 2026-11-24 — Portal invitations: resend by invitation state, configurable validity
+
+**Affected endpoints:** `POST /api/v1/clients/{id}/portal-invitations`, `POST /api/v1/portal-invitations/bulk`
+
+Invitations used to live for a fixed 24 hours, which made a rollout a manual chase. The validity is now a tenant setting (default 7 days, clamped to 1–30) and a batch can be aimed at the contacts whose invitation lapsed instead of listing their ids.
+
+**Changes:**
+
+- New optional `invitation_states`: an array of `expired` and/or `pending`, selecting the contacts of the client whose *latest* invitation is in one of those states. One of `contact_ids`, `all_eligible: true` or `invitation_states` is still required. Combined with `contact_ids` it narrows that list; combined with `all_eligible` it wins, because it is the narrower chase-up set.
+- Resending to a contact that already holds an unused, unexpired invitation now extends that invitation to the full validity and keeps the same token, so the link in the earlier email stays usable and matches the expiry the new email states. A resend to a different primary mailbox revokes and replaces the token, even if the previous address remains additional, preserving delivery provenance when that address is later removed.
+- Invitation lifetime comes from the tenant's client portal settings (default 7 days). The setting itself is not exposed over REST — client portal settings have no API surface — so it is read and written in the MSP app only.
+- New per-contact `error_code` values in `results`: `CONTACT_INACTIVE` (the contact is deactivated, so a link mailed to it could never be used), `INVITATION_STATE_MISMATCH` (an explicitly listed contact is no longer in the state the batch was aimed at) and `RATE_LIMITED` (previously reported as `INVITATION_FAILED`). A deactivated contact that used to come back `sent` now comes back `skipped` with `CONTACT_INACTIVE`.
+- Only the latest invitation may be renewed or verified. A newer used or revoked row cannot expose an older usable token; superseded links show as revoked in history. Concurrent sends serialize on the contact.
+- A token is also refused at use time when the contact was deactivated or when the address the invitation was sent to is none of the contact's addresses any more — its primary one or any of its additional ones, the same set that decides whose address an incoming email is. A link sitting in an address the MSP kept on the contact therefore still works; resending repairs the rest. Lapsed invitations are now retained for 90 days instead of being deleted on the next completed setup, so they stay visible as expired.
+- `POST /api/v1/portal-invitations/bulk` also accepts optional `invitation_states` alongside required `contact_ids`, with the same validation, narrowing and per-contact mismatch result.
+
+## 2026-11-21 — Board team default, Admin team creation and category trees
+
+**Affected endpoints:** `PUT /api/v1/boards/{id}`, `GET /api/v1/boards/{id}`, `POST /api/v1/teams`, `GET /api/v1/categories/ticket/tree`, `GET /api/v1/categories/ticket/tree/{boardId}`, and the role, permission, team and metadata routes
+
+Three REST calls failed for administrator API keys even though the same actions worked in the app.
+
+**Changes:**
+
+- Board update accepts `default_assigned_team_id` (a team id, or `null` to clear it), and board responses return it. The update schema did not accept the field before.
+- An API key belonging to an Admin can now create teams. The REST permissions behind the team, role, permission and metadata routes (`team:create`, `role:*`, `permission:*`, `metadata:read`) are now in the permission catalog, and a migration adds them to every tenant's Admin role. Existing custom role grants are left as they are. Keys whose user lacks the permission still get `403`.
+- Both category tree routes return `200` with the category hierarchy. The unscoped route returns the tenant's ticket categories, and the `{boardId}` route returns only that board's categories. Both used to fail with `500`.
+- If a request hits a database column the server expects but does not have, the response is `500` with `error.code` `INTERNAL_CONFIGURATION` and a fixed message instead of `INTERNAL_ERROR`. Outside production, `error.details` names the table and column.
+
+## 2026-11-20 — Attaching a non-template contract line returns `400`, not `500`
+
+**Affected endpoints:** `POST /api/v1/contracts/{contractId}/contract-lines`, and contract creation that passes lines in the same call
+
+The attach endpoint copies a line that belongs to a contract template onto the contract; it does not move an existing line. Passing the id of an ordinary (non-template) contract line used to fail with an opaque `500`.
+
+**Changes:**
+
+- An existing contract line that is not a contract-template line returns `400 VALIDATION_ERROR`, with a message naming the line id.
+- An id that does not exist at all still returns `404`.
+- The same translation applies when lines are supplied while creating a contract.
+
+## 2026-11-20 — `POST /api/v1/users/bulk/create` and `PUT /api/v1/users/bulk/deactivate` work as documented
+
+**Affected endpoints:** `POST /api/v1/users/bulk/create`, `PUT /api/v1/users/bulk/deactivate`
+
+Both routes were wired to the single-user handlers. Bulk create validated against the single-user schema, so it created at most one user, and bulk deactivate failed on the literal path segment `bulk`, so it could not be used. Both now have their own handlers and request schemas.
+
+**Changes:**
+
+- Bulk create takes `users` (1–100 single-user create bodies) and optional `options`. A single-user body is rejected with `400`. Omitting `options` gives the same defaults as sending `{}`: `skip_invalid: true`, `send_welcome_email: true`, `force_password_reset: false`, `dry_run: false`.
+- The batch runs in one transaction with a savepoint per user. With `skip_invalid: true` a rejected user rolls back only its own rows and is listed in `errors` by `index`; with `skip_invalid: false` the whole batch rolls back. Users created earlier in a batch are visible to later ones.
+- `dry_run: true` validates every entry and returns the summary without opening a transaction.
+- `force_password_reset` now sets the account's must-change-password preference. `send_welcome_email` now sends each new account a password-setup link after the batch commits, so a mail failure never undoes an account.
+- A duplicate email that stops the batch returns `409` (as single-user create does) instead of `500`. A seat-limit refusal still returns `403 LICENSE_LIMIT_REACHED`. Success returns `201` with `total_processed`, `successful`, `failed`, `errors` and `results`.
+- New users can no longer be given a role from the other portal, for example an MSP role on a client-portal user. This applies to single and bulk create.
+- Bulk deactivate takes `user_ids` (1–100) and `deactivate` (default `true`; `false` reactivates). Reactivating internal users is checked against the seat limit, and an over-limit request fails as a whole.
+
+## 2026-11-19 — Bulk client portal invitations
+
+**New endpoints:** `POST /api/v1/clients/{id}/portal-invitations`, `POST /api/v1/portal-invitations/bulk`
+
+Integrations could only invite one contact at a time. Both endpoints send invitations one by one, so a bad address or a contact the caller may not invite never blocks the rest of the batch.
+
+**Changes:**
+
+- `POST /clients/{id}/portal-invitations` takes `contact_ids` (1–500) or `all_eligible: true` (every active contact of the client with no portal user yet). One is required; `all_eligible` is ignored when `contact_ids` is given. Ids that do not belong to the client in the path are skipped.
+- `POST /portal-invitations/bulk` takes `contact_ids` (1–500) across any clients; each contact is authorized against its own client.
+- Both require `user:invite`. Explicit ids are checked against the caller's client scope the same way as "all eligible", and a contact outside that scope is reported as not found.
+- The response is always `200` with `total`, `sent`, `skipped`, `failed` and a per-contact `results` array (`contact_id`, `email`, `status` of `sent`/`skipped`/`failed`, `invitation_id`, `error_code`, `message`). Skips cover missing or invalid email, an existing portal user, a shared mailbox, or a contact outside the client.
+- `400` for an empty target set (`NO_TARGETS_SELECTED`), more than 500 contacts (`BATCH_LIMIT_EXCEEDED`), an invalid payload, or a tenant not configured to send invitations. `403` when the caller lacks `user:invite`.
+- Both routes are marked `x-chat-approval-required`, so the AI assistant and MCP clients must get approval before calling them.
+
+## 2026-11-19 — `DELETE /api/v1/contacts/{id}` checks dependencies
+
+**Affected endpoint:** `DELETE /api/v1/contacts/{id}`
+
+The REST delete removed the contact row without the dependency check or the cleanup that the MSP app runs. A contact with a portal user could be deleted, leaving an account that could neither sign in nor be invited again.
+
+**Changes:**
+
+- A contact with dependent records (portal user, tickets, interactions, documents, survey records, asset links and similar) is no longer deleted. The call returns `409 CONFLICT` with `details.code`, `details.dependencies` and `details.alternatives`.
+- A successful delete now runs the same cascade as the MSP app: phone numbers, additional email addresses, comments, portal invitations, asset and group links, RMM mapping, notes document and Entra reconciliation entries.
+- Portal accounts already orphaned this way are recovered rather than blocked: inviting or creating a portal user for a contact with the same email relinks the existing account to that contact.
+
 ## 2026-11-18 — `POST /api/v1/tickets` applies board default user and team
 
 **Affected endpoint:** `POST /api/v1/tickets`
@@ -252,6 +405,18 @@ Ticket templates (title, description, board, category, priority, ITIL values, ta
 - `POST /tickets/templates/{templateId}/instantiate` creates one ticket and returns it in the same shape as `POST /tickets`. Body: `client_id` (required), `contact_name_id`, `location_id`, `asset_ids`, `assigned_to`, `status_id`, `due_date`, `suppressContactNotifications`, `suppressInternalNotifications`. The ticket gets the template's tags, custom fields and checklist items and records `created_from_template_id`. Title tokens (`{{client}}`, `{{contact}}`, `{{due_date}}`, `{{month}}`, `{{year}}`) are filled in from the request.
 - Templates can now be bound to one client: `client_id` on a template is `null` (every client) or one client UUID. `GET /tickets/templates?client_id=…` returns that client's templates plus the tenant-wide ones, and instantiating a client-bound template for a different client is refused with `400`. Deleting a client deactivates and detaches its templates; merging clients moves them to the surviving client.
 - Permissions: `ticket_template:read` to list and read, `create`/`update`/`delete` for the writes, and `ticket:create` plus `ticket_template:read` to instantiate. Internal (MSP) callers only — the endpoints are not part of the client-portal API.
+
+## 2026-11-02 — Tag assignment response fields corrected
+
+**Affected endpoints:** `GET /api/v1/tags/{id}`, `GET /api/v1/tags/entity/{entityType}/{entityId}`, `POST /api/v1/tags/entity/{entityType}/{entityId}`, and `PUT /api/v1/tags/entity/{entityType}/{entityId}`
+
+Tag assignment responses no longer include `board_id` or `created_by`. Those values are not required to identify or display an assignment. This removes both fields from the public assignment response and removes their use in REST assignment read-back; the reduced-schema test specifically verifies behavior when `tag_definitions.board_id` is absent. `created_by` remains used by the mapping write and UI authorization paths. Assignment responses continue to include `tag_id`, `tag_text`, `tagged_id`, `tagged_type`, `background_color`, `text_color`, `tenant`, and `created_at` when available.
+
+**Compatibility and versioning decision:** This removes response fields and is a breaking change for clients that consume either field. The endpoint path remains under `/api/v1`; this correction ships with the `1.7.0` server release (version bump from `1.6.17`). Integrations must stop depending on `board_id` and `created_by` in assignment responses. The OpenAPI contract now describes the narrowed assignment shape.
+
+The implementation also uses the same schema-safe assignment projection for entity GET, GET-by-ID, POST read-back, and PUT replacement. PUT replacement remains atomic on insertion or read-back failure.
+
+This verifies tolerance of the exercised reduced schema. It does not identify the original undefined column reported by YourColo or establish that the customer incident is resolved; deployment evidence is still required.
 
 ## 2026-10-28 — Duplicate time sheets blocked per user and period
 

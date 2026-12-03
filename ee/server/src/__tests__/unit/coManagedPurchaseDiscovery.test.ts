@@ -14,6 +14,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 vi.mock('@alga-psa/core/capability', () => ({ admits: mocks.admits }));
 vi.mock('@alga-psa/licensing', () => ({ isCoManagedPurchaseSurfaceOpen: mocks.surface, getLicenseStateRow: mocks.license }));
+vi.mock('../../lib/stripe/offerCatalog/surfaceProbe', () => ({ withBillingCatalogContext: (work: () => unknown) => work() }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async (tenant: string) => ({ knex: { tenant, fn: { now: () => new Date() } } }),
   tenantDb: (_knex: unknown, tenant: string) => ({
@@ -21,6 +22,7 @@ vi.mock('@alga-psa/db', () => ({
       mocks.tenantDbArgs.push(`${tenant}:${name}`);
       if (name === 'co_managed_seat_trials') return { first: mocks.pilot };
       if (name === 'co_managed_trial_sponsors') return { where: () => ({ first: mocks.trialSponsor }) };
+      if (name === 'co_managed_entitlements') return { first: async () => undefined }; // no pool yet
       return { first: mocks.tenantRow };
     },
   }),
@@ -87,6 +89,10 @@ describe('co-managed first-purchase discovery (commercial eligibility)', () => {
     mocks.trialSponsor.mockResolvedValue({ tenant: 'sponsor' });
 
     expect(await getCoManagedPurchaseDiscoveryAction()).toBe(true);
+    // The trial's one eligibility rule: a sponsor prepare would refuse is not discovered either.
+    mocks.tenantRow.mockResolvedValue({ product_code: 'psa', plan: 'pro', billing_source: 'manual' });
+    expect(await getCoManagedPurchaseDiscoveryAction()).toBe(false);
+    mocks.tenantRow.mockResolvedValue({ product_code: 'psa', plan: 'pro', billing_source: 'stripe' });
     mocks.admits.mockResolvedValue({ admitted: false });
     mocks.surface.mockClear();
     expect(await getCoManagedPurchaseDiscoveryAction()).toBe(false);

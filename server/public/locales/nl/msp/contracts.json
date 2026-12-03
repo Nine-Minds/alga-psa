@@ -510,8 +510,6 @@
     "po": {
       "amountLabel": "PO-bedrag (optioneel)",
       "amountPlaceholder": "0.00",
-      "comingSoon": "Factuurintegratie komt binnenkort. Instellingen worden opgeslagen, maar PO-handhaving wordt pas actief in een toekomstige release.",
-      "noteLabel": "Opmerking:",
       "numberLabel": "PO-nummer *",
       "numberPlaceholder": "bijv. PO-2024-12345",
       "requirePurchaseOrder": "Inkooporder verplicht stellen",
@@ -648,6 +646,8 @@
       "fixedInfoHeading": "Over onderstaande servicetarieven:",
       "minimumBillableTime": "Minimum factureerbare tijd (minuten)",
       "minutesValue": "{{count}} minuten",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding",
       "roundUpToNearest": "Naar boven afronden op dichtstbijzijnde (minuten)",
       "title": "Contractregelconfiguratie",
       "usageInfo": "Verbruiksgebaseerde contractregels worden per service geconfigureerd met tarieven per eenheid.",
@@ -892,7 +892,13 @@
       "minimumBillableMinutes": "Minimum factureerbare minuten",
       "roundUpToNearest": "Naar boven afronden op dichtstbijzijnde (minuten)",
       "servicesAndRates": "Services en uurtarieven",
-      "title": "Configuratie tijdfacturatie"
+      "summaryMinimum": "Min. {{count}} min",
+      "summaryNoMinimum": "Geen minimum",
+      "summaryNoRounding": "Geen afronding",
+      "summaryRounding": "Rondt af op {{count}} min",
+      "summaryVariesByService": "Verschilt per service",
+      "title": "Configuratie tijdfacturatie",
+      "zeroHint": "Voer 0 in voor geen minimum of geen afronding."
     },
     "loading": "Contractregelpresets laden...",
     "selection": {
@@ -1024,7 +1030,8 @@
     "startDateLabel": "Startdatum regel",
     "endDateLabel": "Einddatum regel",
     "prepaidBlockTitle": "Prepaid blok",
-    "prepaidBlockDescription": "Stel de blokgrootte en prijs in. De prijs is standaard uren x tarief van de dienst en wordt opgeslagen als expliciet bedrag."
+    "prepaidBlockDescription": "Stel de blokgrootte en prijs in. De prijs is standaard uren x tarief van de dienst en wordt opgeslagen als expliciet bedrag.",
+    "hourlyTermsZeroHint": "Voer 0 in voor geen minimum of geen afronding."
   },
   "pricingSchedules": {
     "list": {
@@ -1038,7 +1045,8 @@
         "customRate": "Aangepast tarief",
         "effectiveDate": "Ingangsdatum",
         "endDate": "Einddatum",
-        "notes": "Notities"
+        "notes": "Notities",
+        "appliesTo": "Geldt voor"
       },
       "dialogs": {
         "confirmDeleteSchedule": "Weet u zeker dat u dit prijsschema wilt verwijderen?"
@@ -1060,7 +1068,10 @@
       "values": {
         "defaultRate": "Standaardtarief",
         "ongoing": "Lopend",
-        "useDefaultRate": "Standaardtarief gebruiken"
+        "useDefaultRate": "Standaardtarief gebruiken",
+        "wholeContract": "Hele contract",
+        "wholeContractEffect": "Hele contract — terugvaltarief van {{amount}} per actieve contractregel met een vast tarief ({{count}} regels). Prijsschema’s voor afzonderlijke regels hebben voorrang.",
+        "unnamedLine": "Naamloze regel"
       }
     },
     "dialog": {
@@ -1080,7 +1091,6 @@
         "failedToSavePricingSchedule": "Prijsschema opslaan is mislukt"
       },
       "fields": {
-        "customRate": "Aangepast tarief",
         "customRatePlaceholder": "0.00",
         "duration": "Duur",
         "durationPlaceholder": "bijv. 6",
@@ -1091,7 +1101,13 @@
         "notesPlaceholder": "Voeg notities toe over deze prijswijziging (bijv. 'Jaarlijkse tariefverhoging')",
         "unit": "Eenheid",
         "useDefaultRate": "Standaardtarief gebruiken",
-        "useDuration": "Duur gebruiken"
+        "useDuration": "Duur gebruiken",
+        "appliesTo": "Geldt voor",
+        "appliesToPlaceholder": "Selecteer een contractregel met een vast tarief",
+        "lineFee": "Bedrag per factureerperiode",
+        "lineFeeHelp": "Wat deze regel factureert in elke factureerperiode die het prijsschema dekt, in plaats van het gebruikelijke tarief.",
+        "lineFeeHelpMixed": "Vervangt het bundeltarief van deze regel in elke factureerperiode die het prijsschema dekt. Services met een prijs per eenheid houden hun eigen stukprijs.",
+        "lineFeeHelpWholeContract": "Terugvaltarief voor elke actieve contractregel met een vast tarief in de gedekte factureerperioden. Prijsschema’s voor afzonderlijke regels hebben voorrang."
       },
       "title": {
         "addPricingSchedule": "Prijsschema toevoegen",
@@ -1104,7 +1120,21 @@
         "durationRequired": "Duurwaarde is vereist wanneer duur wordt gebruikt",
         "effectiveDateRequired": "Ingangsdatum is verplicht",
         "endDateAfterEffectiveDate": "Einddatum moet na de ingangsdatum liggen",
-        "endDateRequiredWhenEnabled": "Einddatum is verplicht wanneer \"Heeft einddatum\" is ingeschakeld"
+        "endDateRequiredWhenEnabled": "Einddatum is verplicht wanneer \"Heeft einddatum\" is ingeschakeld",
+        "scopeRequired": "Kies een contractregel met een vast tarief voor dit prijsschema"
+      },
+      "values": {
+        "wholeContract": "Hele contract",
+        "unnamedLine": "Naamloze regel"
+      },
+      "notices": {
+        "wholeContract": "Hele contract: terugvalschema voor actieve contractregels met een vast tarief. Prijsschema’s voor afzonderlijke regels hebben voorrang.",
+        "wholeContractEffect": "Hele contract: terugvaltarief van {{amount}} per actieve contractregel met een vast tarief per factureerperiode ({{count}} regels). Prijsschema’s voor afzonderlijke regels hebben voorrang.",
+        "unitPricedExcluded": "Regels die per eenheid factureren staan er niet bij: een prijsschema wijzigt nooit een prijs per eenheid. Wijzig in plaats daarvan de stukprijs op de regel."
+      },
+      "empty": {
+        "allLinesUnitPriced": "Elke vaste regel van dit contract factureert per eenheid. Een prijsschema wijzigt nooit een prijs per eenheid — wijzig in plaats daarvan de stukprijs op de regel.",
+        "noEligibleLines": "Dit contract heeft geen regel met een vast tarief, dus een prijsschema heeft niets om opnieuw te beprijzen."
       }
     }
   },
@@ -1211,6 +1241,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Het verlengingsconcept \"{{draftName}}\" ({{draftDates}}) is gekoppeld aan {{contractName}}. Bij vervanging wordt dat concept ontkoppeld — het blijft een gewoon conceptcontract en voltooit deze verlenging niet meer — en wordt een nieuw concept gemaakt voor de aflopende looptijd.",
+        "title": "Verlengingsconcept vervangen?"
+      },
       "terminate": {
         "clientSuffix": " voor {{clientName}}",
         "message": "Weet u zeker dat u \"{{contractName}}\"{{clientSuffix}} wilt beëindigen?",
@@ -1222,6 +1256,17 @@
     },
     "errors": {
       "failedToFetch": "Klantcontracten ophalen is mislukt"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dagen sinds einde",
+        "endedOn": "Looptijd beëindigd"
+      },
+      "description": "Contracten met automatische verlenging waarvan de looptijd al is afgelopen. Ze worden niet automatisch verlengd of met terugwerkende kracht gefactureerd: maak een verlengingsconcept, pas de datums aan en activeer het, of bevestig de niet-verlenging.",
+      "title": "Verlopen contracten met automatische verlenging",
+      "lookback": "Looptijden die in de afgelopen {{days}} dagen zijn afgelopen.",
+      "truncated": "Alleen de {{shown}} meest recente worden weergegeven.",
+      "loadMore": "Volgende"
     },
     "loading": "Klantcontracten laden...",
     "po": {
@@ -1238,18 +1283,22 @@
     },
     "toasts": {
       "failedToActivate": "Contract activeren is mislukt",
+      "failedToCreateRenewalDraft": "Verlengingsconcept maken is mislukt",
       "failedToDelete": "Contract verwijderen is mislukt",
       "failedToMarkNonRenewing": "Verlenging markeren als niet-verlengend is mislukt",
       "failedToMarkRenewing": "Verlenging markeren als verlengend is mislukt",
       "failedToRestore": "Contract herstellen is mislukt",
       "failedToResumeDraft": "Concept hervatten is mislukt",
-      "failedToTerminate": "Contract beëindigen is mislukt"
+      "failedToTerminate": "Contract beëindigen is mislukt",
+      "renewalDraftStartsToday": "Deze termijn was al afgelopen, dus het verlengingsconcept begint vandaag ({{date}}) en niet de dag na de oude einddatum. Controleer de datums voordat u het activeert."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Verlengingsconcept maken",
         "markNonRenewing": "Markeren als niet-verlengend",
         "markRenewing": "Markeren als verlengend",
-        "openMenu": "Verlengingsacties openen"
+        "openMenu": "Verlengingsacties openen",
+        "replaceRenewalDraft": "Verlengingsconcept vervangen"
       },
       "columns": {
         "actions": "Acties",
@@ -1257,6 +1306,8 @@
         "contract": "Contract",
         "daysUntilDue": "Dagen tot vervaldatum",
         "decisionDue": "Beslissing verschuldigd",
+        "renewal": "Verlenging",
+        "renewalDraft": "Verlengingsconcept",
         "status": "Status",
         "type": "Type"
       },
@@ -1264,6 +1315,15 @@
       "empty": "Geen aankomende verlengingen voor het geselecteerde venster.",
       "filterAriaLabel": "Aankomende verlengingen filteren",
       "filterPlaceholder": "Aankomende verlengingen filteren...",
+      "openEnded": "onbepaalde tijd",
+      "overdueDays": "{{count}} dagen te laat",
+      "renewal": {
+        "auto": "Verlengt automatisch op {{date}}",
+        "manual": "Handmatig",
+        "none": "Geen",
+        "termMonths": "{{count}} mnd",
+        "until": "tot {{date}}"
+      },
       "status": {
         "completed": "Voltooid",
         "nonRenewing": "Niet-verlengend",
@@ -1371,7 +1431,9 @@
       "unitRateFromCatalog": "Catalogusprijs in de valuta van de klant",
       "unitAmountLabel": "Terugkerend bedrag:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid blok"
+      "prepaidBlockKind": "Prepaid blok",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding"
     },
     "editBasicsTitle": "Sjabloonbasis bewerken",
     "editGuidanceTitle": "Sjabloonrichtlijnen bewerken",
@@ -1939,6 +2001,8 @@
         "everyMinutes": "Elke {{count}} minuten",
         "hours": "{{count}} uur",
         "minutes": "{{count}} minuten",
+        "noMinimum": "Geen minimum",
+        "noRounding": "Geen afronding",
         "overageRatePerHour": "{{rate}}/uur",
         "rolloverDisabled": "Uitgeschakeld",
         "rolloverEnabled": "Ingeschakeld"
@@ -2106,7 +2170,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/uur",
       "minimumTimeLabel": "Minimale tijd:",
       "roundUpLabel": "Naar boven afronden:",
-      "minutesValue": "{{count}} minuten"
+      "minutesValue": "{{count}} minuten",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding"
     },
     "usage": {
       "badgeCount": {
@@ -2178,7 +2244,8 @@
     "fromTemplatePriceSet": "Uit de {{currency}}-tarieven van de sjabloon",
     "noCurrencyAmount": "Geen bedrag in {{currency}}. Voer er een in, anders kan het contract niet worden aangemaakt.",
     "overtimeRate": "Overwerktarief",
-    "bucketOverageRate": "Overschrijdingstarief"
+    "bucketOverageRate": "Overschrijdingstarief",
+    "hourlyTermsZeroHint": "Voer 0 in voor geen minimum of geen afronding."
   },
   "templateWizard": {
     "title": {
@@ -2437,7 +2504,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimum factureerbare tijd:",
       "roundUpLabel": "Naar boven afronden:",
-      "minutes": "{{count}} minuten"
+      "minutes": "{{count}} minuten",
+      "noMinimum": "Geen minimum",
+      "noRounding": "Geen afronding"
     },
     "usage": {
       "unitLabel": "Eenheid:"
@@ -2558,7 +2627,9 @@
       "removed": "Verwijderd uit het huidige contract"
     },
     "diagnostics": {
-      "title": "Simulatienotities"
+      "title": "Simulatienotities",
+      "scheduleWithoutFixedFee": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. Een prijsschema vervangt een vast bedrag, en deze lijn heeft er geen: de services worden per eenheid gefactureerd of zijn afzonderlijk geprijsde producten.",
+      "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd."
     },
     "emptyScenario": {
       "description": "Dit contract heeft geen contractregels. Voeg eerst contractregels toe en kom dan terug om te simuleren.",
@@ -2684,7 +2755,9 @@
         "discountValue": "Kortingswaarde",
         "includedHours": "Inbegrepen uren",
         "includedUnits": "Inbegrepen eenheden",
+        "lineMinimumBillableMinutes": "Minimaal factureerbare minuten van de contractregel",
         "lineName": "Naam van de contractregel",
+        "lineRoundUpMinutes": "Afronden naar minuten van de contractregel",
         "lineType": "Lijntype",
         "minimumBillableMinutes": "Minimaal factureerbare minuten",
         "minimumUsage": "Minimaal verbruik",
@@ -2708,8 +2781,11 @@
       },
       "fromServiceRates": "Op basis van servicetarieven",
       "hourlyRate": "Uurtarief",
+      "hourlyMinimumOverriddenByLine": "Het minimum van de contractregel vervangt het minimum van deze dienst.",
+      "hourlyRoundingOverriddenByLine": "De afronding van de contractregel vervangt de afronding van deze dienst.",
       "licenseSuffix": " · licentie",
       "lineCount": "{{count}} regels",
+      "lineHourlyTermsHint": "Deze gelden voor de hele contractregel. Laat leeg om de waarden van elke service te gebruiken; 0 betekent geen minimum of geen afronding.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "modified": "Gewijzigd",
       "newAdjustmentName": "Eenmalige correctie",
@@ -2720,6 +2796,7 @@
       "overageRate": "Overschrijdingstarief",
       "overtime": "overuren",
       "placeholders": {
+        "fromServiceTerms": "uit services",
         "minimum": "minimum",
         "minimumMinutes": "minimale minuten",
         "overtimeRate": "overurentarief per uur",
@@ -2844,7 +2921,8 @@
       "notAllowed": "Een van de contractwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht contractveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht contractveld: {{field}}.",
-      "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support."
+      "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support.",
+      "clientScopeDenied": "Toegang geweigerd: contracten van deze klant kunnen niet worden bijgewerkt"
     },
     "wizard": {
       "permissions": {
@@ -2862,25 +2940,32 @@
       "recordInvalid": "Een van de geselecteerde records van de contractwizard is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "Er bestaat al een overeenkomend record van de contractwizard.",
       "resumeUnsupportedShape": "Dit concept kan niet in de wizard worden hervat zonder de prijzen te wijzigen: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Dit concept kan niet in de wizard worden hervat zonder de prijzen te wijzigen: de minimaal factureerbare tijd of afronding verschilt per dienst op regel ‘{{lineName}}’.",
       "fixedLineNoService": "Vaste regel \"{{lineName}}\" heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt.",
       "templateAmountsMissing": "Het contract kan niet in {{currency}} worden aangemaakt. De volgende bedragen hebben geen waarde in {{currency}}: {{amounts}}. Voer voor elk een bedrag in of voeg {{currency}}-tarieven toe aan de sjabloon.",
       "currencyPricingMissing": "Het contract kan niet in {{currency}} worden aangemaakt. Er is geen {{currency}}-prijs ingesteld voor: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" is geen geldige ISO 4217-valutacode",
       "templateCurrencyHasPriceSet": "Deze sjabloon heeft al een prijslijst in {{currency}}. Verwijder die voordat u {{currency}} als basisvaluta instelt.",
-      "standingTerms": "Dit concept bevat terugkerende kortingsvoorwaarden. Bewerk de tabbladen Regels en Kortingen om deze te behouden."
+      "standingTerms": "Dit concept bevat terugkerende kortingsvoorwaarden. Bewerk de tabbladen Regels en Kortingen om deze te behouden.",
+      "renewalDraftNotResumable": "Dit verlengingsconcept is gekopieerd van het contract dat het verlengt, dus de installatiewizard kan het niet wijzigen zonder de contractregels opnieuw op te bouwen. Controleer en activeer het op de contractpagina."
     },
     "pricingSchedule": {
       "endAfterEffective": "De einddatum moet na de ingangsdatum liggen",
       "overlaps": "Deze planning overlapt met een bestaande prijsplanning",
       "wouldOverlap": "Deze planning zou overlappen met een bestaande prijsplanning",
-      "notFound": "Prijsplanning niet gevonden"
+      "notFound": "Prijsplanning niet gevonden",
+      "invalidDate": "Ingangsdatum en einddatum moeten kalenderdatums zijn (JJJJ-MM-DD)",
+      "lineNotEligible": "Prijsschema’s gelden voor een regel met een vast tarief van dit contract; kies een van de vaste regels",
+      "lineUnitPriced": "Deze regel factureert per eenheid, dus een prijsschema zou niets aan de facturatie veranderen. Wijzig in plaats daarvan de stukprijs op de regel.",
+      "lineRequired": "Kies een contractregel met een vast tarief voor dit prijsschema"
     },
     "renewals": {
       "permissions": {
         "read": "Toestemming geweigerd: de verlengingswachtrij kan niet worden gelezen",
         "update": "Toestemming geweigerd: de verlengingswachtrij kan niet worden bijgewerkt",
         "ownerOtherTenant": "Toestemming geweigerd: verlengingen kunnen niet worden toegewezen aan een gebruiker van een andere tenant.",
-        "contractOtherTenant": "Toestemming geweigerd: de verlenging kan niet worden voltooid met een contract van een andere tenant."
+        "contractOtherTenant": "Toestemming geweigerd: de verlenging kan niet worden voltooid met een contract van een andere tenant.",
+        "clientScope": "Toegang geweigerd: er kan geen verlengingsconcept voor deze klant worden gemaakt"
       },
       "clientContractIdRequired": "Contract-ID van de klant is verplicht.",
       "workItemNotFound": "Verlengingswerkitem niet gevonden. Mogelijk is het bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
@@ -2891,7 +2976,19 @@
       "ownerUnavailable": "De geselecteerde eigenaar van de verlenging is niet meer beschikbaar. Vernieuw de pagina en probeer het opnieuw.",
       "activatedContractIdRequired": "Contract-ID van de geactiveerde verlenging is verplicht.",
       "contractNotActive": "Het geactiveerde verlengingscontract is niet meer actief. Vernieuw de pagina en probeer het opnieuw.",
-      "manualRetryDueOnly": "Handmatig opnieuw proberen is alleen mogelijk voor vervallen verlengingscycli."
+      "manualRetryDueOnly": "Handmatig opnieuw proberen is alleen mogelijk voor vervallen verlengingscycli.",
+      "draftDatesNotComputable": "Dit contract heeft geen bruikbare looptijddatums, dus een verlengingsconcept kan niet worden gedateerd. Stel eerst de startdatum in.",
+      "draftSystemManaged": "Door het systeem beheerde standaardcontracten dienen alleen voor toewijzing en kunnen daarom niet worden verlengd.",
+      "draftStatusNotEligible": "Een verlengingsconcept kan alleen worden gemaakt zolang de verlenging openstaat.",
+      "activation": {
+        "startsBeforeSourceStart": "Het verlengingscontract begint op {{successorStart}}, op of voor de start van de aflopende looptijd ({{sourceStart}}). Pas de startdatum van het verlengingsconcept aan zodat deze na de verlengde looptijd valt.",
+        "assignmentActivationRequired": "Gebruik ‘Actief maken’ voor de toewijzing van het verlengingsconcept.",
+        "conflictingSuccessor": "Deze verlenging is gekoppeld aan een ander opvolgend contract of is al voltooid. Vernieuw de verlengingslijst en open het gekoppelde contract.",
+        "ambiguousSourceAssignment": "Meerdere oorspronkelijke toewijzingen komen overeen met deze verlenging. Koppel het concept aan één verlengingsitem voordat u het activeert.",
+        "sourceInvoicedPastBoundary": "Voor het aflopende contract bestaat al een factuur die dienstverlening vanaf {{successorStart}} dekt (factuur {{invoice}}). Pas de startdatum van het verlengingsconcept aan zodat deze na de gefactureerde periode begint.",
+        "successorAssignmentInactive": "Dit verlengingscontract heeft nog geen actieve klanttoewijzing. Zet de toewijzing op actief om de verlenging te voltooien.",
+        "notLinked": "Dat contract is niet de verlenging van dit contract. Vernieuw de pagina en probeer het opnieuw."
+      }
     }
   },
   "wizardFirstInvoice": {

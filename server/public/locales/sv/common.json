@@ -152,7 +152,8 @@
     "toDate": "Till datum",
     "noResults": "Inga resultat hittades",
     "searchPlaceholder": "Sök…",
-    "showingOfTotal": "Visar {{shown}} av {{total}} – skriv för att begränsa urvalet"
+    "showingOfTotal": "Visar {{shown}} av {{total}} – skriv för att begränsa urvalet",
+    "selected": "Vald"
   },
   "pickers": {
     "addNewClient": "Lägg till ny kund",
@@ -181,7 +182,9 @@
     "filterByStatus": "Filtrera efter status",
     "statusFilter": "Statusfilter",
     "boards": "Tavlor",
-    "inactiveSuffix": "(Inaktiv)"
+    "inactiveSuffix": "(Inaktiv)",
+    "searchClients": "Sök kunder…",
+    "noClientsFound": "Inga kunder hittades."
   },
   "serviceTypeSelect": {
     "placeholder": "Välj tjänstetyp…",
@@ -2304,5 +2307,11 @@
   },
   "entityChip": {
     "moreTags": "{{count}} taggar till: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Fokusläge",
+      "exit": "Avsluta fokusläge"
+    }
   }
 }

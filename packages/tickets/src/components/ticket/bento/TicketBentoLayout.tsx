@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import type { ComposerAudience } from '../CommentAudienceControl';
 import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
@@ -38,6 +39,7 @@ import type { TicketScreenBootstrap } from '../../../lib/ticketScreenBootstrap';
 import TicketTimeEntries from './../TicketTimeEntries';
 import { TicketStopwatchControls } from '../TicketStopwatchControls';
 import TicketMaterialsCard from './../TicketMaterialsCard';
+import TicketFixedFeeServicesCard from '../TicketFixedFeeServicesCard';
 import TicketWatchListCard from './../TicketWatchListCard';
 import type { CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import { useTicketDataSource } from '../TicketDataSourceContext';
@@ -100,6 +102,8 @@ export interface TicketBentoLayoutProps {
   workflowLocked?: boolean;
   onOpenAllFields: () => void;
   tags?: any[];
+  /** Server answer for the "My group" chip; see ActivityGroupControlRenderProps.initialOnMyList. */
+  initialOnMyActivityList?: boolean | null;
   onTagsChange?: (tags: any[]) => void;
   taskActions?: React.ReactNode;
   /** Injected quick-invoice-a-ticket action (billing package). */
@@ -535,8 +539,9 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               // team in state), so switching teams is a straight call — no dialog.
               props.onAssignTeam?.(newTeamId);
             } else if (currentTeamId && !selectedTeamIds.includes(currentTeamId)) {
-              // Selection cleared / team pill removed → drop assignment, keep agents.
-              props.onRemoveTeamAssignment?.('keep_all');
+              // Match the ticket screen: remove implicit team members while
+              // retaining explicitly selected support agents and the principal.
+              props.onRemoveTeamAssignment?.('remove_all');
             }
           }}
           onValuesChange={async (newUserIds) => {
@@ -567,7 +572,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               isProcessingAgentsRef.current = false;
             }
           }}
-          users={props.availableAgents.filter((agent) => agent.user_id !== ticket.assigned_to)}
+          users={assignableAgentsOf(props.availableAgents).filter((agent) => agent.user_id !== ticket.assigned_to)}
           size="sm"
           placeholder={t('bento.tiles.addAgentsOrTeam', 'Add agents or a team…')}
           onUserClick={props.onAgentClick}
@@ -901,6 +906,9 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       <SlaClocksTile id={`${id}-sla-tile`} ticket={ticket} initialPolicyName={props.bentoStreams?.slaPolicyName} />
     ) } : null,
     timerTile ? { key: 'time', zone: 'end', group: 'work', rank: 22, node: timerTile } : null,
+    capabilities.fixedFeeServices && !props.hideMaterials && ticket.client_id ? { key: 'fixed-fee-services', zone: 'start', group: 'linked', rank: 43, node: (
+      <TicketFixedFeeServicesCard id={`${id}-fixed-fee-services`} ticketId={ticketId} />
+    ) } : null,
     capabilities.checklist ? { key: 'checklist', zone: 'end', group: 'work', rank: 24, node: (
       <TicketChecklistSection
         id={`${id}-checklist-section`}
@@ -1081,6 +1089,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           workflowLocked={props.workflowLocked}
           onOpenAllFields={props.onOpenAllFields}
           tags={props.tags}
+          initialOnMyActivityList={props.initialOnMyActivityList}
           onTagsChange={capabilities.tags ? props.onTagsChange : undefined}
           heroMeta={props.heroMeta}
           customerLabel={[props.contactInfo?.full_name, props.client?.client_name].filter(Boolean).join(' · ') || null}

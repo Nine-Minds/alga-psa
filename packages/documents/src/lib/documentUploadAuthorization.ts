@@ -30,13 +30,6 @@ export async function assertDocumentUploadAllowed(
   knex: Knex,
   options: DocumentUploadAuthorizationOptions,
 ): Promise<ActionPermissionError | null> {
-  if (!await canUploadDocument(user, options)) {
-    return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
-  }
-  if (options.assetId && !await hasPermission(user, 'asset', 'update')) {
-    return permissionError('Permission denied: Cannot update assets');
-  }
-
   if (options.commentAttachmentDraft) {
     if (options.ticketId) {
       if (!await hasPermission(user, 'ticket', 'update') ||
@@ -52,6 +45,16 @@ export async function assertDocumentUploadAllowed(
     } else {
       throw new Error('Comment attachment drafts require a ticket or project task');
     }
+  }
+
+  if (!await canUploadDocument(user, options)) {
+    return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
+  }
+  if (options.assetId && !await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets');
+  }
+
+  if (options.commentAttachmentDraft) {
     await expireCommentAttachmentDrafts(knex, tenant);
   }
   return null;

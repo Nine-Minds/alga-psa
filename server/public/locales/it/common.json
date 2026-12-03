@@ -1455,7 +1455,8 @@
     "toDate": "Al",
     "noResults": "Nessun risultato trovato",
     "searchPlaceholder": "Cerca...",
-    "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere"
+    "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere",
+    "selected": "Selezionato"
   },
   "pickers": {
     "addNewClient": "Aggiungi nuovo cliente",
@@ -1484,7 +1485,9 @@
     "filterByStatus": "Filtra per stato",
     "statusFilter": "Filtro per stato",
     "boards": "Bacheche",
-    "inactiveSuffix": "(Inattiva)"
+    "inactiveSuffix": "(Inattiva)",
+    "searchClients": "Cerca clienti...",
+    "noClientsFound": "Nessun cliente trovato."
   },
   "serviceTypeSelect": {
     "placeholder": "Seleziona un tipo di servizio...",
@@ -2304,5 +2307,11 @@
   },
   "entityChip": {
     "moreTags": "altri {{count}} tag: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Modalità focus",
+      "exit": "Esci dalla modalità focus"
+    }
   }
 }

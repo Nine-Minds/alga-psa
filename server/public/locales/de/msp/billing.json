@@ -526,7 +526,8 @@
   "templateRenderer": {
     "loading": "Vorlagenvorschau wird geladen...",
     "errorPrefix": "Fehler:",
-    "empty": "Bitte wählen Sie eine Rechnung und eine Vorlage zur Vorschau aus."
+    "empty": "Bitte wählen Sie eine Rechnung und eine Vorlage zur Vorschau aus.",
+    "frameTitle": "Rechnungsvorschau"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -685,7 +686,8 @@
       "duplicate": "Diese Vertragszuordnung des Kunden existiert bereits.",
       "missingField": "Erforderliches Feld des Kundenvertrags fehlt.",
       "missingFieldNamed": "Erforderliches Feld des Kundenvertrags fehlt: {{field}}.",
-      "alreadyActiveScheduled": "Dieser Vertrag ist bereits aktiv und beginnt am {{startDate}}; es gibt nichts zu aktivieren."
+      "alreadyActiveScheduled": "Dieser Vertrag ist bereits aktiv und beginnt am {{startDate}}; es gibt nichts zu aktivieren.",
+      "clientScopeDenied": "Zugriff verweigert: Vertragszuordnungen dieses Kunden können nicht geändert werden"
     },
     "cycle": {
       "cannotCreateNext": "Der nächste Abrechnungszeitraum kann derzeit nicht erstellt werden"

@@ -105,6 +105,12 @@ export interface IClientContract extends TenantEntity {
   renewal_cycle_start?: ISO8601String | null;
   renewal_cycle_end?: ISO8601String | null;
   renewal_cycle_key?: string;
+  /**
+   * Derived (never stored): first day of the term that is ending, which the auto-renew
+   * extension keeps in `renewal_cycle_start`. Renewal term lengths are measured from here,
+   * never from `start_date`, so a renewed term never doubles the next one.
+   */
+  current_term_start_date?: ISO8601String | null;
   days_until_due?: number;
   is_active: boolean;
   /**

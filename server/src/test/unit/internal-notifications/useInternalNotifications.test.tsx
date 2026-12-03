@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
+import { StrictMode, type ReactNode } from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), mark: vi.fn(), markAll: vi.fn(), fetch: vi.fn(), providers: [] as any[], polling: [] as any[] }));
+const mocks = vi.hoisted(() => ({ auth: {} as any, get: vi.fn(), mark: vi.fn(), markAll: vi.fn(), fetch: vi.fn(), providers: [] as any[], polling: [] as any[] }));
 vi.mock('@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions', () => ({
   getNotificationsAction: mocks.get, markAsReadAction: mocks.mark, markAllAsReadAction: mocks.markAll,
 }));
@@ -12,30 +13,50 @@ vi.mock('@alga-psa/ui/hooks', async () => {
     mocks.polling.push(options); return actual.useActionPolling(callback, options);
   } };
 });
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return { SessionContext: createContext(null) };
+});
+import { SessionContext } from 'next-auth/react';
+
 vi.mock('@hocuspocus/provider', () => ({ HocuspocusProvider: class {
   options: any;
   configuration = { websocketProvider: { destroy: vi.fn() } };
   constructor(options: any) { this.options = options; mocks.providers.push(this); }
-  connect() { this.options.onConnect(); }
+  connect() { this.options.onAuthenticated(); }
   destroy() { this.options.onDisconnect(); }
 } }));
 import { useInternalNotifications } from '../../../../../packages/notifications/src/hooks/useInternalNotifications';
 const tenant = 'home-tenant', userId = 'home-user';
+const sessionId = 'session-1';
+const auth = (id = sessionId, user = userId, expires = '2027-01-01') => ({
+  status: 'authenticated',
+  data: { session_id: id, expires, user: { tenant, id: user } },
+});
+function Session({ children }: { children: ReactNode }) {
+  return <SessionContext.Provider value={mocks.auth}>{children}</SessionContext.Provider>;
+}
+const renderSessionHook: typeof renderHook = (callback, options) =>
+  renderHook(callback, { wrapper: Session, ...options });
 const inbox = (message: string) => ({ notifications: [{ internal_notification_id: message, message, priority: 'high', is_read: false }], unread_count: 4, unread_high: 2 });
 beforeEach(() => {
+  mocks.auth = auth();
   mocks.providers.length = 0; mocks.polling.length = 0;
   mocks.get.mockReset().mockResolvedValue(inbox('Current authorized content'));
-  mocks.fetch.mockReset().mockResolvedValue({ ok: true, json: async () => ({ token: 'signed-token', tenant, userId, expiresAt: Date.now() + 60000, expiresInMs: 60000 }) });
+  mocks.fetch.mockReset().mockResolvedValue({ ok: true, json: async () => ({ token: 'signed-token', tenant, userId, sessionId, expiresAt: Date.now() + 60000, expiresInMs: 60000 }) });
   vi.stubGlobal('fetch', mocks.fetch); vi.stubEnv('NEXT_PUBLIC_HOCUSPOCUS_URL', 'ws://localhost:1234');
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it('uses authenticated signal rooms and ignores all Yjs notification content and counts', async () => {
-  const { result, unmount } = renderHook(() => useInternalNotifications({ tenant, userId }));
+  const { result, unmount } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(result.current.isConnected).toBe(true));
   const provider = mocks.providers[0];
   expect(provider.options.name).toBe(`notification-signals:${tenant}:${userId}`);
   expect(provider.options.parameters).toEqual({ token: 'signed-token' });
+  // The server requires an Auth protocol message, which the provider only
+  // sends when the `token` option (not just the URL parameter) is set.
+  expect(provider.options.token).toBe('signed-token');
   expect(provider.options.document.getMap('notifications').get('data')).toBeUndefined();
   act(() => {
     provider.options.document.getMap('notifications').set('data', [{ message: 'Stale shared secret' }]);
@@ -53,7 +74,7 @@ it('uses authenticated signal rooms and ignores all Yjs notification content and
 });
 
 it('ring-only instances (enableInbox: false) never read the inbox, even on a changed signal or while disconnected', async () => {
-  const { result } = renderHook(() => useInternalNotifications({ tenant, userId, limit: 1, enablePolling: false, enableInbox: false }));
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, limit: 1, enablePolling: false, enableInbox: false }));
   await waitFor(() => expect(result.current.isConnected).toBe(true));
   const provider = mocks.providers[0];
   await act(async () => { provider.options.onStateless({ payload: JSON.stringify({ type: 'notifications.changed' }) }); });
@@ -65,7 +86,7 @@ it('ring-only instances (enableInbox: false) never read the inbox, even on a cha
 });
 
 it('polls only while disconnected', async () => {
-  const { result } = renderHook(() => useInternalNotifications({ tenant, userId }));
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(result.current.isConnected).toBe(true));
   expect(mocks.polling.at(-1).enabled).toBe(false);
   act(() => { mocks.providers[0].options.onDisconnect(); });
@@ -76,15 +97,17 @@ it('polls only while disconnected', async () => {
 it('rotates the token about 15s before it expires (~285s for a 300s token) and refuses a token for another identity', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't1', tenant, userId, expiresAt: Date.now() + 300000, expiresInMs: 300000 }) });
-    renderHook(() => useInternalNotifications({ tenant, userId }));
+    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't1', tenant, userId, sessionId, expiresAt: Date.now() + 300000, expiresInMs: 300000 }) });
+    renderSessionHook(() => useInternalNotifications({ tenant, userId }));
     await waitFor(() => expect(mocks.providers).toHaveLength(1));
     await act(async () => { await vi.advanceTimersByTimeAsync(283_000); });
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
-    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't2', tenant, userId, expiresAt: Date.now() + 300000, expiresInMs: 300000 }) });
+    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't2', tenant, userId, sessionId, expiresAt: Date.now() + 300000, expiresInMs: 300000 }) });
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mocks.providers.at(-1).options.parameters).toEqual({ token: 't2' }));
+    // Rotated providers must carry the new token in the Auth option too.
+    expect(mocks.providers.at(-1).options.token).toBe('t2');
   } finally { vi.useRealTimers(); }
 });
 
@@ -97,12 +120,12 @@ it.each([
     vi.setSystemTime(Date.now() + skew);
     // expiresAt is a server epoch that disagrees with the mocked browser clock.
     const serverEpoch = Date.now() - skew;
-    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't1', tenant, userId, expiresAt: serverEpoch + 300000, expiresInMs: 300000 }) });
-    renderHook(() => useInternalNotifications({ tenant, userId }));
+    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't1', tenant, userId, sessionId, expiresAt: serverEpoch + 300000, expiresInMs: 300000 }) });
+    renderSessionHook(() => useInternalNotifications({ tenant, userId }));
     await waitFor(() => expect(mocks.providers).toHaveLength(1));
     await act(async () => { await vi.advanceTimersByTimeAsync(283_000); });
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
-    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't2', tenant, userId, expiresAt: serverEpoch + 300000, expiresInMs: 300000 }) });
+    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't2', tenant, userId, sessionId, expiresAt: serverEpoch + 300000, expiresInMs: 300000 }) });
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mocks.providers.at(-1).options.parameters).toEqual({ token: 't2' }));
@@ -113,34 +136,35 @@ it('still constructs and connects the provider with the browser clock 10 minutes
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
     vi.setSystemTime(Date.now() + 600_000);
-    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't1', tenant, userId, expiresAt: Date.now() - 600_000 + 300000, expiresInMs: 300000 }) });
-    const { result } = renderHook(() => useInternalNotifications({ tenant, userId }));
+    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 't1', tenant, userId, sessionId, expiresAt: Date.now() - 600_000 + 300000, expiresInMs: 300000 }) });
+    const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
     await waitFor(() => expect(result.current.isConnected).toBe(true));
     expect(mocks.providers).toHaveLength(1);
   } finally { vi.useRealTimers(); }
 });
 
 it('treats a response without a positive expiresInMs as invalid', async () => {
-  mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 'x', tenant, userId, expiresAt: Date.now() + 60000 }) });
-  renderHook(() => useInternalNotifications({ tenant, userId }));
+  mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 'x', tenant, userId, sessionId, expiresAt: Date.now() + 60000 }) });
+  renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(mocks.fetch).toHaveBeenCalled());
   expect(mocks.providers).toHaveLength(0);
 });
 
 it.each([
-  ['another user', { tenant, userId: 'someone-else' }],
+  ['another user', { tenant, userId: 'someone-else', sessionId }],
+  ['another session', { tenant, userId, sessionId: 'stale-session' }],
   // The same user id under another tenant: the tenant half of the check must hold on its own.
-  ['another tenant', { tenant: 'other-tenant', userId }],
+  ['another tenant', { tenant: 'other-tenant', userId, sessionId }],
 ])('does not open a socket when the token response names %s', async (_label, identity) => {
   mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 'x', ...identity, expiresAt: Date.now() + 60000, expiresInMs: 60000 }) });
-  const { result } = renderHook(() => useInternalNotifications({ tenant, userId }));
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(mocks.fetch).toHaveBeenCalled());
   expect(mocks.providers).toHaveLength(0);
   expect(result.current.isConnected).toBe(false);
 });
 
 it('clears previous content when its current read fails', async () => {
-  const { result } = renderHook(() => useInternalNotifications({ tenant, userId }));
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(result.current.notifications).toHaveLength(1));
   mocks.get.mockRejectedValue(new Error('Session revoked'));
   await act(async () => { await result.current.refresh(); });
@@ -149,14 +173,15 @@ it('clears previous content when its current read fails', async () => {
 });
 
 it('ignores an old in-flight response after the authenticated user context changes', async () => {
-  const { result, rerender } = renderHook(props => useInternalNotifications(props), { initialProps: { tenant, userId } });
+  const { result, rerender } = renderSessionHook(props => useInternalNotifications(props), { initialProps: { tenant, userId } });
   await waitFor(() => expect(result.current.notifications).toHaveLength(1));
   let resolve!: (value: any) => void;
   mocks.get.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
   let pending!: Promise<void>;
   act(() => { pending = result.current.refresh(); });
   mocks.get.mockResolvedValue(inbox('Other home user'));
-  mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 'new-token', tenant, userId: 'other-user', expiresAt: Date.now() + 60000, expiresInMs: 60000 }) });
+  mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 'new-token', tenant, userId: 'other-user', sessionId, expiresAt: Date.now() + 60000, expiresInMs: 60000 }) });
+  mocks.auth = auth(sessionId, 'other-user');
   rerender({ tenant, userId: 'other-user' });
   expect(result.current.notifications).toEqual([]);
   await act(async () => { resolve(inbox('Previous user secret')); await pending; });
@@ -164,7 +189,7 @@ it('ignores an old in-flight response after the authenticated user context chang
 });
 
 it('delivers a telephony ring to the card over the same authenticated signal channel', async () => {
-  const { result } = renderHook(() => useInternalNotifications({ tenant, userId }));
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(result.current.isConnected).toBe(true));
   const provider = mocks.providers[0];
   const call = { callId: 'call-1', participantId: 'p-1', dn: '101', contact: null };
@@ -190,4 +215,82 @@ it('delivers a telephony ring to the card over the same authenticated signal cha
   // A ring older than the reducer's freshness window never reaches the card.
   await ring('ringing', new Date(Date.now() - 120_000).toISOString());
   expect(result.current.incomingCall).toBeNull();
+});
+
+it('shares a pending request across consumers and Strict Mode remounts without reusing a settled token', async () => {
+  let finish!: (response: unknown) => void;
+  mocks.fetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const strictWrapper = ({ children }: { children: ReactNode }) => <StrictMode><Session>{children}</Session></StrictMode>;
+  const first = renderSessionHook(() => useInternalNotifications({ tenant, userId }), { wrapper: strictWrapper });
+  const second = renderSessionHook(() => useInternalNotifications({ tenant, userId, enableInbox: false }));
+  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  const signal = mocks.fetch.mock.calls[0][1].signal as AbortSignal;
+  first.unmount();
+  await act(async () => {
+    finish({ ok: true, json: async () => ({ token: 'shared', tenant, userId, sessionId, expiresInMs: 60_000 }) });
+  });
+  expect(signal.aborted).toBe(false);
+  expect(second.result.current.isConnected).toBe(true);
+  expect(mocks.providers).toHaveLength(1);
+
+  renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+  await waitFor(() => expect(mocks.providers).toHaveLength(2));
+  expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  expect(mocks.providers[1].options.token).toBe('signed-token');
+});
+
+it('aborts abandoned requests and isolates a same-user session replacement', async () => {
+  let finish!: (response: unknown) => void;
+  mocks.fetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const { result, rerender } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+  const signal = mocks.fetch.mock.calls[0][1].signal as AbortSignal;
+  mocks.auth = auth('session-2');
+  mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ token: 'renewed', tenant, userId, sessionId: 'session-2', expiresInMs: 60_000 }) });
+  rerender();
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  expect(signal.aborted).toBe(true);
+  expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    finish({ ok: true, json: async () => ({ token: 'old', tenant, userId, sessionId, expiresInMs: 60_000 }) });
+  });
+  expect(mocks.providers.map(provider => provider.options.token)).toEqual(['renewed']);
+});
+
+it.each([401, 403])('pauses background requests on %s and resumes on session renewal', async status => {
+  vi.useFakeTimers();
+  try {
+    mocks.fetch.mockResolvedValueOnce({ ok: false, status });
+    const { result, rerender } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(result.current.isConnected).toBe(false);
+
+    mocks.auth = auth(sessionId, userId, '2027-01-02');
+    await act(async () => { rerender(); });
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(result.current.isConnected).toBe(true);
+    expect(result.current.notifications).toHaveLength(1);
+  } finally { vi.useRealTimers(); }
+});
+
+it('keeps polling on a temporary token outage and stops when the retry confirms session denial', async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.fetch.mockResolvedValue({ ok: false, status: 503 });
+    const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(result.current.notifications).toHaveLength(1);
+    expect(mocks.get.mock.calls.length).toBeGreaterThan(1);
+
+    mocks.fetch.mockResolvedValue({ ok: false, status: 401 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(result.current.notifications).toEqual([]);
+    const readsAfterDenial = mocks.get.mock.calls.length;
+    const requestsAfterDenial = mocks.fetch.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+    expect(mocks.get).toHaveBeenCalledTimes(readsAfterDenial);
+    expect(mocks.fetch).toHaveBeenCalledTimes(requestsAfterDenial);
+  } finally { vi.useRealTimers(); }
 });
