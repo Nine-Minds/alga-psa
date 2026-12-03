@@ -660,15 +660,29 @@ async function assertMayChangeComment(
   tenant: string,
   operation: 'update' | 'delete',
 ): Promise<void> {
-  // A subject a built-in rule resolver governs (a co-managed seat technician) works a ticket's conversation, not
-  // the ticket's lifecycle: removing their own comment is an update of a ticket they may work, as it is on a
-  // project task (withTaskCommentAccess), and never reaches anyone else's comment. Everyone else keeps the
-  // delete-specific ticket rules below.
-  if (operation === 'delete' && existing.ticket_id && await isResolverGovernedUser(trx, { tenant, user: user as any })) {
-    await assertMayChangeComment(trx, user, existing, tenant, 'update');
-    if (existing.user_id !== user.user_id) throw new Error('You can only delete your own comments');
-    return;
+  if (operation !== 'delete' || !existing.ticket_id) {
+    return assertMayChangeCommentByTicketRules(trx, user, existing, tenant, operation);
   }
+  try {
+    return await assertMayChangeCommentByTicketRules(trx, user, existing, tenant, 'delete');
+  } catch (refusal) {
+    // A subject a built-in rule resolver governs (a co-managed seat technician) works a ticket's conversation, not
+    // the ticket's lifecycle, and never holds a ticket delete: removing their own comment is an update of a ticket
+    // they may work, as it is on a project task (withTaskCommentAccess), and never reaches anyone else's comment.
+    // Asked only after the delete rules refuse, so an ordinary delete issues no extra statement.
+    if (!(await isResolverGovernedUser(trx, { tenant, user: user as any }))) throw refusal;
+  }
+  await assertMayChangeCommentByTicketRules(trx, user, existing, tenant, 'update');
+  if (existing.user_id !== user.user_id) throw new Error('You can only delete your own comments');
+}
+
+async function assertMayChangeCommentByTicketRules(
+  trx: Knex.Transaction,
+  user: { user_id: string; user_type: string },
+  existing: IComment,
+  tenant: string,
+  operation: 'update' | 'delete',
+): Promise<void> {
   // authorizeTicketRecordAccess performs the coarse delete permission check
   // itself after its per-record decision. Keep update's coarse RBAC check here,
   // where the record authorization kernel intentionally evaluates only the

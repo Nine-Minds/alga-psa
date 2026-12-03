@@ -248,14 +248,23 @@ describe('comment mutations: client principals need record access to the owning 
       governedMock.mockResolvedValue(true);
       currentUser = seatUser;
       ticketRow = ownTicket;
+      // A seat technician never holds a ticket delete.
+      hasPermissionMock.mockImplementation(noTicketDelete);
     });
 
     it('deletes their own comment with ticket update rights, without ticket:delete', async () => {
       commentRow = seatComment;
-      hasPermissionMock.mockImplementation(noTicketDelete);
       await deleteComment('c-1');
       expect(vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed).mock.calls.at(-1)?.[0]).toMatchObject({ action: 'update' });
-      expect(hasPermissionMock).not.toHaveBeenCalledWith(seatUser, 'ticket', 'delete', expect.anything());
+      expect(commentDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks whether the subject is governed only after the delete rules refuse', async () => {
+      currentUser = mspUser;
+      commentRow = mspOwnComment('ticket-1');
+      hasPermissionMock.mockResolvedValue(true);
+      await deleteComment('c-1');
+      expect(governedMock).not.toHaveBeenCalled();
       expect(commentDelete).toHaveBeenCalledTimes(1);
     });
 
