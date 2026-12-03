@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import knex from 'knex';
 import { loadPortalTicketExternalLinks } from './portalTicketExternalLinks';
+
+const policy = vi.hoisted(() => ({ allowed: true }));
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({ canSearchTicketOrigins: async () => policy.allowed }));
+beforeEach(() => { policy.allowed = true; });
+const viewer = { user_id: 'viewer' } as any;
 
 // Compile real tenant-scoped SQL without opening a connection.
 describe('portal external identity projection', () => {
@@ -19,7 +24,7 @@ describe('portal external identity projection', () => {
       return [];
     } })) as any);
     try {
-      expect(await loadPortalTicketExternalLinks(db as never, 'tenant-1', 'ticket-1')).toEqual([
+      expect(await loadPortalTicketExternalLinks(db as never, 'tenant-1', 'ticket-1', viewer)).toEqual([
         { label: 'Previous PSA · 10421', url: null, labelKey: 'externalLinks.previousPsa', externalId: '10421' },
         { label: 'GitHub · 42', url: 'https://github.com/example/repo/issues/42' },
       ]);
@@ -31,4 +36,14 @@ describe('portal external identity projection', () => {
       expect(queries[1].bindings).toEqual(['tenant-1']);
     } finally { await db.destroy(); }
   });
+});
+
+it('withholds raw and derived identities, including translated labels and URLs, when the ID is denied', async () => {
+  policy.allowed = false;
+  const db = knex({ client: 'pg' });
+  const runner = vi.spyOn(db.client, 'runner');
+  try {
+    expect(await loadPortalTicketExternalLinks(db as never, 'tenant-1', 'ticket-1', viewer)).toEqual([]);
+    expect(runner).not.toHaveBeenCalled();
+  } finally { await db.destroy(); }
 });

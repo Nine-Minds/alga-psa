@@ -1,3 +1,5 @@
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import type { IUser } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -12,7 +14,11 @@ export async function loadPortalTicketExternalLinks(
   trx: Knex.Transaction,
   tenant: string,
   ticketId: string,
+  user: IUser,
 ): Promise<PortalTicketExternalLink[]> {
+  // Labels, translated labels, and URLs all derive from the external ID.
+  // Withhold the complete representation when its identity is not readable.
+  if (!await canSearchTicketOrigins(trx, tenant, user)) return [];
   const db = tenantDb(trx, tenant);
   const rows: Pick<IExternalEntityLink, 'system' | 'external_id' | 'realm' | 'url'>[] = await db
     .table('external_entity_links')

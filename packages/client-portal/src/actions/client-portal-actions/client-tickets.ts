@@ -578,7 +578,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       ]);
 
       // Never fetch link data until the existing client/board/contact ticket scope succeeds.
-      const portalExternalLinks = ticket ? await loadPortalTicketExternalLinks(trx, tenant, ticketId) : [];
+      const portalExternalLinks = ticket ? await loadPortalTicketExternalLinks(trx, tenant, ticketId, userForPermission) : [];
       /**
        * FR-E7b: a shared-workspace colleague may read an open ticket about the
        * hot desk, but it is not theirs to comment on or close — the write

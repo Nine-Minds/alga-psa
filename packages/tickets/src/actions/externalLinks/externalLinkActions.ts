@@ -1,5 +1,6 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -128,6 +129,11 @@ async function authorizeTicketAccess(
   action: 'read' | 'update',
 ): Promise<void> {
   try {
+    // Mutation responses also include the external identity. Refuse a write
+    // whose response would disclose an identifier hidden by the read policy.
+    if (action === 'update' && !await canSearchTicketOrigins(trx, tenant, user)) {
+      throw new Error('Permission denied: Cannot access ticket links');
+    }
     // Bundle rules match actions exactly. Ticket read restrictions must also
     // protect link mutations, even when no update-specific rule is configured.
     await authorizeTicketRecordAccess({
@@ -192,6 +198,7 @@ export const getTicketExternalLinks = withAuth(
         throw new Error('Permission denied: Cannot read ticket links');
       }
       const { knex } = await createTenantKnex();
+      if (!await canSearchTicketOrigins(knex, tenant, user)) return [];
       const [rows, systems] = await withTransaction(knex, async (trx) => {
         await authorizeTicketAccess(user, trx, tenant, ticketId, 'read');
         return Promise.all([
@@ -442,6 +449,7 @@ export const findTicketByExternalLink = withAuth(
         throw new ExternalLinkValidationError('external_id_required', 'External ID is required');
       }
       const { knex } = await createTenantKnex();
+      if (!await canSearchTicketOrigins(knex, tenant, user)) return null;
       return await withTransaction(knex, async (trx) => {
         const query = tenantTable(trx, tenant, 'external_entity_links')
           .where({ system: input.system, external_id: externalId });

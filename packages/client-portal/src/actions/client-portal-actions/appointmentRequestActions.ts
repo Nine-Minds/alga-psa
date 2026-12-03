@@ -1,12 +1,14 @@
 'use server';
 
+import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction, normalizeIanaTimeZone, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
-import { withAuth, type AuthContext } from '@alga-psa/auth';
+import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import {
@@ -1652,10 +1654,17 @@ export const getAvailableServicesAndTickets = withAuth(async (
       ? bookingConfig.defaultServiceId
       : null;
 
-    // Get open tickets for the client
-    const tickets = await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Apply the same board/contact/profile scope as the portal ticket list
+    // before limiting results or loading any external identities.
+    const canReadTickets = await hasPermission(currentUser, 'ticket', 'read', db);
+    const tickets = canReadTickets ? await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
-      const rows = await scopedDb.table('tickets')
+      const visibility = await getClientContactVisibilityContext(trx, tenant, currentUser.contact_id!);
+      const rows = await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
+        boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
+        billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
+        sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
+      })
         .where({
           client_id: clientId
         })
@@ -1668,7 +1677,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
       const canReadOrigins = rows.length > 0 && await canSearchTicketOrigins(trx, tenant, currentUser);
       const origins = !canReadOrigins ? [] : await scopedDb.table('external_entity_links')
         .where({ entity_type: 'ticket', relationship: 'origin', portal_visible: true })
-        .whereColumn('entity_id', 'ticket_id')
+        .whereRaw('?? = ??', ['entity_id', 'ticket_id'])
         .whereIn('ticket_id', rows.map(row => row.ticket_id))
         .select('ticket_id', 'external_id');
       return rows.map(row => ({
@@ -1677,7 +1686,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
           .filter(origin => origin.ticket_id === row.ticket_id)
           .map(origin => origin.external_id as string))],
       }));
-    });
+    }) : [];
 
     return {
       success: true,
