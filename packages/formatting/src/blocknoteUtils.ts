@@ -86,6 +86,35 @@ function isEffectivelyEmpty(html: string, text: string): boolean {
   return cleanedHtml.length === 0 && cleanedText.length === 0;
 }
 
+function tableCellInlineContent(cell: unknown): unknown[] {
+  if (Array.isArray(cell)) return cell;
+  if (typeof cell === 'string') return [{ type: 'text', text: cell, styles: {} }];
+  if (cell && typeof cell === 'object') {
+    const content = 'content' in cell ? cell.content : undefined;
+    if (content === undefined && 'type' in cell && cell.type === 'tableCell') return [];
+    if (Array.isArray(content)) return content;
+    if (typeof content === 'string') return [{ type: 'text', text: content, styles: {} }];
+  }
+  return [];
+}
+
+const TABLE_STYLE = 'border-collapse:collapse;max-width:100%;';
+const TABLE_CELL_STYLE = 'border:1px solid #9ca3af;padding:6px 10px;vertical-align:top;';
+const STRUCK_STYLE = 'text-decoration:line-through;';
+
+function tableCellAttributes(props?: Record<string, unknown> | null): string {
+  const cellProps = props ?? {};
+  let attributes = '';
+  for (const name of ['colspan', 'rowspan'] as const) {
+    const value = cellProps[name];
+    if (typeof value === 'number' && Number.isInteger(value) && value > 1 && value <= 1000) {
+      attributes += ` ${name}="${value}"`;
+    }
+  }
+  const alignment = sanitizeTextAlignment(cellProps.textAlignment);
+  return `${attributes} style="${TABLE_CELL_STYLE}${alignment ? `text-align:${alignment};` : ''}"`;
+}
+
 // Email clients inherit wildly different `p { margin }` defaults, and an empty
 // BlockNote paragraph (`<p><br></p>`) renders as a full blank line *plus* two
 // paragraph margins — roughly four times the gap the author typed. Normalize
@@ -143,8 +172,8 @@ export function formatBlockNoteContent(content: unknown): { html: string; text: 
       // "\n" inside text/link nodes; both renderers would collapse them and
       // swallow the following text into the link.
       const normalized = Array.isArray(input) ? splitEmbeddedNewlineBlocks(input) : input;
-      const htmlResult = convertBlockNoteToHTML(normalized);
-      const textResult = convertBlockNoteToMarkdown(normalized);
+      const htmlResult = convertBlockContentToHTML(normalized);
+      const textResult = convertBlockContentToMarkdown(normalized);
 
       if (!isEffectivelyEmpty(htmlResult || '', textResult || '')) {
         return { html: normalizeBlockHtmlForEmail(htmlResult), text: textResult };
@@ -168,15 +197,16 @@ export function formatBlockNoteContent(content: unknown): { html: string; text: 
     if (trimmed.length === 0) {
       return { html: '', text: '' };
     }
+    let parsed: unknown;
     try {
-      const parsed = JSON.parse(content);
-      return convertSafely(parsed);
+      parsed = JSON.parse(content);
     } catch {
       return {
         html: normalizeBlockHtmlForEmail(`<p>${escapeHtml(content)}</p>`),
         text: content,
       };
     }
+    return convertSafely(parsed);
   }
 
   return convertSafely(content);
@@ -345,7 +375,7 @@ function simpleTextExtraction(blocks: Block[] | PartialBlock[]): string {
  * @param content - The content array to extract styled text from
  * @returns The extracted text with styling as a string
  */
-function extractStyledTextFromContent(content: any[]): string {
+function extractStyledTextFromContent(content: unknown): string {
   if (!Array.isArray(content)) return '';
 
   if (content.length === 0) {
@@ -430,7 +460,7 @@ function extractStyledTextFromContent(content: any[]): string {
  * @returns The markdown representation as a string
  */
 function customBlocksToMarkdown(blocks: Block[] | PartialBlock[]): string {
-  return blocks.map((block) => {
+  const convertBlock = (block: Block | PartialBlock): string => {
     // Check for block-level styling (like paragraph background color)
     let blockWrapper = (content: string): string => content;
 
@@ -499,10 +529,19 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[]): string {
         }
         break;
 
+      case 'quote':
+        return extractStyledTextFromContent(block.content).split('\n').map(line => `> ${line}`).join('\n');
+
+      case 'toggleListItem':
+        return `- ${extractStyledTextFromContent(block.content)}`;
+
+      case 'divider':
+        return '---';
+
       case 'codeBlock':
         if (block.content && Array.isArray(block.content)) {
           const language = (block.props as any)?.language || '';
-          content = '```' + language + '\n' + extractStyledTextFromContent(block.content) + '\n```';
+          content = '```' + language + '\n' + inlineContentToPlainText(block.content) + '\n```';
           return blockWrapper(content);
         }
         break;
@@ -510,15 +549,14 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[]): string {
       case 'image': {
         const props = (block.props as any) || {};
         const url = typeof props.url === 'string' ? props.url.trim() : '';
-        if (!url) {
-          return '';
-        }
+        const safeUrl = sanitizeImageSrc(url);
+        if (!safeUrl) return '';
         const alt = typeof props.caption === 'string' && props.caption.trim().length > 0
           ? props.caption.trim()
           : typeof props.name === 'string'
             ? props.name.trim()
             : 'clipboard-image';
-        return `![${alt}](${url})`;
+        return `![${alt}](${safeUrl})`;
       }
 
       default:
@@ -528,21 +566,21 @@ function customBlocksToMarkdown(blocks: Block[] | PartialBlock[]): string {
     }
 
     return '';
-  }).join('\n\n'); // Don't filter empty strings to preserve empty paragraphs
-}
+  };
+  return blocks.map((block) => {
+    const ownContent = convertBlock(block);
+    if (!block.children?.length) return ownContent;
 
-/**
- * Inline content of one table cell. Legacy tables store a cell as the inline
- * array itself; BlockNote 0.47 stores `{ type: 'tableCell', content: [...] }`.
- * Both email renditions read cells through this so the shapes cannot drift.
- */
-function tableCellInlineContent(cell: unknown): any[] {
-  if (Array.isArray(cell)) return cell;
-  if (cell && typeof cell === 'object') {
-    const content = (cell as { content?: unknown }).content;
-    if (Array.isArray(content)) return content;
-  }
-  return [];
+    const children = customBlocksToMarkdown(block.children);
+    if (block.type === 'quote') {
+      return `${ownContent}\n${children.split('\n').map(line => line ? `> ${line}` : '>').join('\n')}`;
+    }
+    if (['bulletListItem', 'numberedListItem', 'checkListItem', 'toggleListItem'].includes(String(block.type))) {
+      const indent = block.type === 'numberedListItem' ? '   ' : '  ';
+      return `${ownContent}\n${children.split('\n').map(line => line ? `${indent}${line}` : '').join('\n')}`;
+    }
+    return `${ownContent}\n\n${children}`;
+  }).join('\n\n');
 }
 
 /**
@@ -581,7 +619,7 @@ function convertTableToMarkdown(block: Block | PartialBlock): string {
       // Add cells for this row
       let rowMarkdown = '|';
       for (let colIndex = 0; colIndex < numCols; colIndex++) {
-        const cellInline = tableCellInlineContent(cells[colIndex]);
+        const cellInline = tableCellInlineContent(cells[colIndex] ?? []);
         let cellText = ' ';
 
         // Use our styled text extraction function
@@ -631,7 +669,7 @@ function convertTableToMarkdown(block: Block | PartialBlock): string {
  * @param content - The content array to extract styled text from
  * @returns The extracted text with styling as an HTML string
  */
-function extractStyledTextToHTML(content: any[]): string {
+function extractStyledTextToHTML(content: unknown): string {
   if (!Array.isArray(content)) return '';
   if (content.length === 0) return '<br>';
 
@@ -837,9 +875,15 @@ export function convertBlockNoteToHTML(blocks: any): string {
           flushListBuffer();
           const checked = (block.props as any)?.checked;
           content = extractStyledTextToHTML(block.content as any[]);
-          output.push(`<div${styleAttribute}>[${checked ? 'x' : ' '}] ${content}</div>`);
+          output.push(`<div${styleAttribute}><span style="font-family:Arial,sans-serif;">${checked ? '&#9745;' : '&#9744;'}</span> ${checked ? `<s>${content}</s>` : content}</div>`);
           if (block.children && (block.children as any[]).length > 0) {
+            // A completed item's nested blocks are struck too; <s> cannot wrap block content.
+            if (checked) output.push(`<div style="${STRUCK_STYLE}">`);
             processBlocksRecursive(block.children as Block[], currentLevel + 1);
+            if (checked) {
+              flushListBuffer();
+              output.push('</div>');
+            }
           }
           break;
         case 'table':
@@ -854,27 +898,40 @@ export function convertBlockNoteToHTML(blocks: any): string {
             output.push('<!-- Invalid table structure -->');
             break;
           }
-          let tableHTML = '<table><tbody>';
-          tableContent.rows.forEach((row) => {
+          let tableHTML = `<table style="${TABLE_STYLE}"><tbody>`;
+          const headerRows = 'headerRows' in tableContent ? Number(tableContent.headerRows) : 0;
+          const headerCols = 'headerCols' in tableContent ? Number(tableContent.headerCols) : 0;
+          tableContent.rows.forEach((row, rowIndex) => {
             tableHTML += '<tr>';
             const cells = Array.isArray(row?.cells) ? row.cells : [];
-            cells.forEach((cellContent) => {
-              const inlineArray = tableCellInlineContent(cellContent);
-              tableHTML += `<td>${extractStyledTextToHTML(inlineArray as any[])}</td>`;
+            cells.forEach((cell, columnIndex) => {
+              const inlineArray = tableCellInlineContent(cell);
+              const tag = rowIndex < headerRows || columnIndex < headerCols ? 'th' : 'td';
+              const props = !Array.isArray(cell) && cell?.type === 'tableCell' ? cell.props : undefined;
+              tableHTML += `<${tag}${tableCellAttributes(props)}>${extractStyledTextToHTML(inlineArray)}</${tag}>`;
             });
             tableHTML += '</tr>';
           });
           tableHTML += '</tbody></table>';
           output.push(blockStylesArray.length > 0 ? `<div${styleAttribute}>${tableHTML}</div>` : tableHTML);
           break;
+        case 'quote':
+        case 'toggleListItem': {
+          flushListBuffer();
+          const tag = block.type === 'quote' ? 'blockquote' : 'div';
+          output.push(`<${tag}${styleAttribute}>${extractStyledTextToHTML(block.content)}`);
+          if (block.children?.length) processBlocksRecursive(block.children as Block[], currentLevel + 1);
+          output.push(`</${tag}>`);
+          break;
+        }
+        case 'divider':
+          flushListBuffer();
+          output.push('<hr>');
+          break;
         case 'codeBlock':
           flushListBuffer();
           const language = (block.props as any)?.language || '';
-          const codeText = escapeHtml(
-            (block.content as any[])
-              .map(item => item.text || '')
-              .join('\n')
-          );
+          const codeText = escapeHtml(inlineContentToPlainText(block.content));
           content = `<code class="language-${escapeHtml(String(language))}">${codeText}</code>`;
           output.push(`<pre${styleAttribute}>${content}</pre>`);
           break;
@@ -933,7 +990,7 @@ export function convertBlockNoteToHTML(blocks: any): string {
 
 type PMNode = {
   type: string;
-  attrs?: Record<string, unknown>;
+  attrs?: Record<string, unknown> | null;
   content?: PMNode[];
   text?: string;
   marks?: Array<{ type: string; attrs?: Record<string, unknown> }>;
@@ -979,6 +1036,7 @@ function renderPMInlineContent(nodes: PMNode[] | undefined): string {
     if (node.type === 'text' && node.text != null) {
       return renderPMMarks(escapeHtml(node.text), node.marks);
     }
+    if (node.type === 'hard_break' || node.type === 'hardBreak') return '<br>';
     if (node.type === 'mention') {
       const { userId, username, displayName } = (node.attrs ?? {}) as {
         userId?: string; username?: string; displayName?: string;
@@ -994,25 +1052,25 @@ function renderPMInlineContent(nodes: PMNode[] | undefined): string {
   }).join('');
 }
 
-function renderPMNode(node: PMNode): string {
+function renderPMNode(node: PMNode, struck = false): string {
   switch (node.type) {
     case 'doc':
-      return (node.content ?? []).map(renderPMNode).join('\n');
+      return (node.content ?? []).map(child => renderPMNode(child)).join('\n');
 
     case 'paragraph': {
       const inner = renderPMInlineContent(node.content);
-      return `<p>${inner || '<br>'}</p>`;
+      return `<p>${inner ? (struck ? `<s>${inner}</s>` : inner) : '<br>'}</p>`;
     }
 
     case 'heading': {
       const level = Math.min(Math.max(Number(node.attrs?.level) || 1, 1), 6);
       const inner = renderPMInlineContent(node.content);
-      return `<h${level}>${inner}</h${level}>`;
+      return `<h${level}>${struck && inner ? `<s>${inner}</s>` : inner}</h${level}>`;
     }
 
     case 'bullet_list':
     case 'bulletList': {
-      const items = (node.content ?? []).map(renderPMNode).join('\n');
+      const items = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<ul>${items}</ul>`;
     }
 
@@ -1020,18 +1078,52 @@ function renderPMNode(node: PMNode): string {
     case 'orderedList': {
       const start = Number(node.attrs?.order ?? node.attrs?.start ?? 1);
       const startAttr = start !== 1 ? ` start="${start}"` : '';
-      const items = (node.content ?? []).map(renderPMNode).join('\n');
+      const items = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<ol${startAttr}>${items}</ol>`;
     }
 
     case 'list_item':
     case 'listItem': {
-      const inner = (node.content ?? []).map(renderPMNode).join('\n');
+      const inner = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<li>${inner}</li>`;
     }
 
+    case 'task_list':
+    case 'taskList':
+      return (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
+
+    case 'task_item':
+    case 'taskItem': {
+      const checked = node.attrs?.checked === true;
+      // <s> is phrasing content, so a completed item strikes the text inside its
+      // own blocks and passes the state down to nested lists, quotes and items.
+      const inner = (node.content ?? []).map(child => renderPMNode(child, struck || checked)).join('\n');
+      return `<div><span style="font-family:Arial,sans-serif;">${checked ? '&#9745;' : '&#9744;'}</span> ${inner}</div>`;
+    }
+
+    case 'table':
+      return `<table style="${TABLE_STYLE}"><tbody>${(node.content ?? []).map(child => renderPMNode(child, struck)).join('')}</tbody></table>`;
+
+    case 'table_row':
+    case 'tableRow':
+      return `<tr>${(node.content ?? []).map(child => renderPMNode(child, struck)).join('')}</tr>`;
+
+    case 'table_cell':
+    case 'tableCell':
+    case 'table_header':
+    case 'tableHeader': {
+      const tag = node.type === 'table_header' || node.type === 'tableHeader' ? 'th' : 'td';
+      return `<${tag}${tableCellAttributes(node.attrs)}>${(node.content ?? []).map(child => renderPMNode(child, struck)).join('\n')}</${tag}>`;
+    }
+
+    case 'image':
+      return convertBlockNoteToHTML([{
+        type: 'image',
+        props: { url: node.attrs?.src ?? node.attrs?.url, name: node.attrs?.alt, caption: node.attrs?.caption },
+      }]);
+
     case 'blockquote': {
-      const inner = (node.content ?? []).map(renderPMNode).join('\n');
+      const inner = (node.content ?? []).map(child => renderPMNode(child, struck)).join('\n');
       return `<blockquote>${inner}</blockquote>`;
     }
 
@@ -1040,8 +1132,8 @@ function renderPMNode(node: PMNode): string {
       const lang = node.attrs?.language ? ` class="language-${escapeHtml(String(node.attrs.language))}"` : '';
       const code = (node.content ?? [])
         .map(n => escapeHtml(n.text ?? ''))
-        .join('\n');
-      return `<pre><code${lang}>${code}</code></pre>`;
+        .join('');
+      return `<pre><code${lang}>${struck && code ? `<s>${code}</s>` : code}</code></pre>`;
     }
 
     case 'horizontal_rule':
@@ -1067,7 +1159,7 @@ function renderPMNode(node: PMNode): string {
 
     default: {
       // Unknown block — try to render children
-      if (node.content) return (node.content).map(renderPMNode).join('\n');
+      if (node.content) return (node.content).map(child => renderPMNode(child, struck)).join('\n');
       if (node.text != null) return escapeHtml(node.text);
       return `<!-- unsupported node type: ${escapeHtml(String(node.type))} -->`;
     }
@@ -1169,7 +1261,10 @@ function renderPMInlineMarkdown(nodes: PMNode[] | undefined): string {
   }).join('');
 }
 
-function renderPMNodeMarkdown(node: PMNode, listContext?: { ordered: boolean; index: number }): string {
+function renderPMNodeMarkdown(
+  node: PMNode,
+  listContext?: { ordered: boolean; index: number },
+): string {
   switch (node.type) {
     case 'doc':
       return (node.content ?? [])
@@ -1248,9 +1343,20 @@ function renderPMNodeMarkdown(node: PMNode, listContext?: { ordered: boolean; in
       return '  \n';
 
     case 'image': {
-      const src = String(node.attrs?.src ?? '');
+      const src = sanitizeImageSrc(node.attrs?.src ?? node.attrs?.url);
       const alt = String(node.attrs?.alt ?? '');
       return src ? `![${alt}](${src})` : '';
+    }
+
+    case 'table': {
+      const rows = (node.content ?? []).map(row =>
+        `| ${(row.content ?? []).map(cell =>
+          (cell.content ?? []).map(child => renderPMNodeMarkdown(child)).join(' ').replace(/\|/g, '\\|').replace(/\n/g, ' '),
+        ).join(' | ')} |`,
+      );
+      if (!rows.length) return '';
+      rows.splice(1, 0, `| ${(node.content?.[0]?.content ?? []).map(() => '---').join(' | ')} |`);
+      return rows.join('\n');
     }
 
     case 'text':
@@ -1388,7 +1494,7 @@ function blockTextContent(block: any): string {
     return rows
       .map((row: any) =>
         (Array.isArray(row?.cells) ? row.cells : [])
-          .map((cell: any) => inlineContentToPlainText(cell))
+          .map((cell: unknown) => inlineContentToPlainText(tableCellInlineContent(cell)))
           .join(' | ')
       )
       .join('\n');
