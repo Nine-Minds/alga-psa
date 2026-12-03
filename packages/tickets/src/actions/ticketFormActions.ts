@@ -62,13 +62,20 @@ export const getTicketFormData = withAuth(async (_user, _ctx, prefilledClientId?
       // same scoped search the picker runs decides, so the default is always a client the user may pick.
       try {
         const { clients, total } = await searchClientsForPicker({ pageSize: 2, status: 'active' });
-        if (total === 1 && clients.length === 1) selectedClient = clients[0];
+        if (total === 1 && clients.length === 1) {
+          // Picker rows carry no properties; load the client so its default contact applies too.
+          // If that load fails, still start on the client, just without its default contact.
+          selectedClient = (await getClientById(clients[0].client_id).catch((error) => {
+            console.error('Error loading the only available client; continuing without its default contact:', error);
+            return null;
+          })) ?? clients[0];
+        }
       } catch (error) {
         console.error('Error resolving the only available client:', error);
       }
     }
 
-    if (selectedClient?.client_type === 'company') {
+    if (selectedClient?.client_type) {
       try {
         contacts = await getContactsByClient(selectedClient.client_id);
       } catch {
