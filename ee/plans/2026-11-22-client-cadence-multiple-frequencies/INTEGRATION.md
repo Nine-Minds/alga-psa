@@ -410,3 +410,38 @@ these two findings. The branch diff remains within this card's existing files.
 No browser, DB, production, external service, CI polling or push was used.
 Existing invoice and browser evidence is reused. The unrelated evidence
 folder remains untracked and untouched.
+
+## Seat boundary resolution and save validation (2026-12-03)
+
+Addressed both remaining seat-boundary findings in `seatRevisions.ts`:
+
+- The editor's client-cadence fallback and prospective save validator now use
+  one calendar calculation, including client anchors, default-profile windows
+  and legacy null-profile windows. Stored line frequencies and separate invoice
+  profiles cannot change the client service calendar. A quarterly-labelled line
+  on a monthly client resolves November 1 on October 6 and accepts that date.
+- Recorded containing windows keep their exclusive end. Expired rolling windows
+  continue from that end, so a partial weekly December 1–6 window resolves
+  December 13 for a December 10 edit, rather than December 15.
+
+The expanded boundary regressions failed on the previous implementation (26
+failures), then passed after the repair. Final focused validation passed 67
+tests across `seatRevisions.clientCadenceBoundary.test.ts` (44),
+`contractLineServiceMembershipEditing.test.tsx` (16) and
+`RecurringUnitSchedulePanel.test.tsx` (7). Coverage includes resolver-to-validator
+agreement for every client cycle and configured anchors, profile selection,
+partial containing/expired windows, rejection of noncanonical dates, assignment
+bounds, billed-history guards, and unchanged contract-anniversary boundaries.
+Billing application and tooling TypeScript checks passed; whitespace checks
+passed. The shared dormant-line fixture now supports the validator's reads too.
+
+Prior implementation, invoice reproduction, browser evidence and integration
+merges are retained. Standing feedback remains satisfied: atomic Quick Add waits
+for the client cycle and conditions its notice on selected cadence; header saves
+do not change an untouched frequency; template resume leaves client-period
+approval unanswered; cycle refresh preserves legacy mismatches; quote conversion
+uses the shared builder and cadence helper. The REST client-cycle writer remains
+the documented excluded gap. No schemas or generated artifacts changed.
+
+No new browser, DB, external resource, production query, CI polling or push was
+performed. The unrelated evidence directory remains untracked and untouched.

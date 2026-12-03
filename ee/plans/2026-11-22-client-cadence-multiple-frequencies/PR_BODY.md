@@ -67,10 +67,15 @@ changed, so generated API artifacts remain unchanged.
   mismatches editable and preserve the stored frequency byte-for-byte.
 - Dormant assigned lines without materialized periods remain editable after a
   client cycle change to weekly, bi-weekly or semi-annual. The editor's boundary
-  fallback reads the client's effective schedule and anchors instead of the
-  line's stored frequency. Stored periods still take precedence, and contract
-  cadence retains its own frequency. Regression coverage calls the real boundary
-  resolver while opening and saving an unrelated edit in the line editor.
+  fallback and prospective pricing validator share the client's calendar and
+  anchors instead of using the line's stored frequency. Both select the default
+  client calendar independently of invoice routing. Recorded containing windows
+  keep their exclusive end; expired rolling windows continue from that end,
+  including partial windows. A weekly December 1–6 window therefore gives a
+  December 13 boundary for a December 10 edit. Stored service periods and billed
+  history guards still take precedence, and contract cadence retains its own
+  frequency. Regression coverage validates the actual resolved dates, rejects
+  noncanonical dates, and exercises the existing line editor and scheduler.
 - **A line that has already been invoiced can clear its own mismatch.** History
   protection keeps its ordinary terms locked, which also hid the resolution: the
   badge appeared with nothing to act on. The editor of such a line now offers the
