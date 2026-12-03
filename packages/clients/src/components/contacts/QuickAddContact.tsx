@@ -749,7 +749,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                     required
                   />
                   {fieldErrors.client && (
-                    <p className="text-sm text-red-600 mt-1">{fieldErrors.client}</p>
+                    <p className="text-sm text-destructive mt-1">{fieldErrors.client}</p>
                   )}
                 </>
               ) : (
