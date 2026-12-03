@@ -4083,7 +4083,10 @@ export async function addTicketCommentInTransaction(
   // mirrors the wiring in commentActions.createComment so the optimized
   // MSP-side comment path doesn't silently skip the reopen.
   if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null);
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
   }
 
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).

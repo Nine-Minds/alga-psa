@@ -72,6 +72,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
+    tenantJoin: (query: unknown) => query,
   }),
   withTransaction: async (...args: any[]) => {
     try {
@@ -177,8 +178,8 @@ vi.mock('../lib/validateTicketClosure', () => ({
   enforceTicketCloseRules: vi.fn(async () => undefined),
 }));
 
-vi.mock('./ticketBundleUtils', () => ({
-  maybeReopenBundleMasterFromChildReply: vi.fn(async () => undefined),
+vi.mock('./ticketBundleUtils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./ticketBundleUtils')>(),
   revertBundlePropagationForChild: vi.fn(async () => undefined),
   previewBundleStatusPropagation: vi.fn(async () => ({
     mode: 'sync_updates',
@@ -241,25 +242,26 @@ function buildTrx(params: {
   currentTicket?: Record<string, unknown>;
   tenantSettings?: Record<string, unknown>;
   commentEmailsDisabled?: boolean;
+  bundleMaster?: Record<string, unknown>;
 } = {}) {
   const currentTicket = { ...makeTicket(), ...(params.currentTicket ?? {}) };
+  const masterTicket = params.bundleMaster ? makeTicket(params.bundleMaster) : null;
 
   const ticketsTable = {
     select() {
-      return {
-        where: vi.fn(() => ({
-          first: vi.fn(async () => ({ response_state: currentTicket.response_state ?? null })),
-        })),
-      };
+      return ticketsTable;
     },
     where(whereArgs: Record<string, unknown>) {
-      if ('ticket_id' in whereArgs) {
+      if ('ticket_id' in whereArgs || 't.ticket_id' in whereArgs) {
+        const ticketId = whereArgs.ticket_id ?? whereArgs['t.ticket_id'];
+        const ticket = masterTicket && ticketId === masterTicket.ticket_id ? masterTicket : currentTicket;
         return {
           forUpdate() { return this; },
-          first: vi.fn(async () => currentTicket),
+          first: vi.fn(async () => ticket),
           update: vi.fn((data: Record<string, unknown>) => {
             ticketUpdates.push(data);
-            return makeUpdateResult(1, [{ ...currentTicket, ...data, updated_at: '2026-05-07T12:00:00.000Z' }]);
+            if (ticket === masterTicket) Object.assign(ticket, data);
+            return makeUpdateResult(1, [{ ...ticket, ...data, updated_at: '2026-05-07T12:00:00.000Z' }]);
           }),
         };
       }
@@ -276,7 +278,17 @@ function buildTrx(params: {
   };
 
   const statusesTable = {
-    select: () => ({ whereIn: async (_column: string, ids: string[]) => ids.map((id) => makeStatus(id)) }),
+    select: () => ({
+      whereIn: async (_column: string, ids: string[]) => ids.map((id) => makeStatus(id)),
+      where: () => {
+        const query = {
+          andWhere: () => query,
+          orderBy: () => query,
+          first: async () => makeStatus('status-open-1'),
+        };
+        return query;
+      },
+    }),
     where(whereArgs: Record<string, unknown>) {
       return {
         first: vi.fn(async () => {
@@ -304,7 +316,7 @@ function buildTrx(params: {
   };
 
   const trx = ((table: string) => {
-    if (table === 'tickets') return ticketsTable;
+    if (table === 'tickets' || table === 'tickets as t') return ticketsTable;
     if (table === 'statuses') return statusesTable;
     if (table === 'boards') {
       const boardsBuilder: any = {
@@ -330,7 +342,15 @@ function buildTrx(params: {
       return { select: () => ({ first: async () => params.tenantSettings }) };
     }
     if (table === 'ticket_bundle_settings') {
-      return { where: vi.fn(() => ({ first: vi.fn(async () => undefined) })) };
+      const query = {
+        select: () => query,
+        where: (where: Record<string, unknown>) => ({
+          first: async () => masterTicket && where.master_ticket_id === masterTicket.ticket_id
+            ? { mode: 'link_only', reopen_on_child_reply: true }
+            : undefined,
+        }),
+      };
+      return query;
     }
     if (table === 'ticket_resources') {
       return { where: vi.fn(() => ({ delete: vi.fn(async () => 0), select: vi.fn(async () => []) })) };
@@ -479,6 +499,46 @@ describe('status-after-posting: comment + status in one transaction', () => {
     expect(JSON.parse(String(statusActivity?.details ?? '{}')).notification_suppression).toEqual({
       suppress_contact_notifications: true,
       suppress_internal_notifications: suppressInternalNotifications,
+    });
+  });
+
+  it.each([
+    { suppressContactNotifications: false, suppressInternalNotifications: false },
+    { suppressContactNotifications: true, suppressInternalNotifications: false },
+    { suppressContactNotifications: true, suppressInternalNotifications: true },
+  ])('carries selected suppression to the reopened bundle master: %j', async (suppression) => {
+    const { addTicketCommentWithCache } = await import('./optimizedTicketActions');
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
+      callback(buildTrx({
+        currentTicket: { master_ticket_id: 'master-1' },
+        bundleMaster: { ticket_id: 'master-1', status_id: 'closed-1', is_closed: true },
+      })),
+    );
+
+    await addTicketCommentWithCache(
+      'ticket-1', 'Child reply', false, false, false,
+      suppression, undefined, undefined, undefined,
+      { statusId: 'status-open-2', ...suppression },
+    );
+
+    expect(withTransactionMock).toHaveBeenCalledTimes(1);
+    expect(await lastTrx('tickets').where({ ticket_id: 'master-1' }).first()).toMatchObject({
+      status_id: 'status-open-1', is_closed: false,
+    });
+    // Exercise the real child-reply helper, master write, transition snapshots,
+    // and after-commit publisher, including the flags consumed by both staff
+    // email and in-app status-entered notification rules.
+    const masterTransitions = publishWorkflowEventMock.mock.calls
+      .map(([event]) => event)
+      .filter((event) => event.eventType === 'TICKET_STATUS_CHANGED' && event.payload.ticketId === 'master-1');
+    expect(masterTransitions).toHaveLength(1);
+    expect(masterTransitions[0]).toMatchObject({
+      payload: {
+        previousStatusId: 'closed-1',
+        newStatusId: 'status-open-1',
+        ...suppression,
+      },
+      ctx: { tenantId: 'tenant-1' },
     });
   });
 
