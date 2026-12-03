@@ -1174,7 +1174,9 @@
       "notConfigured": "Für diesen Client ist keine E-Mail-Adresse konfiguriert.",
       "billingProfile": "Abrechnungsprofil",
       "billingProfileNamed": "Abrechnungsprofil: {{name}}",
-      "billingProfileDefault": "das Standardprofil des Kunden"
+      "billingProfileDefault": "das Standardprofil des Kunden",
+      "billingContactGroup": "Abrechnungskontaktgruppe",
+      "ccLabel": "Kopie"
     },
     "fields": {
       "due": "Fällig",

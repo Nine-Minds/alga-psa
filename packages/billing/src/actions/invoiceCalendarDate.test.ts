@@ -84,6 +84,7 @@ vi.mock('../services/invoiceBillingRecipientService', () => ({
     recipientEmail: 'billing@example.test',
     recipientName: 'Billing Contact',
     recipientSource: 'billing_email',
+    recipients: [{ email: 'billing@example.test', name: 'Billing Contact' }],
   })),
 }));
 vi.mock('../services/pdfGenerationService', () => ({

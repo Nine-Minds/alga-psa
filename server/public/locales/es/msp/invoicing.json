@@ -1211,7 +1211,9 @@
       "notConfigured": "No hay ninguna dirección de correo electrónico configurada para este cliente.",
       "billingProfile": "Perfil de facturación",
       "billingProfileNamed": "Perfil de facturación: {{name}}",
-      "billingProfileDefault": "el perfil predeterminado del cliente"
+      "billingProfileDefault": "el perfil predeterminado del cliente",
+      "billingContactGroup": "Grupo de contacto de facturación",
+      "ccLabel": "CC"
     },
     "fields": {
       "due": "Vencimiento",

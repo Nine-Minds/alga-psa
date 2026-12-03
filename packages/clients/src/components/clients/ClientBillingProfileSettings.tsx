@@ -7,6 +7,8 @@ import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import type { IContact } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -34,7 +36,9 @@ import {
   paymentTermsLabels,
   paymentTermsOptions,
 } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
+import { getContactsByClient } from '../../actions/queryActions';
 import BillingProfileContacts from './BillingProfileContacts';
+import { useClientBillingContactGroups } from './useClientBillingContactGroups';
 
 /**
  * A billing profile's own bill-to identity, tax, PO, and delivery settings
@@ -83,6 +87,23 @@ export function ClientBillingProfileSettings({
   });
   const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>(null);
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
+  const [clientContacts, setClientContacts] = useState<IContact[]>([]);
+  const { groups: billingContactGroups } = useClientBillingContactGroups(clientId);
+
+  useEffect(() => {
+    let cancelled = false;
+    getContactsByClient(clientId)
+      .then((contacts) => {
+        if (!cancelled) setClientContacts(contacts);
+      })
+      .catch((error: unknown) => {
+        console.error('Error loading contacts for billing profile billing contact:', error);
+        if (!cancelled) setClientContacts([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId]);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -123,8 +144,19 @@ export function ClientBillingProfileSettings({
     void load();
   }, [load]);
 
+  // The billing contact, billing contact group, and billing email are
+  // mutually exclusive: setting one clears the other two.
+  const BILLING_RECIPIENT_FIELDS = ['billing_contact_id', 'billing_contact_group_id', 'billing_email'];
   const set = (field: string, value: string | boolean | null) =>
-    setDraft((prev) => ({ ...prev, [field]: value }));
+    setDraft((prev) => {
+      const next: Draft = { ...prev, [field]: value };
+      if (BILLING_RECIPIENT_FIELDS.includes(field) && typeof value === 'string' && value.trim() !== '') {
+        for (const other of BILLING_RECIPIENT_FIELDS) {
+          if (other !== field) next[other] = null;
+        }
+      }
+      return next;
+    });
 
   const save = async () => {
     setIsSaving(true);
@@ -186,6 +218,19 @@ export function ClientBillingProfileSettings({
   );
 
   const notSetLabel = t('clientBillingProfileSettings.notSet', { defaultValue: 'Not set' });
+
+  // What the billing contact picker falls back to when the profile sets none.
+  const inheritedBillingContactLabel = (() => {
+    const groupId = effective.billingContactGroupId as string | null | undefined;
+    if (groupId) {
+      return billingContactGroups.find((group) => group.group_id === groupId)?.name ?? null;
+    }
+    const contactId = effective.billingContactId as string | null | undefined;
+    if (contactId) {
+      return clientContacts.find((contact) => contact.contact_name_id === contactId)?.full_name ?? null;
+    }
+    return null;
+  })();
 
   const selectField = (
     field: 'payment_terms' | 'preferred_payment_method',
@@ -262,6 +307,27 @@ export function ClientBillingProfileSettings({
           t('clientBillingProfileSettings.billToName', { defaultValue: 'Bill-to name' }),
           effective.billToName as string,
         )}
+        <div key="billing_contact">
+          <Label htmlFor="profile-setting-billing-contact">
+            {t('clientBillingProfileSettings.billingContact', { defaultValue: 'Billing contact' })}
+          </Label>
+          <ContactPicker
+            id="profile-setting-billing-contact"
+            contacts={clientContacts}
+            clientId={clientId}
+            value={(draft.billing_contact_id as string | null) ?? ''}
+            onValueChange={(contactId: string) => set('billing_contact_id', contactId || null)}
+            groups={billingContactGroups}
+            contactGroupId={(draft.billing_contact_group_id as string | null) ?? null}
+            onContactGroupChange={(groupId) => set('billing_contact_group_id', groupId)}
+            placeholder={inheritedBillingContactLabel
+              ? t('clientBillingProfileSettings.inherited', {
+                  value: inheritedBillingContactLabel,
+                  defaultValue: 'Inherited: {{value}}',
+                })
+              : notSetLabel}
+          />
+        </div>
         {textField(
           'billing_email',
           t('clientBillingProfileSettings.billingEmail', { defaultValue: 'Billing email' }),

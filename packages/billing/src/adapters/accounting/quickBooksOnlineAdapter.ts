@@ -55,7 +55,26 @@ import {
 } from '@alga-psa/integrations/lib/qbo/qboCompanyCountry';
 import { getAccountingSyncSettings } from '../../services/accountingSync/accountingSyncSettings';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
-import { resolveClientExportEmail, resolveExportRecipientEmails } from './exportRecipientEmails';
+import {
+  firstExportRecipientEmails,
+  resolveClientExportEmail,
+  resolveExportRecipientEmailLists,
+} from './exportRecipientEmails';
+
+/** QBO caps Invoice.BillEmail.Address at 100 characters. */
+const QBO_BILL_EMAIL_MAX_LENGTH = 100;
+
+/**
+ * Invoice.BillEmail.Address accepts several addresses separated by commas, so
+ * a billing contact group sends the QBO-delivered invoice to every member.
+ * When the joined list would exceed QBO's length cap, only the first member is
+ * sent rather than a truncated (and therefore broken) list.
+ */
+function qboBillEmailAddress(emails: string[] | undefined): string | null {
+  if (!emails || emails.length === 0) return null;
+  const joined = emails.join(', ');
+  return joined.length <= QBO_BILL_EMAIL_MAX_LENGTH ? joined : emails[0];
+}
 
 const QBO_MAX_QUANTITY_DECIMALS = 6;
 const QBO_MAX_UNIT_PRICE_DECIMALS = 7;
@@ -716,7 +735,9 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         qboInvoice.ExchangeRate = basisPointsToRate(invoice.exchange_rate_basis_points);
       }
 
-      const billEmail = clientData.recipientEmails?.get(invoiceId) ?? clientRow?.billing_email ?? null;
+      const billEmail = qboBillEmailAddress(clientData.recipientEmailLists?.get(invoiceId))
+        ?? clientRow?.billing_email
+        ?? null;
       if (billEmail) {
         qboInvoice.BillEmail = { Address: billEmail };
       }
@@ -1424,7 +1445,12 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     tenantId: string,
     context: AccountingExportAdapterContext,
     invoices: Map<string, DbInvoice>
-  ): Promise<{ clients: Map<string, DbClient>; mappings: Map<string, MappingRow>; recipientEmails?: Map<string, string | null> }> {
+  ): Promise<{
+    clients: Map<string, DbClient>;
+    mappings: Map<string, MappingRow>;
+    recipientEmails?: Map<string, string | null>;
+    recipientEmailLists?: Map<string, string[]>;
+  }> {
     const clientIds = new Set<string>();
     // Profiles the invoices in this batch bill for. A sub-customer mapping is
     // keyed on the profile, not the client (F121).
@@ -1460,7 +1486,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       client.billing_email = await resolveClientExportEmail(knex, tenantId, client.client_id);
     }
     const clientMap = new Map(clients.map((client) => [client.client_id, client]));
-    const recipientEmails = await resolveExportRecipientEmails(
+    const recipientEmailLists = await resolveExportRecipientEmailLists(
       knex,
       tenantId,
       Array.from(invoices.values()).filter(
@@ -1494,7 +1520,10 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
       mappingMap.set(normalized.alga_entity_id, normalized);
     });
 
-    return { clients: clientMap, mappings: mappingMap, recipientEmails };
+    // Customer records hold one address; the invoice's BillEmail takes them all.
+    const recipientEmails = firstExportRecipientEmails(recipientEmailLists);
+
+    return { clients: clientMap, mappings: mappingMap, recipientEmails, recipientEmailLists };
   }
 
   /**
