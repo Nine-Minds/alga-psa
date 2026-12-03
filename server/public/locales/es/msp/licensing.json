@@ -474,7 +474,8 @@
         "arrangementGone": "Este acuerdo de puestos ya no está activo. Actualice para ver su estado.",
         "generic": "No funcionó. Actualice e inténtelo de nuevo.",
         "load": "No se pudieron cargar las opciones. Actualice e inténtelo de nuevo.",
-        "submit": "Es posible que la solicitud no haya finalizado. Inténtelo de nuevo; no se aplicará dos veces."
+        "submit": "Es posible que la solicitud no haya finalizado. Inténtelo de nuevo; no se aplicará dos veces.",
+        "assignmentGone": "Este técnico ya no tiene un puesto. Actualice para ver la lista actual."
       },
       "purchase": {
         "checking": "Comprobando el grupo…",
@@ -525,7 +526,11 @@
         "invite": "Invitar a un técnico",
         "withdrawTitle": "Retirar invitación",
         "withdrawMessage": "¿Retirar la invitación de {{email}}? El puesto vuelve a este acuerdo.",
-        "withdrawn": "Invitación retirada."
+        "withdrawn": "Invitación retirada.",
+        "revoke": "Revocar puesto",
+        "revokeTitle": "Revocar puesto",
+        "revokeMessage": "¿Revocar el puesto de {{email}}? Se cerrará su sesión, su cuenta se desactivará y el puesto volverá a este acuerdo.",
+        "revoked": "Puesto revocado."
       },
       "panel": {
         "title": "Acuerdo de puestos",
