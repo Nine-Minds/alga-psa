@@ -357,9 +357,15 @@ export const updateTicketMaterial = withAuth(async (
         : (effectiveMode === 'contract_covered' ? material.contract_id ?? null : null);
       // Moving to a zero-rate mode without a rate zeroes the stored rate; a supplied positive rate is rejected.
       const effectiveRate = inputRate ?? (effectiveMode === 'billable' ? Number(material.rate) : 0);
-      const billing = await validateTicketMaterialBilling(trx, tenant, material.client_id ?? null, {
-        billing_mode: effectiveMode, rate: effectiveRate, contract_id: effectiveContract,
+      // A covered row keeps the contract it was attributed to: "active and assigned" is checked when a
+      // contract is attached or changed, not on every later edit, so a contract that has since expired
+      // or been unassigned never blocks a quantity or description fix on the row it already covers.
+      const keepsStoredContract = effectiveMode === 'contract_covered'
+        && effectiveContract !== null && effectiveContract === (material.contract_id ?? null);
+      const validated = await validateTicketMaterialBilling(trx, tenant, material.client_id ?? null, {
+        billing_mode: effectiveMode, rate: effectiveRate, contract_id: keepsStoredContract ? null : effectiveContract,
       });
+      const billing = { ...validated, contract_id: keepsStoredContract ? effectiveContract : validated.contract_id };
       if (!Number.isSafeInteger(billing.rate * parsed.data.quantity)) {
         throw new CodedError('This quantity would exceed the supported total amount.', 'TICKET_MATERIAL_EDIT', 'features/tickets:chargeEdit.errors.amountTooLarge');
       }

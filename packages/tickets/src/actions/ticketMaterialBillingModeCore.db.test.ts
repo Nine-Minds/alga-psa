@@ -301,6 +301,41 @@ describe('updateTicketMaterial', () => {
     expect((await persisted(id)).updated_at.getTime()).toBe(before.updated_at.getTime());
   });
 
+  it('keeps a stored contract that stopped being active, but refuses to attach it anew', async () => {
+    const lapsing = await makeContract('Lapsing contract', {});
+    const replacement = await makeContract('Replacement contract', {});
+    const covered = await add({ billing_mode: 'contract_covered', rate: 0, contract_id: lapsing, quantity: 1 });
+    const billable = await add({ rate: 900 });
+    await db('contracts').where({ tenant, contract_id: lapsing }).update({ status: 'expired' });
+    const id = covered.ticket_material_id;
+
+    // The existing edit dialog sends only quantity and description: it must still save.
+    expect(await actions.updateTicketMaterial(id, { quantity: 2, description: 'still covered' })).toBeUndefined();
+    expect(await persisted(id)).toMatchObject({ billing_mode: 'contract_covered', contract_id: lapsing, quantity: 2 });
+    // Echoing the unchanged contract back is also fine.
+    expect(await actions.updateTicketMaterial(id, { quantity: 2, description: 'echo', contract_id: lapsing })).toBeUndefined();
+    expect(await persisted(id)).toMatchObject({ contract_id: lapsing, description: 'echo' });
+
+    // Attaching the lapsed contract to another row is refused, and that row is untouched.
+    const refused = await actions.updateTicketMaterial(billable.ticket_material_id, {
+      quantity: 1, description: 'z', billing_mode: 'contract_covered', contract_id: lapsing,
+    });
+    expect(refused).toMatchObject({ actionError: expect.stringMatching(/active contract/) });
+    expect(await persisted(billable.ticket_material_id)).toMatchObject({ billing_mode: 'billable', rate: '900', contract_id: null });
+    // Pairing rules still apply to the kept contract.
+    expect(await actions.updateTicketMaterial(id, { quantity: 2, description: 'z', rate: 100 }))
+      .toMatchObject({ actionError: expect.any(String) });
+
+    // Moving to an active contract, or clearing it, works.
+    expect(await actions.updateTicketMaterial(id, { quantity: 2, description: 'z', contract_id: replacement })).toBeUndefined();
+    expect(await persisted(id)).toMatchObject({ contract_id: replacement });
+    expect(await actions.updateTicketMaterial(id, { quantity: 2, description: 'z', contract_id: null })).toBeUndefined();
+    expect(await persisted(id)).toMatchObject({ billing_mode: 'contract_covered', contract_id: null });
+    // Once cleared, the lapsed contract cannot come back.
+    expect(await actions.updateTicketMaterial(id, { quantity: 2, description: 'z', contract_id: lapsing }))
+      .toMatchObject({ actionError: expect.stringMatching(/active contract/) });
+  });
+
   it('rejects an edit of a billed row', async () => {
     const row = await add({ rate: 500 });
     await db('ticket_materials').where({ tenant, ticket_material_id: row.ticket_material_id }).update({ is_billed: true });
