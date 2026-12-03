@@ -49,8 +49,8 @@ export async function assertContactGroupBelongsToClient(
 export type MemberRowScopeNarrowing = { apply: (query: Knex.QueryBuilder) => unknown };
 
 /**
- * Members of one group with the contact identity read through, oldest member
- * first. Callers that must bound members by the viewer's read scope pass the
+ * Members of one group with the contact identity read through, in the group's
+ * saved order (`position`, then join time). Callers that must bound members by the viewer's read scope pass the
  * resolved contact narrowing (the `contacts as c` join below is exactly the
  * alias the narrowing expects), so scoping never needs a second query.
  */
@@ -63,6 +63,7 @@ export async function listContactGroupMembers(
   const db = tenantDb(trx, tenant);
   const query = db.table('contact_group_members as m')
     .where('m.group_id', groupId)
+    .orderBy('m.position', 'asc')
     .orderBy('m.added_at', 'asc');
   db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'm.contact_name_id');
   if (narrowing) narrowing.apply(query);
@@ -93,6 +94,7 @@ export async function resolveActiveContactGroupRecipients(
     .where('g.is_inactive', false)
     .whereRaw('coalesce(c.is_inactive, false) = false')
     .whereNotNull('c.email')
+    .orderBy('m.position', 'asc')
     .orderBy('m.added_at', 'asc');
   db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'm.contact_name_id');
   db.tenantJoin(query, 'contact_groups as g', 'g.group_id', 'm.group_id');
@@ -120,6 +122,7 @@ export async function resolveActiveContactGroupRecipientsBatch(
     .where('g.is_inactive', false)
     .whereRaw('coalesce(c.is_inactive, false) = false')
     .whereNotNull('c.email')
+    .orderBy('m.position', 'asc')
     .orderBy('m.added_at', 'asc');
   db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'm.contact_name_id');
   db.tenantJoin(query, 'contact_groups as g', 'g.group_id', 'm.group_id');
@@ -178,8 +181,8 @@ export async function findForeignContactGroupMembers(
 
 /**
  * Replace a group's membership with exactly `memberIds` (already validated).
- * Insert order follows the requested array so "oldest member first" matches
- * the picker's ordering intent.
+ * `position` follows the requested array, so the order the editor saves is
+ * the order every reader (and the single-address fallback) sees.
  */
 export async function replaceContactGroupMembers(
   trx: Knex.Transaction,
@@ -189,14 +192,37 @@ export async function replaceContactGroupMembers(
   addedBy: string | null,
 ): Promise<void> {
   const db = tenantDb(trx, tenant);
+  const existing = await db.table('contact_group_members')
+    .where('group_id', groupId)
+    .select('contact_name_id', 'added_at', 'added_by') as Array<{ contact_name_id: string; added_at: string; added_by: string | null }>;
+  const kept = new Map(existing.map((row) => [String(row.contact_name_id), row]));
   await db.table('contact_group_members').where('group_id', groupId).delete();
   if (memberIds.length === 0) return;
+  // Reordering keeps each member's original added_at/added_by; only new members are stamped now.
   await db.table('contact_group_members').insert(
-    memberIds.map((contactNameId) => ({
-      tenant,
-      group_id: groupId,
-      contact_name_id: contactNameId,
-      added_by: addedBy,
-    })),
+    memberIds.map((contactNameId, position) => {
+      const previous = kept.get(contactNameId);
+      return {
+        tenant,
+        group_id: groupId,
+        contact_name_id: contactNameId,
+        position,
+        added_by: previous ? previous.added_by : addedBy,
+        ...(previous ? { added_at: previous.added_at } : {}),
+      };
+    }),
   );
+}
+
+/** Next free `position` in a group, so appended members land after everyone else. */
+export async function nextContactGroupMemberPosition(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  groupId: string,
+): Promise<number> {
+  const row = await tenantDb(trx, tenant).table('contact_group_members')
+    .where('group_id', groupId)
+    .max('position as max')
+    .first() as { max: number | string | null } | undefined;
+  return row?.max === null || row?.max === undefined ? 0 : Number(row.max) + 1;
 }

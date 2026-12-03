@@ -529,9 +529,11 @@ export async function getClientDetails(knex: Knex, tenant: string, clientId: str
  * Delegates to `resolveInvoiceBillingRecipient`, the shared resolver behind email
  * preview, direct and scheduled delivery, and Stripe customer creation, so that
  * "can this client be invoiced?" asks exactly the same question as "where does
- * that invoice get sent?". Precedence is the resolver's: active billing contact,
- * then clients.billing_email, then an active billing location, then an active
- * default location.
+ * that invoice get sent?". Precedence is the resolver's: billing contact group,
+ * active billing contact, then clients.billing_email, then an active billing
+ * location, then an active default location. For a billing contact group this
+ * is its first active member — callers only use it as an "is there anyone to
+ * send to" gate.
  *
  * Returns null when no candidate carries a valid email.
  */

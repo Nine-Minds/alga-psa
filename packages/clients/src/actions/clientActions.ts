@@ -29,6 +29,8 @@ import { Knex } from 'knex';
 import { createTag, findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
+import { assertContactGroupBelongsToClient } from '@alga-psa/shared/models/contactGroups';
+import { applyClientDefaultContactProperties } from '@alga-psa/shared/models/clientDefaultContact';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   buildClientArchivedPayload,
@@ -372,6 +374,43 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_email')) {
         updateObject.billing_email = null;
       }
+      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_contact_group_id')) {
+        updateObject.billing_contact_group_id = null;
+      }
+
+      // A billing contact group stands in for the billing contact and the
+      // billing email, so it must be this client's group and the only one set.
+      if (updateObject.billing_contact_group_id) {
+        try {
+          await assertContactGroupBelongsToClient(trx, tenant, updateObject.billing_contact_group_id, clientId);
+        } catch (error) {
+          throw new ClientStructuralError(error instanceof Error ? error.message : String(error));
+        }
+        const finalBillingContactId = updateObject.hasOwnProperty('billing_contact_id')
+          ? updateObject.billing_contact_id
+          : currentClient.billing_contact_id;
+        const finalBillingEmail = updateObject.hasOwnProperty('billing_email')
+          ? updateObject.billing_email
+          : currentClient.billing_email;
+        if (finalBillingContactId || finalBillingEmail) {
+          throw new ClientStructuralError(
+            'A billing contact group replaces the billing contact and billing email; clear them before choosing a group.',
+          );
+        }
+      }
+
+      // The default contact is one contact or one of this client's contact groups, never both.
+      try {
+        await applyClientDefaultContactProperties(
+          trx,
+          tenant,
+          clientId,
+          permittedUpdateData.properties,
+          updateObject.properties,
+        );
+      } catch (error) {
+        throw new ClientStructuralError(error instanceof Error ? error.message : String(error));
+      }
 
       if (permittedUpdateData.hasOwnProperty('account_manager_id')) {
           updateObject.account_manager_id = permittedUpdateData.account_manager_id === '' ? null : permittedUpdateData.account_manager_id;
@@ -587,6 +626,13 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
     Object.assign(clientData, structural.data);
     if (clientData.properties?.website) {
       clientData.properties.website = clientData.url ?? clientData.properties.website;
+    }
+    // Contact groups belong to an existing client, so a new client cannot have a default group yet.
+    if (clientData.properties?.primary_contact_group_id) {
+      return {
+        success: false,
+        error: 'A new client cannot have a default contact group; set primary_contact_group_id after the client and its group exist.',
+      };
     }
 
     // The shared seam owns the row insert and every default a client needs:

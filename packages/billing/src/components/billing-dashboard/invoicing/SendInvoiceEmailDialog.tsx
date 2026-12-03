@@ -49,10 +49,13 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     switch (source) {
       // A segmented client's invoice goes to the profile's own AP identity —
       // saying so is the difference between a right address and a suspicious one.
+      case 'profile_billing_contact_group':
       case 'profile_billing_contact':
       case 'profile_billing_email':
       case 'profile_location':
         return t('sendEmail.recipients.billingProfile', { defaultValue: 'Billing Profile' });
+      case 'billing_contact_group':
+        return t('sendEmail.recipients.billingContactGroup', { defaultValue: 'Billing Contact Group' });
       case 'billing_contact':
         return t('sendEmail.recipients.billingContact', { defaultValue: 'Billing Contact' });
       case 'billing_email':
@@ -388,10 +391,29 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           </span>
                         </div>
                       ) : recipient.recipientEmail ? (
-                        <div className="flex items-center gap-2 text-sm">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{recipient.recipientName}</span>
-                          <span className="text-muted-foreground">&lt;{recipient.recipientEmail}&gt;</span>
+                        <div className="flex items-start gap-2 text-sm">
+                          <User className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                          {/* A billing contact group sends one message to every
+                              member: the first in To, the rest in Cc. */}
+                          <ul
+                            className="flex flex-col gap-0.5"
+                            data-automation-id={`send-invoice-recipient-list-${recipient.invoiceId}`}
+                          >
+                            {(recipient.recipients?.length
+                              ? recipient.recipients
+                              : [{ email: recipient.recipientEmail, name: recipient.recipientName }]
+                            ).map((address, index) => (
+                              <li key={address.email} className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium">{address.name}</span>
+                                <span className="text-muted-foreground">&lt;{address.email}&gt;</span>
+                                {index > 0 ? (
+                                  <span className="text-xs text-muted-foreground">
+                                    {t('sendEmail.recipients.ccLabel', { defaultValue: 'Cc' })}
+                                  </span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
                           <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
                             {getRecipientSourceLabel(recipient.recipientSource)}
                           </span>

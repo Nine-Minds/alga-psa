@@ -18,6 +18,7 @@ import {
 } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { DEFAULT_PAYMENT_TERMS, type PaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getTenantDefaultPaymentTerms } from '../../actions/clientBillingProfileActions';
+import { useClientBillingContactGroups } from './useClientBillingContactGroups';
 
 interface BillingConfigFormProps {
     billingConfig: {
@@ -26,6 +27,7 @@ interface BillingConfigFormProps {
         invoice_delivery_method: string;
         invoice_template_id?: string;
         billing_contact_id?: string;
+        billing_contact_group_id?: string;
         billing_email?: string;
         region_code?: string | null; // Added for tax region
         default_currency_code?: string | null; // Added
@@ -54,6 +56,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     const [errorTaxRegions, setErrorTaxRegions] = useState<string | null>(null); // Added
     const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
     const [billingContacts, setBillingContacts] = useState<IContact[]>(contacts);
+    const { groups: billingContactGroups } = useClientBillingContactGroups(clientId);
 
     useEffect(() => {
         setBillingContacts(contacts);
@@ -164,12 +167,23 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             contacts={billingContacts}
                             onValueChange={(contactId: string) => { // Use onValueChange and add type
                                 handleSelectChange('billing_contact_id')(contactId);
-                                // Clear billing email if contact is selected, keep it if contact is cleared
+                                // Clear billing email and group if contact is selected, keep them if contact is cleared
                                 if (contactId) {
                                     handleSelectChange('billing_email')('');
+                                    handleSelectChange('billing_contact_group_id')('');
                                 }
                             }}
                             value={billingConfig.billing_contact_id || ''}
+                            groups={billingContactGroups}
+                            contactGroupId={billingConfig.billing_contact_group_id || null}
+                            onContactGroupChange={(groupId) => {
+                                handleSelectChange('billing_contact_group_id')(groupId ?? '');
+                                // A group replaces both the single contact and the email
+                                if (groupId) {
+                                    handleSelectChange('billing_contact_id')('');
+                                    handleSelectChange('billing_email')('');
+                                }
+                            }}
                             clientId={clientId}
                             // Removed filterState, onFilterStateChange, and fitContent pp ps
                             onAddNew={() => setIsQuickAddContactOpen(true)}
@@ -189,6 +203,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                                 });
                                 handleSelectChange('billing_contact_id')(newContact.contact_name_id);
                                 handleSelectChange('billing_email')('');
+                                handleSelectChange('billing_contact_group_id')('');
                                 setIsQuickAddContactOpen(false);
                             }}
                             selectedClientId={clientId}
@@ -203,9 +218,10 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                                 const newValue = e.target.value;
                                 handleSelectChange('billing_email')(newValue);
-                                // Clear billing contact if email is entered, keep it if email is cleared
+                                // Clear billing contact and group if email is entered, keep them if email is cleared
                                 if (newValue) {
                                     handleSelectChange('billing_contact_id')('');
+                                    handleSelectChange('billing_contact_group_id')('');
                                 }
                             }}
                             placeholder={t('billingConfigForm.alternativeBillingEmailHelp', { defaultValue: 'billing@example.com' })}

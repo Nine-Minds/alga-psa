@@ -49,6 +49,68 @@ describe('SendInvoiceEmailDialog sender selection', () => {
     expect(screen.getByRole('option', { name: 'accounts@example.test' })).toBeTruthy();
   });
 
+  it('shows all billing contact group recipients and marks additional members as Cc', async () => {
+    mocks.recipients.mockResolvedValue({
+      recipients: [{
+        invoiceId: 'invoice-1',
+        invoiceNumber: 'INV-1',
+        clientName: 'Example',
+        recipientEmail: 'ap@example.test',
+        recipientName: 'Accounts Payable',
+        recipients: [
+          { email: 'ap@example.test', name: 'Accounts Payable' },
+          { email: 'finance@example.test', name: 'Finance' },
+        ],
+        recipientSource: 'billing_contact_group',
+        totalAmount: '10.00',
+        currencyCode: 'USD',
+        dueDate: null,
+        invoiceDate: null,
+        companyName: 'Example',
+        fromEmail: 'default@example.test',
+      }],
+      errors: [],
+    });
+
+    render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
+
+    expect(await screen.findByText(/ap@example\.test/)).toBeTruthy();
+    expect(screen.getByText(/finance@example\.test/)).toBeTruthy();
+    expect(screen.getByText('sendEmail.recipients.ccLabel')).toBeTruthy();
+  });
+
+  it('refuses to send or schedule a voided invoice even when its billing group has recipients', async () => {
+    mocks.recipients.mockResolvedValue({
+      recipients: [{
+        invoiceId: 'invoice-1',
+        invoiceNumber: 'INV-1',
+        clientName: 'Example',
+        invoiceStatus: 'cancelled',
+        recipientEmail: 'ap@example.test',
+        recipientName: 'Accounts Payable',
+        recipients: [
+          { email: 'ap@example.test', name: 'Accounts Payable' },
+          { email: 'finance@example.test', name: 'Finance' },
+        ],
+        recipientSource: 'billing_contact_group',
+        totalAmount: '10.00',
+        currencyCode: 'USD',
+        dueDate: null,
+        invoiceDate: null,
+        companyName: 'Example',
+        fromEmail: 'default@example.test',
+      }],
+      errors: [],
+    });
+
+    render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
+
+    expect(await screen.findByText('sendEmail.invoiceCancelledRefusal')).toBeTruthy();
+    expect(screen.queryByText(/finance@example\.test/)).toBeNull();
+    expect((document.getElementById('send-invoice-email-send') as HTMLButtonElement).disabled).toBe(true);
+    expect((document.getElementById('schedule-invoice-email') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('selects provider From by sentinel and sends without pinning the first saved sender when no route exists', async () => {
     mocks.senders.mockResolvedValue({
       senders: [

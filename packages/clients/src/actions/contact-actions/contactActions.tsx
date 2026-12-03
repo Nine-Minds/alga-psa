@@ -1781,7 +1781,8 @@ async function setInitialClientDefaultContact(
     throw new Error(`Client ${clientId} not found while setting its default contact`);
   }
   const properties = (client.properties ?? {}) as Record<string, unknown>;
-  if (typeof properties.primary_contact_id === 'string' && properties.primary_contact_id) {
+  const hasDefault = (key: string) => typeof properties[key] === 'string' && Boolean(properties[key]);
+  if (hasDefault('primary_contact_id') || hasDefault('primary_contact_group_id')) {
     return;
   }
   await db.table('clients').where({ client_id: clientId }).update({

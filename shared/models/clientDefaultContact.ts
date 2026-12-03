@@ -1,47 +1,128 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { assertContactGroupBelongsToClient } from './contactGroups';
 
 /**
- * The client's default contact (`clients.properties.primary_contact_id`), or null when it is
- * unset or no longer an active contact of that client.
+ * A client's default contact lives in `clients.properties`: either an
+ * individual (`primary_contact_id`) or a contact group
+ * (`primary_contact_group_id`) — never both. Automatic ticket creation (RMM
+ * alerts, inbound email) reads it through here so every surface applies the
+ * same validity rules.
+ */
+export interface ClientDefaultContactRefs {
+  contactId: string | null;
+  contactGroupId: string | null;
+}
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+export function readClientDefaultContactRefs(properties: unknown): ClientDefaultContactRefs {
+  let parsed: unknown = properties;
+  if (typeof properties === 'string') {
+    try {
+      parsed = JSON.parse(properties);
+    } catch {
+      console.warn('[clientDefaultContact] Invalid JSON in client properties; ignoring default contact.');
+      parsed = null;
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return { contactId: null, contactGroupId: null };
+  }
+  const { primary_contact_id: contactId, primary_contact_group_id: contactGroupId } = parsed as {
+    primary_contact_id?: unknown;
+    primary_contact_group_id?: unknown;
+  };
+  return {
+    contactId: nonEmptyString(contactId) ? contactId : null,
+    contactGroupId: nonEmptyString(contactGroupId) ? contactGroupId : null,
+  };
+}
+
+/**
+ * The client's default contact (`primary_contact_id`), or null when it is unset or no longer an
+ * active contact of that client.
  */
 export async function findValidClientDefaultContactId(
-  knexOrTrx: Knex | Knex.Transaction,
+  trx: Knex | Knex.Transaction,
   tenant: string,
-  clientId: string
+  clientId: string,
 ): Promise<string | null> {
   if (!clientId) return null;
-  const db = tenantDb(knexOrTrx, tenant);
-  const client = await db.table('clients')
+  const client = await tenantDb(trx, tenant).table('clients')
     .select('properties')
     .where({ client_id: clientId })
     .first<{ properties?: unknown } | undefined>();
-  let properties = client?.properties;
-  if (typeof properties === 'string') {
-    try {
-      properties = JSON.parse(properties);
-    } catch {
-      console.warn('[clientDefaultContact] Invalid JSON in client properties; ignoring default contact.');
-      return null;
-    }
-  }
-  const defaultContactId = properties && typeof properties === 'object'
-    ? (properties as { primary_contact_id?: unknown }).primary_contact_id
-    : undefined;
-  if (typeof defaultContactId !== 'string' || !defaultContactId) return null;
-  return findActiveClientContactId(knexOrTrx, tenant, clientId, defaultContactId);
+  const { contactId } = readClientDefaultContactRefs(client?.properties);
+  return contactId ? findActiveClientContactId(trx, tenant, clientId, contactId) : null;
 }
 
 /** The contact id when it is an active contact of the client, otherwise null. */
 export async function findActiveClientContactId(
-  knexOrTrx: Knex | Knex.Transaction,
+  trx: Knex | Knex.Transaction,
   tenant: string,
   clientId: string,
-  contactId: string
+  contactId: string,
 ): Promise<string | null> {
-  const contact = await tenantDb(knexOrTrx, tenant).table('contacts')
+  const row = await tenantDb(trx, tenant).table('contacts')
     .select('contact_name_id')
     .where({ client_id: clientId, contact_name_id: contactId, is_inactive: false })
-    .first<{ contact_name_id?: string } | undefined>();
-  return typeof contact?.contact_name_id === 'string' && contact.contact_name_id ? contact.contact_name_id : null;
+    .first();
+  const validatedId = (row as { contact_name_id?: unknown } | undefined)?.contact_name_id;
+  return nonEmptyString(validatedId) ? validatedId : null;
+}
+
+/** The group id when it exists, is active, and belongs to `clientId`; otherwise null. */
+export async function findActiveClientContactGroupId(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  groupId: string,
+): Promise<string | null> {
+  const row = await tenantDb(trx, tenant).table('contact_groups')
+    .select('group_id')
+    .where({ group_id: groupId, client_id: clientId, is_inactive: false })
+    .first();
+  const validatedId = (row as { group_id?: unknown } | undefined)?.group_id;
+  return nonEmptyString(validatedId) ? validatedId : null;
+}
+
+/**
+ * Write-side rule for client properties, applied only when the write touches a
+ * default contact key. merged is the properties object about to be stored and
+ * is updated in place: setting one default clears the other (the UI's
+ * exclusivity), setting both in one write is rejected, and a default group must
+ * be this client's.
+ */
+export async function applyClientDefaultContactProperties(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  incoming: unknown,
+  merged: Record<string, unknown> | null | undefined,
+): Promise<void> {
+  if (!incoming || typeof incoming !== 'object' || !merged) return;
+  const incomingRefs = readClientDefaultContactRefs(incoming);
+  const touchesContact = Object.prototype.hasOwnProperty.call(incoming, 'primary_contact_id');
+  const touchesGroup = Object.prototype.hasOwnProperty.call(incoming, 'primary_contact_group_id');
+  if (!touchesContact && !touchesGroup) return;
+
+  if (incomingRefs.contactId && incomingRefs.contactGroupId) {
+    throw new Error(
+      'A client default contact and default contact group are mutually exclusive; set either primary_contact_id or primary_contact_group_id, not both.',
+    );
+  }
+  if (incomingRefs.contactId) {
+    merged.primary_contact_group_id = '';
+  } else if (incomingRefs.contactGroupId) {
+    merged.primary_contact_id = '';
+    merged.primary_contact_name = '';
+  }
+
+  const { contactGroupId } = readClientDefaultContactRefs(merged);
+  if (contactGroupId) {
+    await assertContactGroupBelongsToClient(trx, tenant, contactGroupId, clientId);
+  }
 }

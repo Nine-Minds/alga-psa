@@ -163,6 +163,10 @@ export class InvoiceEmailHandler {
             throw new Error(`No valid email address found for ${client.client_name} (Invoice #${invoice.invoice_number})`);
           }
 
+          // A billing contact group is one message: first member in `to`, the rest cc'd.
+          const ccRecipients = resolved.recipients.slice(1);
+          const recipientList = resolved.recipients.map((r) => r.email).join(', ');
+
           // Create initial job detail records for both steps
           pdfDetailId = await jobService.createJobDetail(
             jobServiceId,
@@ -181,7 +185,7 @@ export class InvoiceEmailHandler {
             {
               invoiceId,
               recipientEmail,
-              details: `Preparing to send Invoice #${invoice.invoice_number} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
+              details: `Preparing to send Invoice #${invoice.invoice_number} to ${recipientName} (${recipientList}) at ${client.client_name}`
             }
           );
 
@@ -244,7 +248,7 @@ export class InvoiceEmailHandler {
           const emailProcessingDetails = {
             invoiceId,
             recipientEmail,
-            details: `Sending Invoice #${invoice.invoice_number} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
+            details: `Sending Invoice #${invoice.invoice_number} to ${recipientName} (${recipientList}) at ${client.client_name}`
           };
 
           await jobService.updateJobDetailRecord(
@@ -317,6 +321,7 @@ export class InvoiceEmailHandler {
               mailClass: 'billing',
               senderId: data.senderId,
               to: { email: recipientEmail, name: recipientName },
+              cc: ccRecipients.length > 0 ? ccRecipients : undefined,
               templateProcessor: new StaticTemplateProcessor(subject, html, text),
               attachments: [{ filename: `invoice_${invoice.invoice_number}.pdf`, content: buffer, contentType: 'application/pdf' }],
               entityType: 'invoice',
