@@ -44,7 +44,7 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   const db = tenantDb(knex, tenant);
 
   let jobs = await db.table('migration_jobs').orderBy('created_at', 'desc').limit(100);
-  for (const job of jobs.filter(row => row.state === 'queued' && row.job_id)) {
+  for (const job of jobs.filter(row => ['queued', 'applying'].includes(row.state) && row.job_id)) {
     await reconcileMigrationRunnerFailure(knex, tenant, job.migration_job_id);
   }
   jobs = await db.table('migration_jobs').orderBy('created_at', 'desc').limit(100);
