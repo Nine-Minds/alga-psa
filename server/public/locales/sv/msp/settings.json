@@ -2601,6 +2601,8 @@
         "loadJobs": "Det gick inte att läsa in migreringsjobben.",
         "loadJob": "Det gick inte att läsa in migreringsjobbet.",
         "jobNotFound": "Migreringsjobbet hittades inte.",
+        "cwFilesInvalid": "Välj alla sex icke-tomma CSV-filer från ConnectWise med de dokumenterade filnamnen.",
+        "cwFeedUnknown": "Okända filer: {{files}}. Använd endast de sex angivna CSV-filnamnen för ConnectWise.",
         "mspFilesInvalid": "Välj de åtta icke-tomma filerna med deras originalnamn.",
         "mspFeedMissing": "Flöden saknas: {{files}}. Lägg till dessa filer och välj hela uppsättningen igen.",
         "mspFeedDuplicate": "Dubbla flöden: {{files}}. Välj bara en fil per flöde, även om formaten skiljer sig åt.",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": ". Den här vyn uppdateras automatiskt.",
         "rejectedBody": "Paketet avvisades under granskningen. Inget mellanlagrades och inget kommer att importeras från det. Åtgärda paketet i källsystemet och ladda upp ett nytt.",
         "rejectionDetails": "Information om avvisningen"
+      },
+      "connectWise": {
+        "instructions": "Välj alla sex CSV-exporter från ConnectWise tillsammans: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Använd de dokumenterade kolumnrubrikerna. Ärendedatum, ursprungliga nummer, kommentarsdatum, kontaktreferenser och synlighet bevaras.",
+        "omissions": "Tidposter, avtal, fakturor, bilagor, dokument, tavlor, tekniker och arbetsflödesregler importeras inte. Mappa ärendestatusar, prioriteter och kategorier under Konfigurera.",
+        "accountHelp": "Återanvänd nyckeln för varje export från samma ConnectWise-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
       },
       "mspManager": {
         "source": "Importkälla",

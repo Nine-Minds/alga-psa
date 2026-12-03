@@ -408,3 +408,101 @@ describe('MSP Manager upload boundaries', () => {
     expect(() => validateMspManagerFiles(files.map((file) => ({ ...file, size: MAX_MIGRATION_PACKAGE_BYTES })))).toThrow('AMP_LIMIT_EXCEEDED');
   });
 });
+
+
+async function connectWiseRequest(options: { omit?: string; duplicate?: boolean; unknown?: string; reverse?: boolean; account?: string; truncated?: boolean; source?: string } = {}) {
+  const { readFile } = await import('node:fs/promises');
+  const { resolve } = await import('node:path');
+  const { CONNECTWISE_EXPORT_FILES } = await import('@/lib/migrations/connectWiseUpload');
+  const files = await Promise.all(CONNECTWISE_EXPORT_FILES.filter(name => name !== options.omit).map(async name => ({
+    name, data: await readFile(resolve('../packages/migration-connectors/fixtures/connectwise', name), 'utf8'),
+  })));
+  if (options.duplicate) files.push({ ...files[0], name: files[0].name.toUpperCase() });
+  if (options.unknown) files.push({ name: options.unknown, data: 'extra' });
+  if (options.reverse) files.reverse();
+  const body = files.map(file => file.data).join('');
+  return new Request('http://localhost/api/migrations/spreadsheet', { method: 'POST', headers: {
+    'x-amp-source': options.source ?? 'connectwise-psa-csv',
+    'x-amp-source-account': options.account ?? 'primary',
+    'x-amp-file-size': String(Buffer.byteLength(body)),
+    'x-amp-feed-files': JSON.stringify(files.map(file => ({ name: file.name, size: Buffer.byteLength(file.data) }))),
+  }, body: options.truncated ? body.slice(0, -5) : body });
+}
+
+describe('ConnectWise browser conversion', () => {
+  beforeEach(() => {
+    hoisted.insert.mockReturnValue({ returning: hoisted.insertReturning });
+    hoisted.insertReturning.mockResolvedValue([{ migration_job_id: 'job-cw' }]);
+    hoisted.insert.mockClear();
+    hoisted.staged.mockReset();
+    process.env.STORAGE_DEFAULT_PROVIDER = 'local';
+    delete process.env.STORAGE_LOCAL_MAX_FILE_SIZE;
+    clearCachedStorageConfig();
+    (MigrationStager as unknown as { hasImportableRecords: ReturnType<typeof vi.fn> }).hasImportableRecords.mockReturnValue(true);
+  });
+  it('converts all six exports with history, relationships and stable account identities', async () => {
+    const { AmpSqliteReader } = await import('@alga-psa/migration-sdk');
+    const packages: Record<string, any[]>[] = [];
+    const paths: string[] = [];
+    hoisted.staged.mockImplementation(async (path: string) => {
+      paths.push(path);
+      const reader = new AmpSqliteReader(path);
+      try { packages.push(Object.fromEntries(['organizations', 'locations', 'contacts', 'assets', 'tickets', 'ticket_comments'].map(table => [table, reader.allRows(table as never)]))); }
+      finally { reader.close(); }
+    });
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const first = await POST(await connectWiseRequest());
+    expect(first.status).toBe(201);
+    expect((await first.json()).conversionDiagnostics).toEqual(expect.any(Array));
+    const data = packages[0];
+    expect(data.organizations).toHaveLength(3);
+    expect(data.tickets).toHaveLength(6);
+    expect(data.ticket_comments).toHaveLength(8);
+    expect(data.tickets.find(row => row.source_ticket_number === '401')).toMatchObject({ created_at: '2026-01-05T09:30:00Z' });
+    expect(data.tickets.find(row => row.source_ticket_number === '404')).toMatchObject({ closed_at: '2026-01-14T16:30:00Z' });
+    expect(data.tickets.every(row => data.organizations.some(org => org.package_record_id === row.organization_package_record_id))).toBe(true);
+    expect(data.ticket_comments.every(row => row.created_at && data.tickets.some(ticket => ticket.package_record_id === row.ticket_package_record_id))).toBe(true);
+    expect(new Set(data.ticket_comments.map(row => row.is_internal))).toEqual(new Set([0, 1]));
+    const contactComment = data.ticket_comments.find(row => row.source_record_id === '501');
+    expect(data.contacts.some(row => row.package_record_id === contactComment.author_package_record_id)).toBe(true);
+    expect((await POST(await connectWiseRequest({reverse: true}))).status).toBe(201);
+    expect(packages[1]).toEqual(data);
+    expect((await POST(await connectWiseRequest({account: 'secondary'}))).status).toBe(201);
+    expect(packages[2].tickets[0].external_identifier_namespace).not.toEqual(data.tickets[0].external_identifier_namespace);
+    const { existsSync } = await import('node:fs');
+    expect(paths.every(path => !existsSync(path))).toBe(true);
+  });
+  it.each([
+    [{omit: 'ticket_notes.csv'}, 'AMP_CW_FEED_MISSING', ['ticket_notes.csv']],
+    [{duplicate: true}, 'AMP_CW_FEED_DUPLICATE', ['companies.csv']],
+    [{unknown: '../companies.csv'}, 'AMP_CW_FEED_UNKNOWN', ['../companies.csv']],
+    [{unknown: 'companies.xlsx'}, 'AMP_CW_FEED_UNKNOWN', ['companies.xlsx']],
+  ])('rejects invalid export sets before staging: %j', async (options, error, files) => {
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    const response = await POST(await connectWiseRequest(options as never));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({error, files});
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
+  it('rejects truncated bodies, invalid accounts and unknown connectors without creating jobs', async () => {
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    for (const options of [{truncated: true}, {account: '../invalid'}, {source: 'unknown-source'}]) {
+      expect((await POST(await connectWiseRequest(options))).status).toBe(400);
+    }
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
+  it('checks permission before conversion', async () => {
+    const { hasPermission } = await import('@alga-psa/auth');
+    vi.mocked(hasPermission).mockResolvedValueOnce(false);
+    const { POST } = await import('@/app/api/migrations/spreadsheet/route');
+    expect((await POST(await connectWiseRequest())).status).toBe(403);
+    expect(hoisted.insert).not.toHaveBeenCalled();
+  });
+  it('bounds file sizes and canonicalizes filenames', async () => {
+    const { validateConnectWiseFiles, CONNECTWISE_EXPORT_FILES } = await import('@/lib/migrations/connectWiseUpload');
+    const files = CONNECTWISE_EXPORT_FILES.map(name => ({name, size: 1}));
+    expect(validateConnectWiseFiles(files.map(file => ({...file, name: file.name.toUpperCase()})))).toEqual(files);
+    expect(() => validateConnectWiseFiles(files.map(file => ({...file, size: 0})))).toThrow('AMP_CW_FILES_INVALID');
+    expect(() => validateConnectWiseFiles(files.map(file => ({...file, size: Number.MAX_SAFE_INTEGER})))).toThrow('AMP_LIMIT_EXCEEDED');
+  });
+});

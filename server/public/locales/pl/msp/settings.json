@@ -2605,6 +2605,8 @@
         "loadJobs": "Nie udało się załadować zadań migracji w tle.",
         "loadJob": "Nie udało się załadować zadania migracji w tle.",
         "jobNotFound": "Nie znaleziono zadania migracji w tle.",
+        "cwFilesInvalid": "Wybierz wszystkie sześć niepustych plików CSV ConnectWise z udokumentowanymi nazwami.",
+        "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko sześciu wymienionych nazw plików CSV ConnectWise.",
         "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",
         "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
         "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
@@ -2824,6 +2826,11 @@
         "inspectingRefresh": ". Ten widok odświeża się automatycznie.",
         "rejectedBody": "Ten pakiet został odrzucony podczas sprawdzania; nie przygotowano żadnych danych i nic nie zostanie z niego zaimportowane. Popraw pakiet w systemie źródłowym i prześlij nowy.",
         "rejectionDetails": "Szczegóły odrzucenia"
+      },
+      "connectWise": {
+        "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane.",
+        "omissions": "Wpisy czasu, umowy, faktury, załączniki, dokumenty, tablice, technicy i reguły przepływu pracy nie są importowane. Przypisz statusy, priorytety i kategorie zgłoszeń podczas konfiguracji.",
+        "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "mspManager": {
         "source": "Źródło importu",

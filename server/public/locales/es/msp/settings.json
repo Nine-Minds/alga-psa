@@ -2601,6 +2601,8 @@
         "loadJobs": "No se pudieron cargar los trabajos de migración.",
         "loadJob": "No se pudo cargar el trabajo de migración.",
         "jobNotFound": "No se encontró el trabajo de migración.",
+        "cwFilesInvalid": "Seleccione los seis archivos CSV de ConnectWise no vacíos con los nombres documentados.",
+        "cwFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo los seis nombres de archivo CSV de ConnectWise indicados.",
         "mspFilesInvalid": "Seleccione los ocho archivos no vacíos con sus nombres originales.",
         "mspFeedMissing": "Faltan fuentes: {{files}}. Añada estos archivos y seleccione de nuevo el conjunto completo.",
         "mspFeedDuplicate": "Fuentes duplicadas: {{files}}. Seleccione solo un archivo por fuente, aunque los formatos sean distintos.",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": ". Esta vista se actualiza automáticamente.",
         "rejectedBody": "Este paquete se rechazó durante la inspección; no se preparó ningún registro ni se importará nada de él. Corrija el paquete en el sistema de origen y suba uno nuevo.",
         "rejectionDetails": "Detalles del rechazo"
+      },
+      "connectWise": {
+        "instructions": "Seleccione juntos los seis archivos CSV exportados de ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use los encabezados de columna documentados. Se conservan las fechas y los números originales de los tickets, las fechas de los comentarios, las referencias a contactos y la visibilidad.",
+        "omissions": "No se importan registros de tiempo, acuerdos, facturas, adjuntos, documentos, tableros, técnicos ni reglas de flujo de trabajo. Asigne los estados, prioridades y categorías de los tickets durante la configuración.",
+        "accountHelp": "Reutilice esta clave para cada exportación de la misma cuenta de ConnectWise, incluidas las correcciones. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
       },
       "mspManager": {
         "source": "Origen de importación",

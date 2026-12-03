@@ -2601,6 +2601,8 @@
         "loadJobs": "Migrationsjobs konnten nicht geladen werden.",
         "loadJob": "Der Migrationsjob konnte nicht geladen werden.",
         "jobNotFound": "Migrationsjob nicht gefunden.",
+        "cwFilesInvalid": "Wählen Sie alle sechs nicht leeren ConnectWise-CSV-Dateien mit den dokumentierten Dateinamen aus.",
+        "cwFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die sechs aufgeführten ConnectWise-CSV-Dateinamen.",
         "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",
         "mspFeedMissing": "Fehlende Feeds: {{files}}. Ergänzen Sie diese Dateien und wählen Sie den vollständigen Satz erneut aus.",
         "mspFeedDuplicate": "Doppelte Feeds: {{files}}. Wählen Sie auch bei verschiedenen Formaten nur eine Datei pro Feed aus.",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": ". Diese Ansicht wird automatisch aktualisiert.",
         "rejectedBody": "Dieses Paket wurde bei der Prüfung abgelehnt; es wurden keine Daten bereitgestellt und es werden keine Daten daraus importiert. Korrigieren Sie das Paket im Quellsystem und laden Sie ein neues hoch.",
         "rejectionDetails": "Details zur Ablehnung"
+      },
+      "connectWise": {
+        "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten.",
+        "omissions": "Zeiteinträge, Vereinbarungen, Rechnungen, Anhänge, Dokumente, Boards, Techniker und Workflow-Regeln werden nicht importiert. Ordnen Sie Ticketstatus, Prioritäten und Kategorien bei der Konfiguration zu.",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben ConnectWise-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
       "mspManager": {
         "source": "Importquelle",

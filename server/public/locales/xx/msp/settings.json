@@ -2601,6 +2601,8 @@
         "loadJobs": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ḿīɠřȧŧīȯƞ ĵȯƀş.⟧",
         "loadJob": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŧħḗ ḿīɠřȧŧīȯƞ ĵȯƀ.⟧",
         "jobNotFound": "⟦Ḿīɠřȧŧīȯƞ ĵȯƀ ƞȯŧ ƒȯŭƞḓ.⟧",
+        "cwFilesInvalid": "Select all six non-empty ConnectWise CSV files with their documented filenames.",
+        "cwFeedUnknown": "Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.",
         "mspFilesInvalid": "⟦Şḗŀḗƈŧ ŧħḗ ḗīɠħŧ ƞȯƞ-ḗḿƥŧẏ ƒḗḗḓ ƒīŀḗş ẇīŧħ ŧħḗīř ȯřīɠīƞȧŀ ƒīŀḗƞȧḿḗş.⟧",
         "mspFeedMissing": "⟦Ḿīşşīƞɠ ƒḗḗḓş: {{files}}. Ȧḓḓ ŧħḗşḗ ƒīŀḗş ȧƞḓ şḗŀḗƈŧ ŧħḗ ƈȯḿƥŀḗŧḗ şḗŧ ȧɠȧīƞ.⟧",
         "mspFeedDuplicate": "⟦Ḓŭƥŀīƈȧŧḗ ƒḗḗḓş: {{files}}. Şḗŀḗƈŧ ȯƞŀẏ ȯƞḗ ƒīŀḗ ƥḗř ƒḗḗḓ, ḗṽḗƞ ẇħḗƞ ƒȯřḿȧŧş ḓīƒƒḗř.⟧",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": "⟦. Ŧħīş ṽīḗẇ řḗƒřḗşħḗş ȧŭŧȯḿȧŧīƈȧŀŀẏ.⟧",
         "rejectedBody": "⟦Ŧħīş ƥȧƈķȧɠḗ ẇȧş řḗĵḗƈŧḗḓ ḓŭřīƞɠ īƞşƥḗƈŧīȯƞ; ƞȯŧħīƞɠ ẇȧş şŧȧɠḗḓ ȧƞḓ ƞȯŧħīƞɠ ẇīŀŀ ƀḗ īḿƥȯřŧḗḓ ƒřȯḿ īŧ. Ƒīẋ ŧħḗ ƥȧƈķȧɠḗ īƞ ŧħḗ şȯŭřƈḗ şẏşŧḗḿ ȧƞḓ ŭƥŀȯȧḓ ȧ ƞḗẇ ȯƞḗ.⟧",
         "rejectionDetails": "⟦Řḗĵḗƈŧīȯƞ ḓḗŧȧīŀş⟧"
+      },
+      "connectWise": {
+        "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved.",
+        "omissions": "Time entries, agreements, invoices, attachments, documents, boards, technicians and workflow rules are not imported. Map ticket statuses, priorities and categories during Configure.",
+        "accountHelp": "⟦Řḗŭşḗ ŧħīş ķḗẏ ƒȯř ḗṽḗřẏ ḗẋƥȯřŧ ƒřȯḿ ŧħḗ şȧḿḗ ḾŞƤ Ḿȧƞȧɠḗř ȧƈƈȯŭƞŧ, īƞƈŀŭḓīƞɠ ƈȯřřḗƈŧḗḓ ḗẋƥȯřŧş. Ŭşḗ ȧ ḓīƒƒḗřḗƞŧ ķḗẏ ȯƞŀẏ ƒȯř ȧ ḓīƒƒḗřḗƞŧ ȧƈƈȯŭƞŧ. Ȧŀřḗȧḓẏ īḿƥȯřŧḗḓ řḗƈȯřḓş ȧřḗ şķīƥƥḗḓ, ƞȯŧ ŭƥḓȧŧḗḓ.⟧"
       },
       "mspManager": {
         "source": "⟦Īḿƥȯřŧ şȯŭřƈḗ⟧",

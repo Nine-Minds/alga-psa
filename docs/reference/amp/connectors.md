@@ -101,6 +101,14 @@ never silently discarded. See [cli.md](cli.md) for exit codes.
 
 ### `connectwise-psa-csv`
 
+In Settings > Migrations, choose **Upload package → ConnectWise PSA (Manage)**
+and select all six CSV exports together: `companies.csv`, `sites.csv`,
+`contacts.csv`, `service_tickets.csv`, `ticket_notes.csv`, and `configurations.csv`.
+Use the documented connector headers. Keep the source account key unchanged for
+later exports from that instance; already imported records are skipped. The
+browser converts and stages the package before Configure, Preflight, and Apply.
+The CLI converter remains available for offline conversion.
+
 Converts a directory of ConnectWise PSA CSV exports (companies, sites,
 contacts, service tickets, ticket notes, configurations — exact filenames and
 columns in `packages/migration-connectors/src/connectwise/README.md`).

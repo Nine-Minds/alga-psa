@@ -2601,6 +2601,8 @@
         "loadJobs": "Failed to load migration jobs.",
         "loadJob": "Failed to load the migration job.",
         "jobNotFound": "Migration job not found.",
+        "cwFilesInvalid": "Select all six non-empty ConnectWise CSV files with their documented filenames.",
+        "cwFeedUnknown": "Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.",
         "mspFilesInvalid": "Select the eight non-empty feed files with their original filenames.",
         "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
         "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": ". This view refreshes automatically.",
         "rejectedBody": "This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.",
         "rejectionDetails": "Rejection details"
+      },
+      "connectWise": {
+        "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved.",
+        "omissions": "Time entries, agreements, invoices, attachments, documents, boards, technicians and workflow rules are not imported. Map ticket statuses, priorities and categories during Configure.",
+        "accountHelp": "Reuse this key for every export from the same ConnectWise account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
       "mspManager": {
         "source": "Import source",

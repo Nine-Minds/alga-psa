@@ -16,6 +16,7 @@ import {
   migrationUploadErrorCode,
 } from '@/lib/migrations/migrationUploadErrors';
 import { MspManagerUploadError, mspManagerImportNamespace, validateMspManagerFiles, receiveMspManagerFiles, type FeedUpload } from '@/lib/migrations/mspManagerUpload';
+import { validateConnectWiseFiles } from '@/lib/migrations/connectWiseUpload';
 import { spreadsheetImportNamespace } from '@/lib/migrations/spreadsheetNamespace';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_MAX_PACKAGE_BYTES } from '../upload/route';
@@ -28,21 +29,24 @@ const ENTITY_TYPES = new Set(['organizations', 'locations', 'contacts', 'tickets
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user?.tenant || !(await hasPermission(user, 'import_export', 'manage'))) return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
-  const mspManager = request.headers.get('x-amp-source') === 'mspmanager-odata';
+  const source = request.headers.get('x-amp-source') ?? 'generic';
+  if (!['generic', 'mspmanager-odata', 'connectwise-psa-csv'].includes(source)) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  const connectWise = source === 'connectwise-psa-csv';
+  const sourceExport = source !== 'generic';
   let feedFiles: FeedUpload[] = [];
-  let mspNamespace: string | undefined;
-  if (mspManager) {
+  let sourceNamespace: string | undefined;
+  if (sourceExport) {
     try {
-      mspNamespace = mspManagerImportNamespace(user.tenant, request.headers.get('x-amp-source-account') ?? 'default');
-      feedFiles = validateMspManagerFiles(JSON.parse(request.headers.get('x-amp-feed-files') ?? 'null'));
+      sourceNamespace = mspManagerImportNamespace(user.tenant, request.headers.get('x-amp-source-account') ?? 'default');
+      feedFiles = (connectWise ? validateConnectWiseFiles : validateMspManagerFiles)(JSON.parse(request.headers.get('x-amp-feed-files') ?? 'null'));
     }
-    catch (error) { return NextResponse.json({ error: error instanceof MspManagerUploadError ? error.code : 'AMP_MSP_FILES_INVALID', files: error instanceof MspManagerUploadError ? error.files : [] }, { status: 400 }); }
+    catch (error) { return NextResponse.json({ error: error instanceof MspManagerUploadError ? error.code : connectWise ? 'AMP_CW_FILES_INVALID' : 'AMP_MSP_FILES_INVALID', files: error instanceof MspManagerUploadError ? error.files : [] }, { status: 400 }); }
   }
-  const encodedName = request.headers.get('x-amp-file-name'); const name = mspManager ? 'MSP-Manager' : encodedName ? decodeURIComponent(encodedName) : '';
+  const encodedName = request.headers.get('x-amp-file-name'); const name = sourceExport ? (connectWise ? 'ConnectWise-PSA' : 'MSP-Manager') : encodedName ? decodeURIComponent(encodedName) : '';
   const entityType = request.headers.get('x-amp-entity-type') ?? '';
   const declaredSizeHeader = request.headers.get('x-amp-file-size');
   const declaredSize = declaredSizeHeader === null ? NaN : Number(declaredSizeHeader);
-  if (!request.body || !name || (!mspManager && !ENTITY_TYPES.has(entityType)) || declaredSizeHeader === null || !/^\d+$/.test(declaredSizeHeader) || !Number.isSafeInteger(declaredSize) || declaredSize <= 0 || declaredSize > AMP_MAX_PACKAGE_BYTES || (!mspManager && !/\.(csv|xlsx)$/i.test(name)) || (mspManager && feedFiles.reduce((sum, file) => sum + file.size, 0) !== declaredSize)) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  if (!request.body || !name || (!sourceExport && !ENTITY_TYPES.has(entityType)) || declaredSizeHeader === null || !/^\d+$/.test(declaredSizeHeader) || !Number.isSafeInteger(declaredSize) || declaredSize <= 0 || declaredSize > AMP_MAX_PACKAGE_BYTES || (!sourceExport && !/\.(csv|xlsx)$/i.test(name)) || (sourceExport && feedFiles.reduce((sum, file) => sum + file.size, 0) !== declaredSize)) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
   const directory = await mkdtemp(join(tmpdir(), 'amp-spreadsheet-'));
   const inputPath = join(directory, name.toLowerCase().endsWith('.xlsx') ? 'source.xlsx' : 'source.csv');
   const outputPath = join(directory, 'converted.amp');
@@ -58,10 +62,11 @@ export async function POST(request: Request) {
     // the whole ingest runs inside the session user's tenant context.
     return await runWithTenant(user.tenant, async () => {
       let conversionDiagnostics: unknown[] = [];
-      if (mspManager) {
+      if (sourceExport) {
         await receiveMspManagerFiles(request.body as ReadableStream<Uint8Array>, feedFiles, directory);
-        const { mspManagerODataConnector } = await import('@alga-psa/migration-connectors');
-        const conversion = await mspManagerODataConnector.produce({ inputDir: directory, outputPath, namespace: mspNamespace! });
+        const { mspManagerODataConnector, connectwisePsaCsvConnector } = await import('@alga-psa/migration-connectors');
+        const connector = connectWise ? connectwisePsaCsvConnector : mspManagerODataConnector;
+        const conversion = await connector.produce({ inputDir: directory, outputPath, namespace: sourceNamespace! });
         conversionDiagnostics = conversion.diagnostics ?? [];
       } else {
         await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));

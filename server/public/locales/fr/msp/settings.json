@@ -2601,6 +2601,8 @@
         "loadJobs": "Impossible de charger les tâches de migration en arrière-plan.",
         "loadJob": "Impossible de charger la tâche de migration en arrière-plan.",
         "jobNotFound": "Tâche de migration en arrière-plan introuvable.",
+        "cwFilesInvalid": "Sélectionnez les six fichiers CSV ConnectWise non vides avec les noms documentés.",
+        "cwFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les six noms de fichiers CSV ConnectWise indiqués.",
         "mspFilesInvalid": "Sélectionnez les huit fichiers non vides avec leurs noms d’origine.",
         "mspFeedMissing": "Flux manquants : {{files}}. Ajoutez ces fichiers et sélectionnez à nouveau l’ensemble complet.",
         "mspFeedDuplicate": "Flux en double : {{files}}. Sélectionnez un seul fichier par flux, même si les formats diffèrent.",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": ". Cette vue s’actualise automatiquement.",
         "rejectedBody": "Ce paquet a été rejeté lors de l’inspection ; aucun enregistrement n’a été préparé et aucune donnée n’en sera importée. Corrigez le paquet dans le système source et téléversez-en un nouveau.",
         "rejectionDetails": "Détails du rejet"
+      },
+      "connectWise": {
+        "instructions": "Sélectionnez ensemble les six exports CSV ConnectWise : companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Utilisez les en-têtes de colonnes documentés. Les dates et numéros d’origine des tickets, les dates des commentaires, les références aux contacts et la visibilité sont conservés.",
+        "omissions": "Les saisies de temps, accords, factures, pièces jointes, documents, tableaux, techniciens et règles de workflow ne sont pas importés. Associez les statuts, priorités et catégories des tickets lors de la configuration.",
+        "accountHelp": "Réutilisez cette clé pour chaque export du même compte ConnectWise, y compris les corrections. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
       },
       "mspManager": {
         "source": "Source de l’import",

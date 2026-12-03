@@ -243,11 +243,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
   }, [onUploaded, resetUploadState, stagedJobId]);
 
   const handleUpload = useCallback(async () => {
-    const mspManager = source === 'mspmanager-odata';
-    if (!file && !mspManager) {
+    const sourceExport = source !== 'generic';
+    if (!file && !sourceExport) {
       return;
     }
-    if ((mspManager ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size) > MAX_MIGRATION_PACKAGE_BYTES) {
+    if ((sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size) > MAX_MIGRATION_PACKAGE_BYTES) {
       setUploadError(t('importExport.migration.upload.tooLarge', { defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', megabytes: MAX_PACKAGE_MEGABYTES }));
       return;
     }
@@ -258,17 +258,17 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
     setStageDiagnostics(null);
     setStagedJobId(null);
     try {
-      const spreadsheet = mspManager || /\.(csv|xlsx)$/i.test(file!.name);
+      const spreadsheet = sourceExport || /\.(csv|xlsx)$/i.test(file!.name);
       const response = await fetch(spreadsheet ? '/api/migrations/spreadsheet' : '/api/migrations/upload', {
         method: 'POST',
         headers: {
           'content-type': file?.type || 'application/vnd.alga.amp+zip',
-          'x-amp-file-size': String(mspManager ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size),
-          'x-amp-file-name': encodeURIComponent(file?.name ?? 'MSP-Manager'),
+          'x-amp-file-size': String(sourceExport ? feedFiles.reduce((sum, item) => sum + item.size, 0) : file!.size),
+          'x-amp-file-name': encodeURIComponent(file?.name ?? source),
           ...(spreadsheet ? { 'x-amp-entity-type': entityType } : {}),
-          ...(mspManager ? { 'x-amp-source': source, 'x-amp-source-account': sourceAccount, 'x-amp-feed-files': JSON.stringify(feedFiles.map(({ name, size }) => ({ name, size }))) } : {}),
+          ...(sourceExport ? { 'x-amp-source': source, 'x-amp-source-account': sourceAccount, 'x-amp-feed-files': JSON.stringify(feedFiles.map(({ name, size }) => ({ name, size }))) } : {}),
         },
-        body: mspManager ? new Blob(feedFiles) : file,
+        body: sourceExport ? new Blob(feedFiles) : file,
       });
       const result = await response.json();
       if (!response.ok) {
@@ -312,14 +312,15 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
           <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value); }} options={[
             { value: 'generic', label: t('importExport.migration.mspManager.generic') },
             { value: 'mspmanager-odata', label: 'N-able MSP Manager' },
+            { value: 'connectwise-psa-csv', label: 'ConnectWise PSA (Manage)' },
           ]} />
-          {source === 'mspmanager-odata' && <>
-            <p className="text-sm">{t('importExport.migration.mspManager.instructions')}</p>
+          {source !== 'generic' && <>
+            <p className="text-sm">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
             <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
             <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading}
               onChange={(event) => setSourceAccount(event.target.value)} />
-            <p className="text-xs text-muted-foreground">{t('importExport.migration.mspManager.accountHelp')}</p>
-            <p className="text-xs text-muted-foreground">{t('importExport.migration.mspManager.omissions')}</p>
+            <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.accountHelp' : 'importExport.migration.mspManager.accountHelp')}</p>
+            <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}</p>
           </>}
           <div className="space-y-2">
             <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
@@ -327,8 +328,8 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
               id="amp-package-file-input"
               type="file"
               key={source}
-              multiple={source === 'mspmanager-odata'}
-              accept={source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
+              multiple={source !== 'generic'}
+              accept={source === 'connectwise-psa-csv' ? '.csv' : source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
               disabled={isUploading}
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
@@ -400,7 +401,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                       <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
                         {diagnostic.code}
                       </Badge>
-                      <span className="break-words">{source === 'mspmanager-odata' ? translateConversionDiagnostic(diagnostic, t) : diagnostic.message}</span>
+                      <span className="break-words">{source !== 'generic' ? translateConversionDiagnostic(diagnostic, t) : diagnostic.message}</span>
                     </li>
                   ))}
                 </ul>
@@ -421,7 +422,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                 ? t('importExport.migration.actions.close', { defaultValue: 'Close' })
                 : t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
-            <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={(source === 'mspmanager-odata' ? feedFiles.length === 0 : !file) || isUploading}>
+            <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={(source !== 'generic' ? feedFiles.length === 0 : !file) || isUploading}>
               {isUploading ? (
                 <span className="flex items-center gap-2">
                   <Spinner size="sm" />

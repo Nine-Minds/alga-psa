@@ -2601,6 +2601,8 @@
         "loadJobs": "Migratieachtergrondtaken konden niet worden geladen.",
         "loadJob": "De migratieachtergrondtaak kon niet worden geladen.",
         "jobNotFound": "Migratieachtergrondtaak niet gevonden.",
+        "cwFilesInvalid": "Selecteer alle zes niet-lege ConnectWise CSV-bestanden met de gedocumenteerde bestandsnamen.",
+        "cwFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de zes vermelde ConnectWise CSV-bestandsnamen.",
         "mspFilesInvalid": "Selecteer de acht niet-lege bestanden met hun originele namen.",
         "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
         "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": ". Deze weergave wordt automatisch vernieuwd.",
         "rejectedBody": "Dit pakket is tijdens de inspectie afgewezen; er zijn geen records klaargezet en er wordt niets uit geïmporteerd. Corrigeer het pakket in het bronsysteem en upload een nieuw pakket.",
         "rejectionDetails": "Details van de afwijzing"
+      },
+      "connectWise": {
+        "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden.",
+        "omissions": "Tijdregistraties, overeenkomsten, facturen, bijlagen, documenten, borden, technici en workflowregels worden niet geïmporteerd. Koppel ticketstatussen, prioriteiten en categorieën tijdens de configuratie.",
+        "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde ConnectWise-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
       "mspManager": {
         "source": "Importbron",

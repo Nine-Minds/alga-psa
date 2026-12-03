@@ -2601,6 +2601,8 @@
         "loadJobs": "Impossibile caricare i job di migrazione.",
         "loadJob": "Impossibile caricare il job di migrazione.",
         "jobNotFound": "Job di migrazione non trovato.",
+        "cwFilesInvalid": "Seleziona tutti e sei i file CSV ConnectWise non vuoti con i nomi documentati.",
+        "cwFeedUnknown": "File non riconosciuti: {{files}}. Usa solo i sei nomi di file CSV ConnectWise elencati.",
         "mspFilesInvalid": "Seleziona gli otto file non vuoti con i nomi originali.",
         "mspFeedMissing": "Feed mancanti: {{files}}. Aggiungi questi file e seleziona di nuovo il gruppo completo.",
         "mspFeedDuplicate": "Feed duplicati: {{files}}. Seleziona un solo file per feed, anche se i formati sono diversi.",
@@ -2816,6 +2818,11 @@
         "inspectingRefresh": ". Questa vista si aggiorna automaticamente.",
         "rejectedBody": "Questo pacchetto è stato rifiutato durante l'ispezione; non è stato preparato alcun record e non verrà importato nulla dal pacchetto. Correggi il pacchetto nel sistema di origine e caricane uno nuovo.",
         "rejectionDetails": "Dettagli del rifiuto"
+      },
+      "connectWise": {
+        "instructions": "Seleziona insieme tutti e sei gli export CSV di ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Usa le intestazioni di colonna documentate. Vengono conservati date e numeri originali dei ticket, date dei commenti, riferimenti ai contatti e visibilità.",
+        "omissions": "Non vengono importati registrazioni del tempo, accordi, fatture, allegati, documenti, bacheche, tecnici e regole del flusso di lavoro. Associa stati, priorità e categorie dei ticket durante la configurazione.",
+        "accountHelp": "Riutilizzare questa chiave per ogni esportazione dello stesso account ConnectWise, incluse le correzioni. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
       },
       "mspManager": {
         "source": "Origine importazione",

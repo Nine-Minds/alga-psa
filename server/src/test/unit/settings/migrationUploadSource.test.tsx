@@ -85,3 +85,44 @@ it('renders conversion diagnostics from codes and parameters instead of connecto
   expect(screen.getByText(/TicketsView.csv · Row 4: Required fields are missing: title/)).toBeInTheDocument();
   expect(screen.queryByText(/DO NOT DISPLAY/)).toBeNull();
 });
+
+
+it('uploads ConnectWise exports together and resets them when switching to N-able', async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-cw', state: 'needs_configuration' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource('connectwise-psa-csv');
+  expect(screen.getByText(/Select all six ConnectWise CSV exports/)).toBeInTheDocument();
+  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('accept', '.csv');
+  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('multiple');
+  expect(document.getElementById('amp-spreadsheet-entity')).toBeNull();
+  const files = ['companies', 'sites', 'contacts', 'service_tickets', 'ticket_notes', 'configurations'].map(name => new File(['header\nvalue'], `${name}.csv`));
+  chooseFiles(files);
+  selectSource('mspmanager-odata');
+  expect(screen.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
+  selectSource('connectwise-psa-csv');
+  chooseFiles(files);
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'cw-primary' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-cw'));
+  const [url, request] = fetch.mock.calls[0];
+  expect(url).toBe('/api/migrations/spreadsheet');
+  expect(request.headers['x-amp-source']).toBe('connectwise-psa-csv');
+  expect(request.headers['x-amp-source-account']).toBe('cw-primary');
+  expect(JSON.parse(request.headers['x-amp-feed-files'])).toEqual(files.map(({name, size}) => ({name, size})));
+  expect(request.body.size).toBe(files.reduce((sum, file) => sum + file.size, 0));
+});
+
+it('shows the missing ConnectWise filenames without navigating to a job', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'AMP_CW_FEED_MISSING', files: ['ticket_notes.csv'] }) }));
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource('connectwise-psa-csv');
+  chooseFiles([new File(['header'], 'companies.csv')]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  expect(await screen.findByText(/Missing feeds: ticket_notes.csv/)).toBeInTheDocument();
+  expect(onSelectJob).not.toHaveBeenCalled();
+});

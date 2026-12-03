@@ -245,7 +245,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       );
     }
 
-    return { manifest: result.manifest, rowCounts: result.rowCounts };
+    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics };
   },
 };
 
