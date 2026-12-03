@@ -6,4 +6,4 @@ export {
   isClipboardImageMimeType,
   renameClipboardImageForUpload,
   validateClipboardImageFile,
-} from '@alga-psa/ui/editor';
+} from '@alga-psa/ui/editor/clipboardImageUtils';

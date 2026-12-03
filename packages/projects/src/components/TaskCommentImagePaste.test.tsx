@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import React, { useRef, useState } from 'react';
-import { fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TaskCommentForm } from './TaskCommentForm';
 import TaskComment from './TaskComment';
@@ -62,7 +62,10 @@ function render(component: React.ReactElement) {
   });
 }
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
 
 function comment(overrides: Partial<IProjectTaskCommentWithUser> = {}): IProjectTaskCommentWithUser {
   return {
@@ -97,6 +100,7 @@ describe('Project Task comment image paste', () => {
 
   it('supports paste when the editor mounted before current-user loading completed', async () => {
     mocks.upload.mockResolvedValue({ success: true, document: { document_id: 'late-draft', file_id: 'late-file', document_name: 'clipboard.png', mime_type: 'image/png' } });
+    mocks.discard.mockResolvedValue({ deletedDocumentIds: ['late-draft'], failures: [] });
     const props = { taskId: 'task-1', projectId: 'project-1', onCommentAdded: vi.fn() };
     const { rerender, unmount } = render(<TaskCommentForm {...props} />);
     rerender(<TaskCommentForm {...props} userId="user-1" />);

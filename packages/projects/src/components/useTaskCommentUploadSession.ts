@@ -1,4 +1,4 @@
-import { useRichTextUploadSession } from '@alga-psa/ui/editor';
+import { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
 import { discardProjectTaskCommentAttachmentDrafts } from '../actions/projectTaskCommentAttachmentDraftActions';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 

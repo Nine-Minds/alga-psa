@@ -20,6 +20,8 @@ afterAll(() => {
 });
 import userEvent from '@testing-library/user-event';
 import TaskCommentThread from './TaskCommentThread';
+import { ProjectDataSourceProvider } from '../context/ProjectDataSourceContext';
+import { nativeProjectDataSource } from '../lib/nativeProjectDataSource';
 import type { IProjectTaskCommentWithUser } from '@alga-psa/types';
 
 const NOTE = JSON.stringify([
@@ -35,7 +37,6 @@ const taskStore = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/ui/editor', () => ({
   hasEditorContent: (blocks: any[]) => blocks.some(block => block.type === 'image' || block.content?.some((item: any) => item.type !== 'text' || item.text?.trim())),
-  useRichTextUploadSession: (options: any) => ({ uploadFile: vi.fn(), resetDraftTracking: vi.fn(), reconcileDraftUploads: vi.fn(), requestDiscard: options.onDiscard, isUploading: false, isDeletingDraftImages: false }),
   DEFAULT_BLOCK: [
     {
       type: 'paragraph',
@@ -193,7 +194,11 @@ describe('TaskCommentThread threaded replies', () => {
       }),
     ];
 
-    render(<TaskCommentThread taskId="task-1" projectId="project-1" />);
+    render(
+      <ProjectDataSourceProvider dataSource={{ ...nativeProjectDataSource, uploadTaskCommentDocument: vi.fn() }}>
+        <TaskCommentThread taskId="task-1" projectId="project-1" />
+      </ProjectDataSourceProvider>
+    );
 
     expect(await screen.findByTestId('task-comment-reply-1')).toBeInTheDocument();
 

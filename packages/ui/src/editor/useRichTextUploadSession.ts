@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { isActionPermissionError } from '../lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import {
   createClipboardImageFilename,

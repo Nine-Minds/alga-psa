@@ -1,2 +1,2 @@
-export { documentViewUrl, resolveDocumentViewUrl } from '@alga-psa/ui/editor';
-export type { DocumentViewUrlInput, DocumentViewUrlResolverInput } from '@alga-psa/ui/editor';
+export { documentViewUrl, resolveDocumentViewUrl } from '@alga-psa/ui/editor/documentViewUrl';
+export type { DocumentViewUrlInput, DocumentViewUrlResolverInput } from '@alga-psa/ui/editor/documentViewUrl';

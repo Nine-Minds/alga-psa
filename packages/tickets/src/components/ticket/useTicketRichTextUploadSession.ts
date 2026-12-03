@@ -3,7 +3,7 @@
 import { useTicketDataSource } from './TicketDataSourceContext';
 import { useMemo } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useRichTextUploadSession, type RichTextDraftClipboardImage } from '@alga-psa/ui/editor';
+import { useRichTextUploadSession, type RichTextDraftClipboardImage } from '@alga-psa/ui/editor/useRichTextUploadSession';
 import { toast } from 'react-hot-toast';
 
 export type TicketRichTextDraftClipboardImage = RichTextDraftClipboardImage;

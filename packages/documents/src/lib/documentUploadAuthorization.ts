@@ -5,7 +5,6 @@
  * Not part of the `'use server'` action module: it must not become a client-callable action.
  */
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
 import type { IUser } from '@alga-psa/types';
 import { hasPermission } from '@alga-psa/auth';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -39,14 +38,13 @@ export async function assertDocumentUploadAllowed(
     } else if (options.projectTaskId) {
       const canWriteTaskComment = await hasPermission(user, 'project_task', 'create') ||
         await hasPermission(user, 'project_task', 'update');
-      const task = await tenantDb(knex, tenant).table('project_tasks')
-        .where({ task_id: options.projectTaskId }).select('task_id').first();
-      if (!canWriteTaskComment || !task) throw new Error('Permission denied: Cannot attach files to this project task');
+      if (!canWriteTaskComment) throw new Error('Permission denied: Cannot attach files to this project task');
     } else {
       throw new Error('Comment attachment drafts require a ticket or project task');
     }
   }
 
+  // The target gate also checks that a project task exists and that its owning project allows the update.
   if (!await canUploadDocument(user, options)) {
     return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
   }
