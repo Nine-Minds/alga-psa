@@ -49,8 +49,10 @@ hostnames, or device data belong in the repository or its fixtures.
   scoped by product and company. ITDR alerts need not have a device ID.
 
 The alert observation shape is an **internal contract**, not an asserted Xcitium
-API payload. No webhook, poller, or server action exposes it. It must be connected
-to a verified transport before alert automation can be advertised or used.
+API payload. No webhook, poller, or server action exposes it. The security-list reader
+below is research code for an endpoint that support has since confirmed is internal.
+It must not be enabled as a production poller. Alert automation requires a supported
+source, such as a vendor-confirmed webhook with an appropriate payload.
 
 ## Runtime boundary
 
@@ -171,6 +173,75 @@ Before wiring a transport, obtain verified examples for each product showing:
 Never treat errors, timeouts, missing pages, permission changes, event expiration,
 or filtered-out alerts as resolution. Absence-based reconciliation is not enabled.
 
+## Security alert implementation and support questions
+
+### Support update received 2026-12-03
+
+Xcitium support confirmed to the customer that the security alert API is internal
+and that no public API is available for those alerts. This supersedes the earlier
+assumption that obtaining a different credential would unblock `/api/alert/list`.
+Do not build production polling on browser sessions or this internal endpoint.
+This answer concerns security alerts; it does not establish that the separate
+Endpoint Manager customer/device APIs or monitor-log APIs are unsupported.
+
+The customer has already asked support about Webhook Request integration,
+Security Events / Security Client Events monitor conditions, resolution updates,
+public customer/device API authentication, the roadmap, and ITDR exports. Await
+that answer before choosing the security alert transport. The questions below
+record what we need from a supported alternative; they are not a request to
+authenticate to the internal API again.
+
+### Retained research implementation (not enabled)
+
+The vendor EDR frontend inspected on 2026-12-01 calls
+`POST https://e2dr-api.platform.xcitium.com/api/alert/list` with `filters`,
+`page_size`, `prev_key`, `next_key`, `is_next`, and `beta`. Its response uses
+`result.items`, `result.prev_key`, and `result.next_key`. Alert fields include
+`id`, `customer_id`, `endpoint_id`, `status`, `component`, `alert_name`, `device`,
+and `data.score`. The frontend defines New as `1` and Closed as `3`.
+This evidence comes from the vendor frontend, not a published integration API.
+
+`securityAlerts.ts` now collects this shape through an injected reader, validates
+all pages and customer IDs, rejects repeated IDs/cursors and partial responses,
+and converts explicit New/Closed states into shared trigger/reset events. The
+customer context is checked before and after reading. Its mapping distinguishes
+security customer IDs from Endpoint Manager company IDs. Security endpoint IDs
+are retained only as source metadata until their relationship to asset IDs is
+verified. Raw process details, paths, hashes and session data are not persisted.
+The observed component list does **not** establish ITDR support.
+
+Scores map to Alga severity using a local policy: 0 none, above 0 below 4 minor,
+4–below 7 moderate, 7–below 9 major, and 9–10 critical. The reader uses poll-start
+observation time because the inspected list does not establish a status-change
+timestamp. The caller must supply a retention window and serialize polls for an
+integration/customer. Falling out of that window never implies resolution.
+
+`processXcitiumSecurityAlerts` submits complete validated batches to the existing
+shared ticket pipeline. This remains an internal, tested entry point: no scheduler,
+route, credential form or outbound closure operation has been enabled for EDR.
+The injected reader is not an authentication implementation or a supported
+integration path. It remains disconnected following support's confirmation.
+Browser sessions and customer-switching requests are not used for background jobs.
+
+Required evidence for a supported alternative:
+
+1. Supported outbound webhook/event configuration and sample payloads for each
+   product, including stable customer, device and alert identities, severity,
+   event time and state. Confirm authentication/signatures and retry behavior.
+2. Detection and resolution/closure examples sharing a stable correlation ID.
+   Confirm whether automatic remediation and manual closure both send updates.
+   Detection-only delivery can create tickets but cannot establish auto-close.
+3. Whether Endpoint Manager monitor-log APIs expose supported trigger/recovery
+   events, or Service Desk is required. If Service Desk is required, confirm the
+   supported authentication and MSP-wide ticket visibility.
+4. Explicit ITDR coverage and supported customer/device authentication, plus any
+   public alert API or native PSA integration roadmap.
+
+The [vendor monitor guide](https://wiki.itarian.com/frontend/web/topic/how-to-use-monitors-to-track-endpoint-performance)
+describes ON/OFF in **monitor event logs** as exceeding/returning within thresholds.
+That differs from enabling/disabling an alert template. Live payloads, event times,
+and identities still need verification before wiring monitor resets.
+
 ## Remote launch verification
 
 The [vendor remote-control API](https://developer.xcitium.com/frontend/web/topic/takeover-action-from-service-desk)
@@ -188,15 +259,17 @@ links are never written to asset metadata.
 
 ## Remaining work before production
 
-1. Connect a verified alert transport for RMM, AV, EDR and ITDR. The vendor v2
-   specification lists monitoring and alert log endpoints, but the supplied staff
-   token received HTTP 401 using documented `Authorization: CONESSO` authentication
-   on the documented gateway. The same v2 path on the Endpoint Manager host
-   returned 404. This does not prove the customer account lacks alert APIs.
-2. Obtain a scoped Alerts-page read request and active/resolved examples. Capture
-   only the request URL, body and necessary field names for the authorized test
-   device; omit cookies, authorization headers and unrelated customer records.
-   Monitoring "On/Off" flags must not be assumed to mean incident resolution.
+1. Obtain a supported security alert source following the 2026-12-03 confirmation
+   that the EDR list API is internal. A different credential is not the next step.
+   Independently verify the RMM monitor transport. The Endpoint Manager v2 **US** gateway previously
+   accepted the staff token for device summaries and software inventory. Earlier
+   HTTP 401 results were from the EU gateway; they do not establish that the US
+   monitor APIs are inaccessible. A scoped summary check on 2026-12-02 returned
+   HTTP 500, so monitor-log verification remains pending.
+2. Obtain supported detection and recovery/closure payload examples for the
+   authorized test device, including correlation IDs. Omit credentials and
+   unrelated customer records. Distinguish monitor condition recovery from
+   disabling an alert template; missing events never imply resolution.
 3. Verify the complete alert lifecycle, including technician-modified tickets,
    tenant database persistence, duplicate delivery and reconnection behavior.
 4. Run end-to-end contact assignment, scheduled job and desktop-client launch tests.
