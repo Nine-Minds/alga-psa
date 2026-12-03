@@ -140,7 +140,7 @@ describe('purchase-only co-managed overview', () => {
       'href', '/msp/account?seatTrialClient=pilot-client',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Annuler le passage à un poste payant' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de terminer cette action. Actualisez l’essai et réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de terminer cette action. Actualisez le statut et réessayez.');
     expect(mocks.cancelConversion).toHaveBeenCalledWith('pilot');
   });
 
@@ -173,7 +173,7 @@ describe('purchase-only co-managed overview', () => {
       mocks.cancelTrial.mockRejectedValue(new Error('redacted'));
       renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
       fireEvent.click(await screen.findByRole('button', { name: /cancel/i }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Could not complete this action. Refresh the trial and try again.');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not complete this action. Refresh the status and try again.');
     });
   });
 
