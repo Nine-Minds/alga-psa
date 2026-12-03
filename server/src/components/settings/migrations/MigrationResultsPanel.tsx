@@ -379,7 +379,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                           <TableCell>
                             {record.action === 'failed' ? (
                               <span className="break-words text-sm text-destructive">
-                                {record.errors.length > 0 ? record.errors.join('; ') : t('importExport.migration.results.unknownError', { defaultValue: 'Unknown error' })}
+                                {record.errors.length > 0 ? record.errors.map((error) => translateMigrationMessage(error, t)).join('; ') : t('importExport.migration.results.unknownError', { defaultValue: 'Unknown error' })}
                               </span>
                             ) : record.action === 'created' && record.targetEntityId ? (
                               <span className="break-all font-mono text-xs text-foreground">

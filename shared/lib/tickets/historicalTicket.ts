@@ -1,3 +1,5 @@
+import { compareHistoricalTimestamps } from './historicalTimestamp';
+
 /** Shared historical ticket rules for model writes and migration preflight. */
 export interface HistoricalTicketDates {
   entered_at: string;
@@ -23,7 +25,7 @@ export function validateHistoricalDates(
   if (Number.isNaN(enteredAt.getTime())) {
     throw historicalTicketError('entered_at', 'entered_at must be a valid datetime');
   }
-  if (enteredAt.getTime() > now.getTime()) {
+  if (compareHistoricalTimestamps(historical.entered_at, now) > 0) {
     throw historicalTicketError('entered_at', 'entered_at must not be in the future');
   }
   let closedAt: Date | null = null;
@@ -32,10 +34,10 @@ export function validateHistoricalDates(
     if (Number.isNaN(closedAt.getTime())) {
       throw historicalTicketError('closed_at', 'closed_at must be a valid datetime');
     }
-    if (closedAt.getTime() > now.getTime()) {
+    if (compareHistoricalTimestamps(historical.closed_at, now) > 0) {
       throw historicalTicketError('closed_at', 'closed_at must not be in the future');
     }
-    if (closedAt.getTime() < enteredAt.getTime()) {
+    if (compareHistoricalTimestamps(historical.closed_at, historical.entered_at) < 0) {
       throw historicalTicketError('closed_at', 'closed_at must not be before entered_at');
     }
   }

@@ -28,11 +28,11 @@ export function predictHistoryIssues(
     if (record.created_at) {
       try {
         const historical = { entered_at: record.created_at, closed_at: record.closed_at };
-        const dates = validateHistoricalDates(historical, now);
+        validateHistoricalDates(historical, now);
         const statusId = record.status_name ? config?.statusMapping[record.status_name] : config?.defaultStatusId || boardDefaultStatusId;
         // Missing mappings are separately blocking; do not guess a status.
         if (statusId && statuses.has(statusId)) validateHistoricalStatus(historical, statuses.get(statusId)!);
-        enteredAt = dates.enteredAt;
+        enteredAt = record.created_at;
       } catch {
         invalidTickets.push(row.package_record_id);
       }

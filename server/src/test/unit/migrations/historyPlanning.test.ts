@@ -22,6 +22,11 @@ describe('history preflight uses model invariants', () => {
     expect(issues.every((issue) => issue.recordCount === 1)).toBe(true);
   });
 
+  it('predicts sub-millisecond comment bounds without rounding the ticket opening date', () => {
+    expect(predictHistoryIssues([ticket({ created_at: '2024-01-01T00:00:00.123900Z', status_name: 'Open' })],
+      [comment('2024-01-01T00:00:00.123100Z')], config, statuses, now)).toMatchObject([{ code: 'COMMENT_SOURCE_DATE_UNUSABLE' }]);
+  });
+
   it('uses mapped defaults as well as explicit source status mappings', () => {
     expect(predictHistoryIssues([ticket({ created_at: '2024-01-01T00:00:00Z' })], [],
       { ...config, defaultStatusId: 'closed' }, statuses, now)[0].code).toBe('TICKET_SOURCE_DATES_UNUSABLE');
@@ -66,6 +71,12 @@ describe('retained history counts and translated warnings', () => {
     ]);
     expect(summary).toEqual({ ticketsWithCreatedAt: 1, ticketsWithClosedAt: 1, ticketsWithSourceNumber: 1, commentsWithCreatedAt: 1, commentsWithResolvableAuthor: 1 });
     expect(summarizeRetainedHistory([{ ...kept, action: 'skipped', entered_at: '2023-12-31T19:00:00-05:00' }]).ticketsWithCreatedAt).toBe(1);
+  });
+
+  it('does not report rounded or reordered timestamps as retained', () => {
+    const row = { action: 'created', entity_type: 'ticket_comments', payload: { created_at: '2024-01-01T00:00:00.123100Z' } };
+    expect(summarizeRetainedHistory([{ ...row, comment_created_at: '2024-01-01 00:00:00.1231+00' }]).commentsWithCreatedAt).toBe(1);
+    expect(summarizeRetainedHistory([{ ...row, comment_created_at: '2024-01-01 00:00:00.1239+00' }]).commentsWithCreatedAt).toBe(0);
   });
 
   it('translates machine codes at the UI boundary, including multiple board errors', () => {

@@ -1,3 +1,5 @@
+import { compareHistoricalTimestamps } from './historicalTimestamp';
+
 /**
  * The one opinion about when a backdated comment stamp is acceptable.
  *
@@ -37,16 +39,16 @@ export function historicalCommentViolation(
   if (!Number.isFinite(stamp)) {
     return { field: 'created_at', message: 'created_at must be a valid datetime' };
   }
-  const now = (bounds.now ?? new Date()).getTime();
-  if (stamp > now) {
+  const now = bounds.now ?? new Date();
+  if (compareHistoricalTimestamps(createdAt, now) > 0) {
     return { field: 'created_at', message: 'created_at must not be in the future' };
   }
   const enteredAt = toTime(bounds.ticketEnteredAt);
-  if (enteredAt !== null && stamp < enteredAt) {
+  if (enteredAt !== null && compareHistoricalTimestamps(createdAt, bounds.ticketEnteredAt!) < 0) {
     return { field: 'created_at', message: 'created_at must not be before the ticket entered_at' };
   }
   const parentCreatedAt = toTime(bounds.parentCreatedAt);
-  if (parentCreatedAt !== null && stamp < parentCreatedAt) {
+  if (parentCreatedAt !== null && compareHistoricalTimestamps(createdAt, bounds.parentCreatedAt!) < 0) {
     return { field: 'created_at', message: 'created_at must not be before the parent comment created_at' };
   }
   return null;

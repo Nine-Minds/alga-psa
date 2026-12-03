@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
-import { toRfc3339Seconds } from './values';
 
 /**
  * A parsed spreadsheet: the header row plus one string record per data row.
@@ -106,7 +105,7 @@ function cellString(cell: ExcelJS.Cell): string {
   // Date cells convert deterministically instead of through the cell's
   // display format, which is locale-dependent.
   if (cell.value instanceof Date) {
-    return toRfc3339Seconds(cell.value);
+    return cell.value.toISOString().replace(/\.000Z$/, 'Z');
   }
   return cell.text ?? '';
 }

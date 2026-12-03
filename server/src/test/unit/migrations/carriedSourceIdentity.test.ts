@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { recordSourceTicketNumber } from '@/lib/migrations/appliers/carriedHistory';
+import { carriedCommentAuthor, carriedTimestamp, recordSourceTicketNumber } from '@/lib/migrations/appliers/carriedHistory';
 import { ApplierContext } from '@/lib/migrations/appliers/context';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
@@ -27,4 +27,26 @@ it('keeps equal numbers from separate accounts/systems and rejects only the same
   expect(await save('psa-a', 'account-a', 'ticket-d', 'new-run')).toEqual(['SOURCE_NUMBER_CONFLICT']);
   expect(await save('psa-a', 'account-a', 'ticket-e', 'new-run', 'tenant-b')).toEqual([]);
   expect(await fixture.db('external_entity_links').count({ count: '*' }).first()).toEqual({ count: 4 });
+});
+
+
+it('isolates imported names from live collaborators and other jobs/tenants, and reuses on retry', async () => {
+  fixture.sqlite.exec(`CREATE TABLE collaboration_actor_references (
+    tenant text, actor_reference_id text, actor_tenant text, actor_user_id text,
+    display_name text, organization_name text);`);
+  await fixture.db('collaboration_actor_references').insert({ tenant: 'tenant-a', actor_reference_id: 'live',
+    actor_tenant: 'collaborator', actor_user_id: 'real-user', display_name: 'Alex Example', organization_name: 'Example MSP' });
+  const save = (job = 'job-a', tenant = 'tenant-a') => carriedCommentAuthor(fixture.db as any,
+    context('psa', job, tenant), 'Alex Example', 'Example MSP');
+  const first = await save();
+  expect(first.actor_reference_id).not.toBe('live');
+  expect(await save()).toEqual(first); // New context, same job (worker retry).
+  expect((await save('job-b')).actor_reference_id).not.toBe(first.actor_reference_id);
+  expect((await save('job-a', 'tenant-b')).actor_reference_id).not.toBe(first.actor_reference_id);
+  expect(await fixture.db('collaboration_actor_references').count({ count: '*' }).first()).toEqual({ count: 4 });
+});
+
+it('retains microsecond source timestamps while normalizing their timezone', () => {
+  expect(carriedTimestamp('2024-01-01T09:00:00.123100-05:00')).toBe('2024-01-01T14:00:00.123100Z');
+  expect(carriedTimestamp('2024-01-01T14:00:00.123900Z')).toBe('2024-01-01T14:00:00.123900Z');
 });

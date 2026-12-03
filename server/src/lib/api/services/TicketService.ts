@@ -103,6 +103,7 @@ import { locationAddressSql } from './locationAddressSql';
 import { inboundSenderLabel, retainedCommentAuthorLabel } from './ticketCommentAuthor';
 import { hasPermission } from '../../auth/rbac';
 import { TicketModel, CreateTicketInput, HISTORICAL_TICKET_ERROR_PREFIX } from '@shared/models/ticketModel';
+import { historicalTimestamp } from '@shared/lib/tickets/historicalTimestamp';
 import { historicalCommentViolation } from '@shared/lib/tickets/historicalComment';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { preserveStoredWatchList } from '@shared/lib/tickets/watchList';
@@ -3011,7 +3012,9 @@ export class TicketService extends BaseService<ITicket> {
 
     const result = await withTransaction(knex, async (trx) => {
       // Verify ticket exists
-      const ticket = await tenantScopedTable(trx, 'tickets', context.tenant)
+      const ticketQuery = tenantScopedTable(trx, 'tickets', context.tenant);
+      if (data.created_at !== undefined) ticketQuery.select('*', trx.raw('entered_at::text as entered_at'));
+      const ticket = await ticketQuery
         .where({ ticket_id: ticketId })
         .first();
 
@@ -3025,7 +3028,7 @@ export class TicketService extends BaseService<ITicket> {
       // TICKET_COMMENT_ADDED). The schema already rejects it together with
       // scheduled publication and cc/bcc.
       const isHistoricalComment = data.created_at !== undefined;
-      const apiStampIso = isHistoricalComment ? new Date(data.created_at as string).toISOString() : apiNowIso;
+      const apiStampIso = isHistoricalComment ? historicalTimestamp(data.created_at as string)! : apiNowIso;
       // One opinion about historical comment stamps, shared with TicketModel.createComment.
       const ticketBoundViolation = isHistoricalComment
         ? historicalCommentViolation(apiStampIso, { ticketEnteredAt: ticket.entered_at })
@@ -3070,7 +3073,7 @@ export class TicketService extends BaseService<ITicket> {
             'parent.ticket_id',
             'parent.thread_id',
             'parent.deleted_at',
-            'parent.created_at as parent_created_at',
+            isHistoricalComment ? trx.raw('parent.created_at::text as parent_created_at') : 'parent.created_at as parent_created_at',
             'thread.is_internal as thread_is_internal',
             'thread.collaboration_audience as thread_audience'
           )

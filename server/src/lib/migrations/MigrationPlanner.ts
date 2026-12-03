@@ -159,7 +159,7 @@ export class MigrationPlanner {
         this.on('t.tenant', 's.tenant').andOn('t.ticket_id', 'm.target_entity_id');
       })
       .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'tickets' })
-      .select('s.package_record_id', 's.payload', 't.entered_at as existingEnteredAt');
+      .select('s.package_record_id', 's.payload', this.knex.raw('t.entered_at::text as "existingEnteredAt"'));
     const comments = await db.table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, entity_type: 'ticket_comments' })
       .select('package_record_id', 'payload');

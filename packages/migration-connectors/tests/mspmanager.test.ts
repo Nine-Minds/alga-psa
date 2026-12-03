@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -45,8 +46,8 @@ async function produce(inputDir: string, name: string) {
 }
 
 describe('mspmanager-odata', () => {
-  it('retains subsecond chronology across mixed UTC and offset history', async () => {
-    const inputDir = join(workDir, 'fractional-history');
+  it.each(['json', 'xlsx'])('retains subsecond chronology from %s history', async (format) => {
+    const inputDir = join(workDir, `fractional-history-${format}`);
     await mkdir(inputDir);
     for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
       const data = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8'));
@@ -55,9 +56,17 @@ describe('mspmanager-odata', () => {
         data.value[0].CreatedDate = '2026-03-02T09:00:00.100-05:00';
         data.value[1].CreatedDate = '2026-03-02T09:00:00.900-05:00';
       }
-      await writeFile(join(inputDir, `${feed}.json`), JSON.stringify(data));
+      if (format === 'xlsx') {
+        const workbook = new ExcelJS.Workbook();
+        const sheet = workbook.addWorksheet(feed);
+        const headers = [...new Set(data.value.flatMap((row: any) => Object.keys(row)))];
+        sheet.addRow(headers);
+        for (const row of data.value) sheet.addRow(headers.map(key => key === 'CreatedDate' && row[key as string]
+          ? new Date(row[key as string]) : row[key as string] ?? ''));
+        await workbook.xlsx.writeFile(join(inputDir, `${feed}.xlsx`));
+      } else await writeFile(join(inputDir, `${feed}.json`), JSON.stringify(data));
     }
-    const { outputPath } = await produce(inputDir, 'fractional-history');
+    const { outputPath } = await produce(inputDir, `fractional-history-${format}`);
     const reader = new AmpSqliteReader(outputPath);
     try {
       const ticket = reader.allRows('tickets').find(row => row.source_ticket_number === '10421')!;

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { v5 as uuidv5 } from 'uuid';
+import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
@@ -19,8 +21,7 @@ import type { ApplierContext } from './context';
 /** A source timestamp as an ISO instant, or null when it is unusable. */
 export function carriedTimestamp(value: unknown): string | null {
   if (typeof value !== 'string' || value.trim().length === 0) return null;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+  return historicalTimestamp(value);
 }
 
 /** Trimmed source number, or null when the record carries none. */
@@ -95,7 +96,7 @@ export interface CarriedCommentAuthor {
  * Attribution for a comment whose author matched no tenant contact but whose
  * source name travelled with the package. One
  * `collaboration_actor_references` row per distinct (name, organization) pair,
- * reused for every comment that pair wrote — the same retained-identity
+ * reused within the migration job for every comment that pair wrote — the same retained-identity
  * mechanism the workspace importer uses for historical people, and the same
  * one `resolveCommentAuthor` renders as "Name (Organization)".
  *
@@ -113,10 +114,15 @@ export async function carriedCommentAuthor(
   const organizationName =
     (authorOrganization ?? '').trim() || context.sourceSystem?.trim() || 'Imported history';
 
+  // Dedicated, deterministic namespace: never reuse an authenticated collaborator
+  // just because their display name matches. DB lookup also survives retries and
+  // transaction rollbacks without retaining an uncommitted reference in memory.
+  const actorTenant = uuidv5(JSON.stringify(['amp-history', context.tenant, context.migrationJobId]), uuidv5.URL);
+  const actorUserId = uuidv5(JSON.stringify([displayName, organizationName]), actorTenant);
   const db = tenantDb(trx, context.tenant);
   const existing = await db
     .table('collaboration_actor_references')
-    .where({ display_name: displayName, organization_name: organizationName })
+    .where({ actor_tenant: actorTenant, actor_user_id: actorUserId })
     .first<{ actor_reference_id: string }>('actor_reference_id');
   if (existing) {
     return {
@@ -132,8 +138,8 @@ export async function carriedCommentAuthor(
     actor_reference_id: actorReferenceId,
     // Qualified historical identity, not a foreign tenant or user: the table's
     // CHECK only requires it to differ from the owning tenant.
-    actor_tenant: randomUUID(),
-    actor_user_id: randomUUID(),
+    actor_tenant: actorTenant,
+    actor_user_id: actorUserId,
     display_name: displayName,
     organization_name: organizationName,
   });

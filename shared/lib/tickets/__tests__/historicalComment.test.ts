@@ -80,3 +80,20 @@ describe('historicalCommentViolation', () => {
     });
   });
 });
+
+
+it('enforces bounds between two instants in the same millisecond', () => {
+  expect(historicalCommentViolation('2024-01-01T00:00:00.123100Z', {
+    parentCreatedAt: '2024-01-01T00:00:00.123900Z',
+  })?.message).toContain('before the parent');
+  expect(historicalCommentViolation('2024-01-01T00:00:00.123100Z', {
+    ticketEnteredAt: '2024-01-01T00:00:00.123900Z',
+  })?.message).toContain('before the ticket');
+});
+
+
+it('compares PostgreSQL text bounds without discarding their fractional precision', () => {
+  expect(historicalCommentViolation('2024-01-01T00:00:00.123100Z', {
+    ticketEnteredAt: '2024-01-01 00:00:00.1239+00',
+  })?.message).toContain('before the ticket');
+});

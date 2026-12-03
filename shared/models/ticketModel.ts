@@ -1,3 +1,4 @@
+import { historicalTimestamp } from '../lib/tickets/historicalTimestamp';
 import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
@@ -1242,7 +1243,7 @@ export class TicketModel {
         ticket_id: ticketId,
         tenant,
         ticket_number: ticketNumber,
-        entered_at: enteredAt.toISOString(),
+        entered_at: cleanedInput.historical ? historicalTimestamp(cleanedInput.historical.entered_at)! : enteredAt.toISOString(),
         updated_at: now.toISOString(),
       },
       {
@@ -1418,7 +1419,7 @@ export class TicketModel {
       severity_id: cleanedInput.severity_id ?? null,
       urgency_id: cleanedInput.urgency_id ?? null,
       impact_id: cleanedInput.impact_id ?? null,
-      entered_at: enteredAt.toISOString(),
+      entered_at: cleanedInput.historical ? historicalTimestamp(cleanedInput.historical.entered_at)! : enteredAt.toISOString(),
       tenant
     };
   }
@@ -1798,7 +1799,10 @@ export class TicketModel {
     const db = tenantDb(trx, tenant);
 
     // Verify ticket exists and belongs to tenant
-    const ticket = await db.table('tickets')
+    const ticketQuery = db.table('tickets');
+    // Read text for historical bounds: the PG Date parser discards microseconds.
+    if (input.historical) ticketQuery.select('*', trx.raw('entered_at::text as entered_at'));
+    const ticket = await ticketQuery
       .where({
         ticket_id: validatedData.ticket_id
       })
@@ -1844,7 +1848,7 @@ export class TicketModel {
         throw historicalCommentError(violation);
       }
     }
-    const stamp = historical ? new Date(historical.created_at) : now;
+    const stamp = historical ? historicalTimestamp(historical.created_at)! : now.toISOString();
 
     // Map legacy/alias author types to current enum: internal | client | unknown
     // Map to DB enum/text values that align with comment_author_type_new
@@ -1870,7 +1874,7 @@ export class TicketModel {
           ticket_id: 'parent.ticket_id',
           thread_id: 'parent.thread_id',
           deleted_at: 'parent.deleted_at',
-          parent_created_at: 'parent.created_at',
+          parent_created_at: historical ? trx.raw('parent.created_at::text') : 'parent.created_at',
           thread_is_internal: 'thread.is_internal',
           thread_audience: 'thread.collaboration_audience',
         })
@@ -2006,7 +2010,7 @@ export class TicketModel {
           reply_count: trx.raw('reply_count + 1'),
           // A historical reply must not move a newer thread's activity backwards.
           last_activity_at: historical
-            ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp.toISOString()])
+            ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
             : stamp,
         });
     }
@@ -2108,7 +2112,7 @@ export class TicketModel {
       content: validatedData.content,
       author_type: validatedData.author_type || 'system',
       is_internal: commentIsInternal,
-      created_at: stamp.toISOString()
+      created_at: stamp
     };
   }
 

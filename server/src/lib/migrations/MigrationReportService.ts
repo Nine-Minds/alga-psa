@@ -1,3 +1,4 @@
+import { compareHistoricalTimestamps } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -54,8 +55,9 @@ export class MigrationReportService {
       .whereIn('s.entity_type', ['tickets', 'ticket_comments'])
       .distinctOn('o.migration_staged_record_id')
       .orderBy('o.migration_staged_record_id').orderBy('o.attempt', 'desc').orderBy('o.created_at', 'desc')
-      .select('s.entity_type', 's.payload', 'o.action', 't.entered_at', 't.closed_at',
-        'l.external_id', 'c.created_at as comment_created_at', 'c.contact_id', 'c.actor_display_name');
+      .select('s.entity_type', 's.payload', 'o.action',
+        this.knex.raw('t.entered_at::text as entered_at'), this.knex.raw('t.closed_at::text as closed_at'),
+        'l.external_id', this.knex.raw('c.created_at::text as comment_created_at'), 'c.contact_id', 'c.actor_display_name');
     return summarizeRetainedHistory(outcomes);
   }
 
@@ -277,8 +279,7 @@ export function summarizeRetainedHistory(rows: Array<Record<string, any>>): Pref
   const result: PreflightCarriedSummary = { ticketsWithCreatedAt: 0, ticketsWithClosedAt: 0,
     ticketsWithSourceNumber: 0, commentsWithCreatedAt: 0, commentsWithResolvableAuthor: 0 };
   const sameDate = (source: unknown, saved: unknown) => Boolean(source && saved)
-    && Number.isFinite(new Date(source as string).getTime())
-    && new Date(source as string).getTime() === new Date(saved as string).getTime();
+    && compareHistoricalTimestamps(source as string, saved as string | Date) === 0;
   for (const row of rows) {
     if (row.action === 'failed') continue;
     const source = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
