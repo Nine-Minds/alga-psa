@@ -70,7 +70,7 @@ export function ContactGroupTicketInfo({
                   <span className="truncate">{member.full_name}</span>
                   {member.is_inactive ? (
                     <span className="shrink-0 text-xs text-[rgb(var(--color-text-500))]">
-                      {t('states.inactive', 'Inactive')}
+                      {t('status.inactive', { defaultValue: 'Inactive' })}
                     </span>
                   ) : null}
                 </div>

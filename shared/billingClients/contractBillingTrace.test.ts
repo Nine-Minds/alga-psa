@@ -24,6 +24,7 @@ const identity = (
   billToName: 'Acme Corp',
   billToLocationId: null,
   billingContactId: null,
+  billingContactGroupId: null,
   billingEmail: null,
   isTaxExempt: false,
   taxExemptionCertificate: null,
