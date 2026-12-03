@@ -1,6 +1,8 @@
 'use server'
 
 import { applyAssociationTargetSearchScope, assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
 import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
@@ -2134,7 +2136,17 @@ export const searchDocumentAssociationEntities = withAuth(async (
         )
         .orderBy('t.updated_at', 'desc');
       if (!await scoped(query, 't')) return { options: [], total: 0 };
-      query = applySearch(query, ['t.ticket_number', 't.title', 'cl.client_name']);
+      if (searchTerm) {
+        const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
+        query = query.andWhere(function () {
+          this.where('t.ticket_number', 'ilike', searchPattern)
+            .orWhere('t.title', 'ilike', searchPattern)
+            .orWhere('cl.client_name', 'ilike', searchPattern);
+          if (searchOrigins) {
+            this.orWhereExists(ticketOriginSearch(trx, tenant, searchPattern, user.user_type === 'client'));
+          }
+        });
+      }
       const total = await countRows(query, 't.ticket_id');
       const rows = await query.limit(safeLimit).offset(offset);
       return { options: rows, total };

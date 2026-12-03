@@ -1,25 +1,34 @@
-Migration apply and failure recovery now acquire their advisory lock on a
-dedicated direct PostgreSQL session, using the existing application credentials
-and explicit DB_HOST_ADMIN / DB_PORT_ADMIN endpoint. They never acquire that
-lock through the transaction-pooled application connection. Closing the session
-releases the lock on success, refusal, acquisition failure, or callback failure.
-The connection holds no long-running transaction subject to the deployment's
-idle-transaction timeouts. Deployment prerequisites are documented in AMP's
-reference README.
+Migration apply and failure recovery now execute all protected database work
+on the same dedicated PostgreSQL session that owns their advisory lock. The
+session uses application credentials and the direct DB_HOST_ADMIN /
+DB_PORT_ADMIN endpoint. Its single-connection pool serializes transactions,
+retains the connection while idle, and cannot reconnect. A disconnect prevents
+further records, ledger entries, progress updates, or terminal-state writes;
+PostgreSQL rolls back its unfinished transaction before another owner proceeds.
+No transaction spans the entire import. Deployment prerequisites remain in the
+AMP reference README.
 
-The standard ticket conversation now compares complete timestamp fractions for
-thread order, reply order, and last activity, reusing the shared historical
-comparator. Its public millisecond activity value remains compatible. A rendered
-TicketConversation regression exercises the actual sort control with imported
-comments only 800 microseconds apart, alongside timezone and reply-order cases.
+Portal ticket details and REST ticket-comment responses now preserve PostgreSQL
+microseconds as UTC text, matching the MSP conversation reader. Comments 800
+microseconds apart retain their order when the reader selects newest first.
+Document association search now finds imported source numbers through the shared
+origin lookup, within the existing tenant/ticket scope. Identity redactions and
+portal visibility apply before pagination and counting; duplicate origin links
+do not duplicate tickets.
 
-Validation for these review fixes: 63 tests passed across seven focused suites
-covering lock lifecycle, runner recovery, apply dispatch, preflight recovery,
-thread ordering/performance, and the rendered conversation. Lock tests use direct
-session doubles and SQLite domain fixtures; no live PostgreSQL/PgBouncer
-process-death test was run. Actual browser apply and current worker health remain
-unverified and reserved for the pipeline by the latest operator instruction.
-This round created no external resources and changed no database/service state.
+Validation for these review fixes: 84 tests passed across six focused suites.
+Coverage includes disconnects between batches and inside savepoints, replacement
+owners, serialized checkouts, handler/recovery state transitions, portal and
+REST chronology, and document search permissions, redactions, visibility,
+tenant isolation, and pagination. These use session doubles, compiled SQL, and
+in-memory fixtures. No live PostgreSQL/PgBouncer disconnect test, importer DB
+integration run, full build/typecheck, or full suite was run. Diff checks passed.
+
+Actual browser apply and current worker health remain unverified and assigned
+to the pipeline by the latest operator instruction. This round did not drive a
+browser or inspect/change database or service state, and created no external
+resources. Passing focused tests does not establish browser acceptance or
+worker recovery; the card is not ready on that basis alone.
 
 The Grid timeline now preserves imported comment order through its separate
 conversation reader. `Comment.getAllbyTicketId` projects creation timestamps as
