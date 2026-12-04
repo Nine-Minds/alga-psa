@@ -9,7 +9,7 @@ import type { RecordEntityType } from './recordLinks';
  */
 
 /** Which standard label layout a record is printed with. */
-export const LABEL_CLASSES = ['ticket-work-tag', 'asset-identity', 'stock-unit-identity', 'staging-container', 'rma-work-tag'] as const;
+export const LABEL_CLASSES = ['ticket-work-tag', 'asset-identity', 'stock-unit-identity', 'staging-container', 'rma-work-tag', 'product-identity'] as const;
 export type LabelClass = (typeof LABEL_CLASSES)[number];
 
 export function isLabelClass(value: unknown): value is LabelClass {
@@ -30,6 +30,16 @@ export const LABEL_HIDEABLE_FIELDS = [
   'nextAction',
   'tenantLogo',
   'tenantName',
+  // Product label opt-ins. `productPrice`, `productStorageLocation` and `productForLine` are hidden in
+  // every shipped product template: a shelf label is not a price tag, and the location / "For" lines only
+  // mean something when the print context supplies them.
+  'productPrice',
+  'productStorageLocation',
+  'productForLine',
+  'productManufacturerBarcode',
+  'productVendor',
+  'productCategory',
+  'productUnitOfMeasure',
 ] as const;
 export type LabelHideableField = (typeof LABEL_HIDEABLE_FIELDS)[number];
 
@@ -44,6 +54,7 @@ export const LABEL_CLASS_ENTITY_TYPE: Record<LabelClass, RecordEntityType> = {
   'stock-unit-identity': 'stock_unit',
   'staging-container': 'staging_container',
   'rma-work-tag': 'rma',
+  'product-identity': 'product',
 };
 
 export interface LabelTenantClient {
@@ -63,7 +74,11 @@ export interface LabelViewModel {
   labelClass: LabelClass;
   entityType: RecordEntityType;
   recordId: string;
-  /** Canonical absolute `recordUrl`: the ONLY content encoded in the QR code. */
+  /**
+   * Canonical absolute `recordUrl`. It is the only content a QR may encode, with one exception: a
+   * `product-identity` QR may instead encode the product's own SKU (`product.sku`), because a warehouse
+   * scanner that looks a product up by SKU is the point of the code. Never a token or a secret.
+   */
   url: string;
   /** Human-readable identifier: ticket number, asset tag, serial-number-less unit code. */
   identifier: string;
@@ -102,10 +117,39 @@ export interface LabelViewModel {
     shipping: string | null;
     ticketNumber: string | null;
   } | null;
+  /**
+   * Catalog product label only. `identifier` is the internal SKU (or, with none, the manufacturer barcode
+   * or the name), `title` the product name, and `code128Value` the SKU the 1D barcode carries.
+   * `storageLocation` and `forLine` come from the print context (the composition root), not the provider:
+   * a shelf or a client only exists for a particular print.
+   */
+  product?: {
+    /** The INTERNAL SKU, never the manufacturer UPC/GTIN. */
+    sku: string | null;
+    /** The manufacturer's GTIN / UPC, for templates that want the vendor code instead. */
+    manufacturerBarcode: string | null;
+    manufacturer: string | null;
+    vendor: string | null;
+    categoryLabel: string | null;
+    unitOfMeasure: string | null;
+    /** Preformatted price ("USD 129.00"); opt-in, hidden in every shipped template. */
+    priceLine: string | null;
+    /** Where the stock sits ("Main Warehouse"); a bin can be appended to it later. */
+    storageLocation: string | null;
+    /** Who/what this print is for ("Emerald City Dental · SO-00042", "To Van 3"). */
+    forLine: string | null;
+  } | null;
   /** Filled by the renderer, not by providers. */
   tenantClient?: LabelTenantClient | null;
   /** Filled by the renderer from the (already visibility-filtered) fields above: "Asset {tag}", "S/N ...{suffix}". */
-  display?: { assetLine: string | null; serialLine: string | null; sequenceLine?: string | null; rmaReturnByLine?: string | null; rmaTicketLine?: string | null } | null;
+  display?: {
+    assetLine: string | null;
+    serialLine: string | null;
+    sequenceLine?: string | null;
+    rmaReturnByLine?: string | null;
+    rmaTicketLine?: string | null;
+    productForLine?: string | null;
+  } | null;
 }
 
 export interface LabelRequestContext {

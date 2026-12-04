@@ -1,0 +1,157 @@
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import {
+  recordUrl,
+  type LabelRequestContext,
+  type LabelViewModel,
+  type LabelViewModelProvider,
+} from '@alga-psa/types';
+
+/**
+ * Catalog product label data (shelf / bin / receiving labels). Read-only; no side effects.
+ *
+ * A product is a `service_catalog` row with `item_kind = 'product'`: a service row is NOT a product and
+ * yields `null`, exactly like a missing row or a caller without permission. The gate is `service:read` OR
+ * `inventory:read` (the two screens a product label prints from are Billing -> Products and Stock), the
+ * same dual grant the RMA tag uses.
+ *
+ * The INTERNAL SKU is the identity on the label: it is the identifier, the Code 128 value and the QR's
+ * alternative content. The manufacturer barcode (GTIN/UPC) is carried alongside for templates that want the
+ * vendor code instead, never as the identity. `storageLocation` and `forLine` are left null here: they come
+ * from the print context (see productLabelPrintContext), which only the composition root may supply.
+ */
+
+/** Code 128 encodes printable ASCII only; an SKU with anything else cannot be a barcode. */
+const PRINTABLE_ASCII = /^[\x20-\x7e]+$/;
+
+const trimmed = (value: unknown): string | null => {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text.length > 0 ? text : null;
+};
+
+interface ProductLabelRow {
+  service_id: string;
+  service_name: string | null;
+  sku: string | null;
+  barcode: string | null;
+  manufacturer: string | null;
+  vendor: string | null;
+  product_category: string | null;
+  unit_of_measure: string | null;
+  default_rate: string | number | null;
+  price_rate: string | number | null;
+  price_currency: string | null;
+}
+
+/** "USD 129.00" — a bare number on a label says nothing, so a price with no currency is not printed. */
+export function productPriceLine(
+  row: Pick<ProductLabelRow, 'default_rate' | 'price_rate' | 'price_currency'>,
+  defaultCurrency: string | null
+): string | null {
+  const minorUnits = Number(row.price_rate ?? row.default_rate ?? Number.NaN);
+  if (!Number.isFinite(minorUnits)) return null;
+  const currency = trimmed(row.price_currency) ?? trimmed(defaultCurrency);
+  if (!currency) return null;
+  return `${currency} ${(minorUnits / 100).toFixed(2)}`;
+}
+
+/** The label fields for one readable product row. */
+export function buildProductLabelViewModel(
+  row: ProductLabelRow,
+  baseUrl: string,
+  defaultCurrency: string | null
+): LabelViewModel {
+  const sku = trimmed(row.sku);
+  const manufacturerBarcode = trimmed(row.barcode);
+  const name = trimmed(row.service_name);
+  return {
+    labelClass: 'product-identity',
+    entityType: 'product',
+    recordId: row.service_id,
+    url: recordUrl('product', row.service_id, baseUrl),
+    // A product with no SKU still prints a QR label; only the Code 128 templates refuse it.
+    identifier: sku ?? manufacturerBarcode ?? name ?? row.service_id,
+    code128Value: sku && PRINTABLE_ASCII.test(sku) ? sku : null,
+    title: name,
+    clientName: null,
+    detail: trimmed(row.manufacturer),
+    secondaryIdentifier: null,
+    serialSuffix: null,
+    product: {
+      sku,
+      manufacturerBarcode,
+      manufacturer: trimmed(row.manufacturer),
+      vendor: trimmed(row.vendor),
+      categoryLabel: trimmed(row.product_category),
+      unitOfMeasure: trimmed(row.unit_of_measure),
+      priceLine: productPriceLine(row, defaultCurrency),
+      storageLocation: null,
+      forLine: null,
+    },
+  };
+}
+
+export const productLabelViewModelProvider: LabelViewModelProvider = {
+  entityType: 'product',
+  labelClass: 'product-identity',
+
+  async getLabelViewModels(context: LabelRequestContext, ids: readonly string[]) {
+    if (ids.length === 0) return [];
+    // Authorization first: nothing is read until the caller is allowed to read products.
+    const allowed =
+      (await hasPermission(context.user, 'service', 'read')) ||
+      (await hasPermission(context.user, 'inventory', 'read'));
+    if (!allowed) return ids.map(() => null);
+
+    const { knex } = await createTenantKnex(context.tenant);
+    const facade = tenantDb(knex, context.tenant);
+
+    const query = facade
+      .table('service_catalog as sc')
+      .whereIn('sc.service_id', [...ids])
+      .where('sc.item_kind', 'product')
+      .select(
+        'sc.service_id',
+        'sc.service_name',
+        'sc.sku',
+        'sc.barcode',
+        'sc.manufacturer',
+        'sc.vendor',
+        'sc.product_category',
+        'sc.unit_of_measure',
+        'sc.default_rate',
+        'sp.rate as price_rate',
+        'sp.currency_code as price_currency'
+      );
+    // `service_prices` is effective-dated and multi-currency, so a plain equality join would fan a
+    // product out across every historical price: take the primary row (display_order 0, then the first
+    // currency) that is already in effect.
+    facade.tenantJoinFirstMatching(query, 'service_prices', 'sp', 'sc.service_id', 'service_id', {
+      type: 'left',
+      rootTenantColumn: 'sc.tenant',
+      where: (priced, alias) => {
+        priced.where((builder) => {
+          builder.whereNull(`${alias}.effective_date`).orWhere(`${alias}.effective_date`, '<=', knex.fn.now());
+        });
+      },
+      orderBy: [
+        { column: 'display_order', order: 'asc' },
+        { column: 'currency_code', order: 'asc' },
+      ],
+    });
+    const rows = (await query) as ProductLabelRow[];
+
+    const settings = await facade.table('default_billing_settings').first('default_currency_code');
+    const defaultCurrency = (settings as { default_currency_code?: string | null } | undefined)?.default_currency_code ?? null;
+
+    const byId = new Map<string, ProductLabelRow>();
+    for (const row of rows) {
+      if (!byId.has(row.service_id)) byId.set(row.service_id, row);
+    }
+    // One entry per requested id, in order; a missing, non-product or unreadable row is the same null.
+    return ids.map((id) => {
+      const row = byId.get(id);
+      return row ? buildProductLabelViewModel(row, context.baseUrl, defaultCurrency) : null;
+    });
+  },
+};
