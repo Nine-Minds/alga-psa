@@ -1,0 +1,142 @@
+[
+  {
+    "id": "F001",
+    "commitGroup": "contracts",
+    "prdRefs": ["Record link"],
+    "implemented": true,
+    "description": "recordLinks: 'product' entity type, recordPath('product', id) -> /msp/inventory/stock?productId={id}, matchRecordPath reads inventory/stock + productId (and still refuses the bare list page); the file stays byte-identical to ee/mobile/src/urls/recordLinks.ts"
+  },
+  {
+    "id": "F002",
+    "commitGroup": "contracts",
+    "prdRefs": ["Goals"],
+    "implemented": true,
+    "description": "labels.ts: 'product-identity' in LABEL_CLASSES and LABEL_CLASS_ENTITY_TYPE ('product'); a `product` sub-object on LabelViewModel (sku, manufacturerBarcode, manufacturer, vendor, categoryLabel, unitOfMeasure, priceLine, storageLocation, forLine) like `rma`; LABEL_HIDEABLE_FIELDS gains the seven product opt-ins. The Zod schema and the designer enums derive from these consts"
+  },
+  {
+    "id": "F003",
+    "commitGroup": "provider",
+    "prdRefs": ["Authorization", "Data"],
+    "implemented": true,
+    "description": "packages/inventory/src/lib/productLabelViewModelProvider.ts: reads service_catalog where item_kind='product' (tenant-scoped) behind `service:read` OR `inventory:read` checked before any data; identifier = sku ?? manufacturer barcode ?? name; code128Value = the printable-ASCII sku or null; the primary in-effect service_prices row joined through a DISTINCT ON lateral; read-only; one entry per id in order, null for missing / non-product / not-permitted alike"
+  },
+  {
+    "id": "F004",
+    "commitGroup": "provider",
+    "prdRefs": ["Authorization", "Data"],
+    "implemented": true,
+    "description": "packages/inventory/src/lib/productLabelPrintContext.ts: per-subject storage-location name (subject locationId, else the product's default_location_id) and the request's For line (sales order client + number, or 'To {destination}' for a transfer) behind `inventory:read`; all null without that grant; called only by the composition root"
+  },
+  {
+    "id": "F005",
+    "commitGroup": "server",
+    "prdRefs": ["Users and Primary Flows"],
+    "implemented": true,
+    "description": "printLabels: per-subject `locationId` accepted for product-identity and dropped silently on every other class (like linkedAssetId); a request-level `productContext` { salesOrderId? | transferId? } refused (400) for a non-product or mixed batch, for both origins at once, and for a non-uuid; a new dep merges the resolved parts into the product view models in request order, exactly as getLinkedAssetParts does"
+  },
+  {
+    "id": "F006",
+    "commitGroup": "server",
+    "prdRefs": ["Authorization"],
+    "implemented": true,
+    "description": "api/labels/pdf wires productLabelViewModelProvider and getProductLabelPrintParts; api/labels/templates maps product-identity to the `service` RBAC resource with `inventory:read` as the alternate. No middleware change: both routes are reused"
+  },
+  {
+    "id": "F007",
+    "commitGroup": "renderer",
+    "prdRefs": ["Shipped templates"],
+    "implemented": true,
+    "description": "Three standard templates: standard-product-label (4x2in, logo + name + QR(recordUrl) + Code 128(SKU) + SKU text, the class default), standard-product-label-code128 (3.5x1.125in, marginMm 2: name up to two lines, centred 84mm Code 128 of the SKU, SKU text, no QR), standard-product-label-qr (2.25x1.25in, marginMm 2: 22mm QR beside name + SKU). The label() cell builder is split so a template can declare its own page size, margin and shipped hidden fields"
+  },
+  {
+    "id": "F008",
+    "commitGroup": "renderer",
+    "prdRefs": ["Shipped templates"],
+    "implemented": true,
+    "description": "LABEL_STANDARD_CODE_BY_CLASS, LABEL_CLASS_BY_STANDARD_CODE and LABEL_FALLBACK_TEMPLATE_BY_CODE know the three codes; both Code 128 product templates fall back to the QR one, so a long or absent SKU has somewhere to print"
+  },
+  {
+    "id": "F009",
+    "commitGroup": "renderer",
+    "prdRefs": ["Code content and the QR rule"],
+    "implemented": true,
+    "description": "renderLabelBatchHtml: assertAllowedLabelQrContent walks the template for every qr node and requires its value to bind recordUrl (every class) or productSku (product-identity only); a literal or an expression is refused everywhere. assertCanonicalLabelUrl still runs for every label"
+  },
+  {
+    "id": "F010",
+    "commitGroup": "renderer",
+    "prdRefs": ["Shipped templates"],
+    "implemented": true,
+    "description": "buildLabelModel nulls the hidden product fields before evaluation and derives display.productForLine ('For {x}'); bindings.ts exposes productSku, productBarcode, productManufacturer, productVendor, productCategory, productUom, productPrice, productLocation and productForLine"
+  },
+  {
+    "id": "F011",
+    "commitGroup": "renderer",
+    "prdRefs": ["UX / UI Notes"],
+    "implemented": true,
+    "description": "sampleData is class-aware (buildSampleLabelViewModel(labelClass)), the work-tag registry entry passes the template's labelClass through buildSampleViewModel(variant), and the preview action reads it from the AST, so the designer previews a product sample for a product template; DocumentTemplateEditor gains the class name 'Product label' and labels for the seven new hideable fields"
+  },
+  {
+    "id": "F012",
+    "commitGroup": "dialog",
+    "prdRefs": ["Print dialog"],
+    "implemented": true,
+    "description": "expandAssetLabelCopies generalised to expandLabelCopies(subjects, countFor): one count for everything (asset copies) and a count per record (product quantities) are the same mechanism, copies stay adjacent and request order is preserved. The dialog gains a same-for-all count plus an editable per-row quantity list fed by `defaultQuantities`, and `recordLabels` names the rows"
+  },
+  {
+    "id": "F013",
+    "commitGroup": "dialog",
+    "prdRefs": ["Print dialog"],
+    "implemented": true,
+    "description": "chunkLabelBatches splits an expanded product job into consecutive requests of at most MAX_LABELS_PER_REQUEST at whole-record boundaries (splitting one record only when its own quantity exceeds the cap); the dialog POSTs the batches in order, stops at the first refusal, sums what printed and says how many batches it will be. tooMany and the server cap are unchanged for every other class"
+  },
+  {
+    "id": "F014",
+    "commitGroup": "dialog",
+    "prdRefs": ["Sheet presets"],
+    "implemented": true,
+    "description": "labelLayoutPresets audited against the two new sizes: the Letter/A4 grids hold 4x2in cells only, the template-size-mismatch flow already points at 'Match template size', and no common stock matches 3.5x1.125in or 2.25x1.25in, so no sheet preset was added (recorded in the file)"
+  },
+  {
+    "id": "F015",
+    "commitGroup": "entry-points",
+    "prdRefs": ["Entry points"],
+    "implemented": true,
+    "description": "ProductsManager: row-menu 'Print label' and a bulk-bar 'Print labels' over the selection, rows named '{product} — {SKU}'"
+  },
+  {
+    "id": "F016",
+    "commitGroup": "entry-points",
+    "prdRefs": ["Entry points"],
+    "implemented": true,
+    "description": "StockOverview: a selection column with shift-range support (useRangeSelection, the ProductsManager pattern) and a bulk bar, a row action, a drill-in action, quantities prefilled from on hand, and the ?productId= reader that opens the stock-levels drill-in for the canonical link and a scanned label"
+  },
+  {
+    "id": "F017",
+    "commitGroup": "entry-points",
+    "prdRefs": ["Entry points"],
+    "implemented": true,
+    "description": "PurchaseOrdersManager: after a successful receiveLine the receive dialog offers 'Print product labels' for that line with quantity = received and locationId = the receive location; a serialized line additionally offers stock-unit-identity labels for the units the receipt created"
+  },
+  {
+    "id": "F018",
+    "commitGroup": "entry-points",
+    "prdRefs": ["Entry points"],
+    "implemented": true,
+    "description": "SalesOrderDetail per-line 'Print label' (quantity = ordered, productContext.salesOrderId) and TransfersManager row 'Print labels' (loads the transfer's lines, sums duplicate products, productContext.transferId); the For line stays hidden in every shipped template"
+  },
+  {
+    "id": "F019",
+    "commitGroup": "entry-points",
+    "prdRefs": ["Users and Primary Flows"],
+    "implemented": true,
+    "description": "Mobile: recordLinks byte-copied, scan routing classifies a product URL as a record, and the ScanView default branch opens the rebuilt server URL (no new mobile screen)"
+  },
+  {
+    "id": "F020",
+    "commitGroup": "i18n",
+    "prdRefs": ["UX / UI Notes"],
+    "implemented": true,
+    "description": "New keys in en, de, es, fr, it, nl, pl, pt and sv for the dialog (productTitle, quantityPerProduct, quantityPerRow, adjacentQuantities, batches), the catalog actions, the Stock actions and bulk bar, the receiving offer, the sales order action and the transfer actions; xx/yy regenerated. Spanish in the usted register; the batching sentence takes `total` rather than `count` so no pack needs an unreachable plural form. The standard template names follow the existing label convention (plain metadata.templateName, like the other six) — standardTemplateI18n.manifest.json covers the invoice / quote / sales-order document families only"
+  }
+]

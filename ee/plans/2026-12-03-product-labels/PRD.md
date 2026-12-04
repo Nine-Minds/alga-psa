@@ -1,0 +1,171 @@
+# PRD — Product labels
+
+- Slug: `product-labels`
+- Date: `2026-12-03`
+- Status: Implemented
+- Ticket: `alga-2026-0003522` (FTS Technology Group)
+
+## Summary
+
+Catalog products get printable identity labels: the product name, a scannable code of the **internal SKU**
+(never the manufacturer UPC), the SKU in text, a quantity per product, batch printing from the catalog, from
+Stock, at receiving, and from a sales order or transfer. Three sizes ship — the 4 × 2 in label with both codes
+that matches the existing AlgaPSA label family, the 3.5 × 1.125 in DYMO address label the ticket attached, and
+a 2.25 × 1.25 in QR shelf label — and a tenant clones any of them in the existing designer for other sizes and
+fields. Output is PDF through the browser print dialog, so DYMO, Zebra and Brother printers all work from the
+same file.
+
+## Problem
+
+Nothing in the product catalog prints. A product carries a `sku`, a manufacturer `barcode`, a manufacturer,
+a vendor, a category and a unit of measure, and inventory tracks it per stock location — but a warehouse shelf,
+a parts bin and a box on a receiving bench have no label to put on them. FTS Technology Group prints theirs from
+a separate tool today and types the SKU in by hand.
+
+Meanwhile the label pipeline already exists and already prints five classes (ticket work tag, asset identity,
+stock unit, staging box, RMA tag) through one generic `work-tag` document type, one renderer and one print
+dialog. Product labels are a sixth class, not a second pipeline.
+
+## Goals
+
+- A `product-identity` label class with its own provider, standard templates and designer entry, printed through
+  the existing composition root, renderer, batch layer and print dialog.
+- The internal SKU is the identity: it is the label's `identifier`, its Code 128 value and the only alternative
+  a QR may encode. The manufacturer barcode is carried alongside for a template that wants the vendor code, never
+  as the identity.
+- A canonical link for a product, so a scanned product label opens the product like any other record link.
+- Quantities: one number for everything, overridable per product, prefilled from stock on hand on the Stock
+  screen and from the received quantity at receiving.
+- Jobs larger than the 200-label request cap print as consecutive batches rather than being refused.
+- Opt-in fields a tenant can turn on without drawing a node: price, storage location, and a "For" line naming
+  the client and order (or the destination of a transfer).
+- Every product without a usable SKU is named in the existing per-record failure list, with the template that
+  can still print it.
+
+## Non-goals
+
+- In-dialog visual preview. The PDF opens before printing and the designer previews templates.
+- Bin / shelf locations for stock. The field is named "storage location" so a bin can be appended later.
+- Shipping labels with addresses. That is its own label class on the sales order and transfer; a follow-up.
+- Direct printer protocols (ZPL, DYMO SDK). Output stays PDF.
+- Auto-selecting a template from data. The user picks, with the tenant default per class.
+- Backfill or migration of any kind. Nothing is written by a print.
+
+## Users and Primary Flows
+
+1. **Warehouse lead labels the shelves.** Billing → Products, ticks eight products, **Print labels**. The dialog
+   offers the tenant's product templates, one label each by default; they set 1 and print. Eight 4 × 2 in labels
+   open as one PDF.
+2. **FTS prints its own label.** They made the 3.5 × 1.125 in barcode template the tenant default for the class
+   in the designer. The same action now prints exactly their layout: one line of product name, centred Code 128
+   of the SKU, the SKU beneath.
+3. **Receiving.** A PO line for 12 access points is received into Main Warehouse. The receive dialog answers
+   "Received 12 × UniFi 6 Pro. Print labels for it?" with the quantity and the location already filled in. A
+   serialized line additionally offers the existing per-unit stock-unit labels, one per serial.
+4. **Stock replenishment.** Stock Overview, select the low products, **Print labels**; each row's quantity starts
+   at its on-hand count, and any row can be edited before printing.
+5. **Picking for a client.** A sales order line offers **Print label** with the ordered quantity; a tenant
+   template that shows the "For" line prints "For Emerald City Dental · SO-00042". A transfer does the same with
+   "For To Van 3".
+6. **Scanning one.** A phone scans a product label's QR. The mobile scanner recognises the record link and opens
+   `/msp/inventory/stock?productId=…` on the connected server, which opens that product's stock levels.
+7. **A product with no SKU.** The batch is refused as a whole, every unprintable product is named, and the QR
+   template is offered as the way to print them.
+
+## UX / UI Notes
+
+### Print dialog (`packages/ui/src/components/labels/LabelPrintDialog.tsx`)
+
+- Title "Print product labels". **Labels per product** (same for all) plus **Or set a quantity per product** —
+  one row per selected product, named "{product} — {SKU}", each with its own number input. Editing the
+  same-for-all count replaces every row override, so the field always means what it says.
+- Over 200 labels: a notice, not a refusal — "{{total}} labels print as {{batches}} batches of at most {{max}},
+  one PDF each, in order." The submit button stays enabled. Every other class keeps the hard cap it had.
+- The asset-only "copies per asset" field is now the same mechanism, unchanged in behaviour and copy.
+
+### Entry points
+
+| Screen | Action |
+| --- | --- |
+| `ProductsManager` (Billing → Products) | row menu **Print label**, bulk bar **Print labels** |
+| `StockOverview` | row **Print label**, selection column + bulk bar, drill-in **Print label**; quantities prefilled from on hand; reads `?productId=` |
+| `PurchaseOrdersManager` receive dialog | offered after a successful receipt, quantity + location prefilled; serialized lines also offer `stock-unit-identity` |
+| `SalesOrderDetail` | per-line **Print label**, passes `salesOrderId` |
+| `TransfersManager` | row **Print labels**, loads the transfer's lines, passes `transferId` |
+
+### Designer (`DocumentTemplateEditor`)
+
+Class name "Product label"; the new hideable fields appear as tick boxes (Price, Storage location, For
+(client / order), Manufacturer barcode, Vendor, Product category, Unit of measure). The preview sample is now
+class-aware, so a product template previews a product rather than a ticket tag.
+
+## Shipped templates
+
+| Code | Size | Content |
+| --- | --- | --- |
+| `standard-product-label` | 4 × 2 in | logo, name, QR of the record URL, full-width Code 128 of the SKU, SKU text — the class default |
+| `standard-product-label-code128` | 3.5 × 1.125 in | name (up to two lines), centred 84 mm Code 128 of the SKU, SKU text. No QR, no logo — the ticket's label |
+| `standard-product-label-qr` | 2.25 × 1.25 in | 22 mm QR of the record URL beside the name and SKU |
+
+All three carry the three opt-in lines but ship them in `labelSettings.hiddenFields`, so turning one on is a
+tick box in a clone rather than a node to draw. The two small sizes use `marginMm: 2`; a 3.5 in label cannot
+spare 3 mm a side.
+
+### Sheet presets
+
+The Letter 2 × 5 and A4 2 × 7 grids hold 4 × 2 in cells, so they fit the default product label and refuse the
+two smaller sizes with `template-size-mismatch`, which the dialog already answers by pointing at "Match
+template size". No common Avery or A4 stock matches 3.5 × 1.125 in or 2.25 × 1.25 in closely enough to be worth
+a preset, so those print one per label off a roll. No new presets were added.
+
+## Code content and the QR rule
+
+A QR on a label could only ever encode the canonical record URL. A warehouse scanner that looks a product up by
+SKU is the point of a product code, so the rule is relaxed for `product-identity` only: a QR may bind
+`recordUrl` **or** `productSku`. The renderer now checks the binding of every `qr` node in the template against a
+per-class allowlist before anything is evaluated, and refuses a literal or an expression on every class
+including products. `assertCanonicalLabelUrl` still runs for every label of every class, so the URL itself can
+never acquire a token or a fragment.
+
+## Authorization
+
+- The provider gates on `service:read` **OR** `inventory:read` (the two screens a product label prints from),
+  the same dual grant the RMA tag uses, before any data is read. A missing product, a `service` row that is not
+  a product, another tenant's product and a caller with neither grant are the same `null`.
+- The print context (storage location, "For" line) gates on `inventory:read` alone: a billing caller with only
+  `service:read` prints the label without those lines rather than being refused.
+- `GET /api/labels/templates?labelClass=product-identity` uses `service` with `inventory` as the alternate.
+- Printing is read-only throughout: no row is written, no event published, nothing recorded.
+
+## Data
+
+Read-only, from existing columns. No migration.
+
+- `service_catalog` where `item_kind = 'product'`: `service_name`, `sku`, `barcode`, `manufacturer`, `vendor`,
+  `product_category`, `unit_of_measure`, `default_rate`.
+- `service_prices`: the primary in-effect row (lowest `display_order`, then the first currency) via a
+  `DISTINCT ON` lateral, so a multi-currency or effective-dated product does not fan out. A price with no
+  currency is not printed — a bare number on a label says nothing.
+- `default_billing_settings.default_currency_code`, read only when a product has no price row of its own.
+- `product_inventory_settings.default_location_id` and `stock_locations.name` for the storage location.
+- `sales_orders` + `clients`, or `stock_transfers` + `stock_locations`, for the "For" line.
+
+## Record link
+
+`product` → `/msp/inventory/stock?productId={id}`. A catalog product has no detail page (it is edited in a
+dialog), so the canonical link opens it in Stock Overview, which now reads `?productId=` and opens that
+product's stock-levels drill-in. `recordLinks.ts` is copied byte-identical to `ee/mobile/src/urls/recordLinks.ts`
+as before, and the mobile scanner's default branch opens the rebuilt URL on the connected server (no new mobile
+screen).
+
+## Risks and mitigations
+
+- **A SKU too long for the bars.** 11 modules per character + 55 at the 0.25 mm minimum module: 95 mm holds ~29
+  characters, the 84 mm bars on the small label ~25. Longer SKUs fail per record with
+  `standard-product-label-qr` suggested, which prints any SKU.
+- **A product with no SKU.** Same path: named in the failure list with the QR template suggested. The QR label
+  still prints it, keyed on the record link.
+- **A quantity larger than one request.** The dialog batches at whole-record boundaries; only a single product
+  whose own quantity exceeds 200 is split, because nothing else can print it.
+- **Opt-in lines overflowing a clone.** The lines are capped with `maxHeight` like every other label line, so a
+  template with all three turned on clips rather than spilling off the label, and the designer previews it.

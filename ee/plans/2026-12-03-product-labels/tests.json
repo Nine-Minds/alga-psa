@@ -1,0 +1,177 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "contracts",
+    "featureIds": ["F001"],
+    "implemented": true,
+    "description": "recordLinks: product round-trips through recordPath, recordUrl and matchRecordPath; isRecordEntityType('product'); the bare /msp/inventory/stock list page and an empty productId are not records; ?attention=1&productId= still matches (packages/types/src/lib/recordLinks.test.ts)"
+  },
+  {
+    "id": "T002",
+    "commitGroup": "contracts",
+    "featureIds": ["F001", "F019"],
+    "implemented": true,
+    "description": "The mobile copy is byte-identical to packages/types and round-trips a product; scan routing classifies a same-origin product URL as a record and leaves the bare stock list to the lookup (ee/mobile/src/urls/recordLinks.test.ts, features/inventory/scanRouting.test.ts)"
+  },
+  {
+    "id": "T003",
+    "commitGroup": "provider",
+    "featureIds": ["F003"],
+    "implemented": true,
+    "description": "Real DB: the view model is built from the catalog row and keyed on the internal SKU, with the canonical URL and the primary in-effect price; a product with no SKU prints with no Code 128 value and its barcode or name as the identifier; the primary price wins over other currencies and over a not-yet-effective row (productLabelProvider.db.test.ts)"
+  },
+  {
+    "id": "T004",
+    "commitGroup": "provider",
+    "featureIds": ["F003"],
+    "implemented": true,
+    "description": "Real DB: a service row that is not a product, a missing id, another tenant's product and a caller with neither grant are all the same null; either grant alone opens it; batches keep request order with nulls in place and duplicates repeated (productLabelProvider.db.test.ts)"
+  },
+  {
+    "id": "T005",
+    "commitGroup": "provider",
+    "featureIds": ["F004"],
+    "implemented": true,
+    "description": "Real DB: the print context uses the subject's location, falls back to the product default, resolves nothing for a product with neither, names the sales order's client and number or the transfer's destination, and returns all nulls for a caller without inventory:read (productLabelProvider.db.test.ts)"
+  },
+  {
+    "id": "T006",
+    "commitGroup": "server",
+    "featureIds": ["F005"],
+    "implemented": true,
+    "description": "printLabels merges the resolved storage location and For line into each product label in request order, hands the context dep exactly the product subjects with their own locations, and reads each distinct product once however many labels it prints (server/src/test/unit/labels.printLabels.test.ts)"
+  },
+  {
+    "id": "T007",
+    "commitGroup": "server",
+    "featureIds": ["F005"],
+    "implemented": true,
+    "description": "printLabels drops locationId on another class instead of refusing it, and refuses (400) a productContext on a non-product or mixed batch, with both origins at once, with a non-uuid, or that is not an object; a malformed locationId on a product label is a 400; a product batch with no context at all is accepted (server/src/test/unit/labels.printLabels.test.ts)"
+  },
+  {
+    "id": "T008",
+    "commitGroup": "renderer",
+    "featureIds": ["F007", "F009"],
+    "implemented": true,
+    "description": "PDF end to end: the 4x2in default decodes Code 128 = the SKU and QR = the record URL with a white margin band; the 3.5x1.125in label prints at exactly that page size with the SKU bars and no QR; the 2.25x1.25in label's QR decodes to the record URL (labelBatch.e2e.test.ts)"
+  },
+  {
+    "id": "T009",
+    "commitGroup": "renderer",
+    "featureIds": ["F009"],
+    "implemented": true,
+    "description": "PDF end to end: a QR bound to productSku decodes to exactly the SKU and nothing more (labelBatch.e2e.test.ts); the renderer refuses that binding on an asset label and refuses a literal on every class including products (renderLabelBatchHtml.test.ts)"
+  },
+  {
+    "id": "T010",
+    "commitGroup": "renderer",
+    "featureIds": ["F008", "F013"],
+    "implemented": true,
+    "description": "PDF end to end: a quantity of one product prints as adjacent labels with every code intact, in order, n-up on Letter (labelBatch.e2e.test.ts)"
+  },
+  {
+    "id": "T011",
+    "commitGroup": "renderer",
+    "featureIds": ["F007"],
+    "implemented": true,
+    "description": "PDF end to end: worst-case long product data (a 25-character SKU, a long name and a long detail) stays inside the label and clear of the codes on all three sizes, and the longest SKU the bars hold still scans (labelBatch.e2e.test.ts)"
+  },
+  {
+    "id": "T012",
+    "commitGroup": "renderer",
+    "featureIds": ["F008"],
+    "implemented": true,
+    "description": "A product with no SKU, and an SKU too long for the 3.5x1.125in bars, are each reported per record with standard-product-label-qr suggested, and that template prints them (renderLabelBatchHtml.test.ts)"
+  },
+  {
+    "id": "T013",
+    "commitGroup": "renderer",
+    "featureIds": ["F010"],
+    "implemented": true,
+    "description": "buildLabelModel shows the price, storage location and derived For line when the template shows them and nulls all seven product opt-ins when it hides them, never the SKU; other classes carry no product sub-object at all; the binding catalog still exposes only view-model paths (buildLabelModel.test.ts)"
+  },
+  {
+    "id": "T014",
+    "commitGroup": "renderer",
+    "featureIds": ["F007", "F011"],
+    "implemented": true,
+    "description": "Registry: the three new standard codes are registered, each renders a cell against its class sample at the size it declares (4x2in for most, 3.5x1.125in and 2.25x1.25in for the small product ones), and buildSampleViewModel('product-identity') returns the product sample (registry.test.ts)"
+  },
+  {
+    "id": "T015",
+    "commitGroup": "renderer",
+    "featureIds": ["F007", "F011"],
+    "implemented": true,
+    "description": "The designer preview sheet is each template's own label size with the same clipping, the same printable-area guide on its own margin, and every node in the same place as the printed cell — now evaluated through buildLabelModel, so a shipped hidden field is absent from both (previewSheet.e2e.test.ts)"
+  },
+  {
+    "id": "T016",
+    "commitGroup": "dialog",
+    "featureIds": ["F012"],
+    "implemented": true,
+    "description": "expandLabelCopies keeps copies adjacent, preserves order, clamps an invalid or absurd count, and takes a count per subject so a quantity per product is the same mechanism (labelCopies.test.ts)"
+  },
+  {
+    "id": "T017",
+    "commitGroup": "dialog",
+    "featureIds": ["F013"],
+    "implemented": true,
+    "description": "chunkLabelBatches sends one request under the cap, splits past it at whole-record boundaries in order, splits one record only when its own quantity exceeds the cap, and sends every label exactly once (labelCopies.test.ts)"
+  },
+  {
+    "id": "T018",
+    "commitGroup": "dialog",
+    "featureIds": ["F012"],
+    "implemented": true,
+    "description": "The dialog starts every product at one label, prefills a quantity per product and keeps each product's labels adjacent and in order, lets an edited row win, and then lets the same-for-all count replace every row again (LabelPrintDialog.test.tsx)"
+  },
+  {
+    "id": "T019",
+    "commitGroup": "dialog",
+    "featureIds": ["F013"],
+    "implemented": true,
+    "description": "A 300-label product job prints as two consecutive requests of 150 at whole-record boundaries rather than being refused, says so, and reports the total printed; the dialog stops at the first refused batch and shows it (LabelPrintDialog.test.tsx)"
+  },
+  {
+    "id": "T020",
+    "commitGroup": "dialog",
+    "featureIds": ["F005"],
+    "implemented": true,
+    "description": "The dialog carries locationId on product subjects and productContext on the request, and sends neither on another class (LabelPrintDialog.test.tsx)"
+  },
+  {
+    "id": "T021",
+    "commitGroup": "entry-points",
+    "featureIds": ["F015"],
+    "implemented": true,
+    "description": "ProductsManager opens the dialog with product-identity for one product from the row menu and for the selection in bulk, naming rows with their SKU and naming a product with no SKU by its name alone (ProductsManager.printLabels.test.tsx)"
+  },
+  {
+    "id": "T022",
+    "commitGroup": "entry-points",
+    "featureIds": ["F016"],
+    "implemented": true,
+    "description": "StockOverview prints one product from its row with the on-hand quantity prefilled, prints the selection in bulk, opens the stock-levels drill-in for ?productId= (and offers that product's label from it), and ignores a ?productId= that is not in the list (inventoryProductLabels.printLabels.test.tsx)"
+  },
+  {
+    "id": "T023",
+    "commitGroup": "entry-points",
+    "featureIds": ["F017"],
+    "implemented": true,
+    "description": "PO receiving offers labels only after a receipt, with the received quantity and the receiving location, and offers nothing for the units of a non-serialized receipt; a serialized receipt also offers stock-unit-identity labels for its units, with no product quantity or location (inventoryProductLabels.printLabels.test.tsx)"
+  },
+  {
+    "id": "T024",
+    "commitGroup": "entry-points",
+    "featureIds": ["F018"],
+    "implemented": true,
+    "description": "A sales order line passes its order for the For line with the ordered quantity; a transfer loads its lines, sums duplicate products, passes the transfer, and says so instead of opening an empty dialog when it has no lines (inventoryProductLabels.printLabels.test.tsx)"
+  },
+  {
+    "id": "T025",
+    "commitGroup": "i18n",
+    "featureIds": ["F020"],
+    "implemented": true,
+    "description": "The checked-in pseudo-locales match the generator, every pack has the same keys as English, and the locale quality gates pass with no English left and no glossary violation in any of the eight translated packs (pseudoLocalesInSync.test.ts, scripts/validate-translations.cjs, localeQualityGates.test.ts)"
+  }
+]
