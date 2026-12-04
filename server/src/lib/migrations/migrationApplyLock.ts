@@ -19,7 +19,7 @@ export async function withMigrationApplyLock(
   const host = process.env.DB_HOST_ADMIN;
   const port = Number(process.env.DB_PORT_ADMIN);
   if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('Migration apply requires DB_HOST_ADMIN and DB_PORT_ADMIN pointing directly to PostgreSQL (not PgBouncer).');
+    throw new Error('MIGRATION_DIRECT_DATABASE_REQUIRED');
   }
 
   const connection = new Client({

@@ -182,7 +182,7 @@ describe('dedicated direct migration lock session', () => {
     vi.stubEnv('DB_HOST_ADMIN', host);
     vi.stubEnv('DB_PORT_ADMIN', port);
     const run = vi.fn();
-    await expect(withMigrationApplyLock(knex, 'tenant-a', 'job-a', run)).rejects.toThrow('pointing directly to PostgreSQL');
+    await expect(withMigrationApplyLock(knex, 'tenant-a', 'job-a', run)).rejects.toThrow('MIGRATION_DIRECT_DATABASE_REQUIRED');
     expect(state.clients).toHaveLength(0);
     expect(run).not.toHaveBeenCalled();
   });

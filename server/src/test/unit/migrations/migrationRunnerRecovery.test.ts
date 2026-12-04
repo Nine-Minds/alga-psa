@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
-const state = vi.hoisted(() => ({ db: null as any, preflight: vi.fn(), apply: vi.fn(), locked: false }));
+const state = vi.hoisted(() => ({ db: null as any, preflight: vi.fn(), apply: vi.fn(), locked: false, connect: vi.fn() }));
 // The direct-session double executes domain DML through the SQLite fixture.
 // Endpoint selection and disconnect lifecycle are covered in migrationApplyLock.test.ts.
 vi.mock('pg', async importOriginal => ({
@@ -9,7 +9,7 @@ vi.mock('pg', async importOriginal => ({
   Client: class {
     ownsLock = false;
     on() {}
-    async connect() {}
+    async connect() { await state.connect(); }
     query(sql: string | { text: string; values: unknown[] }, callback: any) {
       if (typeof sql !== 'string') {
         state.db.client._query({}, { sql: sql.text, bindings: sql.values })
@@ -41,6 +41,7 @@ const job = () => state.db('migration_jobs').where({ tenant: 'tenant-a', migrati
 beforeEach(async () => {
   vi.clearAllMocks();
   state.locked = false;
+  state.connect.mockReset();
   fixture = itilSqliteKnex(); state.db = fixture.db;
   vi.stubEnv('DB_HOST_ADMIN', 'direct-postgres');
   vi.stubEnv('DB_PORT_ADMIN', '5432');
@@ -93,6 +94,40 @@ describe('terminal dispatch reconciliation', () => {
     await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: current });
     await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
     expect((await job()).state).toBe(current);
+  });
+  it.each(['uploaded', 'configuring', 'completed', 'ready'])('reads %s without direct database configuration', async current => {
+    vi.stubEnv('DB_HOST_ADMIN', '');
+    await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: current });
+    await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
+    expect((await job()).state).toBe(current);
+    expect(state.connect).not.toHaveBeenCalled();
+  });
+  it('does not open a direct connection for an active runner', async () => {
+    await state.db('jobs').where({ tenant: 'tenant-a' }).update({ status: 'processing' });
+    await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
+    expect(state.connect).not.toHaveBeenCalled();
+  });
+  it.each(['missing', 'unavailable'])('keeps reads available when the recovery endpoint is %s', async failure => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      if (failure === 'missing') vi.stubEnv('DB_HOST_ADMIN', '');
+      else state.connect.mockRejectedValue(new Error('direct endpoint unavailable'));
+      await expect(reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration')).resolves.toBeUndefined();
+      expect((await job()).state).toBe('queued');
+      expect(warning).toHaveBeenCalledOnce();
+      // Another eligible job can still recover during the same list read.
+      vi.stubEnv('DB_HOST_ADMIN', 'direct-postgres');
+      state.connect.mockResolvedValue(undefined);
+      await reconcileMigrationRunnerFailure(state.db, 'tenant-b', 'migration');
+      expect((await state.db('migration_jobs').where({ tenant: 'tenant-b' }).first()).state).toBe('failed');
+    } finally { warning.mockRestore(); }
+  });
+  it('rechecks eligibility under the lock after the pooled read', async () => {
+    state.connect.mockImplementation(async () => {
+      await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: 'completed' });
+    });
+    await reconcileMigrationRunnerFailure(state.db, 'tenant-a', 'migration');
+    expect((await job()).state).toBe('completed');
   });
   it('recovers a dead applying handler even when forwarding metadata still says processing', async () => {
     await state.db('migration_jobs').where({ tenant: 'tenant-a' }).update({ state: 'applying' });

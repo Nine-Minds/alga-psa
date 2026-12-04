@@ -2852,7 +2852,10 @@
         "TICKET_SOURCE_DATES_UNUSABLE": "As datas do ticket não podem ser mantidas: devem ser válidas, não futuras, cronológicas e compatíveis com o estado associado. Será usada a hora da importação.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "A data do comentário não pode ser mantida: deve ser válida, não futura e igual ou posterior à abertura efetiva do ticket. Será usada a hora da importação.",
         "CONTACT_LOCATION_NOT_APPLIED": "A localização do contato {{locationId}} não foi importada. Resolva o erro da localização e tente importar novamente.",
-        "SOURCE_NUMBER_CONFLICT": "O número do ticket de origem está em conflito com um link existente. O ticket foi importado sem esse número."
+        "SOURCE_NUMBER_CONFLICT": "O número do ticket de origem está em conflito com um link existente. O ticket foi importado sem esse número.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "A aplicação da migração exige uma conexão direta com o PostgreSQL. Peça ao administrador para configurar DB_HOST_ADMIN e DB_PORT_ADMIN apontando para o PostgreSQL, e não para o PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "O contato de origem não foi importado. O comentário mantém o nome do autor de origem como texto.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "O contato de origem não foi importado e a origem não informa um nome de autor. O comentário fica sem atribuição de autor."
       },
       "sourceHistory": {
         "title": "Histórico no pacote de origem",

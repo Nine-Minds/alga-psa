@@ -238,7 +238,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
         <Alert variant="destructive">
           <AlertDescription>
             <span className="font-medium">{t('importExport.migration.results.failedLabel', { defaultValue: 'The migration failed:' })}</span>{' '}
-            <span className="break-words">{details.error}</span>
+            <span className="break-words">{translateMigrationMessage(details.error, t)}</span>
           </AlertDescription>
         </Alert>
       )}
