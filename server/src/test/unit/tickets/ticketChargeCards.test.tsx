@@ -21,7 +21,7 @@ const state = vi.hoisted(() => ({
     searchServiceCatalogForPicker: vi.fn(), getServicePrices: vi.fn(),
     listTicketMaterials: vi.fn(), addTicketMaterial: vi.fn(), deleteTicketMaterial: vi.fn(),
     updateTicketMaterial: vi.fn(), listAvailableStockUnitsForMaterial: vi.fn(), getProductAvailability: vi.fn(),
-    listClientActiveContractsForMaterial: vi.fn(),
+    listClientActiveContractsForMaterial: vi.fn(), getClientDefaultCurrencyForMaterial: vi.fn(),
   },
 }));
 vi.mock('@alga-psa/tickets/components/ticket/TicketDataSourceContext', () => ({
@@ -125,6 +125,7 @@ beforeEach(() => {
   state.materials.listClientActiveContractsForMaterial.mockResolvedValue([
     { contract_id: 'contract-1', contract_name: 'Managed Services 2026' },
   ]);
+  state.materials.getClientDefaultCurrencyForMaterial.mockResolvedValue(null);
   state.materials.listAvailableStockUnitsForMaterial.mockResolvedValue([]);
   state.materials.getProductAvailability.mockResolvedValue([]);
   // cmdk scrolls the active option into view; jsdom does not implement it.
@@ -407,7 +408,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     expect(await screen.findByText('materials.noActiveContracts')).toBeInTheDocument();
   });
 
-  it('locks the price at zero for non-billable materials and restores the catalog price on return to billable', async () => {
+  it('locks the price at zero for non-billable materials and sends a zero rate', async () => {
     await openAddForm();
     fireEvent.change(price(), { target: { value: '19' } });
     fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
@@ -417,6 +418,59 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
       rate: 0, billing_mode: 'non_billable',
     })));
+  });
+
+  it('keeps the typed override after a round trip through a zero-rate mode, and shows and sends the same rate', async () => {
+    await openAddForm();
+    fireEvent.change(price(), { target: { value: '40' } });
+    fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
+    expect(price()).toBeDisabled();
+    expect(price()).toHaveValue('0');
+    fireEvent.change(modeSelect(), { target: { value: 'billable' } });
+    expect(price()).not.toBeDisabled();
+    expect(price()).toHaveValue('40');
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      rate: 4000, currency_code: 'USD', billing_mode: 'billable',
+    })));
+  });
+
+  describe.each([['non_billable'], ['contract_covered']])('priceless product in %s mode', (mode) => {
+    const openPriceless = async () => {
+      state.materials.getServicePrices.mockResolvedValue([]);
+      state.materials.searchServiceCatalogForPicker.mockResolvedValue({
+        items: [{ service_id: 'service-1', service_name: 'Onsite setup' }], totalCount: 1,
+      });
+      render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'materials.addMaterial' }));
+      fireEvent.click(screen.getByRole('combobox'));
+      fireEvent.click(await screen.findByText('Onsite setup'));
+      await screen.findByText('materials.noPricesConfigured');
+      fireEvent.change(modeSelect(), { target: { value: mode } });
+    };
+
+    it("shows and sends the client's default currency when it differs from the tenant's", async () => {
+      state.materials.getClientDefaultCurrencyForMaterial.mockResolvedValue('EUR');
+      await openPriceless();
+      await waitFor(() => expect(price()).toHaveAttribute('data-currency', 'EUR'));
+      expect(state.materials.getClientDefaultCurrencyForMaterial).toHaveBeenCalledWith('client-1');
+      expect(screen.getByText('EUR 0')).toBeInTheDocument();
+      submitAdd();
+      await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+        rate: 0, currency_code: 'EUR', billing_mode: mode,
+      })));
+    });
+
+    it('falls back to the tenant currency when the client has none', async () => {
+      state.materials.getClientDefaultCurrencyForMaterial.mockResolvedValue(null);
+      await openPriceless();
+      await waitFor(() => expect(price()).toHaveAttribute('data-currency', 'USD'));
+      expect(screen.getByText('USD 0')).toBeInTheDocument();
+      submitAdd();
+      await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+        rate: 0, currency_code: 'USD', billing_mode: mode,
+      })));
+    });
   });
 
   it('records zero-rate modes for a product with no prices using the default currency, but blocks billable', async () => {

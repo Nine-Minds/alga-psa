@@ -280,6 +280,35 @@ export const listClientActiveContractsForMaterial = withAuth(async (
   return withTransaction(db, (trx: Knex.Transaction) => queryActiveClientContracts(trx, tenant, clientId));
 });
 
+/**
+ * The client's own default currency (clients.default_currency_code), or null when none is set.
+ * Read under ticket permissions so the ticket add form can price a priceless material in the client's currency.
+ */
+// LEVERAGE: pattern default-currency-read — same single-column currency read as billingCurrencyActions' tenant-default-currency-read, here per client under ticket:read
+export const getClientDefaultCurrencyForMaterial = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<string | null | TicketMaterialActionError> => {
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: MSP ticket access required');
+  }
+  if (!await hasPermission(user, 'ticket', 'read')) {
+    return permissionError('Permission denied: ticket read required');
+  }
+  if (!z.string().uuid().safeParse(clientId).success) {
+    return actionError('A valid client is required.', 'features/tickets:errors.material.invalidClient');
+  }
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const row = await tenantDb(trx, tenant)
+      .table('clients')
+      .where({ client_id: clientId })
+      .first('default_currency_code') as { default_currency_code: string | null } | undefined;
+    return row?.default_currency_code?.trim() || null;
+  });
+});
+
 export const deleteTicketMaterial = withAuth(async (
   user,
   { tenant },

@@ -82,6 +82,7 @@ export default function TicketMaterialsCard({
     deleteTicketMaterial,
     updateTicketMaterial,
     listClientActiveContractsForMaterial,
+    getClientDefaultCurrencyForMaterial,
     searchServiceCatalogForPicker,
     getTicketCatalogCategories,
     getServicePrices,
@@ -89,6 +90,7 @@ export default function TicketMaterialsCard({
     getProductAvailability,
   } = useTicketDataSource().materials;
   // currencyCode is the tenant default currency (the MSP layout provides it from default_billing_settings).
+  // A priceless product uses the client's own default currency, falling back to this tenant default.
   const { money, currencyCode } = useCurrencyFormat();
   const [materials, setMaterials] = useState<ITicketMaterial[]>([]);
   const [isLoading, setIsLoading] = useState(!initialMaterials);
@@ -131,6 +133,28 @@ export default function TicketMaterialsCard({
   const loadContracts = useMemo(() => clientId && listClientActiveContractsForMaterial
     ? () => listClientActiveContractsForMaterial(clientId)
     : undefined, [clientId, listClientActiveContractsForMaterial]);
+
+  // The ticket client's default currency, loaded once per client. Tagged with the client it was
+  // loaded for so a previous client's value (or a load still in flight) is never used.
+  const [clientCurrencyState, setClientCurrencyState] = useState<{ clientId: string; currency: string | null } | null>(null);
+  useEffect(() => {
+    if (!clientId || !getClientDefaultCurrencyForMaterial) { setClientCurrencyState(null); return; }
+    let cancelled = false;
+    setClientCurrencyState(null);
+    (async () => {
+      let currency: string | null = null;
+      try {
+        const result = await getClientDefaultCurrencyForMaterial(clientId);
+        currency = typeof result === 'string' && result.trim() ? result.trim() : null;
+      } catch {
+        currency = null;
+      }
+      if (!cancelled) setClientCurrencyState({ clientId, currency });
+    })();
+    return () => { cancelled = true; };
+  }, [clientId, getClientDefaultCurrencyForMaterial]);
+  const clientCurrencyLoaded = !getClientDefaultCurrencyForMaterial || !clientId || clientCurrencyState?.clientId === clientId;
+  const clientCurrency = clientCurrencyState && clientCurrencyState.clientId === clientId ? clientCurrencyState.currency : null;
 
   // Load materials
   const loadMaterials = useCallback(async () => {
@@ -295,9 +319,12 @@ export default function TicketMaterialsCard({
   // Get selected price details
   const selectedPrice = productPrices.find(p => p.currency_code === selectedCurrency);
   const zeroRate = isZeroRateMaterialMode(billingMode);
-  // A product with no catalog price can still be recorded at zero; it takes the default currency.
+  // A product with no catalog price can still be recorded at zero; it takes the client's default
+  // currency, else the tenant default. Until the client's currency has loaded there is no currency,
+  // so nothing can be submitted with a stale or provisional one.
   const pricelessProduct = Boolean(selectedProductId) && !isLoadingPrices && productPrices.length === 0;
-  const priceCurrency = selectedPrice?.currency_code ?? (pricelessProduct ? currencyCode : '');
+  const pricelessCurrency = clientCurrencyLoaded ? (clientCurrency ?? currencyCode) : '';
+  const priceCurrency = selectedPrice?.currency_code ?? (pricelessProduct ? pricelessCurrency : '');
   // Seed the editable price from the catalog price whenever the product or currency changes.
   useEffect(() => {
     setPriceMajor(selectedPrice ? fromMinorUnits(selectedPrice.rate, undefined, selectedPrice.currency_code) : undefined);
