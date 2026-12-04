@@ -48,7 +48,7 @@ export function isWholeProjectRedacted(redactedFields: readonly string[]): boole
 /** Applies the same field and wildcard aliases used by child-write checks to a read projection. */
 export function isProjectChildFieldRedacted(
   redactedFields: readonly string[],
-  resource: 'project_phases' | 'project_tasks' | 'project_task_comments' | 'task_checklist_items' | 'project_ticket_links',
+  resource: string,
   field: string,
 ): boolean {
   const childResource = resource.endsWith('ies')
@@ -80,7 +80,7 @@ export function assertProjectFieldsWritable(redactedFields: readonly string[], f
 /** Rejects writes to fields redacted on a project-owned child resource. */
 export function assertProjectChildFieldsWritable(
   redactedFields: readonly string[],
-  resource: 'project_phases' | 'project_tasks' | 'task_checklist_items' | 'project_ticket_links' | 'statuses' | 'project_status_mappings',
+  resource: string,
   fields: readonly string[],
 ): void {
   const childResource = resource === 'statuses'

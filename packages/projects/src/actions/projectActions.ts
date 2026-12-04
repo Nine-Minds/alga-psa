@@ -56,7 +56,7 @@ import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
 import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
-import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
+import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, projectRecord, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 
 type ProjectActionError = ActionMessageError | ActionPermissionError;
@@ -916,22 +916,40 @@ export const getProjectsWithPhases = withAuth(async (
         phasesByProject.set(phase.project_id, list);
       }
 
-      const authorizedProjects = await filterAuthorizedProjects(
-        trx,
-        tenant,
-        user as IUserWithRoles,
-        projects as Array<Partial<IProject>>
-      ) as Array<{
+      const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+      const projectRows = projects as Array<Partial<IProject>>;
+      const projectDecisions = await Promise.all(projectRows.map((project) => authorizeProjectRead(project)));
+      const authorizedProjects = projectRows.flatMap((project, index) => {
+        const decision = projectDecisions[index];
+        return decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? [])
+          ? [{ ...projectRecord(project, decision.redactedFields ?? []), __decision: decision }]
+          : [];
+      }) as Array<{
         project_id: string;
         project_name: string;
         is_inactive: boolean;
+        __decision: ProjectReadDecision;
       }>;
 
       return authorizedProjects.map((p) => ({
         project_id: p.project_id,
-        project_name: p.project_name,
+        project_name: p.project_name ?? '',
         is_inactive: p.is_inactive,
-        phases: phasesByProject.get(p.project_id) || [],
+        phases: (phasesByProject.get(p.project_id) || []).flatMap((phase) => {
+          if (isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'phase_name')) return [];
+          return [{
+            ...phase,
+            wbs_code: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_phases', 'wbs_code') ? '' : phase.wbs_code,
+            statuses: isProjectChildFieldRedacted(p.__decision.redactedFields, 'project_status_mappings', 'custom_name')
+              || isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'name')
+              || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'name')
+              ? [] : phase.statuses.map((status) =>
+                isProjectChildFieldRedacted(p.__decision.redactedFields, 'statuses', 'is_closed')
+                  || isProjectChildFieldRedacted(p.__decision.redactedFields, 'standard_statuses', 'is_closed')
+                  ? { ...status, is_closed: false } : status
+              ),
+          }];
+        }),
       }));
     });
   } catch (error) {
@@ -985,6 +1003,9 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
         return [];
       }
 
+      const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+      const authorizeProjectUpdate = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles, 'update');
+
       const treeData = await Promise.all(authorizedProjects.map(async (project): Promise<{
         label: string;
         value: string;
@@ -1001,22 +1022,35 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
         }[];
       } | null> => {
         try {
+          const readDecision = await authorizeProjectRead(project);
+          if (!readDecision.allowed || isWholeProjectRedacted(readDecision.redactedFields ?? [])) return null;
           const [phases, statusMappings] = await Promise.all([
             ProjectModel.getPhases(trx, tenant, project.project_id),
             ProjectModel.getProjectStatusMappings(trx, tenant, project.project_id)
           ]);
 
           if (!statusMappings || statusMappings.length === 0) {
-            const standardStatuses = await ProjectModel.getStandardStatusesByType(trx, tenant, 'project_task');
-            await Promise.all(standardStatuses.map((status): Promise<IProjectStatusMapping> =>
-              ProjectModel.addProjectStatusMapping(trx, tenant, project.project_id, {
-                standard_status_id: status.standard_status_id,
-                is_standard: true,
-                custom_name: null,
-                display_order: status.display_order,
-                is_visible: true,
-              })
-            ));
+            const updateDecision = await authorizeProjectUpdate(project);
+            const canBootstrap = updateDecision.allowed && !isWholeProjectRedacted(updateDecision.redactedFields ?? []);
+            if (canBootstrap) {
+              try {
+                assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], 'project_status_mappings', [
+                  'project_id', 'phase_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible',
+                ]);
+                const standardStatuses = await ProjectModel.getStandardStatusesByType(trx, tenant, 'project_task');
+                await Promise.all(standardStatuses.map((status): Promise<IProjectStatusMapping> =>
+                  ProjectModel.addProjectStatusMapping(trx, tenant, project.project_id, {
+                    standard_status_id: status.standard_status_id,
+                    is_standard: true,
+                    custom_name: null,
+                    display_order: status.display_order,
+                    is_visible: true,
+                  })
+                ));
+              } catch (error) {
+                if (!(error instanceof Error) || !error.message.includes('redacted project field')) throw error;
+              }
+            }
           }
 
           // Resolve effective statuses per phase (phase-specific overrides when present,
@@ -1024,38 +1058,33 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
           // IDs the kanban will render for each phase.
           const phaseStatuses = await Promise.all(
             phases.map((phase) =>
-              getProjectTaskStatusesInternal(trx, tenant, project.project_id, user, phase.phase_id)
+              resolvePhaseStatusesInternal(trx, tenant, project.project_id, phase.phase_id)
             )
           );
 
-        return {
-          label: project.project_name,
-          value: project.project_id,
-          type: 'project' as const,
-          children: phases.map((phase, phaseIndex): {
-            label: string;
-            value: string;
-            type: 'phase';
-            children: {
-              label: string;
-              value: string;
-              type: 'status';
-            }[];
-          } => ({
-            label: phase.phase_name,
-            value: phase.phase_id,
-            type: 'phase' as const,
-            children: phaseStatuses[phaseIndex].map((status): {
+          const phaseNameRestricted = isProjectChildFieldRedacted(readDecision.redactedFields, 'project_phases', 'phase_name');
+          const statusNameRestricted = isProjectChildFieldRedacted(readDecision.redactedFields, 'project_status_mappings', 'custom_name')
+            || isProjectChildFieldRedacted(readDecision.redactedFields, 'statuses', 'name')
+            || isProjectChildFieldRedacted(readDecision.redactedFields, 'standard_statuses', 'name');
+          return {
+            label: project.project_name ?? '',
+            value: project.project_id,
+            type: 'project' as const,
+            children: phases.flatMap((phase, phaseIndex) => phaseNameRestricted ? [] : [{
+              label: phase.phase_name,
+              value: phase.phase_id,
+              type: 'phase' as const,
+              children: statusNameRestricted ? [] : phaseStatuses[phaseIndex].map((status): {
                 label: string;
                 value: string;
                 type: 'status';
               } => ({
-              label: status.custom_name || status.name,
-              value: status.project_status_mapping_id,
-              type: 'status' as const
-            }))
-          }))
-        };
+                label: status.custom_name || status.name,
+                value: status.project_status_mapping_id,
+                type: 'status' as const
+              }))
+            }])
+          };
       } catch (error) {
         console.error(`Error processing project ${project.project_id}:`, error);
         return null;
@@ -1157,7 +1186,9 @@ export const markPhaseComplete = withAuth(async (
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
         const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
         if (!projectId) throw new Error('Project phase not found');
-        await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+        const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId);
+        assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', ['completed_at', 'updated_at']);
+        assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_billing_schedule_entries', ['status', 'ready_at', 'updated_at']);
 
         const completedAt = new Date().toISOString();
         const [updatedPhase] = await tenantScopedTable(trx, 'project_phases', tenant)
@@ -1278,7 +1309,9 @@ export const reopenPhase = withAuth(async (
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
         const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
         if (!projectId) throw new Error('Project phase not found');
-        await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+        const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId);
+        assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', ['completed_at', 'updated_at']);
+        assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_billing_schedule_entries', ['status', 'ready_at', 'updated_at']);
 
         const reopenedAt = new Date().toISOString();
         const [phase] = await tenantScopedTable(trx, 'project_phases', tenant)
@@ -1364,7 +1397,10 @@ export const addProjectPhase = withAuth(async (user, { tenant }, phaseData: Omit
             if (!project) {
                 throw new Error('Project not found');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, project.project_id);
+            const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, project.project_id);
+            assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', [
+                'project_id', 'phase_name', 'description', 'start_date', 'end_date', 'order_number', 'wbs_code', 'order_key',
+            ]);
 
             const phases = await ProjectModel.getPhases(trx, tenant, phaseData.project_id);
             const nextOrderNumber = phases.length + 1;
@@ -1448,7 +1484,8 @@ export const reorderPhase = withAuth(async (user, { tenant }, phaseId: string, b
         if (!phase) {
             throw new Error('Phase not found');
         }
-        await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, phase.project_id);
+        const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id);
+        assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', ['order_key', 'updated_at']);
 
         // Get order keys for positioning
         let beforeKey: string | null = null;
@@ -2566,7 +2603,13 @@ export const addStatusToProject = withAuth(async (user, { tenant }, projectId: s
         if (denied) return denied;
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            assertProjectChildFieldsWritable(updateDecision.redactedFields, 'statuses', [
+                ...Object.keys(statusData), 'status_id', 'tenant',
+            ]);
+            assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_status_mappings', [
+                'project_id', 'status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible',
+            ]);
             return await ProjectModel.addStatusToProject(trx, tenant, projectId, statusData);
         });
     } catch (error) {

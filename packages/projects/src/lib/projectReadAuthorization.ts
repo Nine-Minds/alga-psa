@@ -161,7 +161,7 @@ export async function assertProjectReadAllowed(
     throw new Error('Permission denied: Cannot read project');
   }
 
-  if (decision.redactedFields.length > 0) {
+  if ((decision.redactedFields ?? []).length > 0) {
     throw new Error('Permission denied: Project fields are redacted');
   }
 

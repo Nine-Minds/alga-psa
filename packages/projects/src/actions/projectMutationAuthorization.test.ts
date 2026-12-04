@@ -24,12 +24,20 @@ vi.mock('@alga-psa/db', () => ({
           if (typeof conditions === 'object' && conditions['pt.task_id'] === 'foreign-task') state.foreignTask = true;
           return builder;
         },
+        whereNull: () => builder,
+        whereIn: () => builder,
+        orderBy: () => builder,
         join: (_table: string, callback: (this: any) => void) => {
           callback.call({ on() { return this; }, andOn() { return this; } });
           return builder;
         },
         first: async () => state.foreignTask ? undefined : name.includes('project_phases') ? { project_id: 'p1' } : { phase_id: 'ph1' },
-        select: async () => name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id })) : [],
+        select: () => builder,
+        then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
+          name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id })) : []
+        ).then(resolve, reject),
+        update: () => { state.writes.push(name.includes('project_billing_schedule_entries') ? 'billing' : 'phase-lifecycle'); return builder; },
+        returning: async () => [{ phase_id: 'ph1', project_id: 'p1', completed_at: '2026-12-04T00:00:00.000Z' }],
       };
       return builder;
     },
@@ -37,6 +45,7 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('../models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
+  getPhaseById: async () => ({ phase_id: 'ph1', project_id: 'p1', completed_at: null }),
   updatePhase: async (_trx: unknown, _tenant: string, _id: string, updates: any) => {
     state.writes.push('phase');
     if ('phase_name' in updates) state.persisted.phase = updates.phase_name;
@@ -61,8 +70,9 @@ vi.mock('../lib/projectReadAuthorization', () => ({
     action === 'read' ? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-import { updatePhase, updateProjectStatus, updateProjectStructure } from './projectActions';
+import { markPhaseComplete, reopenPhase, updatePhase, updateProjectStatus, updateProjectStructure } from './projectActions';
 
 const denied = { allowed: false, redactedFields: [] };
 const wildcard = { allowed: true, redactedFields: ['*'] };
@@ -171,5 +181,33 @@ describe('project child mutation authorization', () => {
     await updatePhase('ph1', { project_id: 'p2', phase_name: 'destination rename' });
     expect(state.writes).toEqual(['phase']);
     expect(state.persisted.phase).toBe('destination rename');
+  });
+
+  it.each([
+    ['markPhaseComplete', () => markPhaseComplete('ph1'), 'project_phases.completed_at'],
+    ['reopenPhase', () => reopenPhase('ph1'), 'project_billing_schedule_entries.ready_at'],
+  ] as const)('%s rejects protected phase and billing writes before persistence', async (_name, mutate, field) => {
+    state.decisions.set('p1', { allowed: true, redactedFields: [field] });
+
+    await expect(mutate()).rejects.toThrow(/redacted project field/);
+
+    expect(state.writes).toEqual([]);
+  });
+
+  it.each([markPhaseComplete, reopenPhase])('%s rejects denied update access after clean read without phase or billing writes', async (mutate) => {
+    state.decisions.set('p1', denied);
+
+    await expect(mutate('ph1' as never)).rejects.toThrow(/Cannot update project/);
+
+    expect(state.writes).toEqual([]);
+  });
+
+  it('completes and reopens the phase with unrestricted access', async () => {
+    await markPhaseComplete('ph1');
+    expect(state.writes).toContain('phase-lifecycle');
+    state.writes = [];
+
+    await reopenPhase('ph1');
+    expect(state.writes).toContain('phase-lifecycle');
   });
 });

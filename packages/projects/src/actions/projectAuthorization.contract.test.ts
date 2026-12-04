@@ -49,9 +49,9 @@ describe('project authorization kernel contracts', () => {
     expect(projectActionsSource).toContain('export const reorderPhase = withAuth(async (user, { tenant }, phaseId: string');
     expect(projectActionsSource).toContain('export const updateProjectStatus = withAuth(async (');
     expect(projectActionsSource).toContain('export const deleteProjectStatus = withAuth(async (user, { tenant }, statusId: string)');
-    expect(projectActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, phase.project_id);');
+    expect(projectActionsSource).toContain('await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id);');
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
-    expect(projectActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, project.project_id);');
+    expect(projectActionsSource).toContain('await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, project.project_id);');
     expect(projectActionsSource).toContain('const relatedProjectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);');
     expect(projectActionsSource).toContain('await Promise.all(');
   });
@@ -88,8 +88,8 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskStatusActionsSource).toContain('export const getStatusMappingTaskCount = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const deleteProjectStatusMapping = withAuth(async (');
     expect(projectTaskStatusActionsSource).toContain('export const reorderProjectStatuses = withAuth(async (');
-    expect(projectTaskStatusActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
-    expect(projectTaskStatusActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, existingMapping.project_id);');
+    expect(projectTaskStatusActionsSource).toContain('await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, writes);');
+    expect(projectTaskStatusActionsSource).toContain('await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, existingMapping.project_id, [');
     expect(projectTaskStatusActionsSource).toContain('if (!await hasPermission(user, \'project\', \'read\', trx)) {');
     expect(projectTaskStatusActionsSource).toContain('if (!await hasPermission(user, \'project\', \'read\', knex)) {');
   });
