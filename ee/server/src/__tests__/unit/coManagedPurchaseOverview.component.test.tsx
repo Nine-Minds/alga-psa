@@ -122,6 +122,17 @@ describe('purchase-only co-managed overview', () => {
     await waitFor(() => expect(mocks.useSeat).toHaveBeenCalledWith('pilot'));
   });
 
+  it('shows no trial card once the trial has converted to a paid seat', async () => {
+    mocks.offer.mockResolvedValue({ price: { unitAmount: 2500, currency: 'USD' }, intake: false,
+      canStart: false, canPurchase: true, clientId: 'pilot-client', pilot: { trialId: 'pilot', status: 'paid',
+        deadline: new Date('2026-12-16T05:43:00Z').toISOString(), baseUntil: null, pendingPurchase: null } });
+    const { container } = renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
+    await waitFor(() => expect(mocks.offer).toHaveBeenCalled());
+    await act(async () => {});
+    expect(container.querySelector('#client-seat-trial')).toBeNull();
+    expect(screen.queryByText(/Seat trial ends/)).not.toBeInTheDocument();
+  });
+
   it('shows the French trial terms, status and recovery action on a client record', async () => {
     const deadline = new Date('2026-11-29T18:00:00');
     mocks.offer.mockResolvedValue({ price: { unitAmount: 1149, currency: 'EUR' }, intake: false,

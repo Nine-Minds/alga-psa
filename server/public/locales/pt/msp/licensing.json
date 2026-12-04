@@ -464,7 +464,7 @@
         "contactHasSeat": "Este contato já ocupa uma vaga ou tem um convite pendente.",
         "emailInUse": "Este e-mail já pertence a uma conta de usuário. Use outro endereço.",
         "emailInvited": "Este e-mail já tem um convite pendente.",
-        "seatLimit": "Todos os lugares estão em uso. Adicione lugares ou retire um convite primeiro.",
+        "seatLimit": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre primeiro mais lugares de cogestão ou retire um convite.",
         "poolLimit": "O conjunto não tem tantos lugares disponíveis.",
         "allocationConflict": "Os lugares mudaram durante a edição. Atualize e tente novamente.",
         "board": "Um quadro selecionado já não está disponível. Atualize e escolha novamente.",
@@ -530,7 +530,10 @@
         "revoke": "Revogar lugar",
         "revokeTitle": "Revogar lugar",
         "revokeMessage": "Revogar o lugar de {{email}}? A sessão é encerrada, a conta é desativada e o lugar volta para este acordo.",
-        "revoked": "Lugar revogado."
+        "revoked": "Lugar revogado.",
+        "drawsFromPool": "Todos os {{count}} lugares deste cliente estão em uso. Ao convidar, este cliente recebe um dos {{available}} lugares livres do seu pool.",
+        "trialFull": "A avaliação cobre um técnico. Converta-a num lugar pago para convidar mais.",
+        "poolFull": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre mais lugares de cogestão para convidar outro técnico."
       },
       "panel": {
         "title": "Acordo de lugares",
