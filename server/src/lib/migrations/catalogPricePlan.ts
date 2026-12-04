@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import {
   AMP_PRICE_ERROR_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
@@ -241,7 +242,7 @@ export async function planCatalogPrices(
     const history = ratesByKey.get(`${item.serviceId}|${currency}`) ?? [];
     const current = history[0];
     const formatted = current
-      ? new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(current.rate) / 100)
+      ? formatCurrencyFromMinorUnits(Number(current.rate), 'en-US', currency)
       : 'not set';
     return `${description} · Current ${currency} price: ${formatted}`;
   });
@@ -394,6 +395,33 @@ export async function planCatalogPrices(
     if (resolution?.outcome === 'ambiguous' && !blocks.some((b) => b.entityType === entityType && b.packageRecordId === row.packageRecordId)) {
       blocks.push({ entityType, packageRecordId: row.packageRecordId, code: 'CATALOG_ITEM_AMBIGUOUS', message: `${resolution.candidates.length} items match; add an Item ref to the file to pick one.` });
     }
+  }
+
+  // A newly-created catalog item is one dependency shared by every currency
+  // price row linked to its package record. If any dependent price is blocked,
+  // don't advertise Create for a sibling currency whose item write can no
+  // longer run. Unrelated items continue independently.
+  const blockedItems = new Map<string, string>();
+  for (const block of blocks) {
+    if (block.entityType === 'products' || block.entityType === 'services') {
+      blockedItems.set(`${block.entityType}|${block.packageRecordId}`, block.message);
+    }
+  }
+  for (let index = 0; index < rows.length; index += 1) {
+    const planned = rows[index];
+    if (planned.outcome !== 'create') continue;
+    const staged = prices.find((row) => row.packageRecordId === planned.packageRecordId);
+    if (!staged) continue;
+    const record = staged.payload;
+    const dependency = record.product_package_record_id
+      ? blockedItems.get(`products|${record.product_package_record_id}`)
+      : record.service_package_record_id
+        ? blockedItems.get(`services|${record.service_package_record_id}`)
+        : undefined;
+    if (!dependency) continue;
+    const message = `This price depends on an item that cannot be created: ${dependency}`;
+    rows[index] = { ...planned, outcome: 'invalid', code: 'CATALOG_PRICE_ITEM_BLOCKED', message };
+    blocks.push({ entityType: 'catalog_prices', packageRecordId: staged.packageRecordId, code: 'CATALOG_PRICE_ITEM_BLOCKED', message });
   }
 
   rows.sort((a, b) => a.sourceRow - b.sourceRow || (a.currency ?? '').localeCompare(b.currency ?? ''));

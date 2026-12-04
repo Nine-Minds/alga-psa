@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
@@ -45,11 +46,9 @@ import {
 } from '@alga-psa/billing/lib/catalog/catalogItemKey';
 import { loadCatalogIndex } from '@alga-psa/billing/lib/catalog/catalogItemIndex';
 import {
-  reviseScheduledPriceBookRate,
   todayCalendarDate,
-  writeServiceCatalogPricing,
 } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
-import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import type { ApplierContext } from './context';
 import { CATALOG_PRICE_ALREADY_EFFECTIVE, CATALOG_PRICE_OUTCOME_PREFIX, SKU_MATCH_WARNING_PREFIX } from '../types';
 
@@ -884,7 +883,7 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
 
     const db = tenantDb(trx, context.tenant);
     const effective = book.effective_date;
-    const inEffect = await db.table('service_prices')
+    const inEffect = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
       .where({ service_id: serviceId, currency_code: currency })
       .where('effective_date', '<=', effective)
       .orderBy('effective_date', 'desc')
@@ -901,31 +900,50 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
       throw new Error(`${CATALOG_PRICE_ALREADY_EFFECTIVE}: This price book row is already in effect; use a new price book with a later date.`);
     }
     if (atDate && atDate.price_book_id === book.price_book_id && Number(atDate.rate) !== rate) {
-      const revised = await reviseScheduledPriceBookRate(trx, context.tenant, serviceId, {
-        priceBookId: book.price_book_id, currency, effectiveDate: effective, rate,
+      await db.table('catalog_price_book_staged_prices').insert({
+        tenant: context.tenant,
+        migration_job_id: context.migrationJobId,
+        price_book_id: book.price_book_id,
+        price_id: atDate.price_id,
+        service_id: serviceId,
+        currency_code: currency,
+        rate,
+        effective_date: effective,
+        primary_currency_code: jobCurrency,
+        created_by: context.actorUserId,
+      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
+        price_id: atDate.price_id, rate, effective_date: effective, primary_currency_code: jobCurrency,
+        created_by: context.actorUserId, created_at: trx.fn.now(),
       });
       return {
         targetEntityType: this.targetEntityType,
-        targetEntityId: revised.price_id,
+        targetEntityId: atDate.price_id,
         warnings: [priceOutcomeWarning({ outcome: 'updated', currency, oldRateMinor: Number(atDate.rate), newRateMinor: rate, itemName, itemKind, message: 'Revised before the price book takes effect.' })],
       };
     }
-
-    const written = await writeServiceCatalogPricing(trx, context.tenant, serviceId, {
-      // Prices arrive one currency at a time, so an item this book creates takes the job currency as its primary price.
-      appendAt: { effectiveDate: effective, priceBookId: book.price_book_id, prices: [{ currency_code: currency, rate }], primaryCurrency: jobCurrency },
-      actorUserId: context.actorUserId,
-      today,
-    });
-    if (written.servicePatch.default_rate !== undefined) {
-      await db.table('service_catalog').where({ service_id: serviceId }).update(written.servicePatch);
+    const already = Boolean(atDate && atDate.price_book_id === book.price_book_id && Number(atDate.rate) === rate);
+    const priceId = atDate?.price_id ?? randomUUID();
+    if (!already) {
+      await db.table('catalog_price_book_staged_prices').insert({
+        tenant: context.tenant,
+        migration_job_id: context.migrationJobId,
+        price_book_id: book.price_book_id,
+        price_id: priceId,
+        service_id: serviceId,
+        currency_code: currency,
+        rate,
+        effective_date: effective,
+        primary_currency_code: jobCurrency,
+        created_by: context.actorUserId,
+      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
+        price_id: priceId, rate, effective_date: effective, primary_currency_code: jobCurrency,
+        created_by: context.actorUserId, created_at: trx.fn.now(),
+      });
     }
-    const row = written.prices[0];
-    const already = written.unchangedPrices.length > 0;
     const outcome = already || oldRate === rate ? 'unchanged' : oldRate === null ? 'created' : 'updated';
     return {
       targetEntityType: this.targetEntityType,
-      targetEntityId: row.price_id,
+      targetEntityId: priceId,
       matchedExisting: already,
       warnings: [priceOutcomeWarning({
         outcome, currency, oldRateMinor: oldRate, newRateMinor: rate, itemName, itemKind,

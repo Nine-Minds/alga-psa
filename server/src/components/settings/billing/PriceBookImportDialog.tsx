@@ -178,15 +178,38 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
         await new Promise((resolve) => setTimeout(resolve, 1500));
         const current = await getPriceBookImportReport(jobId);
         if ('error' in current) continue;
-        if (current.rows.length > 0 && current.rows.every((row) => row.result !== 'pending')) {
+        if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(current.jobState)) {
           setReport(current); setStep('result'); onApplied(); return;
         }
       }
       setError(t('priceBooks.import.errors.slow', { defaultValue: 'The import is still running. Check the price book list in a moment.' })); setStep('preview');
     } catch {
       // A thrown server action (e.g. the job runner is unavailable) must not leave the dialog on "Applying…".
-      setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The price book could not be applied. Nothing was written. Try again, or contact your administrator if it keeps failing.' }));
+      setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status.' }));
       setStep('preview');
+    } finally { setBusy(false); }
+  };
+
+  const recover = async () => {
+    if (!jobId) return;
+    setBusy(true);
+    try {
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        const persisted = await getPriceBookImportReport(jobId);
+        if ('error' in persisted) { setError(persisted.error); return; }
+        if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
+          setReport(persisted); setStep('result'); onApplied(); return;
+        }
+        if (!['queued', 'applying'].includes(persisted.jobState)) {
+          setReport(persisted); setStep('preview');
+          setError(`Saved job state: ${persisted.jobState}; price book state: ${persisted.bookStatus}. Resume the saved import when ready.`);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+      setError('The saved import is still queued or applying. Check its status again shortly.');
+    } catch {
+      setError('The saved import status could not be reached. Check again shortly; do not upload the same file as a new book.');
     } finally { setBusy(false); }
   };
 
@@ -268,7 +291,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
   return (
     <Dialog id="price-book-import-dialog" isOpen={isOpen} onClose={close} title={t('priceBooks.import.title', { defaultValue: 'New price book from CSV' })} className="max-w-5xl">
       <div className="space-y-4">
-        {error && <Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+        {error && <div className="space-y-2"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={recover} disabled={busy}>Check saved import status</Button>}</div>}
 
         {step === 'upload' && (
           <div className="space-y-4">
@@ -386,6 +409,9 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
 
         {step === 'result' && report && (
           <div className="space-y-4">
+            {report.publicationMessage && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{report.publicationMessage}</AlertDescription></Alert>}
+            {!report.publicationMessage && report.bookStatus !== 'scheduled' && report.bookStatus !== 'superseded' && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{t('priceBooks.import.result.notPublished', { defaultValue: `Import state: ${report.jobState}; price book state: ${report.bookStatus}. Reopen this job or retry after resolving the reported issue.` })}</AlertDescription></Alert>}
+            {['failed', 'cancelled'].includes(report.jobState) && report.bookStatus !== 'discarded' && <Button id="price-book-resume-import" variant="outline" onClick={apply} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Resume saved import' })}</Button>}
             <div id="price-book-result-counts" className="flex flex-wrap gap-2">
               {Object.entries(report.counts).map(([key, count]) => <Badge key={key} variant="secondary">{t(`priceBooks.import.result.${key}`, { defaultValue: key })}: {count}</Badge>)}
             </div>

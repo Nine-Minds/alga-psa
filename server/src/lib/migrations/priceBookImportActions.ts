@@ -1,8 +1,8 @@
 'use server';
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
+import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
@@ -10,7 +10,7 @@ import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previe
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { executeMigrationJob, preflightMigrationJob } from './migrationActions';
 import { MigrationReportService } from './MigrationReportService';
-import { parseConfiguration } from './MigrationPlanner';
+import { configurationForPriceBookJob } from './priceBookJobIdentity';
 import type {
   CatalogPriceOutcome,
   CatalogPricePlanRow,
@@ -39,6 +39,19 @@ async function authorize(requirements: Array<[string, string]>): Promise<{ tenan
     if (!(await hasPermission(user, resource, action))) return { error: `Permission denied: ${resource}:${action} is required.` };
   }
   return { tenant: user.tenant, userId: user.user_id };
+}
+
+async function loadAuthoritativePriceBookJob(tenant: string, migrationJobId: string) {
+  const { knex } = await createTenantKnex(tenant);
+  const job = await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+  if (!job) return { ok: false as const, error: 'Migration job not found' };
+  if (!job.price_book_id) return { ok: false as const, error: 'This job has no authoritative price book identity.' };
+  try {
+    const configuration = await configurationForPriceBookJob(knex, tenant, job);
+    return { ok: true as const, knex, job, configuration };
+  } catch (error) {
+    return { ok: false as const, error: (error as Error).message };
+  }
 }
 
 /** A price row as the browser sees it: names and amounts, never item ids. */
@@ -81,12 +94,12 @@ export async function updatePriceBookJobConfiguration(
 ): Promise<{ success: true } | PriceBookImportError> {
   const auth = await authorize([['import_export', 'manage'], ['billing', 'read']]);
   if ('error' in auth) return auth;
-  const { knex } = await createTenantKnex(auth.tenant);
+  const source = await loadAuthoritativePriceBookJob(auth.tenant, migrationJobId);
+  if (!source.ok) return { error: source.error };
+  const { knex, configuration: current } = source;
   const db = tenantDb(knex, auth.tenant);
-  const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (!job) return { error: 'Migration job not found' };
+  const job = source.job;
   if (['queued', 'applying', 'completed', 'completed_with_errors'].includes(job.state)) return { error: `Configuration cannot change while the job is ${job.state}.` };
-  const current = parseConfiguration(job.configuration);
   const next: MigrationJobConfiguration = { ...current, ...(patch.services ? { services: patch.services } : {}), ...(patch.products ? { products: patch.products } : {}) };
   await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
     configuration: JSON.stringify(next), state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now(),
@@ -110,12 +123,14 @@ const toImpactLine = (row: any, nameOfService: (id: string) => string): PriceBoo
 export async function previewPriceBookImport(migrationJobId: string): Promise<PriceBookImportPreview | PriceBookImportError> {
   const auth = await authorize([['import_export', 'manage'], ['billing', 'read']]);
   if ('error' in auth) return auth;
+  const source = await loadAuthoritativePriceBookJob(auth.tenant, migrationJobId);
+  if (!source.ok) return { error: source.error };
   const preflight = await preflightMigrationJob(migrationJobId);
-  const { knex } = await createTenantKnex(auth.tenant);
+  const { knex } = source;
   const reports = new MigrationReportService(knex, auth.tenant);
   const plan = await reports.getCatalogPricePlan(migrationJobId);
   const job = await tenantDb(knex, auth.tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  const configuration = parseConfiguration(job?.configuration);
+  const configuration = source.configuration;
   const book = configuration.priceBook ? await getPriceBook(knex, auth.tenant, configuration.priceBook.priceBookId) : null;
 
   const rows = plan?.rows ?? [];
@@ -151,9 +166,11 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
 
 /** Applies a previewed job. Blocked rows do not stop it; the job-wide blockers do. */
 export async function applyPriceBookImport(migrationJobId: string): Promise<{ jobId: string } | PriceBookImportError> {
-  const first = await authorize([['import_export', 'manage'], ['service', 'update']]);
+  const first = await authorize([['import_export', 'manage'], ['billing', 'read'], ['service', 'update']]);
   if ('error' in first) return first;
-  const { knex } = await createTenantKnex(first.tenant);
+  const source = await loadAuthoritativePriceBookJob(first.tenant, migrationJobId);
+  if (!source.ok) return { error: source.error };
+  const { knex } = source;
   const reports = new MigrationReportService(knex, first.tenant);
   const plan = await reports.getCatalogPricePlan(migrationJobId);
   if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
@@ -166,19 +183,31 @@ export async function applyPriceBookImport(migrationJobId: string): Promise<{ jo
 export interface PriceBookImportReport {
   rows: CatalogPriceReportRow[];
   counts: Record<string, number>;
+  jobState: string;
+  bookStatus: string;
+  publicationMessage: string | null;
 }
 
 export async function getPriceBookImportReport(migrationJobId: string): Promise<PriceBookImportReport | PriceBookImportError> {
   const auth = await authorize([['import_export', 'manage'], ['billing', 'read']]);
   if ('error' in auth) return auth;
-  const { knex } = await createTenantKnex(auth.tenant);
+  const source = await loadAuthoritativePriceBookJob(auth.tenant, migrationJobId);
+  if (!source.ok) return { error: source.error };
+  const { knex } = source;
+  const persistedJob = source.job;
+  const book = await getPriceBook(knex, auth.tenant, String(persistedJob.price_book_id));
   const rows = await new MigrationReportService(knex, auth.tenant).getPriceReport(migrationJobId);
   const counts: Record<string, number> = {};
   for (const row of rows) {
     const key = row.result.startsWith('blocked:') ? 'blocked' : row.result.startsWith('unchanged') ? 'unchanged' : row.result;
     counts[key] = (counts[key] ?? 0) + 1;
   }
-  return { rows, counts };
+  const publicationMessage = book?.status === 'draft'
+    ? (persistedJob.error || (rows.length > 0 && rows.every((row) => row.result.startsWith('blocked:'))
+      ? 'No prices could be applied. The price book remains a draft and active prices are unchanged.'
+      : 'The import outcomes are saved, but publication has not completed. Retry or reopen this job to recover.'))
+    : null;
+  return { rows, counts, jobState: String(persistedJob.state), bookStatus: book?.status ?? 'missing', publicationMessage };
 }
 
 const csvCell = (value: unknown): string => {

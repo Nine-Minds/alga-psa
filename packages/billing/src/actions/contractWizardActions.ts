@@ -24,6 +24,7 @@ import {
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -1725,6 +1726,7 @@ export const createClientContractFromWizard = withAuth(async (
             },
           },
         );
+        onlyPublishedPriceBookRows(servicesWithPricesQuery, 'sp');
         const servicesWithPrices = (await servicesWithPricesQuery) as unknown as Array<{
           service_id: string;
           service_name: string;

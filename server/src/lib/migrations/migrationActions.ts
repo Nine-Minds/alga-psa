@@ -5,6 +5,7 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
+import { configurationForPriceBookJob } from './priceBookJobIdentity';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
@@ -42,7 +43,9 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
 async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
   const dbConn = await createTenantKnex(tenant);
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (!job || !parseConfiguration(job.configuration).priceBook) return;
+  if (!job) return;
+  await configurationForPriceBookJob(dbConn.knex, tenant, job);
+  if (!job.price_book_id) return;
   const user = await getCurrentUser();
   if (!user || !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
     throw new Error('Price books are not enabled for this account.');
@@ -62,7 +65,7 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   const db = tenantDb(knex, tenant);
 
   // Price book import jobs live in Billing settings → Price books, not in this workspace.
-  const jobs = await db.table('migration_jobs').whereRaw("configuration -> 'priceBook' IS NULL").orderBy('created_at', 'desc').limit(100);
+  const jobs = await db.table('migration_jobs').whereNull('price_book_id').orderBy('created_at', 'desc').limit(100);
   const entities = await db
     .table('migration_job_entities')
     .whereIn(
@@ -219,8 +222,23 @@ export async function saveMigrationConfiguration(
     throw new Error(`Configuration cannot change while the job is ${job.state}.`);
   }
 
+  let nextConfiguration = configuration;
+  if (job.price_book_id) {
+    const current = await configurationForPriceBookJob(knex, tenant, job);
+    if (configuration.priceBook && (
+      configuration.priceBook.priceBookId !== job.price_book_id
+      || String(configuration.priceBook.effectiveDate).slice(0, 10) !== current.priceBook?.effectiveDate
+      || (configuration.priceBook.currency ?? null) !== current.priceBook?.currency
+    )) {
+      throw new Error('The price book identity cannot be changed for an existing import job.');
+    }
+    nextConfiguration = { ...configuration, priceBook: current.priceBook };
+  } else if (configuration.priceBook) {
+    throw new Error('A price book cannot be attached through generic migration configuration. Upload a price book CSV to create its authoritative job identity.');
+  }
+
   await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-    configuration: JSON.stringify(configuration),
+    configuration: JSON.stringify(nextConfiguration),
     // Changing configuration invalidates any prior plan.
     state: 'needs_configuration',
     preflighted_at: null,
@@ -281,8 +299,18 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
   if (!job) {
     throw new Error('Migration job not found');
   }
-  if (job.state !== 'ready') {
-    throw new Error('Only a job with a clean preflight can run. Preflight it first.');
+  const retryingPriceBook = Boolean(job.price_book_id) && ['failed', 'cancelled'].includes(String(job.state));
+  if (job.state !== 'ready' && !retryingPriceBook) {
+    throw new Error('Only a ready job or a failed/cancelled price book job can run. Preflight it first.');
+  }
+  if (retryingPriceBook) {
+    // The ledger and row outcomes are durable. A retry clears only the
+    // terminal job marker; applied rows are skipped through their identity
+    // mappings and the finalizer can safely complete publication.
+    const reset = await db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: job.state })
+      .update({ state: 'ready', cancel_requested_at: null, error: null, updated_at: knex.fn.now() });
+    if (Number(reset) === 0) throw new Error('The import state changed while recovery was starting. Check its saved status before retrying.');
   }
 
   // AMP apply must use the same edition-aware runner that registers its worker
@@ -304,6 +332,8 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
     state: 'queued',
     job_id: jobId,
     queued_at: knex.fn.now(),
+    cancel_requested_at: null,
+    error: null,
     updated_at: knex.fn.now(),
   });
 

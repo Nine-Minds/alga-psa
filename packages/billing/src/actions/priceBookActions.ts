@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -126,6 +127,7 @@ export interface MakeActiveAgainPreview {
   suggestedName: string;
   itemCount: number;
   impact: Pick<CatalogPriceChangesPreview, 'willChange' | 'custom' | 'unreviewed' | 'excluded' | 'totalMonthlyDeltaByCurrency'>;
+  previewToken: string;
 }
 
 async function reactivationRates(trx: Knex.Transaction, tenant: string, sourceId: string) {
@@ -133,6 +135,17 @@ async function reactivationRates(trx: Knex.Transaction, tenant: string, sourceId
   if (!source || (source.status !== 'scheduled' && source.status !== 'superseded')) return null;
   const asOf = await loadCatalogAsOf(trx, tenant, source.effective_date, source.price_book_id);
   return { source, asOf };
+}
+
+async function reactivationPreviewIdentity(trx: Knex.Transaction, tenant: string, sourceId: string, effectiveDate: string): Promise<string | null> {
+  const found = await reactivationRates(trx, tenant, sourceId);
+  if (!found) return null;
+  const current = await loadCatalogAsOf(trx, tenant, effectiveDate, null);
+  const currentByKey = new Map(current.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
+  const rates = found.asOf.map((row) => ({ serviceId: row.serviceId, currency: row.currency, rateMinor: row.rateMinor }))
+    .sort((a, b) => `${a.serviceId}|${a.currency}`.localeCompare(`${b.serviceId}|${b.currency}`));
+  const affected = rates.filter((row) => currentByKey.get(`${row.serviceId}|${row.currency}`) !== row.rateMinor);
+  return createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, affected })).digest('hex');
 }
 
 /** What making a price book active again would do to running contracts. Writes nothing. */
@@ -164,6 +177,7 @@ export const previewMakePriceBookActiveAgainAction = withAuth(async (
       suggestedName: `${found.source.name} (re-activated ${effectiveDate})`,
       itemCount: new Set(found.asOf.map((row) => row.serviceId)).size,
       impact,
+      previewToken: (await reactivationPreviewIdentity(trx, tenant, sourcePriceBookId, effectiveDate))!,
     };
   });
 });
@@ -177,15 +191,17 @@ export const makePriceBookActiveAgainAction = withAuth(async (
   user,
   { tenant },
   sourcePriceBookId: string,
-  input: { name?: string; effectiveDate: string },
+  input: { name?: string; effectiveDate: string; previewToken: string },
 ): Promise<{ priceBookId: string } | PriceBookActionError> => {
-  const denied = await gate(user, tenant, [['service', 'update']]);
+  const denied = await gate(user, tenant, [['billing', 'read'], ['service', 'update']]);
   if (denied) return denied;
   const { knex } = await createTenantKnex();
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const found = await reactivationRates(trx, tenant, sourcePriceBookId);
       if (!found) throw new Error('NOT_APPLIED');
+      const currentPreviewIdentity = await reactivationPreviewIdentity(trx, tenant, sourcePriceBookId, input.effectiveDate);
+      if (!currentPreviewIdentity || currentPreviewIdentity !== input.previewToken) throw new Error('PREVIEW_STALE');
       const name = input.name?.trim() || `${found.source.name} (re-activated ${input.effectiveDate})`;
       const book = await createDraftPriceBook(trx, tenant, {
         name, effectiveDate: input.effectiveDate, createdBy: user.user_id,
@@ -213,6 +229,9 @@ export const makePriceBookActiveAgainAction = withAuth(async (
   } catch (error) {
     if (error instanceof Error && error.message === 'NOT_APPLIED') {
       return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
+    }
+    if (error instanceof Error && error.message === 'PREVIEW_STALE') {
+      return actionError('Catalog prices changed after the preview. Refresh the preview before creating this price book.', 'msp/billing-settings:priceBooks.reactivate.previewFailed');
     }
     return failure(error, 'msp/billing-settings:priceBooks.errors.makeActiveFailed');
   }

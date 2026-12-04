@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { validateData } from '@alga-psa/core';
 import { Knex } from 'knex';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 
 // Use a constant for environment check
 const IS_DEVELOPMENT = typeof window !== 'undefined' &&
@@ -1006,6 +1007,7 @@ const Service = {
         join.andOn('sp.currency_code', '=', knexOrTrx.raw('?', [required_currency]));
       }
     });
+    onlyPublishedPriceBookRows(query, 'sp');
 
     const servicesWithPrices = await query
       .select<ServicePriceAvailabilityRow[]>(

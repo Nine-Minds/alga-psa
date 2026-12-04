@@ -153,6 +153,28 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     const steady = await createTestService(context, { service_name: 'Steady item', billing_method: 'fixed', default_rate: 300 });
     const moving = await createFixedPlanAssignment(context, serviceId, { planName: 'Follows catalog' });
     const still = await createFixedPlanAssignment(context, steady, { planName: 'Steady line' });
+    const periodStart = date;
+    const periodEnd = addDays(date, 30);
+    for (const lineId of [moving.contractLineId, still.contractLineId]) {
+      await context.db('recurring_service_periods').insert({
+        tenant: context.tenantId,
+        record_id: uuidv4(),
+        schedule_key: `pricebook-preview:${lineId}`,
+        period_key: `period:${periodStart}:${periodEnd}`,
+        revision: 1,
+        obligation_id: lineId,
+        charge_family: 'fixed',
+        cadence_owner: 'contract',
+        due_position: 'arrears',
+        lifecycle_state: 'generated',
+        service_period_start: periodStart,
+        service_period_end: periodEnd,
+        invoice_window_start: periodStart,
+        invoice_window_end: periodEnd,
+        provenance_kind: 'generated',
+        source_rule_version: '1.0.0',
+      });
+    }
     await context.db('contract_lines').whereIn('contract_line_id', [moving.contractLineId, still.contractLineId])
       .update({ rate_provenance: 'inherited', custom_rate: null });
     await context.db('contract_line_service_fixed_config').whereIn('config_id',
@@ -164,7 +186,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(listed).toContain(moving.contractLineId);
     expect(listed).not.toContain(still.contractLineId);
 
-    const result = await makePriceBookActiveAgainAction(b2024, { effectiveDate: date });
+    const result = await makePriceBookActiveAgainAction(b2024, { effectiveDate: date, previewToken: scoped.previewToken });
     expect('priceBookId' in result).toBe(true);
     if (!('priceBookId' in result)) throw new Error('failed');
     const created = await context.db('catalog_price_books').where({ tenant: context.tenantId, price_book_id: result.priceBookId }).first();
@@ -250,6 +272,27 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(download.csv).toContain("'=HYPERLINK(".replaceAll('"', '""'));
     expect(download.csv).toContain("'@SUM(1,1)");
     expect(download.csv).toContain(',1.50,');
+    const reactivationDate = addDays(TODAY, 20);
+    const reactivationPreview = await previewMakePriceBookActiveAgainAction(bookId, reactivationDate);
+    if (!('previewToken' in reactivationPreview)) throw new Error('reactivation preview failed');
+    const reactivated = await makePriceBookActiveAgainAction(bookId, { effectiveDate: reactivationDate, previewToken: reactivationPreview.previewToken });
+    if (!('priceBookId' in reactivated)) throw new Error('reactivation failed');
+    const reactivatedRate = await loadCatalogAsOf(context.db, context.tenantId, reactivationDate, reactivated.priceBookId);
+    expect(reactivatedRate.find((candidate) => candidate.serviceId === serviceId)?.rateMinor).toBe(150);
+  });
+
+  it('refuses to apply a reactivation preview after source rates change', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Stale preview', billing_method: 'fixed', default_rate: 100 });
+    const sourceDate = addDays(TODAY, -30);
+    const bookId = await book('Stale source', sourceDate);
+    await row(serviceId, 150, sourceDate, bookId);
+    const effectiveDate = addDays(TODAY, 30);
+    const preview = await previewMakePriceBookActiveAgainAction(bookId, effectiveDate);
+    if (!('previewToken' in preview)) throw new Error('preview failed');
+    await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, price_book_id: bookId }).update({ rate: 175 });
+    const result = await makePriceBookActiveAgainAction(bookId, { effectiveDate, previewToken: preview.previewToken });
+    expect(JSON.stringify(result)).toMatch(/changed after the preview/i);
+    expect(await context.db('catalog_price_books').where({ tenant: context.tenantId, copied_from_price_book_id: bookId })).toHaveLength(0);
   });
 
   it('T15: the lifecycle actions need service:update, the preview needs billing:read, and a flagged-off tenant is refused', async () => {
@@ -257,7 +300,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     grant('billing:read');
     expect(JSON.stringify(await withdrawPriceBookAction(b))).toMatch(/permission/i);
     expect(JSON.stringify(await discardPriceBookAction(b))).toMatch(/permission/i);
-    expect(JSON.stringify(await makePriceBookActiveAgainAction(b, { effectiveDate: addDays(TODAY, 50) }))).toMatch(/permission/i);
+    expect(JSON.stringify(await makePriceBookActiveAgainAction(b, { effectiveDate: addDays(TODAY, 50), previewToken: '' }))).toMatch(/permission/i);
     grant('service:update');
     expect(JSON.stringify(await previewMakePriceBookActiveAgainAction(b, addDays(TODAY, 50)))).toMatch(/permission/i);
     expect(JSON.stringify(await downloadPriceBookCsvAction(b))).toMatch(/permission/i);

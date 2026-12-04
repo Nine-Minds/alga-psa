@@ -23,6 +23,7 @@ import {
 } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import { writeServiceCatalogPricing } from './serviceCatalogPricing';
+import { onlyPublishedPriceBookRows } from './priceBooks';
 import { splitServicePricesByEffectiveDate } from '../../models/service';
 
 export type ProductCatalogCoreErrorCode = 'sku_conflict' | 'barcode_conflict' | 'not_found' | 'validation';
@@ -224,8 +225,7 @@ export async function updateProductCore(
   // current window (the writer replaces the whole window, so pass the full list).
   let prices = explicitPrices;
   if (currencyCode !== undefined) {
-    const currentRows = await tenantDb(trx, tenant)
-      .table('service_prices')
+    const currentRows = await onlyPublishedPriceBookRows(tenantDb(trx, tenant).table('service_prices'), 'service_prices')
       .where('service_id', serviceId)
       .select('*')
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);

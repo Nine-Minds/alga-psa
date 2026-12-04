@@ -159,12 +159,13 @@ export async function loadFixedLineRateInputs(
 
   const planServiceRows = await planServiceQuery
     .whereIn("cls.contract_line_id", uniqueIds)
-    .whereNot("sc.item_kind", "product")
     .select(
       "cls.contract_line_id as source_contract_line_id",
       "sc.service_id",
+      "sc.item_kind",
       "sc.default_rate",
       "cls.quantity as service_quantity",
+      "cls.custom_rate as service_line_custom_rate",
       "clsc.quantity as configuration_quantity",
       "clsc.custom_rate as configuration_custom_rate",
       "clsc.config_id",
@@ -218,6 +219,7 @@ export async function loadFixedLineRateInputs(
       "config_id",
       "effective_period_start",
       "unit_rate_cents",
+      "price_policy",
       "created_at",
     );
   const revisionsByLine = new Map<string, UnitPricingRevisionRateRow[]>();
@@ -245,7 +247,7 @@ export async function loadFixedLineRateInputs(
     .select("default_currency_code")
     .first();
   const tenantDefaultCurrency =
-    (tenantSettings?.default_currency_code as string | undefined)?.trim() || "USD";
+    (tenantSettings?.default_currency_code as string | undefined)?.trim() || "";
 
   const today = todayCalendarDate();
 
@@ -265,7 +267,7 @@ export async function loadFixedLineRateInputs(
 
     const serviceIds = [...(serviceIdsByLine.get(lineId) ?? new Set<string>())];
     const currency =
-      (contract?.currency_code as string | undefined)?.trim() || "USD";
+      (contract?.currency_code as string | undefined)?.trim() || tenantDefaultCurrency;
 
     result.set(lineId, {
       contractLineId: lineId,

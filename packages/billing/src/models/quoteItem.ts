@@ -5,6 +5,7 @@ import { recalculateQuoteFinancials } from '../services/quoteCalculationService'
 import { resolveTenantUnitCodeForLabel } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
 import { deriveServiceTaxTreatment } from '@alga-psa/shared/billingClients/serviceTaxTreatment';
 import { knownUnitCodeForLabel } from '@alga-psa/core/unitOfMeasure';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 
 function ensureIntegerField(value: unknown, fieldName: string): void {
   if (value !== undefined && value !== null && !Number.isInteger(Number(value))) {
@@ -195,7 +196,10 @@ const QuoteItem = {
         // Only the price effective today: a future-dated row scheduled through
         // the catalog rollout is not the price to quote yet.
         const today = new Date().toISOString().slice(0, 10);
-        const priceRow = await quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices')
+        const priceRow = await onlyPublishedPriceBookRows(
+          quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices'),
+          'service_prices',
+        )
           .where({ service_id: item.service_id, currency_code: currencyCode })
           .where('effective_date', '<=', today)
           .orderBy('effective_date', 'desc')

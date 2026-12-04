@@ -34,6 +34,7 @@ import {
   type RemovedPricesPreview,
 } from '../lib/catalog/serviceCatalogPricing';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 
 type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_CREATED'
@@ -137,6 +138,7 @@ function buildHasCurrencyPricesSubquery(
   const subquery = facade.subquery('service_prices as sp2')
     .select('sp2.service_id')
     .whereRaw('?? = ??', ['sp2.service_id', 'sc.service_id']);
+  onlyPublishedPriceBookRows(subquery, 'sp2');
 
   return facade.tenantWhereColumn(subquery, 'sp2.tenant', 'sc.tenant');
 }
@@ -295,6 +297,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
               join.andOn('sp.currency_code', trx.raw('?', [currencyCode]));
             }
           });
+          onlyPublishedPriceBookRows(builder, 'sp');
         })
         .select(trx.raw('CAST(sp.rate AS FLOAT) as currency_rate'))
         .select({

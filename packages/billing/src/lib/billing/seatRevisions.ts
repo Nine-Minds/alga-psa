@@ -2,6 +2,7 @@ import { Knex } from 'knex';
 import { toPlainDate } from '@alga-psa/core';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
+import { onlyPublishedPriceBookRows } from '../catalog/priceBooks';
 import type { IContractLineUnitPricingRevision } from '@alga-psa/types';
 import type {
   RecurringPricePolicy,
@@ -720,8 +721,7 @@ export async function resolveRecurringUnitDisplayPricing(params: {
   // Resolve the currency/period catalog price for the selected boundary
   // independently of the currently-effective policy, so switching an override
   // to catalog inherits the real catalog price rather than the old override.
-  const prices = (await db
-    .table('service_prices')
+  const prices = (await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
     .where({ tenant, service_id: serviceId, currency_code: currencyCode })
     .select('price_id', 'service_id', 'currency_code', 'rate', 'effective_date', 'created_at')) as ServicePriceRateRow[];
   const selectedCatalogPrice = selectEffectiveServicePrice(prices, serviceId, currencyCode, boundary);

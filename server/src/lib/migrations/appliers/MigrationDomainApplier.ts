@@ -2,13 +2,14 @@ import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { MigrationLedger } from '../MigrationLedger';
-import { parseConfiguration } from '../MigrationPlanner';
 import { MIGRATION_PHASE_ORDER } from '../types';
 import { ApplierContext } from './context';
 import { ENTITY_APPLIERS } from './entityAppliers';
-import { markPriceBookApplied } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { featureFlags } from '@alga-psa/core/server';
+import { MigrationReportService } from '../MigrationReportService';
+import { configurationForPriceBookJob } from '../priceBookJobIdentity';
 
 const APPLY_BATCH_SIZE = 25;
 
@@ -47,7 +48,7 @@ export class MigrationDomainApplier {
       migrationJobId,
       attempt,
       actorUserId,
-      parseConfiguration(job.configuration),
+      await configurationForPriceBookJob(this.knex, this.tenant, job),
       ledger
     );
 
@@ -55,13 +56,18 @@ export class MigrationDomainApplier {
 
     // The apply run is asynchronous, so a price book import re-checks the
     // permission its server action already checked before touching anything.
-    if (context.configuration.priceBook) {
+    if (job.price_book_id) {
       if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
         throw new Error('Price books are not enabled for this account.');
       }
       await withTransaction(this.knex, async (trx) => {
         await context.requirePermission(trx, 'import_export', 'manage');
+        await context.requirePermission(trx, 'billing', 'read');
         await context.requirePermission(trx, 'service', 'update');
+        const plan = await new MigrationReportService(this.knex, this.tenant).getCatalogPricePlan(migrationJobId);
+        if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
+          await context.requirePermission(trx, 'service', 'create');
+        }
       });
     }
 
@@ -122,9 +128,14 @@ export class MigrationDomainApplier {
       })
       .first();
     if (pending) return;
-    await withTransaction(this.knex, (trx) =>
-      markPriceBookApplied(trx, this.tenant, priceBook.priceBookId, context.actorUserId)
-    );
+    await withTransaction(this.knex, async (trx) => {
+      // The tenant billing lock and book transition serialize same-date
+      // publishers. Canonical rows and default_rate mirrors join that same
+      // transaction, so another connection observes either the old book or
+      // the complete new set.
+      await markPriceBookApplied(trx, this.tenant, priceBook.priceBookId, context.actorUserId);
+      await publishStagedPriceBookRates(trx, this.tenant, migrationJobId, priceBook.priceBookId);
+    });
   }
 
   private async applyEntity(
@@ -161,6 +172,21 @@ export class MigrationDomainApplier {
       const counters = { created: 0, skipped: 0, failed: 0 };
 
       for (const staged of batch) {
+        if (await this.cancelRequested(migrationJobId)) {
+          await withTransaction(this.knex, async (trx) => {
+            const tx = tenantDb(trx, this.tenant);
+            await tx.table('migration_job_entities').where({ migration_job_id: migrationJobId, entity_type: entityType }).update({
+              applied_count: this.knex.raw('applied_count + ?', [counters.created]),
+              skipped_count: this.knex.raw('skipped_count + ?', [counters.skipped]),
+              failed_count: this.knex.raw('failed_count + ?', [counters.failed]),
+              updated_at: trx.fn.now(),
+            });
+          });
+          totals.created += counters.created;
+          totals.skipped += counters.skipped;
+          totals.failed += counters.failed;
+          return true;
+        }
         await withTransaction(this.knex, async (trx) => {
           const payload =
             typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;

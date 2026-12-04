@@ -21,6 +21,16 @@ const nextMonth = (() => {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1)).toISOString().slice(0, 10);
 })();
 
+const normalizePgDate = (value: unknown): string => {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const text = String(value ?? '');
+  const calendarDate = /^(\d{4}-\d{2}-\d{2})/.exec(text)?.[1];
+  if (calendarDate) return calendarDate;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) throw new Error(`Unexpected PostgreSQL date value: ${text}`);
+  return parsed.toISOString().slice(0, 10);
+};
+
 test('Price books: upload a CSV, map columns, preview, apply, and download the report', async ({ page }) => {
   test.setTimeout(300_000);
   const db = createTestDbConnection();
@@ -56,7 +66,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
       .where({ tenant: tenantId })
       .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'price_book_id')
       .orderBy([{ column: 'service_id' }, { column: 'currency_code' }, { column: 'effective_date' }]))
-      .map((row) => [row.service_id, row.currency_code, String(row.rate), String(row.effective_date).slice(0, 10), row.display_order, row.price_book_id]);
+      .map((row) => [row.service_id, row.currency_code, String(row.rate), normalizePgDate(row.effective_date), row.display_order, row.price_book_id]);
 
     await page.goto(`${baseUrl}/msp/settings?tab=billing&section=price-books`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.locator('#price-book-new-from-csv').click();
@@ -71,13 +81,15 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     await page.locator('#price-book-import-inspect').click();
 
     // Map step: the inferred mapping is a default the operator can confirm.
-    await expect(page.locator('#price-book-import-mapping-table')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-automation-id="price-book-import-mapping-table"]')).toBeVisible({ timeout: 30_000 });
     const beforePreview = await snapshotCatalogPrices();
     expect(beforePreview).toEqual([[serviceId, 'CAD', '1000', '1970-01-01', 0, null]]);
+    const firstUploadResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/spreadsheet') && response.request().method() === 'POST');
     await page.locator('#price-book-import-upload').click();
+    const firstUploadBody = await (await firstUploadResponsePromise).json();
 
     // Preview: counts and grid, nothing written yet.
-    await expect(page.locator('#price-book-preview-grid')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-automation-id="price-book-preview-grid"]')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('#price-book-preview-no-writes')).toBeVisible();
     // Compare identities and values: a row-count-only assertion misses in-place edits.
     expect(await snapshotCatalogPrices()).toEqual(beforePreview);
@@ -97,7 +109,24 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     expect(download.suggestedFilename()).toBe('price-book-import-report.csv');
 
     await page.locator('#price-book-import-done').click();
-    await expect(page.locator('#price-books-table')).toContainText('Smoke 2027');
+    await expect(page.locator('[data-automation-id="price-books-table"]')).toContainText('Smoke 2027');
+
+    // The real upload route must recover the same persisted job after an
+    // operator repeats the exact upload following a lost response.
+    await page.locator('#price-book-new-from-csv').click();
+    await page.locator('#price-book-import-file').setInputFiles({
+      name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from('SKU,Name,Price\nSMOKE-1,Smoke Router,12.50\n'),
+    });
+    await page.locator('#price-book-import-name').fill('Smoke 2027');
+    await page.locator('#price-book-effective-date').fill(nextMonth);
+    await page.locator('#price-book-import-inspect').click();
+    await expect(page.locator('[data-automation-id="price-book-import-mapping-table"]')).toBeVisible({ timeout: 30_000 });
+    const retryResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/spreadsheet') && response.request().method() === 'POST');
+    await page.locator('#price-book-import-upload').click();
+    const retryBody = await (await retryResponsePromise).json();
+    expect(retryBody.migrationJobId).toBe(firstUploadBody.migrationJobId);
+    await expect(page.locator('[data-automation-id="price-book-preview-grid"]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-automation-id="price-book-preview-grid"]')).toContainText('Already in this price book');
   } finally {
     await db.destroy();
   }

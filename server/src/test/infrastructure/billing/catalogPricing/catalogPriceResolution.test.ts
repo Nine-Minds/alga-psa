@@ -1295,8 +1295,24 @@ describe('Catalog price resolution – fixed path', () => {
 
     const book = await makeBook('2023-02', FEB_START);
     for (const item of [inherited, custom, unreviewed]) {
-      await stampPriceBook(item.serviceId, 12000, FEB_START, book);
-      await materializeRecurringServicePeriods(context, item.contractLineId);
+      await context.db('recurring_service_periods').insert({
+        tenant: context.tenantId,
+        record_id: uuidv4(),
+        schedule_key: `pricebook-preview:${item.contractLineId}`,
+        period_key: `period:${FEB_START}:${MAR_START}`,
+        revision: 1,
+        obligation_id: item.contractLineId,
+        charge_family: 'fixed',
+        cadence_owner: 'contract',
+        due_position: 'arrears',
+        lifecycle_state: 'generated',
+        service_period_start: FEB_START,
+        service_period_end: MAR_START,
+        invoice_window_start: FEB_START,
+        invoice_window_end: MAR_START,
+        provenance_kind: 'generated',
+        source_rule_version: '1.0.0',
+      });
     }
 
     // The preview sorts the same three lines the way billing treats them.
@@ -1308,6 +1324,19 @@ describe('Catalog price resolution – fixed path', () => {
     expect(preview.willChange.map((row) => row.contractLineId)).toEqual([inherited.contractLineId]);
     expect(preview.custom.map((row) => row.contractLineId)).toEqual([custom.contractLineId]);
     expect(preview.unreviewed.map((row) => row.contractLineId)).toEqual([unreviewed.contractLineId]);
+
+    // Remove the isolated preview-period fixtures before invoice generation;
+    // the billing path materializes its own recurring periods for each cycle.
+    await context.db('recurring_service_periods')
+      .where({ tenant: context.tenantId })
+      .whereIn('schedule_key', [inherited, custom, unreviewed].map((item) => `pricebook-preview:${item.contractLineId}`))
+      .del();
+
+    // The preview consumed staged changes. Publication happens afterward and
+    // is what makes the new rates visible to invoice generation.
+    for (const item of [inherited, custom, unreviewed]) {
+      await stampPriceBook(item.serviceId, 12000, FEB_START, book);
+    }
 
     // Billing: January predates the price book; February is 12000 (inherited) + 10000 + 10000.
     const january = await invoiceCycle(JAN_START, FEB_START);

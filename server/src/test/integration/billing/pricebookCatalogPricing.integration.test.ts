@@ -4,7 +4,7 @@ import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../test-utils/testContext';
-import { createFixedPlanAssignment, createTestService } from '../../../../test-utils/billingTestHelpers';
+import { createFixedPlanAssignment, createTestService, materializeRecurringServicePeriods } from '../../../../test-utils/billingTestHelpers';
 
 vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
@@ -35,6 +35,7 @@ const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackCo
   TestContext.createHelpers();
 
 import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
+import { markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { previewServicePriceRemoval } from '@alga-psa/billing/actions/serviceActions';
 import { applyServicePriceChange, previewServicePriceChange } from '@alga-psa/billing/actions/servicePriceRolloutActions';
 
@@ -362,9 +363,34 @@ describe('pricebook catalog pricing: the single writer', () => {
     await context.db('contract_line_service_fixed_config')
       .whereIn('config_id', context.db('contract_line_service_configuration').select('config_id').where({ contract_line_id: assignment.contractLineId }))
       .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
+    await materializeRecurringServicePeriods(context, assignment.contractLineId);
 
     const draftId = await makeBook('Interrupted today', TODAY, 'draft');
-    await stamp(serviceId, 250, TODAY, draftId);
+    const jobId = uuidv4();
+    const priceId = uuidv4();
+    await context.db('migration_jobs').insert({
+      tenant: context.tenantId,
+      migration_job_id: jobId,
+      owner_user_id: context.userId,
+      source_file_name: 'interrupted.amp',
+      package_sha256: 'interrupted-test',
+      state: 'applying',
+      price_book_id: draftId,
+      price_book_currency_code: 'USD',
+    });
+    await context.db('catalog_price_book_staged_prices').insert({
+      tenant: context.tenantId,
+      staged_price_id: uuidv4(),
+      migration_job_id: jobId,
+      price_book_id: draftId,
+      price_id: priceId,
+      service_id: serviceId,
+      currency_code: 'USD',
+      rate: 250,
+      effective_date: TODAY,
+      primary_currency_code: 'USD',
+      created_by: context.userId,
+    });
 
     // This action reads rates through the same fixed-line resolver used by billing.
     // A partially processed draft must leave both the displayed old rate and the
@@ -377,7 +403,10 @@ describe('pricebook catalog pricing: the single writer', () => {
       throw new Error('price preview failed');
     }
 
-    await context.db('catalog_price_books').where({ price_book_id: draftId }).update({ status: 'scheduled' });
+    await context.db.transaction(async (trx) => {
+      await markPriceBookApplied(trx, context.tenantId, draftId, context.userId);
+      await publishStagedPriceBookRates(trx, context.tenantId, jobId, draftId, TODAY);
+    });
     const published = await previewServicePriceChange(serviceId, 300, TODAY);
     expect('oldRateCents' in published && published.oldRateCents).toBe(250);
     if ('willChange' in published) expect(published.willChange[0].currentRateCents).toBe(250);

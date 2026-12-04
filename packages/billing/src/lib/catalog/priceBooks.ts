@@ -276,6 +276,97 @@ export async function markPriceBookApplied(
   return (await getPriceBook(trx, tenant, priceBookId))!;
 }
 
+/**
+ * Publish staged AMP rows inside the same transaction as the book transition.
+ * Row outcomes may commit in resumable batches, but neither `service_prices`
+ * nor its legacy `default_rate` mirror changes until this operation commits.
+ */
+export async function publishStagedPriceBookRates(
+  trx: Knex.Transaction,
+  tenant: string,
+  migrationJobId: string,
+  priceBookId: string,
+  today: string = todayCalendarDate(),
+): Promise<number> {
+  const db = tenantDb(trx, tenant);
+  const staged = await db.table('catalog_price_book_staged_prices')
+    .where({ migration_job_id: migrationJobId, price_book_id: priceBookId })
+    .orderBy('service_id').orderBy('currency_code')
+    .select('*');
+  if (staged.length === 0) return 0;
+
+  const book = await getPriceBook(trx, tenant, priceBookId);
+  if (!book) throw new ServiceCatalogPricingError(['Price book not found while publishing staged rates.']);
+  const byService = new Map<string, any[]>();
+  for (const row of staged as any[]) {
+    const list = byService.get(String(row.service_id)) ?? [];
+    list.push(row);
+    byService.set(String(row.service_id), list);
+  }
+
+  for (const [serviceId, rows] of byService) {
+    const existing = await db.table('service_prices').where({ service_id: serviceId }).orderBy('display_order').select('*');
+    const effectiveDate = dateOf(rows[0].effective_date);
+    const existingByCurrencyDate = new Map(existing.map((row: any) => [`${row.currency_code}|${dateOf(row.effective_date)}`, row]));
+    const orderByCurrency = new Map<string, number>();
+    for (const row of existing as any[]) {
+      if (!orderByCurrency.has(String(row.currency_code))) orderByCurrency.set(String(row.currency_code), Number(row.display_order ?? 0));
+    }
+    let nextOrder = Math.max(-1, ...[...orderByCurrency.values()]) + 1;
+    const inserts: any[] = [];
+    for (const row of rows) {
+      const key = `${row.currency_code}|${effectiveDate}`;
+      const atDate = existingByCurrencyDate.get(key) as any;
+      if (atDate) {
+        if (atDate.price_book_id !== priceBookId) {
+          throw new ServiceCatalogPricingError([`A different source already prices ${row.currency_code} on ${effectiveDate}.`]);
+        }
+        await db.table('service_prices').where({ price_id: atDate.price_id }).update({ rate: row.rate, updated_at: trx.fn.now() });
+        continue;
+      }
+      let displayOrder = orderByCurrency.get(String(row.currency_code));
+      if (displayOrder === undefined) {
+        displayOrder = nextOrder++;
+        orderByCurrency.set(String(row.currency_code), displayOrder);
+      }
+      inserts.push({
+        price_id: row.price_id,
+        tenant,
+        service_id: serviceId,
+        currency_code: row.currency_code,
+        rate: row.rate,
+        effective_date: effectiveDate,
+        display_order: displayOrder,
+        price_book_id: priceBookId,
+        created_by: row.created_by,
+      });
+    }
+
+    const primaryCurrency = rows.find((row: any) => row.primary_currency_code)?.primary_currency_code as string | undefined;
+    const hasEarlierPrice = existing.some((row: any) => dateOf(row.effective_date) < effectiveDate);
+    const primaryInsert = primaryCurrency ? inserts.find((row) => row.currency_code === primaryCurrency) : undefined;
+    if (primaryInsert && !hasEarlierPrice && Number(primaryInsert.display_order) !== 0) {
+      const earlierSameDate = existing.filter((row: any) => dateOf(row.effective_date) === effectiveDate && Number(row.display_order ?? 0) < Number(primaryInsert.display_order));
+      if (earlierSameDate.length > 0) {
+        await db.table('service_prices').whereIn('price_id', earlierSameDate.map((row: any) => row.price_id)).update({ display_order: trx.raw('display_order + 1'), updated_at: trx.fn.now() });
+      }
+      for (const row of inserts) if (row !== primaryInsert && Number(row.display_order) < Number(primaryInsert.display_order)) row.display_order += 1;
+      primaryInsert.display_order = 0;
+    }
+    if (inserts.length > 0) await db.table('service_prices').insert(inserts);
+
+    if (effectiveDate === today) {
+      const primaryQuery = db.table('service_prices').where({ service_id: serviceId, effective_date: today });
+      if (primaryCurrency) primaryQuery.where({ currency_code: primaryCurrency });
+      const primary = await primaryQuery.orderBy('display_order').first();
+      if (primary) await db.table('service_catalog').where({ service_id: serviceId }).update({ default_rate: primary.rate });
+    }
+  }
+
+  await db.table('catalog_price_book_staged_prices').where({ migration_job_id: migrationJobId, price_book_id: priceBookId }).del();
+  return staged.length;
+}
+
 /** Drafts only. A draft has no `service_prices` rows, so nothing else changes. */
 export async function discardDraftPriceBook(
   trx: Knex.Transaction,
@@ -292,6 +383,7 @@ export async function discardDraftPriceBook(
   // A failed or interrupted import can have staged effective rows attached to
   // a still-draft book. They were never billing-visible and must not reserve
   // unique (service, currency, date) keys after the operator discards it.
+  await db.table('catalog_price_book_staged_prices').where({ price_book_id: priceBookId }).del();
   await db.table('service_prices').where({ price_book_id: priceBookId }).del();
   await db.table('catalog_price_books').where({ price_book_id: priceBookId })
     .update({ status: 'discarded', updated_by: actor, updated_at: trx.fn.now() });
@@ -321,6 +413,7 @@ export async function withdrawScheduledPriceBook(
     ]);
   }
   const db = tenantDb(trx, tenant);
+  await db.table('catalog_price_book_staged_prices').where({ price_book_id: priceBookId }).del();
   const removedPrices = Number(
     await db.table('service_prices').where({ price_book_id: priceBookId }).where('effective_date', '>', today).del(),
   );

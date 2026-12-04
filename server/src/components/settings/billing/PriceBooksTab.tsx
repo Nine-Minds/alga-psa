@@ -100,7 +100,7 @@ export default function PriceBooksTab(): React.JSX.Element {
   };
   const confirmReactivate = async () => {
     if (!reactivate || !reactivate.preview || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}` || reactivatePending) return;
-    const result = await makePriceBookActiveAgainAction(reactivate.book.price_book_id, { name: reactivate.name, effectiveDate: iso(reactivate.date) });
+    const result = await makePriceBookActiveAgainAction(reactivate.book.price_book_id, { name: reactivate.name, effectiveDate: iso(reactivate.date), previewToken: reactivate.preview.previewToken });
     if ('priceBookId' in result) { toast.success(t('priceBooks.toast.reactivated', { defaultValue: 'Price book created.' })); setReactivate(null); await load(); }
     else handleError(result);
   };

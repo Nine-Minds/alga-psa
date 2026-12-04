@@ -150,6 +150,23 @@ export async function previewCatalogPriceChanges(
   const changedServiceIds = [...new Set(changes.map((change) => change.serviceId))];
   const lineIds = await loadLineIdsForServices(trx, tenant, changedServiceIds);
   const bundles = await loadFixedLineRateInputs(trx, tenant, lineIds);
+  const periodRows = lineIds.length > 0
+    ? await db.table('recurring_service_periods')
+      .whereIn('obligation_id', lineIds)
+      .whereIn('charge_family', ['fixed', 'product', 'license'])
+      .whereNotIn('lifecycle_state', ['superseded', 'archived', 'skipped'])
+      .where('service_period_start', '>=', effectiveDate)
+      .orderBy('service_period_start', 'asc')
+      .select('obligation_id', 'service_period_start', 'service_period_end')
+    : [];
+  const periodByLine = new Map<string, InvoicedPeriod>();
+  for (const row of periodRows as Array<Record<string, any>>) {
+    const id = String(row.obligation_id);
+    if (!periodByLine.has(id)) periodByLine.set(id, {
+      start: toCalendarDate(row.service_period_start) ?? String(row.service_period_start).slice(0, 10),
+      end: toCalendarDate(row.service_period_end) ?? String(row.service_period_end).slice(0, 10),
+    });
+  }
 
   const clientIds = [
     ...new Set(
@@ -181,6 +198,7 @@ export async function previewCatalogPriceChanges(
   const totalMonthlyDeltaByCurrency: Record<string, number> = {};
 
   for (const bundle of bundles.values()) {
+    const periodForLine = periodByLine.get(bundle.contractLineId);
     const stored = toCents(bundle.line.custom_rate);
     const provenance = normalizeProvenance(bundle.line.rate_provenance, stored);
     const lineServiceIds = changedServiceIds.filter((id) => bundle.serviceIds.includes(id));
@@ -206,8 +224,20 @@ export async function previewCatalogPriceChanges(
       reason,
     });
 
-    if (await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, period)) {
+    if (!bundle.currency) {
+      exclude('No contract currency or tenant default currency is configured.');
+      continue;
+    }
+    // Older contracts may have invoice history without a persisted recurring
+    // service-period row. Keep the invoice guard useful for those rows by
+    // checking the requested effective-date window before reporting that no
+    // future period is available.
+    if (await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, periodForLine ?? period)) {
       exclude('This period is already invoiced.');
+      continue;
+    }
+    if (!periodForLine) {
+      exclude('No future service period is scheduled for this contract line.');
       continue;
     }
     if (!bundle.contractIsActive || bundle.contractHasEnded) {
@@ -219,12 +249,12 @@ export async function previewCatalogPriceChanges(
       continue;
     }
 
-    const current = resolveFixedLineRate(toResolverInput(bundle, period));
+    const current = resolveFixedLineRate(toResolverInput(bundle, periodForLine));
     const catalogPrices = applicable.reduce(
       (prices, change) => withNewPrice(prices, change.serviceId, change.currency, change.newRateCents, effectiveDate),
       bundle.catalogPrices,
     );
-    const next = resolveFixedLineRate(toResolverInput({ ...bundle, catalogPrices }, period));
+    const next = resolveFixedLineRate(toResolverInput({ ...bundle, catalogPrices }, periodForLine));
 
     const row: CatalogPriceChangePreviewRow = {
       ...baseRow,
@@ -234,30 +264,25 @@ export async function previewCatalogPriceChanges(
       reason: null,
     };
 
-    // Line-level provenance alone mislabels a line that is `inherited`
-    // but shadowed lower down: a member-level override or an active
-    // pricing schedule means the catalog change does not reach it, so it
-    // must not appear under "Will change" with a $0 delta. The money
-    // total already excludes those; this fixes the label.
-    let effectiveProvenance: RateProvenance = provenance;
-    if (provenance === 'inherited') {
-      const memberOverride = [...current.perService.values()].find(
-        (member) => member.provenance !== 'inherited' && member.rateCents !== null,
-      );
-      if (memberOverride) {
-        effectiveProvenance = memberOverride.provenance;
-      } else if (current.line.source === 'pricing_schedule') {
-        effectiveProvenance = 'custom';
-      }
-    }
+    // Classify from the members that actually changed. A bundle can contain
+    // both a custom member and a catalog-following member; one override must
+    // not hide the catalog member's effect on the aggregate line total.
+    const changedCatalogMember = applicable.some((change) => bundle.planServices.some((member) => {
+      if (member.service_id !== change.serviceId) return false;
+      const before = current.perService.get(member.config_id);
+      const after = next.perService.get(member.config_id);
+      return before?.source === 'catalog'
+        && after?.source === 'catalog'
+        && before.rateCents !== after.rateCents;
+    }));
 
-    if (effectiveProvenance === 'inherited') {
+    if (row.deltaCents !== 0 && changedCatalogMember) {
       willChange.push(row);
       totalMonthlyDeltaByCurrency[bundle.currency] = (totalMonthlyDeltaByCurrency[bundle.currency] ?? 0) + row.deltaCents;
-    } else if (effectiveProvenance === 'unreviewed') {
+    } else if (provenance === 'unreviewed') {
       unreviewed.push({ ...row, provenance: 'unreviewed' });
     } else {
-      custom.push({ ...row, provenance: 'custom' });
+      custom.push({ ...row, provenance: 'custom', reason: row.deltaCents === 0 ? 'The catalog change does not change the resolved line total for this service period.' : null });
     }
   }
 
