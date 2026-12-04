@@ -193,6 +193,33 @@ verify source-number search and silent behavior, and rerun idempotently.
 ConnectWise remains in the browser acceptance scope. Queue acceptance and
 passing route tests do not establish completed browser application.
 
+Reading a migration no longer depends on the apply endpoint. Runner-failure
+reconciliation now checks eligibility on the ordinary pooled connection and
+only opens the direct locked session for a job that can actually be recovered;
+an unavailable or unconfigured direct endpoint leaves configuration, details
+and results readable instead of failing them, and one ineligible job no longer
+fails the whole list. Apply itself keeps the strict direct-session lock, and
+its deployment prerequisite is now a translated message code rather than
+hardcoded English reaching the browser.
+
+MSP Manager conversion carries a matched contact's display name alongside the
+contact reference, so a comment stays attributed when that contact cannot be
+imported (a duplicate email in the destination tenant, for example). The
+importer records whether a comment kept its source author name or lost
+attribution, both as operator-facing warnings on the outcome. The mobile
+installation ticket picker now searches through the authorized REST ticket
+search, so a technician quoting an imported source number finds the ticket
+even when it is outside the first page.
+
+Validation for these three review findings: 61 focused tests passed across
+migration lock, runner recovery, message translation, results UI, upload
+route, dispatch, preflight recovery, MSP Manager/ConnectWise/CSV connector and
+mobile install-flow suites, plus the translation parity gate (10 locales, 0
+errors). All three new message codes carry copy in every locale and a new test
+fails if a code ships without it. One headless load of Settings >
+Import/Export confirmed the migrations screen renders and lists jobs with no
+read failure; that is not a browser apply claim.
+
 A run against a real MSP Manager account is still owed. Public-schema checks
 and stub-server tests do not substitute for that run. Fixtures and documentation
 contain no customer exports, credentials, tenant identifiers, or local sample

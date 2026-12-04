@@ -548,6 +548,9 @@ export class TicketCommentMigrationApplier implements EntityApplier {
     const attribution = !contactId && authorName
       ? await carriedCommentAuthor(trx, context, authorName, record.author_organization ?? null)
       : undefined;
+    if (record.author_package_record_id && !contactId) {
+      warnings.push(attribution ? 'COMMENT_AUTHOR_CONTACT_UNRESOLVED' : 'COMMENT_AUTHOR_UNAVAILABLE');
+    }
 
     const createdAt = carriedTimestamp(record.created_at) ?? record.created_at?.trim();
     const commentInput = {

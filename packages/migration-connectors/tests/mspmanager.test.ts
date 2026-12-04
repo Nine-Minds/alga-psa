@@ -128,7 +128,7 @@ describe('mspmanager-odata', () => {
     try {
       const note = reader.allRows('ticket_comments').find((row) => row.body === 'It did it again this morning, around 8:40.');
       expect(note?.author_package_record_id).toBe('contacts-c1111111-1111-4111-8111-111111111111');
-      expect(note?.author_name).toBeNull();
+      expect(note?.author_name).toBe('Dana Reyes');
       expect(reader.allRows('contacts')).toHaveLength(2);
     } finally { reader.close(); }
   });
@@ -300,7 +300,7 @@ describe('mspmanager-odata', () => {
       // A note from the customer's own address is attributed to the contact.
       const customerNote = comments.find((row) => row.body === 'It did it again this morning, around 8:40.');
       expect(customerNote?.author_package_record_id).toBe('contacts-c1111111-1111-4111-8111-111111111111');
-      expect(customerNote?.author_name).toBeNull();
+      expect(customerNote?.author_name).toBe('Dana Reyes');
       expect(customerNote?.is_internal).toBe(0);
       expect(customerNote?.created_at).toBe('2026-03-03T14:45:00Z');
 

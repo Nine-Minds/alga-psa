@@ -116,11 +116,15 @@ export const mspManagerODataConnector: AmpConnector = {
     // Contacts are resolved by email so a note written by the customer is
     // attributed to the person, not to a name string.
     const contactsByEmail = contactEmailIndex(files.get('Contacts'));
+    const contactNames = new Map((files.get('Contacts')?.rows ?? []).map(row => [
+      (row.ContactId ?? '').trim().toLowerCase(),
+      [row.FirstName, row.LastName].map(part => (part ?? '').trim()).filter(Boolean).join(' '),
+    ]));
 
     const inputs: EntityRowsInput[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
       const file = files.get(feed.feed) as FeedFile;
-      const prepared = prepareFeed(feed, file, { users, contactsByEmail });
+      const prepared = prepareFeed(feed, file, { users, contactsByEmail, contactNames });
       inputs.push({
         entityType: feed.entityType,
         label: file.label,
@@ -206,6 +210,7 @@ function contactEmailIndex(contacts: FeedFile | undefined): Map<string, string |
 interface FeedContext {
   users: Map<string, UserIdentity>;
   contactsByEmail: Map<string, string | null>;
+  contactNames: Map<string, string>;
 }
 
 /**
@@ -292,16 +297,16 @@ function deriveRow(
   // fallback happens to match a different, unique contact.
   const contactId = senderContactId === null ? undefined : senderContactId
     ?? (user?.email ? context.contactsByEmail.get(user.email.toLowerCase()) : undefined);
-  if (contactId) {
-    return { [DERIVED.isInternal]: isInternal, [DERIVED.authorContactId]: contactId };
-  }
-
+  // The destination contact may fail to import (for example, duplicate email).
+  // Carry its source name alongside the reference so history remains attributed.
   const authorName =
+    (contactId ? context.contactNames.get(contactId.toLowerCase()) : '') ||
     (user?.name ?? '').trim() ||
     (row.FromDisplay ?? '').trim() ||
     (fromAddress ? emailLocalPart(fromAddress) : '');
   return {
     [DERIVED.isInternal]: isInternal,
+    ...(contactId ? { [DERIVED.authorContactId]: contactId } : {}),
     ...(authorName ? { [DERIVED.authorName]: authorName } : {}),
   };
 }
