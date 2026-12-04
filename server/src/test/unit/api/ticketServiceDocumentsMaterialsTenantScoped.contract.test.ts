@@ -67,6 +67,13 @@ describe('ticket service documents and materials tenant-scoped query contract', 
     expect(getMaterialSection).toContain('this.getTicketMaterials(ticketId, context)');
     expect(getMaterialSection).not.toContain("'tm.tenant': context.tenant");
 
+    // Catalog cost stays out of the REST shape (GET and, via the reload, POST).
+    expect(materialsSection).toContain('catalog_unit_cost: _cost');
+    expect(materialsSection).toContain('catalog_cost_currency: _costCurrency');
+    expect(materialsSection).toContain('LEVERAGE: pattern rest-material-cost-strip');
+    expect(getMaterialSection).not.toContain('catalog_unit_cost');
+    expect(addMaterialSection).toContain('this.getTicketMaterialById(');
+
     // S6: the billing fields are forwarded to the core, which owns validation.
     expect(addMaterialSection).toContain('billing_mode: data.billing_mode');
     expect(addMaterialSection).toContain('contract_id: data.contract_id ?? null');

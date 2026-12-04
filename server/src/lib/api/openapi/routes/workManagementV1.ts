@@ -2035,7 +2035,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/materials',
     summary: 'Add a ticket material',
-    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. Returns the created material.',
+    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. The delivered asset for a serialized product is created after the transaction commits, so the returned material can show asset_ownership null; a later GET returns the resolved value. Returns the created material.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: TicketMaterialBody } },
     responses: {

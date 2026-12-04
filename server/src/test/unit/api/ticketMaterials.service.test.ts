@@ -87,6 +87,25 @@ describe('TicketService materials', () => {
     }
   });
 
+  it('strips catalog_unit_cost / catalog_cost_currency from GET rows and from the POST response', async () => {
+    const withCost = (row: Record<string, unknown>) => ({ ...row, catalog_unit_cost: 4200, catalog_cost_currency: 'USD' });
+    const service = new TicketService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: vi.fn() });
+
+    core.listMaterials.mockResolvedValueOnce([withCost(materialRow())]);
+    const listed = await service.getTicketMaterials(ticketId, context);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).not.toHaveProperty('catalog_unit_cost');
+    expect(listed[0]).not.toHaveProperty('catalog_cost_currency');
+    expect(listed[0]).toMatchObject({ billing_mode: 'billable', service_name: 'SSD Drive' });
+
+    core.addMaterial.mockResolvedValueOnce({ ticket_material_id: materialId });
+    core.listMaterials.mockResolvedValueOnce([withCost(materialRow())]);
+    const created = await service.addTicketMaterial(ticketId, { service_id: 'service-1', quantity: 1, rate: 7500, currency_code: 'USD' }, context);
+    expect(created).not.toHaveProperty('catalog_unit_cost');
+    expect(created).not.toHaveProperty('catalog_cost_currency');
+  });
+
   it('T031: returns an empty array when a ticket has no materials', async () => {
     const service = new TicketService();
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: vi.fn() });

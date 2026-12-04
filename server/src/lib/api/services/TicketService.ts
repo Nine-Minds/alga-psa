@@ -1784,7 +1784,10 @@ export class TicketService extends BaseService<ITicket> {
 
     // Same core read path as the MSP UI: joins the product, contract_name and the delivered
     // asset's ownership, and adds is_serialized / quantity_locked.
-    return (await listMaterials(knex, context.tenant, 'ticket', ticketId)) as ITicketMaterial[];
+    const rows = await listMaterials(knex, context.tenant, 'ticket', ticketId);
+    // Catalog unit cost is not part of the REST shape (also covers the POST response, which reloads through here).
+    // LEVERAGE: pattern rest-material-cost-strip — same strip as ProjectService.getProjectMaterials; a shared REST projection of listMaterials rows would own it.
+    return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) => material) as ITicketMaterial[];
   }
 
   async addTicketMaterial(

@@ -20393,7 +20393,9 @@ components:
             - msp
             - null
           description: Ownership of the asset created by this material's delivery; null
-            when no asset was created.
+            when no asset was created. The asset is created after the
+            transaction commits, so the POST response can return null here; a
+            later GET returns the resolved value.
         quantity_locked:
           type: boolean
         created_at:
@@ -80134,8 +80136,11 @@ paths:
         (billable, non_billable, contract_covered), contract_id and
         asset_ownership are validated by the materials core: non-billable and
         contract-covered rows require rate 0, contract_id requires
-        contract_covered and an active contract of the ticket client. Returns
-        the created material."
+        contract_covered and an active contract of the ticket client. The
+        delivered asset for a serialized product is created after the
+        transaction commits, so the returned material can show asset_ownership
+        null; a later GET returns the resolved value. Returns the created
+        material."
       tags:
         - Work Management v1
       security:

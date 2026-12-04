@@ -315,7 +315,7 @@ export const ticketMaterialResponseSchema = z.object({
   contract_id: uuidSchema.nullable().optional(),
   contract_name: z.string().nullable().optional(),
   asset_ownership: z.enum(ASSET_OWNERSHIPS).nullable().optional()
-    .describe("Ownership of the asset created by this material's delivery; null when no asset was created."),
+    .describe("Ownership of the asset created by this material's delivery; null when no asset was created. The asset is created after the transaction commits, so the POST response can return null here; a later GET returns the resolved value."),
   quantity_locked: z.boolean().optional(),
   created_at: z.string().nullable().optional(),
   updated_at: z.string().nullable().optional(),

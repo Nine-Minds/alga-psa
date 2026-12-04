@@ -25,6 +25,9 @@ describe('ticket materials OpenAPI registry', () => {
     const created = resolve(resolve(route.post.responses['201'].content['application/json'].schema).properties.data);
     expect(Object.keys(created.properties)).toEqual(expect.arrayContaining(['billing_mode', 'contract_id', 'contract_name', 'asset_ownership']));
     expect(created.properties.billing_mode.enum).toEqual(['billable', 'non_billable', 'contract_covered']);
+    expect(route.post.description).toMatch(/after the transaction commits/);
+    expect(created.properties.asset_ownership.description).toMatch(/after the transaction commits.*POST response can return null.*later GET/);
+    expect(created.properties).not.toHaveProperty('catalog_unit_cost');
     expect(route.post.responses['400'].description).toMatch(/contract_id|rate/);
   });
 
