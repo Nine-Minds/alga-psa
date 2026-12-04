@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "Importen pågår fortfarande. Kontrollera prislistan om en stund.",
         "unreadable": "Filen kunde inte läsas. Kontrollera att det är en CSV- eller XLSX-fil med rubrikrad.",
-        "applyFailed": "Prislistan kunde inte tillämpas. Inget sparades. Försök igen eller kontakta din administratör om felet kvarstår."
+        "applyFailed": "Begäran returnerade ingen slutlig status. Importen kan ha sparats. Välj ”Kontrollera sparad importstatus” för att öppna jobbet igen och se det sparade resultatet.",
+        "recoveryState": "Sparad jobbstatus: {{jobState}}; prislistestatus: {{bookStatus}}. Återuppta den sparade importen när du är redo.",
+        "recoveryPending": "Den sparade importen står fortfarande i kö eller körs. Kontrollera statusen igen om en liten stund.",
+        "recoveryUnavailable": "Det gick inte att nå statusen för den sparade importen. Försök igen om en liten stund; ladda inte upp samma fil som en ny prislista."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "CSV- eller XLSX-fil",
         "name": "Prislistans namn",
         "namePlaceholder": "t.ex. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Kontrollera sparad importstatus"
       }
     },
     "reactivate": {

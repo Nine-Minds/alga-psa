@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "Der Import läuft noch. Prüfen Sie die Preislistenübersicht gleich noch einmal.",
         "unreadable": "Die Datei konnte nicht gelesen werden. Prüfen Sie, ob es eine CSV- oder XLSX-Datei mit Kopfzeile ist.",
-        "applyFailed": "Die Preisliste konnte nicht angewendet werden. Es wurde nichts gespeichert. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator, wenn der Fehler bestehen bleibt."
+        "applyFailed": "Die Anfrage hat keinen endgültigen Status zurückgegeben. Der Import könnte gespeichert worden sein. Wählen Sie „Gespeicherten Importstatus prüfen“, um diesen Auftrag mit seinem gespeicherten Ergebnis erneut zu öffnen.",
+        "recoveryState": "Gespeicherter Auftragsstatus: {{jobState}}; Preislistenstatus: {{bookStatus}}. Setzen Sie den gespeicherten Import fort, wenn Sie bereit sind.",
+        "recoveryPending": "Der gespeicherte Import wird noch ausgeführt oder wartet. Prüfen Sie den Status in Kürze erneut.",
+        "recoveryUnavailable": "Der Status des gespeicherten Imports ist nicht erreichbar. Prüfen Sie ihn später erneut. Laden Sie dieselbe Datei nicht als neue Preisliste hoch."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "CSV- oder XLSX-Datei",
         "name": "Name der Preisliste",
         "namePlaceholder": "z. B. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Gespeicherten Importstatus prüfen"
       }
     },
     "reactivate": {

@@ -3,10 +3,25 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import de from '../../../public/locales/de/msp/billing-settings.json';
+import en from '../../../public/locales/en/msp/billing-settings.json';
+import es from '../../../public/locales/es/msp/billing-settings.json';
+import fr from '../../../public/locales/fr/msp/billing-settings.json';
+import itLocale from '../../../public/locales/it/msp/billing-settings.json';
+import nl from '../../../public/locales/nl/msp/billing-settings.json';
+import pl from '../../../public/locales/pl/msp/billing-settings.json';
+import pt from '../../../public/locales/pt/msp/billing-settings.json';
+import sv from '../../../public/locales/sv/msp/billing-settings.json';
+import xx from '../../../public/locales/xx/msp/billing-settings.json';
+import yy from '../../../public/locales/yy/msp/billing-settings.json';
 
 const mocks = vi.hoisted(() => ({
   getReport: vi.fn(),
   getTenantCurrency: vi.fn(async () => 'CAD'),
+  apply: vi.fn(),
+  preview: vi.fn(),
+  locale: 'en',
+  translations: {} as Record<string, any>,
   onApplied: vi.fn(),
 }));
 
@@ -21,15 +36,18 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, defau
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ __esModule: true, default: ({ id, value, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}><option value="CAD">CAD</option></select> }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/SpreadsheetColumnMappingStep', () => ({ SpreadsheetColumnMappingStep: () => null }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string, options?: any) => {
+  const value = key.split('.').reduce((current: any, part) => current?.[part], mocks.translations[mocks.locale]);
+  return typeof value === 'string' ? value.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? '')) : options?.defaultValue ?? key;
+} }) }));
 vi.mock('@alga-psa/ui/lib/currency/useCurrencyFormat', () => ({ useCurrencyFormat: () => ({ money: (amount: number) => String(amount), moneySigned: (amount: number) => String(amount) }) }));
 vi.mock('@/lib/migrations/migrationActions', () => ({ getMigrationConfigurationOptions: vi.fn(async () => ({ serviceTypes: [] })) }));
 vi.mock('@alga-psa/billing/actions/billingCurrencyActions', () => ({ getTenantDefaultCurrencyCode: mocks.getTenantCurrency }));
 vi.mock('@/lib/migrations/priceBookImportActions', () => ({
-  applyPriceBookImport: vi.fn(),
+  applyPriceBookImport: mocks.apply,
   getPriceBookImportReport: mocks.getReport,
   getPriceBookImportReportCsv: vi.fn(),
-  previewPriceBookImport: vi.fn(),
+  previewPriceBookImport: mocks.preview,
   updatePriceBookJobConfiguration: vi.fn(),
 }));
 
@@ -40,7 +58,10 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  mocks.locale = 'en';
 });
+
+mocks.translations = { de, en, es, fr, it: itLocale, nl, pl, pt, sv, xx, yy };
 
 it('recovers the returned queued job id through completion when an upload resolves to an in-flight job', async () => {
   const queued = { rows: [], counts: {}, jobState: 'queued', bookStatus: 'draft', publicationMessage: null };
@@ -60,11 +81,11 @@ it('recovers the returned queued job id through completion when an upload resolv
 
   render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} />);
   const file = new File(['SKU,Name,Price\nR-1,Router,12.50\n'], 'prices.csv', { type: 'text/csv' });
-  fireEvent.change(screen.getByLabelText('CSV or XLSX file'), { target: { files: [file] } });
-  fireEvent.change(screen.getByLabelText('Price book name'), { target: { value: 'June rates' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.change(document.getElementById('price-book-import-file')!, { target: { files: [file] } });
+  fireEvent.change(document.getElementById('price-book-import-name')!, { target: { value: 'June rates' } });
+  fireEvent.click(document.getElementById('price-book-import-inspect')!);
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  fireEvent.click(document.getElementById('price-book-import-upload')!);
 
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
   expect(mocks.getReport).toHaveBeenNthCalledWith(1, 'queued-job-7');
@@ -72,6 +93,46 @@ it('recovers the returned queued job id through completion when an upload resolv
   await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
 
   expect(mocks.getReport).toHaveBeenNthCalledWith(3, 'queued-job-7');
-  expect(screen.getByText('updated: 1')).toBeInTheDocument();
+  expect(document.getElementById('price-book-result-counts')).toHaveTextContent('1');
   expect(mocks.onApplied).toHaveBeenCalledTimes(1);
 });
+
+it.each(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])(
+  'shows an uncertain outcome and reopens the persisted job after a lost apply response (%s)', async (locale) => {
+    mocks.locale = locale;
+    mocks.getReport.mockResolvedValueOnce({ rows: [], counts: {}, jobState: 'draft', bookStatus: 'draft', publicationMessage: null })
+      .mockResolvedValueOnce({ rows: [{ result: 'updated' }], counts: { updated: 1 }, jobState: 'completed', bookStatus: 'scheduled', publicationMessage: null });
+    mocks.preview.mockResolvedValue({
+      state: 'ready', issues: [], priceBookName: 'June rates', effectiveDate: '2027-06-01',
+      counts: { create: 0, update: 1, unchanged: 0, unmatched: 0, ambiguous: 0, conflict: 0, invalid: 0 },
+      rows: [], impact: { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
+      createsItems: false, blockedRowCount: 0,
+    });
+    mocks.apply.mockRejectedValueOnce(new Error('response lost after the server committed'));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/inspect')) return { ok: true, json: async () => ({ headers: ['SKU', 'Name', 'Price'], sampleRows: [], mapping: { SKU: 'sku', Name: 'name', Price: 'price' } }) };
+      return { ok: true, json: async () => ({ migrationJobId: 'persisted-pricebook-job' }) };
+    }));
+
+    render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} />);
+    const file = new File(['SKU,Name,Price\nR-1,Router,12.50\n'], 'prices.csv', { type: 'text/csv' });
+    fireEvent.change(document.getElementById('price-book-import-file')!, { target: { files: [file] } });
+    fireEvent.change(document.getElementById('price-book-import-name')!, { target: { value: 'June rates' } });
+    fireEvent.click(document.getElementById('price-book-import-inspect')!);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    fireEvent.click(document.getElementById('price-book-import-upload')!);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    fireEvent.click(document.getElementById('price-book-apply')!);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    const errors = mocks.translations[locale].priceBooks.import.errors;
+    expect(screen.getByText(errors.applyFailed)).toBeInTheDocument();
+    expect(errors.applyFailed).not.toMatch(/nothing was saved|no changes were made|nichts gespeichert|rien n'a été|nada foi salvo|nic nie zostało/i);
+    fireEvent.click(document.getElementById('price-book-check-saved-status')!);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(mocks.getReport).toHaveBeenLastCalledWith('persisted-pricebook-job');
+    expect(document.getElementById('price-book-result-counts')).toHaveTextContent('1');
+    expect(mocks.onApplied).toHaveBeenCalledTimes(1);
+  },
+);

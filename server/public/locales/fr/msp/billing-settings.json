@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "L'importation est toujours en cours. Consultez la liste de prix dans un instant.",
         "unreadable": "Impossible de lire ce fichier. Vérifiez qu'il s'agit d'un fichier CSV ou XLSX avec une ligne d'en-tête.",
-        "applyFailed": "La demande n'a pas renvoyé de statut final. Certaines données de l'import ont peut-être été enregistrées. Rouvrez le rapport ou relancez cette tâche pour vérifier son état enregistré."
+        "applyFailed": "La demande n’a pas renvoyé de statut final. L’importation a peut-être été enregistrée. Utilisez « Vérifier le statut de l’importation enregistrée » pour rouvrir cette tâche et consulter son résultat persisté.",
+        "recoveryState": "Statut de la tâche enregistrée : {{jobState}} ; statut du tarif : {{bookStatus}}. Reprenez l’importation enregistrée lorsque vous êtes prêt.",
+        "recoveryPending": "L’importation enregistrée est toujours en attente ou en cours. Vérifiez à nouveau son statut dans un instant.",
+        "recoveryUnavailable": "Impossible de joindre le statut de l’importation enregistrée. Réessayez bientôt ; ne téléversez pas le même fichier comme nouveau tarif."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "Fichier CSV ou XLSX",
         "name": "Nom de la liste de prix",
         "namePlaceholder": "p. ex. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Vérifier le statut de l’importation enregistrée"
       }
     },
     "reactivate": {

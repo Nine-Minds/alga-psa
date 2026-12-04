@@ -1759,6 +1759,34 @@ describe('AMP migration pipeline integration', () => {
       expect(report).toEqual([expect.objectContaining({ sourceRow: 1, result: 'updated', oldRateMinor: 1000, newRateMinor: 1550, currency: 'CAD' })]);
     }, HOOK_TIMEOUT);
 
+    it('publishes the first explicit CAD price for a legacy item through the real finalizer', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const productId = await seedProduct(fixture, typeId, 'LEGACY-CAD-1', 'Legacy CAD Router', 1000);
+      // Reproduce a pre-service_prices catalog item: the default rate is CAD 10.00,
+      // but there is no explicit price row from which publication can infer currency.
+      await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: productId }).del();
+      const today = new Date().toISOString().slice(0, 10);
+      const { migrationJobId, priceBookId } = await stageImport(
+        fixture,
+        'SKU,Name,Price\nLEGACY-CAD-1,Legacy CAD Router,12.50\n',
+        { name: 'Legacy CAD first price', date: today, serviceTypeId: typeId },
+      );
+      await preflight(fixture, migrationJobId);
+
+      expect(await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: productId })).toHaveLength(0);
+      expect(Number((await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: productId }).first())?.default_rate)).toBe(1000);
+
+      const applied = await apply(fixture, migrationJobId);
+      expect(applied.failed).toBe(0);
+      const published = await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: productId, currency_code: 'CAD', effective_date: today }).first();
+      expect(published).toMatchObject({ price_book_id: priceBookId, display_order: 0 });
+      expect(Number(published.rate)).toBe(1250);
+      expect(Number((await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: productId }).first())?.default_rate)).toBe(1250);
+      expect((await loadCatalogAsOf(db, fixture.tenantId, today, priceBookId)).find((row) => row.serviceId === productId))
+        .toMatchObject({ currency: 'CAD', rateMinor: 1250, priceBookId });
+    }, HOOK_TIMEOUT);
+
     it('T4: a service is matched by name; two services with one name are ambiguous, listed, and nothing is written', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');

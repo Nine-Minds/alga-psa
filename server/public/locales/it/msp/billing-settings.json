@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "L'importazione è ancora in corso. Controlla l'elenco dei listini tra poco.",
         "unreadable": "Impossibile leggere il file. Verifica che sia un file CSV o XLSX con riga di intestazione.",
-        "applyFailed": "La richiesta non ha restituito uno stato finale. Alcune modifiche dell'importazione potrebbero essere state salvate. Riapri il report o riprendi questa attività per verificare lo stato salvato."
+        "applyFailed": "La richiesta non ha restituito uno stato finale. L’importazione potrebbe essere stata salvata. Usa «Controlla lo stato dell’importazione salvata» per riaprire questo processo e verificarne il risultato persistito.",
+        "recoveryState": "Stato del processo salvato: {{jobState}}; stato del listino: {{bookStatus}}. Riprendi l’importazione salvata quando vuoi.",
+        "recoveryPending": "L’importazione salvata è ancora in coda o in corso. Ricontrollane lo stato tra poco.",
+        "recoveryUnavailable": "Impossibile raggiungere lo stato dell’importazione salvata. Riprova tra poco; non caricare lo stesso file come nuovo listino."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "File CSV o XLSX",
         "name": "Nome del listino",
         "namePlaceholder": "ad es. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Controlla lo stato dell’importazione salvata"
       }
     },
     "reactivate": {

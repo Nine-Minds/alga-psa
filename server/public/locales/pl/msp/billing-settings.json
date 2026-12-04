@@ -1907,7 +1907,10 @@
       "errors": {
         "slow": "Import nadal trwa. Sprawdź listę cenników za chwilę.",
         "unreadable": "Nie udało się odczytać tego pliku. Sprawdź, czy to plik CSV lub XLSX z wierszem nagłówka.",
-        "applyFailed": "Nie udało się zastosować cennika. Nic nie zostało zapisane. Spróbuj ponownie lub skontaktuj się z administratorem, jeśli błąd się powtarza."
+        "applyFailed": "Żądanie nie zwróciło końcowego statusu. Import mógł zostać zapisany. Wybierz „Sprawdź status zapisanego importu”, aby ponownie otworzyć to zadanie i zobaczyć zapisany wynik.",
+        "recoveryState": "Status zapisanego zadania: {{jobState}}; status cennika: {{bookStatus}}. Wznów zapisany import, gdy będzie to potrzebne.",
+        "recoveryPending": "Zapisany import nadal oczekuje w kolejce lub jest przetwarzany. Sprawdź jego status ponownie za chwilę.",
+        "recoveryUnavailable": "Nie można pobrać statusu zapisanego importu. Spróbuj ponownie za chwilę; nie przesyłaj tego samego pliku jako nowego cennika."
       },
       "impact": {
         "columns": {
@@ -1994,6 +1997,9 @@
         "file": "Plik CSV lub XLSX",
         "name": "Nazwa cennika",
         "namePlaceholder": "np. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Sprawdź status zapisanego importu"
       }
     },
     "reactivate": {

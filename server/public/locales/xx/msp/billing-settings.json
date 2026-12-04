@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "⟦Ŧħḗ īḿƥȯřŧ īş şŧīŀŀ řŭƞƞīƞɠ. Ƈħḗƈķ ŧħḗ ƥřīƈḗ ƀȯȯķ ŀīşŧ īƞ ȧ ḿȯḿḗƞŧ.⟧",
         "unreadable": "⟦Ŧħȧŧ ƒīŀḗ ƈȯŭŀḓ ƞȯŧ ƀḗ řḗȧḓ. Ƈħḗƈķ ŧħȧŧ īŧ īş ȧ ƇŞṼ ȯř ẊĿŞẊ ƒīŀḗ ẇīŧħ ȧ ħḗȧḓḗř řȯẇ.⟧",
-        "applyFailed": "⟦Ŧħḗ ƥřīƈḗ ƀȯȯķ ƈȯŭŀḓ ƞȯŧ ƀḗ ȧƥƥŀīḗḓ. Ƞȯŧħīƞɠ ẇȧş ẇřīŧŧḗƞ. Ŧřẏ ȧɠȧīƞ, ȯř ƈȯƞŧȧƈŧ ẏȯŭř ȧḓḿīƞīşŧřȧŧȯř īƒ īŧ ķḗḗƥş ƒȧīŀīƞɠ.⟧"
+        "applyFailed": "⟦The request did not return a final status. The import may have been şȧṽḗḓ. Use Check şȧṽḗḓ import status to reopen this job and see its persisted result.⟧",
+        "recoveryState": "⟦Saved job state: {{jobState}}; price book state: {{bookStatus}}. Resume the şȧṽḗḓ import when ready.⟧",
+        "recoveryPending": "⟦The şȧṽḗḓ import is still queued or applying. Check its status again shortly.⟧",
+        "recoveryUnavailable": "⟦The şȧṽḗḓ import status could not be reached. Check again shortly; do not upload the same file as a new book.⟧"
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "⟦ƇŞṼ ȯř ẊĿŞẊ ƒīŀḗ⟧",
         "name": "⟦Ƥřīƈḗ ƀȯȯķ ƞȧḿḗ⟧",
         "namePlaceholder": "⟦ḗ.ɠ. 2025⟧"
+      },
+      "recovery": {
+        "checkStatus": "⟦Check şȧṽḗḓ import status⟧"
       }
     },
     "reactivate": {

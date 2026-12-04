@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "De import is nog bezig. Controleer de prijslijsten zo meteen opnieuw.",
         "unreadable": "Dat bestand kon niet worden gelezen. Controleer of het een CSV- of XLSX-bestand met een koprij is.",
-        "applyFailed": "De prijslijst kon niet worden toegepast. Er is niets opgeslagen. Probeer het opnieuw of neem contact op met uw beheerder als het blijft mislukken."
+        "applyFailed": "De aanvraag heeft geen definitieve status teruggegeven. De import is mogelijk opgeslagen. Kies ‘Opgeslagen importstatus controleren’ om deze taak opnieuw te openen en het opgeslagen resultaat te bekijken.",
+        "recoveryState": "Status opgeslagen taak: {{jobState}}; status prijslijst: {{bookStatus}}. Hervat de opgeslagen import wanneer u klaar bent.",
+        "recoveryPending": "De opgeslagen import staat nog in de wachtrij of wordt verwerkt. Controleer de status zo meteen opnieuw.",
+        "recoveryUnavailable": "De status van de opgeslagen import is niet bereikbaar. Probeer het straks opnieuw; upload hetzelfde bestand niet als een nieuwe prijslijst."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "CSV- of XLSX-bestand",
         "name": "Naam van de prijslijst",
         "namePlaceholder": "bijv. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Opgeslagen importstatus controleren"
       }
     },
     "reactivate": {

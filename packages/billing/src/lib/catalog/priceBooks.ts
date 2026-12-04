@@ -310,6 +310,7 @@ export async function publishStagedPriceBookRates(
     .whereIn('staged.entity_type', ['products', 'services'])
     .distinct('outcome.target_entity_id');
   const createdItemIds = new Set(createdItems.map((row: any) => String(row.target_entity_id)));
+  const tenantPrimary = await db.table('default_billing_settings').first('default_currency_code');
 
   const book = await getPriceBook(trx, tenant, priceBookId);
   if (!book) throw new ServiceCatalogPricingError(['Price book not found while publishing staged rates.']);
@@ -368,7 +369,12 @@ export async function publishStagedPriceBookRates(
       'service_prices',
     ).orderBy('effective_date', 'desc').first('currency_code');
     const importPrimary = rows.find((row: any) => row.primary_currency_code)?.primary_currency_code as string | undefined;
-    const primaryCurrency = createdItemIds.has(serviceId) ? importPrimary : effectivePrimary?.currency_code;
+    // Legacy catalog rows may have a default_rate without a service_prices row.
+    // That mirror represents the tenant's default currency; a secondary import
+    // must not claim it as the primary currency.
+    const primaryCurrency = createdItemIds.has(serviceId)
+      ? importPrimary
+      : effectivePrimary?.currency_code ?? tenantPrimary?.default_currency_code;
     const hasEarlierPrice = existing.some((row: any) => dateOf(row.effective_date) < effectiveDate);
     const primaryInsert = primaryCurrency ? inserts.find((row) => row.currency_code === primaryCurrency) : undefined;
     if (primaryInsert && !hasEarlierPrice && Number(primaryInsert.display_order) !== 0) {

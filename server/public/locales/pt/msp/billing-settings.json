@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "A importação ainda está em curso. Verifique a lista de preços dentro de momentos.",
         "unreadable": "Não foi possível ler esse arquivo. Verifique se é um arquivo CSV ou XLSX com linha de cabeçalho.",
-        "applyFailed": "Não foi possível aplicar a lista de preços. Nada foi salvo. Tente novamente ou entre em contato com o seu administrador se o problema persistir."
+        "applyFailed": "A solicitação não retornou um status final. A importação pode ter sido salva. Use “Verificar status da importação salva” para reabrir este trabalho e consultar o resultado persistido.",
+        "recoveryState": "Status do trabalho salvo: {{jobState}}; status da lista de preços: {{bookStatus}}. Retome a importação salva quando estiver pronto.",
+        "recoveryPending": "A importação salva ainda está na fila ou em andamento. Verifique o status novamente em instantes.",
+        "recoveryUnavailable": "Não foi possível acessar o status da importação salva. Tente novamente em instantes; não envie o mesmo arquivo como uma nova lista de preços."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "Arquivo CSV ou XLSX",
         "name": "Nome da lista de preços",
         "namePlaceholder": "ex.: 2025"
+      },
+      "recovery": {
+        "checkStatus": "Verificar status da importação salva"
       }
     },
     "reactivate": {

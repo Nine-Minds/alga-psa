@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "La importación sigue en curso. Compruebe la lista de precios en unos instantes.",
         "unreadable": "No se pudo leer el archivo. Compruebe que sea un archivo CSV o XLSX con fila de encabezado.",
-        "applyFailed": "La solicitud no devolvió un estado final. Es posible que se hayan guardado algunos cambios de la importación. Vuelva a abrir el informe o reanude este trabajo para comprobar su estado guardado."
+        "applyFailed": "La solicitud no devolvió un estado final. Es posible que la importación se haya guardado. Use «Consultar el estado de la importación guardada» para volver a abrir este trabajo y ver su resultado persistido.",
+        "recoveryState": "Estado del trabajo guardado: {{jobState}}; estado de la lista: {{bookStatus}}. Reanude la importación guardada cuando esté listo.",
+        "recoveryPending": "La importación guardada sigue en cola o aplicándose. Vuelva a consultar su estado en breve.",
+        "recoveryUnavailable": "No se pudo consultar el estado de la importación guardada. Inténtelo de nuevo en breve; no cargue el mismo archivo como una lista nueva."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "Archivo CSV o XLSX",
         "name": "Nombre de la lista de precios",
         "namePlaceholder": "p. ej., 2025"
+      },
+      "recovery": {
+        "checkStatus": "Consultar el estado de la importación guardada"
       }
     },
     "reactivate": {

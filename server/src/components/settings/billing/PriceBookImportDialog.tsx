@@ -214,14 +214,14 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
         }
         if (!['queued', 'applying'].includes(persisted.jobState)) {
           setReport(persisted); setStep('preview');
-          setError(`Saved job state: ${persisted.jobState}; price book state: ${persisted.bookStatus}. Resume the saved import when ready.`);
+          setError(t('priceBooks.import.errors.recoveryState', { defaultValue: `Saved job state: ${persisted.jobState}; price book state: ${persisted.bookStatus}. Resume the saved import when ready.`, jobState: persisted.jobState, bookStatus: persisted.bookStatus }));
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, 1500));
       }
-      setError('The saved import is still queued or applying. Check its status again shortly.');
+      setError(t('priceBooks.import.errors.recoveryPending', { defaultValue: 'The saved import is still queued or applying. Check its status again shortly.' }));
     } catch {
-      setError('The saved import status could not be reached. Check again shortly; do not upload the same file as a new book.');
+      setError(t('priceBooks.import.errors.recoveryUnavailable', { defaultValue: 'The saved import status could not be reached. Check again shortly; do not upload the same file as a new book.' }));
     } finally { setBusy(false); }
   };
 
@@ -303,7 +303,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
   return (
     <Dialog id="price-book-import-dialog" isOpen={isOpen} onClose={close} title={t('priceBooks.import.title', { defaultValue: 'New price book from CSV' })} className="max-w-5xl">
       <div className="space-y-4">
-        {error && <div className="space-y-2"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={() => recover(jobId)} disabled={busy}>Check saved import status</Button>}</div>}
+        {error && <div className="space-y-2"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={() => recover(jobId)} disabled={busy}>{t('priceBooks.import.recovery.checkStatus', { defaultValue: 'Check saved import status' })}</Button>}</div>}
 
         {step === 'upload' && (
           <div className="space-y-4">

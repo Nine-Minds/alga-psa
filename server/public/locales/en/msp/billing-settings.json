@@ -1905,7 +1905,10 @@
       "errors": {
         "slow": "The import is still running. Check the price book list in a moment.",
         "unreadable": "That file could not be read. Check that it is a CSV or XLSX file with a header row.",
-        "applyFailed": "The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status."
+        "applyFailed": "The request did not return a final status. The import may have been saved. Use Check saved import status to reopen this job and see its persisted result.",
+        "recoveryState": "Saved job state: {{jobState}}; price book state: {{bookStatus}}. Resume the saved import when ready.",
+        "recoveryPending": "The saved import is still queued or applying. Check its status again shortly.",
+        "recoveryUnavailable": "The saved import status could not be reached. Check again shortly; do not upload the same file as a new book."
       },
       "impact": {
         "columns": {
@@ -1992,6 +1995,9 @@
         "file": "CSV or XLSX file",
         "name": "Price book name",
         "namePlaceholder": "e.g. 2025"
+      },
+      "recovery": {
+        "checkStatus": "Check saved import status"
       }
     },
     "reactivate": {
