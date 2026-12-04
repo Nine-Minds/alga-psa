@@ -544,6 +544,18 @@ async function assertTaskMutationAllowed(
     }
 }
 
+function checklistMutationFields(
+    existingItems: readonly Partial<ITaskChecklistItem>[],
+    insertedItems: readonly Partial<ITaskChecklistItem>[],
+): string[] {
+    const fields = [
+        ...existingItems.flatMap((item) => Object.keys(item)),
+        ...insertedItems.flatMap((item) => Object.keys(item)),
+    ];
+    if (insertedItems.length > 0) fields.push('task_id');
+    return fields;
+}
+
 async function resolveProjectIdForPhase(
     trx: Knex.Transaction,
     tenant: string,
@@ -671,10 +683,7 @@ export const updateTaskWithChecklist = withAuth(async (
                 user as IUserWithRoles,
                 [projectId, targetProjectId],
                 Object.keys(validatedTaskData),
-                [
-                    ...existingChecklistItems.flatMap((item) => Object.keys(item)),
-                    ...(validatedChecklistItems?.flatMap((item) => Object.keys(item)) ?? []),
-                ],
+                checklistMutationFields(existingChecklistItems, validatedChecklistItems ?? []),
             );
 
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
@@ -813,7 +822,7 @@ export const addTaskToPhase = withAuth(async (
                 user as IUserWithRoles,
                 [projectId],
                 ['phase_id', ...Object.keys(validatedTaskData)],
-                validatedChecklistItems.flatMap((item) => Object.keys(item)),
+                checklistMutationFields([], validatedChecklistItems),
             );
 
             const newTask = await ProjectTaskModel.addTask(
