@@ -851,9 +851,9 @@ export function PurchaseOrdersManager({
           {received && (
             <div
               id="receive-print-labels-offer"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2"
             >
-              <p className="text-sm text-blue-900">
+              <p className="text-sm text-[rgb(var(--color-primary-900))]">
                 {t('purchaseOrders.labels.offer', 'Received {{quantity}} × {{product}}. Print labels for it?', {
                   quantity: received.quantity,
                   product: received.productName,
