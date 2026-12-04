@@ -96,6 +96,7 @@ const EXPECTED_PROJECT_TASK_ERROR_PREFIXES = [
     'Target project has no status mappings after default mapping bootstrap',
     'Target phase not found',
     'Target status not found',
+    'Target status not associated',
     'Task not found',
     'Task reorder neighbor must belong to the same phase and status',
     'Team lead not found',
@@ -529,6 +530,22 @@ async function assertTaskMutationAllowed(
     taskFields: readonly string[],
     checklistFields: readonly string[],
 ): Promise<void> {
+    await assertProjectMutationAllowed(trx, tenant, user, projectIds, [
+        { resource: 'project_tasks', fields: taskFields },
+        { resource: 'task_checklist_items', fields: checklistFields },
+    ]);
+}
+
+type ProjectMutationResource = 'project_tasks' | 'task_checklist_items' | 'project_ticket_links';
+
+/** Resolve and enforce effective update access for every project owning persisted child writes. */
+async function assertProjectMutationAllowed(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectIds: readonly string[],
+    writes: readonly { resource: ProjectMutationResource; fields: readonly string[] }[],
+): Promise<void> {
     const uniqueProjectIds = [...new Set(projectIds)];
     const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, 'update');
     for (const projectId of uniqueProjectIds) {
@@ -539,9 +556,21 @@ async function assertTaskMutationAllowed(
         if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])) {
             throw new Error('Permission denied: Cannot update project');
         }
-        assertProjectChildFieldsWritable(decision.redactedFields ?? [], 'project_tasks', taskFields);
-        assertProjectChildFieldsWritable(decision.redactedFields ?? [], 'task_checklist_items', checklistFields);
+        for (const write of writes) {
+            assertProjectChildFieldsWritable(decision.redactedFields ?? [], write.resource, write.fields);
+        }
     }
+}
+
+async function getTenantTask(
+    trx: Knex.Transaction,
+    tenant: string,
+    taskId: string,
+): Promise<Pick<IProjectTask, 'task_id' | 'phase_id'> | null> {
+    const task = await tenantScopedTable(trx, 'project_tasks', tenant)
+        .where({ task_id: taskId })
+        .first() as Pick<IProjectTask, 'task_id' | 'phase_id'> | undefined;
+    return task ?? null;
 }
 
 function checklistMutationFields(
@@ -927,9 +956,12 @@ export const updateTaskStatus = withAuth(async (
             if (!targetStatus) {
                 throw new Error('Target status not found');
             }
-            if (targetStatus.project_id) {
-                await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, targetStatus.project_id);
+            if (targetStatus.project_id !== sourceProjectId) {
+                throw new Error('Target status not associated with task project');
             }
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [sourceProjectId], [
+                { resource: 'project_tasks', fields: ['project_status_mapping_id', 'order_key'] },
+            ]);
 
             // Get order keys for positioning
             let beforeKey: string | null = null;
@@ -938,8 +970,10 @@ export const updateTaskStatus = withAuth(async (
             if (beforeTaskId) {
                 const beforeTask = await tenantScopedTable(trx, 'project_tasks', tenant)
                     .where({ task_id: beforeTaskId })
-                    .select('order_key')
                     .first();
+                if (!beforeTask || beforeTask.phase_id !== task.phase_id || beforeTask.project_status_mapping_id !== projectStatusMappingId) {
+                    throw new Error('Task reorder neighbor must belong to the same phase and status');
+                }
                 beforeKey = beforeTask?.order_key || null;
                 console.log('Before task:', beforeTaskId, 'key:', beforeKey);
             }
@@ -947,8 +981,10 @@ export const updateTaskStatus = withAuth(async (
             if (afterTaskId) {
                 const afterTask = await tenantScopedTable(trx, 'project_tasks', tenant)
                     .where({ task_id: afterTaskId })
-                    .select('order_key')
                     .first();
+                if (!afterTask || afterTask.phase_id !== task.phase_id || afterTask.project_status_mapping_id !== projectStatusMappingId) {
+                    throw new Error('Task reorder neighbor must belong to the same phase and status');
+                }
                 afterKey = afterTask?.order_key || null;
                 console.log('After task:', afterTaskId, 'key:', afterKey);
             }
@@ -1056,7 +1092,9 @@ export const addChecklistItemToTask = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+                { resource: 'task_checklist_items', fields: [...Object.keys(validatedData), 'task_id'] },
+            ]);
             return await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, validatedData as Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>);
         });
     } catch (error) {
@@ -1081,11 +1119,23 @@ export const updateChecklistItem = withAuth(async (
         const {knex: db} = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
-            const projectId = await resolveProjectIdForChecklistItem(trx, tenant, checklistItemId);
+            const existingItem = await tenantScopedTable(trx, 'task_checklist_items', tenant)
+                .where({ checklist_item_id: checklistItemId })
+                .first() as ITaskChecklistItem | undefined;
+            const projectId = existingItem
+                ? await resolveProjectIdForTask(trx, tenant, existingItem.task_id)
+                : null;
             if (!projectId) {
                 throw new Error('Project not found for checklist item');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const targetTaskId = typeof validatedData.task_id === 'string' ? validatedData.task_id : null;
+            const targetProjectId = targetTaskId ? await resolveProjectIdForTask(trx, tenant, targetTaskId) : projectId;
+            if (!targetProjectId) {
+                throw new Error('Project not found for checklist item task');
+            }
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId, targetProjectId], [
+                { resource: 'task_checklist_items', fields: Object.keys(validatedData) },
+            ]);
             return await ProjectTaskModel.updateChecklistItem(trx, tenant, checklistItemId, validatedData);
         });
     } catch (error) {
@@ -1230,14 +1280,25 @@ export const addTicketLinkAction = withAuth(async (
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
             await assertTicketReadAllowedById(trx, tenant, user as IUserWithRoles, ticketId);
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const phaseProjectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
+            if (!phaseProjectId || phaseProjectId !== projectId) {
+                throw new Error('Project phase not found for requested project');
+            }
+            const affectedProjectIds = [projectId, phaseProjectId];
             if (taskId) {
+                const task = await getTenantTask(trx, tenant, taskId);
+                if (!task || task.phase_id !== phaseId) {
+                    throw new Error('Task not found in requested project phase');
+                }
                 const taskProjectId = await resolveProjectIdForTask(trx, tenant, taskId);
-                if (!taskProjectId) {
+                if (!taskProjectId || taskProjectId !== projectId) {
                     throw new Error('Project not found for task');
                 }
-                await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, taskProjectId);
+                affectedProjectIds.push(taskProjectId);
             }
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectIds, [
+                { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
+            ]);
             return await ProjectTaskModel.addTaskTicketLink(trx, tenant, projectId, taskId, ticketId, phaseId, billUnderProject);
         });
     } catch (error) {
@@ -1260,11 +1321,30 @@ export const setTicketLinkBillingAction = withAuth(async (
         const {knex: db} = await createTenantKnex();
         await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
-            const projectId = await resolveProjectIdForTaskTicketLink(trx, tenant, linkId);
-            if (!projectId) {
+            const link = await tenantScopedTable(trx, 'project_ticket_links', tenant)
+                .where({ link_id: linkId })
+                .first() as IProjectTicketLink | undefined;
+            if (!link?.project_id) {
                 throw new Error('Project not found for task ticket link');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const projectId = link.project_id;
+            const affectedProjectIds = [projectId];
+            if (link.phase_id) {
+                const phaseProjectId = await resolveProjectIdForPhase(trx, tenant, link.phase_id);
+                if (phaseProjectId !== projectId) throw new Error('Project phase not found for task ticket link');
+                affectedProjectIds.push(phaseProjectId);
+            }
+            if (link.task_id) {
+                const task = await getTenantTask(trx, tenant, link.task_id);
+                const taskProjectId = task ? await resolveProjectIdForTask(trx, tenant, link.task_id) : null;
+                if (!task || !taskProjectId || taskProjectId !== projectId || (link.phase_id && task.phase_id !== link.phase_id)) {
+                    throw new Error('Task not found for task ticket link');
+                }
+                affectedProjectIds.push(taskProjectId);
+            }
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectIds, [
+                { resource: 'project_ticket_links', fields: ['bill_under_project'] },
+            ]);
             await ProjectTaskModel.setTicketLinkBilling(trx, tenant, linkId, billUnderProject);
         });
     } catch (error) {
