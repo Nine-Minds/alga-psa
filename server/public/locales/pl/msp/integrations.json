@@ -3689,6 +3689,8 @@
         "discover": "Synchronizuj organizacje",
         "discovered": "Znaleziono {{count}} organizacji. Powiąż klienta przed synchronizacją punktów końcowych.",
         "discovered_one": "Znaleziono {{count}} organizację. Powiąż klienta przed synchronizacją punktów końcowych.",
+        "discovered_few": "Znaleziono {{count}} organizacje. Powiąż klienta przed synchronizacją punktów końcowych.",
+        "discovered_many": "Znaleziono {{count}} organizacji. Powiąż klienta przed synchronizacją punktów końcowych.",
         "discovered_other": "Znaleziono {{count}} organizacji. Powiąż klienta przed synchronizacją punktów końcowych.",
         "syncDevices": "Synchronizuj punkty końcowe teraz",
         "synced": "Utworzono: {{created}}, zaktualizowano: {{updated}}, nieudane: {{failed}}.",

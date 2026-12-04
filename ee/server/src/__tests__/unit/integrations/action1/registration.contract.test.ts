@@ -70,8 +70,39 @@ describe('Action1 locale keys', () => {
       ? Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => leaves(child, prefix ? `${prefix}.${key}` : key))
       : [prefix];
 
+  /**
+   * Same rule as scripts/validate-translations.cjs: a count key must carry every
+   * CLDR category the locale produces for integer counts 0..100 plus 'other', so
+   * Polish owes one/few/many/other where English ships one/other. Pseudo-locales
+   * follow English.
+   */
+  const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other'];
+  const pluralBase = (key: string) => {
+    const index = key.lastIndexOf('_');
+    const suffix = index === -1 ? '' : key.slice(index + 1);
+    return PLURAL_SUFFIXES.includes(suffix) ? { base: key.slice(0, index), suffix } : null;
+  };
+  const requiredCategories = (locale: string) => {
+    const rules = new Intl.PluralRules(locale === 'xx' || locale === 'yy' ? 'en' : locale);
+    const categories = new Set(['other']);
+    for (let count = 0; count <= 100; count++) categories.add(rules.select(count));
+    return categories;
+  };
+  const expectedKeys = (locale: string) => {
+    const keys = new Set<string>();
+    for (const key of leaves(block('en'))) {
+      const plural = pluralBase(key);
+      if (!plural) {
+        keys.add(key);
+        continue;
+      }
+      for (const category of requiredCategories(locale)) keys.add(`${plural.base}_${category}`);
+    }
+    return [...keys].sort();
+  };
+
   it.each(locales)('%s defines every English Action1 key', locale => {
-    expect(leaves(block(locale)).sort()).toEqual(leaves(block('en')).sort());
+    expect(leaves(block(locale)).sort()).toEqual(expectedKeys(locale));
   });
   it('documents the integration for operators', () => {
     const docs = read('docs/integrations/action1.md');
