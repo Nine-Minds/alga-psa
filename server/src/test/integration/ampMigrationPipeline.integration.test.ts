@@ -1811,6 +1811,64 @@ describe('AMP migration pipeline integration', () => {
       expect(report).toEqual([expect.objectContaining({ sourceRow: 1, result: 'updated', oldRateMinor: 1000, newRateMinor: 1250, currency: 'CAD' })]);
     }, HOOK_TIMEOUT);
 
+    it('does not treat default_rate as CAD legacy history after EUR is established primary', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const serviceId = await seedService(fixture, typeId, 'EUR primary service', 1000);
+      await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: serviceId }).del();
+      await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: serviceId }).update({ default_rate: 800 });
+      await tenantTable(fixture.tenantId, 'service_prices').insert({
+        price_id: uuidv4(), tenant: fixture.tenantId, service_id: serviceId, currency_code: 'EUR', rate: 800,
+        effective_date: '1970-01-01', display_order: 0, price_book_id: null,
+      });
+
+      const today = new Date().toISOString().slice(0, 10);
+      const { migrationJobId, priceBookId } = await stageImport(
+        fixture,
+        'Name,Price,Currency,Type\nEUR primary service,12.50,CAD,service\n',
+        { name: 'CAD secondary price', date: today, serviceTypeId: typeId },
+      );
+      await preflight(fixture, migrationJobId);
+      expect((await planOf(fixture, migrationJobId)).rows[0]).toMatchObject({
+        outcome: 'create', currentRateMinor: null, newRateMinor: 1250, currency: 'CAD',
+      });
+      const applied = await apply(fixture, migrationJobId);
+      expect(applied.failed).toBe(0);
+
+      const cadRows = await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: serviceId, currency_code: 'CAD' });
+      expect(cadRows.map((row: any) => [Number(row.rate), String(new Date(row.effective_date).toISOString().slice(0, 10)), row.price_book_id]))
+        .toEqual([[1250, today, priceBookId]]);
+      const eur = await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: serviceId, currency_code: 'EUR' }).first();
+      const cad = cadRows[0];
+      expect(eur.display_order).toBe(0);
+      expect(cad.display_order).toBeGreaterThan(0);
+      expect(Number((await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: serviceId }).first())?.default_rate)).toBe(800);
+    }, HOOK_TIMEOUT);
+
+    it('reports unchanged legacy prices with the same old and new amounts as preview', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const serviceId = await seedService(fixture, typeId, 'Unchanged legacy service', 1000);
+      await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: serviceId }).del();
+      const today = new Date().toISOString().slice(0, 10);
+      const { migrationJobId } = await stageImport(
+        fixture,
+        'Name,Price,Currency,Type\nUnchanged legacy service,10.00,CAD,service\n',
+        { name: 'Unchanged legacy CAD', date: today, serviceTypeId: typeId },
+      );
+      await preflight(fixture, migrationJobId);
+      expect((await planOf(fixture, migrationJobId)).rows[0]).toMatchObject({
+        outcome: 'unchanged', currentRateMinor: 1000, newRateMinor: 1000, currency: 'CAD',
+      });
+
+      const applied = await apply(fixture, migrationJobId);
+      expect(applied.failed).toBe(0);
+      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
+      expect(report).toEqual([expect.objectContaining({
+        sourceRow: 1, result: 'unchanged', oldRateMinor: 1000, newRateMinor: 1000, currency: 'CAD',
+      })]);
+    }, HOOK_TIMEOUT);
+
     it('T4: a service is matched by name; two services with one name are ambiguous, listed, and nothing is written', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');

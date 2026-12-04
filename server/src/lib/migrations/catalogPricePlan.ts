@@ -214,6 +214,7 @@ export async function planCatalogPrices(
   };
   const ratesByKey = new Map<string, RateRow[]>();
   const currenciesWithExplicitPrices = new Set<string>();
+  const establishedPrimaryByService = new Map<string, string>();
   if (effectiveDate && matchedIds.size > 0) {
     const ids = [...matchedIds];
     for (let offset = 0; offset < ids.length; offset += 1000) {
@@ -238,6 +239,15 @@ export async function planCatalogPrices(
         });
         ratesByKey.set(key, list);
       }
+      const primaryRows = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
+        .whereIn('service_id', chunk).where({ display_order: 0 }).where('effective_date', '<=', effectiveDate)
+        .orderBy('effective_date', 'desc')
+        .select('service_id', 'currency_code');
+      for (const row of primaryRows as any[]) {
+        if (!establishedPrimaryByService.has(String(row.service_id))) {
+          establishedPrimaryByService.set(String(row.service_id), String(row.currency_code));
+        }
+      }
     }
     // The fixed-line resolver treats a legacy default_rate as the tenant's
     // default-currency price only while that currency has no explicit history.
@@ -248,7 +258,11 @@ export async function planCatalogPrices(
         .whereNotNull('default_rate').select('service_id', 'default_rate');
       for (const item of legacyItems as any[]) {
         const key = `${item.service_id}|${tenantDefault}`;
-        if (currenciesWithExplicitPrices.has(key) || ratesByKey.has(key)) continue;
+        const establishedPrimary = establishedPrimaryByService.get(String(item.service_id));
+        if (
+          (establishedPrimary && establishedPrimary !== tenantDefault) ||
+          currenciesWithExplicitPrices.has(key) || ratesByKey.has(key)
+        ) continue;
         ratesByKey.set(key, [{
           service_id: item.service_id,
           currency_code: tenantDefault,

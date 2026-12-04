@@ -325,7 +325,13 @@ export async function publishStagedPriceBookRates(
   for (const [serviceId, rows] of byService) {
     const effectiveDate = dateOf(rows[0].effective_date);
     const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
-    const legacyPrimaryCurrency = createdItemIds.has(serviceId) ? null : tenantPrimary?.default_currency_code;
+    const establishedPrimary = await onlyPublishedPriceBookRows(
+      db.table('service_prices').where({ service_id: serviceId, display_order: 0 }).where('effective_date', '<=', effectiveDate),
+      'service_prices',
+    ).orderBy('effective_date', 'desc').first('currency_code');
+    const legacyPrimaryCurrency = createdItemIds.has(serviceId)
+      ? null
+      : establishedPrimary?.currency_code ?? tenantPrimary?.default_currency_code;
     // A legacy default_rate is already a real catalog price in the tenant's
     // primary currency. Preserve it as the opening history row before adding
     // the first explicit price for that currency. This keeps previously

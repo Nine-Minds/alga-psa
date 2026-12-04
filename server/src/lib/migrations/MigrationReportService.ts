@@ -102,10 +102,14 @@ export class MigrationReportService {
           // as an update. Preserve the operator-facing classification and old
           // price from the persisted plan when publication details have no
           // explicit prior row to report.
-          const legacyDefaultUpdate = detail.outcome === 'created' && planned?.outcome === 'update';
+          const legacyDefaultResult = detail.outcome === 'created' && planned?.outcome === 'update'
+            ? 'updated'
+            : detail.outcome === 'created' && planned?.outcome === 'unchanged'
+              ? 'unchanged'
+              : detail.outcome;
           return {
             ...base,
-            result: already ? 'unchanged (already applied)' : legacyDefaultUpdate ? 'updated' : detail.outcome,
+            result: already ? 'unchanged (already applied)' : legacyDefaultResult,
             currency: detail.currency ?? base.currency,
             itemName: detail.itemName ?? base.itemName,
             itemKind: detail.itemKind ?? base.itemKind,
