@@ -92,7 +92,7 @@ describe('designer preview sheet matches the printed label cell', () => {
       const ast = getStandardLabelTemplateAstByCode(code) as TemplateAst;
       const viewModel = viewModelFor(code);
       // Each template declares the thermal label it is designed for; the preview sheet is that label,
-      // whatever size it is (4 x 2 in for most, 3.5 x 1.125 in and 2.25 x 1.25 in for the small product ones).
+      // whatever size it is (4 x 2 in for most, 2.125 x 1 in for the two small product ones).
       const printSettings = ast.metadata!.printSettings!;
       const pageSize = printSettings.customPageSize!;
       const { widthMm, heightMm } = customPageSizeToMm(pageSize);

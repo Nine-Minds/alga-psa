@@ -204,6 +204,30 @@ async function measureContainment(html: string): Promise<ContainmentReport[]> {
   }
 }
 
+/**
+ * Line boxes the product name occupies in the first label cell. A name that needed more lines than the
+ * block is capped for still reports them (clipping is visual), so this is also the "nothing is cut off"
+ * check: a two-line cap showing a whole name measures exactly 2.
+ */
+async function nameLineCount(html: string): Promise<number> {
+  const browser = await browserPoolService.getBrowser();
+  const page = await browser.newPage();
+  try {
+    await page.setContent(html, { waitUntil: 'load' });
+    await page.emulateMediaType('print');
+    return await page.evaluate(() => {
+      const name = document.querySelector<HTMLElement>('.label-cell #product-name');
+      if (!name) throw new Error('no product name on the label');
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      return Array.from(range.getClientRects()).filter((r) => r.height > 0 && r.width > 0).length;
+    });
+  } finally {
+    await page.close().catch(() => undefined);
+    await browserPoolService.releaseBrowser(browser).catch(() => undefined);
+  }
+}
+
 interface Raster {
   width: number;
   height: number;
@@ -606,8 +630,10 @@ describe('label PDF end to end', () => {
 
   describe('catalog product labels (alga-2026-0003522)', () => {
     const SKU = 'FTS-00064';
-    const PRODUCT_3_5X1_125: LabelBatchLayout = { kind: 'one-per-page', pageSize: { width: 3.5, height: 1.125, unit: 'in' } };
-    const PRODUCT_2_25X1_25: LabelBatchLayout = { kind: 'one-per-page', pageSize: { width: 2.25, height: 1.25, unit: 'in' } };
+    // Both small templates print on the requester's DYMO 1976411 stock: 2.125 x 1 in (54 x 25.4 mm).
+    const PRODUCT_2_125X1: LabelBatchLayout = { kind: 'one-per-page', pageSize: { width: 2.125, height: 1, unit: 'in' } };
+    // A real product name that needs two lines at the small size.
+    const TWO_LINE_NAME = 'Wireless HDMI Presentation & Screen Mirroring Kit - 1080p';
 
     const productItem = (n: number, templateCode: string, overrides: Partial<LabelViewModel> = {}): LabelPrintItem => {
       const recordId = uuid(800 + n);
@@ -656,26 +682,26 @@ describe('label PDF end to end', () => {
       expect(html).not.toContain('SO-00042');
     }, 120_000);
 
-    it("the ticket's 3.5 x 1.125 in label prints the name, the SKU bars and the SKU text, and no QR", async () => {
+    it("the ticket's 2.125 x 1 in label prints the name, the SKU bars and the SKU text, and no QR", async () => {
       const item = productItem(2, STANDARD_LABEL_PRODUCT_CODE128_CODE);
-      const { html, pages, rasters } = await printLabels([item], PRODUCT_3_5X1_125, 'product-code128');
+      const { html, pages, rasters } = await printLabels([item], PRODUCT_2_125X1, 'product-code128');
       expect(pages).toHaveLength(1);
-      expect(pages[0].width).toBeCloseTo(3.5 * PT_PER_IN, 0);
-      expect(pages[0].height).toBeCloseTo(1.125 * PT_PER_IN, 0);
+      expect(pages[0].width).toBeCloseTo(2.125 * PT_PER_IN, 0);
+      expect(pages[0].height).toBeCloseTo(1 * PT_PER_IN, 0);
       expect(html).toContain('Ubiquiti UniFi 6 Pro access point');
       expect(decodeCode128(rasters[0])).toBe(SKU);
       expect(decodeQr(rasters[0])).toBeNull();
-      expect(edgeBandIsWhite(rasters[0], 2)).toBe(true);
+      expect(edgeBandIsWhite(rasters[0])).toBe(true);
     }, 120_000);
 
-    it('the 2.25 x 1.25 in label prints a QR of the record URL beside the name and SKU', async () => {
+    it('the 2.125 x 1 in QR label prints a QR of the record URL beside the name and SKU', async () => {
       const item = productItem(3, STANDARD_LABEL_PRODUCT_QR_CODE);
-      const { html, pages, rasters } = await printLabels([item], PRODUCT_2_25X1_25, 'product-qr');
-      expect(pages[0].width).toBeCloseTo(2.25 * PT_PER_IN, 0);
-      expect(pages[0].height).toBeCloseTo(1.25 * PT_PER_IN, 0);
+      const { html, pages, rasters } = await printLabels([item], PRODUCT_2_125X1, 'product-qr');
+      expect(pages[0].width).toBeCloseTo(2.125 * PT_PER_IN, 0);
+      expect(pages[0].height).toBeCloseTo(1 * PT_PER_IN, 0);
       expect(html).toContain(SKU);
       expect(decodeQr(rasters[0])).toBe(item.viewModel.url);
-      expect(edgeBandIsWhite(rasters[0], 2)).toBe(true);
+      expect(edgeBandIsWhite(rasters[0])).toBe(true);
     }, 120_000);
 
     it('a QR bound to productSku decodes to exactly the SKU, nothing more', async () => {
@@ -684,8 +710,22 @@ describe('label PDF end to end', () => {
       const code = (ast.layout as any).children[0].children[1].children[0];
       code.value = { type: 'binding', bindingId: 'productSku' };
       const item = { ...productItem(4, STANDARD_LABEL_PRODUCT_QR_CODE), templateCode: 'custom-product-sku-qr', templateAst: ast };
-      const { rasters } = await printLabels([item], PRODUCT_2_25X1_25, 'product-sku-qr');
+      const { rasters } = await printLabels([item], PRODUCT_2_125X1, 'product-sku-qr');
       expect(decodeQr(rasters[0])).toBe(SKU);
+    }, 120_000);
+
+    it('a 56-character product name takes two lines without pushing the code or the SKU off the label', async () => {
+      const item = productItem(9, STANDARD_LABEL_PRODUCT_CODE128_CODE, { title: TWO_LINE_NAME });
+      const { html } = await renderLabelBatchHtml([item], PRODUCT_2_125X1, { tenantClient: { name: 'Example MSP', logoUrl: null } });
+      // The whole name is laid out, on exactly two lines, and nothing leaves the printable area.
+      expect(await nameLineCount(html)).toBe(2);
+      for (const report of await measureContainment(html)) {
+        expect(report.outside).toEqual([]);
+        expect(report.overBarcode).toEqual([]);
+      }
+      const { rasters } = await printLabels([item], PRODUCT_2_125X1, 'product-two-line-name');
+      expect(decodeCode128(rasters[0])).toBe(SKU);
+      expect(edgeBandIsWhite(rasters[0])).toBe(true);
     }, 120_000);
 
     it('prints a quantity of one product as adjacent labels, each code intact, in order', async () => {
@@ -700,14 +740,16 @@ describe('label PDF end to end', () => {
       });
     }, 120_000);
 
-    for (const [layoutName, templateCode, layout, hasBars] of [
-      ['4x2in', STANDARD_LABEL_PRODUCT_CODE, ONE_PER_PAGE, true],
-      ['3.5x1.125in', STANDARD_LABEL_PRODUCT_CODE128_CODE, PRODUCT_3_5X1_125, true],
-      ['2.25x1.25in', STANDARD_LABEL_PRODUCT_QR_CODE, PRODUCT_2_25X1_25, false],
+    for (const [layoutName, templateCode, layout, longSku] of [
+      // The longest SKU each template's bars hold at the 0.25 mm minimum module: 25 characters on the
+      // 95 mm bars of the 4 x 2 in label, 12 on the 48 mm bars of the small one. The QR label has no
+      // bars, so it carries the long SKU to stress its text column instead.
+      ['4x2in', STANDARD_LABEL_PRODUCT_CODE, ONE_PER_PAGE, 'ABCDEFGHIJKLMNOPQRSTUVWXY'],
+      ['2.125x1in code128', STANDARD_LABEL_PRODUCT_CODE128_CODE, PRODUCT_2_125X1, 'ABCDEFGHIJKL'],
+      ['2.125x1in QR', STANDARD_LABEL_PRODUCT_QR_CODE, PRODUCT_2_125X1, 'ABCDEFGHIJKLMNOPQRSTUVWXY'],
     ] as const) {
+      const hasBars = templateCode !== STANDARD_LABEL_PRODUCT_QR_CODE;
       it(`worst-case long product data stays inside the label and clear of the codes (${layoutName})`, async () => {
-        // A 25-character SKU is the longest the 84 mm bars hold at the 0.25 mm minimum module.
-        const longSku = 'ABCDEFGHIJKLMNOPQRSTUVWXY';
         const item = productItem(7, templateCode, {
           identifier: longSku,
           code128Value: longSku,

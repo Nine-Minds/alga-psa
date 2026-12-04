@@ -78,6 +78,18 @@ describe('renderLabelBatchHtml failures', () => {
 });
 
 const LONG_SKU = 'FTS-NETWORK-ACCESSPOINT-0000064-REV-B';
+/** 13 characters: one over what the 48 mm bars of the 2.125 x 1 in label hold at the minimum module. */
+const OVER_LENGTH_SKU = 'FTS-UNIFI-6AP';
+
+/**
+ * Printed module size of the one Code 128 symbol on the page, from the SVG the prepass emitted
+ * (`viewBox` is the module count, quiet zone included; `width` is the printed millimetres).
+ */
+const code128ModuleMm = (html: string): number => {
+  const svg = /viewBox="0 0 (\d+(?:\.\d+)?) [\d.]+" width="([\d.]+)mm"/.exec(html);
+  if (!svg) throw new Error('no barcode SVG in the page');
+  return Number(svg[2]) / Number(svg[1]);
+};
 
 const product = (
   n: number,
@@ -112,12 +124,20 @@ describe('renderLabelBatchHtml: product labels', () => {
     expect(error.failures[0].suggestedTemplateCode).toBe(STANDARD_LABEL_PRODUCT_QR_CODE);
   });
 
-  it('refuses an SKU too long for the 3.5 x 1.125 in bars and prints it on the QR label instead', async () => {
-    const error = await failureOf([product(3, LONG_SKU)]);
-    expect(error.failures[0].suggestedTemplateCode).toBe(STANDARD_LABEL_PRODUCT_QR_CODE);
-    expect(error.failures[0].message).toMatch(/below the 0\.25 mm minimum/);
-    const { html } = await renderLabelBatchHtml([product(3, LONG_SKU, STANDARD_LABEL_PRODUCT_QR_CODE)], ONE_PER_PAGE);
-    expect(html).toContain(LONG_SKU);
+  it("prints the ticket's own SKU on the 2.125 x 1 in bars, above the minimum module", async () => {
+    const { html } = await renderLabelBatchHtml([product(10, 'FTS-00064')], ONE_PER_PAGE);
+    expect(html).toContain('FTS-00064');
+    expect(code128ModuleMm(html)).toBeGreaterThanOrEqual(0.25);
+  });
+
+  it('refuses an SKU too long for the 2.125 x 1 in bars and prints it on the QR label instead', async () => {
+    for (const sku of [OVER_LENGTH_SKU, LONG_SKU]) {
+      const error = await failureOf([product(3, sku)]);
+      expect(error.failures[0].suggestedTemplateCode).toBe(STANDARD_LABEL_PRODUCT_QR_CODE);
+      expect(error.failures[0].message).toMatch(/below the 0\.25 mm minimum/);
+      const { html } = await renderLabelBatchHtml([product(3, sku, STANDARD_LABEL_PRODUCT_QR_CODE)], ONE_PER_PAGE);
+      expect(html).toContain(sku);
+    }
   });
 
   it('lets a product QR carry the SKU, and refuses other content on every class', async () => {

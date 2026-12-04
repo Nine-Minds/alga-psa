@@ -5,8 +5,8 @@ import { buildLabelTemplateBindings } from './bindings';
 
 /**
  * At least one standard template per label class. Each renders ONE label cell sized for the thermal label
- * it declares in `customPageSize` (4 x 2 in for most, 3.5 x 1.125 in and 2.25 x 1.25 in for the two small
- * product labels); the batch layer reuses the same cell for n-up sheets.
+ * it declares in `customPageSize` (4 x 2 in for most, 2.125 x 1 in for the two small product labels);
+ * the batch layer reuses the same cell for n-up sheets.
  * QR content is only the canonical record URL (binding `recordUrl`) — or, on a product label, the product's
  * own SKU (`productSku`) — never a token or a secret.
  */
@@ -45,7 +45,7 @@ export const LABEL_CLASS_BY_STANDARD_CODE: Record<string, LabelClass> = {
 /**
  * Where a record that one template refuses can still print. The Code 128 asset label refuses tags longer
  * than ~29 characters (RMM-imported tags run to ~40); the QR-only asset label prints any tag. Likewise the
- * 3.5 x 1.125 in product barcode label refuses SKUs longer than ~25 characters, and the QR label prints them.
+ * 2.125 x 1 in product barcode label refuses SKUs longer than ~12 characters, and the QR label prints them.
  */
 export const LABEL_FALLBACK_TEMPLATE_BY_CODE: Record<string, string> = {
   [STANDARD_LABEL_ASSET_CODE128_CODE]: STANDARD_LABEL_ASSET_CODE,
@@ -90,7 +90,7 @@ const qr = (id: string, size: string, bindingId = 'recordUrl'): Node => ({
 });
 
 /**
- * 11 modules per character + 55 at the 0.25 mm minimum module: 95 mm holds ~29 characters, 84 mm ~25.
+ * 11 modules per character + 55 at the 0.25 mm minimum module: 95 mm holds ~29 characters, 48 mm ~12.
  * A value too long for the declared width is a per-record failure with a suggested wider template.
  */
 const code128 = (id: string, widthMm = 95, heightMm = 9, bindingId = 'code128Value'): Node => ({
@@ -128,7 +128,7 @@ const brandLine = (): Node =>
 interface LabelAstOptions {
   /** The thermal label this cell is designed for; the batch layer prints one per page at this size. */
   pageSize?: { width: number; height: number; unit: string };
-  /** Print margin the shared renderer pads the root by. Smaller labels cannot afford 3 mm.  */
+  /** Print margin the shared renderer pads the root by; every shipped label keeps the 3 mm default. */
   marginMm?: number;
   /** Fields the label is shipped with but does not show; a tenant clone only unticks the box. */
   hiddenFields?: LabelHideableField[];
@@ -304,8 +304,8 @@ const buildRmaLabel = (): TemplateAst =>
   );
 
 /**
- * Catalog product labels. Three shipped sizes, all keyed on the INTERNAL SKU (never the manufacturer
- * GTIN): tenants clone them in the designer for other sizes and fields.
+ * Catalog product labels. Three shipped templates on two label sizes, all keyed on the INTERNAL SKU
+ * (never the manufacturer GTIN): tenants clone them in the designer for other sizes and fields.
  *
  * The three opt-in lines — price, storage location, "For" — are present but listed in
  * `labelSettings.hiddenFields`, so a tenant who wants one only unticks the box instead of drawing a node.
@@ -336,13 +336,20 @@ const buildProductLabel = (): TemplateAst =>
   );
 
 /**
- * 3.5 x 1.125 in (a DYMO 30252 address label), the ticket's own layout: product name over a centred
- * Code 128 of the SKU with the SKU in text beneath. No QR, no logo.
+ * Both small product labels print on the stock the requester standardised on: a DYMO 1976411 durable
+ * poly label, 2.125 x 1 in (54 x 25.4 mm). At the shared 3 mm margin the printable area is 48 x 19.4 mm.
+ */
+const PRODUCT_SMALL_PAGE_SIZE = { width: 2.125, height: 1, unit: 'in' };
+
+/**
+ * 2.125 x 1 in, the ticket's own layout: product name over a centred Code 128 of the SKU with the
+ * SKU in text beneath. No QR, no logo.
  *
- * Printable area at marginMm 2 is 84.9 x 24.6 mm; the content column is 24 mm:
- * name (2 lines, 11 px) 25.3 px + 1 mm + bars 8 mm + 0.5 mm + SKU (12 px) 13.2 px = ~20 mm.
- * The 84 mm bars hold a 25-character SKU at the 0.25 mm minimum module; longer SKUs fail per record
- * with the QR template suggested.
+ * The content column is 19 mm of the 19.4 mm printable height:
+ * name (2 lines, 9 px) 20.7 px + 0.5 mm + bars 7 mm + 0.5 mm + SKU (10 px) 11 px = ~16.4 mm.
+ * The 48 mm bars hold a 12-character SKU at the 0.25 mm minimum module (more when the SKU ends in a run
+ * of digits, which Code 128 packs two to a symbol: `FTS-00064` needs only 143 of the 192 modules
+ * available); a longer SKU fails per record with the QR template suggested.
  */
 const buildProductCode128Label = (): TemplateAst =>
   labelAst(
@@ -351,31 +358,31 @@ const buildProductCode128Label = (): TemplateAst =>
       id: 'label',
       type: 'stack',
       direction: 'column',
-      style: { inline: { gap: '1mm', height: '24mm', alignItems: 'center', justifyContent: 'center' } },
+      style: { inline: { gap: '0.5mm', height: '19mm', alignItems: 'center', justifyContent: 'center' } },
       children: [
-        text('product-name', 'title', { ...lines(2, 11, 1.15), fontWeight: 700, textAlign: 'center', width: '100%' }),
-        code128('code128', 84, 8),
+        text('product-name', 'title', { ...lines(2, 9, 1.15), fontWeight: 700, textAlign: 'center', width: '100%' }),
+        code128('code128', 48, 7),
         text('product-sku', 'identifier', {
-          fontSize: '12px',
+          fontSize: '10px',
           fontWeight: 800,
           lineHeight: 1.1,
           textAlign: 'center',
           width: '100%',
           fontFamily: '"JetBrains Mono", monospace',
         }),
-        ...productOptIns(8),
+        ...productOptIns(7),
       ],
     },
     {
-      pageSize: { width: 3.5, height: 1.125, unit: 'in' },
-      marginMm: 2,
+      pageSize: PRODUCT_SMALL_PAGE_SIZE,
       hiddenFields: PRODUCT_OPT_IN_FIELDS,
     },
   );
 
 /**
- * 2.25 x 1.25 in: a QR of the product's record URL beside the name and SKU. Printable area at
- * marginMm 2 is 53.2 x 27.8 mm, so the QR is 22 mm and the text column ~29 mm.
+ * 2.125 x 1 in on the same stock: a QR of the product's record URL beside the name and SKU. The QR is
+ * 18 mm, which leaves 0.32 mm a module even for a 124-character hosted record URL, and the text column
+ * takes the remaining ~28 mm, so the name gets three lines where the barcode label has room for two.
  */
 const buildProductQrLabel = (): TemplateAst =>
   labelAst(
@@ -384,7 +391,7 @@ const buildProductQrLabel = (): TemplateAst =>
       id: 'label',
       type: 'stack',
       direction: 'row',
-      style: { inline: { gap: '2mm', height: '24mm', alignItems: 'center', justifyContent: 'space-between' } },
+      style: { inline: { gap: '2mm', height: '19mm', alignItems: 'center', justifyContent: 'space-between' } },
       children: [
         {
           id: 'label-text',
@@ -392,17 +399,16 @@ const buildProductQrLabel = (): TemplateAst =>
           direction: 'column',
           style: { inline: { gap: '0.5mm', flex: '1 1 0', minWidth: '0' } },
           children: [
-            text('product-name', 'title', { ...lines(2, 10, 1.15), fontWeight: 700 }),
-            identifier('product-sku', 13),
-            ...productOptIns(8),
+            text('product-name', 'title', { ...lines(3, 8, 1.15), fontWeight: 700 }),
+            identifier('product-sku', 11),
+            ...productOptIns(7),
           ],
         },
-        { id: 'label-code', type: 'stack', direction: 'column', style: { inline: { gap: '1mm', alignItems: 'center' } }, children: [qr('qr', '22mm')] },
+        { id: 'label-code', type: 'stack', direction: 'column', style: { inline: { gap: '1mm', alignItems: 'center' } }, children: [qr('qr', '18mm')] },
       ],
     },
     {
-      pageSize: { width: 2.25, height: 1.25, unit: 'in' },
-      marginMm: 2,
+      pageSize: PRODUCT_SMALL_PAGE_SIZE,
       hiddenFields: PRODUCT_OPT_IN_FIELDS,
     },
   );

@@ -87,10 +87,11 @@ describe('document type registry', () => {
   });
 
   // Most labels are designed for a 4 x 2 in thermal label; the two small product labels declare their own
-  // size (a DYMO address label and a 2.25 x 1.25 in shelf label) and print one per page at it.
+  // size (2.125 x 1 in, a DYMO 1976411 poly label) and print one per page at it.
+  const PRODUCT_SMALL = { width: 2.125, height: 1, unit: 'in' };
   const LABEL_PAGE_SIZES: Record<string, { width: number; height: number; unit: string }> = {
-    'standard-product-label-code128': { width: 3.5, height: 1.125, unit: 'in' },
-    'standard-product-label-qr': { width: 2.25, height: 1.25, unit: 'in' },
+    'standard-product-label-code128': PRODUCT_SMALL,
+    'standard-product-label-qr': PRODUCT_SMALL,
   };
 
   it('every label standard template renders a cell against its class sample at the size it declares', async () => {
