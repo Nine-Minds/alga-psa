@@ -7,6 +7,7 @@ import {
   type LabelViewModel,
   type LabelViewModelProvider,
 } from '@alga-psa/types';
+import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
 
 import { deriveWorkReason } from './deriveWorkReason';
 import { authorizeTicketRecordAccess } from './ticketRecordAuthorization';
@@ -96,61 +97,68 @@ export const ticketLabelViewModelProvider: LabelViewModelProvider = {
       })
     );
 
+    // Phone and email are contact data: printed only for callers who may read contacts. The name
+    // stays, since the ticket itself already shows who it is for.
+    const canReadContacts = await hasPermission(context.user, 'contact', 'read');
+
     // One phone query for the whole batch; the first row per contact is its preferred number.
-    const contactIds = Array.from(
-      new Set(rows.map((row) => row?.contact_name_id).filter((id): id is string => Boolean(id)))
-    );
+    const contactIds = canReadContacts
+      ? Array.from(new Set(rows.map((row) => row?.contact_name_id).filter((id): id is string => Boolean(id))))
+      : [];
     const phoneByContact = new Map<string, string>();
     if (contactIds.length > 0) {
       const phones = (await facade
         .table('contact_phone_numbers')
         .whereIn('contact_name_id', contactIds)
-        .select('contact_name_id', 'phone_number')
+        .select('contact_name_id', 'phone_number', 'extension')
         .orderBy([
           { column: 'contact_name_id', order: 'asc' },
           { column: 'is_default', order: 'desc' },
           { column: 'display_order', order: 'asc' },
           { column: 'contact_phone_number_id', order: 'asc' },
-        ])) as Array<{ contact_name_id: string; phone_number: string }>;
+        ])) as Array<{ contact_name_id: string; phone_number: string; extension: string | null }>;
       for (const phone of phones) {
-        if (!phoneByContact.has(phone.contact_name_id)) {
-          phoneByContact.set(phone.contact_name_id, phone.phone_number);
-        }
+        if (phoneByContact.has(phone.contact_name_id)) continue;
+        const label = formatPhoneLabel(
+          formatPhoneForDisplay(phone.phone_number, phone.extension),
+          context.phoneExtensionLabel ?? 'ext.'
+        );
+        if (label) phoneByContact.set(phone.contact_name_id, label);
       }
     }
 
     return rows.map((row): LabelViewModel | null => {
-        if (!row) {
-          return null;
-        }
-        const description = row.attributes?.description;
-        const ticketDescription = flattenBlockContentToPlainText(description).trim() || null;
+      if (!row) {
+        return null;
+      }
+      const description = row.attributes?.description;
+      const ticketDescription = flattenBlockContentToPlainText(description).trim() || null;
 
-        return {
-          labelClass: 'ticket-work-tag',
-          entityType: 'ticket',
-          recordId: row.ticket_id,
-          url: recordUrl('ticket', row.ticket_id, context.baseUrl),
-          identifier: row.ticket_number ?? row.ticket_id,
-          code128Value: null,
-          title: row.title ?? null,
-          clientName: row.client_name ?? null,
-          contactName: row.contact_name ?? null,
-          contactPhone: (row.contact_name_id && phoneByContact.get(row.contact_name_id)) || null,
-          contactEmail: row.contact_email ?? null,
-          detail: deriveWorkReason(row.subcategory_name, row.category_name),
-          ...(context.includeWorksheetDetails
-            ? {
-                ticketDescription,
-                ticketDescriptionRichText:
-                  ticketDescription || getMeaningfulBlockContentMarkdown(description) ? description : null,
-              }
-            : {}),
-          secondaryIdentifier: null,
-          serialSuffix: null,
-          custodyLocation: null,
-          nextAction: null,
-        };
+      return {
+        labelClass: 'ticket-work-tag',
+        entityType: 'ticket',
+        recordId: row.ticket_id,
+        url: recordUrl('ticket', row.ticket_id, context.baseUrl),
+        identifier: row.ticket_number ?? row.ticket_id,
+        code128Value: null,
+        title: row.title ?? null,
+        clientName: row.client_name ?? null,
+        contactName: row.contact_name ?? null,
+        contactPhone: (row.contact_name_id && phoneByContact.get(row.contact_name_id)) || null,
+        contactEmail: canReadContacts ? row.contact_email ?? null : null,
+        detail: deriveWorkReason(row.subcategory_name, row.category_name),
+        ...(context.includeWorksheetDetails
+          ? {
+              ticketDescription,
+              ticketDescriptionRichText:
+                ticketDescription || getMeaningfulBlockContentMarkdown(description) ? description : null,
+            }
+          : {}),
+        secondaryIdentifier: null,
+        serialSuffix: null,
+        custodyLocation: null,
+        nextAction: null,
+      };
     });
   },
 };

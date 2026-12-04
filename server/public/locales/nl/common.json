@@ -1706,7 +1706,8 @@
       "templatePaperWarning": "Deze sjabloon wordt op een volledig vel afgedrukt. Kies „Sjabloonformaat gebruiken“ (of een indeling voor een volledig vel), anders past de inhoud niet op het label.",
       "paperMismatchWarning": "Deze sjabloon is ontworpen voor {{template}}, maar de geselecteerde indeling print op {{layout}}. Kies „Sjabloonformaat gebruiken“ of de passende indeling voor volle vellen, anders past de inhoud niet.",
       "worksheetPageSizeError": "Het werkblad past niet bij de geselecteerde printindeling. Gebruik „Sjabloonformaat gebruiken“ of een indeling met hetzelfde papier als de sjabloon.",
-      "worksheetTextOverflowError": "Dit werkblad bevat tekst die niet past. Pas de indeling aan of verkort de inhoud voordat u afdrukt."
+      "worksheetTextOverflowError": "Dit werkblad bevat tekst die niet past. Pas de indeling aan of verkort de inhoud voordat u afdrukt.",
+      "worksheetMixedBatchError": "Klantenwerkbladen kunnen niet samen met andere labels worden afgedrukt. Druk ze afzonderlijk af."
     },
     "layout": {
       "template-preferred": "Sjabloonformaat gebruiken",

@@ -3,10 +3,11 @@ import type { LabelRequestContext } from '@alga-psa/types';
 
 const state = vi.hoisted(() => ({
   permitted: true,
+  contactPermitted: true,
   authorizationError: null as Error | null,
   row: null as Record<string, unknown> | null,
   rowsById: null as Record<string, Record<string, unknown>> | null,
-  phones: [] as Array<{ contact_name_id: string; phone_number: string }>,
+  phones: [] as Array<{ contact_name_id: string; phone_number: string; extension?: string | null }>,
   selected: [] as string[],
   joins: [] as string[],
   phoneOrder: [] as Array<{ column: string; order: string }>,
@@ -15,7 +16,9 @@ const state = vi.hoisted(() => ({
   queries: 0,
 }));
 
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => state.permitted }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: async (_user: unknown, resource: string) => (resource === 'contact' ? state.contactPermitted : state.permitted),
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   tenantDb: () => ({
@@ -68,6 +71,7 @@ const ticketId = '11111111-1111-4111-8111-111111111111';
 
 beforeEach(() => {
   state.permitted = true;
+  state.contactPermitted = true;
   state.authorizationError = null;
   state.selected = [];
   state.joins = [];
@@ -97,7 +101,7 @@ describe('ticketLabelViewModelProvider worksheet details', () => {
 
     expect(result).toMatchObject({
       contactName: 'Avery Johnson',
-      contactPhone: '+1-206-555-0142',
+      contactPhone: '+1 206 555 0142',
       contactEmail: 'avery.johnson@example.com',
     });
     expect(state.selected).toContain('t.contact_name_id');
@@ -108,6 +112,23 @@ describe('ticketLabelViewModelProvider worksheet details', () => {
       { column: 'display_order', order: 'asc' },
       { column: 'contact_phone_number_id', order: 'asc' },
     ]);
+  });
+
+  it('prints the phone extension with the localized label', async () => {
+    state.phones = [{ contact_name_id: 'contact-1', phone_number: '+12065550142', extension: '204' }];
+    const [result] = await ticketLabelViewModelProvider.getLabelViewModels(
+      { ...context, phoneExtensionLabel: 'Durchwahl' },
+      [ticketId]
+    );
+    expect(state.selected).toContain('extension');
+    expect(result?.contactPhone).toBe('+1 206 555 0142 Durchwahl 204');
+  });
+
+  it('withholds contact phone and email from callers who cannot read contacts', async () => {
+    state.contactPermitted = false;
+    const [result] = await ticketLabelViewModelProvider.getLabelViewModels(worksheetContext, [ticketId]);
+    expect(result).toMatchObject({ contactName: 'Avery Johnson', contactPhone: null, contactEmail: null });
+    expect(state.phoneQueries).toBe(0);
   });
 
   it('looks up contact phones for the whole batch in one query', async () => {

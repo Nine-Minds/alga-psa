@@ -171,6 +171,8 @@ export interface LabelRequestContext {
   baseUrl: string;
   /** Set by the print composition root only when the resolved ticket template has portrait paper at least 210 mm wide. */
   includeWorksheetDetails?: boolean;
+  /** Localized word printed between a phone number and its extension ("ext."). */
+  phoneExtensionLabel?: string;
 }
 
 /**
@@ -192,7 +194,7 @@ export interface LabelViewModelProvider {
   ): Promise<Array<LabelViewModel | null>>;
 }
 
-export const LABEL_PRINT_ERROR_CODES = ['worksheetPageSize', 'worksheetTextOverflow'] as const;
+export const LABEL_PRINT_ERROR_CODES = ['worksheetPageSize', 'worksheetTextOverflow', 'worksheetMixedBatch'] as const;
 export type LabelPrintErrorCode = (typeof LABEL_PRINT_ERROR_CODES)[number];
 
 export function isLabelPrintErrorCode(value: unknown): value is LabelPrintErrorCode {

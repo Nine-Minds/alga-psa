@@ -40,6 +40,12 @@ describe('printLabels', () => {
     expect(items.map((i) => i.viewModel.recordId)).toEqual([C, A, B]);
   });
 
+  it('hands the localized phone-extension label to the providers', async () => {
+    const s = setup([A]);
+    await printLabels(s.deps, { ...s.caller, phoneExtensionLabel: 'poste' }, { labelClass: 'ticket-work-tag', labels: L([A]) });
+    expect((s.provider.getLabelViewModels as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ phoneExtensionLabel: 'poste' });
+  });
+
   it('passes the counts of images the renderer could not print through to the caller', async () => {
     const s = setup([A]);
     expect(await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) }))
@@ -380,6 +386,28 @@ describe('printLabels', () => {
         labels: [{ labelClass: 'ticket-work-tag', recordId: A }, { labelClass: 'staging-container', recordId: A }],
       });
       expect(layoutOf(s.renderPdf)).toEqual(DEFAULT_LAYOUT);
+    });
+
+    it('refuses a mixed batch with a worksheet and no layout before reading any record', async () => {
+      const s = setup([A]);
+      const boxes: LabelViewModelProvider = {
+        entityType: 'staging_container', labelClass: 'staging-container',
+        getLabelViewModels: vi.fn(async (_c, ids) => ids.map(() => ({ ...vm(A), labelClass: 'staging-container', entityType: 'staging_container' }) as LabelViewModel)),
+      };
+      s.deps.providers['staging-container'] = boxes;
+      (s.deps.resolveTemplate as ReturnType<typeof vi.fn>).mockImplementation(async (_t: string, cls: string) => ({
+        ok: true,
+        templateCode: cls === 'ticket-work-tag' ? 'standard-ticket-customer-worksheet' : `standard-${cls}`,
+        templateAst: null,
+      }));
+      const labels = [{ labelClass: 'ticket-work-tag' as const, recordId: A }, { labelClass: 'staging-container' as const, recordId: A }];
+      expect(await printLabels(s.deps, s.caller, { labels })).toMatchObject({ ok: false, status: 422, errorCode: 'worksheetMixedBatch' });
+      expect(s.provider.getLabelViewModels).not.toHaveBeenCalled();
+      expect(boxes.getLabelViewModels).not.toHaveBeenCalled();
+
+      // An explicit layout is the caller's choice; the renderer judges whether the worksheet fits it.
+      const layout = { kind: 'one-per-page', pageSize: { width: 8.5, height: 11, unit: 'in' } };
+      expect(await printLabels(s.deps, s.caller, { labels, layout })).toMatchObject({ ok: true });
     });
 
     it('the 422 carries the refusal code the renderer reported', async () => {

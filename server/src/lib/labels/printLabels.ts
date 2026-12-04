@@ -221,7 +221,7 @@ function normalizeSubjects(request: PrintLabelsRequest): { subjects: ResolvedLab
 
 export async function printLabels(
   deps: PrintLabelsDeps,
-  caller: { user: IUserWithRoles; tenant: string; baseUrl: string },
+  caller: { user: IUserWithRoles; tenant: string; baseUrl: string; phoneExtensionLabel?: string },
   request: PrintLabelsRequest
 ): Promise<PrintLabelsResult> {
   const normalized = normalizeSubjects(request);
@@ -301,7 +301,18 @@ export async function printLabels(
     user: caller.user,
     baseUrl: caller.baseUrl,
     includeWorksheetDetails: isWorksheetLabelTemplate('ticket-work-tag', ticketAst?.metadata),
+    ...(caller.phoneExtensionLabel ? { phoneExtensionLabel: caller.phoneExtensionLabel } : {}),
   };
+  // A worksheet prints on its own paper; with no layout a mixed batch falls back to the 4 x 2 in roll,
+  // which no worksheet fits. Refuse up front with a reason the caller can act on.
+  if (mixed && context.includeWorksheetDetails && (request.layout === undefined || request.layout === null)) {
+    return {
+      ok: false,
+      status: 422,
+      message: 'Customer worksheets cannot be printed in the same batch as other labels. Print them separately.',
+      errorCode: 'worksheetMixedBatch',
+    };
+  }
   // One provider call per class (unique ids), then the results are put back in request order per subject.
   const byRecord = new Map<string, LabelViewModel>();
   for (const cls of classes) {

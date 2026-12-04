@@ -198,7 +198,7 @@ export function LabelPrintDialog({
     if (preset === 'template-preferred') return null;
     const resolvedTemplateId = templateId || templates?.defaultTemplateId || templates?.templates[0]?.id;
     const tpl = (templates?.templates ?? []).find((candidate) => candidate.id === resolvedTemplateId);
-    if (!tpl?.prefersPaperPage) return null;
+    if (!tpl?.isWorksheet) return null;
     const templatePaper = tpl.paperSizeMm ?? null;
     const layoutPaper = mmFromLayout(LABEL_LAYOUT_PRESETS[preset].layout);
     if (!templatePaper || !layoutPaper) return null;
@@ -277,6 +277,11 @@ export function LabelPrintDialog({
     if (code === 'worksheetPageSize') {
       return t('labels.dialog.worksheetPageSizeError', {
         defaultValue: 'The worksheet does not fit the selected print layout. Use "Match template size" or a layout on the same paper as the template.',
+      });
+    }
+    if (code === 'worksheetMixedBatch') {
+      return t('labels.dialog.worksheetMixedBatchError', {
+        defaultValue: 'Customer worksheets cannot be printed together with other labels. Print them separately.',
       });
     }
     if (code === 'worksheetTextOverflow') {

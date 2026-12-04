@@ -1706,7 +1706,8 @@
       "templatePaperWarning": "Den här mallen skrivs ut på ett helt ark. Välj ”Använd mallens storlek” (eller en helsideslayout), annars får innehållet inte plats på etiketten.",
       "paperMismatchWarning": "Den här mallen är utformad för {{template}}, men den valda layouten skriver ut på {{layout}}. Välj ”Använd mallens storlek” eller matchande layout för hela ark, annars får innehållet inte plats.",
       "worksheetPageSizeError": "Arbetsbladet matchar inte den valda utskriftslayouten. Använd ”Använd mallens storlek” eller en layout med samma papper som mallen.",
-      "worksheetTextOverflowError": "Det här bladet innehåller text som inte får plats. Justera layouten eller förkorta innehållet före utskrift."
+      "worksheetTextOverflowError": "Det här bladet innehåller text som inte får plats. Justera layouten eller förkorta innehållet före utskrift.",
+      "worksheetMixedBatchError": "Kundarbetsblad kan inte skrivas ut tillsammans med andra etiketter. Skriv ut dem separat."
     },
     "layout": {
       "template-preferred": "Använd mallens storlek",

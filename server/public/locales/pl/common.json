@@ -1722,7 +1722,8 @@
       "templatePaperWarning": "Ten szablon drukuje się na całym arkuszu. Wybierz „Użyj rozmiaru szablonu” (lub układ pełnoarkuszowy), w przeciwnym razie zawartość nie zmieści się na etykiecie.",
       "paperMismatchWarning": "Ten szablon jest zaprojektowany dla papieru {{template}}, ale wybrany układ drukuje na {{layout}}. Wybierz „Użyj rozmiaru szablonu” lub pasujący układ pełnoarkuszowy, inaczej treść się nie zmieści.",
       "worksheetPageSizeError": "Karta pracy nie pasuje do wybranego układu wydruku. Wybierz „Użyj rozmiaru szablonu” lub układ z tym samym papierem co szablon.",
-      "worksheetTextOverflowError": "Ta karta zawiera tekst, który się nie mieści. Przed drukowaniem zmień układ lub skróć treść."
+      "worksheetTextOverflowError": "Ta karta zawiera tekst, który się nie mieści. Przed drukowaniem zmień układ lub skróć treść.",
+      "worksheetMixedBatchError": "Kart pracy klienta nie można drukować razem z innymi etykietami. Wydrukuj je osobno."
     },
     "layout": {
       "template-preferred": "Użyj rozmiaru szablonu",
