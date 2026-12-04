@@ -1674,6 +1674,7 @@
     "noSpecificContract": "Aucun contrat précis",
     "noActiveContracts": "Ce client n’a aucun contrat actif. Le matériel est enregistré sans contrat.",
     "contractsLoadError": "Impossible de charger les contrats.",
+    "selectedContractUnavailable": "{{contract}} n’est plus disponible. Choisissez un contrat actif ou aucun contrat précis.",
     "listPrice": "Prix catalogue : {{price}}",
     "zeroRateNote": "Cet article n’est pas facturé, le prix est donc fixé à zéro.",
     "assetOwnership": "Propriété de l’actif",

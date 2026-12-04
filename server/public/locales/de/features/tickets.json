@@ -1544,6 +1544,7 @@
     "noSpecificContract": "Kein bestimmter Vertrag",
     "noActiveContracts": "Dieser Kunde hat keine aktiven Verträge. Das Material wird ohne Vertrag erfasst.",
     "contractsLoadError": "Verträge konnten nicht geladen werden.",
+    "selectedContractUnavailable": "{{contract}} ist nicht mehr verfügbar. Wählen Sie einen aktiven Vertrag oder keinen bestimmten Vertrag.",
     "listPrice": "Listenpreis: {{price}}",
     "zeroRateNote": "Diese Position wird nicht abgerechnet, daher ist der Preis auf null festgelegt.",
     "assetOwnership": "Eigentümer des Assets",

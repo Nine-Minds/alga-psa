@@ -1674,6 +1674,7 @@
     "noSpecificContract": "No specific contract",
     "noActiveContracts": "This client has no active contracts. The material is recorded without a contract.",
     "contractsLoadError": "Unable to load contracts.",
+    "selectedContractUnavailable": "{{contract}} is no longer available. Choose an active contract or no specific contract.",
     "listPrice": "List price: {{price}}",
     "zeroRateNote": "This item is not invoiced, so the price is fixed at zero.",
     "assetOwnership": "Asset ownership",

@@ -1684,6 +1684,7 @@
     "noSpecificContract": "Brak konkretnej umowy",
     "noActiveContracts": "Ten klient nie ma aktywnych umów. Materiał zostanie zapisany bez umowy.",
     "contractsLoadError": "Nie udało się wczytać umów.",
+    "selectedContractUnavailable": "{{contract}} nie jest już dostępny. Wybierz aktywną umowę lub brak konkretnej umowy.",
     "listPrice": "Cena katalogowa: {{price}}",
     "zeroRateNote": "Ta pozycja nie jest fakturowana, dlatego cena jest ustalona na zero.",
     "assetOwnership": "Własność zasobu",

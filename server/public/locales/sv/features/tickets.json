@@ -1544,6 +1544,7 @@
     "noSpecificContract": "Inget specifikt avtal",
     "noActiveContracts": "Den här kunden har inga aktiva avtal. Materialet registreras utan avtal.",
     "contractsLoadError": "Det gick inte att läsa in avtalen.",
+    "selectedContractUnavailable": "{{contract}} är inte längre tillgängligt. Välj ett aktivt avtal eller inget specifikt avtal.",
     "listPrice": "Listpris: {{price}}",
     "zeroRateNote": "Den här posten faktureras inte, så priset är fast på noll.",
     "assetOwnership": "Tillgångens ägare",

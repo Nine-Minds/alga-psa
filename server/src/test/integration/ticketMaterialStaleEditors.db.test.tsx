@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { Knex } from 'knex';
 import { v4 as uuid } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../packages/tickets/src/actions/_dbTestUtils';
@@ -42,7 +42,7 @@ vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
 }));
 
 import TicketChargeEditDialog from '@alga-psa/tickets/components/ticket/TicketChargeEditDialog';
-import { listTicketMaterials, updateTicketMaterial } from '@alga-psa/tickets/actions/materialCatalogActions';
+import { listClientActiveContractsForMaterial, listTicketMaterials, updateTicketMaterial } from '@alga-psa/tickets/actions/materialCatalogActions';
 
 let db: Knex;
 const tenant = uuid();
@@ -51,6 +51,9 @@ const client = uuid();
 const ticket = uuid();
 const product = uuid();
 const contract = uuid();
+const otherClient = uuid();
+const otherContract = uuid();
+const replacementContract = uuid();
 
 beforeAll(async () => {
   wireLocalTestDbEnv();
@@ -71,9 +74,87 @@ beforeAll(async () => {
   await db('service_catalog').insert({ tenant, service_id: product, service_name: 'S8 product', item_kind: 'product', billing_method: 'per_unit', default_rate: 2500, custom_service_type_id: type });
   await db('contracts').insert({ tenant, contract_id: contract, contract_name: 'S8 agreement', status: 'active' });
   await db('client_contracts').insert({ tenant, client_contract_id: uuid(), client_id: client, contract_id: contract, start_date: '2020-01-01', is_active: true });
+  await db('clients').insert({ tenant, client_id: otherClient, client_name: 'Changed ticket client' });
+  await db('contracts').insert([
+    { tenant, contract_id: otherContract, contract_name: 'Other client agreement', status: 'active' },
+    { tenant, contract_id: replacementContract, contract_name: 'Replacement agreement', status: 'active' },
+  ]);
+  await db('client_contracts').insert([
+    { tenant, client_contract_id: uuid(), client_id: otherClient, contract_id: otherContract, start_date: '2020-01-01', is_active: true },
+    { tenant, client_contract_id: uuid(), client_id: client, contract_id: replacementContract, start_date: '2020-01-01', is_active: true },
+  ]);
 }, 300_000);
 afterEach(cleanup);
 afterAll(async () => { if (db) await db.destroy(); });
+
+async function coveredSnapshot(contractId: string | null) {
+  const materialId = uuid();
+  await db('ticket_materials').insert({ tenant, ticket_material_id: materialId, ticket_id: ticket,
+    client_id: client, service_id: product, quantity: 1, description: 'Original', rate: 0,
+    currency_code: 'EUR', billing_mode: 'contract_covered', contract_id: contractId });
+  const listed = await listTicketMaterials(ticket);
+  if (!Array.isArray(listed)) throw new Error('Material listing failed');
+  const snapshot = listed.find((row) => row.ticket_material_id === materialId);
+  if (!snapshot) throw new Error('Material missing from listing');
+  return snapshot;
+}
+
+it('preserves attribution while the ticket client changes, then offers only contracts accepted for the material client', async () => {
+  const snapshot = await coveredSnapshot(contract);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const closed = vi.fn();
+  const edit = (loadContracts: () => ReturnType<typeof listClientActiveContractsForMaterial>) => <TicketChargeEditDialog
+    id="client-change" quantity={snapshot.quantity} description={snapshot.description}
+    pricing={{ billingMode: snapshot.billing_mode, rate: snapshot.rate, currency: snapshot.currency_code,
+      contractId: snapshot.contract_id, contractName: snapshot.contract_name, clientId: snapshot.client_id, loadContracts }}
+    onSave={(input) => updateTicketMaterial(snapshot.ticket_material_id, input)} onClose={closed} />;
+  const view = render(edit(async () => { await gate; return listClientActiveContractsForMaterial(snapshot.client_id); }));
+  await db('tickets').where({ tenant, ticket_id: ticket }).update({ client_id: otherClient });
+  const editor = within(view.container);
+  fireEvent.change(editor.getByLabelText('fixedFeeServices.description'), { target: { value: 'Changed ticket, same attribution' } });
+  fireEvent.click(editor.getByRole('button', { name: 'chargeEdit.save' }));
+  await waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  expect(await db('ticket_materials').where({ tenant, ticket_material_id: snapshot.ticket_material_id }).first())
+    .toMatchObject({ description: 'Changed ticket, same attribution', client_id: client, billing_mode: 'contract_covered', rate: '0', contract_id: contract });
+  view.unmount();
+  const reopened = render(edit(() => listClientActiveContractsForMaterial(snapshot.client_id)));
+  const controls = within(reopened.container);
+  await waitFor(() => expect(controls.getByLabelText('materials.contract')).toBeEnabled());
+  expect(controls.getAllByRole('option').map((option) => option.textContent)).toContain('Replacement agreement');
+  expect(controls.queryByRole('option', { name: 'Other client agreement' })).toBeNull();
+  await act(async () => release());
+  expect(controls.queryByRole('option', { name: 'Other client agreement' })).toBeNull();
+  const refused = await updateTicketMaterial(snapshot.ticket_material_id, { quantity: 1, description: 'Foreign attachment', contract_id: otherContract });
+  expect(refused).toHaveProperty('messageKey', 'features/tickets:errors.material.contractUnavailable');
+  fireEvent.change(controls.getByLabelText('materials.contract'), { target: { value: replacementContract } });
+  fireEvent.click(controls.getByRole('button', { name: 'chargeEdit.save' }));
+  await waitFor(() => expect(closed).toHaveBeenCalledTimes(2));
+  expect(await db('ticket_materials').where({ tenant, ticket_material_id: snapshot.ticket_material_id }).first())
+    .toMatchObject({ client_id: client, contract_id: replacementContract, billing_mode: 'contract_covered', rate: '0' });
+});
+
+it.each(['pending', 'thrown', 'message', 'permission'])('persists quantity and description with saved empty coverage during %s lookup', async (outcome) => {
+  const snapshot = await coveredSnapshot(null);
+  const loadContracts = async () => {
+    if (outcome === 'pending') return new Promise<never>(() => {});
+    if (outcome === 'thrown') throw new Error('Offline');
+    return outcome === 'message' ? { actionError: 'Offline' } : { permissionError: 'Denied' };
+  };
+  const closed = vi.fn();
+  const view = render(<TicketChargeEditDialog id="empty-covered" quantity={snapshot.quantity} description={snapshot.description}
+    pricing={{ billingMode: snapshot.billing_mode, rate: snapshot.rate, currency: snapshot.currency_code,
+      contractId: snapshot.contract_id, clientId: snapshot.client_id, loadContracts }}
+    onSave={(input) => updateTicketMaterial(snapshot.ticket_material_id, input)} onClose={closed} />);
+  const controls = within(view.container);
+  if (outcome !== 'pending') await controls.findByText('materials.contractsLoadError');
+  fireEvent.change(controls.getByLabelText('fixedFeeServices.description'), { target: { value: 'Empty coverage retained' } });
+  fireEvent.change(controls.getByLabelText('fixedFeeServices.quantity'), { target: { value: '2' } });
+  fireEvent.click(controls.getByRole('button', { name: 'chargeEdit.save' }));
+  await waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  expect(await db('ticket_materials').where({ tenant, ticket_material_id: snapshot.ticket_material_id }).first())
+    .toMatchObject({ description: 'Empty coverage retained', quantity: 2, billing_mode: 'contract_covered', rate: '0', contract_id: null });
+});
 
 it.each([
   { initial: 'billable', mode: 'billable', rate: 4250, clear: false },
@@ -81,6 +162,7 @@ it.each([
   { initial: 'billable', mode: 'contract_covered', rate: 0, clear: false },
   { initial: 'contract_covered', mode: 'billable', rate: 0, clear: false },
   { initial: 'contract_covered', mode: 'contract_covered', rate: 0, clear: true },
+  { initial: 'contract_covered', mode: 'contract_covered', rate: 0, clear: false },
 ] as const)(
   'preserves newer $mode billing after $initial (rate=$rate, clear=$clear) through a stale description save', async ({ initial, mode, rate, clear }) => {
     const material = uuid();
@@ -96,7 +178,7 @@ it.each([
     if (!snapshot) throw new Error('New material missing from listing');
     const oldClosed = vi.fn();
     const newClosed = vi.fn();
-    const loadContracts = async () => [{ contract_id: contract, contract_name: 'S8 agreement' }];
+    const loadContracts = () => listClientActiveContractsForMaterial(snapshot.client_id);
     const view = render(<>
       {['old', 'new'].map((id) => <TicketChargeEditDialog key={id} id={id} quantity={1} description={snapshot.description}
         pricing={{ billingMode: snapshot.billing_mode, rate: snapshot.rate, currency: snapshot.currency_code, contractId: snapshot.contract_id, contractName: snapshot.contract_name, loadContracts }}
@@ -108,11 +190,11 @@ it.each([
     if (mode === 'billable') fireEvent.change(newer.getByLabelText('materials.rate'), { target: { value: String(rate / 100) } });
     if (mode === 'contract_covered') {
       await waitFor(() => expect((newer.getByLabelText('materials.contract') as HTMLSelectElement).disabled).toBe(false));
-      fireEvent.change(newer.getByLabelText('materials.contract'), { target: { value: clear ? '__none__' : contract } });
+      fireEvent.change(newer.getByLabelText('materials.contract'), { target: { value: clear ? '__none__' : replacementContract } });
     }
     fireEvent.click(newer.getByRole('button', { name: 'chargeEdit.save' }));
     await waitFor(() => expect(newClosed).toHaveBeenCalledOnce());
-    const billing = { billing_mode: mode, rate: String(rate), contract_id: mode === 'contract_covered' && !clear ? contract : null };
+    const billing = { billing_mode: mode, rate: String(rate), contract_id: mode === 'contract_covered' && !clear ? replacementContract : null };
     expect(await db('ticket_materials').where({ tenant, ticket_material_id: material }).first()).toMatchObject(billing);
     fireEvent.change(older.getByLabelText('fixedFeeServices.description'), { target: { value: 'Description from stale editor' } });
     fireEvent.click(older.getByRole('button', { name: 'chargeEdit.save' }));

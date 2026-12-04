@@ -21,6 +21,8 @@ export interface TicketChargeEditPricing {
   /** Minor units; PostgreSQL bigint values may arrive as strings. */
   rate: number | string;
   currency: string;
+  /** The material's persisted client, which is also used by updateTicketMaterial. */
+  clientId?: string | null;
   loadContracts?: LoadMaterialContracts;
 }
 
@@ -49,7 +51,10 @@ export default function TicketChargeEditDialog({
   const [error, setError] = useState<string | null>(null);
   const [billingMode, setBillingMode] = useState<TicketMaterialBillingMode>(pricing?.billingMode ?? 'billable');
   const contractSelection = useMaterialContractSelection(billingMode, pricing?.loadContracts,
-    pricing?.contractId ? { contract_id: pricing.contractId, contract_name: pricing.contractName } : null);
+    originalPricing?.billingMode === 'contract_covered'
+      ? originalPricing.contractId ? { contract_id: originalPricing.contractId, contract_name: originalPricing.contractName } : null
+      : undefined,
+    pricing?.clientId);
   const [billableRate, setBillableRate] = useState<number | undefined>(
     originalPricing ? fromMinorUnits(originalPricing.billingMode === 'billable' ? originalPricing.rate : 0, undefined, originalPricing.currency) : undefined);
   const zeroRate = isZeroRateMaterialMode(billingMode);

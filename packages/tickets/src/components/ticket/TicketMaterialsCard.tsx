@@ -135,7 +135,13 @@ export default function TicketMaterialsCard({
   const loadContracts = useMemo(() => clientId && listClientActiveContractsForMaterial
     ? () => listClientActiveContractsForMaterial(clientId)
     : undefined, [clientId, listClientActiveContractsForMaterial]);
-  const contractSelection = useMaterialContractSelection(billingMode, loadContracts);
+  const contractSelection = useMaterialContractSelection(billingMode, loadContracts, undefined, clientId);
+  // Saving validates attachments against the material's persisted client, which
+  // can differ from the ticket's current client. Add uses the ticket client above.
+  const materialClientId = editingMaterial?.client_id;
+  const loadEditContracts = useMemo(() => materialClientId && listClientActiveContractsForMaterial
+    ? () => listClientActiveContractsForMaterial(materialClientId)
+    : undefined, [materialClientId, listClientActiveContractsForMaterial]);
 
   // Load materials
   const loadMaterials = useCallback(async () => {
@@ -764,7 +770,8 @@ export default function TicketMaterialsCard({
             contractName: editingMaterial.contract_name,
             rate: editingMaterial.rate,
             currency: editingMaterial.currency_code || currencyCode,
-            loadContracts,
+            clientId: materialClientId,
+            loadContracts: loadEditContracts,
           }}
           onClose={() => setEditingMaterial(null)}
           onSave={async (input) => {

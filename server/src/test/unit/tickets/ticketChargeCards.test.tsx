@@ -35,7 +35,8 @@ vi.mock('@alga-psa/tickets/components/ticket/TicketDataSourceContext', () => ({
   useTicketDataSource: () => state,
   useTicketScreenReadOnly: () => state.readOnly,
 }));
-const t = (key: string) => {
+const t = (key: string, _fallback?: unknown, values?: { contract: string }) => {
+  if (key === 'materials.selectedContractUnavailable') return { en, fr }[state.locale].materials.selectedContractUnavailable.replace('{{contract}}', values?.contract ?? '');
   if (state.translate) return key.split('.').reduce((value: any, part) => value?.[part], { en, fr }[state.locale]) ?? key;
   return key === 'errors.material.contractUnavailable'
     ? { en, fr }[state.locale].errors.material.contractUnavailable : key;
@@ -656,12 +657,13 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     await waitFor(() => expect(contractSelect()).toBeEnabled());
     expect(state.materials.listClientActiveContractsForMaterial).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
-    expect(contractSelect()).toHaveValue('__none__');
+    expect(addButton()).toBeDisabled();
+    expect(screen.getByText(/Previous support/, { selector: 'p' })).toBeVisible();
     expect(screen.getByLabelText('materials.quantity')).toHaveValue(2);
     expect(screen.getByLabelText('materials.descriptionOptional')).toHaveValue('Retain this draft');
     expect(modeSelect()).toHaveValue('contract_covered');
     expect(price()).toHaveValue(locale === 'fr' ? '0,00' : '0.00');
-    if (contractId) fireEvent.change(contractSelect(), { target: { value: contractId } });
+    fireEvent.change(contractSelect(), { target: { value: contractId ?? '__none__' } });
     submitAdd();
     await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledTimes(2));
     const saved = state.materials.addTicketMaterial.mock.calls[1][0];
@@ -983,7 +985,8 @@ describe('material edit with the actual currency input', () => {
     fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent({ en, fr }[locale].errors.material.contractUnavailable);
     await waitFor(() => expect(contractSelect()).toBeEnabled());
-    expect(contractSelect()).toHaveValue('__none__');
+    expect(screen.getByRole('button', { name: 'chargeEdit.save' })).toBeDisabled();
+    expect(screen.getByText(/Previous support/, { selector: 'p' })).toBeVisible();
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
     expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
     expect(screen.getByLabelText('fixedFeeServices.description')).toHaveValue('Keep this');
@@ -1034,7 +1037,7 @@ describe('ticket material rows: status badges and unbilled total', () => {
 
   it('opens the edit dialog with the stored contract shown by name and saves a mode change', async () => {
     state.materials.listTicketMaterials.mockResolvedValue([
-      { ...base, ticket_material_id: 'm1', rate: 2500, billing_mode: 'billable', is_billed: false },
+      { ...base, client_id: 'client-1', ticket_material_id: 'm1', rate: 2500, billing_mode: 'billable', is_billed: false },
     ]);
     render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
@@ -1124,8 +1127,8 @@ describe('contract drafts across failed mode round-trip reloads', () => {
     fireEvent.change(contractSelect(), { target: { value: 'contract-1' } });
     fireEvent.change(mode(), { target: { value: 'billable' } });
     fireEvent.change(mode(), { target: { value: 'contract_covered' } });
-    expect(contractSelect()).toHaveValue('contract-1');
-    expect(screen.getByRole('option', { name: 'Managed Services 2026' })).toBeInTheDocument();
+    expect(screen.getByText(/Managed Services 2026/, { selector: 'p' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Managed Services 2026' })).toBeNull();
     expect(contractSelect()).toBeDisabled();
     expect(submit()).toBeDisabled();
     forceSubmit();
@@ -1135,7 +1138,8 @@ describe('contract drafts across failed mode round-trip reloads', () => {
       else reload.resolve(failure === 'message' ? { actionError: 'Offline' } : { permissionError: 'Denied' });
     });
     expect(await screen.findByText('materials.contractsLoadError')).toBeVisible();
-    expect(contractSelect()).toHaveValue('contract-1');
+    expect(screen.getByText(/Managed Services 2026/, { selector: 'p' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Managed Services 2026' })).toBeNull();
     expect(submit()).toBeDisabled();
     forceSubmit();
     expect(action).not.toHaveBeenCalled();
@@ -1173,6 +1177,41 @@ describe('material selectors with real CustomSelect', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(trigger).toHaveTextContent(option));
   }
+
+  it.each(['add', 'edit'])('%s removes an unavailable draft from actual options and recovers by keyboard without submission', async (surface) => {
+    state.realSelect = true;
+    const user = userEvent.setup();
+    const active = { contract_id: 'active', contract_name: 'Active agreement' };
+    state.materials.listClientActiveContractsForMaterial
+      .mockResolvedValueOnce([{ contract_id: 'expired', contract_name: 'Previous agreement' }, active])
+      .mockResolvedValue([active]);
+    if (surface === 'add') await openAddForm();
+    else render(<TicketChargeEditDialog id="refresh-edit" quantity={1} description="Keep draft"
+      pricing={{ billingMode: 'billable', rate: 2500, currency: 'EUR', loadContracts: state.materials.listClientActiveContractsForMaterial }}
+      onSave={state.materials.updateTicketMaterial} onClose={vi.fn()} />);
+    await choose(user, 'materials.billingMode', 'materials.billingModeContractCovered');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'materials.contract', exact: true })).toBeEnabled());
+    await choose(user, 'materials.contract', 'Previous agreement');
+    await choose(user, 'materials.billingMode', 'materials.billingModeBillable');
+    await choose(user, 'materials.billingMode', 'materials.billingModeContractCovered');
+    const contract = screen.getByRole('combobox', { name: 'materials.contract', exact: true });
+    await waitFor(() => expect(contract).toBeEnabled());
+    expect(contract).toHaveTextContent('Previous agreement');
+    const submit = surface === 'add' ? addButton() : screen.getByRole('button', { name: 'chargeEdit.save' });
+    expect(submit).toBeDisabled();
+    contract.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('option', { name: 'Active agreement' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['materials.noSpecificContract', 'Active agreement']);
+    expect(screen.queryByRole('option', { name: 'Previous agreement' })).toBeNull();
+    await user.keyboard('{Escape}');
+    await choose(user, 'materials.contract', 'Active agreement');
+    expect(submit).toBeEnabled();
+    await choose(user, 'materials.contract', 'materials.noSpecificContract');
+    expect(submit).toBeEnabled();
+    expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
+    expect(state.materials.updateTicketMaterial).not.toHaveBeenCalled();
+  });
 
   it('names and operates French Add billing mode, contract and ownership triggers by keyboard', async () => {
     state.realSelect = true;
@@ -1224,6 +1263,88 @@ describe('material selectors with real CustomSelect', () => {
 });
 
 describe('contract lookup validity and client scope', () => {
+  it.each(['add', 'edit'].flatMap((surface) => ['rejected', 'message', 'permission'].map((failure) => ({ surface, failure }))))
+  ('$surface retains a server-rejected choice through $failure refresh and Retry', async ({ surface, failure }) => {
+    const active = { contract_id: 'active', contract_name: 'Active agreement' };
+    const rejected = { contract_id: 'expired', contract_name: 'Expired agreement' };
+    state.materials.listClientActiveContractsForMaterial.mockResolvedValueOnce([rejected, active]);
+    if (failure === 'rejected') state.materials.listClientActiveContractsForMaterial.mockRejectedValueOnce(new Error('Offline'));
+    else state.materials.listClientActiveContractsForMaterial.mockResolvedValueOnce(failure === 'message'
+      ? { actionError: 'Offline' } : { permissionError: 'Denied' });
+    state.materials.listClientActiveContractsForMaterial.mockResolvedValue([active]);
+    const action = surface === 'add' ? state.materials.addTicketMaterial : state.materials.updateTicketMaterial;
+    action.mockResolvedValueOnce({ actionError: 'Unavailable', messageKey: 'features/tickets:errors.material.contractUnavailable' });
+    if (surface === 'add') await openAddForm();
+    else render(<TicketChargeEditDialog id="rejection-refresh" quantity={1} description="Keep this"
+      pricing={{ billingMode: 'billable', rate: 2500, currency: 'EUR', loadContracts: state.materials.listClientActiveContractsForMaterial }}
+      onSave={action} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('materials.billingMode'), { target: { value: 'contract_covered' } });
+    await screen.findByRole('option', { name: rejected.contract_name });
+    fireEvent.change(contractSelect(), { target: { value: rejected.contract_id } });
+    const submit = surface === 'add' ? addButton() : screen.getByRole('button', { name: 'chargeEdit.save' });
+    fireEvent.click(submit);
+    await screen.findByText('materials.contractsLoadError');
+    expect(screen.getByText('Expired agreement', { selector: 'p' })).toBeVisible();
+    expect(submit).toBeDisabled();
+    expect(action).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'catalogFilter.retry' }));
+    await screen.findByText(en.materials.selectedContractUnavailable.replace('{{contract}}', rejected.contract_name));
+    expect(screen.queryByRole('option', { name: rejected.contract_name })).toBeNull();
+    expect(submit).toBeDisabled();
+    fireEvent.change(contractSelect(), { target: { value: active.contract_id } });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect(action.mock.calls[1][0]).toMatchObject({ billing_mode: 'contract_covered', rate: 0, contract_id: active.contract_id });
+  });
+
+  it('keeps Edit in the material client context while the ticket client changes and on reopen', async () => {
+    const pending = deferred<{ contract_id: string; contract_name: string }[]>();
+    const saved = { contract_id: 'contract-1', contract_name: 'Material client agreement' };
+    state.materials.listTicketMaterials.mockResolvedValue([{
+      ticket_material_id: 'm1', client_id: 'client-1', service_name: 'Covered hardware', quantity: 1,
+      rate: '0', currency_code: 'EUR', billing_mode: 'contract_covered', is_billed: false,
+      ...saved,
+    }]);
+    state.materials.listClientActiveContractsForMaterial.mockImplementation((client: string) =>
+      client === 'client-1' ? pending.promise : Promise.resolve([{ contract_id: 'contract-2', contract_name: 'Ticket client agreement' }]));
+    const view = render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
+    view.rerender(<TicketMaterialsCard ticketId="ticket-1" clientId="client-2" />);
+    fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Description only' } });
+    expect(screen.getByRole('button', { name: 'chargeEdit.save' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledExactlyOnceWith('m1', {
+      quantity: 1, description: 'Description only',
+    }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => pending.resolve([saved]));
+    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.edit' }));
+    expect(await screen.findByRole('option', { name: saved.contract_name })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Ticket client agreement' })).toBeNull();
+    expect(state.materials.listClientActiveContractsForMaterial.mock.calls).toEqual([['client-1'], ['client-1']]);
+  });
+
+  it.each(['pending', 'rejected', 'message', 'permission'])('saves unrelated edits to persisted empty coverage during %s lookup', async (failure) => {
+    const pending = deferred<never>();
+    if (failure === 'pending') state.materials.listClientActiveContractsForMaterial.mockReturnValue(pending.promise);
+    else if (failure === 'rejected') state.materials.listClientActiveContractsForMaterial.mockRejectedValue(new Error('Offline'));
+    else state.materials.listClientActiveContractsForMaterial.mockResolvedValue(failure === 'message'
+      ? { actionError: 'Offline' } : { permissionError: 'Denied' });
+    render(<TicketChargeEditDialog id="empty-edit" quantity={1} description="Old"
+      pricing={{ billingMode: 'contract_covered', rate: '0', currency: 'EUR', contractId: null,
+        loadContracts: state.materials.listClientActiveContractsForMaterial }}
+      onSave={state.materials.updateTicketMaterial} onClose={vi.fn()} />);
+    if (failure !== 'pending') await screen.findByText('materials.contractsLoadError');
+    fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised' } });
+    fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '2' } });
+    expect(screen.getByLabelText('materials.rate')).toBeDisabled();
+    expect(screen.getByLabelText('materials.rate')).toHaveValue('0.00');
+    expect(screen.getByRole('button', { name: 'chargeEdit.save' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledExactlyOnceWith({ quantity: 2, description: 'Revised' }));
+  });
+
   it.each(['add', 'edit'])('%s requires an explicit clear when the retry no longer lists the draft contract', async (surface) => {
     state.materials.listClientActiveContractsForMaterial
       .mockResolvedValueOnce([{ contract_id: 'contract-1', contract_name: 'Managed Services 2026' }])
@@ -1242,8 +1363,9 @@ describe('contract lookup validity and client scope', () => {
     fireEvent.change(mode, { target: { value: 'contract_covered' } });
     await screen.findByText('materials.contractsLoadError');
     fireEvent.click(screen.getByRole('button', { name: 'catalogFilter.retry' }));
-    await screen.findByText(en.errors.material.contractUnavailable);
-    expect(contractSelect()).toHaveValue('contract-1');
+    await screen.findByText(en.materials.selectedContractUnavailable.replace('{{contract}}', 'Managed Services 2026'));
+    expect(screen.getByText(/Managed Services 2026/, { selector: 'p' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Managed Services 2026' })).toBeNull();
     expect(submit()).toBeDisabled();
     fireEvent.change(contractSelect(), { target: { value: '__none__' } });
     expect(submit()).toBeEnabled();
@@ -1263,8 +1385,8 @@ describe('contract lookup validity and client scope', () => {
         loadContracts: state.materials.listClientActiveContractsForMaterial }}
       onSave={state.materials.updateTicketMaterial} onClose={vi.fn()} />);
     await screen.findByText('materials.contractsLoadError');
-    expect(screen.getByRole('option', { name: 'Previous agreement' })).toBeInTheDocument();
-    expect(contractSelect()).toHaveValue('saved');
+    expect(screen.getByText('Previous agreement', { selector: 'p' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Previous agreement' })).toBeNull();
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised' } });
     fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
     await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledExactlyOnceWith({ quantity: 1, description: 'Revised' }));
@@ -1280,7 +1402,7 @@ describe('contract lookup validity and client scope', () => {
     const firstLoader = () => state.materials.listClientActiveContractsForMaterial('client-1');
     const secondLoader = () => state.materials.listClientActiveContractsForMaterial('client-2');
     const edit = (loadContracts: typeof firstLoader) => <TicketChargeEditDialog id="scope-edit" quantity={1} description=""
-      pricing={{ billingMode: 'billable', rate: 2500, currency: 'USD', loadContracts }}
+      pricing={{ billingMode: 'billable', rate: 2500, currency: 'USD', clientId: loadContracts === firstLoader ? 'client-1' : 'client-2', loadContracts }}
       onSave={state.materials.updateTicketMaterial} onClose={vi.fn()} />;
     const view = surface === 'add' ? await openAddForm() : render(edit(firstLoader));
     const mode = screen.getByLabelText('materials.billingMode');

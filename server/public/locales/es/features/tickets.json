@@ -1674,6 +1674,7 @@
     "noSpecificContract": "Ningún contrato específico",
     "noActiveContracts": "Este cliente no tiene contratos activos. El material se registra sin contrato.",
     "contractsLoadError": "No se pudieron cargar los contratos.",
+    "selectedContractUnavailable": "{{contract}} ya no está disponible. Seleccione un contrato activo o ningún contrato específico.",
     "listPrice": "Precio de lista: {{price}}",
     "zeroRateNote": "Este artículo no se factura, por lo que el precio queda fijado en cero.",
     "assetOwnership": "Propiedad del activo",

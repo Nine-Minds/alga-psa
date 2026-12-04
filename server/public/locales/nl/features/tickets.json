@@ -1674,6 +1674,7 @@
     "noSpecificContract": "Geen specifiek contract",
     "noActiveContracts": "Deze klant heeft geen actieve contracten. Het materiaal wordt zonder contract vastgelegd.",
     "contractsLoadError": "Contracten kunnen niet worden geladen.",
+    "selectedContractUnavailable": "{{contract}} is niet meer beschikbaar. Kies een actief contract of geen specifiek contract.",
     "listPrice": "Catalogusprijs: {{price}}",
     "zeroRateNote": "Dit item wordt niet gefactureerd, dus de prijs staat vast op nul.",
     "assetOwnership": "Eigendom van asset",

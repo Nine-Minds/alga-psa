@@ -339,6 +339,29 @@ describe('ticket material editing', () => {
     }));
   });
 
+  it('resolves omitted empty coverage from the locked material row', async () => {
+    tables.ticket_materials.first.mockResolvedValue({
+      ticket_id: ticketId, client_id: 'material-client', quantity: 4, rate: '0',
+      is_billed: false, billing_mode: 'contract_covered', contract_id: null,
+    });
+    await expect(updateTicketMaterial(entryId, { quantity: 4, description: 'Description only' })).resolves.toBeUndefined();
+    expect(tables.ticket_materials.forUpdate).toHaveBeenCalled();
+    expect(tables.ticket_materials.update).toHaveBeenCalledWith(expect.objectContaining({
+      description: 'Description only', rate: 0, billing_mode: 'contract_covered', contract_id: null,
+    }));
+  });
+
+  it('validates new attachments against the stored material client', async () => {
+    tables.ticket_materials.first.mockResolvedValue({
+      ticket_id: ticketId, client_id: 'material-client', quantity: 4, rate: '0',
+      is_billed: false, billing_mode: 'contract_covered', contract_id: null,
+    });
+    await updateTicketMaterial(entryId, { quantity: 4, description: '', contract_id: contractId });
+    expect(mocks.validateBilling).toHaveBeenCalledWith({}, 'tenant-a', 'material-client', {
+      billing_mode: 'contract_covered', rate: 0, contract_id: contractId,
+    });
+  });
+
   it('requires record-level ticket authorization before editing a material', async () => {
     mocks.recordAccess.mockRejectedValue(new TicketRecordAccessDeniedError());
     expect(await updateTicketMaterial(entryId, { quantity: 4, description: ' Changed ' })).toHaveProperty('permissionError');

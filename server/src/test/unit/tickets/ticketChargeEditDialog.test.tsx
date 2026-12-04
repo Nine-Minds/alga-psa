@@ -10,7 +10,9 @@ import fr from '../../../../public/locales/fr/features/tickets.json';
 const state = vi.hoisted(() => ({ locale: 'en' as 'en' | 'fr' }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (key: string) => key === 'errors.material.contractUnavailable'
+    t: (key: string, _fallback?: unknown, values?: { contract: string }) => key === 'materials.selectedContractUnavailable'
+      ? { en, fr }[state.locale].materials.selectedContractUnavailable.replace('{{contract}}', values?.contract ?? '')
+      : key === 'errors.material.contractUnavailable'
       ? { en, fr }[state.locale].errors.material.contractUnavailable : key,
   }),
 }));
@@ -67,6 +69,36 @@ describe('serialized charge editing', () => {
 describe('material pricing controls', () => {
   const pricing = { billingMode: 'billable' as const, rate: 2500, currency: 'USD', loadContracts: vi.fn(async () => []) };
   const rateInput = () => document.getElementById('edit-material-rate-input') as HTMLInputElement;
+
+  it('preserves persisted empty intent across loader replacement but blocks a new attachment until verified again', async () => {
+    const active = { contract_id: 'active', contract_name: 'Active agreement' };
+    const initial = async () => [active];
+    const failed = vi.fn().mockRejectedValue(new Error('Offline'));
+    const onSave = vi.fn(async () => undefined);
+    const edit = (loadContracts: typeof initial) => <TicketChargeEditDialog id="edit-material" quantity={1} description=""
+      pricing={{ ...pricing, billingMode: 'contract_covered', rate: '0', clientId: 'material-client', contractId: null, loadContracts }}
+      onSave={onSave} onClose={vi.fn()} />;
+    const view = render(edit(initial));
+    await screen.findByRole('option', { name: active.contract_name });
+    view.rerender(edit(failed));
+    await screen.findByText('materials.contractsLoadError');
+    expect(screen.getByText('chargeEdit.save')).toBeEnabled();
+    failed.mockResolvedValue([active]);
+    fireEvent.click(screen.getByText('catalogFilter.retry'));
+    await screen.findByRole('option', { name: active.contract_name });
+    fireEvent.change(screen.getByLabelText('materials.contract'), { target: { value: active.contract_id } });
+    view.rerender(edit(async () => { throw new Error('Offline again'); }));
+    await screen.findByText('materials.contractsLoadError');
+    expect(screen.getByText('Active agreement', { selector: 'p' })).toBeVisible();
+    expect(screen.getByText('chargeEdit.save')).toBeDisabled();
+    fireEvent.submit(document.getElementById('edit-material-form')!);
+    expect(onSave).not.toHaveBeenCalled();
+    view.rerender(edit(initial));
+    await screen.findByRole('option', { name: active.contract_name });
+    fireEvent.change(screen.getByLabelText('materials.contract'), { target: { value: '__none__' } });
+    fireEvent.click(screen.getByText('chargeEdit.save'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ quantity: 1, description: '' }));
+  });
 
   it('seeds the rate, accepts a zero override and sends only the changed rate', async () => {
     const onSave = vi.fn(async () => undefined);
@@ -140,11 +172,12 @@ describe('material pricing controls', () => {
     await waitFor(() => expect(contract).toBeEnabled());
     expect(loadContracts).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
-    expect(contract).toHaveValue('__none__');
+    expect(screen.getByText('chargeEdit.save')).toBeDisabled();
+    expect(screen.getByText(/Previous support/, { selector: 'p' })).toBeVisible();
     expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
     expect(screen.getByLabelText('fixedFeeServices.description')).toHaveValue('New description');
     expect(rateInput()).toHaveValue('0');
-    if (contractId) fireEvent.change(contract, { target: { value: contractId } });
+    fireEvent.change(contract, { target: { value: contractId ?? '__none__' } });
     fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
     await waitFor(() => expect(onSave).toHaveBeenNthCalledWith(2, {
       quantity: 2, description: 'New description', rate: 0, billing_mode: 'contract_covered', contract_id: contractId,
@@ -159,8 +192,8 @@ describe('material pricing controls', () => {
         ...pricing, rate: 0, billingMode: 'contract_covered',
         contractId: 'stored-expired', contractName: 'Previous support',
       }} onSave={onSave} onClose={vi.fn()} />);
-    expect(await screen.findByRole('option', { name: 'Previous support' })).toBeVisible();
-    expect(screen.getByLabelText('materials.contract')).toHaveValue('stored-expired');
+    expect(await screen.findByText('Previous support', { selector: 'p' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'New' } });
     fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({
