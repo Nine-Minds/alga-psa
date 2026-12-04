@@ -130,7 +130,7 @@
     "commitGroup": "dialog",
     "featureIds": ["F013"],
     "implemented": true,
-    "description": "A 300-label product job prints as two consecutive requests of 150 at whole-record boundaries rather than being refused, says so, and reports the total printed; only the first batch asks for a tab (openPdf true, then false) and every rendered batch is offered as an 'Open batch n of m' link, including when a later batch is refused; a single batch still shows the one 'Open PDF' link of a blocked popup; the dialog stops at the first refused batch and shows it, and a job of thousands of labels waits for the confirmation tick box before any request goes out (LabelPrintDialog.test.tsx)"
+    "description": "A 300-label product job prints as two consecutive requests of 150 at whole-record boundaries rather than being refused, says so, and reports the total printed; only the first batch asks for a tab (openPdf true, then false) and every rendered batch is offered as an 'Open batch n of m' link, including when a later batch is refused; when only ONE batch rendered before the refusal that batch is offered as a single 'Open PDF' link; a single batch that printed still shows the one 'Open PDF' link of a blocked popup; the dialog stops at the first refused batch and shows it, and a job of thousands of labels waits for the confirmation tick box before any request goes out (LabelPrintDialog.test.tsx)"
   },
   {
     "id": "T020",

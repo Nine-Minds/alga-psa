@@ -531,6 +531,20 @@ describe('LabelPrintDialog - product label quantities', () => {
     expect(document.getElementById('label-print-open-pdf-3')).toBeNull();
   });
 
+  it('offers the one batch that did print when the very next one is refused', async () => {
+    // The failure hides the success alert and its "Open PDF", so without this list a blocked first
+    // batch would be unreachable.
+    hook.print
+      .mockResolvedValueOnce({ ...printedOk, printed: 200, blobUrl: 'blob:one', popupBlocked: true })
+      .mockResolvedValueOnce({ status: 'failed', httpStatus: 422, message: 'cannot print', failures: [] });
+    open({ defaultQuantities: { [P1]: 200, [P2]: 200 } });
+    fireEvent.click(document.getElementById('label-print-submit-button')!);
+    await waitFor(() => expect(screen.getByText('cannot print')).toBeTruthy());
+    expect((document.getElementById('label-print-open-pdf-1') as HTMLAnchorElement).href).toBe('blob:one');
+    expect(document.getElementById('label-print-open-pdf-2')).toBeNull();
+    expect(screen.getByText('Open PDF')).toBeTruthy();
+  });
+
   it('a single batch keeps the one Open PDF link of a blocked popup', async () => {
     hook.print.mockResolvedValue({ ...printedOk, popupBlocked: true });
     open({ defaultQuantities: { [P1]: 1, [P2]: 1 } });

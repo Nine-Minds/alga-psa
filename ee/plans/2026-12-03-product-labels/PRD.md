@@ -86,8 +86,10 @@ dialog. Product labels are a sixth class, not a second pipeline.
 - A batched job hands back one PDF per batch, and a browser only honours `window.open` while a user gesture is
   still active: the second and later calls of one click are dropped. So only the FIRST batch opens itself, and
   the result lists "Open batch n of m" for every batch that rendered — including when a later batch was refused,
-  so the PDFs that did render are never lost behind the failure. A single-batch job is unchanged (one PDF, with
-  the "Open PDF" link if the popup was blocked).
+  so the PDFs that did render are never lost behind the failure. When exactly one batch rendered before the
+  refusal the same list carries it as a single "Open PDF" link, because the failure has already taken the success
+  alert (and its own link) away. A job that fits one batch and prints is unchanged (one PDF, with the "Open PDF"
+  link if the popup was blocked).
 - Over 1 000 labels (five batches) the notice carries a tick box, "Yes, print all {{total}} labels", and the
   submit button waits for it: selecting every product with on-hand quantities prefilled can reach thousands of
   labels, i.e. a PDF and a print dialog per batch, and that is worth one deliberate click.

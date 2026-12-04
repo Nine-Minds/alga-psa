@@ -695,18 +695,20 @@ export function LabelPrintDialog({
           )}
 
           {/* A batched job is one PDF per batch. The browser only opens the first, so the rest are links
-              the user clicks — and they are listed even when a later batch was refused, so the PDFs that
-              did render are never lost behind the failure. */}
-          {batchUrls.length > 1 && (
+              the user clicks. Also shown for a single rendered batch when the job then failed: the
+              success alert (and its "Open PDF") is gone then, so this is the only way back to that PDF. */}
+          {(batchUrls.length > 1 || (batchUrls.length === 1 && outcome?.status !== 'printed')) && (
             <Alert variant="info">
               <AlertDescription>
                 <div id={`${idPrefix}-batch-pdfs`} className="space-y-1">
-                  <p>
-                    {t('labels.dialog.openEachBatch', {
-                      defaultValue:
-                        'Each batch is its own PDF and only the first opened by itself. Open the others to print them.',
-                    })}
-                  </p>
+                  {batchUrls.length > 1 && (
+                    <p>
+                      {t('labels.dialog.openEachBatch', {
+                        defaultValue:
+                          'Each batch is its own PDF and only the first opened by itself. Open the others to print them.',
+                      })}
+                    </p>
+                  )}
                   <ul className="list-disc pl-5">
                     {batchUrls.map((url, index) => (
                       <li key={url}>
@@ -717,11 +719,13 @@ export function LabelPrintDialog({
                           rel="noreferrer"
                           className="underline"
                         >
-                          {t('labels.dialog.openBatch', {
-                            defaultValue: 'Open batch {{index}} of {{total}}',
-                            index: index + 1,
-                            total: batchUrls.length,
-                          })}
+                          {batchUrls.length > 1
+                            ? t('labels.dialog.openBatch', {
+                                defaultValue: 'Open batch {{index}} of {{total}}',
+                                index: index + 1,
+                                total: batchUrls.length,
+                              })
+                            : t('labels.dialog.openPdf', { defaultValue: 'Open PDF' })}
                         </a>
                       </li>
                     ))}
