@@ -357,7 +357,11 @@
           "failed": "Fehlgeschlagen",
           "no_op": "Keine Änderungen"
         }
-      }
+      },
+      "answersTitle": "Eingereichte Antworten",
+      "noResponse": "Keine Antwort",
+      "unnamedAttachment": "Anhang",
+      "lookupUnavailable": "(nicht mehr verfügbar)"
     },
     "answerMapping": {
       "title": "Antwortzuordnung",

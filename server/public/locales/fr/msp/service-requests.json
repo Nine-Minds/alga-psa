@@ -357,7 +357,11 @@
           "failed": "Échec",
           "no_op": "Aucun changement"
         }
-      }
+      },
+      "answersTitle": "Réponses soumises",
+      "noResponse": "Aucune réponse",
+      "unnamedAttachment": "Pièce jointe",
+      "lookupUnavailable": "(n'est plus disponible)"
     },
     "answerMapping": {
       "title": "Correspondance des réponses",

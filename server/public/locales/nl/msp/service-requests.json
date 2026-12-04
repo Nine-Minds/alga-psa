@@ -357,7 +357,11 @@
           "failed": "Mislukt",
           "no_op": "Geen wijzigingen"
         }
-      }
+      },
+      "answersTitle": "Ingediende antwoorden",
+      "noResponse": "Geen antwoord",
+      "unnamedAttachment": "Bijlage",
+      "lookupUnavailable": "(niet meer beschikbaar)"
     },
     "answerMapping": {
       "title": "Antwoordtoewijzing",

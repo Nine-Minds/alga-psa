@@ -357,7 +357,11 @@
           "failed": "Failed",
           "no_op": "No changes"
         }
-      }
+      },
+      "answersTitle": "Submitted Answers",
+      "noResponse": "No response",
+      "unnamedAttachment": "Attachment",
+      "lookupUnavailable": "(no longer available)"
     },
     "answerMapping": {
       "title": "Answer Mapping",

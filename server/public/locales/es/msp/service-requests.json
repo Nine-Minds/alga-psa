@@ -357,7 +357,11 @@
           "failed": "Con error",
           "no_op": "Sin cambios"
         }
-      }
+      },
+      "answersTitle": "Respuestas enviadas",
+      "noResponse": "Sin respuesta",
+      "unnamedAttachment": "Archivo adjunto",
+      "lookupUnavailable": "(ya no está disponible)"
     },
     "answerMapping": {
       "title": "Asignación de respuestas",

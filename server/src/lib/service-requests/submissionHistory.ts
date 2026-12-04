@@ -118,8 +118,11 @@ export interface ServiceRequestAdminDefinitionSubmissionDetail
   client_name: string | null;
   contact_name: string | null;
   created_ticket_display: string | null;
+  /** The form as it was when submitted, so answers read under the labels the requester saw. */
+  form_schema_snapshot: Record<string, unknown> | null;
   /** Live display labels for lookup answers, keyed by field key; the payload itself holds ids. */
   lookup_labels: Record<string, string>;
+  attachments: ServiceRequestClientSubmissionAttachment[];
   audit_events: ServiceRequestSubmissionAuditEvent[];
 }
 
@@ -216,6 +219,17 @@ export async function listServiceRequestSubmissionsForDefinition(
   return rows as unknown as ServiceRequestAdminDefinitionSubmissionRow[];
 }
 
+/** A submission's uploaded files, oldest first; the caller has already authorized the submission. */
+async function listSubmissionAttachments(
+  db: ReturnType<typeof tenantDb>,
+  submissionId: string
+): Promise<ServiceRequestClientSubmissionAttachment[]> {
+  return db.table('service_request_submission_attachments')
+    .where({ submission_id: submissionId })
+    .orderBy('created_at', 'asc')
+    .select('submission_attachment_id', 'field_key', 'file_name', 'mime_type');
+}
+
 export async function getServiceRequestSubmissionDetailForDefinition(
   knex: Knex,
   tenant: string,
@@ -292,12 +306,13 @@ export async function getServiceRequestSubmissionDetailForDefinition(
   }
 
   const auditEvents = await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId);
-  const { form_schema_snapshot: formSchemaSnapshot, ...detailRow } = row as unknown as Omit<
+  const attachments = await listSubmissionAttachments(db, submissionId);
+  const detailRow = row as unknown as Omit<
     ServiceRequestAdminDefinitionSubmissionDetail,
-    'audit_events' | 'lookup_labels'
-  > & { form_schema_snapshot: Record<string, unknown> | null };
+    'audit_events' | 'lookup_labels' | 'attachments'
+  >;
   const lookupLabels = detailRow.client_id
-    ? await resolveLookupLabels(knex, tenant, formSchemaSnapshot?.fields, detailRow.submitted_payload ?? {}, {
+    ? await resolveLookupLabels(knex, tenant, detailRow.form_schema_snapshot?.fields, detailRow.submitted_payload ?? {}, {
         clientId: detailRow.client_id,
         contactId: detailRow.contact_id ?? null,
       })
@@ -306,6 +321,7 @@ export async function getServiceRequestSubmissionDetailForDefinition(
   return {
     ...detailRow,
     lookup_labels: lookupLabels,
+    attachments,
     audit_events: auditEvents,
   };
 }
@@ -445,15 +461,7 @@ export async function getClientServiceRequestSubmissionDetail(
     return null;
   }
 
-  const attachments = await db.table('service_request_submission_attachments')
-    .where({ submission_id: submissionId })
-    .orderBy('created_at', 'asc')
-    .select(
-      'submission_attachment_id',
-      'field_key',
-      'file_name',
-      'mime_type'
-    );
+  const attachments = await listSubmissionAttachments(db, submissionId);
 
   // Fail closed: only operations the catalog marks client-visible are loaded.
   const auditRows = await listServiceRequestSubmissionAuditEvents(knex, tenant, submissionId, {
@@ -482,7 +490,7 @@ export async function getClientServiceRequestSubmissionDetail(
   return {
     ...clientRow,
     lookup_labels: lookupLabels,
-    attachments: attachments as ServiceRequestClientSubmissionAttachment[],
+    attachments,
     audit_events: auditEvents,
   };
 }

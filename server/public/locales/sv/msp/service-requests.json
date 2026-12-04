@@ -357,7 +357,11 @@
           "failed": "Misslyckades",
           "no_op": "Inga ändringar"
         }
-      }
+      },
+      "answersTitle": "Inskickade svar",
+      "noResponse": "Inget svar",
+      "unnamedAttachment": "Bilaga",
+      "lookupUnavailable": "(inte längre tillgänglig)"
     },
     "answerMapping": {
       "title": "Svarsmappning",
