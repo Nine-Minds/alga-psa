@@ -61,6 +61,7 @@ import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
 import { resolveBoardStopwatchEnabled } from '../../../lib/boardLiveTicketTimer';
+import { useContactCreatePermission } from '../../../hooks/useContactCreatePermission';
 
 export interface TicketBentoLayoutProps {
   id: string;
@@ -173,6 +174,8 @@ export interface TicketBentoLayoutProps {
   onDeleteComment: (comment: IComment) => void;
   reactionRefreshVersion?: number;
   canViewCommentMetadataDebug?: boolean;
+  /** Server-resolved `contact:create`; absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   onClipboardImageUploaded?: () => void;
   uploadTicketAttachmentAction?: (
     formData: FormData,
@@ -288,6 +291,7 @@ const NO_LOCATION_VALUE = 'none';
 export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const { id, ticket } = props;
   const { t } = useTranslation('features/tickets');
+  const canCreateContact = useContactCreatePermission(props.canCreateContact);
   const dataSource = useTicketDataSource();
   const { capabilities } = dataSource;
   // A read-only screen offers no add actions.
@@ -626,7 +630,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               onValueChange={setSelectedContactId}
               clientId={effectiveClientId}
               placeholder={t('bento.tiles.selectOrChangeContact', 'Select or change contact')}
-              onAddNew={() => setIsQuickAddContactOpen(true)}
+              onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
             />
             <div className="flex items-center justify-between gap-2">
               {props.contactInfo ? (
