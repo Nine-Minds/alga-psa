@@ -296,6 +296,9 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
       .where({ migration_job_id: migrationJobId, state: job.state })
       .update({
         state: 'needs_configuration',
+        // A prior attempt's runner id identifies the completed/failed attempt,
+        // not the retry. Dispatch reserves a fresh job id after review.
+        job_id: null,
         preflighted_at: null,
         cancel_requested_at: null,
         error: null,
@@ -431,10 +434,13 @@ export async function cancelMigrationJob(migrationJobId: string): Promise<void> 
     const db = tenantDb(trx, tenant);
     const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).forUpdate().first();
     if (!job) throw new Error('Migration job not found');
+    // Publication and cancellation serialize on this row lock. Once the
+    // committed marker is present, cancellation must report the committed
+    // result regardless of the runner's lagging state value.
+    if (job.price_book_published_at || ['completed', 'completed_with_errors'].includes(job.state)) {
+      throw new Error('The migration has already committed. Its saved report contains the committed result.');
+    }
     if (!['queued', 'applying'].includes(job.state)) {
-      if (job.price_book_published_at || ['completed', 'completed_with_errors'].includes(job.state)) {
-        throw new Error('The migration has already committed. Its saved report contains the committed result.');
-      }
       throw new Error(`Job in state ${job.state} cannot be cancelled.`);
     }
     await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({

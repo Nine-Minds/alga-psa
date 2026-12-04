@@ -82,7 +82,7 @@ describe('preflightMigrationJob failure recovery', () => {
 
   it('re-preflights an unpublished failed price book without clearing its durable ledger', async () => {
     mocks.first.mockResolvedValue({
-      migration_job_id: 'job-retry', price_book_id: 'book-1', price_book_currency_code: 'USD', state: 'failed', updated_at: new Date(),
+      migration_job_id: 'job-retry', price_book_id: 'book-1', price_book_currency_code: 'USD', state: 'failed', job_id: 'runner-attempt-previous', updated_at: new Date(),
       configuration: JSON.stringify({ priceBook: { priceBookId: 'book-1', effectiveDate: '2027-01-01', currency: 'USD' } }),
     });
     mocks.getPriceBook.mockResolvedValue({ price_book_id: 'book-1', status: 'draft', effective_date: '2027-01-01' });
@@ -91,7 +91,7 @@ describe('preflightMigrationJob failure recovery', () => {
     await expect(preflightMigrationJob('job-retry')).resolves.toMatchObject({ state: 'ready' });
 
     expect(mocks.update).toHaveBeenNthCalledWith(1, {
-      state: 'needs_configuration', preflighted_at: null, cancel_requested_at: null,
+      state: 'needs_configuration', job_id: null, preflighted_at: null, cancel_requested_at: null,
       error: null, updated_at: 'database-now',
     });
     expect(mocks.update).toHaveBeenNthCalledWith(2, { state: 'preflighting', updated_at: 'database-now' });

@@ -262,7 +262,15 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
     const key = row.result.startsWith('blocked:') ? 'blocked' : row.result.startsWith('unchanged') ? 'unchanged' : row.result;
     counts[key] = (counts[key] ?? 0) + 1;
   }
-  const revisionPublished = Boolean(persistedJob.price_book_published_at);
+  const revisionPublished = Boolean(persistedJob.price_book_published_at) || (
+    // The nullable commit marker was added after early price-book jobs had
+    // already finished. Preserve their report semantics from the durable job
+    // and book states; a failed revision of an older scheduled book stays
+    // unpublished because its job is terminal-failed, not completed.
+    persistedJob.price_book_published_at == null &&
+    ['completed', 'completed_with_errors'].includes(String(persistedJob.state)) &&
+    ['scheduled', 'superseded'].includes(String(book?.status))
+  );
   const publicationMessage = revisionPublished ? null : (
     persistedJob.error || ((rows.length > 0 && rows.every((row) => row.result.startsWith('blocked:')))
       ? 'No prices could be applied. The price book remains a draft and active prices are unchanged.'

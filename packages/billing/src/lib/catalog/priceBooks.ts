@@ -448,6 +448,29 @@ export async function discardDraftPriceBook(
   // unique (service, currency, date) keys after the operator discards it.
   await db.table('catalog_price_book_staged_prices').where({ price_book_id: priceBookId }).del();
   await db.table('service_prices').where({ price_book_id: priceBookId }).del();
+  const jobIds = (await db.table('migration_jobs').where({ price_book_id: priceBookId }).select('migration_job_id'))
+    .map((row: any) => String(row.migration_job_id));
+  if (jobIds.length > 0) {
+    const createdItems = await db.table('migration_record_outcomes as outcome')
+      .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+      .whereIn('outcome.migration_job_id', jobIds)
+      .where('outcome.tenant', tenant)
+      .where('staged.tenant', tenant)
+      .where('outcome.action', 'created')
+      .whereIn('staged.entity_type', ['products', 'services'])
+      .distinct('outcome.target_entity_id');
+    const ids = [...new Set(createdItems.map((row: any) => String(row.target_entity_id)).filter(Boolean))];
+    if (ids.length > 0) {
+      // New price-book items are intentionally inactive until publication.
+      // Remove those orphaned provisional rows on discard, while retaining
+      // anything that acquired a live contract reference in the meantime.
+      await db.table('service_catalog as sc').whereIn('sc.service_id', ids).where('sc.is_active', false)
+        .whereNotExists(function referenced() {
+          this.select(1).from('contract_line_services as cls')
+            .whereRaw('cls.tenant = sc.tenant').whereRaw('cls.service_id = sc.service_id');
+        }).del();
+    }
+  }
   await db.table('catalog_price_books').where({ price_book_id: priceBookId })
     .update({ status: 'discarded', updated_by: actor, updated_at: trx.fn.now() });
 }
@@ -509,8 +532,6 @@ export async function loadCatalogAsOf(
   const db = tenantDb(trx, tenant);
   const tenantDefault = await db.table('default_billing_settings').first('default_currency_code');
   const legacyCurrency = String(tenantDefault?.default_currency_code ?? '').trim().toUpperCase();
-  const explicitlyPricedItems = new Set((await db.table('service_prices').distinct('service_id'))
-    .map((row: { service_id: string }) => String(row.service_id)));
   const rows = await db
     .tenantJoin(db.table('service_prices as sp'), 'service_catalog as sc', 'sp.service_id', 'sc.service_id')
     .modify((query) => onlyPublishedPriceBookRows(query, 'sp'))
@@ -550,8 +571,10 @@ export async function loadCatalogAsOf(
       .whereNotNull('default_rate')
       .select('service_id', 'service_name', 'sku', 'item_kind', 'default_rate');
     for (const item of legacyItems as Array<Record<string, any>>) {
-      if (explicitlyPricedItems.has(String(item.service_id))) continue;
       const key = `${item.service_id}|${legacyCurrency}`;
+      // A row in another currency (or one effective in the future) does not
+      // replace the legacy default. `seen` includes the latest eligible row
+      // even when it is a retirement marker, which correctly suppresses it.
       if (seen.has(key)) continue;
       seen.add(key);
       result.push({

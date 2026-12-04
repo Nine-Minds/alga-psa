@@ -161,6 +161,11 @@ export class MigrationDomainApplier {
         .first('cancel_requested_at', 'reviewed_preview_fingerprint', 'reviewed_catalog_snapshot', 'reviewed_impact_snapshot');
       if (latestJob?.cancel_requested_at) return true;
       await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob);
+      // Capture the complete staged item set before publication consumes it.
+      // This is also the set whose prices commit atomically with activation.
+      const pricedItems = new Set((await tx.table('catalog_price_book_staged_prices')
+        .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
+        .distinct('service_id')).map((row: any) => String(row.service_id)));
       await markPriceBookApplied(trx, this.tenant, priceBook.priceBookId, context.actorUserId);
       await publishStagedPriceBookRates(trx, this.tenant, migrationJobId, priceBook.priceBookId);
       const created = await tx.table('migration_record_outcomes as outcome')
@@ -171,14 +176,12 @@ export class MigrationDomainApplier {
         .where('outcome.action', 'created')
         .whereIn('staged.entity_type', ['products', 'services'])
         .select('outcome.target_entity_id', 'staged.payload');
-      const pricedItems = new Set((await tx.table('catalog_price_book_staged_prices')
-        .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
-        .distinct('service_id')).map((row: any) => String(row.service_id)));
       for (const row of created as Array<{ target_entity_id: string; payload: unknown }>) {
         if (!pricedItems.has(row.target_entity_id)) continue;
         const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
+        const active = (payload as Record<string, unknown>)?.is_active;
         await tx.table('service_catalog').where({ service_id: row.target_entity_id }).update({
-          is_active: (payload as Record<string, unknown>)?.is_active === 0 ? false : true,
+          is_active: active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any),
         });
       }
       await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
@@ -215,14 +218,54 @@ export class MigrationDomainApplier {
       }
     }
 
-    const staged = await tenantDb(trx, this.tenant).table('catalog_price_book_staged_prices')
+    const tx = tenantDb(trx, this.tenant);
+    const staged = await tx.table('catalog_price_book_staged_prices')
       .where({ migration_job_id: migrationJobId })
-      .select('service_id', 'currency_code', 'rate');
-    const stagedByKey = new Map(staged.map((row: any) => [`${row.service_id}|${row.currency_code}`, Number(row.rate)]));
-    for (const change of catalog.changes) {
-      if (stagedByKey.get(`${change.serviceId}|${change.currency}`) !== Number(change.newRateCents)) {
+      .select('price_id', 'service_id', 'currency_code', 'rate');
+    const priceRecords = await tx.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices' })
+      .select('migration_staged_record_id', 'package_record_id', 'payload');
+    const priceRecordByPackageId = new Map(priceRecords.map((row: any) => [String(row.package_record_id), row]));
+    const latestPriceOutcomes = await tx.table('migration_record_outcomes')
+      .where({ migration_job_id: migrationJobId })
+      .whereIn('migration_staged_record_id', priceRecords.map((row: any) => row.migration_staged_record_id))
+      .orderBy('attempt', 'asc')
+      .select('migration_staged_record_id', 'action', 'target_entity_id');
+    const outcomeByRecord = new Map(latestPriceOutcomes.map((row: any) => [String(row.migration_staged_record_id), row]));
+    const stagedByPriceId = new Map(staged.map((row: any) => [String(row.price_id), row]));
+    const expectedPriceIds = new Set<string>();
+    for (const reviewed of catalog.rows ?? []) {
+      if (!['update', 'create'].includes(String(reviewed.outcome)) || reviewed.alreadyApplied || reviewed.newRateMinor == null) continue;
+      const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;
+      const outcome = record && outcomeByRecord.get(String(record.migration_staged_record_id)) as any;
+      const stagedPrice = outcome?.target_entity_id ? stagedByPriceId.get(String(outcome.target_entity_id)) as any : null;
+      if (!record || !outcome || !stagedPrice || Number(stagedPrice.rate) !== Number(reviewed.newRateMinor) ||
+          (reviewed.matchedItemId && String(stagedPrice.service_id) !== String(reviewed.matchedItemId)) ||
+          (reviewed.currency && String(stagedPrice.currency_code) !== String(reviewed.currency))) {
         throw new Error('An imported item match or rate changed after review. Re-preview before publishing.');
       }
+
+      // A row reviewed as a new item must still point to the item this import
+      // created. A competing SKU/name match after queueing must not redirect
+      // the staged price to a different catalog item.
+      const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+      const itemRef = payload?.product_package_record_id ?? payload?.service_package_record_id;
+      if (reviewed.outcome === 'create' && itemRef) {
+        const entityType = payload?.product_package_record_id ? 'products' : 'services';
+        const itemRecord = await tx.table('migration_staged_records')
+          .where({ migration_job_id: migrationJobId, entity_type: entityType, package_record_id: itemRef })
+          .first('migration_staged_record_id');
+        const itemOutcome = itemRecord && await tx.table('migration_record_outcomes')
+          .where({ migration_job_id: migrationJobId, migration_staged_record_id: itemRecord.migration_staged_record_id })
+          .orderBy('attempt', 'desc').first('action', 'target_entity_id');
+        if (itemOutcome?.action !== 'created' || String(itemOutcome.target_entity_id) !== String(stagedPrice.service_id)) {
+          throw new Error('A proposed new catalog item resolved to a different match after review. Re-preview before publishing.');
+        }
+      }
+      expectedPriceIds.add(String(stagedPrice.price_id));
+    }
+    if (expectedPriceIds.size !== staged.length || staged.some((row: any) => !expectedPriceIds.has(String(row.price_id)))) {
+      throw new Error('The staged price rows no longer match the complete reviewed import. Re-preview before publishing.');
     }
 
     const fresh = catalog.changes.length > 0

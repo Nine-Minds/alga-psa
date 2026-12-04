@@ -566,7 +566,10 @@ export function computeFixedCharges(
     servicePeriodEnd,
     coverageRatio,
   } = timing;
-  const currencyCode = clientContractLine.currency_code || "USD";
+  const currencyCode = clientContractLine.currency_code;
+  if (!currencyCode) {
+    throw new Error("Contract currency is missing and no tenant default currency is configured.");
+  }
 
   let fixedProrationEnabled = false;
   let generatedCharges: IFixedPriceCharge[] | null = null;

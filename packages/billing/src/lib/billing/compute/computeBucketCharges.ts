@@ -435,7 +435,7 @@ export function computeBucketCharges(
             period.periodEnd,
             effectiveTaxRegion,
             true,
-            clientContractLine.currency_code || "USD",
+            clientContractLine.currency_code || "",
             resolvedProfile?.billingProfileId ?? null,
           );
           taxRate = taxResult.taxRate;
