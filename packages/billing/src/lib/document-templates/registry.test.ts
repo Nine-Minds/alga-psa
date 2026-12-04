@@ -72,21 +72,49 @@ describe('document type registry', () => {
     expect(isDocumentType('work-tag')).toBe(true);
     const entry = getDocumentTypeRegistryEntry('work-tag');
     expect(entry.standardCodes).toEqual(
-      expect.arrayContaining(['standard-ticket-work-tag', 'standard-asset-label', 'standard-stock-unit-label']),
+      expect.arrayContaining([
+        'standard-ticket-work-tag',
+        'standard-asset-label',
+        'standard-stock-unit-label',
+        'standard-product-label',
+        'standard-product-label-code128',
+        'standard-product-label-qr',
+      ]),
     );
     expect(entry.standardCodes).toContain(entry.defaultStandardCode);
     expect(entry.buildBindings().values).toHaveProperty('recordUrl');
+    expect(entry.buildBindings().values).toHaveProperty('productSku');
   });
 
-  it('every label standard template renders a cell against the sample model and carries a 4x2in page', async () => {
+  // Most labels are designed for a 4 x 2 in thermal label; the two small product labels declare their own
+  // size (a DYMO address label and a 2.25 x 1.25 in shelf label) and print one per page at it.
+  const LABEL_PAGE_SIZES: Record<string, { width: number; height: number; unit: string }> = {
+    'standard-product-label-code128': { width: 3.5, height: 1.125, unit: 'in' },
+    'standard-product-label-qr': { width: 2.25, height: 1.25, unit: 'in' },
+  };
+
+  it('every label standard template renders a cell against its class sample at the size it declares', async () => {
     const entry = getDocumentTypeRegistryEntry('work-tag');
     for (const code of entry.standardCodes) {
       const ast = entry.getStandardTemplateAstByCode(code)!;
-      expect(ast.metadata?.printSettings?.customPageSize).toEqual({ width: 4, height: 2, unit: 'in' });
-      const evaluation = evaluateTemplateAst(ast, entry.buildSampleViewModel() as never);
+      expect(ast.metadata?.printSettings?.customPageSize).toEqual(
+        LABEL_PAGE_SIZES[code] ?? { width: 4, height: 2, unit: 'in' },
+      );
+      const sample = entry.buildSampleViewModel(ast.metadata?.labelClass as string | undefined) as never;
+      const evaluation = evaluateTemplateAst(ast, sample);
       const html = await renderTemplateAstHtmlDocument(ast, evaluation, { locale: 'en' });
       expect(html).toContain('@page');
       expect(html).toContain('<svg');
     }
+  });
+
+  it('previews a product template against the product sample, not the ticket tag', () => {
+    const entry = getDocumentTypeRegistryEntry('work-tag');
+    expect(entry.buildSampleViewModel('product-identity')).toMatchObject({
+      labelClass: 'product-identity',
+      identifier: 'FTS-00064',
+      product: { sku: 'FTS-00064' },
+    });
+    expect(entry.buildSampleViewModel()).toMatchObject({ labelClass: 'ticket-work-tag' });
   });
 });

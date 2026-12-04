@@ -55,7 +55,52 @@ function batchFailureMessage(failures: readonly LabelPrintFailure[], total: numb
 }
 
 /**
- * Invariant: the QR content is only the canonical `recordUrl` (no tokens, no secrets). Providers
+ * Bindings a label QR may encode, per label class. A QR is scanned by whoever holds the paper, so its
+ * content is bounded to data that is already public on the label: the canonical record URL, and — on a
+ * product label only — the product's own SKU, which is the point of a warehouse code. Literals and
+ * expressions are refused outright, so no template can ever put a token or a secret into a code.
+ */
+const LABEL_QR_BINDINGS: Readonly<Record<string, readonly string[]>> = {
+  'product-identity': ['recordUrl', 'productSku'],
+};
+const DEFAULT_LABEL_QR_BINDINGS: readonly string[] = ['recordUrl'];
+
+const labelQrBindingsFor = (labelClass: string): readonly string[] =>
+  LABEL_QR_BINDINGS[labelClass] ?? DEFAULT_LABEL_QR_BINDINGS;
+
+/** Every `qr` barcode node in the template, wherever it sits in the tree. */
+function collectQrNodes(node: unknown, out: Array<Record<string, unknown>> = []): Array<Record<string, unknown>> {
+  if (Array.isArray(node)) {
+    for (const child of node) collectQrNodes(child, out);
+    return out;
+  }
+  if (!node || typeof node !== 'object') return out;
+  const record = node as Record<string, unknown>;
+  if (record.type === 'barcode' && record.symbology === 'qr') out.push(record);
+  for (const value of Object.values(record)) {
+    if (value && typeof value === 'object') collectQrNodes(value, out);
+  }
+  return out;
+}
+
+/**
+ * Invariant: a label QR carries only what `LABEL_QR_BINDINGS` allows for its class. Checked on the
+ * TEMPLATE (a tenant custom template is author-controlled), before anything is evaluated.
+ */
+export function assertAllowedLabelQrContent(ast: TemplateAst, labelClass: string): void {
+  const allowed = labelQrBindingsFor(labelClass);
+  for (const node of collectQrNodes(ast.layout)) {
+    const value = node.value as { type?: unknown; bindingId?: unknown } | undefined;
+    if (value?.type !== 'binding' || typeof value.bindingId !== 'string' || !allowed.includes(value.bindingId)) {
+      throw new LabelRenderError(
+        `A label QR code may only encode ${allowed.join(' or ')}; "${String(node.id ?? 'qr')}" encodes something else.`
+      );
+    }
+  }
+}
+
+/**
+ * Invariant: the label's `url` is the canonical `recordUrl` (no tokens, no secrets). Providers
  * build `url` with `recordUrl`; this re-derives it from the record type, id and the URL's own origin
  * and refuses anything else, so a provider bug cannot put a query token or fragment into a code.
  */
@@ -95,6 +140,19 @@ export function buildLabelModel(
   // Line budget: the two held-equipment lines take the work-reason and serial lines' place (the 4x2 in tag
   // has no spare height). The asset line still names the held device; its serial suffix yields.
   const custodyPrints = viewModel.labelClass === 'ticket-work-tag' && Boolean(custodyLocation || nextAction);
+  // Product opt-ins: price, storage location and the "For" line are off unless the template shows them.
+  const product = viewModel.product
+    ? {
+        ...viewModel.product,
+        manufacturerBarcode: hidden.has('productManufacturerBarcode') ? null : viewModel.product.manufacturerBarcode,
+        vendor: hidden.has('productVendor') ? null : viewModel.product.vendor,
+        categoryLabel: hidden.has('productCategory') ? null : viewModel.product.categoryLabel,
+        unitOfMeasure: hidden.has('productUnitOfMeasure') ? null : viewModel.product.unitOfMeasure,
+        priceLine: hidden.has('productPrice') ? null : viewModel.product.priceLine,
+        storageLocation: hidden.has('productStorageLocation') ? null : viewModel.product.storageLocation,
+        forLine: hidden.has('productForLine') ? null : viewModel.product.forLine,
+      }
+    : null;
   return {
     ...viewModel,
     title: hidden.has('title') ? null : viewModel.title,
@@ -104,6 +162,7 @@ export function buildLabelModel(
     serialSuffix,
     custodyLocation,
     nextAction,
+    ...(viewModel.product !== undefined ? { product } : {}),
     tenantClient: base || name || logoUrl ? { name, logoUrl, brandText: logoUrl ? null : name } : null,
     display: {
       assetLine: secondaryIdentifier ? `Asset ${secondaryIdentifier}` : null,
@@ -115,6 +174,7 @@ export function buildLabelModel(
             rmaTicketLine: viewModel.rma.ticketNumber ? `Ticket ${viewModel.rma.ticketNumber}` : null,
           }
         : {}),
+      ...(product ? { productForLine: product.forLine ? `For ${product.forLine}` : null } : {}),
     },
   };
 }
@@ -152,6 +212,7 @@ export async function renderLabelBatchHtml(
     try {
       assertCanonicalLabelUrl(item.viewModel);
       const { ast, code } = resolveTemplateAst(item);
+      assertAllowedLabelQrContent(ast, item.viewModel.labelClass);
       const model = buildLabelModel(item.viewModel, options.tenantClient, ast.metadata?.labelSettings?.hiddenFields);
       const evaluation = evaluateTemplateAst(ast, model as unknown as Record<string, unknown>);
       const { html, css } = await renderTemplateAstFragment(ast, evaluation, { locale: options.locale });

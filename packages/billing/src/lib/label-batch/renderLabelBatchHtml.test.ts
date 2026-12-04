@@ -5,6 +5,9 @@ import { LabelRenderError, renderLabelBatchHtml, type LabelPrintItem } from './r
 import {
   STANDARD_LABEL_ASSET_CODE,
   STANDARD_LABEL_ASSET_CODE128_CODE,
+  STANDARD_LABEL_PRODUCT_CODE128_CODE,
+  STANDARD_LABEL_PRODUCT_QR_CODE,
+  getStandardLabelTemplateAstByCode,
 } from '../label-template-ast/standardTemplates';
 
 const BASE = 'https://psa.example.com';
@@ -71,5 +74,78 @@ describe('renderLabelBatchHtml failures', () => {
     expect(error.failures).toHaveLength(1);
     expect(error.failures[0].suggestedTemplateCode).toBeUndefined();
     expect(error.message).toMatch(/canonical record URL/);
+  });
+});
+
+const LONG_SKU = 'FTS-NETWORK-ACCESSPOINT-0000064-REV-B';
+
+const product = (
+  n: number,
+  sku: string | null,
+  templateCode = STANDARD_LABEL_PRODUCT_CODE128_CODE
+): LabelPrintItem => ({
+  templateCode,
+  viewModel: {
+    labelClass: 'product-identity',
+    entityType: 'product',
+    recordId: uuid(n),
+    url: recordUrl('product', uuid(n), BASE),
+    identifier: sku ?? `Product ${n}`,
+    code128Value: sku,
+    title: `UniFi ${n}`,
+    clientName: null,
+    detail: 'Ubiquiti',
+    secondaryIdentifier: null,
+    serialSuffix: null,
+    product: {
+      sku, manufacturerBarcode: null, manufacturer: 'Ubiquiti', vendor: null, categoryLabel: null,
+      unitOfMeasure: null, priceLine: null, storageLocation: null, forLine: null,
+    },
+  } satisfies LabelViewModel,
+});
+
+describe('renderLabelBatchHtml: product labels', () => {
+  it('reports a product with no SKU per record, with the QR template as the way out', async () => {
+    const error = await failureOf([product(1, 'FTS-00064'), product(2, null)]);
+    expect(error.failures.map((f) => [f.index, f.identifier])).toEqual([[1, 'Product 2']]);
+    expect(error.failures[0].templateCode).toBe(STANDARD_LABEL_PRODUCT_CODE128_CODE);
+    expect(error.failures[0].suggestedTemplateCode).toBe(STANDARD_LABEL_PRODUCT_QR_CODE);
+  });
+
+  it('refuses an SKU too long for the 3.5 x 1.125 in bars and prints it on the QR label instead', async () => {
+    const error = await failureOf([product(3, LONG_SKU)]);
+    expect(error.failures[0].suggestedTemplateCode).toBe(STANDARD_LABEL_PRODUCT_QR_CODE);
+    expect(error.failures[0].message).toMatch(/below the 0\.25 mm minimum/);
+    const { html } = await renderLabelBatchHtml([product(3, LONG_SKU, STANDARD_LABEL_PRODUCT_QR_CODE)], ONE_PER_PAGE);
+    expect(html).toContain(LONG_SKU);
+  });
+
+  it('lets a product QR carry the SKU, and refuses that binding on every other class', async () => {
+    // A tenant clone that scans by SKU instead of by link: allowed for product-identity only.
+    const skuQr = getStandardLabelTemplateAstByCode(STANDARD_LABEL_PRODUCT_QR_CODE)!;
+    const code = (skuQr.layout as any).children[0].children[1].children[0];
+    expect(code.symbology).toBe('qr');
+    code.value = { type: 'binding', bindingId: 'productSku' };
+    const ok = await renderLabelBatchHtml(
+      [{ ...product(4, 'FTS-00064'), templateCode: 'custom-sku-qr', templateAst: skuQr }],
+      ONE_PER_PAGE
+    );
+    expect(ok.html).toContain('FTS-00064');
+
+    // The same binding on an asset label: the record URL is the only content allowed there.
+    const assetAst = getStandardLabelTemplateAstByCode(STANDARD_LABEL_ASSET_CODE)!;
+    (assetAst.layout as any).children[0].children[1].children[1].value = { type: 'binding', bindingId: 'productSku' };
+    const refusedBinding = await failureOf([
+      { ...asset(5, 'WL-WS-001'), templateCode: 'custom-asset-sku-qr', templateAst: assetAst },
+    ]);
+    expect(refusedBinding.failures[0].message).toMatch(/may only encode recordUrl/);
+
+    // A literal (or any expression) is refused on every class, products included.
+    const literalAst = getStandardLabelTemplateAstByCode(STANDARD_LABEL_PRODUCT_QR_CODE)!;
+    (literalAst.layout as any).children[0].children[1].children[0].value = { type: 'literal', value: 'secret' };
+    const refusedLiteral = await failureOf([
+      { ...product(6, 'FTS-00064'), templateCode: 'custom-literal-qr', templateAst: literalAst },
+    ]);
+    expect(refusedLiteral.failures[0].message).toMatch(/may only encode recordUrl or productSku/);
   });
 });

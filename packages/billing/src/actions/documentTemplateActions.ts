@@ -346,7 +346,10 @@ export const runAuthoritativeTemplatePreview = withAuth(
       }
       previewModel = existing as unknown as Record<string, unknown>;
     } else {
-      const sample = getDocumentTypeRegistryEntry(type).buildSampleViewModel();
+      // A label template names the class it prints, so the sample matches what the template binds.
+      const sample = getDocumentTypeRegistryEntry(type).buildSampleViewModel(
+        typeof templateAst.metadata?.labelClass === 'string' ? templateAst.metadata.labelClass : undefined,
+      );
       // Show the tenant's real "Your Company" branding on the sample, resolved through the same adapter
       // the live document uses. Null branding keeps the sample's synthetic issuer.
       const tenantParty = await fetchTenantParty(knex, tenant).catch(() => null);

@@ -87,6 +87,7 @@ export const LABEL_CLASS_DEFAULT_LABELS: Record<LabelClass, string> = {
   'stock-unit-identity': 'Stock unit label',
   'staging-container': 'Staging box label',
   'rma-work-tag': 'RMA tag',
+  'product-identity': 'Product label',
 };
 
 const LABEL_FIELD_DEFAULT_LABELS: Record<LabelHideableField, string> = {
@@ -99,6 +100,13 @@ const LABEL_FIELD_DEFAULT_LABELS: Record<LabelHideableField, string> = {
   nextAction: 'Next action',
   tenantLogo: 'Company logo',
   tenantName: 'Company name',
+  productPrice: 'Price',
+  productStorageLocation: 'Storage location',
+  productForLine: 'For (client / order)',
+  productManufacturerBarcode: 'Manufacturer barcode',
+  productVendor: 'Vendor',
+  productCategory: 'Product category',
+  productUnitOfMeasure: 'Unit of measure',
 };
 type VisualWorkspaceTab = 'design' | 'transforms' | 'preview';
 

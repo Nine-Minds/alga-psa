@@ -48,8 +48,9 @@ describe('buildLabelModel', () => {
   it('T-sens: the binding catalog exposes only view-model fields and never a full serial or ids', () => {
     const paths = Object.values(LABEL_TEMPLATE_VALUE_BINDINGS).map((b) => (b as { path: string }).path).sort();
     expect(paths).toEqual([
-      'clientName', 'code128Value', 'custodyLocation', 'detail', 'display.assetLine', 'display.rmaReturnByLine', 'display.rmaTicketLine', 'display.sequenceLine', 'display.serialLine',
-      'identifier', 'nextAction', 'rma.shipping', 'rma.statusLabel', 'secondaryIdentifier', 'sequence.n', 'sequence.total', 'serialSuffix', 'tenantClient.brandText',
+      'clientName', 'code128Value', 'custodyLocation', 'detail', 'display.assetLine', 'display.productForLine', 'display.rmaReturnByLine', 'display.rmaTicketLine', 'display.sequenceLine', 'display.serialLine',
+      'identifier', 'nextAction', 'product.categoryLabel', 'product.manufacturer', 'product.manufacturerBarcode', 'product.priceLine', 'product.sku', 'product.storageLocation',
+      'product.unitOfMeasure', 'product.vendor', 'rma.shipping', 'rma.statusLabel', 'secondaryIdentifier', 'sequence.n', 'sequence.total', 'serialSuffix', 'tenantClient.brandText',
       'tenantClient.logoUrl', 'tenantClient.name', 'title', 'url',
     ]);
     expect(paths.some((p) => /serial$|recordId|email|phone/i.test(p) && p !== 'serialSuffix')).toBe(false);
@@ -69,6 +70,41 @@ describe('buildLabelModel', () => {
     expect(display?.rmaTicketLine).toBe('Ticket TIC-1');
     expect(buildLabelModel({ ...rma, rma: { statusLabel: null, returnBy: null, shipping: null, ticketNumber: null } }, tenant).display?.rmaReturnByLine).toBeNull();
     expect(buildLabelModel(vm, tenant).display).not.toHaveProperty('rmaReturnByLine');
+  });
+
+  it('a product label hides price, storage location and the For line unless the template shows them', () => {
+    const product: LabelViewModel = {
+      ...vm,
+      labelClass: 'product-identity',
+      entityType: 'product',
+      url: 'https://x.test/msp/inventory/stock?productId=r1',
+      identifier: 'FTS-00064',
+      code128Value: 'FTS-00064',
+      title: 'UniFi 6 Pro',
+      clientName: null,
+      product: {
+        sku: 'FTS-00064', manufacturerBarcode: '0810084691234', manufacturer: 'Ubiquiti', vendor: 'Pax8',
+        categoryLabel: 'Network hardware', unitOfMeasure: 'each', priceLine: 'USD 189.00',
+        storageLocation: 'Main Warehouse', forLine: 'Emerald City Dental \u00b7 SO-00042',
+      },
+    };
+    const shown = buildLabelModel(product, tenant);
+    expect(shown.product).toMatchObject({ priceLine: 'USD 189.00', storageLocation: 'Main Warehouse' });
+    expect(shown.display?.productForLine).toBe('For Emerald City Dental \u00b7 SO-00042');
+
+    const hidden = buildLabelModel(product, tenant, [
+      'productPrice', 'productStorageLocation', 'productForLine', 'productManufacturerBarcode',
+      'productVendor', 'productCategory', 'productUnitOfMeasure',
+    ]);
+    expect(hidden.product).toMatchObject({
+      sku: 'FTS-00064', priceLine: null, storageLocation: null, forLine: null,
+      manufacturerBarcode: null, vendor: null, categoryLabel: null, unitOfMeasure: null,
+    });
+    // The SKU is the identity: it is never hideable, and the derived For line goes with its source.
+    expect(hidden.identifier).toBe('FTS-00064');
+    expect(hidden.display?.productForLine).toBeNull();
+    // Other classes carry no product sub-object at all.
+    expect(buildLabelModel(vm, tenant)).not.toHaveProperty('product');
   });
 
   it('C6: a staging box shows its position as "Box n of m"; other classes have no position line', () => {
