@@ -1703,7 +1703,8 @@
       "quantityPerProduct": "Aantal labels per product",
       "quantityPerRow": "Of stel een aantal per product in",
       "adjacentQuantities": "De labels van elk product worden samen afgedrukt.",
-      "batches": "{{total}} labels worden afgedrukt in {{batches}} batches van maximaal {{max}}, elk een eigen PDF, op volgorde."
+      "batches": "{{total}} labels worden afgedrukt in {{batches}} batches van maximaal {{max}}, elk een eigen PDF, op volgorde.",
+      "confirmLargeJob": "Ja, alle {{total}} labels afdrukken"
     },
     "layout": {
       "template-preferred": "Sjabloonformaat gebruiken"

@@ -30,6 +30,11 @@ const NO_LINKED_ASSET = '__none__';
 const TEMPLATE_PREFERRED_PRESET: LabelLayoutPresetId = 'template-preferred';
 /** Most labels anyone prints for one record in one go; the job is then batched to the request cap. */
 const MAX_LABEL_QUANTITY = 999;
+/**
+ * Above this many labels the job is confirmed before it runs: selecting every product with on-hand
+ * quantities prefilled can reach thousands of labels, i.e. one PDF and one print dialog per batch.
+ */
+const CONFIRM_LABELS_ABOVE = MAX_LABELS_PER_REQUEST * 5;
 /** Asset labels are stuck on a device and its box, so two is the useful default. */
 const DEFAULT_ASSET_COPIES = 2;
 
@@ -161,10 +166,13 @@ export function LabelPrintDialog({
     (recordId: string) => clampQuantity(quantities[recordId] ?? quantityForAll),
     [quantities, quantityForAll]
   );
+  const [confirmedLargeJob, setConfirmedLargeJob] = useState(false);
   const labelCount = hasQuantity ? ids.reduce((total, id) => total + quantityOf(id), 0) : ids.length;
   // Only product jobs are batched; every other class keeps the hard cap it had.
   const batchCount = Math.ceil(labelCount / MAX_LABELS_PER_REQUEST);
   const tooMany = !isProduct && labelCount > MAX_LABELS_PER_REQUEST;
+  // A job this size is a roll of labels and a print dialog per batch, so it is confirmed first.
+  const needsConfirm = isProduct && labelCount > CONFIRM_LABELS_ABOVE && !confirmedLargeJob;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -176,6 +184,7 @@ export function LabelPrintDialog({
     setBatch(false);
     setQuantityForAll(isProduct ? 1 : DEFAULT_ASSET_COPIES);
     setQuantities(isProduct ? { ...(defaultQuantities ?? {}) } : {});
+    setConfirmedLargeJob(false);
     setPreset(readStoredPreset());
     let cancelled = false;
     void loadTemplates(labelClass).then((list) => {
@@ -394,6 +403,19 @@ export function LabelPrintDialog({
                     max: MAX_LABELS_PER_REQUEST,
                   })}
                 </span>
+                {labelCount > CONFIRM_LABELS_ABOVE && (
+                  <div className="mt-2">
+                    <Checkbox
+                      id={`${idPrefix}-confirm-large-job`}
+                      label={t('labels.dialog.confirmLargeJob', {
+                        defaultValue: 'Yes, print all {{total}} labels',
+                        total: labelCount,
+                      })}
+                      checked={confirmedLargeJob}
+                      onChange={(event) => setConfirmedLargeJob(event.target.checked)}
+                    />
+                  </div>
+                )}
               </AlertDescription>
             </Alert>
           )}
@@ -590,7 +612,7 @@ export function LabelPrintDialog({
           </Button>
           <Button
             id={`${idPrefix}-submit-button`}
-            disabled={isPrinting || tooMany || ids.length === 0}
+            disabled={isPrinting || tooMany || needsConfirm || ids.length === 0}
             onClick={() => void run(excluded)}
           >
             {isPrinting

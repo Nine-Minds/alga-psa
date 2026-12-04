@@ -357,6 +357,20 @@ describe('LabelPrintDialog - product label quantities', () => {
     await waitFor(() => expect(screen.getByText(/Printed 400 labels\./)).toBeTruthy());
   });
 
+  it('asks before a job of thousands of labels, then prints it', async () => {
+    hook.print.mockResolvedValue({ ...printedOk, printed: 200 });
+    open({ defaultQuantities: { [P1]: 900, [P2]: 900 } });
+    const submit = document.getElementById('label-print-submit-button') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(submit);
+    expect(hook.print).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Yes, print all 1800 labels'));
+    expect((document.getElementById('label-print-submit-button') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(document.getElementById('label-print-submit-button')!);
+    // 900 labels per product split at the cap: 200 x 4 + 100, twice over.
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(10));
+  });
+
   it('stops at the first refused batch and reports it', async () => {
     hook.print
       .mockResolvedValueOnce({ ...printedOk, printed: 200 })

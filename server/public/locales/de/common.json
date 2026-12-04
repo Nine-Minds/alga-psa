@@ -1703,7 +1703,8 @@
       "quantityPerProduct": "Etiketten pro Produkt",
       "quantityPerRow": "Oder eine Menge pro Produkt festlegen",
       "adjacentQuantities": "Die Etiketten jedes Produkts werden zusammen gedruckt.",
-      "batches": "{{total}} Etiketten werden als {{batches}} Stapel mit höchstens {{max}} Stück gedruckt, je ein PDF, in dieser Reihenfolge."
+      "batches": "{{total}} Etiketten werden als {{batches}} Stapel mit höchstens {{max}} Stück gedruckt, je ein PDF, in dieser Reihenfolge.",
+      "confirmLargeJob": "Ja, alle {{total}} Etiketten drucken"
     },
     "layout": {
       "template-preferred": "Vorlagengröße verwenden"

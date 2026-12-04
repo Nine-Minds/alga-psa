@@ -1703,7 +1703,8 @@
       "quantityPerProduct": "Labels per product",
       "quantityPerRow": "Or set a quantity per product",
       "adjacentQuantities": "Labels print together for each product.",
-      "batches": "{{total}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order."
+      "batches": "{{total}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order.",
+      "confirmLargeJob": "Yes, print all {{total}} labels"
     },
     "layout": {
       "template-preferred": "Match template size"

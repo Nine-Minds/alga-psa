@@ -1703,7 +1703,8 @@
       "quantityPerProduct": "⟦Ŀȧƀḗŀş ƥḗř ƥřȯḓŭƈŧ⟧",
       "quantityPerRow": "⟦Ȯř şḗŧ ȧ ʠŭȧƞŧīŧẏ ƥḗř ƥřȯḓŭƈŧ⟧",
       "adjacentQuantities": "⟦Ŀȧƀḗŀş ƥřīƞŧ ŧȯɠḗŧħḗř ƒȯř ḗȧƈħ ƥřȯḓŭƈŧ.⟧",
-      "batches": "⟦{{total}} ŀȧƀḗŀş ƥřīƞŧ ȧş {{batches}} ƀȧŧƈħḗş ȯƒ ȧŧ ḿȯşŧ {{max}}, ȯƞḗ ƤḒƑ ḗȧƈħ, īƞ ȯřḓḗř.⟧"
+      "batches": "⟦{{total}} ŀȧƀḗŀş ƥřīƞŧ ȧş {{batches}} ƀȧŧƈħḗş ȯƒ ȧŧ ḿȯşŧ {{max}}, ȯƞḗ ƤḒƑ ḗȧƈħ, īƞ ȯřḓḗř.⟧",
+      "confirmLargeJob": "⟦Ẏḗş, ƥřīƞŧ ȧŀŀ {{total}} ŀȧƀḗŀş⟧"
     },
     "layout": {
       "template-preferred": "⟦Ḿȧŧƈħ ŧḗḿƥŀȧŧḗ şīẑḗ⟧"

@@ -1715,7 +1715,8 @@
       "quantityPerProduct": "Etykiety na produkt",
       "quantityPerRow": "Albo ustaw liczbę dla każdego produktu",
       "adjacentQuantities": "Etykiety każdego produktu są drukowane razem.",
-      "batches": "{{total}} etykiet zostanie wydrukowanych w {{batches}} partiach po maksymalnie {{max}}, każda jako osobny PDF, w kolejności."
+      "batches": "{{total}} etykiet zostanie wydrukowanych w {{batches}} partiach po maksymalnie {{max}}, każda jako osobny PDF, w kolejności.",
+      "confirmLargeJob": "Tak, wydrukuj wszystkie etykiety ({{total}})"
     },
     "layout": {
       "template-preferred": "Użyj rozmiaru szablonu"
