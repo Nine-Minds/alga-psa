@@ -154,6 +154,9 @@ export function LabelPrintDialog({
   const [linkedAssetId, setLinkedAssetId] = useState<string>(NO_LINKED_ASSET);
   const [batch, setBatch] = useState(false);
   const [outcome, setOutcome] = useState<LabelPrintOutcome | null>(null);
+  // One PDF per batch. Only the first is opened for the user (a browser drops the later `window.open`
+  // calls of one gesture), so every batch is also offered as a link here.
+  const [batchUrls, setBatchUrls] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   // One quantity mechanism for every physical label: a count for everything, optionally overridden per
   // record. Asset labels expose only the same-for-all count ("copies per asset").
@@ -177,6 +180,7 @@ export function LabelPrintDialog({
   useEffect(() => {
     if (!isOpen) return;
     setOutcome(null);
+    setBatchUrls([]);
     setExcluded(new Set());
     setTitle(defaultTitle);
     setDetail(defaultDetail);
@@ -243,30 +247,38 @@ export function LabelPrintDialog({
       let printed = 0;
       let skipped = 0;
       let last: LabelPrintOutcome | null = null;
+      const urls: string[] = [];
       for (const slice of batches) {
-        last = await print({
-          labelClass,
-          labels: slice,
-          templateId: overrideTemplateCode ?? (templateId || undefined),
-          // No layout = print at the template's own size.
-          ...(layout ? { layout } : {}),
-          ...(isProduct && productContext && (productContext.salesOrderId || productContext.transferId)
-            ? { productContext }
-            : {}),
-          ...(isSingleTicket
-            ? {
-                overrides: {
-                  ...(title !== defaultTitle ? { title } : {}),
-                  ...(detail !== defaultDetail ? { detail } : {}),
-                },
-              }
-            : {}),
-        });
+        last = await print(
+          {
+            labelClass,
+            labels: slice,
+            templateId: overrideTemplateCode ?? (templateId || undefined),
+            // No layout = print at the template's own size.
+            ...(layout ? { layout } : {}),
+            ...(isProduct && productContext && (productContext.salesOrderId || productContext.transferId)
+              ? { productContext }
+              : {}),
+            ...(isSingleTicket
+              ? {
+                  overrides: {
+                    ...(title !== defaultTitle ? { title } : {}),
+                    ...(detail !== defaultDetail ? { detail } : {}),
+                  },
+                }
+              : {}),
+          },
+          // Only the first batch is opened: a browser ignores the later `window.open` calls of one
+          // gesture, which would lose those PDFs while the job still reported success.
+          { openPdf: urls.length === 0 }
+        );
         // All-or-nothing per request: stop at the first refusal and report what did print.
         if (last.status !== 'printed') break;
         printed += last.printed;
         skipped += last.skipped;
+        urls.push(last.blobUrl);
       }
+      setBatchUrls(urls);
       setOutcome(last && last.status === 'printed' ? { ...last, printed, skipped } : last);
     },
     [ids, print, labelClass, templateId, preset, isSingleTicket, title, detail, defaultTitle, defaultDetail, linkedAssetId, linkedAssets, batch, quantityOf, hasQuantity, isProduct, locationId, productContext]
@@ -532,7 +544,8 @@ export function LabelPrintDialog({
                       })}
                     </>
                   )}
-                  {outcome.popupBlocked && (
+                  {/* One batch: the usual single PDF. Several batches are listed below instead. */}
+                  {outcome.popupBlocked && batchUrls.length <= 1 && (
                     <>
                       {' '}
                       <a
@@ -546,6 +559,43 @@ export function LabelPrintDialog({
                       </a>
                     </>
                   )}
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* A batched job is one PDF per batch. The browser only opens the first, so the rest are links
+              the user clicks — and they are listed even when a later batch was refused, so the PDFs that
+              did render are never lost behind the failure. */}
+          {batchUrls.length > 1 && (
+            <Alert variant="info">
+              <AlertDescription>
+                <div id={`${idPrefix}-batch-pdfs`} className="space-y-1">
+                  <p>
+                    {t('labels.dialog.openEachBatch', {
+                      defaultValue:
+                        'Each batch is its own PDF and only the first opened by itself. Open the others to print them.',
+                    })}
+                  </p>
+                  <ul className="list-disc pl-5">
+                    {batchUrls.map((url, index) => (
+                      <li key={url}>
+                        <a
+                          id={`${idPrefix}-open-pdf-${index + 1}`}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline"
+                        >
+                          {t('labels.dialog.openBatch', {
+                            defaultValue: 'Open batch {{index}} of {{total}}',
+                            index: index + 1,
+                            total: batchUrls.length,
+                          })}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </AlertDescription>
             </Alert>

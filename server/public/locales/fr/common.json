@@ -1704,7 +1704,9 @@
       "quantityPerRow": "Ou définir une quantité par produit",
       "adjacentQuantities": "Les étiquettes de chaque produit sont imprimées ensemble.",
       "batches": "{{total}} étiquettes sont imprimées en {{batches}} lots de {{max}} au maximum, un PDF par lot, dans l’ordre.",
-      "confirmLargeJob": "Oui, imprimer les {{total}} étiquettes"
+      "confirmLargeJob": "Oui, imprimer les {{total}} étiquettes",
+      "openEachBatch": "Chaque lot est un PDF distinct et seul le premier s’est ouvert tout seul. Ouvrez les autres pour les imprimer.",
+      "openBatch": "Ouvrir le lot {{index}} sur {{total}}"
     },
     "layout": {
       "template-preferred": "Utiliser la taille du modèle"

@@ -1704,7 +1704,9 @@
       "quantityPerRow": "Eller ange ett antal per produkt",
       "adjacentQuantities": "Etiketterna för varje produkt skrivs ut tillsammans.",
       "batches": "{{total}} etiketter skrivs ut i {{batches}} omgångar med högst {{max}} styck, en PDF per omgång, i ordning.",
-      "confirmLargeJob": "Ja, skriv ut alla {{total}} etiketter"
+      "confirmLargeJob": "Ja, skriv ut alla {{total}} etiketter",
+      "openEachBatch": "Varje omgång är en egen PDF och bara den första öppnades automatiskt. Öppna de övriga för att skriva ut dem.",
+      "openBatch": "Öppna omgång {{index}} av {{total}}"
     },
     "layout": {
       "template-preferred": "Använd mallens storlek"

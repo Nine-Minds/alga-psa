@@ -89,7 +89,16 @@ export function useLabelPrint() {
     return body.assets ?? [];
   }, []);
 
-  const send = useCallback(async (body: LabelPrintRequest): Promise<LabelPrintOutcome> => {
+  /**
+   * `openPdf: false` renders the PDF without reaching for a tab. A browser only honours `window.open`
+   * while a user gesture is still active, so the second and later PDFs of a batched job would be
+   * swallowed silently; those batches are offered as links the user clicks instead. Nothing was
+   * attempted, so `popupBlocked` is false.
+   */
+  const send = useCallback(async (
+    body: LabelPrintRequest,
+    options: { openPdf?: boolean } = {}
+  ): Promise<LabelPrintOutcome> => {
     setIsPrinting(true);
     try {
       const response = await fetch('/api/labels/pdf', {
@@ -105,7 +114,7 @@ export function useLabelPrint() {
       const skipped = Number(response.headers.get('X-Label-Skipped') ?? '0') || 0;
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
-      const opened = window.open(blobUrl, '_blank');
+      const opened = options.openPdf === false ? true : Boolean(window.open(blobUrl, '_blank'));
       return {
         status: 'printed',
         printed: body.labels.length - skipped,

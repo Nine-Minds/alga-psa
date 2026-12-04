@@ -357,6 +357,43 @@ describe('LabelPrintDialog - product label quantities', () => {
     await waitFor(() => expect(screen.getByText(/Printed 400 labels\./)).toBeTruthy());
   });
 
+  it('opens only the first batch itself and offers every other batch as a link', async () => {
+    hook.print
+      .mockResolvedValueOnce({ ...printedOk, printed: 200, blobUrl: 'blob:one' })
+      .mockResolvedValueOnce({ ...printedOk, printed: 100, blobUrl: 'blob:two' });
+    open({ defaultQuantities: { [P1]: 200, [P2]: 100 } });
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
+    // A browser drops the later window.open calls of one gesture, so only the first batch asks for a tab.
+    expect(hook.print.mock.calls[0][1]).toEqual({ openPdf: true });
+    expect(hook.print.mock.calls[1][1]).toEqual({ openPdf: false });
+    await waitFor(() => expect(document.getElementById('label-print-batch-pdfs')).toBeTruthy());
+    expect((document.getElementById('label-print-open-pdf-1') as HTMLAnchorElement).href).toBe('blob:one');
+    expect((document.getElementById('label-print-open-pdf-2') as HTMLAnchorElement).href).toBe('blob:two');
+    expect(screen.getByText('Open batch 2 of 2')).toBeTruthy();
+  });
+
+  it('keeps the links of the batches that did print when a later one is refused', async () => {
+    hook.print
+      .mockResolvedValueOnce({ ...printedOk, printed: 200, blobUrl: 'blob:one' })
+      .mockResolvedValueOnce({ ...printedOk, printed: 200, blobUrl: 'blob:two' })
+      .mockResolvedValueOnce({ status: 'failed', httpStatus: 422, message: 'cannot print', failures: [] });
+    open({ defaultQuantities: { [P1]: 400, [P2]: 200 } });
+    fireEvent.click(document.getElementById('label-print-submit-button')!);
+    await waitFor(() => expect(screen.getByText('cannot print')).toBeTruthy());
+    expect(document.getElementById('label-print-open-pdf-1')).toBeTruthy();
+    expect(document.getElementById('label-print-open-pdf-2')).toBeTruthy();
+    expect(document.getElementById('label-print-open-pdf-3')).toBeNull();
+  });
+
+  it('a single batch keeps the one Open PDF link of a blocked popup', async () => {
+    hook.print.mockResolvedValue({ ...printedOk, popupBlocked: true });
+    open({ defaultQuantities: { [P1]: 1, [P2]: 1 } });
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText('Open PDF')).toBeTruthy());
+    expect(document.getElementById('label-print-batch-pdfs')).toBeNull();
+  });
+
   it('asks before a job of thousands of labels, then prints it', async () => {
     hook.print.mockResolvedValue({ ...printedOk, printed: 200 });
     open({ defaultQuantities: { [P1]: 900, [P2]: 900 } });
