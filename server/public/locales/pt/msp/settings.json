@@ -310,7 +310,14 @@
       "description": "Membros da equipe convidados que ainda não configuraram sua conta.",
       "expiresPrefix": "Expira:",
       "revoke": "Revogar",
-      "revoking": "Revogando..."
+      "revoking": "Revogando...",
+      "validityLabel": "Validade do convite",
+      "validityHelp": "Durante quanto tempo um link de convite para membros da equipe permanece utilizável. Aplica-se aos convites enviados a partir de agora; os convites já enviados mantêm o período com que foram enviados. Reenviar um convite devolve-lhe o período completo.",
+      "validityOption_one": "{{count}} dia",
+      "validityOption_other": "{{count}} dias",
+      "validityUpdated_one": "Os novos convites serão válidos durante {{count}} dia",
+      "validityUpdated_other": "Os novos convites serão válidos durante {{count}} dias",
+      "validityUpdateFailed": "Não foi possível atualizar a validade dos convites da equipe"
     },
     "seatTechnicians": {
       "title": "Técnicos de assento",
@@ -4385,7 +4392,8 @@
     "users": {
       "invalidValue": "Um dos usuários selecionados é inválido. Atualize a página e tente novamente.",
       "referenceMissing": "Um dos usuários selecionados não existe mais. Atualize a página e tente novamente.",
-      "readClientInfoPermission": "Permissão negada: não é possível ler as informações de cliente do usuário"
+      "readClientInfoPermission": "Permissão negada: não é possível ler as informações de cliente do usuário",
+      "settingsUpdatePermission": "Permissão negada: não é possível atualizar as configurações"
     },
     "roles": {
       "userNotFound": "Usuário não encontrado. Atualize a lista de usuários e tente novamente.",

@@ -310,7 +310,14 @@
       "description": "Miembros del equipo invitados que aún no han configurado su cuenta.",
       "expiresPrefix": "Expira:",
       "revoke": "Revocar",
-      "revoking": "Revocando..."
+      "revoking": "Revocando...",
+      "validityLabel": "Validez de la invitación",
+      "validityHelp": "Cuánto tiempo sigue siendo utilizable un enlace de invitación para miembros del equipo. Se aplica a las invitaciones enviadas de ahora en adelante; las invitaciones ya enviadas conservan el período con el que se enviaron. Al reenviar una invitación, esta recibe de nuevo el período completo.",
+      "validityOption_one": "{{count}} día",
+      "validityOption_other": "{{count}} días",
+      "validityUpdated_one": "Las nuevas invitaciones serán válidas durante {{count}} día",
+      "validityUpdated_other": "Las nuevas invitaciones serán válidas durante {{count}} días",
+      "validityUpdateFailed": "No se pudo actualizar la validez de las invitaciones del equipo"
     },
     "seatTechnicians": {
       "title": "Técnicos de puesto",
@@ -4385,7 +4392,8 @@
     "users": {
       "invalidValue": "Uno de los usuarios seleccionados no es válido. Actualice la página e inténtelo de nuevo.",
       "referenceMissing": "Uno de los usuarios seleccionados ya no existe. Actualice la página e inténtelo de nuevo.",
-      "readClientInfoPermission": "Permiso denegado: no se puede leer la información de cliente del usuario"
+      "readClientInfoPermission": "Permiso denegado: no se puede leer la información de cliente del usuario",
+      "settingsUpdatePermission": "Permiso denegado: no se pueden actualizar los ajustes"
     },
     "roles": {
       "userNotFound": "No se encontró el usuario. Actualice la lista de usuarios e inténtelo de nuevo.",

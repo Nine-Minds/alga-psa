@@ -310,7 +310,14 @@
       "description": "Invited team members who haven't set up their account yet.",
       "expiresPrefix": "Expires:",
       "revoke": "Revoke",
-      "revoking": "Revoking..."
+      "revoking": "Revoking...",
+      "validityLabel": "Invitation validity",
+      "validityHelp": "How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again.",
+      "validityOption_one": "{{count}} day",
+      "validityOption_other": "{{count}} days",
+      "validityUpdated_one": "New invitations will stay valid for {{count}} day",
+      "validityUpdated_other": "New invitations will stay valid for {{count}} days",
+      "validityUpdateFailed": "Failed to update the team invitation validity"
     },
     "seatTechnicians": {
       "title": "Seat technicians",
@@ -4385,7 +4392,8 @@
     "users": {
       "invalidValue": "One of the selected users is invalid. Please refresh and try again.",
       "referenceMissing": "One of the selected users no longer exists. Please refresh and try again.",
-      "readClientInfoPermission": "Permission denied: Cannot read user client info"
+      "readClientInfoPermission": "Permission denied: Cannot read user client info",
+      "settingsUpdatePermission": "Permission denied: Cannot update settings"
     },
     "roles": {
       "userNotFound": "User not found. Refresh the user list and try again.",

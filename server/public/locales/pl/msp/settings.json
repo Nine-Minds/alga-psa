@@ -310,7 +310,18 @@
       "description": "Zaproszeni członkowie zespołu, którzy nie skonfigurowali jeszcze swojego konta.",
       "expiresPrefix": "Wygasa:",
       "revoke": "Odwołaj",
-      "revoking": "Odwoływanie..."
+      "revoking": "Odwoływanie...",
+      "validityLabel": "Okres ważności zaproszenia",
+      "validityHelp": "Jak długo link z zaproszeniem dla członków zespołu pozostaje użyteczny. Dotyczy zaproszeń wysyłanych od teraz; już wysłane zaproszenia zachowują okres, z którym zostały wysłane. Ponowne wysłanie zaproszenia przywraca mu pełny okres.",
+      "validityOption_one": "{{count}} dzień",
+      "validityOption_few": "{{count}} dni",
+      "validityOption_many": "{{count}} dni",
+      "validityOption_other": "{{count}} dnia",
+      "validityUpdated_one": "Nowe zaproszenia będą ważne {{count}} dzień",
+      "validityUpdated_few": "Nowe zaproszenia będą ważne {{count}} dni",
+      "validityUpdated_many": "Nowe zaproszenia będą ważne {{count}} dni",
+      "validityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia",
+      "validityUpdateFailed": "Nie udało się zaktualizować okresu ważności zaproszeń zespołu"
     },
     "seatTechnicians": {
       "title": "Technicy stanowiska",
@@ -4397,7 +4408,8 @@
     "users": {
       "invalidValue": "Jeden z wybranych użytkowników jest nieprawidłowy. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Jeden z wybranych użytkowników już nie istnieje. Odśwież stronę i spróbuj ponownie.",
-      "readClientInfoPermission": "Odmowa uprawnień: nie można odczytać informacji o kliencie użytkownika"
+      "readClientInfoPermission": "Odmowa uprawnień: nie można odczytać informacji o kliencie użytkownika",
+      "settingsUpdatePermission": "Odmowa uprawnień: nie można zaktualizować ustawień"
     },
     "roles": {
       "userNotFound": "Nie znaleziono użytkownika. Odśwież listę użytkowników i spróbuj ponownie.",
