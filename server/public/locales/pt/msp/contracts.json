@@ -3272,6 +3272,7 @@
     "pointerContractWizard": "Para faturar com outra frequência, crie o contrato no assistente de contratos e escolha \"Fatura no aniversário do contrato\".",
     "unknownCycle": "a programação de faturamento do cliente",
     "cycleUnavailable": "Não foi possível ler a programação de faturamento deste cliente, portanto as linhas que a seguem não podem ser salvas aqui. É necessário acesso de leitura de faturamento para este cliente — solicite a um administrador e tente novamente.",
+    "clientUnassigned": "Esta linha segue a programação de faturamento do cliente, mas nenhum cliente foi atribuído a este contrato ainda, portanto não há programação para faturar. Atribua um cliente ou defina \"Proprietário da cadência\" como \"Aniversário do contrato\" para escolher uma frequência de faturamento para esta linha.",
     "perClientPeriodWithCycle": "por período de faturamento do cliente ({{cycle}})",
     "perClientPeriod": "por período de faturamento do cliente",
     "billedPerClientPeriod": "Faturado uma vez por período de faturamento do cliente ({{cycle}}).",

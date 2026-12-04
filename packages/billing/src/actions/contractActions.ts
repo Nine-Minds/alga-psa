@@ -1,7 +1,6 @@
 // @alga-psa/billing/actions.ts
 'use server'
 
-import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { randomUUID } from 'node:crypto';
@@ -28,9 +27,10 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import {
+  canonicalCadenceName,
   isClientCadenceFrequencyNotAllowedError,
   type DivergentFrequencyResolution,
-} from '@shared/billingClients/clientCadenceFrequencyRule';
+} from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isProtectedContractLineCadenceError } from '../lib/billing/contractLineUpdate';
 import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';

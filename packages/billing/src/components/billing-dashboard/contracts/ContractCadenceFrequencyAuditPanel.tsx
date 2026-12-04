@@ -36,6 +36,7 @@ export function ContractCadenceFrequencyAuditPanel() {
   const { money } = useCurrencyFormat();
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [initialLoadError, setInitialLoadError] = useState(false);
   const formatCadence = useFormatClientBillingCycle();
   const [rows, setRows] = useState<ContractCadenceFrequencyMismatch[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -47,12 +48,22 @@ export function ContractCadenceFrequencyAuditPanel() {
         // Only the rows this panel shows: a tenant full of mismatches must not
         // ship the whole list, client names included, on every dashboard load.
         const result = await listContractCadenceFrequencyMismatches({ limit: PREVIEW_ROWS });
-        if (cancelled || isActionMessageError(result) || isActionPermissionError(result)) return;
+        if (cancelled) return;
+        // Not permitted to read the audit: the panel stays hidden rather than
+        // telling this user about a list they may not see.
+        if (isActionPermissionError(result)) return;
+        // Anything else that failed is NOT "no mismatches": an empty panel would
+        // claim a clean tenant on the strength of a request that never answered.
+        if (isActionMessageError(result)) {
+          setInitialLoadError(true);
+          return;
+        }
         setRows(result.mismatches);
         setTotalCount(result.totalCount);
       } catch (error) {
         // A failed audit must never take the dashboard down with it.
         console.error('Failed to load the contract cadence frequency audit', error);
+        if (!cancelled) setInitialLoadError(true);
       }
     })();
     return () => {
@@ -78,7 +89,22 @@ export function ContractCadenceFrequencyAuditPanel() {
     }
   }
 
-  if (totalCount === 0) return null;
+  if (totalCount === 0) {
+    if (!initialLoadError) return null;
+    // The dashboard stays up; this says only that the audit is unknown, never
+    // that the tenant is clean.
+    return (
+      <Alert variant="destructive" data-automation-id="contract-cadence-frequency-audit-error">
+        <AlertDescription>
+          <p role="alert" className="text-sm">
+            {t('cadenceFrequencyAudit.initialLoadError', {
+              defaultValue: 'Could not load the contract billing frequency audit. Please try again.',
+            })}
+          </p>
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Alert variant="destructive" data-automation-id="contract-cadence-frequency-audit">

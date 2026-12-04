@@ -3272,6 +3272,7 @@
     "pointerContractWizard": "Skapa avtalet i avtalsguiden och välj \"Fakturera på avtalets årsdag\" för att fakturera med ett annat intervall.",
     "unknownCycle": "kundens faktureringsschema",
     "cycleUnavailable": "Kundens faktureringsschema kunde inte läsas, så rader som följer det kan inte sparas här. Läsbehörighet för den här kundens fakturering krävs – be en administratör om den och försök igen.",
+    "clientUnassigned": "Den här raden följer kundens faktureringsschema, men ingen kund är ännu kopplad till det här avtalet, så det finns inget schema att fakturera enligt. Koppla en kund eller ställ in \"Styrande schema\" på \"Avtalets årsdag\" för att välja ett faktureringsintervall för den här raden.",
     "perClientPeriodWithCycle": "per kundens faktureringsperiod ({{cycle}})",
     "perClientPeriod": "per kundens faktureringsperiod",
     "billedPerClientPeriod": "Faktureras en gång per kundens faktureringsperiod ({{cycle}}).",

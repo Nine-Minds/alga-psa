@@ -235,6 +235,36 @@ export function ClientCadenceCycleUnavailableNotice({
 }
 
 /**
+ * Why a client-cadence line cannot be saved when the contract has no client yet.
+ *
+ * Distinct from `ClientCadenceCycleUnavailableNotice`: there the client is known
+ * and its cycle could not be READ (a permission or lookup problem an
+ * administrator resolves); here no client is assigned at all, so there is no
+ * schedule to follow and nothing an administrator can grant. Blaming billing
+ * read access for an unassigned contract sends the reader after the wrong fix,
+ * so this names the real reason and the one choice that saves today.
+ */
+export function ClientCadenceClientUnassignedNotice({
+  automationId = 'client-cadence-client-unassigned',
+}: {
+  automationId?: string;
+}) {
+  const { t } = useTranslation('msp/contracts');
+  return (
+    <Alert variant="warning" data-automation-id={automationId}>
+      <AlertDescription>
+        {t('clientCadenceFrequency.clientUnassigned', {
+          defaultValue:
+            "This line follows the client's billing schedule, but no client is assigned to this contract yet,"
+            + ' so there is no schedule to bill on. Assign a client, or set Cadence Owner to "Contract anniversary"'
+            + ' to choose a billing frequency for this line.',
+        })}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/**
  * Read-only replacement for the contract header's Billing Frequency select when
  * the contract has lines billing on its OWN schedule.
  *

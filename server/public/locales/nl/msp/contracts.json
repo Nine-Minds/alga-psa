@@ -3272,6 +3272,7 @@
     "pointerContractWizard": "Maak het contract aan in de contractwizard en kies \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
     "unknownCycle": "het facturatieschema van de klant",
     "cycleUnavailable": "Het facturatieschema van deze klant kon niet worden gelezen, waardoor regels die het volgen hier niet kunnen worden opgeslagen. Hiervoor zijn leesrechten voor de facturatie van deze klant nodig — vraag een beheerder hierom en probeer het daarna opnieuw.",
+    "clientUnassigned": "Deze regel volgt het facturatieschema van de klant, maar er is nog geen klant aan dit contract toegewezen, dus er is geen schema om op te factureren. Wijs een klant toe of stel \"Cadanseigenaar\" in op \"Contractverjaardag\" om een factuurfrequentie voor deze regel te kiezen.",
     "perClientPeriodWithCycle": "per facturatieperiode van de klant ({{cycle}})",
     "perClientPeriod": "per facturatieperiode van de klant",
     "billedPerClientPeriod": "Wordt eenmaal per facturatieperiode van de klant ({{cycle}}) gefactureerd.",

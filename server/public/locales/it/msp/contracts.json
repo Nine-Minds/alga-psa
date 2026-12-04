@@ -3272,6 +3272,7 @@
     "pointerContractWizard": "Per fatturare con un'altra frequenza, creare il contratto nella procedura guidata e selezionare «Fatturazione sull'anniversario del contratto».",
     "unknownCycle": "la pianificazione di fatturazione del cliente",
     "cycleUnavailable": "Non è stato possibile leggere la pianificazione di fatturazione di questo cliente, quindi le righe che la seguono non possono essere salvate qui. Serve l’accesso in lettura alla fatturazione di questo cliente: chiedilo a un amministratore e riprova.",
+    "clientUnassigned": "Questa riga segue la pianificazione di fatturazione del cliente, ma a questo contratto non è ancora assegnato alcun cliente, quindi non esiste una pianificazione su cui fatturare. Assegna un cliente oppure imposta «Proprietario della cadenza» su «Anniversario contrattuale» per scegliere una frequenza di fatturazione per questa riga.",
     "perClientPeriodWithCycle": "per periodo di fatturazione del cliente ({{cycle}})",
     "perClientPeriod": "per periodo di fatturazione del cliente",
     "billedPerClientPeriod": "Fatturato una volta per periodo di fatturazione del cliente ({{cycle}}).",

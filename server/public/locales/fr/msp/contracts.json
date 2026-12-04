@@ -3272,6 +3272,7 @@
     "pointerContractWizard": "Pour facturer à une autre fréquence, créez le contrat dans l'assistant de contrat et choisissez « Facturer à l'anniversaire du contrat ».",
     "unknownCycle": "le calendrier de facturation client",
     "cycleUnavailable": "Le calendrier de facturation de ce client n’a pas pu être lu ; les lignes qui le suivent ne peuvent donc pas être enregistrées ici. Un accès en lecture à la facturation de ce client est nécessaire : demandez-le à un administrateur, puis réessayez.",
+    "clientUnassigned": "Cette ligne suit le calendrier de facturation client, mais aucun client n’est encore affecté à ce contrat ; il n’y a donc aucun calendrier sur lequel facturer. Affectez un client ou réglez « Propriétaire de la cadence » sur « Anniversaire du contrat » pour choisir une fréquence de facturation pour cette ligne.",
     "perClientPeriodWithCycle": "par période de facturation client ({{cycle}})",
     "perClientPeriod": "par période de facturation client",
     "billedPerClientPeriod": "Facturé une fois par période de facturation client ({{cycle}}).",

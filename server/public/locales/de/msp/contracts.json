@@ -3272,6 +3272,7 @@
     "pointerContractWizard": "Um mit einer anderen Frequenz abzurechnen, erstellen Sie den Vertrag im Vertragsassistenten und wählen Sie „Rechnung zum Vertragsjubiläum“.",
     "unknownCycle": "dem Kundenabrechnungsplan",
     "cycleUnavailable": "Der Abrechnungsplan dieses Kunden konnte nicht gelesen werden, daher können Positionen, die ihm folgen, hier nicht gespeichert werden. Dafür ist eine Leseberechtigung für die Abrechnung dieses Kunden erforderlich – bitten Sie einen Administrator darum und versuchen Sie es dann erneut.",
+    "clientUnassigned": "Diese Position folgt dem Kundenabrechnungsplan, diesem Vertrag ist jedoch noch kein Kunde zugewiesen, sodass es keinen Plan gibt, nach dem abgerechnet werden kann. Weisen Sie einen Kunden zu oder setzen Sie „Rhythmus-Eigentümer“ auf „Vertragsjubiläum“, um eine Abrechnungsfrequenz für diese Position zu wählen.",
     "perClientPeriodWithCycle": "pro Kundenabrechnungszeitraum ({{cycle}})",
     "perClientPeriod": "pro Kundenabrechnungszeitraum",
     "billedPerClientPeriod": "Wird einmal pro Kundenabrechnungszeitraum ({{cycle}}) berechnet.",

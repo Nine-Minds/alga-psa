@@ -815,6 +815,7 @@
     "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.",
     "amountUnavailable": "Per-period amount unavailable; open the contract line for rate details.",
     "loadError": "Could not load more contract lines. Please try again.",
+    "initialLoadError": "Could not load the contract billing frequency audit. Please try again.",
     "title": "Contract lines billing on a different frequency than authored",
     "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period while it is active. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
     "row": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills once per {{cycle}} period",

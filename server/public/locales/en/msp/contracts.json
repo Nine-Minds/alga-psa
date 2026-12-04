@@ -3272,6 +3272,7 @@
     "pointerContractWizard": "To bill on a different frequency, create the contract in the contract wizard and choose \"Invoice on contract anniversary\".",
     "unknownCycle": "the client's billing schedule",
     "cycleUnavailable": "This client's billing schedule could not be read, so lines that follow it cannot be saved here. Billing read access for this client is needed — ask an administrator, then try again.",
+    "clientUnassigned": "This line follows the client's billing schedule, but no client is assigned to this contract yet, so there is no schedule to bill on. Assign a client, or set Cadence Owner to \"Contract anniversary\" to choose a billing frequency for this line.",
     "perClientPeriodWithCycle": "per client billing period ({{cycle}})",
     "perClientPeriod": "per client billing period",
     "billedPerClientPeriod": "Billed once per {{cycle}} client billing period.",

@@ -31,7 +31,7 @@ import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceC
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
-import { ClientCadenceCycleUnavailableNotice, ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
+import { ClientCadenceClientUnassignedNotice, ClientCadenceCycleUnavailableNotice, ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
@@ -1097,8 +1097,16 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     >
       <DialogContent>
         <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-6" noValidate>
+          {/* Save is disabled while the cycle is unknown, so the reason is said
+              here. An unassigned contract has no schedule to read at all, which
+              no administrator can grant: it gets its own sentence instead of the
+              billing-read-access one. */}
           {isClientCycleUnknown && !isClientScheduleLoading && (
-            <ClientCadenceCycleUnavailableNotice automationId="custom-contract-line-client-cycle-unavailable" />
+            clientId ? (
+              <ClientCadenceCycleUnavailableNotice automationId="custom-contract-line-client-cycle-unavailable" />
+            ) : (
+              <ClientCadenceClientUnassignedNotice automationId="custom-contract-line-client-unassigned" />
+            )
           )}
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive">

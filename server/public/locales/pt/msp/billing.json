@@ -815,6 +815,7 @@
     "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa, ou as suas datas não incluem hoje. Quando estiver ativa, a taxa é cobrada uma vez por período de faturamento do cliente.",
     "amountUnavailable": "Montante por período indisponível; abra a linha do contrato para consultar as tarifas.",
     "loadError": "Não foi possível carregar mais linhas de contrato. Tente novamente.",
+    "initialLoadError": "Não foi possível carregar a verificação da frequência de faturamento das linhas de contrato. Tente novamente.",
     "title": "Linhas de contrato faturadas com frequência diferente da definida",
     "description": "{{count}} linha(s) de contrato são faturadas na programação de faturamento do cliente, mas indicam outra frequência de faturamento. Cada uma cobra a taxa integral uma vez por período de faturamento do cliente enquanto estiver ativa. Abra a linha de contrato e fature-a na programação do próprio contrato ou confirme a taxa por período do cliente.",
     "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, fatura a cada período {{cycle}}",
