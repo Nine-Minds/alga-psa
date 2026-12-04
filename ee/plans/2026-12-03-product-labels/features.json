@@ -18,14 +18,14 @@
     "commitGroup": "provider",
     "prdRefs": ["Authorization", "Data"],
     "implemented": true,
-    "description": "packages/inventory/src/lib/productLabelViewModelProvider.ts: reads service_catalog where item_kind='product' (tenant-scoped) behind `service:read` OR `inventory:read` checked before any data; identifier = sku ?? manufacturer barcode ?? name; code128Value = the printable-ASCII sku or null; the primary in-effect service_prices row joined through a DISTINCT ON lateral; read-only; one entry per id in order, null for missing / non-product / not-permitted alike"
+    "description": "packages/inventory/src/lib/productLabelViewModelProvider.ts: reads service_catalog where item_kind='product' (tenant-scoped) behind `service:read` OR `inventory:read` checked before any data; identifier = sku ?? manufacturer barcode ?? name; code128Value = the printable-ASCII sku or null; the price taken from the primary currency's NEWEST in-effect service_prices row (display_order, currency_code, then effective_date desc) through a DISTINCT ON lateral, matching splitServicePricesByEffectiveDate; the price line itself requires `service:read` (the commercial grant), so an `inventory:read`-only caller gets the label without it; read-only; one entry per id in order, null for missing / non-product / not-permitted alike"
   },
   {
     "id": "F004",
     "commitGroup": "provider",
     "prdRefs": ["Authorization", "Data"],
     "implemented": true,
-    "description": "packages/inventory/src/lib/productLabelPrintContext.ts: per-subject storage-location name (subject locationId, else the product's default_location_id) and the request's For line (sales order client + number, or 'To {destination}' for a transfer) behind `inventory:read`; all null without that grant; called only by the composition root"
+    "description": "packages/inventory/src/lib/productLabelPrintContext.ts: per-subject storage-location name (subject locationId, else the product's default_location_id) and the request's For line as a bare phrase the renderer prefixes with 'For ' (sales order client + number, or a transfer's destination name) behind `inventory:read`; all null without that grant; called only by the composition root"
   },
   {
     "id": "F005",
@@ -60,7 +60,7 @@
     "commitGroup": "renderer",
     "prdRefs": ["Code content and the QR rule"],
     "implemented": true,
-    "description": "renderLabelBatchHtml: assertAllowedLabelQrContent walks the template for every qr node and requires its value to bind recordUrl (every class) or productSku (product-identity only); a literal or an expression is refused everywhere. assertCanonicalLabelUrl still runs for every label"
+    "description": "renderLabelBatchHtml: assertAllowedLabelQrContent resolves every qr node\u0027s value and requires the CONTENT to be the record URL (every class) or the product SKU (product-identity only), so a designer-authored path or an interpolation still prints while a literal or any other field is refused everywhere; an empty code is left to the barcode prepass. assertCanonicalLabelUrl still runs for every label"
   },
   {
     "id": "F010",
@@ -88,7 +88,7 @@
     "commitGroup": "dialog",
     "prdRefs": ["Print dialog"],
     "implemented": true,
-    "description": "chunkLabelBatches splits an expanded product job into consecutive requests of at most MAX_LABELS_PER_REQUEST at whole-record boundaries (splitting one record only when its own quantity exceeds the cap); the dialog POSTs the batches in order, stops at the first refusal, sums what printed and says how many batches it will be. tooMany and the server cap are unchanged for every other class"
+    "description": "chunkLabelBatches splits an expanded product job into consecutive requests of at most MAX_LABELS_PER_REQUEST at whole-record boundaries (splitting one record only when its own quantity exceeds the cap); the dialog POSTs the batches in order, stops at the first refusal, sums what printed and says how many batches it will be; above five batches the notice carries a confirmation tick box the submit button waits for. tooMany and the server cap are unchanged for every other class"
   },
   {
     "id": "F014",
@@ -109,7 +109,7 @@
     "commitGroup": "entry-points",
     "prdRefs": ["Entry points"],
     "implemented": true,
-    "description": "StockOverview: a selection column with shift-range support (useRangeSelection, the ProductsManager pattern) and a bulk bar, a row action, a drill-in action, quantities prefilled from on hand, and the ?productId= reader that opens the stock-levels drill-in for the canonical link and a scanned label"
+    "description": "StockOverview: a selection column with shift-range support (useRangeSelection, the ProductsManager pattern) and a bulk bar, a row action, a drill-in action, quantities prefilled from on hand, and the ?productId= reader that opens the stock-levels drill-in for the canonical link and a scanned label — a product with no product_inventory_settings row is not on this screen, so it is told that instead of landing on nothing"
   },
   {
     "id": "F017",
@@ -137,6 +137,6 @@
     "commitGroup": "i18n",
     "prdRefs": ["UX / UI Notes"],
     "implemented": true,
-    "description": "New keys in en, de, es, fr, it, nl, pl, pt and sv for the dialog (productTitle, quantityPerProduct, quantityPerRow, adjacentQuantities, batches), the catalog actions, the Stock actions and bulk bar, the receiving offer, the sales order action and the transfer actions; xx/yy regenerated. Spanish in the usted register; the batching sentence takes `total` rather than `count` so no pack needs an unreachable plural form. The standard template names follow the existing label convention (plain metadata.templateName, like the other six) — standardTemplateI18n.manifest.json covers the invoice / quote / sales-order document families only"
+    "description": "New keys in en, de, es, fr, it, nl, pl, pt and sv for the dialog (productTitle, quantityPerProduct, quantityPerRow, adjacentQuantities, batches), the catalog actions, the Stock actions and bulk bar, the receiving offer, the sales order action and the transfer actions, the large-job confirmation and the 'does not track stock' notice; xx/yy regenerated. Spanish in the usted register; the batching sentence takes `total` rather than `count` so no pack needs an unreachable plural form. The standard template names follow the existing label convention (plain metadata.templateName, like the other six) — standardTemplateI18n.manifest.json covers the invoice / quote / sales-order document families only"
   }
 ]

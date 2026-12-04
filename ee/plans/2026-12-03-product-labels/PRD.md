@@ -66,9 +66,11 @@ dialog. Product labels are a sixth class, not a second pipeline.
    at its on-hand count, and any row can be edited before printing.
 5. **Picking for a client.** A sales order line offers **Print label** with the ordered quantity; a tenant
    template that shows the "For" line prints "For Emerald City Dental · SO-00042". A transfer does the same with
-   "For To Van 3".
+   its destination: "For Van 3" (the context resolves the bare phrase; the renderer owns the "For" prefix).
 6. **Scanning one.** A phone scans a product label's QR. The mobile scanner recognises the record link and opens
-   `/msp/inventory/stock?productId=…` on the connected server, which opens that product's stock levels.
+   `/msp/inventory/stock?productId=…` on the connected server, which opens that product's stock levels. A product
+   that does not track stock has no row on that screen, so it says so instead of landing on a grid that does
+   nothing: "That product does not track stock … turn on inventory tracking for it in Billing → Products."
 7. **A product with no SKU.** The batch is refused as a whole, every unprintable product is named, and the QR
    template is offered as the way to print them.
 
@@ -81,6 +83,9 @@ dialog. Product labels are a sixth class, not a second pipeline.
   same-for-all count replaces every row override, so the field always means what it says.
 - Over 200 labels: a notice, not a refusal — "{{total}} labels print as {{batches}} batches of at most {{max}},
   one PDF each, in order." The submit button stays enabled. Every other class keeps the hard cap it had.
+- Over 1 000 labels (five batches) the notice carries a tick box, "Yes, print all {{total}} labels", and the
+  submit button waits for it: selecting every product with on-hand quantities prefilled can reach thousands of
+  labels, i.e. a PDF and a print dialog per batch, and that is worth one deliberate click.
 - The asset-only "copies per asset" field is now the same mechanism, unchanged in behaviour and copy.
 
 ### Entry points
@@ -121,17 +126,25 @@ a preset, so those print one per label off a roll. No new presets were added.
 ## Code content and the QR rule
 
 A QR on a label could only ever encode the canonical record URL. A warehouse scanner that looks a product up by
-SKU is the point of a product code, so the rule is relaxed for `product-identity` only: a QR may bind
-`recordUrl` **or** `productSku`. The renderer now checks the binding of every `qr` node in the template against a
-per-class allowlist before anything is evaluated, and refuses a literal or an expression on every class
-including products. `assertCanonicalLabelUrl` still runs for every label of every class, so the URL itself can
-never acquire a token or a fragment.
+SKU is the point of a product code, so the rule is relaxed for `product-identity` only: a QR may carry the
+record URL **or** the product's own SKU.
+
+The renderer checks the CONTENT, not the expression: every `qr` node's value is resolved and must come out as
+the label's `url` (or, on a product label, `product.sku`); anything else fails that record. Checking the
+expression instead would refuse templates the visual designer itself writes — it exports a barcode Value of
+`{{label.recordUrl}}` as a path, not as a binding — so every tenant work-tag template whose QR had ever been
+touched in the designer would stop printing. An empty code is left to the barcode prepass, which already names
+it. `assertCanonicalLabelUrl` still runs for every label of every class, so the URL itself can never acquire a
+token or a fragment, and a literal (a hand-typed string, a token) is refused on every class.
 
 ## Authorization
 
 - The provider gates on `service:read` **OR** `inventory:read` (the two screens a product label prints from),
   the same dual grant the RMA tag uses, before any data is read. A missing product, a `service` row that is not
   a product, another tenant's product and a caller with neither grant are the same `null`.
+- The opt-in PRICE line needs `service:read` on its own. That grant is the commercial one — migration
+  20261113140000 withholds it from commercial-blind roles — so a warehouse role holding only `inventory:read`
+  prints the label with no price on it.
 - The print context (storage location, "For" line) gates on `inventory:read` alone: a billing caller with only
   `service:read` prints the label without those lines rather than being refused.
 - `GET /api/labels/templates?labelClass=product-identity` uses `service` with `inventory` as the alternate.
@@ -143,9 +156,10 @@ Read-only, from existing columns. No migration.
 
 - `service_catalog` where `item_kind = 'product'`: `service_name`, `sku`, `barcode`, `manufacturer`, `vendor`,
   `product_category`, `unit_of_measure`, `default_rate`.
-- `service_prices`: the primary in-effect row (lowest `display_order`, then the first currency) via a
-  `DISTINCT ON` lateral, so a multi-currency or effective-dated product does not fan out. A price with no
-  currency is not printed — a bare number on a label says nothing.
+- `service_prices`: the row every other catalog reader calls the price — the primary currency (lowest
+  `display_order`, then the first currency) and, inside it, the NEWEST row already in effect — via a
+  `DISTINCT ON` lateral, so a multi-currency or effective-dated product neither fans out nor prints a
+  superseded rate. A price with no currency is not printed: a bare number on a label says nothing.
 - `default_billing_settings.default_currency_code`, read only when a product has no price row of its own.
 - `product_inventory_settings.default_location_id` and `stock_locations.name` for the storage location.
 - `sales_orders` + `clients`, or `stock_transfers` + `stock_locations`, for the "For" line.

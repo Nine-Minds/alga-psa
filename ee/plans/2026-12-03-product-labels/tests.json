@@ -18,21 +18,21 @@
     "commitGroup": "provider",
     "featureIds": ["F003"],
     "implemented": true,
-    "description": "Real DB: the view model is built from the catalog row and keyed on the internal SKU, with the canonical URL and the primary in-effect price; a product with no SKU prints with no Code 128 value and its barcode or name as the identifier; the primary price wins over other currencies and over a not-yet-effective row (productLabelProvider.db.test.ts)"
+    "description": "Real DB: the view model is built from the catalog row and keyed on the internal SKU, with the canonical URL and the primary in-effect price; a product with no SKU prints with no Code 128 value and its barcode or name as the identifier; the primary currency's newest in-effect row wins over other currencies, over a superseded rate and over a not-yet-effective one (productLabelProvider.db.test.ts)"
   },
   {
     "id": "T004",
     "commitGroup": "provider",
     "featureIds": ["F003"],
     "implemented": true,
-    "description": "Real DB: a service row that is not a product, a missing id, another tenant's product and a caller with neither grant are all the same null; either grant alone opens it; batches keep request order with nulls in place and duplicates repeated (productLabelProvider.db.test.ts)"
+    "description": "Real DB: a service row that is not a product, a missing id, another tenant's product and a caller with neither grant are all the same null; either grant alone opens it, but only `service:read` carries the price line (an `inventory:read` caller sees the same label with no price); batches keep request order with nulls in place and duplicates repeated (productLabelProvider.db.test.ts)"
   },
   {
     "id": "T005",
     "commitGroup": "provider",
     "featureIds": ["F004"],
     "implemented": true,
-    "description": "Real DB: the print context uses the subject's location, falls back to the product default, resolves nothing for a product with neither, names the sales order's client and number or the transfer's destination, and returns all nulls for a caller without inventory:read (productLabelProvider.db.test.ts)"
+    "description": "Real DB: the print context uses the subject's location, falls back to the product default, resolves nothing for a product with neither, names the sales order's client and number, or a transfer's destination as the bare phrase the renderer prefixes with 'For ', and returns all nulls for a caller without inventory:read (productLabelProvider.db.test.ts)"
   },
   {
     "id": "T006",
@@ -60,7 +60,7 @@
     "commitGroup": "renderer",
     "featureIds": ["F009"],
     "implemented": true,
-    "description": "PDF end to end: a QR bound to productSku decodes to exactly the SKU and nothing more (labelBatch.e2e.test.ts); the renderer refuses that binding on an asset label and refuses a literal on every class including products (renderLabelBatchHtml.test.ts)"
+    "description": "PDF end to end: a QR bound to productSku decodes to exactly the SKU and nothing more (labelBatch.e2e.test.ts); the renderer refuses a QR whose content is neither (a client name on an asset tag, a literal on any class) and still prints a QR authored as a path, the way the designer writes one (renderLabelBatchHtml.test.ts)"
   },
   {
     "id": "T010",
@@ -130,7 +130,7 @@
     "commitGroup": "dialog",
     "featureIds": ["F013"],
     "implemented": true,
-    "description": "A 300-label product job prints as two consecutive requests of 150 at whole-record boundaries rather than being refused, says so, and reports the total printed; the dialog stops at the first refused batch and shows it (LabelPrintDialog.test.tsx)"
+    "description": "A 300-label product job prints as two consecutive requests of 150 at whole-record boundaries rather than being refused, says so, and reports the total printed; the dialog stops at the first refused batch and shows it, and a job of thousands of labels waits for the confirmation tick box before any request goes out (LabelPrintDialog.test.tsx)"
   },
   {
     "id": "T020",
@@ -151,7 +151,7 @@
     "commitGroup": "entry-points",
     "featureIds": ["F016"],
     "implemented": true,
-    "description": "StockOverview prints one product from its row with the on-hand quantity prefilled, prints the selection in bulk, opens the stock-levels drill-in for ?productId= (and offers that product's label from it), and ignores a ?productId= that is not in the list (inventoryProductLabels.printLabels.test.tsx)"
+    "description": "StockOverview prints one product from its row with the on-hand quantity prefilled, prints the selection in bulk, opens the stock-levels drill-in for ?productId= (and offers that product's label from it), and tells the user a ?productId= that is not on the screen does not track stock instead of opening nothing (inventoryProductLabels.printLabels.test.tsx)"
   },
   {
     "id": "T023",
