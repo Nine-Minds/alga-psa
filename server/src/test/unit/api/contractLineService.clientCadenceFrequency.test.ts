@@ -211,6 +211,16 @@ async function updateLine(
   return { result, updates, trx };
 }
 
+/**
+ * Every block below clears mocks but `vi.clearAllMocks()` keeps implementations,
+ * so a restrictive `permits` left by a scope-refusal test would leak into the
+ * next block under this file's shuffled order. One root hook re-seeds the scope
+ * to "allow" before each test; a test that refuses narrows it itself.
+ */
+beforeEach(() => {
+  clientScope.permits.mockResolvedValue(true);
+});
+
 describe('ContractLineService: client-cadence billing frequency', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -228,9 +238,14 @@ describe('ContractLineService: client-cadence billing frequency', () => {
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
     const service = new ContractLineService();
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
-    await expect(service[method]('line-1', { billing_frequency: 'annually' }, {
-      tenant: 'tenant-1', userId: 'user-1',
-    } as any)).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    try {
+      await expect(service[method]('line-1', { billing_frequency: 'annually' }, {
+        tenant: 'tenant-1', userId: 'user-1',
+      } as any)).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    } finally {
+      // Narrowing this scope is local to this case: hand it back allowing.
+      clientScope.permits.mockResolvedValue(true);
+    }
     expect(cycleRead).not.toHaveBeenCalled();
     expect(updates).toEqual([]);
     expect(syncLinePeriods).not.toHaveBeenCalled();
