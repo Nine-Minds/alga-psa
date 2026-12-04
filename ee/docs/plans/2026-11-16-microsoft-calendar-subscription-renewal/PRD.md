@@ -7,7 +7,7 @@
 
 ## Summary
 
-On EE (hosted and appliance), nothing renews Microsoft Graph subscriptions for Outlook Calendar providers. A subscription lasts about 60 hours, so changes made in Outlook stop reaching AlgaPSA about three days after a calendar is connected. This plan runs the existing renewal handler as a maintenance fan-out job, retires the dead Temporal path that was supposed to do it, and makes recovery of an expired subscription complete by catching up on the changes missed while it was dead.
+On EE (hosted and appliance), nothing renews Microsoft Graph subscriptions for Outlook Calendar providers. A subscription lasts about 60 hours, so changes made in Outlook stop reaching AlgaPSA about three days after a calendar is connected. This plan runs the existing renewal handler as a maintenance fan-out job, retires the dead Temporal path that was supposed to do it, and recreates an expired subscription automatically. Outlook changes made while the subscription was dead are discarded, not imported, and inbound sync starts fresh from the recreate.
 
 ## Problem
 
@@ -20,7 +20,7 @@ On EE (hosted and appliance), nothing renews Microsoft Graph subscriptions for O
 ## Goals
 
 1. Microsoft calendar subscriptions are renewed before they expire on every EE deployment, with no customer action.
-2. Subscriptions that are already expired are recreated automatically the first time the job runs, and the changes made in Outlook while the subscription was dead are synced.
+2. Subscriptions that are already expired are recreated automatically the first time the job runs, and the changes made in Outlook while the subscription was dead are discarded. Sync resumes from the recreate.
 3. There is one renewal path. The dead Temporal workflow, activity and schedule are removed, including the schedule that already exists in live Temporal namespaces.
 4. A missing or dead schedule for a registered recurring handler is caught by a test, not by a customer.
 
@@ -34,7 +34,7 @@ On EE (hosted and appliance), nothing renews Microsoft Graph subscriptions for O
 ## Users and Primary Flows
 
 - An MSP technician with a connected Outlook calendar. They change or create an appointment in Outlook a week after connecting; it appears in AlgaPSA within the normal notification delay.
-- An MSP whose calendar was connected before this fix. After deploy, the next job run recreates the subscription and pulls the changes missed since it expired. They do not reconnect.
+- An MSP whose calendar was connected before this fix. After deploy, the next job run recreates the subscription. Changes made in Outlook while it was dead are not imported, and later Outlook changes flow again. They do not reconnect.
 - An operator. They can see in logs and `calendar_provider_health` that renewal ran, for how many providers, and which failed.
 
 ## UX / UI Notes
@@ -51,7 +51,7 @@ None. No screen changes.
 - Narrow the fan-out with a `TenantSelector` to tenants that have an active Microsoft calendar provider (`calendar_providers` with `provider_type = 'microsoft'` and `is_active`), following the `tenantsWithInboundEmail` pattern. Give `verify-google-calendar-pubsub` the equivalent selector for Google only if it is trivially the same shape; otherwise leave it.
 - The job is EE-only. In CE the delegator already no-ops; the CE catalog stays unchanged.
 
-**Recover expired subscriptions completely**
+**Recover expired subscriptions**
 
 - `CalendarWebhookMaintenanceService.processCandidate` already recreates a subscription when there is no subscription id or the renew call answers not-found. Keep that.
 - **Decision (2026-12-03, human, PR #4471 review): on recreate, the dead-period gap is discarded.** "Skip existing records when fixing the subscriptions. We can discard the previous records to avoid overloading calendars and generating a lot of unnecessary schedules." Catching up about ten months of Outlook changes for all 40 production connections would flood technicians' schedules. When a subscription is recreated (not after an ordinary renewal, which stays in place and keeps its `deltaLink`), `MicrosoftDeltaSyncService.resetDeltaBaseline` fetches a fresh delta from the initial window, discards what it returns and stores the new `@odata.deltaLink`. Nothing from the dead period is written to schedules. Inbound sync starts fresh from the moment of recreation. This applies to every future recreate, not only the first backfill.
@@ -103,12 +103,12 @@ The job runs as a system maintenance job inside `runWithTenant`; tenant isolatio
 
 - Four renewal attempts were recorded on 2026-01-13/14, a month after the stub commit. Unexplained; possibly a manual run. Not blocking.
 - A two hour sample of temporal-worker logs did not contain the stub's warning, so it is not confirmed that the legacy schedule is still firing. The schedule delete is safe either way.
-- Whether to tell affected users that Outlook changes made during the gap are now imported. Product decision, not part of this plan.
+- Whether to tell affected users that changes made during the gap were not imported and may need re-entering in AlgaPSA. Product decision, not part of this plan.
 
 ## Acceptance Criteria (Definition of Done)
 
 - On an EE environment, a Microsoft calendar provider whose subscription expires within the look-ahead is renewed by the scheduled job with no manual action.
-- A provider with an expired or missing subscription gets a new subscription and the events changed in Outlook during the gap appear in AlgaPSA after one job run.
+- A provider with an expired or missing subscription has a new subscription and a fresh delta baseline after one job run. Changes made in Outlook during the gap create, move or delete no schedule entries. A change made after the recreate, plus its notification, is imported.
 - `calendar-webhook-maintenance-schedule` no longer exists in Temporal after the worker starts, and the stub workflow and activity are gone from the codebase.
 - The parity test fails if a recurring registered handler has no EE schedule and no exemption.
 - CE behaviour and the CE catalog test are unchanged.

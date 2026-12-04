@@ -25,7 +25,7 @@ PSA ticket: alga-2026-0003322. Found during alga-2026-0003151.
 ## Decisions
 
 - Renewal belongs on the server-side maintenance fan-out, not in the Temporal worker, because the worker cannot load the calendar domain graph (the reason the activity was stubbed).
-- Catch-up sync is part of this fix: recreating without it leaves the user's data silently stale.
+- Catch-up sync is part of this fix: recreating without it leaves the user's data silently stale. **Superseded by the 2026-12-03 decision (see Implementation notes): the dead-period gap is discarded on recreate, not caught up.**
 
 ## Unconfirmed
 
