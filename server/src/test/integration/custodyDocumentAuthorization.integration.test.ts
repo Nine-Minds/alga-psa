@@ -51,10 +51,13 @@ describe('asset-associated document authorization', () => {
     await db('permissions').insert({ tenant: world.tenant, permission_id: createPermissionId, resource: 'document', action: 'create', msp: true, client: false });
     const updatePermissionId = randomUUID();
     await db('permissions').insert({ tenant: world.tenant, permission_id: updatePermissionId, resource: 'document', action: 'update', msp: true, client: false });
+    const ticketUpdatePermissionId = randomUUID();
+    await db('permissions').insert({ tenant: world.tenant, permission_id: ticketUpdatePermissionId, resource: 'ticket', action: 'update', msp: true, client: false });
     await db('role_permissions').insert([
       { tenant: world.tenant, role_id: roleId, permission_id },
       { tenant: world.tenant, role_id: roleId, permission_id: createPermissionId },
       { tenant: world.tenant, role_id: roleId, permission_id: updatePermissionId },
+      { tenant: world.tenant, role_id: roleId, permission_id: ticketUpdatePermissionId },
     ]);
     const document_id = randomUUID();
     await db('documents').insert({ tenant: world.tenant, document_id, document_name: 'private condition', user_id: world.tech.user_id, created_by: world.tech.user_id, is_client_visible: false });
@@ -213,7 +216,7 @@ describe('asset-associated document authorization', () => {
     session.user = world.tech;
     const result = await createBlockDocument({
       document_name: 'Authorized association preflight',
-      user_id: randomUUID(),
+      user_id: world.tech.user_id,
       block_data: { type: 'doc', content: [] },
       entityId: world.tickets.a1,
       entityType: 'ticket',

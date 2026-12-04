@@ -91,6 +91,8 @@ const storageStubAlias = [
 ];
 
 const nodeAliases = [
+  { find: /^@alga-psa\/tickets\/lib\/ticketRecordAuthorization$/, replacement: path.resolve(__dirname, '../tickets/src/lib/ticketRecordAuthorization.ts') },
+  { find: /^@alga-psa\/projects\/lib\/projectReadAuthorization$/, replacement: path.resolve(__dirname, '../projects/src/lib/projectReadAuthorization.ts') },
   { find: /^@alga-psa\/authorization$/, replacement: path.resolve(__dirname, '../authorization/src/index.ts') },
   { find: /^@alga-psa\/authorization\/(.*)$/, replacement: `${path.resolve(__dirname, '../authorization/src')}/$1` },
   { find: /^@product\/service-principals\/entry$/, replacement: path.resolve(__dirname, '../product-service-principals/oss/entry.ts') },
