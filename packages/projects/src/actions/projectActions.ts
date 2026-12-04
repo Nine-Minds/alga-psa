@@ -2594,6 +2594,9 @@ export const updateProjectStatus = withAuth(async (
 
         const updatedStatus = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const relatedProjectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);
+            if (!relatedProjectIds.includes(projectId)) {
+                throw new Error('Project status is not associated with the supplied project');
+            }
             const affectedProjectIds = Array.from(new Set([projectId, ...relatedProjectIds]));
             if ('tenant' in statusData || 'status_id' in statusData || 'tenant' in mappingData || 'project_id' in mappingData) {
                 throw new Error('Permission denied: Cannot change project status ownership');

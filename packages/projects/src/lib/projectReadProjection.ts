@@ -48,7 +48,7 @@ export function isWholeProjectRedacted(redactedFields: readonly string[]): boole
 /** Applies the same field and wildcard aliases used by child-write checks to a read projection. */
 export function isProjectChildFieldRedacted(
   redactedFields: readonly string[],
-  resource: 'project_phases' | 'project_tasks' | 'project_task_comments',
+  resource: 'project_phases' | 'project_tasks' | 'project_task_comments' | 'task_checklist_items',
   field: string,
 ): boolean {
   const childResource = resource.endsWith('ies')
@@ -80,7 +80,7 @@ export function assertProjectFieldsWritable(redactedFields: readonly string[], f
 /** Rejects writes to fields redacted on a project-owned child resource. */
 export function assertProjectChildFieldsWritable(
   redactedFields: readonly string[],
-  resource: 'project_phases' | 'project_tasks' | 'statuses' | 'project_status_mappings',
+  resource: 'project_phases' | 'project_tasks' | 'task_checklist_items' | 'statuses' | 'project_status_mappings',
   fields: readonly string[],
 ): void {
   const childResource = resource === 'statuses'
@@ -91,7 +91,7 @@ export function assertProjectChildFieldsWritable(
         ? resource.slice(0, -1)
         : resource;
   const hidden = fields.filter((field) => {
-    if (resource === 'project_phases' || resource === 'project_tasks') {
+    if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items') {
       return isProjectChildFieldRedacted(redactedFields, resource, field);
     }
     const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];

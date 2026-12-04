@@ -63,6 +63,7 @@ import {
   buildProjectTaskAdditionalAgentAssignedPayload,
 } from '@alga-psa/workflow-streams';
 import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { assertProjectChildFieldsWritable, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import {
   actionError,
   actionErrorFromValidationIssue,
@@ -519,6 +520,30 @@ async function assertProjectReadAllowedById(
     }
 }
 
+/** Resolve clean read and effective update decisions for every parent touched by a task write. */
+async function assertTaskMutationAllowed(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectIds: readonly string[],
+    taskFields: readonly string[],
+    checklistFields: readonly string[],
+): Promise<void> {
+    const uniqueProjectIds = [...new Set(projectIds)];
+    const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, 'update');
+    for (const projectId of uniqueProjectIds) {
+        await assertProjectReadAllowedById(trx, tenant, user, projectId);
+        const project = await ProjectModel.getById(trx, tenant, projectId);
+        if (!project) throw new Error('Project not found');
+        const decision = await authorizeUpdate(project);
+        if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])) {
+            throw new Error('Permission denied: Cannot update project');
+        }
+        assertProjectChildFieldsWritable(decision.redactedFields ?? [], 'project_tasks', taskFields);
+        assertProjectChildFieldsWritable(decision.redactedFields ?? [], 'task_checklist_items', checklistFields);
+    }
+}
+
 async function resolveProjectIdForPhase(
     trx: Knex.Transaction,
     tenant: string,
@@ -622,11 +647,24 @@ export const updateTaskWithChecklist = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-
             // Remove tenant field if present in taskData
             const { checklist_items, tenant: _, ...taskUpdateData } = taskData;
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
+            const validatedChecklistItems = checklist_items === undefined
+                ? undefined
+                : validateArray(createChecklistItemSchema, checklist_items);
+            const targetProjectId = validatedTaskData.phase_id
+                ? await resolveProjectIdForPhase(trx, tenant, validatedTaskData.phase_id)
+                : projectId;
+            if (!targetProjectId) throw new Error('Project phase not found');
+            await assertTaskMutationAllowed(
+                trx,
+                tenant,
+                user as IUserWithRoles,
+                [projectId, targetProjectId],
+                Object.keys(validatedTaskData),
+                validatedChecklistItems?.flatMap((item) => Object.keys(item)) ?? [],
+            );
 
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
             const webhookChanges = buildProjectTaskWebhookChanges(
@@ -715,10 +753,10 @@ export const updateTaskWithChecklist = withAuth(async (
                 }
             }
 
-            if (checklist_items) {
+            if (validatedChecklistItems) {
                 await ProjectTaskModel.deleteChecklistItems(trx, tenant, taskId);
 
-                for (const item of checklist_items) {
+                for (const item of validatedChecklistItems) {
                     await ProjectTaskModel.addChecklistItem(trx, tenant, taskId, item);
                 }
             }
@@ -756,9 +794,23 @@ export const addTaskToPhase = withAuth(async (
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const validatedTaskData = validateData(createTaskSchema.omit({ phase_id: true, checklist_items: true }), taskData);
+            const validatedChecklistItems = validateArray(createChecklistItemSchema, checklistItems);
+            await assertTaskMutationAllowed(
+                trx,
+                tenant,
+                user as IUserWithRoles,
+                [projectId],
+                Object.keys(validatedTaskData),
+                validatedChecklistItems.flatMap((item) => Object.keys(item)),
+            );
 
-            const newTask = await ProjectTaskModel.addTask(trx, tenant, phaseId, taskData);
+            const newTask = await ProjectTaskModel.addTask(
+                trx,
+                tenant,
+                phaseId,
+                validatedTaskData as Parameters<typeof ProjectTaskModel.addTask>[3],
+            );
 
             const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
             if (phase) {
@@ -801,7 +853,7 @@ export const addTaskToPhase = withAuth(async (
                 }
             }
 
-            for (const item of checklistItems) {
+            for (const item of validatedChecklistItems) {
                 await ProjectTaskModel.addChecklistItem(trx, tenant, newTask.task_id, item);
             }
 

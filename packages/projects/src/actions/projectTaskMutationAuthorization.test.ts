@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  decision: { allowed: true, redactedFields: [] as string[] },
+  task: { task_id: 'task1', phase_id: 'phase1', task_name: 'before', description: 'before', assigned_to: null },
+  checklist: [{ item_name: 'before item', description: 'before description', assigned_to: null, completed: false, due_date: null, order_number: 1 }],
+  writes: [] as string[],
+}));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
+  withOptionalAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
+  localizeActionError: (value: unknown) => value,
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} }),
+  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ raw: () => '' }),
+  registerAfterCommit: vi.fn(),
+  tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
+    const builder: any = {
+      where: () => builder,
+      first: async () => name.includes('project_phases') ? { project_id: 'p1' } : undefined,
+      select: () => ({ first: async () => undefined }),
+    };
+    return builder;
+  } }),
+}));
+vi.mock('../models/projectTask', () => ({ default: {
+  getTaskById: async () => ({ ...state.task }),
+  updateTask: async (_trx: unknown, _tenant: string, _id: string, changes: Record<string, unknown>) => {
+    state.writes.push('task');
+    Object.assign(state.task, changes);
+    return { ...state.task };
+  },
+  addTask: async (_trx: unknown, _tenant: string, _phaseId: string, input: Record<string, unknown>) => {
+    state.writes.push('task');
+    Object.assign(state.task, input);
+    return { ...state.task };
+  },
+  deleteChecklistItems: async () => { state.writes.push('checklist-delete'); state.checklist = []; },
+  addChecklistItem: async (_trx: unknown, _tenant: string, _taskId: string, input: Record<string, unknown>) => {
+    state.writes.push('checklist-add');
+    state.checklist.push({ ...input } as typeof state.checklist[number]);
+  },
+} }));
+vi.mock('@alga-psa/projects/models/project', () => ({ default: {
+  getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
+  getPhaseById: async () => ({ phase_id: 'phase1', project_id: 'p1' }),
+} }));
+vi.mock('../lib/projectReadAuthorization', () => ({
+  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
+    action === 'read' ? { allowed: true, redactedFields: [] } : state.decision,
+}));
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));
+vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
+
+import { addTaskToPhase, updateTaskWithChecklist } from './projectTaskActions';
+
+const item = (name: string) => ({ item_name: name, description: 'item description', assigned_to: null, completed: false, due_date: null, order_number: 1 });
+
+describe('task mutations enforce effective project update authorization before persistence', () => {
+  beforeEach(() => {
+    state.decision = { allowed: true, redactedFields: [] };
+    state.task = { task_id: 'task1', phase_id: 'phase1', task_name: 'before', description: 'before', assigned_to: null };
+    state.checklist = [item('before item')];
+    state.writes = [];
+  });
+
+  const mutations = [
+    ['updateTaskWithChecklist', () => updateTaskWithChecklist('task1', { task_name: 'after', checklist_items: [item('after item')] } as any)],
+    ['addTaskToPhase', () => addTaskToPhase('phase1', { task_name: 'after', description: 'after', assigned_to: null, estimated_hours: null, project_status_mapping_id: 'mapping1', due_date: null } as any, [item('after item')] as any)],
+  ] as const;
+
+  it.each(mutations)('%s rejects a denied update decision while read access remains clean', async (_name, mutate) => {
+    state.decision = { allowed: false, redactedFields: [] };
+    await mutate();
+    expect(state.writes).toEqual([]);
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
+  it.each(mutations)('%s rejects a wildcard update redaction before persistence', async (_name, mutate) => {
+    state.decision = { allowed: true, redactedFields: ['*'] };
+    await mutate();
+    expect(state.writes).toEqual([]);
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
+  it.each(mutations)('%s rejects an applicable specific task field redaction before persistence', async (_name, mutate) => {
+    state.decision = { allowed: true, redactedFields: ['project_tasks.task_name'] };
+    await mutate();
+    expect(state.writes).toEqual([]);
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
+  it.each(mutations)('%s rejects an applicable checklist field redaction before persistence', async (_name, mutate) => {
+    state.decision = { allowed: true, redactedFields: ['task_checklist_items.item_name'] };
+    await mutate();
+    expect(state.writes).toEqual([]);
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
+  it.each(mutations)('%s persists normalized task and checklist changes when unrestricted', async (_name, mutate) => {
+    await mutate();
+    expect(state.writes).toContain('task');
+    expect(state.task.task_name).toBe('after');
+    expect(state.checklist).toContainEqual(expect.objectContaining({ item_name: 'after item' }));
+  });
+});

@@ -65,6 +65,8 @@ const SEARCH_TERMS = {
   common: 'commonamber',
   rare: 'rarezircon',
   noMatch: 'nevermatchingtoken',
+  mixedPositiveExclusion: 'commonamber -hiddenamber',
+  exclusionOnly: '-hiddenamber',
 } as const;
 
 let knex: Knex;
@@ -119,6 +121,7 @@ async function seedSearchCorpus(): Promise<void> {
     fixtureProjectIds.push(projectId);
     projects.push({
       tenant, project_id: projectId, project_name: projectName, client_id: clientId,
+      description: index % 3 === 0 ? `Confidential hiddenamber project detail ${index}` : `Ordinary project detail ${index}`,
       status: statusId, wbs_code: `B${String(index).padStart(6, '0')}`, project_number: projectNumber,
       created_at: FIXTURE_SOURCE_TIMESTAMP, updated_at: FIXTURE_SOURCE_TIMESTAMP,
     });
@@ -330,5 +333,10 @@ describe('project list search performance benchmark (isolated disposable Postgre
     expect(result.searches).toHaveProperty('common');
     expect(result.searches).toHaveProperty('rare');
     expect(result.searches).toHaveProperty('noMatch');
+    const searches = result.searches as Record<string, { returnedProjectCount: number }>;
+    expect(searches).toHaveProperty('mixedPositiveExclusion');
+    expect(searches).toHaveProperty('exclusionOnly');
+    expect(searches.mixedPositiveExclusion).toMatchObject({ returnedProjectCount: PROJECT_COUNT / 4 });
+    expect(searches.exclusionOnly).toMatchObject({ returnedProjectCount: PROJECT_COUNT / 2 });
   }, 20 * 60 * 1000);
 });

@@ -124,6 +124,13 @@ describe('project child mutation authorization', () => {
     expect(state.persisted).toMatchObject({ status: 'initial status', mapping: 'initial mapping' });
   });
 
+  it('does not update a tenant status that is not mapped to the supplied project', async () => {
+    state.statusProjects = ['p2'];
+    await expect(call.status()).rejects.toThrow(/not associated/);
+    expect(state.writes).toEqual([]);
+    expect(state.persisted).toMatchObject({ status: 'initial status', mapping: 'initial mapping' });
+  });
+
   it('rejects a structure batch containing a task owned by another project before any update', async () => {
     state.foreignTask = false;
     const result = await updateProjectStructure('p1', {
