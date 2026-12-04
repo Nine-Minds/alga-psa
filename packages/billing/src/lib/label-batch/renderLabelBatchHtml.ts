@@ -9,9 +9,11 @@ import {
   type TemplateAst,
 } from '@alga-psa/types';
 
-import { evaluateTemplateAst } from '../invoice-template-ast/evaluator';
+import { evaluateTemplateAst, type TemplateEvaluationResult } from '../invoice-template-ast/evaluator';
 import { renderTemplateAstFragment } from '../invoice-template-ast/server-render';
+import { resolveTemplateExpressionValue } from '../invoice-template-ast/react-renderer';
 import { BarcodeError } from '../invoice-template-ast/barcode/constraints';
+import { findBarcodeNodes } from '../invoice-template-ast/barcode/prepass.server';
 import {
   LABEL_CLASS_BY_STANDARD_CODE,
   LABEL_FALLBACK_TEMPLATE_BY_CODE,
@@ -55,47 +57,31 @@ function batchFailureMessage(failures: readonly LabelPrintFailure[], total: numb
 }
 
 /**
- * Bindings a label QR may encode, per label class. A QR is scanned by whoever holds the paper, so its
- * content is bounded to data that is already public on the label: the canonical record URL, and — on a
- * product label only — the product's own SKU, which is the point of a warehouse code. Literals and
- * expressions are refused outright, so no template can ever put a token or a secret into a code.
+ * Invariant: a label QR carries only the canonical record URL — or, on a `product-identity` label, the
+ * product's own SKU, which is the point of a warehouse code. A QR is scanned by whoever holds the paper,
+ * so its content is bounded to what the label already says in print; a token or a secret cannot ride in it.
+ *
+ * Checked on the RESOLVED content, not on the template's expression: the designer authors a barcode value
+ * as a path (`{{label.recordUrl}}`), a binding or interpolated text, and every one of those is fine as long
+ * as what comes out is the record URL. An empty code is left to the barcode prepass, which names it.
  */
-const LABEL_QR_BINDINGS: Readonly<Record<string, readonly string[]>> = {
-  'product-identity': ['recordUrl', 'productSku'],
-};
-const DEFAULT_LABEL_QR_BINDINGS: readonly string[] = ['recordUrl'];
-
-const labelQrBindingsFor = (labelClass: string): readonly string[] =>
-  LABEL_QR_BINDINGS[labelClass] ?? DEFAULT_LABEL_QR_BINDINGS;
-
-/** Every `qr` barcode node in the template, wherever it sits in the tree. */
-function collectQrNodes(node: unknown, out: Array<Record<string, unknown>> = []): Array<Record<string, unknown>> {
-  if (Array.isArray(node)) {
-    for (const child of node) collectQrNodes(child, out);
-    return out;
-  }
-  if (!node || typeof node !== 'object') return out;
-  const record = node as Record<string, unknown>;
-  if (record.type === 'barcode' && record.symbology === 'qr') out.push(record);
-  for (const value of Object.values(record)) {
-    if (value && typeof value === 'object') collectQrNodes(value, out);
-  }
-  return out;
-}
-
-/**
- * Invariant: a label QR carries only what `LABEL_QR_BINDINGS` allows for its class. Checked on the
- * TEMPLATE (a tenant custom template is author-controlled), before anything is evaluated.
- */
-export function assertAllowedLabelQrContent(ast: TemplateAst, labelClass: string): void {
-  const allowed = labelQrBindingsFor(labelClass);
-  for (const node of collectQrNodes(ast.layout)) {
-    const value = node.value as { type?: unknown; bindingId?: unknown } | undefined;
-    if (value?.type !== 'binding' || typeof value.bindingId !== 'string' || !allowed.includes(value.bindingId)) {
-      throw new LabelRenderError(
-        `A label QR code may only encode ${allowed.join(' or ')}; "${String(node.id ?? 'qr')}" encodes something else.`
-      );
-    }
+export function assertAllowedLabelQrContent(
+  ast: TemplateAst,
+  evaluation: TemplateEvaluationResult,
+  viewModel: LabelViewModel,
+  options: { locale?: string } = {}
+): void {
+  const qrNodes = findBarcodeNodes(ast).filter((node) => node.symbology === 'qr');
+  if (qrNodes.length === 0) return;
+  const sku = viewModel.labelClass === 'product-identity' ? viewModel.product?.sku ?? null : null;
+  const allowed = [viewModel.url, ...(sku ? [sku] : [])];
+  for (const node of qrNodes) {
+    const resolved = resolveTemplateExpressionValue(node.value, ast, evaluation, options);
+    const value = resolved == null ? '' : String(resolved).trim();
+    if (value.length === 0 || allowed.includes(value)) continue;
+    throw new LabelRenderError(
+      `A label QR code may only encode the record link${sku ? " or the product's SKU" : ''}; "${node.id}" encodes something else.`
+    );
   }
 }
 
@@ -212,9 +198,9 @@ export async function renderLabelBatchHtml(
     try {
       assertCanonicalLabelUrl(item.viewModel);
       const { ast, code } = resolveTemplateAst(item);
-      assertAllowedLabelQrContent(ast, item.viewModel.labelClass);
       const model = buildLabelModel(item.viewModel, options.tenantClient, ast.metadata?.labelSettings?.hiddenFields);
       const evaluation = evaluateTemplateAst(ast, model as unknown as Record<string, unknown>);
+      assertAllowedLabelQrContent(ast, evaluation, item.viewModel, { locale: options.locale });
       const { html, css } = await renderTemplateAstFragment(ast, evaluation, { locale: options.locale });
       const printSettings = ast.metadata?.printSettings;
       cells.push({

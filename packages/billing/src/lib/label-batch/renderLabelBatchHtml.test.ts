@@ -120,7 +120,7 @@ describe('renderLabelBatchHtml: product labels', () => {
     expect(html).toContain(LONG_SKU);
   });
 
-  it('lets a product QR carry the SKU, and refuses that binding on every other class', async () => {
+  it('lets a product QR carry the SKU, and refuses other content on every class', async () => {
     // A tenant clone that scans by SKU instead of by link: allowed for product-identity only.
     const skuQr = getStandardLabelTemplateAstByCode(STANDARD_LABEL_PRODUCT_QR_CODE)!;
     const code = (skuQr.layout as any).children[0].children[1].children[0];
@@ -132,20 +132,40 @@ describe('renderLabelBatchHtml: product labels', () => {
     );
     expect(ok.html).toContain('FTS-00064');
 
-    // The same binding on an asset label: the record URL is the only content allowed there.
+    // Anything else, on any class: the client name on an asset tag is readable text, not QR content.
     const assetAst = getStandardLabelTemplateAstByCode(STANDARD_LABEL_ASSET_CODE)!;
-    (assetAst.layout as any).children[0].children[1].children[1].value = { type: 'binding', bindingId: 'productSku' };
+    (assetAst.layout as any).children[0].children[1].children[1].value = { type: 'binding', bindingId: 'clientName' };
     const refusedBinding = await failureOf([
-      { ...asset(5, 'WL-WS-001'), templateCode: 'custom-asset-sku-qr', templateAst: assetAst },
+      { ...asset(5, 'WL-WS-001'), templateCode: 'custom-asset-client-qr', templateAst: assetAst },
     ]);
-    expect(refusedBinding.failures[0].message).toMatch(/may only encode recordUrl/);
+    expect(refusedBinding.failures[0].message).toMatch(/may only encode the record link;/);
 
-    // A literal (or any expression) is refused on every class, products included.
+    // A literal is refused on every class, products included (the SKU is the only relaxation).
     const literalAst = getStandardLabelTemplateAstByCode(STANDARD_LABEL_PRODUCT_QR_CODE)!;
     (literalAst.layout as any).children[0].children[1].children[0].value = { type: 'literal', value: 'secret' };
     const refusedLiteral = await failureOf([
       { ...product(6, 'FTS-00064'), templateCode: 'custom-literal-qr', templateAst: literalAst },
     ]);
-    expect(refusedLiteral.failures[0].message).toMatch(/may only encode recordUrl or productSku/);
+    expect(refusedLiteral.failures[0].message).toMatch(/record link or the product's SKU/);
+  });
+
+  it('prints a QR the designer authored as a path, the way it did before the allowlist', async () => {
+    // The designer exports a barcode Value of `{{label.recordUrl}}` as a path, not as a binding: what
+    // matters is that the code comes out as the canonical record URL.
+    const pathQr = getStandardLabelTemplateAstByCode(STANDARD_LABEL_PRODUCT_QR_CODE)!;
+    (pathQr.layout as any).children[0].children[1].children[0].value = { type: 'path', path: 'url' };
+    const printed = await renderLabelBatchHtml(
+      [{ ...product(7, 'FTS-00064'), templateCode: 'custom-path-qr', templateAst: pathQr }],
+      ONE_PER_PAGE
+    );
+    expect(printed.html).toContain('<svg');
+
+    const assetPathQr = getStandardLabelTemplateAstByCode(STANDARD_LABEL_ASSET_CODE)!;
+    (assetPathQr.layout as any).children[0].children[1].children[1].value = { type: 'path', path: 'url' };
+    const assetPrinted = await renderLabelBatchHtml(
+      [{ ...asset(8, 'WL-WS-001'), templateCode: 'custom-asset-path-qr', templateAst: assetPathQr }],
+      ONE_PER_PAGE
+    );
+    expect(assetPrinted.html).toContain('<svg');
   });
 });
