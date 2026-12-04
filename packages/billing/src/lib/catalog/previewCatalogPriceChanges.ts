@@ -24,12 +24,14 @@ import {
   normalizeProvenance,
   resolveEffectiveMemberQuantity,
   resolveFixedLineRate,
+  resolveMemberRate,
   toCalendarDate,
   type RateProvenance,
 } from '../billing/pricing/resolveFixedLineRate';
 import { isPeriodAlreadyInvoiced, type InvoicedPeriod } from '../billing/pricing/isPeriodAlreadyInvoiced';
 import {
   isFixedLineUnpriceable,
+  resolveFixedPlanLevelBaseRate,
   type FixedPlanServiceRow,
 } from '../billing/compute/computeFixedCharges';
 
@@ -147,20 +149,31 @@ function resolveInvoiceAlignedLineRate(
   const bundleServices = bundle.planServices.filter((service) => !isSeparatelyPricedMember(service));
   const separateServices = bundle.planServices.filter(isSeparatelyPricedMember);
 
-  const memberRateResolution = bundleServices.length > 0
-    ? resolveFixedLineRate(toResolverInput({
-        ...bundle,
-        planServices: bundleServices,
-        schedules: [],
-        catalogPrices,
-      }, period))
-    : null;
-
   const bundleResolution = bundleServices.length > 0
     ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period))
     : null;
+  // The fixed-charge calculator receives catalog prices independently of
+  // configuration overrides. Resolve that catalog fallback separately so an
+  // override that wins member-rate resolution does not hide a valid catalog
+  // price from the invoice bundle-fee calculation.
+  const catalogMemberRates = new Map(bundleServices.map((service) => [
+    service.config_id,
+    resolveMemberRate({
+      period,
+      currency: bundle.currency,
+      revisions: [],
+      catalogPrices,
+      tenantDefaultCurrency: bundle.tenantDefaultCurrency,
+    }, {
+      ...service,
+      service_base_rate: null,
+      base_rate_provenance: 'inherited',
+      configuration_custom_rate: null,
+      service_line_custom_rate: null,
+    }),
+  ]));
   const invoiceBundleServices: FixedPlanServiceRow[] = bundleServices.map((service) => {
-    const resolved = memberRateResolution?.perService.get(service.config_id);
+    const resolved = catalogMemberRates.get(service.config_id);
     const isCatalogRate = resolved?.source === 'catalog';
     const isLegacyCatalogRate = resolved?.source === 'catalog_legacy';
     const catalogRate = resolved && (isCatalogRate || isLegacyCatalogRate)
@@ -190,9 +203,23 @@ function resolveInvoiceAlignedLineRate(
     { contract_line_type: 'Fixed', custom_rate: bundle.line.custom_rate },
     invoiceBundleServices,
   );
-  const bundleRate = bundleServices.length > 0 && !unresolvedMemberBundleFee
-    ? bundleResolution?.line.rateCents ?? null
-    : bundleServices.length > 0 ? null : 0;
+  const invoiceBundleFee = bundleServices.length > 0
+    ? resolveFixedPlanLevelBaseRate({
+        clientContractLine: { custom_rate: invoiceLineCustomRate },
+        contractLineDetails: { contract_line_type: 'Fixed', custom_rate: bundle.line.custom_rate },
+        planServices: invoiceBundleServices,
+      })
+    : 0;
+  const invoiceBundleFeeCents = invoiceBundleFee === null ? null : Math.round(invoiceBundleFee * 100);
+  // Billing validates that the base fee resolves before applying a schedule.
+  // Once validated, an active schedule is the fee charged for this period.
+  const bundleRate = bundleServices.length === 0
+    ? 0
+    : unresolvedMemberBundleFee
+      ? null
+      : bundleResolution?.line.source === 'pricing_schedule'
+        ? bundleResolution.line.rateCents
+        : invoiceBundleFeeCents;
   const unresolvedBundleTotal = unresolvedMemberBundleFee || (bundleServices.length > 0 && bundleRate === null);
   const bundleOverrideApplies = bundleServices.length > 0 &&
     (bundleResolution?.line.source === 'line_override' || bundleResolution?.line.source === 'pricing_schedule');

@@ -936,13 +936,84 @@ describe('Catalog price resolution – fixed path', () => {
     expect(row).toMatchObject({ currentRateCents: 1300, newRateCents: 1700, deltaCents: 400 });
     expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
 
+    const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
     await updateCatalogPrice(context, memberServiceId, {
       rateCents: 1200,
       currency: 'CAD',
       effectiveDate: '2023-01-01',
     });
-    const invoice = await invoiceCycle('2023-01-01', '2023-02-01');
-    expect(invoice).toMatchObject({ subtotal: 1700, currencyCode: 'CAD' });
+    const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 1300, currencyCode: 'CAD' });
+    expect(invoiceAfterChange).toMatchObject({ subtotal: 1700, currencyCode: 'CAD' });
+  });
+
+  it('keeps an equal CAD catalog fee visible when a bundle configuration override wins member resolution', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
+    await setLineProvenance(context, contractLineId, 'inherited');
+    const bundleMember = await context.db('contract_line_services')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .whereNot('service_id', memberServiceId)
+      .first('service_id');
+    await updateCatalogPrice(context, bundleMember.service_id, {
+      rateCents: 500,
+      currency: 'CAD',
+      effectiveDate: '1970-01-01',
+    });
+    await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: bundleMember.service_id })
+      .update({ custom_rate: 500 });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
+    const row = preview.willChange.find((candidate) => candidate.contractLineId === contractLineId);
+    const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
+    await updateCatalogPrice(context, memberServiceId, {
+      rateCents: 1200,
+      currency: 'CAD',
+      effectiveDate: '2023-01-01',
+    });
+    const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
+
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 1300, currencyCode: 'CAD' });
+    expect(invoiceAfterChange).toMatchObject({ subtotal: 1700, currencyCode: 'CAD' });
+    expect(preview.excluded).toEqual([]);
+    expect(row).toMatchObject({ currentRateCents: 1300, newRateCents: 1700, deltaCents: 400 });
+    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
+  });
+
+  it('keeps a stored bundle share fixed when a bundled catalog sibling changes', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
+    await setLineProvenance(context, contractLineId, 'inherited');
+    const bundleConfig = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .whereNot('service_id', memberServiceId)
+      .first('config_id');
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant: context.tenantId, config_id: bundleConfig.config_id })
+      .update({ base_rate: 500, rate_provenance: 'custom', base_rate_basis: 'share' });
+    const siblingConfig = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
+      .first('config_id');
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant: context.tenantId, config_id: siblingConfig.config_id })
+      .update({ pricing_basis: 'bundle' });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-02-01');
+    const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
+    await updateCatalogPrice(context, memberServiceId, {
+      rateCents: 1200,
+      currency: 'CAD',
+      effectiveDate: '2023-02-01',
+    });
+    const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
+
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 500, currencyCode: 'CAD' });
+    expect(invoiceAfterChange).toMatchObject({ subtotal: 500, currencyCode: 'CAD' });
+    expect(preview.excluded).toEqual([]);
+    expect([...preview.custom, ...preview.willChange].find((row) => row.contractLineId === contractLineId))
+      .toMatchObject({ currentRateCents: 500, newRateCents: 500, deltaCents: 0 });
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
   });
 
   it('keeps a stored zero-cent bundle share billable with a changing unit member', async () => {
