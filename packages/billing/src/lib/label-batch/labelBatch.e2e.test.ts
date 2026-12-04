@@ -31,6 +31,9 @@ import { renderLabelBatchHtml, type LabelPrintItem } from './renderLabelBatchHtm
 import {
   STANDARD_LABEL_ASSET_CODE,
   STANDARD_LABEL_ASSET_CODE128_CODE,
+  STANDARD_LABEL_PRODUCT_CODE,
+  STANDARD_LABEL_PRODUCT_CODE128_CODE,
+  STANDARD_LABEL_PRODUCT_QR_CODE,
   STANDARD_LABEL_RMA_CODE,
   STANDARD_LABEL_STOCK_UNIT_CODE,
   STANDARD_LABEL_TICKET_WORK_TAG_CODE,
@@ -597,6 +600,129 @@ describe('label PDF end to end', () => {
         const cell = crop(rasters[0], mmToPx(p.leftMm), mmToPx(p.topMm), mmToPx(p.widthMm), mmToPx(p.heightMm));
         expect(edgeBandIsWhite(cell)).toBe(true);
         expect(decodeQr(cell)).toBe(item.viewModel.url);
+      }, 120_000);
+    }
+  });
+
+  describe('catalog product labels (alga-2026-0003522)', () => {
+    const SKU = 'FTS-00064';
+    const PRODUCT_3_5X1_125: LabelBatchLayout = { kind: 'one-per-page', pageSize: { width: 3.5, height: 1.125, unit: 'in' } };
+    const PRODUCT_2_25X1_25: LabelBatchLayout = { kind: 'one-per-page', pageSize: { width: 2.25, height: 1.25, unit: 'in' } };
+
+    const productItem = (n: number, templateCode: string, overrides: Partial<LabelViewModel> = {}): LabelPrintItem => {
+      const recordId = uuid(800 + n);
+      return {
+        templateCode,
+        viewModel: {
+          labelClass: 'product-identity',
+          entityType: 'product',
+          recordId,
+          url: recordUrl('product', recordId, BASE),
+          identifier: SKU,
+          code128Value: SKU,
+          title: 'Ubiquiti UniFi 6 Pro access point',
+          clientName: null,
+          detail: 'Ubiquiti',
+          secondaryIdentifier: null,
+          serialSuffix: null,
+          product: {
+            sku: SKU, manufacturerBarcode: '0810084691234', manufacturer: 'Ubiquiti', vendor: 'Pax8',
+            categoryLabel: 'Network hardware', unitOfMeasure: 'each', priceLine: 'USD 189.00',
+            storageLocation: 'Main Warehouse', forLine: 'Emerald City Dental \u00b7 SO-00042',
+          },
+          ...overrides,
+        } as LabelViewModel,
+      };
+    };
+
+    it('the QR URL is the canonical /msp/inventory/stock?productId= record URL', () => {
+      expect(productItem(1, STANDARD_LABEL_PRODUCT_CODE).viewModel.url).toBe(
+        `${BASE}/msp/inventory/stock?productId=${uuid(801)}`,
+      );
+    });
+
+    it('the 4x2in default prints both codes: Code 128 = the SKU, QR = the record URL', async () => {
+      const item = productItem(1, STANDARD_LABEL_PRODUCT_CODE);
+      const { html, pages, rasters } = await printLabels([item], ONE_PER_PAGE, 'product-default');
+      expect(pages).toHaveLength(1);
+      expect(pages[0].width).toBeCloseTo(4 * PT_PER_IN, 0);
+      expect(html).toContain(SKU);
+      expect(decodeCode128(rasters[0])).toBe(SKU);
+      expect(decodeQr(rasters[0])).toBe(item.viewModel.url);
+      expect(edgeBandIsWhite(rasters[0])).toBe(true);
+      // Price, storage location and the For line are shipped hidden, so they are not on the paper.
+      expect(html).not.toContain('USD 189.00');
+      expect(html).not.toContain('Main Warehouse');
+      expect(html).not.toContain('SO-00042');
+    }, 120_000);
+
+    it("the ticket's 3.5 x 1.125 in label prints the name, the SKU bars and the SKU text, and no QR", async () => {
+      const item = productItem(2, STANDARD_LABEL_PRODUCT_CODE128_CODE);
+      const { html, pages, rasters } = await printLabels([item], PRODUCT_3_5X1_125, 'product-code128');
+      expect(pages).toHaveLength(1);
+      expect(pages[0].width).toBeCloseTo(3.5 * PT_PER_IN, 0);
+      expect(pages[0].height).toBeCloseTo(1.125 * PT_PER_IN, 0);
+      expect(html).toContain('Ubiquiti UniFi 6 Pro access point');
+      expect(decodeCode128(rasters[0])).toBe(SKU);
+      expect(decodeQr(rasters[0])).toBeNull();
+      expect(edgeBandIsWhite(rasters[0], 2)).toBe(true);
+    }, 120_000);
+
+    it('the 2.25 x 1.25 in label prints a QR of the record URL beside the name and SKU', async () => {
+      const item = productItem(3, STANDARD_LABEL_PRODUCT_QR_CODE);
+      const { html, pages, rasters } = await printLabels([item], PRODUCT_2_25X1_25, 'product-qr');
+      expect(pages[0].width).toBeCloseTo(2.25 * PT_PER_IN, 0);
+      expect(pages[0].height).toBeCloseTo(1.25 * PT_PER_IN, 0);
+      expect(html).toContain(SKU);
+      expect(decodeQr(rasters[0])).toBe(item.viewModel.url);
+      expect(edgeBandIsWhite(rasters[0], 2)).toBe(true);
+    }, 120_000);
+
+    it('a QR bound to productSku decodes to exactly the SKU, nothing more', async () => {
+      // The one relaxation of "a QR is only the record URL", and only for product labels.
+      const ast = getStandardLabelTemplateAstByCode(STANDARD_LABEL_PRODUCT_QR_CODE)!;
+      const code = (ast.layout as any).children[0].children[1].children[0];
+      code.value = { type: 'binding', bindingId: 'productSku' };
+      const item = { ...productItem(4, STANDARD_LABEL_PRODUCT_QR_CODE), templateCode: 'custom-product-sku-qr', templateAst: ast };
+      const { rasters } = await printLabels([item], PRODUCT_2_25X1_25, 'product-sku-qr');
+      expect(decodeQr(rasters[0])).toBe(SKU);
+    }, 120_000);
+
+    it('prints a quantity of one product as adjacent labels, each code intact, in order', async () => {
+      const a = productItem(5, STANDARD_LABEL_PRODUCT_CODE);
+      const b = productItem(6, STANDARD_LABEL_PRODUCT_CODE, { identifier: 'FTS-00099', code128Value: 'FTS-00099' });
+      const items = [a, a, b, b];
+      const { geometry, rasters } = await printLabels(items, LETTER_2X5, 'product-quantity');
+      geometry.placements.forEach((placement, index) => {
+        const cell = crop(rasters[0], mmToPx(placement.leftMm), mmToPx(placement.topMm), mmToPx(placement.widthMm), mmToPx(placement.heightMm));
+        expect(decodeCode128(cell)).toBe(items[index].viewModel.code128Value);
+        expect(decodeQr(cell)).toBe(items[index].viewModel.url);
+      });
+    }, 120_000);
+
+    for (const [layoutName, templateCode, layout, hasBars] of [
+      ['4x2in', STANDARD_LABEL_PRODUCT_CODE, ONE_PER_PAGE, true],
+      ['3.5x1.125in', STANDARD_LABEL_PRODUCT_CODE128_CODE, PRODUCT_3_5X1_125, true],
+      ['2.25x1.25in', STANDARD_LABEL_PRODUCT_QR_CODE, PRODUCT_2_25X1_25, false],
+    ] as const) {
+      it(`worst-case long product data stays inside the label and clear of the codes (${layoutName})`, async () => {
+        // A 25-character SKU is the longest the 84 mm bars hold at the 0.25 mm minimum module.
+        const longSku = 'ABCDEFGHIJKLMNOPQRSTUVWXY';
+        const item = productItem(7, templateCode, {
+          identifier: longSku,
+          code128Value: longSku,
+          title: LONG_TITLE,
+          detail: LONG_DETAIL,
+        });
+        const { html } = await renderLabelBatchHtml([item, item], layout, { tenantClient: { name: 'Example MSP', logoUrl: null } });
+        for (const report of await measureContainment(html)) {
+          expect(report.outside).toEqual([]);
+          expect(report.overBarcode).toEqual([]);
+        }
+        const { rasters } = await printLabels([item], layout, `product-contain-${layoutName}`);
+        // The longest SKU the bars hold still scans; the QR-only label has no bars to check.
+        if (hasBars) expect(decodeCode128(rasters[0])).toBe(longSku);
+        expect(rasters).toHaveLength(1);
       }, 120_000);
     }
   });

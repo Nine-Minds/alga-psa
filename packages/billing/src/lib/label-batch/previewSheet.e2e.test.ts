@@ -6,7 +6,7 @@
  * skips, without one.
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { LABEL_CLASS_ENTITY_TYPE, recordUrl, type LabelViewModel, type TemplateAst } from '@alga-psa/types';
+import { LABEL_CLASS_ENTITY_TYPE, customPageSizeToMm, recordUrl, type LabelViewModel, type TemplateAst } from '@alga-psa/types';
 
 import { browserPoolService } from '../../services/browserPoolService';
 import { evaluateTemplateAst } from '../invoice-template-ast/evaluator';
@@ -20,7 +20,7 @@ import {
   STANDARD_LABEL_TEMPLATE_ASTS,
   getStandardLabelTemplateAstByCode,
 } from '../label-template-ast/standardTemplates';
-import { renderLabelBatchHtml } from './renderLabelBatchHtml';
+import { buildLabelModel, renderLabelBatchHtml } from './renderLabelBatchHtml';
 
 const BASE = 'https://psa.example.com';
 const ENTITY_BY_CLASS = LABEL_CLASS_ENTITY_TYPE;
@@ -71,7 +71,7 @@ async function measure(html: string, media: 'screen' | 'print', frameSelector: s
 const viewModelFor = (code: string): LabelViewModel => {
   const labelClass = LABEL_CLASS_BY_STANDARD_CODE[code];
   const entityType = ENTITY_BY_CLASS[labelClass];
-  const sample = buildSampleLabelViewModel();
+  const sample = buildSampleLabelViewModel(labelClass);
   const options = entityType === 'staging_container' ? { projectId: SAMPLE_PROJECT_ID } : {};
   const sequence = labelClass === 'staging-container' ? { n: 3, total: 5 } : null;
   return { ...sample, labelClass, entityType, sequence, url: recordUrl(entityType, sample.recordId, BASE, options) } as LabelViewModel;
@@ -88,28 +88,43 @@ describe('designer preview sheet matches the printed label cell', () => {
   });
 
   for (const code of Object.keys(STANDARD_LABEL_TEMPLATE_ASTS)) {
-    it(`${code}: same 4 x 2 in sheet, same clipping, every node in the same place`, async () => {
+    it(`${code}: same sheet as its own label size, same clipping, every node in the same place`, async () => {
       const ast = getStandardLabelTemplateAstByCode(code) as TemplateAst;
       const viewModel = viewModelFor(code);
+      // Each template declares the thermal label it is designed for; the preview sheet is that label,
+      // whatever size it is (4 x 2 in for most, 3.5 x 1.125 in and 2.25 x 1.25 in for the small product ones).
+      const printSettings = ast.metadata!.printSettings!;
+      const pageSize = printSettings.customPageSize!;
+      const { widthMm, heightMm } = customPageSizeToMm(pageSize);
+      const cssPx = (mm: number) => (mm / 25.4) * 96;
+      const sheetW = cssPx(widthMm);
+      const sheetH = cssPx(heightMm);
+      const marginPx = cssPx(printSettings.marginMm ?? 0);
 
-      const evaluation = evaluateTemplateAst(ast, viewModel as unknown as Record<string, unknown>);
+      // The designer preview shows what the label prints, so it evaluates the same model the print path
+      // builds: hidden fields nulled (the opt-in product lines), display lines derived.
+      const previewModel = buildLabelModel(viewModel, viewModel.tenantClient, ast.metadata?.labelSettings?.hiddenFields);
+      const evaluation = evaluateTemplateAst(ast, previewModel as unknown as Record<string, unknown>);
       const previewHtml = await renderTemplateAstHtmlDocument(ast, evaluation, {
         title: 'Preview',
         previewSheet: resolveTemplatePreviewSheetFromAst(ast, getDocumentTypeRegistryEntry('work-tag').printGeometry)!,
       });
       const printed = await renderLabelBatchHtml([{ templateCode: code, viewModel }], {
         kind: 'one-per-page',
-        pageSize: { width: 4, height: 2, unit: 'in' },
+        pageSize,
       });
 
       const preview = await measure(previewHtml, 'screen', `.${PREVIEW_SHEET_CLASS}`);
       const paper = await measure(printed.html, 'print', '.label-cell');
 
-      // The sheet IS the label: 4 x 2 in at 96 CSS px/in, clipped like the cell.
-      expect(preview.frame.w).toBeCloseTo(384, 1);
-      expect(preview.frame.h).toBeCloseTo(192, 1);
-      expect(paper.frame.w).toBeCloseTo(384, 1);
-      expect(paper.frame.h).toBeCloseTo(192, 1);
+      // Within a pixel: an inch size travels through mm and the browser rounds to device pixels.
+      const nearly = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThan(1.5);
+
+      // The sheet IS the label, at 96 CSS px/in, clipped like the cell.
+      nearly(preview.frame.w, sheetW);
+      nearly(preview.frame.h, sheetH);
+      nearly(paper.frame.w, sheetW);
+      nearly(paper.frame.h, sheetH);
       expect(preview.frame.overflow).toBe('hidden');
       expect(paper.frame.overflow).toBe('hidden');
 
@@ -117,10 +132,10 @@ describe('designer preview sheet matches the printed label cell', () => {
       const root = paper.nodes.root;
       expect(root).toBeDefined();
       expect(preview.guide).not.toBeNull();
-      expect(preview.guide!.x).toBeCloseTo(11, 0);
-      expect(preview.guide!.y).toBeCloseTo(11, 0);
-      expect(preview.guide!.w).toBeCloseTo(384 - 22, 0);
-      expect(preview.guide!.h).toBeCloseTo(192 - 22, 0);
+      nearly(preview.guide!.x, marginPx);
+      nearly(preview.guide!.y, marginPx);
+      nearly(preview.guide!.w, sheetW - 2 * marginPx);
+      nearly(preview.guide!.h, sheetH - 2 * marginPx);
 
       // Every node the template renders is in the same place, at the same size, in both.
       const ids = Object.keys(paper.nodes);

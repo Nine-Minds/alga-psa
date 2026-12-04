@@ -28,6 +28,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { PoLandedCostDialog } from './PoLandedCostDialog';
 import type {
   ColumnDefinition,
@@ -84,6 +85,19 @@ interface ReceiveLineForm {
   location_id: string;
   quantity: string;
   serials: string; // newline-separated serial numbers; only used for serialized products
+}
+
+/**
+ * What was just received, offered for labelling. Receiving IS the moment stock gets labelled, so the
+ * quantity and the receiving location are already known and need not be typed again. A serialized line
+ * also offers the existing per-unit stock-unit labels for the units it created.
+ */
+interface ReceivedForLabels {
+  serviceId: string;
+  productName: string;
+  quantity: number;
+  locationId: string;
+  unitIds: string[];
 }
 
 const RECEIVABLE_STATUSES = new Set(['open', 'partially_received']);
@@ -189,6 +203,8 @@ export function PurchaseOrdersManager({
   const [landedCostPo, setLandedCostPo] = useState<IPurchaseOrder | null>(null);
 
   // Receive flow state.
+  const [received, setReceived] = useState<ReceivedForLabels | null>(null);
+  const [labelClass, setLabelClass] = useState<'product-identity' | 'stock-unit-identity' | null>(null);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [receivePo, setReceivePo] = useState<IPurchaseOrder | null>(null);
   const [locations, setLocations] = useState<IStockLocation[]>([]);
@@ -405,6 +421,7 @@ export function PurchaseOrdersManager({
       }
       setReceiveForms(forms);
       setReceivePo(full);
+      setReceived(null);
     } catch (e) {
       toast.error(errMessage(e, t('purchaseOrders.loadOneFailed', "Couldn't load the purchase order.")));
       setReceiveOpen(false);
@@ -447,6 +464,13 @@ export function PurchaseOrdersManager({
         await reload();
         return;
       }
+      setReceived({
+        serviceId: line.service_id,
+        productName: productName(line.service_id),
+        quantity,
+        locationId: rf.location_id,
+        unitIds: (result.units ?? []).map((unit) => unit.unit_id),
+      });
       if (result.over_receipt) {
         toast(t('purchaseOrders.overReceived', "Received {{quantity}}. You've now received more than was ordered.", { quantity }), { icon: '⚠️' });
       } else {
@@ -824,6 +848,40 @@ export function PurchaseOrdersManager({
         id="receive-po-dialog"
       >
         <div className="space-y-4 p-1">
+          {received && (
+            <div
+              id="receive-print-labels-offer"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2"
+            >
+              <p className="text-sm text-blue-900">
+                {t('purchaseOrders.labels.offer', 'Received {{quantity}} × {{product}}. Print labels for it?', {
+                  quantity: received.quantity,
+                  product: received.productName,
+                })}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  id="receive-print-product-labels"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLabelClass('product-identity')}
+                >
+                  {t('purchaseOrders.labels.printProduct', 'Print product labels')}
+                </Button>
+                {/* Serialized receipts also get the existing per-unit labels, one per serial. */}
+                {received.unitIds.length > 0 && (
+                  <Button
+                    id="receive-print-unit-labels"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLabelClass('stock-unit-identity')}
+                  >
+                    {t('purchaseOrders.labels.printUnits', 'Print unit labels ({{count}})', { count: received.unitIds.length })}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           {!receivePo ? (
             <p className="text-sm text-gray-500">{t('purchaseOrders.loadingPo', 'Loading purchase order…')}</p>
           ) : (receivePo.lines ?? []).length === 0 ? (
@@ -907,6 +965,28 @@ export function PurchaseOrdersManager({
           </div>
         </div>
       </Dialog>
+
+      {/* Quantity and location come from the receipt, so nothing is retyped at the bench. */}
+      <LabelPrintDialog
+        isOpen={labelClass !== null && received !== null}
+        onClose={() => setLabelClass(null)}
+        labelClass={labelClass ?? 'product-identity'}
+        ids={
+          received === null
+            ? []
+            : labelClass === 'stock-unit-identity'
+              ? received.unitIds
+              : [received.serviceId]
+        }
+        {...(received !== null && labelClass === 'product-identity'
+          ? {
+              recordLabels: { [received.serviceId]: received.productName },
+              defaultQuantities: { [received.serviceId]: received.quantity },
+              locationId: received.locationId,
+            }
+          : {})}
+        idPrefix="receive-label-print"
+      />
 
       <PoLandedCostDialog
         po={landedCostPo}

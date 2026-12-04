@@ -19,7 +19,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, Pen, Archive, RotateCcw, Trash2 } from 'lucide-react';
+import { MoreVertical, Pen, Archive, RotateCcw, Trash2, Tag } from 'lucide-react';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 
 import {
   getServiceTypesForSelection,
@@ -103,6 +104,8 @@ const ProductsManager: React.FC = () => {
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  // Barcode / QR labels for the shelf or the bin. One product from the row menu, the selection in bulk.
+  const [labelProductIds, setLabelProductIds] = useState<string[]>([]);
 
 
   const categoryNameById = useMemo(() => {
@@ -265,6 +268,19 @@ const ProductsManager: React.FC = () => {
     setIsEditOpen(true);
   };
 
+  const productLabelNames = useMemo(
+    () =>
+      products.reduce<Record<string, string>>((acc, product) => {
+        if (product.service_id) {
+          acc[product.service_id] = product.sku
+            ? `${product.service_name} \u2014 ${product.sku}`
+            : product.service_name;
+        }
+        return acc;
+      }, {}),
+    [products]
+  );
+
   const formatTaxRateLabel = (rate: ITaxRate) => {
     const descriptionPart = rate.description || rate.region_code || t('common.notAvailable', { defaultValue: 'N/A' });
     const percentageValue = typeof rate.tax_percentage === 'string' ? parseFloat(rate.tax_percentage) : Number(rate.tax_percentage);
@@ -419,6 +435,17 @@ const ProductsManager: React.FC = () => {
             >
               <Pen size={14} className="mr-2" />
               {t('products.actions.edit', { defaultValue: 'Edit' })}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              id={`products-print-label-${record.service_id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLabelProductIds([record.service_id]);
+              }}
+              className="flex items-center"
+            >
+              <Tag size={14} className="mr-2" />
+              {t('products.actions.printLabel', { defaultValue: 'Print label' })}
             </DropdownMenuItem>
             <DropdownMenuItem
               id={`products-archive-${record.service_id}`}
@@ -828,6 +855,13 @@ const ProductsManager: React.FC = () => {
         })}
         actions={[
           {
+            id: 'print-labels',
+            label: t('products.bulk.actions.printLabels', { defaultValue: 'Print labels' }),
+            icon: <Tag className="h-4 w-4" />,
+            disabled: isBulkProcessing,
+            onClick: () => setLabelProductIds(Array.from(selectedProductIds)),
+          },
+          {
             id: 'archive',
             label: t('products.bulk.actions.archive', { defaultValue: 'Archive' }),
             icon: <Archive className="h-4 w-4" />,
@@ -868,6 +902,15 @@ const ProductsManager: React.FC = () => {
         confirmLabel={t('products.bulk.actions.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isBulkProcessing}
+      />
+
+      <LabelPrintDialog
+        isOpen={labelProductIds.length > 0}
+        onClose={() => setLabelProductIds([])}
+        labelClass="product-identity"
+        ids={labelProductIds}
+        recordLabels={productLabelNames}
+        idPrefix="products-label-print"
       />
 
       <QuickAddProduct

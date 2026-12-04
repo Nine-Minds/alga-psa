@@ -141,8 +141,12 @@ export const productLabelViewModelProvider: LabelViewModelProvider = {
     });
     const rows = (await query) as ProductLabelRow[];
 
-    const settings = await facade.table('default_billing_settings').first('default_currency_code');
-    const defaultCurrency = (settings as { default_currency_code?: string | null } | undefined)?.default_currency_code ?? null;
+    // Only needed for a product with no price row of its own; a bare amount is not printed.
+    let defaultCurrency: string | null = null;
+    if (rows.some((row) => !row.price_currency)) {
+      const settings = await facade.table('default_billing_settings').first('default_currency_code');
+      defaultCurrency = (settings as { default_currency_code?: string | null } | undefined)?.default_currency_code ?? null;
+    }
 
     const byId = new Map<string, ProductLabelRow>();
     for (const row of rows) {

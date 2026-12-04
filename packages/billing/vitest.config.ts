@@ -90,6 +90,7 @@ export default defineConfig({
       // same reason as the suites above.
       'src/components/settings/billing/ServiceCatalogManager.search.contract.test.tsx',
       'src/components/settings/billing/ProductsManager.bulkActions.contract.test.tsx',
+      'src/components/settings/billing/ProductsManager.printLabels.test.tsx',
       // Server-side sorting on both catalog lists — listed for the same reason as
       // the suites above.
       'src/components/settings/billing/catalogSorting.contract.test.tsx',

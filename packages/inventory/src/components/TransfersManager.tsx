@@ -8,6 +8,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -21,6 +22,7 @@ import { toast } from 'react-hot-toast';
 import type { ColumnDefinition, IStockTransfer, IStockLocation } from '@alga-psa/types';
 import {
   listTransfers,
+  getTransfer,
   dispatchTransfer,
   computeLoadList,
   receiveTransfer,
@@ -92,6 +94,11 @@ export function TransfersManager({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  // Product labels for what is on a transfer: the optional "For" line names the destination location.
+  const [labelTransfer, setLabelTransfer] = useState<{
+    transferId: string;
+    quantities: Record<string, number>;
+  } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<IStockTransfer | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [loadListOpen, setLoadListOpen] = useState(false);
@@ -344,6 +351,27 @@ export function TransfersManager({
     }
   };
 
+  // The list rows carry no lines, so the products on a transfer are loaded when labels are asked for.
+  const openTransferLabels = useCallback(
+    async (transfer: IStockTransfer) => {
+      const full = await getTransfer(transfer.transfer_id);
+      if (isActionMessageError(full) || isActionPermissionError(full)) {
+        toast.error(getErrorMessage(full));
+        return;
+      }
+      const quantities: Record<string, number> = {};
+      for (const line of full?.lines ?? []) {
+        quantities[line.service_id] = (quantities[line.service_id] ?? 0) + Math.max(1, Number(line.quantity) || 1);
+      }
+      if (Object.keys(quantities).length === 0) {
+        toast.error(t('transfers.labels.noLines', 'This transfer has no lines to label.'));
+        return;
+      }
+      setLabelTransfer({ transferId: transfer.transfer_id, quantities });
+    },
+    [t],
+  );
+
   const locationOptions = locations.map((l) => ({ value: l.location_id, label: l.name }));
   const loadListHasQty = loadListResult?.rows.some((row) => Number(row.load_qty) > 0) ?? false;
 
@@ -366,6 +394,14 @@ export function TransfersManager({
       dataIndex: 'transfer_id',
       render: (_: any, rec: IStockTransfer) => (
         <div className="flex gap-2">
+          <Button
+            id={`print-transfer-labels-${rec.transfer_id}`}
+            variant="ghost"
+            size="sm"
+            onClick={() => { void openTransferLabels(rec); }}
+          >
+            {t('transfers.printLabels', 'Print labels')}
+          </Button>
           {rec.status === 'dispatched' && (
             <Button
               id={`receive-transfer-${rec.transfer_id}`}
@@ -411,6 +447,22 @@ export function TransfersManager({
       </div>
 
       <DataTable id="transfers-table" data={transfers} columns={columns} />
+
+      {/* The "For" line is off in every shipped template; a tenant template that shows it gets
+          "For To {destination}" from the transfer. */}
+      <LabelPrintDialog
+        isOpen={labelTransfer !== null}
+        onClose={() => setLabelTransfer(null)}
+        labelClass="product-identity"
+        ids={labelTransfer ? Object.keys(labelTransfer.quantities) : []}
+        {...(labelTransfer
+          ? {
+              defaultQuantities: labelTransfer.quantities,
+              productContext: { transferId: labelTransfer.transferId },
+            }
+          : {})}
+        idPrefix="transfer-label-print"
+      />
 
       <Dialog
         isOpen={dialogOpen}
