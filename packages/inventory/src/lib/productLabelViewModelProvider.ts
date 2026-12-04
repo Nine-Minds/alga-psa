@@ -44,6 +44,58 @@ interface ProductLabelRow {
   price_currency: string | null;
 }
 
+/** One `service_prices` row, as the catalog reads it. */
+export interface ProductPriceRow {
+  service_id: string;
+  rate: string | number | null;
+  currency_code: string | null;
+  effective_date: string | Date | null;
+  display_order: number | null;
+}
+
+/** `calendarDateOf` from the catalog reader: a date column, a timestamp or nothing, as `YYYY-MM-DD`. */
+const calendarDate = (value: string | Date | null | undefined): string => {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '1970-01-01' : value.toISOString().slice(0, 10);
+  }
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value ?? ''));
+  return match ? match[1] : '1970-01-01';
+};
+
+export const todayCalendarDate = (): string => new Date().toISOString().slice(0, 10);
+
+/**
+ * The one price a label shows, resolved exactly as `splitServicePricesByEffectiveDate` + `prices[0]`
+ * does in packages/billing/src/models/service.ts: per currency keep the NEWEST row already in effect
+ * (a future-dated row is a scheduled change, never today's price), then take the primary currency —
+ * lowest `display_order` of the rows that are current, then the first currency code.
+ *
+ * The order matters and cannot be done in SQL as one `ORDER BY`: sorting by `display_order` first lets
+ * a superseded row of the same currency outrank its own successor, which would print last year's rate.
+ * The rule is mirrored rather than imported because `@alga-psa/inventory` does not depend on
+ * `@alga-psa/billing` (billing reaches inventory, not the other way round).
+ */
+export function primaryCurrentPrice(
+  rows: readonly ProductPriceRow[],
+  asOf: string = todayCalendarDate()
+): ProductPriceRow | null {
+  const currentByCurrency = new Map<string, ProductPriceRow>();
+  for (const row of rows) {
+    const currency = trimmed(row.currency_code);
+    if (!currency) continue;
+    const effective = calendarDate(row.effective_date);
+    if (effective > asOf) continue;
+    const existing = currentByCurrency.get(currency);
+    if (!existing || calendarDate(existing.effective_date) <= effective) currentByCurrency.set(currency, row);
+  }
+  const current = [...currentByCurrency.values()].sort(
+    (a, b) =>
+      (a.display_order ?? 0) - (b.display_order ?? 0) ||
+      String(a.currency_code).localeCompare(String(b.currency_code))
+  );
+  return current[0] ?? null;
+}
+
 /** "USD 129.00" — a bare number on a label says nothing, so a price with no currency is not printed. */
 export function productPriceLine(
   row: Pick<ProductLabelRow, 'default_rate' | 'price_rate' | 'price_currency'>,
@@ -109,7 +161,7 @@ export const productLabelViewModelProvider: LabelViewModelProvider = {
     const { knex } = await createTenantKnex(context.tenant);
     const facade = tenantDb(knex, context.tenant);
 
-    const query = facade
+    const catalogRows = (await facade
       .table('service_catalog as sc')
       .whereIn('sc.service_id', [...ids])
       .where('sc.item_kind', 'product')
@@ -122,30 +174,42 @@ export const productLabelViewModelProvider: LabelViewModelProvider = {
         'sc.vendor',
         'sc.product_category',
         'sc.unit_of_measure',
-        'sc.default_rate',
-        'sp.rate as price_rate',
-        'sp.currency_code as price_currency'
-      );
-    // `service_prices` is effective-dated and multi-currency, so a plain equality join would fan a
-    // product out across every historical price. Take the one row every other catalog reader calls the
-    // price: the primary currency (display_order 0, then the first currency), and inside it the NEWEST row
-    // already in effect — a superseded row shares its currency's display_order, so only the date separates
-    // them (see splitServicePricesByEffectiveDate).
-    facade.tenantJoinFirstMatching(query, 'service_prices', 'sp', 'sc.service_id', 'service_id', {
-      type: 'left',
-      rootTenantColumn: 'sc.tenant',
-      where: (priced, alias) => {
-        priced.where((builder) => {
-          builder.whereNull(`${alias}.effective_date`).orWhere(`${alias}.effective_date`, '<=', knex.fn.now());
-        });
-      },
-      orderBy: [
-        { column: 'display_order', order: 'asc' },
-        { column: 'currency_code', order: 'asc' },
-        { column: 'effective_date', order: 'desc' },
-      ],
+        'sc.default_rate'
+      )) as Array<Omit<ProductLabelRow, 'price_rate' | 'price_currency'>>;
+
+    // `service_prices` is effective-dated and multi-currency, so the rows are read in the catalog
+    // reader's own order and reduced to one price per product by the catalog's own rule (see
+    // primaryCurrentPrice). A caller without `service:read` never reads pricing at all.
+    const priceByProduct = new Map<string, ProductPriceRow>();
+    if (canReadPricing && catalogRows.length > 0) {
+      const priceRows = (await facade
+        .table('service_prices')
+        .whereIn(
+          'service_id',
+          catalogRows.map((row) => row.service_id)
+        )
+        .select('service_id', 'rate', 'currency_code', 'effective_date', 'display_order')
+        .orderBy([{ column: 'display_order' }, { column: 'currency_code' }])) as ProductPriceRow[];
+      const byProduct = new Map<string, ProductPriceRow[]>();
+      for (const row of priceRows) {
+        const list = byProduct.get(row.service_id);
+        if (list) list.push(row);
+        else byProduct.set(row.service_id, [row]);
+      }
+      for (const [serviceId, list] of byProduct) {
+        const price = primaryCurrentPrice(list);
+        if (price) priceByProduct.set(serviceId, price);
+      }
+    }
+
+    const rows: ProductLabelRow[] = catalogRows.map((row) => {
+      const price = priceByProduct.get(row.service_id);
+      return {
+        ...row,
+        price_rate: price?.rate ?? null,
+        price_currency: price?.currency_code ?? null,
+      };
     });
-    const rows = (await query) as ProductLabelRow[];
 
     // Only needed for a product with no price row of its own; a bare amount is not printed.
     let defaultCurrency: string | null = null;
