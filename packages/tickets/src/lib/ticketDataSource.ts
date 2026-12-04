@@ -123,6 +123,7 @@ import type {
   addTicketMaterial,
   deleteTicketMaterial,
   updateTicketMaterial,
+  listClientActiveContractsForMaterial,
   searchServiceCatalogForPicker,
   getTicketCatalogCategories,
   getServicePrices,
@@ -620,6 +621,7 @@ export interface TicketMaterialMethods {
   addTicketMaterial: typeof addTicketMaterial;
   deleteTicketMaterial: typeof deleteTicketMaterial;
   updateTicketMaterial?: typeof updateTicketMaterial;
+  listClientActiveContractsForMaterial?: typeof listClientActiveContractsForMaterial;
   searchServiceCatalogForPicker: typeof searchServiceCatalogForPicker;
   /** Alternate sources opt in with their own catalog category loader. */
   getTicketCatalogCategories?: typeof getTicketCatalogCategories;
@@ -786,6 +788,9 @@ export function composeTicketDataSource(
   }
   if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.updateTicketMaterial) {
     merged.materials = { ...(merged.materials as TicketMaterialMethods), updateTicketMaterial: undefined };
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.listClientActiveContractsForMaterial) {
+    merged.materials = { ...(merged.materials as TicketMaterialMethods), listClientActiveContractsForMaterial: undefined };
   }
   if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.getTicketCatalogCategories) {
     merged.materials = { ...(merged.materials as TicketMaterialMethods), getTicketCatalogCategories: undefined };

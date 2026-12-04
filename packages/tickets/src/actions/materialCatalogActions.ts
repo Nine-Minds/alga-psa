@@ -3,7 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import type { IService, IServicePrice, ITicketMaterial, IStockUnit, AssetOwnership } from '@alga-psa/types';
+import type { IService, IServicePrice, ITicketMaterial, IStockUnit, TicketMaterialBillingMode, AssetOwnership } from '@alga-psa/types';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
@@ -11,6 +11,8 @@ import {
   deleteMaterial,
   listMaterials,
   MaterialValidationError,
+  queryActiveClientContracts,
+  validateTicketMaterialBilling,
   queryAvailableStockUnits,
   queryCatalogPickerItems,
   queryServicePrices,
@@ -207,6 +209,8 @@ export const addTicketMaterial = withAuth(async (
     currency_code: string;
     description?: string | null;
     unit_id?: string | null; // serialized: the picked stock unit to deliver
+    billing_mode?: TicketMaterialBillingMode;
+    contract_id?: string | null;
     /** Set only after the user confirmed a stockConflict result with overrideable=true. */
     allow_reserved_override?: boolean;
     /** Serialized: ownership for the created asset; omit to use the product default. */
@@ -257,6 +261,25 @@ export const listAvailableStockUnitsForMaterial = withAuth(async (
   });
 });
 
+/** Active contracts assigned to a client, for the ticket-material contract picker. */
+export const listClientActiveContractsForMaterial = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<Array<{ contract_id: string; contract_name: string }> | TicketMaterialActionError> => {
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: MSP ticket access required');
+  }
+  if (!await hasPermission(user, 'ticket', 'read')) {
+    return permissionError('Permission denied: ticket read required');
+  }
+  if (!z.string().uuid().safeParse(clientId).success) {
+    return actionError('A valid client is required.', 'features/tickets:errors.material.invalidClient');
+  }
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, (trx: Knex.Transaction) => queryActiveClientContracts(trx, tenant, clientId));
+});
+
 export const deleteTicketMaterial = withAuth(async (
   user,
   { tenant },
@@ -289,7 +312,14 @@ export const deleteTicketMaterial = withAuth(async (
 });
 
 export const updateTicketMaterial = withAuth(async (
-  user, { tenant }, materialId: string, input: { quantity: number; description: string },
+  user, { tenant }, materialId: string,
+  input: {
+    quantity: number;
+    description: string;
+    rate?: number;
+    billing_mode?: TicketMaterialBillingMode;
+    contract_id?: string | null;
+  },
 ) => {
   if (!isMspPrincipalUserType(user.user_type)) {
     return permissionError('Permission denied: MSP ticket access required');
@@ -300,6 +330,9 @@ export const updateTicketMaterial = withAuth(async (
   const parsed = z.object({
     quantity: z.number().int().min(1).max(2147483647),
     description: z.string().trim().max(2000),
+    rate: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    billing_mode: z.enum(['billable', 'non_billable', 'contract_covered']).optional(),
+    contract_id: z.string().uuid().nullable().optional(),
   }).safeParse(input);
   if (!parsed.success || !z.string().uuid().safeParse(materialId).success) {
     return actionError('Enter a positive whole-number quantity and a description of at most 2,000 characters.', 'features/tickets:chargeEdit.errors.invalidInput');
@@ -317,7 +350,25 @@ export const updateTicketMaterial = withAuth(async (
       if (!material || material.is_billed) {
         throw new CodedError('Billed or removed entries cannot be edited. Refresh and try again.', 'TICKET_MATERIAL_EDIT', 'features/tickets:chargeEdit.errors.notEditable');
       }
-      if (!Number.isSafeInteger(Number(material.rate) * parsed.data.quantity)) {
+      // Effective values: input when supplied, otherwise the stored row. Same rules as addMaterial.
+      const { rate: inputRate, billing_mode: inputMode, contract_id: inputContract, ...editable } = parsed.data;
+      const effectiveMode = inputMode ?? material.billing_mode ?? 'billable';
+      // Leaving contract_covered clears the stored contract unless a (then-rejected) one is supplied.
+      const effectiveContract = inputContract !== undefined
+        ? inputContract
+        : (effectiveMode === 'contract_covered' ? material.contract_id ?? null : null);
+      // Moving to a zero-rate mode without a rate zeroes the stored rate; a supplied positive rate is rejected.
+      const effectiveRate = inputRate ?? (effectiveMode === 'billable' ? Number(material.rate) : 0);
+      // A covered row keeps the contract it was attributed to: "active and assigned" is checked when a
+      // contract is attached or changed, not on every later edit, so a contract that has since expired
+      // or been unassigned never blocks a quantity or description fix on the row it already covers.
+      const keepsStoredContract = effectiveMode === 'contract_covered'
+        && effectiveContract !== null && effectiveContract === (material.contract_id ?? null);
+      const validated = await validateTicketMaterialBilling(trx, tenant, material.client_id ?? null, {
+        billing_mode: effectiveMode, rate: effectiveRate, contract_id: keepsStoredContract ? null : effectiveContract,
+      });
+      const billing = { ...validated, contract_id: keepsStoredContract ? effectiveContract : validated.contract_id };
+      if (!Number.isSafeInteger(billing.rate * parsed.data.quantity)) {
         throw new CodedError('This quantity would exceed the supported total amount.', 'TICKET_MATERIAL_EDIT', 'features/tickets:chargeEdit.errors.amountTooLarge');
       }
       let pendingStockLow: Awaited<ReturnType<typeof collectStockLowSignalAfterConsume>> = null;
@@ -369,7 +420,11 @@ export const updateTicketMaterial = withAuth(async (
         }
       }
       await db.table('ticket_materials').where({ ticket_material_id: materialId, is_billed: false })
-        .update({ ...parsed.data, description: parsed.data.description || null, updated_at: new Date().toISOString() });
+        .update({
+          ...editable, description: editable.description || null,
+          rate: billing.rate, billing_mode: billing.billing_mode, contract_id: billing.contract_id,
+          updated_at: new Date().toISOString(),
+        });
       return pendingStockLow;
     });
     if (signal) await publishInventoryEvent('INVENTORY_STOCK_LOW', signal);

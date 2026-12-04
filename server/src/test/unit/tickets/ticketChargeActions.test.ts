@@ -34,6 +34,8 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('@alga-psa/inventory/lib', () => ({
   MaterialValidationError: class extends Error {},
+  validateTicketMaterialBilling: async (_trx: unknown, _tenant: string, _client: unknown, fields: object) => fields,
+  queryActiveClientContracts: vi.fn(),
   recordStockConsumption: mocks.consume,
   recordStockMovement: mocks.movement,
   collectStockLowSignalAfterConsume: mocks.signal,
@@ -315,6 +317,7 @@ describe('ticket material editing', () => {
     expect(mocks.movement).not.toHaveBeenCalled();
     expect(tables.ticket_materials.update).toHaveBeenCalledWith({
       quantity: 4, description: 'Changed', updated_at: expect.any(String),
+      rate: 2500, billing_mode: 'billable', contract_id: null,
     });
   });
 

@@ -44,6 +44,8 @@ vi.mock('@alga-psa/inventory/lib', () => ({
   deleteMaterial: (...args: any[]) => h.deleteMaterial(...args),
   listMaterials: (...args: any[]) => h.listMaterials(...args),
   MaterialValidationError: class MaterialValidationError extends Error {},
+  validateTicketMaterialBilling: async (_trx: unknown, _tenant: string, _client: unknown, fields: object) => fields,
+  queryActiveClientContracts: vi.fn(),
   queryAvailableStockUnits: (...args: any[]) => h.queryAvailable(...args),
   queryCatalogPickerItems: (...args: any[]) => h.queryCatalog(...args),
   queryServicePrices: (...args: any[]) => h.queryPrices(...args),
