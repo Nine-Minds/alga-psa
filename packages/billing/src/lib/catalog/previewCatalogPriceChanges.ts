@@ -88,6 +88,14 @@ export function toCents(value: number | string | null | undefined): number | nul
   return Number.isFinite(parsed) ? Math.round(parsed) : null;
 }
 
+/** Products use the recurring product charge family even when their config says `bundle`. */
+function isSeparatelyPricedMember(member: {
+  pricing_basis?: string | null;
+  item_kind?: string | null;
+}): boolean {
+  return member.pricing_basis === 'unit' || member.item_kind === 'product';
+}
+
 /** Replace the price row for one service + currency at the effective date. */
 function withNewPrice(
   prices: FixedLineRateInputBundle['catalogPrices'],
@@ -130,26 +138,26 @@ function resolveInvoiceAlignedLineRate(
   period: InvoicedPeriod,
   catalogPrices: FixedLineRateInputBundle['catalogPrices'],
 ): number | null {
-  const bundleServices = bundle.planServices.filter((service) => service.pricing_basis !== 'unit');
-  const unitServices = bundle.planServices.filter((service) => service.pricing_basis === 'unit');
+  const bundleServices = bundle.planServices.filter((service) => !isSeparatelyPricedMember(service));
+  const separateServices = bundle.planServices.filter(isSeparatelyPricedMember);
 
   const bundleRate = bundleServices.length > 0
     ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period)).line.rateCents
     : 0;
   if (bundleServices.length > 0 && bundleRate === null) return null;
 
-  const unitRate = unitServices.length > 0
+  const separateRate = separateServices.length > 0
     ? resolveFixedLineRate(toResolverInput({
         ...bundle,
         line: { ...bundle.line, custom_rate: null, rate_provenance: 'inherited' },
-        planServices: unitServices,
+        planServices: separateServices,
         schedules: [],
         catalogPrices,
       }, period)).line.rateCents
     : 0;
-  if (unitServices.length > 0 && unitRate === null) return null;
+  if (separateServices.length > 0 && separateRate === null) return null;
 
-  return (bundleRate ?? 0) + (unitRate ?? 0);
+  return (bundleRate ?? 0) + (separateRate ?? 0);
 }
 
 /** Contract lines that use any of the services. */
@@ -282,15 +290,15 @@ export async function previewCatalogPriceChanges(
     }
 
     const current = resolveFixedLineRate(toResolverInput(bundle, periodForLine));
-    const bundleServices = bundle.planServices.filter((member) => member.pricing_basis !== 'unit');
-    const unitServices = bundle.planServices.filter((member) => member.pricing_basis === 'unit');
+    const bundleServices = bundle.planServices.filter((member) => !isSeparatelyPricedMember(member));
+    const separateServices = bundle.planServices.filter(isSeparatelyPricedMember);
     // A line override or active schedule supplies the bundle amount, but unit
-    // members remain independently priced by billing and can still depend on
-    // the tenant currency setting. For an inherited bundle, inspect every
-    // member that remains part of the resolved line total.
+    // and product members remain independently priced by billing and can still
+    // depend on the tenant currency setting. For an inherited bundle, inspect
+    // every member that remains part of the resolved line total.
     const bundleOverrideApplies = bundleServices.length > 0 &&
       (current.line.source === 'line_override' || current.line.source === 'pricing_schedule');
-    const legacyDependentMembers = bundleOverrideApplies ? unitServices : bundle.planServices;
+    const legacyDependentMembers = bundleOverrideApplies ? separateServices : bundle.planServices;
     const unresolvedLegacyDefault =
       !bundle.tenantDefaultCurrency &&
       applicable.some((change) =>
