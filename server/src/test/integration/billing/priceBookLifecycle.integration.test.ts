@@ -2,9 +2,15 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } 
 import '../../../../test-utils/nextApiMock';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../test-utils/testContext';
 import { createFixedPlanAssignment, createTestService } from '../../../../test-utils/billingTestHelpers';
+import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
+import { AmpSqliteReader } from '@alga-psa/migration-sdk';
+import { convertPriceBookSpreadsheet, inferPriceBookMapping } from '@alga-psa/migration-connectors/csv';
 
 vi.mock('@alga-psa/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/server')>()),
@@ -308,6 +314,91 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(line.startsWith(`${serviceId},service,`)).toBe(true);
     expect(line).toContain('1.30');
     expect(line.endsWith('this price book')).toBe(true);
+  });
+
+  it('downloads and restores an EUR-primary book without turning its CAD mirror into a price', async () => {
+    const serviceId = await createTestService(context, { service_name: 'EUR only snapshot', billing_method: 'fixed', currency_code: 'EUR', default_rate: 800 });
+    const serviceTypeId = (await context.db('service_catalog').where({ service_id: serviceId }).first('custom_service_type_id')).custom_service_type_id;
+    const productId = (await context.db.transaction((trx) => createProductCore(trx, context.tenantId, {
+      service_name: 'EUR only product snapshot', sku: 'EUR-SNAPSHOT-P', cost_currency: 'CAD',
+      custom_service_type_id: serviceTypeId,
+      default_rate: 1250, prices: [{ currency_code: 'EUR', rate: 1250 }],
+    }))).serviceId;
+    const carriedId = await createTestService(context, { service_name: 'Carried CAD snapshot', billing_method: 'fixed', currency_code: 'CAD', default_rate: 1600 });
+    const sourceDate = addDays(TODAY, -40);
+    const carriedDate = addDays(TODAY, -60);
+    const sourceBook = await book('EUR primary source', sourceDate);
+    await context.db('default_billing_settings').where({ tenant: context.tenantId }).update({ default_currency_code: 'CAD' });
+    await row(serviceId, 800, sourceDate, sourceBook, 'EUR');
+    await row(productId, 1250, sourceDate, sourceBook, 'EUR');
+    await row(carriedId, 1600, carriedDate, null, 'CAD');
+    // The catalog mirror is untagged and mirrors EUR for this item.
+    await context.db('service_catalog').where({ service_id: serviceId }).update({ default_rate: 800 });
+
+    const download = await downloadPriceBookCsvAction(sourceBook);
+    if (!('csv' in download)) throw new Error('snapshot download failed');
+    const [header, ...lines] = download.csv.split('\n');
+    expect(header).toBe('Item ref,Type,SKU,Name,Price CAD,Source CAD,Price EUR,Source EUR');
+    const eurLine = lines.find((line) => line.startsWith(`${serviceId},`));
+    expect(eurLine?.split(',')).toEqual([serviceId, 'service', '', 'EUR only snapshot', '', '', '8.00', 'this price book']);
+    const productLine = lines.find((line) => line.startsWith(`${productId},`));
+    expect(productLine?.split(',')).toEqual([productId, 'product', 'EUR-SNAPSHOT-P', 'EUR only product snapshot', '', '', '12.50', 'this price book']);
+    expect(lines.find((line) => line.startsWith(`${carriedId},`))?.split(',')).toEqual([
+      carriedId, 'service', '', 'Carried CAD snapshot', '16.00', 'carried forward', '', '',
+    ]);
+
+    const roundTripDir = await mkdtemp(join(tmpdir(), 'pricebook-snapshot-roundtrip-'));
+    try {
+      const csvPath = join(roundTripDir, 'snapshot.csv');
+      const packagePath = join(roundTripDir, 'snapshot.amp');
+      await writeFile(csvPath, download.csv);
+      const mapping = await inferPriceBookMapping(csvPath);
+      const converted = await convertPriceBookSpreadsheet({
+        outputPath: packagePath, namespace: `snapshot-roundtrip:${uuidv4()}`, sourceSystem: 'csv-upload',
+        defaultCurrency: 'CAD', path: csvPath, mapping,
+      }, roundTripDir);
+      const reader = new AmpSqliteReader(packagePath);
+      try {
+        expect(converted.valid).toBe(true);
+        const prices = reader.allRows('catalog_prices');
+        expect(prices).toEqual(expect.arrayContaining([
+          expect.objectContaining({ item_ref: serviceId, currency: 'EUR', rate_minor: 800 }),
+          expect.objectContaining({ item_ref: productId, currency: 'EUR', rate_minor: 1250 }),
+          expect.objectContaining({ item_ref: carriedId, currency: 'CAD', rate_minor: 1600 }),
+        ]));
+      } finally {
+        reader.close();
+      }
+    } finally {
+      await rm(roundTripDir, { recursive: true, force: true });
+    }
+    expect((await loadCatalogAsOf(context.db, context.tenantId, sourceDate, sourceBook)
+      ).find((entry) => entry.serviceId === carriedId)).toMatchObject({ provenance: 'carried forward' });
+
+    const effectiveDate = addDays(TODAY, 10);
+    const preview = await previewMakePriceBookActiveAgainAction(sourceBook, effectiveDate);
+    if (!('previewToken' in preview)) throw new Error('restoration preview failed');
+    const restored = await makePriceBookActiveAgainAction(sourceBook, { effectiveDate, previewToken: preview.previewToken });
+    if (!('priceBookId' in restored)) throw new Error('restoration failed');
+    const restoredRows = await loadCatalogAsOf(context.db, context.tenantId, effectiveDate, restored.priceBookId);
+    expect(restoredRows.filter((entry) => entry.serviceId === serviceId).map((entry) => [entry.currency, entry.rateMinor]))
+      .toEqual([['EUR', 800]]);
+    expect(restoredRows.filter((entry) => entry.serviceId === productId).map((entry) => [entry.currency, entry.rateMinor]))
+      .toEqual([['EUR', 1250]]);
+    expect(restoredRows.find((entry) => entry.serviceId === carriedId)).toMatchObject({
+      currency: 'CAD', rateMinor: 1600, provenance: 'this price book',
+    });
+
+    // Remove all catalog pricing in this disposable fixture so this applied
+    // book has no restorable catalog as-of state at all.
+    await context.db('service_prices').where({ tenant: context.tenantId }).del();
+    await context.db('service_catalog').where({ tenant: context.tenantId }).update({ default_rate: null });
+    const emptyBook = await book('Empty source', addDays(sourceDate, -1));
+    const emptyPreview = await previewMakePriceBookActiveAgainAction(emptyBook, effectiveDate);
+    expect(JSON.stringify(emptyPreview)).toMatch(/no restorable prices/i);
+    const emptyApply = await makePriceBookActiveAgainAction(emptyBook, { effectiveDate, previewToken: '' });
+    expect(JSON.stringify(emptyApply)).toMatch(/no restorable prices/i);
+    expect(await books().where({ copied_from_price_book_id: emptyBook })).toHaveLength(0);
   });
 
   it('selects the newest effective rate before display order and neutralizes formula-like export text', async () => {

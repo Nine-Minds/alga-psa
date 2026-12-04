@@ -2078,6 +2078,11 @@ describe('AMP migration pipeline integration', () => {
     it('publishes EUR-only new items with EUR catalog defaults when the CAD job currency is absent', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
+      const carriedForwardId = await seedProduct(fixture, typeId, 'CARRIED-CAD', 'Carried forward CAD', 1600);
+      const legacyId = (await db.transaction((trx) => createProductCore(trx, fixture.tenantId, {
+        service_name: 'Genuine legacy CAD', custom_service_type_id: typeId, sku: 'LEGACY-CAD',
+        cost_currency: 'CAD', default_rate: 700, prices: [],
+      }))).serviceId;
       const today = new Date().toISOString().slice(0, 10);
       const { migrationJobId, priceBookId } = await stageImport(
         fixture,
@@ -2105,6 +2110,22 @@ describe('AMP migration pipeline integration', () => {
         expect(Number(price?.display_order)).toBe(0);
         expect(Number(item.default_rate)).toBe(rate);
       }
+
+      // The saved price-book snapshot follows billing's as-of currency rule:
+      // an effective foreign primary row owns display order zero, so its
+      // untagged `default_rate` mirror cannot invent a CAD amount. Keep both a
+      // genuine legacy CAD amount and a previously published CAD rate visible.
+      const snapshot = await loadCatalogAsOf(db, fixture.tenantId, today, priceBookId);
+      for (const item of [product, service]) {
+        expect(snapshot.filter((row) => row.serviceId === item.service_id).map((row) => [row.currency, row.rateMinor]))
+          .toEqual([['EUR', item.item_kind === 'product' ? 1250 : 800]]);
+      }
+      expect(snapshot.find((row) => row.serviceId === legacyId)).toMatchObject({
+        currency: 'CAD', rateMinor: 700, provenance: 'legacy default',
+      });
+      expect(snapshot.find((row) => row.serviceId === carriedForwardId)).toMatchObject({
+        currency: 'CAD', rateMinor: 1600, provenance: 'carried forward',
+      });
 
       // Exercise the rows written by the real AMP publication through the same
       // resolver used by preview and invoice billing. The untagged mirror must

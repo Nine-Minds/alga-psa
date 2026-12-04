@@ -546,11 +546,19 @@ export async function loadCatalogAsOf(
       { column: 'sp.display_order' },
     ]);
   const seen = new Set<string>();
+  // Billing treats an untagged `default_rate` as the tenant currency only
+  // until an effective price row declares a different primary currency. Track
+  // foreign-primary services from the latest row for each currency, including
+  // retirement markers, just as selectEffectiveServicePrice does for billing.
+  const hasForeignPrimaryCurrency = new Set<string>();
   const result: CatalogAsOfRow[] = [];
   for (const row of rows as any[]) {
     const key = `${row.service_id}|${row.currency_code}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    if (Number(row.display_order ?? 0) === 0 && row.currency_code !== legacyCurrency) {
+      hasForeignPrimaryCurrency.add(String(row.service_id));
+    }
     if (row.is_retired) continue;
     result.push({
       serviceId: String(row.service_id),
@@ -576,6 +584,11 @@ export async function loadCatalogAsOf(
       // replace the legacy default. `seen` includes the latest eligible row
       // even when it is a retirement marker, which correctly suppresses it.
       if (seen.has(key)) continue;
+      // `default_rate` is an untagged mirror. Once billing can identify an
+      // effective primary price in another currency, treating that mirror as
+      // the tenant currency would invent a second price. Before that foreign
+      // primary row takes effect, the genuine legacy rate remains available.
+      if (hasForeignPrimaryCurrency.has(String(item.service_id))) continue;
       seen.add(key);
       result.push({
         serviceId: String(item.service_id), itemKind: item.item_kind, name: item.service_name,
