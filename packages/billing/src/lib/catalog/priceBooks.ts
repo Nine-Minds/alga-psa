@@ -11,6 +11,7 @@ import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
 import { lockTenantBilling } from '../billing/billingMutationLock';
+import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { EPOCH_EFFECTIVE_DATE, ServiceCatalogPricingError, todayCalendarDate } from './serviceCatalogPricing';
 import { latestEffectivePriceRowsByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
 
@@ -43,15 +44,7 @@ export interface PriceBookSummary extends PriceBookRow {
   appliedByName: string | null;
 }
 
-// PostgreSQL DATE values are parsed by pg as local-midnight Dates. Keep their
-// calendar fields; converting them to ISO would move the date back a day in
-// time zones east of UTC. Timestamp fields use the UTC billing convention at
-// their call sites instead.
-const dateOf = (value: unknown): string => {
-  if (!(value instanceof Date)) return String(value).slice(0, 10);
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
-};
+const dateOf = calendarDateFromSqlDate;
 
 function normalize(row: Record<string, any>): PriceBookRow {
   return { ...(row as PriceBookRow), effective_date: dateOf(row.effective_date) };

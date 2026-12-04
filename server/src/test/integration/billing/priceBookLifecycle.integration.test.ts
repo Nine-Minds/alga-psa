@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../test-utils/testContext';
 import { createFixedPlanAssignment, createTestService } from '../../../../test-utils/billingTestHelpers';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import { convertPriceBookSpreadsheet, inferPriceBookMapping } from '@alga-psa/migration-connectors/csv';
@@ -80,7 +81,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
   });
 
   const books = () => context.db('catalog_price_books').where({ tenant: context.tenantId });
-  const dateOnly = (value: unknown) => new Date(value as string).toISOString().slice(0, 10);
+  const dateOnly = calendarDateFromSqlDate;
   async function book(name: string, date: string, status = 'scheduled'): Promise<string> {
     const id = uuidv4();
     await context.db('catalog_price_books').insert({ tenant: context.tenantId, price_book_id: id, name, effective_date: date, status });
@@ -239,6 +240,12 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
       { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1250, effective_date: sourceDate, display_order: 1, price_book_id: sourceBook },
       { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'EUR', rate: 900, effective_date: sourceDate, display_order: 0, price_book_id: sourceBook },
     ]);
+    const tomorrow = addDays(TODAY, 1);
+    const tomorrowBook = await book('CAD primary tomorrow', tomorrow, 'scheduled');
+    await context.db('service_prices').insert([
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1400, effective_date: tomorrow, display_order: 0, price_book_id: tomorrowBook },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'EUR', rate: 950, effective_date: tomorrow, display_order: 1, price_book_id: tomorrowBook },
+    ]);
 
     const preview = await previewMakePriceBookActiveAgainAction(sourceBook, TODAY);
     if (!('previewToken' in preview)) throw new Error('reactivation preview failed');
@@ -247,6 +254,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
       previewToken: preview.previewToken,
     });
     if (!('priceBookId' in result)) throw new Error('reactivation failed');
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(900);
 
     const reactivated = await context.db('service_prices')
       .where({ tenant: context.tenantId, service_id: serviceId, price_book_id: result.priceBookId, effective_date: TODAY })
@@ -255,7 +263,13 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
       ['CAD', 1250, 1],
       ['EUR', 900, 0],
     ]);
-    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(900);
+    const tomorrowRows = await context.db('service_prices')
+      .where({ tenant: context.tenantId, service_id: serviceId, price_book_id: tomorrowBook, effective_date: tomorrow })
+      .orderBy('display_order');
+    expect(tomorrowRows.map((price: any) => [price.currency_code, Number(price.rate), Number(price.display_order)])).toEqual([
+      ['CAD', 1400, 0],
+      ['EUR', 950, 1],
+    ]);
   });
 
   it('serializes draft discard with publication and rechecks status after acquiring the billing lock', async () => {

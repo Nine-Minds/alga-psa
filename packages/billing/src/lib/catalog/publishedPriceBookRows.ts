@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { calendarDateFromSqlDate } from '../billing/dateOnly';
 
 /**
  * Draft book rows are persisted separately, but this guard also protects any
@@ -23,8 +24,7 @@ export interface EffectivePriceRow {
   is_retired?: boolean | null;
 }
 
-const dateOf = (value: unknown): string =>
-  value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+const dateOf = calendarDateFromSqlDate;
 
 /** Latest row per item and currency at a date; callers supply only published rows. */
 export function latestEffectivePriceRowsByCurrency<T extends EffectivePriceRow>(

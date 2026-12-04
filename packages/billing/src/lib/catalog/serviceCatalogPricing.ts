@@ -33,6 +33,7 @@ import { CURRENCY_OPTIONS } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
 import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
+import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { latestEffectivePriceRowsByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
 
 export const EPOCH_EFFECTIVE_DATE = '1970-01-01';
@@ -87,7 +88,7 @@ const echoShape = {
 };
 
 function calendarDateOf(value: unknown): string | null {
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) return calendarDateFromSqlDate(value);
   if (typeof value === 'string') {
     const candidate = value.slice(0, 10);
     return CALENDAR_DATE.test(candidate) ? candidate : null;
