@@ -761,6 +761,93 @@ describe('Catalog price resolution – fixed path', () => {
     expect(invoice).toMatchObject({ subtotal: 4200, currencyCode: 'CAD' });
   });
 
+  it('excludes a changed product line when an unchanged sibling with positive effective quantity has no CAD price', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'product');
+    const siblingServiceId = await createTestService(context, {
+      service_name: 'Unpriced CAD product sibling',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    await context.db('service_catalog')
+      .where({ tenant: context.tenantId, service_id: siblingServiceId })
+      .update({ item_kind: 'product' });
+    const configId = await addServiceToFixedPlan(context, contractLineId, siblingServiceId, { quantity: 1 });
+    await context.db('contract_line_unit_pricing_revisions').insert({
+      tenant: context.tenantId,
+      contract_line_id: contractLineId,
+      service_id: siblingServiceId,
+      config_id: configId,
+      revision_id: uuidv4(),
+      quantity: 1,
+      unit_rate_cents: null,
+      effective_period_start: '2023-01-01',
+      price_policy: 'catalog',
+    });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
+    const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
+    expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: 0 });
+    expect(excluded?.reason).toMatch(/unresolved.*pricing|pricing.*unresolved|no.*CAD.*price/i);
+    expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
+
+    await updateCatalogPrice(context, memberServiceId, {
+      rateCents: 1200,
+      currency: 'CAD',
+      effectiveDate: '2023-01-01',
+    });
+    let invoiceFailure: unknown;
+    try {
+      await invoiceCycle('2023-01-01', '2023-02-01');
+    } catch (error) {
+      invoiceFailure = error;
+    }
+    expect(invoiceFailure).toBeInstanceOf(Error);
+    expect(String(invoiceFailure)).toMatch(/Unpriced CAD product sibling.*CAD/i);
+  });
+
+  it('includes the changed product line when an unchanged sibling has an effective zero quantity', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'product');
+    const siblingServiceId = await createTestService(context, {
+      service_name: 'Zero quantity unpriced CAD sibling',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    await context.db('service_catalog')
+      .where({ tenant: context.tenantId, service_id: siblingServiceId })
+      .update({ item_kind: 'product' });
+    const configId = await addServiceToFixedPlan(context, contractLineId, siblingServiceId, { quantity: 1 });
+    await context.db('contract_line_unit_pricing_revisions').insert({
+      tenant: context.tenantId,
+      contract_line_id: contractLineId,
+      service_id: siblingServiceId,
+      config_id: configId,
+      revision_id: uuidv4(),
+      quantity: 0,
+      unit_rate_cents: null,
+      effective_period_start: '2023-01-01',
+      price_policy: 'catalog',
+    });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
+    expect(preview.willChange.find((row) => row.contractLineId === contractLineId)).toMatchObject({
+      currency: 'CAD', currentRateCents: 800, newRateCents: 1200, deltaCents: 400,
+    });
+    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
+
+    await updateCatalogPrice(context, memberServiceId, {
+      rateCents: 1200,
+      currency: 'CAD',
+      effectiveDate: '2023-01-01',
+    });
+    const invoice = await invoiceCycle('2023-01-01', '2023-02-01');
+    expect(invoice).toMatchObject({ subtotal: 1200, currencyCode: 'CAD' });
+  });
+
   it('keeps preview and invoice quantity aligned for a legacy zero-quantity product', async () => {
     const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'product');
     await context.db('contract_line_service_configuration').where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId }).update({ quantity: 0 });

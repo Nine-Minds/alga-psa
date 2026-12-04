@@ -20,6 +20,7 @@ import {
   type FixedLineRateInputBundle,
 } from '../billing/pricing/loadFixedLineRateInputs';
 import {
+  memberContributionCents,
   normalizeProvenance,
   resolveEffectiveMemberQuantity,
   resolveFixedLineRate,
@@ -138,27 +139,62 @@ function resolveInvoiceAlignedLineRate(
   bundle: FixedLineRateInputBundle,
   period: InvoicedPeriod,
   catalogPrices: FixedLineRateInputBundle['catalogPrices'],
-): number | null {
+): { rateCents: number | null; unresolvedServiceIds: string[] } {
   const bundleServices = bundle.planServices.filter((service) => !isSeparatelyPricedMember(service));
   const separateServices = bundle.planServices.filter(isSeparatelyPricedMember);
 
-  const bundleRate = bundleServices.length > 0
-    ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period)).line.rateCents
-    : 0;
-  if (bundleServices.length > 0 && bundleRate === null) return null;
+  const bundleResolution = bundleServices.length > 0
+    ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period))
+    : null;
+  const bundleRate = bundleResolution?.line.rateCents ?? 0;
+  const bundleOverrideApplies = bundleServices.length > 0 &&
+    (bundleResolution?.line.source === 'line_override' || bundleResolution?.line.source === 'pricing_schedule');
 
-  const separateRate = separateServices.length > 0
+  const separateResolution = separateServices.length > 0
     ? resolveFixedLineRate(toResolverInput({
         ...bundle,
         line: { ...bundle.line, custom_rate: null, rate_provenance: 'inherited' },
         planServices: separateServices,
         schedules: [],
         catalogPrices,
-      }, period)).line.rateCents
-    : 0;
-  if (separateServices.length > 0 && separateRate === null) return null;
+      }, period))
+    : null;
+  const separateRate = separateResolution?.line.rateCents ?? 0;
 
-  return (bundleRate ?? 0) + (separateRate ?? 0);
+  // The invoice can use a line override or schedule without resolving the
+  // covered bundle members. Every independently billed member, and every
+  // member used to derive an inherited bundle total, must resolve a rate for
+  // its effective quantity before the whole-line amount is meaningful.
+  const unresolvedServiceIds = [
+    ...(bundleOverrideApplies || !bundleResolution
+      ? []
+      : unresolvedMembers(bundleResolution, bundleServices, bundle.revisions, period)),
+    ...(!separateResolution
+      ? []
+      : unresolvedMembers(separateResolution, separateServices, bundle.revisions, period)),
+  ];
+
+  if (unresolvedServiceIds.length > 0) {
+    return { rateCents: null, unresolvedServiceIds: [...new Set(unresolvedServiceIds)] };
+  }
+
+  return { rateCents: bundleRate + separateRate, unresolvedServiceIds: [] };
+}
+
+function unresolvedMembers(
+  resolution: ReturnType<typeof resolveFixedLineRate>,
+  services: FixedLineRateInputBundle['planServices'],
+  revisions: FixedLineRateInputBundle['revisions'],
+  period: InvoicedPeriod,
+): string[] {
+  return services.flatMap((service) => {
+    const rate = resolution.perService.get(service.config_id);
+    const effectiveService = {
+      ...service,
+      configuration_quantity: resolveEffectiveMemberQuantity({ period, revisions }, service),
+    };
+    return rate && memberContributionCents(rate, effectiveService) !== null ? [] : [service.service_id];
+  });
 }
 
 /** Contract lines that use any of the services. */
@@ -224,10 +260,18 @@ export async function previewCatalogPriceChanges(
   let serviceNameById: Map<string, string> | null = null;
   const serviceNames = async (ids: string[]): Promise<string[]> => {
     if (!serviceNameById) {
-      const rows = await db.table('service_catalog').whereIn('service_id', changedServiceIds).select('service_id', 'service_name');
+      const rows = await db.table('service_catalog').whereIn('service_id', ids).select('service_id', 'service_name');
       serviceNameById = new Map(
         (rows as Array<{ service_id: string; service_name: string }>).map((row) => [String(row.service_id), row.service_name]),
       );
+    } else {
+      const missingIds = ids.filter((id) => !serviceNameById!.has(id));
+      if (missingIds.length > 0) {
+        const rows = await db.table('service_catalog').whereIn('service_id', missingIds).select('service_id', 'service_name');
+        for (const row of rows as Array<{ service_id: string; service_name: string }>) {
+          serviceNameById.set(String(row.service_id), row.service_name);
+        }
+      }
     }
     return ids.map((id) => serviceNameById!.get(id) ?? id);
   };
@@ -322,8 +366,19 @@ export async function previewCatalogPriceChanges(
       bundle.catalogPrices,
     );
     const next = resolveFixedLineRate(toResolverInput({ ...bundle, catalogPrices }, periodForLine));
-    const currentRateCents = resolveInvoiceAlignedLineRate(bundle, periodForLine, bundle.catalogPrices);
-    const newRateCents = resolveInvoiceAlignedLineRate(bundle, periodForLine, catalogPrices);
+    const currentResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, bundle.catalogPrices);
+    const newResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, catalogPrices);
+    if (currentResolution.rateCents === null || newResolution.rateCents === null) {
+      const unresolvedServiceIds = [...new Set([
+        ...currentResolution.unresolvedServiceIds,
+        ...newResolution.unresolvedServiceIds,
+      ])];
+      const itemNames = await serviceNames(unresolvedServiceIds);
+      exclude(`Cannot estimate this line because pricing is unresolved for ${itemNames.join(', ')} in ${bundle.currency}.`);
+      continue;
+    }
+    const currentRateCents = currentResolution.rateCents;
+    const newRateCents = newResolution.rateCents;
 
     const row: CatalogPriceChangePreviewRow = {
       ...baseRow,
