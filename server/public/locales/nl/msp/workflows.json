@@ -741,6 +741,7 @@
       "pauseTitle": "Actief: nieuwe gebeurtenissen starten uitvoeringen. Klik om te pauzeren.",
       "pausedBadge": "Gepauzeerd",
       "activeBadge": "Actief",
+      "autoPausedTitle": "Automatisch gepauzeerd na {{rate}}% mislukte uitvoeringen ({{failed}} van {{finished}}). Klik om te activeren.",
       "runPausedReason": "Gepauzeerd: hervat de workflow om deze uit te voeren.",
       "pauseTitleDate": "Actief: uitvoeringen starten op de datums die deze workflow bewaakt. Klik om te pauzeren.",
       "resumeTitleDate": "Gepauzeerd: bewaakte datums starten geen uitvoeringen. Klik om te activeren.",
@@ -1395,6 +1396,7 @@
       "autoPauseFailureRate": "Automatisch pauzeren bij faalpercentage",
       "failureRateThreshold": "Drempel faalpercentage",
       "minRunsBeforeAutoPause": "Minimale uitvoeringen voor automatische pauze",
+      "autoPausedNotice": "Automatisch gepauzeerd na {{rate}}% mislukte uitvoeringen ({{failed}} van {{finished}}).",
       "resizeHint": "Sleep om het formaat aan te passen. Dubbelklik om te verbreden of te versmallen."
     },
     "trigger": {

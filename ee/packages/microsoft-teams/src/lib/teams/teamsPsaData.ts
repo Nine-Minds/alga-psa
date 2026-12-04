@@ -15,6 +15,7 @@ import {
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { recalculateProjectTaskActualHoursForEntryChange } from '@alga-psa/db';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 
 export interface TeamsTicketRecord {
   ticket_id: string;
@@ -292,6 +293,11 @@ export async function updateTeamsTicketAssignee(params: {
 }): Promise<void> {
   const { knex } = await createTenantKnex(params.tenantId);
   await withTransaction(knex, async (trx) => {
+    const ticket = await tenantDb(trx, params.tenantId).table('tickets')
+      .where({ ticket_id: params.ticketId }).forUpdate().first('assigned_to');
+    const finalizeResources = await prepareTicketResourceReassignment(
+      trx, params.tenantId, params.ticketId, ticket?.assigned_to, params.assigneeId,
+    );
     // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
     const recordAssigneeChange = await prepareTicketAssigneeChange(trx, params.tenantId, params.ticketId);
     await tenantDb(trx, params.tenantId).table('tickets')
@@ -301,6 +307,7 @@ export async function updateTeamsTicketAssignee(params: {
         updated_by: params.actorUserId,
         updated_at: trx.raw('now()'),
       });
+    await finalizeResources();
     await recordAssigneeChange(params.assigneeId);
   });
 }

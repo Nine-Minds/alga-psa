@@ -4,7 +4,7 @@ import type { IUser, IBoard, ITicketStatus, IPriority, IContact } from '@alga-ps
 import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getBoardsForOperation } from './board-actions';
 import { getAllPriorities, getPrioritiesByBoardType } from '@alga-psa/reference-data/actions/priorityActions';
-import { getClientById, getContactsByClient } from './clientLookupActions';
+import { getClientById, getContactsByClient, searchClientsForPicker } from './clientLookupActions';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
@@ -50,12 +50,27 @@ export const getTicketFormData = withAuth(async (_user, _ctx, prefilledClientId?
     if (prefilledClientId) {
       try {
         selectedClient = await getClientById(prefilledClientId);
-        if (selectedClient?.client_type === 'company') {
-          contacts = await getContactsByClient(selectedClient.client_id).catch(() => []);
-        }
       } catch (error) {
         console.error('Error fetching prefilled client data:', error);
         // Continue without the prefilled data
+      }
+    } else {
+      // Nothing to choose between: when the picker would offer exactly one active client (a co-managed
+      // seat technician's own client, or a workspace with a single client), start the form on it. The
+      // same scoped search the picker runs decides, so the default is always a client the user may pick.
+      try {
+        const { clients, total } = await searchClientsForPicker({ pageSize: 2, status: 'active' });
+        if (total === 1 && clients.length === 1) selectedClient = clients[0];
+      } catch (error) {
+        console.error('Error resolving the only available client:', error);
+      }
+    }
+
+    if (selectedClient?.client_type === 'company') {
+      try {
+        contacts = await getContactsByClient(selectedClient.client_id);
+      } catch {
+        contacts = [];
       }
     }
 

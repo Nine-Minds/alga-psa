@@ -35,6 +35,10 @@ vi.mock('@alga-psa/auth', () => ({
   hasPermission: (...args: any[]) => hasPermissionMock(...args),
   getCurrentUser: vi.fn(async () => null),
 }));
+const governedMock = vi.hoisted(() => vi.fn(async (..._args: any[]) => false));
+vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
+  isResolverGovernedUser: (...args: any[]) => governedMock(...args),
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => hasPermissionMock(...args) }));
 vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: (...args: any[]) => hasPermissionMock(...args) }));
 vi.mock('@alga-psa/shared/lib/ticketActivity', () => ({
@@ -152,6 +156,7 @@ describe('comment mutations: client principals need record access to the owning 
     ticketRow = foreignTicket;
     commentRow = ownComment('ticket-2');
     hasPermissionMock.mockReset().mockResolvedValue(true);
+    governedMock.mockReset().mockResolvedValue(false);
     commentUpdate.mockReset();
     commentDelete.mockReset().mockImplementation(() => {
       writes.push({ table: 'comments', op: 'delete' });
@@ -233,6 +238,53 @@ describe('comment mutations: client principals need record access to the owning 
     expect(writes).toEqual([]);
   });
 
+  // A seat technician (a governed subject) deletes their own comment on a ticket they may work, as on a project task.
+  describe('a governed author (a co-managed seat technician)', () => {
+    const seatUser = { user_id: 'seat-1', user_type: 'internal', tenant: 'tenant-1', roles: [] };
+    const seatComment = { comment_id: 'c-1', ticket_id: 'ticket-1', user_id: 'seat-1', note: 'x', is_internal: false, tenant: 'tenant-1' };
+    const noTicketDelete = async (_user: any, _resource: string, action: string) => action !== 'delete';
+
+    beforeEach(() => {
+      governedMock.mockResolvedValue(true);
+      currentUser = seatUser;
+      ticketRow = ownTicket;
+      // A seat technician never holds a ticket delete.
+      hasPermissionMock.mockImplementation(noTicketDelete);
+    });
+
+    it('deletes their own comment with ticket update rights, without ticket:delete', async () => {
+      commentRow = seatComment;
+      await deleteComment('c-1');
+      expect(vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed).mock.calls.at(-1)?.[0]).toMatchObject({ action: 'update' });
+      expect(commentDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks whether the subject is governed only after the delete rules refuse', async () => {
+      currentUser = mspUser;
+      commentRow = mspOwnComment('ticket-1');
+      hasPermissionMock.mockResolvedValue(true);
+      await deleteComment('c-1');
+      expect(governedMock).not.toHaveBeenCalled();
+      expect(commentDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('cannot delete anyone else\'s comment, including one with no author', async () => {
+      commentRow = { ...seatComment, user_id: 'msp-user' };
+      await expect(deleteComment('c-1')).resolves.toMatchObject({ actionError: 'You can only edit your own comments' });
+      commentRow = { ...seatComment, user_id: null };
+      await expect(deleteComment('c-1')).resolves.toMatchObject({ actionError: 'You can only delete your own comments' });
+      expect(commentDelete).not.toHaveBeenCalled();
+      expect(writes).toEqual([]);
+    });
+
+    it('cannot delete their own comment on a ticket they may not update', async () => {
+      commentRow = seatComment;
+      hasPermissionMock.mockResolvedValue(false);
+      await expect(deleteComment('c-1')).resolves.toMatchObject({ permissionError: expect.any(String) });
+      expect(commentDelete).not.toHaveBeenCalled();
+    });
+  });
+
   it('deleteComment: still checks ticket:delete for an orphaned comment', async () => {
     ticketRow = null;
     commentRow = { ...ownComment('ticket-1'), ticket_id: null };
@@ -254,7 +306,8 @@ describe('comment mutations: client principals need record access to the owning 
       { id: 'delete-own', resource: 'ticket', action: 'delete', templateKey: 'own' },
     ];
 
-    await expect(deleteComment('c-1')).resolves.toMatchObject({ actionError: expect.any(String) });
+    // The ticket is readable, so the refusal names the comment delete rather than hiding the ticket.
+    await expect(deleteComment('c-1')).resolves.toMatchObject({ permissionError: 'Permission denied: Cannot delete comment' });
 
     expect(vi.mocked(ticketAuthz.authorizeTicketRecordAccessConcealed).mock.calls.at(-1)?.[0]).toMatchObject({ action: 'delete' });
     expect(commentRow).toMatchObject({ comment_id: 'c-1', ticket_id: 'ticket-1' });

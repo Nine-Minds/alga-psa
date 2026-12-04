@@ -1,7 +1,7 @@
 'use server'
 
 import { lockClientPortalMutations, syncContactClientAdminFlagsForRole } from '@alga-psa/db';
-import { getRoleAssignmentViolation, isMspPrincipalUserType } from '@alga-psa/types';
+import { CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE, getRoleAssignmentViolation, isCoManagedSeatRole, isMspPrincipalUserType } from '@alga-psa/types';
 import { IPermission, IRole, IPolicy, IUserRole, IUserWithRoles, ICondition, DeletionValidationResult } from '@alga-psa/types';
 import { ITicket } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
@@ -206,6 +206,11 @@ function userRoleFloorActionError(
   return actionError(message, `${namespace}.${key}`);
 }
 
+/** The seat role's grants are seat admission's closed list: no administrator edits, renames or deletes it. */
+function seatRoleLockedError(): AuthActionMessageError {
+  return actionError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE, 'msp/settings:errors.roles.seatRoleLocked');
+}
+
 // Role actions
 export const createRole = withAuth(async (user, { tenant }, roleName: string, description: string, msp: boolean = true, client: boolean = false): Promise<IRole | AuthActionError> => {
   try {
@@ -244,6 +249,9 @@ export const updateRole = withAuth(async (
             .first();
         if (!existing) {
             return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
+        }
+        if (isCoManagedSeatRole(existing)) {
+            return seatRoleLockedError();
         }
 
         const update: Partial<Pick<IRole, 'role_name' | 'description'>> = {};
@@ -319,6 +327,17 @@ export const deleteRole = withAuth(async (
       };
     }
 
+    if (isCoManagedSeatRole(role)) {
+      return {
+        success: false,
+        canDelete: false,
+        code: 'PERMISSION_DENIED',
+        message: CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE,
+        dependencies: [],
+        alternatives: []
+      };
+    }
+
     if (role.role_name.toLowerCase() === 'admin') {
       return {
         success: false,
@@ -386,6 +405,9 @@ export const assignPermissionToRole = withAuth(async (user, { tenant }, roleId: 
         if (!role || !permission) {
             return actionError('Role or permission not found. Refresh the permissions list and try again.', 'msp/settings:errors.security.roleNotFound');
         }
+        if (isCoManagedSeatRole(role)) {
+            return seatRoleLockedError();
+        }
 
         // Then insert the role permission
         await tenantScopedTable(trx, 'role_permissions', tenant)
@@ -417,6 +439,9 @@ export const removePermissionFromRole = withAuth(async (user, { tenant }, roleId
 
         if (!role || !permission) {
             return actionError('Role or permission not found. Refresh the permissions list and try again.', 'msp/settings:errors.security.roleNotFound');
+        }
+        if (isCoManagedSeatRole(role)) {
+            return seatRoleLockedError();
         }
 
         await tenantScopedTable(trx, 'role_permissions', tenant)

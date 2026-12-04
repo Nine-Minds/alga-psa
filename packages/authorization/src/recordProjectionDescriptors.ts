@@ -249,6 +249,7 @@ export const TICKET_MATERIAL_SOURCE: RedactableRecordSource = {
   derived: {
     service_name: ids('service_id', 'service_catalog', 'service_catalog.service_name'),
     sku: ids('service_id', 'service_catalog', 'service_catalog.sku'),
+    contract_name: ids('contract_id', 'contracts', 'contracts.contract_name'),
   },
 };
 

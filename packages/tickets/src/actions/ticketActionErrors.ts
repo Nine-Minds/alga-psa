@@ -8,6 +8,8 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
+import { PriorityBoardTypeError } from '../lib/ticketFieldReferences';
+import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 
 export type TicketActionError = ActionMessageError | ActionPermissionError;
@@ -118,6 +120,7 @@ const EXPECTED_TICKET_MESSAGE_PREFIXES = [
   'Ticket not found',
   'Ticket resource not found',
   'This ticket is bundled',
+  'You can only delete your own comments',
   'You can only edit your own comments',
   'limit must be a positive integer',
   'selected status does not belong to the selected board',
@@ -161,6 +164,10 @@ export function ticketActionErrorFrom(error: unknown): TicketActionError | null 
     return actionError(error.message, error.messageKey, error.messageParams);
   }
 
+  if (error instanceof TicketBundleAssignmentLockedError) {
+    return actionError(error.message, 'features/tickets:errors.action.bundledAssignmentLocked');
+  }
+
   const audienceCode = (error as { code?: unknown } | null)?.code;
   if (audienceCode === 'HUMAN_WORK_ASSIGNEE_INVALID') {
     // A seat technician is an active internal user, so "choose active internal agents" would send
@@ -168,10 +175,12 @@ export function ticketActionErrorFrom(error: unknown): TicketActionError | null 
     if ((error as { reason?: unknown }).reason === 'seat_out_of_scope') {
       return actionError(
         "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
+        'features/tickets:errors.action.assigneeOutOfScope',
       );
     }
     return actionError(
       'One or more selected agents cannot be assigned. Choose active internal agents and try again.',
+      'features/tickets:errors.action.assigneeInvalid',
     );
   }
   if (audienceCode === 'CO_MANAGED_AUDIENCE_REQUIRED' || audienceCode === 'COMMENT_AUDIENCE_INVALID') {

@@ -1702,6 +1702,9 @@
     "validateDeletionFailed": "Det gick inte att validera raderingen. Försök igen.",
     "deleteTicketUnexpected": "Ett oväntat fel uppstod när ärendet skulle raderas.",
     "action": {
+      "bundledAssignmentLocked": "Det här ärendet är grupperat; tilldelningen är låst. Uppdatera huvudärendet i stället.",
+      "assigneeOutOfScope": "Detta skulle ge en kunds IT-tekniker arbete utanför sitt ansvarsområde. Dessa tekniker arbetar endast med sin egen kunds ärenden, på tavlor som delas med dem.",
+      "assigneeInvalid": "En eller flera valda agenter kan inte tilldelas. Välj aktiva interna agenter och försök igen.",
       "ticketNotFound": "Ärendet hittades inte. Det kan ha raderats eller flyttats. Ladda om sidan och försök igen.",
       "ticketResourceNotFound": "Ärenderesursen hittades inte. Ladda om sidan och försök igen.",
       "agentAlreadyAssigned": "Den här användaren är redan tilldelad som ytterligare handläggare.",
@@ -1803,6 +1806,9 @@
       "deleteDenied": "Åtkomst nekad: det går inte att ta bort ärendekategorier"
     },
     "import": {
+      "saveRowFailed": "Det gick inte att spara denna importrad. Kontrollera obligatoriska fält och mappade referenser.",
+      "teamLeadMissingRow": "Rad {{row}}: teamet ”{{team}}” har ingen teamledare",
+      "rowCreateFailed": "Rad {{row}}: det gick inte att skapa ärendet ”{{title}}”: {{reason}}",
       "invalidValue": "Ett av de importerade ärendevärdena är ogiltigt. Uppdatera referensdata och försök igen.",
       "conflict": "En post i ärendeimporten står i konflikt med en befintlig post. Granska dubbletter av kunder, kontakter, statusar, prioriteter, kategorier eller taggar.",
       "referenceMissing": "En refererad kund, kontakt, tavla, status, prioritet, kategori, team eller användare hittades inte. Uppdatera referensdata och försök igen.",
@@ -1882,7 +1888,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Stängningsstatus",
-      "noStatusChange": "Ändra inte status"
+      "noStatusChange": "Ändra inte status",
+      "statusAfterPosting": "Status efter publicering"
     }
   },
   "common": {
@@ -2372,6 +2379,7 @@
       "loadError": "Det gick inte att läsa in tidslinjen",
       "closeStatus": "Stängningsstatus",
       "noStatusChange": "Ändra inte status",
+      "statusAfterPosting": "Status efter publicering",
       "showAllActivity": "Visa all aktivitet",
       "collapseActivity": "Fäll ihop äldre aktivitet",
       "replyingToComment": "Svarar {{name}}",
@@ -3234,7 +3242,8 @@
     "externalSystemFallback": "ett externt system",
     "annotation": {
       "silentAll": "tyst – inga aviseringar",
-      "silentContact": "tyst – kontakten aviseras inte"
+      "silentContact": "tyst – kontakten aviseras inte",
+      "contactNotifiedInComment": "kontakten aviseras i kommentaren"
     },
     "events": {
       "created": "{{actor}} skapade ärendet",
@@ -3389,5 +3398,57 @@
     "technicianNone": "Lämna tilldelad person oförändrad",
     "handToMsp": "Överlämna till MSP",
     "noteLabelMsp": "Delad anteckning till MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Tjänster",
+    "add": "Lägg till tjänst",
+    "service": "Tjänst",
+    "selectService": "Sök tjänster",
+    "currency": "Valuta",
+    "quantity": "Antal",
+    "decreaseQuantity": "Minska antal",
+    "increaseQuantity": "Öka antal",
+    "rate": "Styckpris",
+    "total": "Totalt",
+    "description": "Beskrivning",
+    "loading": "Laddar tjänster…",
+    "empty": "Inga tjänster har lagts till.",
+    "billed": "Fakturerad",
+    "unbilled": "Ofakturerad",
+    "remove": "Ta bort tjänst",
+    "confirmRemove": "Ta bort denna ofakturerade tjänst från ärendet?",
+    "errors": {
+      "load": "Det gick inte att ladda tjänster. Försök igen.",
+      "prices": "Det gick inte att ladda katalogpriser. Försök igen.",
+      "add": "Det gick inte att lägga till denna tjänst. Försök igen.",
+      "remove": "Det gick inte att ta bort denna tjänst. Försök igen.",
+      "invalidInput": "Välj en tjänst, en valuta och ett positivt heltal som antal.",
+      "ticketMissing": "Ärendet finns inte längre. Uppdatera sidan och försök igen.",
+      "serviceInvalid": "Välj en aktiv tjänst med fast avgift.",
+      "priceInvalid": "Ett giltigt katalogpris krävs för denna valuta och detta antal.",
+      "cannotDelete": "Denna tjänstepost har redan fakturerats eller tagits bort. Uppdatera sidan och försök igen."
+    }
+  },
+  "chargeEdit": {
+    "title": "Redigera ärendeavgift",
+    "save": "Spara ändringar",
+    "edit": "Redigera avgift",
+    "errors": {
+      "save": "Det gick inte att spara denna avgift. Försök igen.",
+      "invalidInput": "Ange ett positivt heltal som antal och en beskrivning på högst 2 000 tecken.",
+      "notEditable": "Fakturerade eller borttagna poster kan inte redigeras. Uppdatera sidan och försök igen.",
+      "amountTooLarge": "Detta antal skulle överskrida det högsta tillåtna totalbeloppet.",
+      "serialized": "Material med serienummer måste behålla antal 1. Lägg till eller ta bort enskilda enheter i stället.",
+      "trackingChanged": "Lagerspårningen har ändrats sedan detta material lades till. Stäm av lagret innan du ändrar antalet.",
+      "locationInvalid": "Den ursprungliga lagerplatsen saknas eller är inkonsekvent. Stäm av detta material innan du ändrar antalet.",
+      "costCurrency": "Lagerkostnaderna använder olika valutor. Stäm av detta material innan du minskar antalet."
+    }
+  },
+  "catalogFilter": {
+    "category": "Kategori",
+    "allCategories": "Alla kategorier",
+    "loading": "Laddar kategorier...",
+    "loadError": "Det gick inte att ladda kategorier. Försök igen.",
+    "retry": "Försök igen"
   }
 }

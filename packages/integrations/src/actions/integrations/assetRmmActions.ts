@@ -28,7 +28,7 @@ export interface RmmCommandResult {
 }
 
 /**
- * Datto reboots, component runs and Web Remote sessions are raw remote command execution, so they
+ * Datto commands and Xcitium/Datto remote sessions allow remote execution, so they
  * need the dedicated RMM permission on top of asset update. Other providers
  * keep their existing asset-update gate.
  */
@@ -46,7 +46,7 @@ function dattoSafeMessage(error: unknown): string | null {
 }
 
 async function canExecuteCommands(user: unknown, provider: string | null | undefined): Promise<boolean> {
-  if (provider !== 'datto') return true;
+  if (provider !== 'datto' && provider !== 'xcitium') return true;
   return hasPermission(user as any, 'rmm', 'execute_command');
 }
 

@@ -1908,6 +1908,62 @@ describe('Quote conversion infrastructure', () => {
         expect(previewShape(runtimePreview)).toEqual(previewShape(servicePreview));
       });
 
+      // A quoted price is a price per QUOTED period. One shared rule decides the
+      // cadence, and it has to decide it the same way whichever implementation
+      // runs — otherwise an annual 200.00 quoted item becomes 200.00 every month
+      // on one path and not the other.
+      it('routes a divergent quoted frequency the same way on both paths', async () => {
+        const clientCycle = (await context.db('clients')
+          .where({ tenant: context.tenantId, client_id: context.clientId })
+          .first('billing_cycle'))?.billing_cycle ?? 'monthly';
+        const divergentQuote = (title: string) => createAcceptedQuote([
+          recurring('Managed endpoints', 100000, clientCycle),
+          { ...recurring('Backup', 20000, 'annually'), quantity: 3 },
+        ], { title });
+
+        const serviceQuote = await divergentQuote('Service cadence path');
+        const runtimeQuote = await divergentQuote('Runtime cadence path');
+        const serviceContract = await convert(serviceQuote.quote.quote_id);
+        const runtimeContract = await context.db.transaction((trx) =>
+          runtimeConvertQuoteToDraftContract(trx, context.tenantId, runtimeQuote.quote.quote_id, context.userId));
+
+        const cadenceShape = async (contractId: string) =>
+          (await readContractSide(contractId)).perLine.map(({ line, gross }) => ({
+            name: line.contract_line_name,
+            cadence_owner: line.cadence_owner,
+            billing_frequency: line.billing_frequency,
+            rate: gross,
+          }));
+
+        const serviceShape = await cadenceShape(serviceContract.contract.contract_id);
+        expect(await cadenceShape(runtimeContract.contract.contract_id)).toEqual(serviceShape);
+        expect(serviceShape).toEqual([
+          // Matching items keep the client's invoice windows.
+          { name: 'Managed endpoints Service', cadence_owner: 'client', billing_frequency: clientCycle, rate: 100000 },
+          { name: 'Backup Service', cadence_owner: 'contract', billing_frequency: 'annually', rate: 60000 },
+        ]);
+      });
+
+      it('honours a divergent metered frequency without moving its matching sibling', async () => {
+        const clientCycle = (await context.db('clients')
+          .where({ tenant: context.tenantId, client_id: context.clientId })
+          .first('billing_cycle'))?.billing_cycle ?? 'monthly';
+        const quote = await createAcceptedQuote([
+          recurring('Managed endpoints', 100000, clientCycle),
+          { ...recurring('Support hours', 15000, 'annually'), billing_method: 'hourly' as const },
+        ], { title: 'Metered cadence path' });
+        const converted = await convert(quote.quote.quote_id);
+
+        const lines = (await readContractSide(converted.contract.contract_id)).perLine.map(({ line }) => ({
+          cadence_owner: line.cadence_owner,
+          billing_frequency: line.billing_frequency,
+        }));
+        expect(lines).toEqual([
+          { cadence_owner: 'client', billing_frequency: clientCycle },
+          { cadence_owner: 'contract', billing_frequency: 'annually' },
+        ]);
+      });
+
       it('combined runtime conversion bills each share once, like the service', async () => {
         const serviceQuote = await buildMixedQuote('Service both');
         const runtimeQuote = await buildMixedQuote('Runtime both');
@@ -1979,6 +2035,7 @@ describe('Quote conversion infrastructure', () => {
               type: line.contract_line_type,
               timing: line.billing_timing,
               frequency: line.billing_frequency,
+              cadenceOwner: line.cadence_owner,
               displayOrder: Number(line.display_order),
               // Service ids differ per quote; what matters is that both paths
               // carry the catalog category (here: none) the same way.

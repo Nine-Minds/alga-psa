@@ -90,10 +90,21 @@ const baseContractLineSchema = z.object({
   invoice_line_description: z.string().max(500).nullable().optional(),
   invoice_line_subtitle: z.string().max(500).nullable().optional(),
   
-  // Hourly plan specific fields (deprecated for Hourly type)
+  // hourly_rate is per-service; the minimum and rounding are contract-line-level.
+  // 0 means "no minimum" / "no rounding", which is what the contract UI allows.
+  // Both are whole minutes: the columns are integers, so a fraction is refused
+  // here rather than failing the write.
   hourly_rate: z.number().min(0).optional(),
-  minimum_billable_time: z.number().min(0).optional(),
-  round_up_to_nearest: z.number().min(1).optional(),
+  minimum_billable_time: z
+    .number()
+    .int('Minimum billable time must be a whole number of minutes')
+    .min(0, 'Minimum billable time cannot be negative')
+    .optional(),
+  round_up_to_nearest: z
+    .number()
+    .int('Round up to nearest must be a whole number of minutes')
+    .min(0, 'Round up to nearest cannot be negative')
+    .optional(),
   
   // Plan-wide overtime and after-hours settings
   enable_overtime: z.boolean().optional(),
@@ -111,7 +122,13 @@ const baseContractLineSchema = z.object({
   prepaid_block: prepaidBlockConfigSchema.nullable().optional()
 });
 
-// Create contract line schema
+// Create contract line schema.
+//
+// Deliberately no `contract_id`: this route only authors a line that belongs to
+// no contract, so it has no owning client and no billing cycle a requested
+// billing_frequency could diverge from. The client-cadence frequency rule runs
+// where a line reaches a client-owned contract instead — the copy, template and
+// assignment routes, and the attach check for an ownerless line.
 export const createContractLineSchema = baseContractLineSchema.refine(data => {
   // Validation: If overtime is enabled, rate and threshold must be provided
   if (data.enable_overtime && (!data.overtime_rate || !data.overtime_threshold)) {
@@ -434,10 +451,21 @@ const clientContractAssignmentTermsShape = {
 };
 
 // Associate contract line to contract
+/**
+ * How to copy a template line whose billing frequency differs from the billing
+ * cycle of the client that owns the destination contract. A client-cadence line
+ * bills once per CLIENT period at its full rate, so the copy is never silently
+ * normalized: `contract-cadence` keeps the authored frequency and moves the line
+ * onto the contract's own schedule, `client-period` bills that rate every client
+ * period. Omitting it on a divergent copy is a 400 describing both options.
+ */
+export const divergentFrequencyResolutionSchema = z.enum(['contract-cadence', 'client-period']);
+
 export const addContractLineSchema = z.object({
   contract_line_id: uuidSchema,
   custom_rate: z.number().min(0).optional(),
-  display_order: z.number().min(0).optional()
+  display_order: z.number().min(0).optional(),
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 const contractCreateShape = {
@@ -562,7 +590,10 @@ export const createClientContractLineSchema = z.object({
   end_date: z.string().datetime().optional(),
   is_active: z.boolean().optional().default(true),
   custom_rate: z.number().min(0).optional(),
-  client_contract_id: uuidSchema.optional()
+  client_contract_id: uuidSchema.optional(),
+  // The assignment copies a template line onto the client's contract, so it
+  // carries the same resolution as every other template/preset copy.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 export const updateClientContractLineSchema = createUpdateSchema(createClientContractLineSchema);
@@ -841,7 +872,11 @@ export const copyContractLineSchema = z.object({
   modify_rates: z.object({
     percentage_change: z.number().optional(),
     fixed_adjustment: z.number().optional()
-  }).optional()
+  }).optional(),
+  // Copying a line whose stored frequency is not the owning client's billing
+  // cycle authors that frequency again, so the copy needs an explicit answer:
+  // bill it on the contract's own schedule, or per client billing period.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 // Plan template

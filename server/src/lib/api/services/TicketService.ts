@@ -87,6 +87,8 @@ import {
 } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import {
   TeamAssignmentError,
+  applyTicketTeamColumnChange,
+  dropTicketTeamOnUnassignment,
   assignTeamToTicketCore,
   removeTeamFromTicketCore,
   type RemoveTeamFromTicketOptions,
@@ -166,7 +168,7 @@ import { generatePreviewsForDocument } from '@alga-psa/documents/lib/documentPre
 import { attachDocument } from './documents/attachDocument';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { addMaterial, InsufficientStockError, MaterialValidationError } from '@alga-psa/inventory/lib';
+import { addMaterial, listMaterials, InsufficientStockError, MaterialValidationError } from '@alga-psa/inventory/lib';
 import { v4 as uuidv4 } from 'uuid';
 // import { performanceTracker } from '../../analytics/performanceTracking';
 
@@ -275,8 +277,32 @@ function resolveTicketNotificationSuppression(input: TicketNotificationSuppressi
   return { suppressContactNotifications, suppressInternalNotifications };
 }
 
+/** The team rule's refusals, as the API reports them: a missing lead is the caller's input, not a fault. */
+function mapTicketTeamAssignmentError(error: unknown): unknown {
+  if (!(error instanceof TeamAssignmentError)) {
+    return error;
+  }
+
+  switch (error.kind) {
+    case 'ticket_not_found':
+      return new NotFoundError('Ticket not found');
+    case 'team_not_found':
+      return new NotFoundError('Team not found');
+    case 'team_lead_missing':
+      return new ValidationError('The selected team does not have a team lead');
+    default:
+      return error;
+  }
+}
+
 /** Exported for the writers-create tests: the model's refusals must answer 400, not 500. */
 export function throwTicketModelCreateApiError(error: unknown): never {
+  // The team rule runs inside the create funnel, so a create refuses for it too.
+  const teamRefusal = mapTicketTeamAssignmentError(error);
+  if (teamRefusal !== error) {
+    throw teamRefusal;
+  }
+
   if (!(error instanceof Error)) {
     throw error;
   }
@@ -1459,7 +1485,7 @@ export class TicketService extends BaseService<ITicket> {
           data.team_id
         );
       } catch (error) {
-        throw this.mapTeamAssignmentError(error);
+        throw mapTicketTeamAssignmentError(error);
       }
 
       const updated = await tenantScopedTable(trx, 'tickets', context.tenant)
@@ -1497,7 +1523,7 @@ export class TicketService extends BaseService<ITicket> {
       try {
         await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options);
       } catch (error) {
-        throw this.mapTeamAssignmentError(error);
+        throw mapTicketTeamAssignmentError(error);
       }
 
       const updated = await tenantScopedTable(trx, 'tickets', context.tenant)
@@ -1506,23 +1532,6 @@ export class TicketService extends BaseService<ITicket> {
 
       return this.withDescriptionHtml(updated as ITicket);
     });
-  }
-
-  private mapTeamAssignmentError(error: unknown): unknown {
-    if (!(error instanceof TeamAssignmentError)) {
-      return error;
-    }
-
-    switch (error.kind) {
-      case 'ticket_not_found':
-        return new NotFoundError('Ticket not found');
-      case 'team_not_found':
-        return new NotFoundError('Team not found');
-      case 'team_lead_missing':
-        return new ValidationError('The selected team does not have a team lead');
-      default:
-        return error;
-    }
   }
 
   private async buildTicketAgentsResponse(
@@ -1777,17 +1786,14 @@ export class TicketService extends BaseService<ITicket> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
-    const scopedDb = tenantDb(knex, context.tenant);
-    const materialQuery = tenantScopedTable(knex, 'ticket_materials as tm', context.tenant);
-    scopedDb.tenantJoin(materialQuery, 'service_catalog as sc', 'tm.service_id', 'sc.service_id', { type: 'left' });
-    const materials = await materialQuery
-      .where({
-        'tm.ticket_id': ticketId,
-      })
-      .select('tm.*', 'sc.service_name as service_name', 'sc.sku as sku')
-      .orderBy('tm.created_at', 'desc');
-
-    return materials as ITicketMaterial[];
+    // Same core read path as the MSP UI: joins the product, contract_name and the delivered
+    // asset's ownership, and adds is_serialized / quantity_locked.
+    const rows = await listMaterials(knex, context.tenant, 'ticket', ticketId);
+    // Catalog unit cost is not part of the REST shape (also covers the POST response, which reloads through here).
+    // rate is bigint; the pg driver can hand it back as a string, and the documented REST shape is a number.
+    // LEVERAGE: pattern rest-material-cost-strip — same strip + rate coercion as ProjectService.getProjectMaterials; a shared REST projection of listMaterials rows would own it.
+    return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) =>
+      ({ ...material, rate: Number(material.rate) })) as ITicketMaterial[];
   }
 
   async addTicketMaterial(
@@ -1815,6 +1821,10 @@ export class TicketService extends BaseService<ITicket> {
           currency_code: data.currency_code,
           description: data.description ?? null,
           unit_id: data.unit_id ?? null,
+          // Omitted billing_mode lets the core default to 'billable'; the core owns the rules.
+          billing_mode: data.billing_mode,
+          contract_id: data.contract_id ?? null,
+          asset_ownership: data.asset_ownership ?? null,
         },
         context.userId ?? null,
       )) as { ticket_material_id?: string };
@@ -1840,6 +1850,7 @@ export class TicketService extends BaseService<ITicket> {
     }
 
     const material = await this.getTicketMaterialById(
+      ticketId,
       created.ticket_material_id as string,
       context,
     );
@@ -1875,22 +1886,12 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   private async getTicketMaterialById(
+    ticketId: string,
     ticketMaterialId: string,
     context: ServiceContext,
   ): Promise<ITicketMaterial | null> {
-    const { knex } = await this.getKnex();
-
-    const scopedDb = tenantDb(knex, context.tenant);
-    const materialQuery = tenantScopedTable(knex, 'ticket_materials as tm', context.tenant);
-    scopedDb.tenantJoin(materialQuery, 'service_catalog as sc', 'tm.service_id', 'sc.service_id', { type: 'left' });
-    const material = await materialQuery
-      .where({
-        'tm.ticket_material_id': ticketMaterialId,
-      })
-      .select('tm.*', 'sc.service_name as service_name', 'sc.sku as sku')
-      .first();
-
-    return (material as ITicketMaterial | undefined) ?? null;
+    const materials = await this.getTicketMaterials(ticketId, context);
+    return materials.find((material) => material.ticket_material_id === ticketMaterialId) ?? null;
   }
 
   private assertValidTicketId(id: string): void {
@@ -2244,7 +2245,10 @@ export class TicketService extends BaseService<ITicket> {
       }
 
       // Remove undefined values from data object
+      const teamWasSupplied = data.assigned_team_id !== undefined;
+      const nextTeamId = data.assigned_team_id ?? null;
       const cleanedData = { ...data };
+      delete cleanedData.assigned_team_id;
       Object.keys(cleanedData).forEach(key => {
         if ((cleanedData as any)[key] === undefined) {
           delete (cleanedData as any)[key];
@@ -2285,8 +2289,10 @@ export class TicketService extends BaseService<ITicket> {
         : null;
       if (isChildWorkflowLocked({ isBundledChild: Boolean(currentTicket.master_ticket_id), masterSettings })) {
         const attempted = BUNDLE_CHILD_LOCKED_FIELDS.filter(
-          (field) => (cleanedData as Record<string, unknown>)[field] !== undefined
-            && (cleanedData as Record<string, unknown>)[field] !== (currentTicket as Record<string, unknown>)[field]
+          (field) => ((cleanedData as Record<string, unknown>)[field] !== undefined
+            && (cleanedData as Record<string, unknown>)[field] !== (currentTicket as Record<string, unknown>)[field])
+            // A successful team assignment fills a missing principal with its lead.
+            || (field === 'assigned_to' && Boolean(nextTeamId) && !currentTicket.assigned_to)
         );
         if (attempted.length > 0) {
           throw new ValidationError('Validation failed', attempted.map((field) => ({
@@ -2370,49 +2376,6 @@ export class TicketService extends BaseService<ITicket> {
           .where({ status_id: currentTicket.status_id })
           .first()
         : null;
-
-      // Pre-close validation gates: when this update flips the ticket from an
-      // open to a closed status, enforce the board's close rules before any
-      // writes. Surfaces as a 422 with structured failure details.
-      if (statusChanged) {
-        if (nextStatus?.is_closed && !previousStatus?.is_closed) {
-          const merged = { ...currentTicket, ...cleanedData };
-          try {
-            await enforceTicketCloseRules(trx, context.tenant, {
-              ticket: {
-                ticket_id: id,
-                board_id: merged.board_id ?? null,
-                category_id: merged.category_id ?? null,
-                subcategory_id: merged.subcategory_id ?? null,
-                priority_id: merged.priority_id ?? null,
-                assigned_to: merged.assigned_to ?? null,
-              },
-              override: overrideCloseRules
-                ? {
-                    requested: true,
-                    reason: overrideCloseRulesReason,
-                    user: { user_id: context.userId, user_type: 'internal', tenant: context.tenant },
-                  }
-                : undefined,
-              actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
-              source: TICKET_ACTIVITY_SOURCE.API,
-            });
-          } catch (error) {
-            if (error instanceof TicketCloseValidationError) {
-              throw new ValidationError(
-                'Ticket close rules not satisfied',
-                error.failures.map((f) => ({
-                  path: ['status_id'],
-                  rule: f.rule,
-                  message: f.message,
-                  ...(f.meta ?? {}),
-                }))
-              );
-            }
-            throw error;
-          }
-        }
-      }
 
       // Sync-mode bundle masters require an explicit propagation choice before a
       // boundary-crossing status write. Nothing is written when we bail here.
@@ -2511,7 +2474,7 @@ export class TicketService extends BaseService<ITicket> {
       }
       // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
       // after the write, clears and drops the seat technicians it strands (F094).
-      const finalizeResourceReassignment = isChangingAssignment
+      let finalizeResourceReassignment = isChangingAssignment
         ? await prepareTicketResourceReassignment(
           trx,
           context.tenant,
@@ -2528,15 +2491,87 @@ export class TicketService extends BaseService<ITicket> {
         .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id as string | null | undefined) })
         .returning('*');
 
-      if (finalizeResourceReassignment) {
-        await finalizeResourceReassignment();
+      // Retain detached resources until a temporarily null principal is resolved.
+      if (finalizeResourceReassignment && (ticket.assigned_to || !teamWasSupplied)) {
+        await finalizeResourceReassignment(ticket.assigned_to);
+        finalizeResourceReassignment = null;
+      }
+
+      if (isChangingAssignment) {
         // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
         await recordTicketAssigneeChange(trx, context.tenant, id);
       }
 
       // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-      if (ticket && (await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket)).assigneeCleared) {
+      const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      if (placementRelease.assigneeCleared) {
         ticket.assigned_to = null;
+      }
+
+      // Event snapshots include the resolved principal; child propagation only
+      // receives an implicit principal when team enforcement actually changes it.
+      const propagationData = { ...cleanedData };
+      const teamDropped = await dropTicketTeamOnUnassignment(trx, context.tenant, context.userId, id, currentTicket.assigned_to, ticket.assigned_to, teamWasSupplied);
+      if (teamWasSupplied) {
+        await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
+          currentTeamId: currentTicket.assigned_team_id ?? null,
+          nextTeamId,
+        }).catch((error) => { throw mapTicketTeamAssignmentError(error); });
+      }
+      if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+        Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
+        cleanedData.assigned_team_id = ticket.assigned_team_id;
+        cleanedData.assigned_to = ticket.assigned_to;
+        if (propagationData.assigned_to !== undefined || ticket.assigned_to !== currentTicket.assigned_to) {
+          propagationData.assigned_to = ticket.assigned_to;
+        }
+      }
+
+      if (finalizeResourceReassignment) {
+        await finalizeResourceReassignment(ticket.assigned_to);
+        // Settle placement after explicit team resolution and resource finalization.
+        await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      }
+
+      // Evaluate close rules against the final assignment after team resolution and
+      // resource changes. A refusal rolls back this transaction before publication.
+      if (statusChanged) {
+        if (nextStatus?.is_closed && !previousStatus?.is_closed) {
+          try {
+            await enforceTicketCloseRules(trx, context.tenant, {
+              ticket: {
+                ticket_id: id,
+                board_id: ticket.board_id ?? null,
+                category_id: ticket.category_id ?? null,
+                subcategory_id: ticket.subcategory_id ?? null,
+                priority_id: ticket.priority_id ?? null,
+                assigned_to: ticket.assigned_to ?? null,
+              },
+              override: overrideCloseRules
+                ? {
+                    requested: true,
+                    reason: overrideCloseRulesReason,
+                    user: { user_id: context.userId, user_type: 'internal', tenant: context.tenant },
+                  }
+                : undefined,
+              actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
+              source: TICKET_ACTIVITY_SOURCE.API,
+            });
+          } catch (error) {
+            if (error instanceof TicketCloseValidationError) {
+              throw new ValidationError(
+                'Ticket close rules not satisfied',
+                error.failures.map((f) => ({
+                  path: ['status_id'],
+                  rule: f.rule,
+                  message: f.message,
+                  ...(f.meta ?? {}),
+                }))
+              );
+            }
+            throw error;
+          }
+        }
       }
 
       if (clearsResponseStateOnClose) {
@@ -2585,8 +2620,8 @@ export class TicketService extends BaseService<ITicket> {
           previousMasterStatusId: currentTicket.status_id,
         },
         id,
-        cleanedData as Record<string, unknown>,
-        { propagateToChildren }
+        propagationData as Record<string, unknown>,
+        { propagateToChildren, suppressContactNotifications, suppressInternalNotifications }
       );
 
       // A sync_updates child can no longer be reopened through this REST path:
@@ -2612,11 +2647,21 @@ export class TicketService extends BaseService<ITicket> {
       // Transition events (TICKET_STATUS_CHANGED etc.), published after commit.
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: context.tenant,
+        // Only a request that applies a team announces the assignment, so an
+        // ordinary reassignment publishes what it always published. TICKET_UPDATED
+        // below is still the one message the client and the staff receive.
+        ...(nextTeamId
+          ? {
+            publishAssignment: true,
+            assignmentPayloadExtras: { suppressContactNotifications: true, suppressInternalNotifications: true },
+          }
+          : {}),
         before: {
           ticketId: id,
           statusId: currentTicket.status_id,
           priorityId: currentTicket.priority_id ?? null,
           assignedTo: currentTicket.assigned_to ?? null,
+          assignedTeamId: currentTicket.assigned_team_id ?? null,
           boardId: currentTicket.board_id,
           escalated: currentTicket.escalated,
         },
@@ -2625,6 +2670,7 @@ export class TicketService extends BaseService<ITicket> {
           statusId: ticket.status_id,
           priorityId: ticket.priority_id ?? null,
           assignedTo: ticket.assigned_to ?? null,
+          assignedTeamId: ticket.assigned_team_id ?? null,
           boardId: ticket.board_id,
           escalated: ticket.escalated,
         },
@@ -2639,6 +2685,7 @@ export class TicketService extends BaseService<ITicket> {
         'status_id',
         'priority_id',
         'assigned_to',
+        'assigned_team_id',
         'board_id',
         'category_id',
         'subcategory_id',
@@ -2657,13 +2704,17 @@ export class TicketService extends BaseService<ITicket> {
 
       // A date-only correction is historical bookkeeping, not a live ticket update.
       if (enteredAt === undefined || Object.keys(cleanedData).some((field) => field !== 'entered_at')) {
-        await this.safePublishEvent('TICKET_UPDATED', context, buildTicketUpdatedPayload({
+        const updatedPayload = buildTicketUpdatedPayload({
           ticketId: ticket.ticket_id,
           updatedByUserId: context.userId,
           changes: structuredChanges,
           suppressContactNotifications,
           suppressInternalNotifications,
-        }));
+        });
+        // Notification subscribers read routing/resources on another connection.
+        // They must see the committed row before assignment delivery is deduplicated.
+        registerAfterCommit(trx, () => this.safePublishEvent('TICKET_UPDATED', context, updatedPayload),
+          `TICKET_UPDATED ticket=${ticket.ticket_id}`);
       }
 
       // Activity-timeline row for REST API updates. Uses curated diff so
@@ -3265,7 +3316,7 @@ export class TicketService extends BaseService<ITicket> {
       if (isHistoricalComment) {
         // historical import: no bundle reopen
       } else if (!comment.is_internal && !scheduledPublication) {
-        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId);
+        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression);
       }
 
       // Update ticket updated_at

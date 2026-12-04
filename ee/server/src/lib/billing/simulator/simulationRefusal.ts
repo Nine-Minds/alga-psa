@@ -11,11 +11,23 @@
  * Param names with a meaning for the diagnostic: lineKey, lineName, lineType,
  * serviceId, serviceName, configurationType.
  */
-import { CodedError, type ActionMessageParams } from "@alga-psa/ui/lib/errorHandling";
+import { CodedError } from "@alga-psa/ui/lib/errorHandling";
 import {
   isContractSimulationErrorCode,
   type ContractSimulationErrorCode,
+  type ContractSimulationRefusalError,
 } from "@alga-psa/types";
+
+/**
+ * Plain values only, deliberately not `ActionMessageParams`: these params become
+ * the diagnostic's `message_params`, which the simulator UI interpolates into
+ * `t()` directly. There is no nested translation pass there (unlike the
+ * `localizeActionError` boundary that returned action errors cross), so a
+ * `{ messageKey, defaultValue }` param would render as an object.
+ */
+type SimulationRefusalParams = NonNullable<
+  ContractSimulationRefusalError["messageParams"]
+>;
 
 const MESSAGE_KEYS: Record<ContractSimulationErrorCode, string> = {
   CONTRACT_SIMULATION_UNSUPPORTED_LINE_TYPE: "unsupportedLineType",
@@ -41,7 +53,7 @@ const MESSAGE_KEYS: Record<ContractSimulationErrorCode, string> = {
 export function simulationRefusal(
   code: ContractSimulationErrorCode,
   message: string,
-  params?: ActionMessageParams,
+  params?: SimulationRefusalParams,
 ): CodedError {
   return new CodedError(
     message,

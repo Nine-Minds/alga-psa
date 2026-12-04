@@ -301,7 +301,15 @@ export async function authorizeTicketRecordAccess(input: {
     : await context.authorizationKernel.authorizeMutation(evaluation);
 
   if (!decision.allowed) {
-    throw new Error('Permission denied: Cannot access ticket');
+    // A delete the rules refuse on a ticket the principal can still read is a refused delete, not a hidden
+    // ticket: say so. A ticket they cannot read keeps the access denial, which conceals that it exists.
+    if (input.action === 'delete' && (await context.authorizationKernel.authorizeResource({
+      ...evaluation,
+      resource: { ...evaluation.resource, action: 'read' },
+    })).allowed) {
+      throw new Error('Permission denied: Cannot delete ticket');
+    }
+    throw new TicketRecordAccessDeniedError();
   }
 
   if (input.action === 'update' && input.proposed) {
@@ -321,6 +329,15 @@ export async function authorizeTicketRecordAccess(input: {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class TicketRecordAccessDeniedError extends Error {
+  readonly code = 'PERMISSION_DENIED';
+
+  constructor() {
+    super('Permission denied: Cannot access ticket');
+    this.name = 'TicketRecordAccessDeniedError';
+  }
+}
 
 /** The actor passed the coarse permission but not the per-record update decision. */
 export class TicketWatcherPermissionError extends Error {

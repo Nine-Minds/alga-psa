@@ -3,6 +3,7 @@
 // @alga-psa/clients/actions.ts
 'use server'
 
+import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import ClientContract from '../models/clientContract';
@@ -85,6 +86,10 @@ function expectedClientContractActionError(message: string): ExpectedClientContr
 }
 
 function toClientContractActionError(error: unknown): ClientContractActionError | null {
+  if (error instanceof RenewalAssignmentActivationRequiredError) {
+    return actionError(error.message, 'msp/contracts:errors.renewals.activation.assignmentActivationRequired');
+  }
+
   if (error instanceof ExpectedClientContractActionError) {
     return actionError(error.message);
   }

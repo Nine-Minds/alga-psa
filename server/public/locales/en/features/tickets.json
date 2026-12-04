@@ -1840,6 +1840,9 @@
     "validateDeletionFailed": "Failed to validate deletion. Please try again.",
     "deleteTicketUnexpected": "An unexpected error occurred while deleting the ticket.",
     "action": {
+      "bundledAssignmentLocked": "This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.",
+      "assigneeOutOfScope": "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
+      "assigneeInvalid": "One or more selected agents cannot be assigned. Choose active internal agents and try again.",
       "ticketNotFound": "Ticket not found. It may have been deleted or moved. Please refresh and try again.",
       "ticketResourceNotFound": "Ticket resource not found. Please refresh and try again.",
       "agentAlreadyAssigned": "This user is already assigned as an additional agent.",
@@ -1941,6 +1944,9 @@
       "deleteDenied": "Permission denied: Cannot delete ticket categories"
     },
     "import": {
+      "saveRowFailed": "Unable to save this import row. Check required fields and mapped references.",
+      "teamLeadMissingRow": "Row {{row}}: team \"{{team}}\" has no team lead",
+      "rowCreateFailed": "Row {{row}}: Failed to create ticket \"{{title}}\": {{reason}}",
       "invalidValue": "One of the imported ticket values is invalid. Please refresh reference data and try again.",
       "conflict": "A ticket import record conflicts with an existing record. Review duplicate clients, contacts, statuses, priorities, categories, or tags.",
       "referenceMissing": "A referenced client, contact, board, status, priority, category, team, or user was not found. Refresh reference data and try again.",
@@ -2020,7 +2026,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Close status",
-      "noStatusChange": "Do not change status"
+      "noStatusChange": "Do not change status",
+      "statusAfterPosting": "Status after posting"
     }
   },
   "common": {
@@ -2518,6 +2525,7 @@
       "loadError": "Could not load the timeline",
       "closeStatus": "Close status",
       "noStatusChange": "Do not change status",
+      "statusAfterPosting": "Status after posting",
       "showAllActivity": "Show all activity",
       "collapseActivity": "Collapse older activity",
       "replyingToComment": "Replying to {{name}}",
@@ -3380,7 +3388,8 @@
     "externalSystemFallback": "an external system",
     "annotation": {
       "silentAll": "silent — no notifications",
-      "silentContact": "silent — contact not notified"
+      "silentContact": "silent — contact not notified",
+      "contactNotifiedInComment": "contact notified in the comment"
     },
     "events": {
       "created": "{{actor}} created the ticket",
@@ -3535,5 +3544,57 @@
     "technicianNone": "Leave the assignee as it is",
     "handToMsp": "Hand to MSP",
     "noteLabelMsp": "Shared note for the MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Services",
+    "add": "Add service",
+    "service": "Service",
+    "selectService": "Search services",
+    "currency": "Currency",
+    "quantity": "Quantity",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity",
+    "rate": "Unit price",
+    "total": "Total",
+    "description": "Description",
+    "loading": "Loading services…",
+    "empty": "No services added.",
+    "billed": "Billed",
+    "unbilled": "Unbilled",
+    "remove": "Remove service",
+    "confirmRemove": "Remove this unbilled service from the ticket?",
+    "errors": {
+      "load": "Unable to load services. Please try again.",
+      "prices": "Unable to load catalog prices. Please try again.",
+      "add": "Unable to add this service. Please try again.",
+      "remove": "Unable to remove this service. Please try again.",
+      "invalidInput": "Select a service, currency, and a positive whole-number quantity.",
+      "ticketMissing": "The ticket no longer exists. Refresh and try again.",
+      "serviceInvalid": "Select an active fixed-fee service.",
+      "priceInvalid": "A valid catalog price is required for this currency and quantity.",
+      "cannotDelete": "This service entry is already billed or was removed. Refresh and try again."
+    }
+  },
+  "chargeEdit": {
+    "title": "Edit ticket charge",
+    "save": "Save changes",
+    "edit": "Edit charge",
+    "errors": {
+      "save": "Unable to save this charge. Please try again.",
+      "invalidInput": "Enter a positive whole-number quantity and a description of at most 2,000 characters.",
+      "notEditable": "Billed or removed entries cannot be edited. Refresh and try again.",
+      "amountTooLarge": "This quantity would exceed the supported total amount.",
+      "serialized": "Serialized materials must keep quantity 1. Add or remove individual units instead.",
+      "trackingChanged": "Inventory tracking changed after this material was added. Reconcile its stock before changing quantity.",
+      "locationInvalid": "The original stock location is missing or inconsistent. Reconcile this material before changing quantity.",
+      "costCurrency": "Stock costs use different currencies. Reconcile this material before reducing quantity."
+    }
+  },
+  "catalogFilter": {
+    "category": "Category",
+    "allCategories": "All categories",
+    "loading": "Loading categories...",
+    "loadError": "Unable to load categories. Please try again.",
+    "retry": "Retry"
   }
 }

@@ -806,6 +806,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       // Audit log
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'CREATE',
@@ -1095,6 +1096,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       // Audit log
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'UPDATE',
@@ -1432,6 +1434,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       // Audit log
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'UPDATE',
@@ -1613,6 +1616,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       const recurringProvenance = await this.getInvoiceRecurringProvenance(trx, tenant, invoiceId);
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         operation: 'UPDATE',
         tableName: 'invoices',
@@ -1784,6 +1788,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
 	      // Audit log
 	      await auditLog(trx, {
+	        tenant: context.tenant,
 	        userId: context.userId,
 	        viaPrincipalUserId: context.viaPrincipalUserId ?? null,
 	        operation: 'UPDATE',
@@ -1957,6 +1962,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
         // Audit log
         await auditLog(trx, {
+          tenant: context.tenant,
           userId: context.userId,
           viaPrincipalUserId: context.viaPrincipalUserId ?? null,
           operation: 'UPDATE',
@@ -2127,6 +2133,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
 	      // Audit log
 	      await auditLog(trx, {
+	        tenant: context.tenant,
 	        userId: context.userId,
 	        viaPrincipalUserId: context.viaPrincipalUserId ?? null,
 	        operation: 'UPDATE',
@@ -2231,6 +2238,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
 	          // Audit log
 	          await auditLog(trx, {
+	            tenant: context.tenant,
 	            userId: context.userId,
 	            viaPrincipalUserId: context.viaPrincipalUserId ?? null,
 	            operation: 'UPDATE',

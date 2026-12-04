@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { TicketActivityRow, TicketTimelineEntry } from '@alga-psa/shared/lib/ticketActivity';
 
@@ -72,6 +74,31 @@ describe('TicketActivityTimeline silent annotations', () => {
     expect(entry.annotation).toBe('silent — no notifications');
   });
 
+  it('does not call a comment-carried status change silent', () => {
+    // "Status after posting": the customer's copy of this status change was
+    // dropped only because the comment posted with it is their notice. Saying
+    // "contact not notified" here would contradict the comment email that went
+    // out, on the very screen the composer lives on.
+    const [entry] = formatEntries([
+      activityEntry(
+        makeActivity({
+          event_type: 'TICKET_STATUS_CHANGED',
+          changes: { status_id: { old: 'In Progress', new: 'Waiting on Customer' } },
+          details: {
+            notification_suppression: {
+              suppress_contact_notifications: true,
+              suppress_internal_notifications: false,
+              contact_notification_carried_by_comment: true,
+            },
+          },
+        })
+      ),
+    ]);
+
+    expect(entry.title).toBe('Pat Agent changed the status');
+    expect(entry.annotation).toBe('contact notified in the comment');
+  });
+
   it('shows the visibility transition with localized labels in internal history', () => {
     const [entry] = formatEntries([activityEntry(makeActivity({
       event_type: 'TICKET_EXTERNAL_LINK_UPDATED', source: 'external_link',
@@ -80,6 +107,14 @@ describe('TicketActivityTimeline silent annotations', () => {
     }))], (visible) => visible ? 'Geteilt' : 'Intern');
     expect(entry.subtitle).toBe('Intern → Geteilt');
     expect(entry.actor).toBe('Pat Agent');
+  });
+
+  it('repeats the annotation in the expanded details panel', () => {
+    // Source pin: the row's pill is the first answer, but the Event column clips it
+    // when the drawer is narrow, and the payload under it carries only raw flags —
+    // so "who was told" has to be readable in the panel as well.
+    const source = fs.readFileSync(path.resolve(__dirname, 'TicketActivityTimeline.tsx'), 'utf8');
+    expect(source).toContain('{selectedEntry.annotation}');
   });
 
   it('does not annotate normal activity rows', () => {

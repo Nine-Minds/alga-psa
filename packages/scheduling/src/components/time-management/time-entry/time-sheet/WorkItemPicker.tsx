@@ -5,6 +5,7 @@ import { WorkItemList } from './WorkItemList';
 import { Filter, XCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { IWorkItem, IExtendedWorkItem, WorkItemWithStatus, WorkItemType } from '@alga-psa/types';
@@ -423,11 +424,12 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
         </div>
         <div className="flex items-center gap-4 mb-4">
           <div className="relative flex-1">
-            <Input
+            <SearchInput
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              onClear={() => setSearchTerm('')}
               placeholder={t('workItemPicker.placeholders.search', { defaultValue: 'Search work items...' })}
-              className="pl-8 bg-white border-[rgb(var(--color-border-200))]"
+              className="bg-white border-[rgb(var(--color-border-200))] w-full h-9 text-sm"
             />
             <svg
               className="absolute left-2.5 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[rgb(var(--color-text-400))]"

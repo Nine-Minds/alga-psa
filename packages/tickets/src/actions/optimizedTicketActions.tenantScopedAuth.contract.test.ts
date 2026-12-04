@@ -296,7 +296,9 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     ).toContain('tenantDb(conn, tenant)');
     expect(section).toContain("tenantScopedTable(trx, 'categories', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'statuses', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'ticket_resources', tenant)");
+    // Additional-agent re-keying now lives in the @alga-psa/db helper the model,
+    // REST and ordinary paths share; assert it stays structurally scoped there.
+    expect(section).toContain('prepareTicketResourceReassignment(');
     // Bundle settings / propagation now live in ticketBundleUtils so the
     // server-action and REST paths share one engine; assert they stay behind
     // the facade there.
@@ -309,6 +311,11 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     const bundleUtils = fs.readFileSync(path.resolve(__dirname, './ticketBundleUtils.ts'), 'utf8');
     expect(bundleUtils).toContain("tenantScopedTable(trx, 'ticket_bundle_settings', tenant)");
     expect(bundleUtils).toContain("tenantScopedTable(trx, 'ticket_bundle_status_propagations', ctx.tenant)");
+
+    const resourceHelper = fs.readFileSync(
+      path.resolve(__dirname, '../../../db/src/lib/reassignTicketResources.ts'), 'utf8');
+    expect(resourceHelper).toContain("tenantScopedTable(trx, 'ticket_resources', tenant)");
+    expect(resourceHelper).toContain('return tenantDb(conn, tenant).table(table);');
   });
 
   it('uses structural tenant scoping for optimized comment mirroring and bundle child roots', () => {

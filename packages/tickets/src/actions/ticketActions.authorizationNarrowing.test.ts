@@ -515,6 +515,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
     const trx: any = (table: string) => {
       if (table === 'tickets') return {
         where: () => ({
+          forUpdate() { return this; },
           first: async () => ticket,
           update: (data: any) => ({ returning: async () => [{ ...ticket, ...data }] }),
         }),

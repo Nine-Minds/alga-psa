@@ -26,12 +26,12 @@
     {
       "name": "ticket.update",
       "statements": 16,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "ticket.boardMove",
       "statements": 31,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "comment.add",
@@ -65,7 +65,7 @@
     },
     {
       "name": "invoice.generate",
-      "statements": 228,
+      "statements": 230,
       "locks": 4
     },
     {
@@ -95,8 +95,8 @@
     }
   ],
   "totals": {
-    "statements": 502,
-    "locks": 17
+    "statements": 503,
+    "locks": 19
   },
   "denylist": [
     "^co_managed_",

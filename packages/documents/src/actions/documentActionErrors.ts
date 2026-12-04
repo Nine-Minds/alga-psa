@@ -21,7 +21,9 @@ export function documentActionErrorFrom(error: unknown): DocumentActionError | n
   if (error && typeof error === 'object') {
     const candidate = error as { permissionError?: unknown; actionError?: unknown };
     if (typeof candidate.permissionError === 'string') {
-      return permissionError(candidate.permissionError);
+      return permissionError(candidate.permissionError, typeof (candidate as { messageKey?: unknown }).messageKey === 'string'
+        ? (candidate as { messageKey: string }).messageKey
+        : undefined);
     }
     if (typeof candidate.actionError === 'string') {
       return actionError(candidate.actionError);

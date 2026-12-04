@@ -8,9 +8,10 @@ import type { IUserWithRoles } from '@alga-psa/types';
 interface Props {
   initialUser: IUserWithRoles | null;
   initialIsManager: boolean;
+  showTimeSettingsLink?: boolean;
 }
 
-export default function TimeTrackingClient({ initialUser, initialIsManager }: Props) {
+export default function TimeTrackingClient({ initialUser, initialIsManager, showTimeSettingsLink }: Props) {
   const { t } = useTranslation('msp/time-entry');
   if (!initialUser) {
     return <div>{t('common.fallbacks.noUserFound', { defaultValue: 'No user found' })}</div>;
@@ -36,7 +37,7 @@ export default function TimeTrackingClient({ initialUser, initialIsManager }: Pr
 
   return (
     <Profiler id="TimeTrackingPage" onRender={onRender}>
-      <TimeTracking currentUser={initialUser} isManager={initialIsManager} />
+      <TimeTracking currentUser={initialUser} isManager={initialIsManager} showTimeSettingsLink={showTimeSettingsLink} />
     </Profiler>
   );
 }

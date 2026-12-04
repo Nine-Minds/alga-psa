@@ -110,7 +110,7 @@ export interface DispatchTransferInput {
   notes?: string | null;
 }
 
-/** Load a transfer with its lines (or null if missing). */
+/** Load a transfer with its lines (or null if missing). Lines carry the product name for display. */
 async function loadTransfer(
   trx: Knex.Transaction,
   tenant: string,
@@ -118,9 +118,13 @@ async function loadTransfer(
 ): Promise<IStockTransfer | null> {
   const transfer = await trx('stock_transfers').where({ tenant, transfer_id: transferId }).first();
   if (!transfer) return null;
-  const lines = (await trx('stock_transfer_lines')
-    .where({ tenant, transfer_id: transferId })
-    .orderBy('created_at', 'asc')) as IStockTransferLine[];
+  const lines = (await trx('stock_transfer_lines as tl')
+    .leftJoin('service_catalog as sc', function () {
+      this.on('tl.service_id', '=', 'sc.service_id').andOn('tl.tenant', '=', 'sc.tenant');
+    })
+    .where({ 'tl.tenant': tenant, 'tl.transfer_id': transferId })
+    .orderBy('tl.created_at', 'asc')
+    .select('tl.*', 'sc.service_name as service_name')) as IStockTransferLine[];
   return { ...(transfer as IStockTransfer), lines };
 }
 

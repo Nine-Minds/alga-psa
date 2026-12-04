@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const withTransaction = vi.fn();
+const syncLinePeriods = vi.fn();
+vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
+  syncRecurringServicePeriodsForContract: vi.fn(),
+  syncRecurringServicePeriodsForContractLine: (...args: any[]) => syncLinePeriods(...args),
+}));
+vi.mock('@alga-psa/billing/services/prepaidBlockIssuanceSync', () => ({
+  syncPrepaidBlockIssuancesForContract: vi.fn(),
+  syncPrepaidBlockIssuancesForContractLine: vi.fn(),
+}));
 const publishEvent = vi.fn();
 
 class MockBaseService<T> {
@@ -36,6 +45,21 @@ vi.mock('@alga-psa/db', () => ({
       o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),
   }),
 }));
+
+/**
+ * Billed/claimed history of the line, read before a cadence-owner change: a line
+ * with any keeps the cadence it was invoiced on. These fixtures are unbilled.
+ */
+function emptyHistoryBuilder() {
+  const builder: any = {};
+  builder.where = () => builder;
+  builder.whereNotNull = () => builder;
+  builder.whereNotIn = () => builder;
+  builder.join = () => builder;
+  builder.leftJoin = () => builder;
+  builder.select = async () => [];
+  return builder;
+}
 
 vi.mock('@alga-psa/billing/models/contractLine', () => ({
   default: class ContractLine {},
@@ -77,6 +101,9 @@ describe('ContractLineService cadence owner handling', () => {
     let insertPayload: Record<string, unknown> | undefined;
     const knex = { scope: 'root-knex' };
     const trx = ((table: string) => {
+      if (table === 'recurring_service_periods' || table === 'invoice_charge_details as iid') {
+        return emptyHistoryBuilder();
+      }
       expect(table).toBe('contract_lines');
       return {
         insert(payload: Record<string, unknown>) {
@@ -135,6 +162,9 @@ describe('ContractLineService cadence owner handling', () => {
     let updatePayload: Record<string, unknown> | undefined;
     const knex = { scope: 'root-knex' };
     const trx = ((table: string) => {
+      if (table === 'recurring_service_periods' || table === 'invoice_charge_details as iid') {
+        return emptyHistoryBuilder();
+      }
       expect(table).toBe('contract_lines');
       const builder = {
         where() {
@@ -183,6 +213,9 @@ describe('ContractLineService cadence owner handling', () => {
     let updatePayload: Record<string, unknown> | undefined;
     const knex = { scope: 'root-knex' };
     const trx = ((table: string) => {
+      if (table === 'recurring_service_periods' || table === 'invoice_charge_details as iid') {
+        return emptyHistoryBuilder();
+      }
       expect(table).toBe('contract_lines');
       const builder = {
         where() {
@@ -268,6 +301,9 @@ describe('ContractLineService cadence owner handling', () => {
     await service.update('line-1', { contract_line_type: 'Hourly' } as any, { tenant: 'tenant-1', userId: 'user-1' } as any);
 
     expect(captured.payload?.billing_timing).toBe('arrears');
+    expect(syncLinePeriods).toHaveBeenCalledWith(expect.anything(), {
+      tenant: 'tenant-1', contractLineId: 'line-1', sourceRunPrefix: 'api_contract_line_update',
+    });
   });
 
   it('rejects explicit advance on an Hourly line (REST path)', async () => {

@@ -1,6 +1,8 @@
 'use server';
 
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
 import { projectTicketWatchListForCaller } from '../lib/watchListProjection';
 import { assertAssigneesInActorProjection } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -671,6 +673,9 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         assigned_to: data.has('assigned_to')
           ? ((data.get('assigned_to') as string) || null)
           : undefined,
+        assigned_team_id: data.has('assigned_team_id')
+          ? ((data.get('assigned_team_id') as string) || null)
+          : undefined,
         description: description as string,
         category_id: category_id === '' ? undefined : (category_id as string),
         subcategory_id: subcategory_id === '' ? undefined : (subcategory_id as string),
@@ -840,7 +845,20 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       // Additional agents are part of the authorized create operation. Validate and persist
       // them before commit so a caller lacking later ticket-update access cannot lose staffing.
       const creationAuthorization = { kind: 'creation' as const, ticketId: ticketResult.ticket_id };
+      const teamResourceIds = fullTicket.assigned_team_id
+        ? new Set(await tenantScopedTable(trx, 'ticket_resources', tenant)
+          .where({ ticket_id: ticketResult.ticket_id }).pluck('additional_user_id'))
+        : new Set<string>();
       for (const additionalAgentId of extras.additionalAgentIds) {
+        if (fullTicket.assigned_team_id && additionalAgentId === assignedTo) continue;
+        if (teamResourceIds.has(additionalAgentId)) {
+          // Replace this creation's implicit resource through the resource core
+          // so explicit selections retain support roles, activity and the
+          // additional-agent event. Both writes stay inside this transaction.
+          await tenantScopedTable(trx, 'ticket_resources', tenant)
+            .where({ ticket_id: ticketResult.ticket_id, additional_user_id: additionalAgentId, role: 'team_member' })
+            .delete();
+        }
         const { event } = await addTicketResourceCore(
           trx, tenant, user.user_id, ticketResult.ticket_id, additionalAgentId, 'support', creationAuthorization,
         );
@@ -855,6 +873,9 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
             payload: buildTicketAssignedPayload({
               ticketId: ticketResult.ticket_id,
               userId: assignedTo,  // The user being assigned to the ticket
+              // Only explicit teams replace the former post-create team action.
+              // Board defaults retain the individual creation-time notification policy.
+              assignedTeamId: createTicketInput.assigned_team_id ? fullTicket.assigned_team_id : undefined,
               assignedByUserId: user.user_id  // The user who created and assigned the ticket
             }),
             ctx: {
@@ -1520,9 +1541,10 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         throw new Error('Permission denied: Cannot update ticket');
       }
 
-      // Get current ticket state before update
+      // Serialize the assignment snapshot with its mutation, including team drops.
       const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
         .where({ ticket_id: id })
+        .forUpdate()
         .first();
 
       if (!currentTicket) {
@@ -1541,7 +1563,11 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       );
 
       // Clean up the data before update
+      const teamWasSupplied = validatedData.assigned_team_id !== undefined;
+      const nextTeamId = validatedData.assigned_team_id ?? null;
+      await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
       const updateData = { ...validatedData };
+      delete updateData.assigned_team_id;
 
       // Handle null values for category, subcategory, location, and due_date
       if ('category_id' in updateData && !updateData.category_id) {
@@ -1660,37 +1686,6 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         })
         .first();
 
-      // Pre-close validation gates: when this update flips the ticket from an
-      // open to a closed status, enforce the board's close rules before any
-      // writes. Throws TicketCloseValidationError (aborting the transaction)
-      // unless gates pass or a permissioned override applies.
-      if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
-        const nextStatus = await tenantScopedTable(trx, 'statuses', tenant)
-          .where({ status_id: updateData.status_id })
-          .first();
-        if (nextStatus?.is_closed && !oldStatus?.is_closed) {
-          const merged = { ...currentTicket, ...updateData };
-          await enforceTicketCloseRules(trx, tenant, {
-            ticket: {
-              ticket_id: id,
-              board_id: merged.board_id ?? null,
-              category_id: merged.category_id ?? null,
-              subcategory_id: merged.subcategory_id ?? null,
-              priority_id: merged.priority_id ?? null,
-              assigned_to: merged.assigned_to ?? null,
-            },
-            override: options?.overrideCloseRules
-              ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
-              : undefined,
-            actor: {
-              actorType: TICKET_ACTIVITY_ACTOR.USER,
-              userId: user.user_id,
-            },
-            source: TICKET_ACTIVITY_SOURCE.UI,
-          });
-        }
-      }
-
       // Human-work guard: only when this write changes assigned_to (legacy references untouched).
       // The placement the write leaves behind is what scope is judged against, not the stored one.
       const pendingPlacement = { clientId: updateData.client_id, boardId: updateData.board_id };
@@ -1703,7 +1698,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
 
       // Changing assigned_to needs the ticket_resources rows keyed to the old
       // assignee cleared first, then re-keyed to the new one.
-      const finalizeResourceReassignment = isChangingAssignment
+      let finalizeResourceReassignment = isChangingAssignment
         ? await prepareTicketResourceReassignment(
           trx,
           tenant,
@@ -1719,8 +1714,13 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketUpdateStamp(trx, user.user_id) })
         .returning('*');
 
-      if (finalizeResourceReassignment) {
-        await finalizeResourceReassignment();
+      // Retain detached resources until a temporarily null principal is resolved.
+      if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
+        await finalizeResourceReassignment(updatedTicket.assigned_to);
+        finalizeResourceReassignment = null;
+      }
+
+      if (isChangingAssignment) {
         // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
         await recordTicketAssigneeChange(trx, tenant, id);
       }
@@ -1730,9 +1730,57 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    if ((await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket)).assigneeCleared) {
+    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
+
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    if (teamWasSupplied) {
+      await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
+        currentTeamId: currentTicket.assigned_team_id ?? null,
+        nextTeamId,
+      });
+    }
+    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+      Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+      updateData.assigned_team_id = updatedTicket.assigned_team_id;
+      updateData.assigned_to = updatedTicket.assigned_to;
+    }
+
+      if (finalizeResourceReassignment) {
+        await finalizeResourceReassignment(updatedTicket.assigned_to);
+        // Settle placement after explicit team resolution and resource finalization.
+        await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+      }
+
+      // Evaluate close rules against the final assignment after team resolution and
+      // resource changes. A refusal rolls back this transaction before publication.
+      if ('status_id' in updateData && updateData.status_id && updateData.status_id !== currentTicket.status_id) {
+        const nextStatus = await tenantScopedTable(trx, 'statuses', tenant)
+          .where({ status_id: updateData.status_id })
+          .first();
+        if (nextStatus?.is_closed && !oldStatus?.is_closed) {
+          await enforceTicketCloseRules(trx, tenant, {
+            ticket: {
+              ticket_id: id,
+              board_id: updatedTicket.board_id ?? null,
+              category_id: updatedTicket.category_id ?? null,
+              subcategory_id: updatedTicket.subcategory_id ?? null,
+              priority_id: updatedTicket.priority_id ?? null,
+              assigned_to: updatedTicket.assigned_to ?? null,
+            },
+            override: options?.overrideCloseRules
+              ? { requested: true, reason: options?.overrideCloseRulesReason ?? null, user }
+              : undefined,
+            actor: {
+              actorType: TICKET_ACTIVITY_ACTOR.USER,
+              userId: user.user_id,
+            },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
+        }
+      }
 
       // Get the new status if it was updated
       const newStatus = updateData.status_id ?
@@ -1771,6 +1819,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           escalated: updatedTicket.escalated,
         },
         actorUserId: user.user_id,
+        statusChangedPayloadExtras: { suppressContactNotifications, suppressInternalNotifications },
       });
 
       // Build structured changes object with old/new values
@@ -1808,6 +1857,13 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         structuredChanges.assigned_to = {
           old: currentTicket.assigned_to,
           new: updateData.assigned_to
+        };
+      }
+
+      if ((updatedTicket.assigned_team_id ?? null) !== (currentTicket.assigned_team_id ?? null)) {
+        structuredChanges.assigned_team_id = {
+          old: currentTicket.assigned_team_id,
+          new: updatedTicket.assigned_team_id,
         };
       }
 
@@ -1971,17 +2027,25 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           category_id: updatedTicket.category_id,
           had_assignment: !!updatedTicket.assigned_to,
         }, user.user_id);
-      } else if (updateData.assigned_to && updateData.assigned_to !== currentTicket.assigned_to) {
+      } else if (updatedTicket.assigned_to && (
+        updatedTicket.assigned_to !== currentTicket.assigned_to ||
+        (updatedTicket.assigned_team_id && updatedTicket.assigned_team_id !== currentTicket.assigned_team_id)
+      )) {
         // Ticket was assigned - userId should be the user being assigned, not the one making the update
-        await publishWorkflowEvent({
+        const newAssigneeId = updatedTicket.assigned_to;
+        // Subscribers read routing/resources on a separate connection.
+        registerAfterCommit(trx, () => publishWorkflowEvent({
           eventType: 'TICKET_ASSIGNED',
           payload: buildTicketAssignedPayload({
             ticketId: id,
-            userId: updateData.assigned_to, // Legacy: assigned user
+            userId: newAssigneeId, // Legacy: assigned user
             assignedByUserId: user.user_id,
+            assignedTeamId: updatedTicket.assigned_team_id !== currentTicket.assigned_team_id
+              ? updatedTicket.assigned_team_id ?? undefined
+              : undefined,
             previousAssigneeId: currentTicket.assigned_to ?? undefined,
             previousAssigneeType: currentTicket.assigned_to ? 'user' : undefined,
-            newAssigneeId: updateData.assigned_to,
+            newAssigneeId,
             newAssigneeType: 'user',
             assignedAt: occurredAt,
             changes: structuredChanges,
@@ -1990,7 +2054,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Assigned',
-        });
+        }), `TICKET_ASSIGNED ticket=${id}`);
 
         // Track ticket assignment analytics
         captureAnalytics('ticket_assigned', {

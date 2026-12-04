@@ -428,7 +428,7 @@
       "spareSeatTerms": "Use ahora un puesto de pago disponible. El total de puestos del grupo seguirá siendo el mismo.",
       "confirmSpareSeat": "Confirmar el uso de un puesto de pago",
       "keepSeat": "Conservar este puesto",
-      "refresh": "Actualizar prueba",
+      "refresh": "Actualizar estado",
       "returnToTrial": "Volver a la prueba del puesto del cliente",
       "notice": {
         "invitationSaved": "Invitación guardada. Intente enviarla de nuevo desde abajo.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "No se pudieron cargar los tableros disponibles.",
-        "actionFailed": "No se pudo completar la acción. Actualice la prueba e inténtelo de nuevo.",
+        "actionFailed": "No se pudo completar la acción. Actualice el estado e inténtelo de nuevo.",
         "paymentFailed": "No se pudo completar el pago. Revise el estado de la prueba."
       }
     },
@@ -464,7 +464,7 @@
         "contactHasSeat": "Este contacto ya tiene un puesto o una invitación pendiente.",
         "emailInUse": "Este correo ya pertenece a una cuenta de usuario. Use otra dirección.",
         "emailInvited": "Este correo ya tiene una invitación pendiente.",
-        "seatLimit": "Todos los puestos están en uso. Añada puestos o retire una invitación primero.",
+        "seatLimit": "Todos los puestos están en uso y su grupo no tiene ninguno libre. Primero compre más puestos de cogestión o retire una invitación.",
         "poolLimit": "El grupo no tiene tantos puestos disponibles.",
         "allocationConflict": "Los puestos cambiaron mientras editaba. Actualice e inténtelo de nuevo.",
         "board": "Un tablero seleccionado ya no está disponible. Actualice y elija de nuevo.",
@@ -474,7 +474,8 @@
         "arrangementGone": "Este acuerdo de puestos ya no está activo. Actualice para ver su estado.",
         "generic": "No funcionó. Actualice e inténtelo de nuevo.",
         "load": "No se pudieron cargar las opciones. Actualice e inténtelo de nuevo.",
-        "submit": "Es posible que la solicitud no haya finalizado. Inténtelo de nuevo; no se aplicará dos veces."
+        "submit": "Es posible que la solicitud no haya finalizado. Inténtelo de nuevo; no se aplicará dos veces.",
+        "assignmentGone": "Este técnico ya no tiene un puesto. Actualice para ver la lista actual."
       },
       "purchase": {
         "checking": "Comprobando el grupo…",
@@ -525,7 +526,14 @@
         "invite": "Invitar a un técnico",
         "withdrawTitle": "Retirar invitación",
         "withdrawMessage": "¿Retirar la invitación de {{email}}? El puesto vuelve a este acuerdo.",
-        "withdrawn": "Invitación retirada."
+        "withdrawn": "Invitación retirada.",
+        "revoke": "Revocar puesto",
+        "revokeTitle": "Revocar puesto",
+        "revokeMessage": "¿Revocar el puesto de {{email}}? Se cerrará su sesión, su cuenta se desactivará y el puesto volverá a este acuerdo.",
+        "revoked": "Puesto revocado.",
+        "drawsFromPool": "Los {{count}} puestos de este cliente están en uso. Al invitar, se asigna a este cliente uno de los {{available}} puestos libres de su grupo.",
+        "trialFull": "La prueba cubre a un técnico. Conviértala en un puesto de pago para invitar a más.",
+        "poolFull": "Todos los puestos están en uso y su grupo no tiene ninguno libre. Compre más puestos de cogestión para invitar a otro técnico."
       },
       "panel": {
         "title": "Acuerdo de puestos",
@@ -662,7 +670,17 @@
       "capacity": "{{allocated}} de {{count}} puestos cogestionados asignados.",
       "openClient": "Configurar TI cogestionada para este cliente",
       "readOnly": "La TI cogestionada es de solo lectura para este espacio de trabajo. Se muestran las relaciones existentes; la configuración nueva no está disponible.",
-      "slaPriorities": "Asignaciones de prioridad de SLA"
+      "slaPriorities": "Asignaciones de prioridad de SLA",
+      "archive": "Archivo",
+      "clientsHeading": "Clientes cogestionados",
+      "searchPlaceholder": "Buscar clientes…",
+      "accessType": "Tipo de acceso",
+      "trialBadge": "Prueba gratuita",
+      "trialNote": "Los puestos de prueba gratuita no se descuentan de su grupo de puestos comprados.",
+      "trialSeats": "{{total}} (prueba)",
+      "emptyNone": "Aún no hay clientes cogestionados",
+      "emptyNoneDescription": "Abra la ficha de un cliente y configure la TI cogestionada en su pestaña Cogestionado para verlo aquí.",
+      "clearSearch": "Borrar búsqueda"
     },
     "provisioning": {
       "administrator": "Administrador",
@@ -972,12 +990,19 @@
       "projectNotFound": "Este proyecto no está disponible. Es posible que ya no se comparta con usted."
     },
     "sla": {
-      "title": "Prioridades de SLA en cogestión",
-      "description": "Elija cuál de sus prioridades, y por tanto cuál de sus objetivos de SLA, se aplica cuando un cliente escala un ticket de cada prioridad.",
+      "title": "Asignaciones de prioridad de SLA",
+      "description": "Cuando el equipo de TI de un cliente le escala un ticket, elija qué prioridad suya recibe y, por tanto, qué objetivo de SLA se aplica.",
       "missingPolicy": "No hay ninguna política de SLA configurada",
       "settings": "Gestionar políticas de SLA",
       "mappingFor": "La prioridad del cliente {{name}} corresponde a",
-      "unmapped": "Sin asignar"
+      "unmapped": "Sin asignar",
+      "loading": "Cargando asignaciones de prioridad de SLA…",
+      "emptyTitle": "Aún no hay clientes que escalen",
+      "emptyDescription": "Las asignaciones se aplican a clientes cuyo equipo de TI trabaja en su propio espacio de trabajo conectado y le escala tickets. Para conectar uno, abra el cliente y configure la TI cogestionada en su pestaña Cogestionado.",
+      "emptyAction": "Ir a Clientes",
+      "client": "Cliente",
+      "cardHint": "Los cambios se aplican a las escalaciones iniciadas después de guardar; las abiertas conservan su objetivo actual.",
+      "discard": "Descartar cambios"
     },
     "section": {
       "title": "Cogestión",
@@ -1305,7 +1330,9 @@
     "whoNeedsSeat": {
       "label": "¿Quién necesita un puesto?",
       "answer": "Solo los técnicos de sus clientes. Quienes solo envían tickets no pagan, y sus propios técnicos están cubiertos por sus licencias de AlgaPSA."
-    }
+    },
+    "backToOverview": "TI cogestionada",
+    "trialSeatsNote": "Su puesto de prueba gratuita es adicional y no se cuenta aquí."
   },
   "common": {
     "cancel": "Cancelar",
