@@ -1619,6 +1619,8 @@
     "searchProducts": "Producten zoeken...",
     "noProductsFound": "Geen producten gevonden",
     "loadingPrices": "Prijzen laden...",
+    "pricesLoadError": "De catalogusprijzen konden niet worden geladen.",
+    "clientCurrencyLoadError": "De valuta van de klant kon niet worden geladen.",
     "noPrices": "Geen prijzen ingesteld voor dit product",
     "selectCurrency": "Valuta selecteren...",
     "descriptionOptional": "Beschrijving (optioneel)",
@@ -1921,6 +1923,7 @@
       "itilPriorityNameCollision": "De ITIL-prioriteit “{{priority}}” kan niet worden toegevoegd omdat er al een prioriteit met die naam bestaat. Wijzig de naam van de bestaande prioriteit en probeer het opnieuw."
     },
     "material": {
+      "contractUnavailable": "Kies een actief contract of ga verder zonder contract.",
       "invalidValue": "Een van de geselecteerde materiaalwaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht materiaalveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht materiaalveld: {{field}}.",

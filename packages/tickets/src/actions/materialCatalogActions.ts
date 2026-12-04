@@ -35,12 +35,16 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { MATERIAL_CONTRACT_UNAVAILABLE_KEY, MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE } from '../lib/ticketMaterialErrors';
 
 type TicketMaterialActionError = ActionMessageError | ActionPermissionError;
 
 function ticketMaterialActionErrorFrom(error: unknown): TicketMaterialActionError | null {
   if (error instanceof TicketRecordAccessDeniedError) {
     return permissionError(error.message);
+  }
+  if (error instanceof MaterialValidationError && error.path === 'contract_id') {
+    return actionError(MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE, MATERIAL_CONTRACT_UNAVAILABLE_KEY);
   }
   if (error instanceof Error) {
     if (error instanceof CodedError && error.code === 'TICKET_MATERIAL_EDIT') {
@@ -363,6 +367,9 @@ export const updateTicketMaterial = withAuth(async (
     billing_mode: z.enum(['billable', 'non_billable', 'contract_covered']).optional(),
     contract_id: z.string().uuid().nullable().optional(),
   }).safeParse(input);
+  if (!parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'contract_id')) {
+    return actionError(MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE, MATERIAL_CONTRACT_UNAVAILABLE_KEY);
+  }
   if (!parsed.success || !z.string().uuid().safeParse(materialId).success) {
     return actionError('Enter a positive whole-number quantity and a description of at most 2,000 characters.', 'features/tickets:chargeEdit.errors.invalidInput');
   }

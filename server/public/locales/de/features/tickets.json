@@ -1489,6 +1489,8 @@
     "searchProducts": "Produkte suchen...",
     "noProductsFound": "Keine Produkte gefunden",
     "loadingPrices": "Preise werden geladen...",
+    "pricesLoadError": "Die Katalogpreise konnten nicht geladen werden.",
+    "clientCurrencyLoadError": "Die Währung des Kunden konnte nicht geladen werden.",
     "noPrices": "Für dieses Produkt sind keine Preise konfiguriert",
     "selectCurrency": "Währung auswählen...",
     "descriptionOptional": "Beschreibung (optional)",
@@ -1783,6 +1785,7 @@
       "itilPriorityNameCollision": "Die ITIL-Priorität „{{priority}}“ kann nicht hinzugefügt werden, da bereits eine Priorität diesen Namen verwendet. Benennen Sie die vorhandene Priorität um und versuchen Sie es erneut."
     },
     "material": {
+      "contractUnavailable": "Wählen Sie einen aktiven Vertrag oder fahren Sie ohne Vertrag fort.",
       "invalidValue": "Einer der ausgewählten Materialwerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "missingField": "Erforderliches Materialfeld fehlt.",
       "missingFieldNamed": "Erforderliches Materialfeld fehlt: {{field}}.",

@@ -1629,6 +1629,8 @@
     "searchProducts": "Szukaj produktów...",
     "noProductsFound": "Nie znaleziono produktów",
     "loadingPrices": "Ładowanie cen...",
+    "pricesLoadError": "Nie udało się wczytać cen katalogowych.",
+    "clientCurrencyLoadError": "Nie udało się wczytać waluty klienta.",
     "noPrices": "Brak skonfigurowanych cen dla tego produktu",
     "selectCurrency": "Wybierz walutę...",
     "descriptionOptional": "Opis (opcjonalnie)",
@@ -1931,6 +1933,7 @@
       "itilPriorityNameCollision": "Nie można dodać priorytetu ITIL „{{priority}}”, ponieważ priorytet o tej nazwie już istnieje. Zmień nazwę istniejącego priorytetu i spróbuj ponownie."
     },
     "material": {
+      "contractUnavailable": "Wybierz aktywną umowę lub kontynuuj bez umowy.",
       "invalidValue": "Jedna z wybranych wartości materiału jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola materiału.",
       "missingFieldNamed": "Brakuje wymaganego pola materiału: {{field}}.",

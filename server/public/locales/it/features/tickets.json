@@ -1619,6 +1619,8 @@
     "searchProducts": "Cerca prodotti...",
     "noProductsFound": "Nessun prodotto trovato",
     "loadingPrices": "Caricamento prezzi...",
+    "pricesLoadError": "Impossibile caricare i prezzi di catalogo.",
+    "clientCurrencyLoadError": "Impossibile caricare la valuta del cliente.",
     "noPrices": "Nessun prezzo configurato per questo prodotto",
     "selectCurrency": "Seleziona valuta...",
     "descriptionOptional": "Descrizione (facoltativa)",
@@ -1921,6 +1923,7 @@
       "itilPriorityNameCollision": "Impossibile aggiungere la priorità ITIL «{{priority}}» perché esiste già una priorità con questo nome. Rinominare la priorità esistente e riprovare."
     },
     "material": {
+      "contractUnavailable": "Scegli un contratto attivo o continua senza contratto.",
       "invalidValue": "Uno dei valori del materiale selezionati non è valido. Aggiornare la pagina e riprovare.",
       "missingField": "Manca un campo obbligatorio del materiale.",
       "missingFieldNamed": "Manca un campo obbligatorio del materiale: {{field}}.",

@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   signal: vi.fn(),
   publish: vi.fn(),
   tenantJoin: vi.fn(),
+  addMaterial: vi.fn(),
+  validateBilling: vi.fn(),
   TicketRecordAccessDeniedError: class extends Error {
     constructor() {
       super('Permission denied: Cannot access ticket');
@@ -33,8 +35,11 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: (_db: unknown, callback: (trx: object) => unknown) => callback({}),
 }));
 vi.mock('@alga-psa/inventory/lib', () => ({
-  MaterialValidationError: class extends Error {},
-  validateTicketMaterialBilling: async (_trx: unknown, _tenant: string, _client: unknown, fields: object) => fields,
+  MaterialValidationError: class extends Error {
+    constructor(message: string, readonly path: string) { super(message); }
+  },
+  addMaterial: mocks.addMaterial,
+  validateTicketMaterialBilling: mocks.validateBilling,
   queryActiveClientContracts: vi.fn(),
   recordStockConsumption: mocks.consume,
   recordStockMovement: mocks.movement,
@@ -58,7 +63,8 @@ import {
   listTicketFixedFeeServices, updateTicketFixedFeeService,
 } from '@alga-psa/tickets/actions/ticketFixedFeeActions';
 import { TicketRecordAccessDeniedError } from '@alga-psa/authorization/ticketRecordAuthorization';
-import { getTicketCatalogCategories, searchServiceCatalogForPicker, updateTicketMaterial } from '@alga-psa/tickets/actions/materialCatalogActions';
+import { MaterialValidationError } from '@alga-psa/inventory/lib';
+import { addTicketMaterial, getTicketCatalogCategories, searchServiceCatalogForPicker, updateTicketMaterial } from '@alga-psa/tickets/actions/materialCatalogActions';
 
 const ticketId = '123e4567-e89b-42d3-a456-426614174000';
 const serviceId = '223e4567-e89b-42d3-a456-426614174000';
@@ -92,6 +98,7 @@ beforeEach(() => {
   mocks.connect.mockResolvedValue({ knex: {} });
   mocks.consume.mockResolvedValue({ consumed: true });
   mocks.signal.mockResolvedValue(null);
+  mocks.validateBilling.mockImplementation(async (_trx, _tenant, _client, fields) => fields);
   tables = {
     tickets: query({ client_id: 'client-a' }),
     service_catalog: query({ service_id: serviceId }),
@@ -297,6 +304,41 @@ describe('ticket fixed-fee actions', () => {
 });
 
 describe('ticket material editing', () => {
+  const contractId = '423e4567-e89b-42d3-a456-426614174000';
+  const contractError = {
+    actionError: 'Choose an active contract or continue without one.',
+    messageKey: 'features/tickets:errors.material.contractUnavailable',
+  };
+
+  it('returns the same technician-facing contract error when adding or editing a material', async () => {
+    const rejection = new MaterialValidationError('contract_id must belong to an active contract', 'contract_id');
+    const billing = { rate: 0, billing_mode: 'contract_covered' as const, contract_id: contractId };
+    mocks.addMaterial.mockRejectedValueOnce(rejection);
+    mocks.validateBilling.mockRejectedValueOnce(rejection);
+    await expect(addTicketMaterial({
+      ticket_id: ticketId, client_id: 'client-a', service_id: serviceId, quantity: 4, currency_code: 'USD', ...billing,
+    })).resolves.toEqual(contractError);
+    await expect(updateTicketMaterial(entryId, { quantity: 4, description: '', ...billing })).resolves.toEqual(contractError);
+    expect(tables.ticket_materials.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps the stored contract when editing a description after that contract expires', async () => {
+    tables.ticket_materials.first.mockResolvedValue({
+      ticket_id: ticketId, client_id: 'client-a', quantity: 4, rate: 0,
+      is_billed: false, billing_mode: 'contract_covered', contract_id: contractId,
+    });
+    mocks.validateBilling.mockImplementationOnce(async (_trx, _tenant, _client, fields) => {
+      if (fields.contract_id) throw new MaterialValidationError('Expired contract', 'contract_id');
+      return fields;
+    });
+    await expect(updateTicketMaterial(entryId, {
+      quantity: 4, description: 'Changed', billing_mode: 'contract_covered', contract_id: contractId,
+    })).resolves.toBeUndefined();
+    expect(tables.ticket_materials.update).toHaveBeenCalledWith(expect.objectContaining({
+      description: 'Changed', rate: 0, billing_mode: 'contract_covered', contract_id: contractId,
+    }));
+  });
+
   it('requires record-level ticket authorization before editing a material', async () => {
     mocks.recordAccess.mockRejectedValue(new TicketRecordAccessDeniedError());
     expect(await updateTicketMaterial(entryId, { quantity: 4, description: ' Changed ' })).toHaveProperty('permissionError');

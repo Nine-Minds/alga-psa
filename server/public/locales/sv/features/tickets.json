@@ -1489,6 +1489,8 @@
     "searchProducts": "Sök produkter…",
     "noProductsFound": "Inga produkter hittades",
     "loadingPrices": "Läser in priser…",
+    "pricesLoadError": "Det gick inte att läsa in katalogpriserna.",
+    "clientCurrencyLoadError": "Det gick inte att läsa in kundens valuta.",
     "noPrices": "Inga priser har konfigurerats för den här produkten",
     "selectCurrency": "Välj valuta…",
     "descriptionOptional": "Beskrivning (valfri)",
@@ -1783,6 +1785,7 @@
       "itilPriorityNameCollision": "Det går inte att lägga till ITIL-prioriteten ”{{priority}}” eftersom en prioritet redan har det namnet. Byt namn på den befintliga prioriteten och försök igen."
     },
     "material": {
+      "contractUnavailable": "Välj ett aktivt avtal eller fortsätt utan avtal.",
       "invalidValue": "Ett av de valda materialvärdena är ogiltigt. Ladda om sidan och försök igen.",
       "missingField": "Ett obligatoriskt materialfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt materialfält saknas: {{field}}.",

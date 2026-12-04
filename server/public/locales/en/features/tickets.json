@@ -1619,6 +1619,8 @@
     "searchProducts": "Search products...",
     "noProductsFound": "No products found",
     "loadingPrices": "Loading prices...",
+    "pricesLoadError": "Unable to load catalog prices.",
+    "clientCurrencyLoadError": "Unable to load the client currency.",
     "noPrices": "No prices configured for this product",
     "selectCurrency": "Select currency...",
     "descriptionOptional": "Description (optional)",
@@ -1921,6 +1923,7 @@
       "itilPriorityNameCollision": "Cannot add ITIL priority “{{priority}}” because a priority already uses that name. Rename the existing priority and try again."
     },
     "material": {
+      "contractUnavailable": "Choose an active contract or continue without one.",
       "invalidValue": "One of the selected material values is invalid. Please refresh and try again.",
       "missingField": "Missing required material field.",
       "missingFieldNamed": "Missing required material field: {{field}}.",

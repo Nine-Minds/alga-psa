@@ -9,7 +9,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import type { TicketMaterialBillingMode } from '@alga-psa/types';
-import TicketMaterialBillingFields, { isZeroRateMaterialMode, type LoadMaterialContracts } from './TicketMaterialBillingFields';
+import TicketMaterialBillingFields, { isZeroRateMaterialMode, useMaterialContractSelection, type LoadMaterialContracts } from './TicketMaterialBillingFields';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -45,7 +45,8 @@ export default function TicketChargeEditDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [billingMode, setBillingMode] = useState<TicketMaterialBillingMode>(pricing?.billingMode ?? 'billable');
-  const [contractId, setContractId] = useState(pricing?.contractId ?? '');
+  const contractSelection = useMaterialContractSelection(billingMode, pricing?.loadContracts,
+    pricing?.contractId ? { contract_id: pricing.contractId, contract_name: pricing.contractName } : null);
   const [billableRate, setBillableRate] = useState<number | undefined>(
     pricing ? fromMinorUnits(pricing.billingMode === 'billable' ? pricing.rate : 0, undefined, pricing.currency) : undefined);
   const zeroRate = isZeroRateMaterialMode(billingMode);
@@ -53,7 +54,7 @@ export default function TicketChargeEditDialog({
   const valid = rateValid && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 2147483647;
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!valid || saving) return;
+    if (!valid || !contractSelection.canSubmit || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -63,11 +64,11 @@ export default function TicketChargeEditDialog({
         ...(pricing ? {
           rate: zeroRate ? 0 : toMinorUnits(billableRate ?? 0, undefined, pricing.currency),
           billing_mode: billingMode,
-          contract_id: billingMode === 'contract_covered' && contractId ? contractId : null,
+          contract_id: contractSelection.contractId || null,
         } : {}),
       });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
-        setError(getErrorMessage(result));
+        setError(contractSelection.recoverFromRejection(result) ?? getErrorMessage(result));
         return;
       }
       onClose();
@@ -82,7 +83,7 @@ export default function TicketChargeEditDialog({
     <Dialog id={id} isOpen onClose={() => { if (!saving) onClose(); }} title={t('chargeEdit.title')} className="max-w-md"
       footer={<div className="flex justify-end gap-2">
         <Button id={`${id}-cancel-button`} variant="outline" disabled={saving} onClick={onClose}>{t('actions.cancel')}</Button>
-        <Button id={`${id}-save-button`} type="button" disabled={saving || !valid}
+        <Button id={`${id}-save-button`} type="button" disabled={saving || !valid || !contractSelection.canSubmit}
           onClick={() => {
             const form = document.getElementById(`${id}-form`);
             if (form instanceof HTMLFormElement) form.requestSubmit();
@@ -104,9 +105,7 @@ export default function TicketChargeEditDialog({
           <Input id={`${id}-description-input`} value={text} maxLength={2000} disabled={saving} onChange={(event) => setText(event.target.value)} />
           {pricing && <>
             <TicketMaterialBillingFields id={id} billingMode={billingMode} onBillingModeChange={setBillingMode}
-              contractId={contractId} onContractIdChange={setContractId} loadContracts={pricing.loadContracts}
-              storedContract={pricing.contractId ? { contract_id: pricing.contractId, contract_name: pricing.contractName } : null}
-              disabled={saving} />
+              contractSelection={contractSelection} disabled={saving} />
             <Label htmlFor={`${id}-rate-input`}>{t('materials.rate', 'Rate')}</Label>
             <CurrencyInput id={`${id}-rate-input`} currencyCode={pricing.currency} disabled={saving || zeroRate}
               value={zeroRate ? 0 : billableRate} onChange={setBillableRate} />
