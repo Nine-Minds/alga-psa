@@ -91,6 +91,8 @@ export default function TicketChargeEditDialog({
       </div>}>
       <DialogContent>
         <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="mt-2 space-y-3">
+          {/* A native submit control enables Enter from inputs when the visible Save button is in the dialog footer. */}
+          <button id={`${id}-submit-button`} type="submit" hidden disabled={saving || !valid || !contractSelection.canSubmit} />
           <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
           <div className="flex items-center gap-2">
             <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || Number(value) <= 1}

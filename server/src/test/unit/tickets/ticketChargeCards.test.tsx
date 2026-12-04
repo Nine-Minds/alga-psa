@@ -3,11 +3,13 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import userEvent from '@testing-library/user-event';
 import en from '../../../../public/locales/en/features/tickets.json';
 import fr from '../../../../public/locales/fr/features/tickets.json';
 
 const state = vi.hoisted(() => ({
   readOnly: false,
+  mutateAssets: vi.fn(),
   locale: 'en' as 'en' | 'fr',
   invoice: { list: vi.fn(), invoices: vi.fn(), generate: vi.fn() },
   fixedFees: {
@@ -38,6 +40,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => ({ locale: state.locale }),
   useFormatters: () => ({ formatCurrency: (value: number, currency: string) => `${currency} ${value}` }),
 }));
+vi.mock('swr', () => ({ useSWRConfig: () => ({ mutate: state.mutateAssets }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
@@ -97,6 +100,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   state.readOnly = false;
   state.locale = 'en';
+  state.mutateAssets.mockResolvedValue(undefined);
   state.fixedFees.listTicketFixedFeeServices.mockResolvedValue([]);
   state.fixedFees.addTicketFixedFeeService.mockResolvedValue({ entry_id: 'fee-1' });
   state.fixedFees.updateTicketFixedFeeService.mockResolvedValue(undefined);
@@ -274,6 +278,16 @@ describe('shared fixed-fee/material edit dialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('submits fixed-fee edits by Enter with the original quantity/description payload', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<TicketChargeEditDialog id="fee-keyboard" quantity={2} description="Setup" onClose={vi.fn()} onSave={onSave} />);
+    const input = screen.getByLabelText('fixedFeeServices.description');
+    await user.clear(input);
+    await user.type(input, 'Revised setup{Enter}');
+    await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ quantity: 2, description: 'Revised setup' }));
+  });
+
   it('rejects fractional and zero quantities before submitting', async () => {
     const onSave = vi.fn();
     render(<TicketChargeEditDialog id="charge-edit" quantity={1} description="" onClose={vi.fn()} onSave={onSave} />);
@@ -368,6 +382,24 @@ const modeSelect = () => document.getElementById('ticket-materials-card-billing-
 const contractSelect = () => screen.getByLabelText('materials.contract');
 
 describe('ticket material add form: billing mode, price and ownership', () => {
+  it.each([
+    { raw: '22,50', submission: 'click' }, { raw: '22.50', submission: 'click' },
+    { raw: '22,50', submission: 'keyboard' }, { raw: '22.50', submission: 'keyboard' },
+  ])('submits French add $raw safely by $submission', async ({ raw, submission }) => {
+    state.locale = 'fr';
+    const user = userEvent.setup();
+    await openAddForm();
+    await user.clear(price());
+    await user.type(price(), raw);
+    expect(price()).toHaveValue(raw);
+    expect(price()).toHaveFocus();
+    if (submission === 'keyboard') await user.keyboard('{Enter}');
+    else await user.click(addButton());
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      rate: 2250, currency_code: 'USD', billing_mode: 'billable',
+    })));
+  });
+
   it('seeds the price from the catalog and sends a typed override for billable materials', async () => {
     await openAddForm();
     expect(modeSelect()).toHaveValue('billable');
@@ -475,11 +507,12 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     })));
   });
 
-  it.each(['billable', 'non_billable', 'contract_covered'])('retries a failed catalog price lookup in %s mode', async (mode) => {
+  it.each(['billable', 'non_billable', 'contract_covered'].flatMap((mode) => ['rejected', 'message', 'permission'].map((failure) => ({ mode, failure }))))('retries $failure catalog failure in $mode mode', async ({ mode, failure }) => {
     state.materials.getClientDefaultCurrencyForMaterial.mockResolvedValue('USD');
-    state.materials.getServicePrices
-      .mockRejectedValueOnce(new Error('Lookup unavailable'))
-      .mockResolvedValue([{ currency_code: 'EUR', rate: 3125 }]);
+    state.materials.getServicePrices.mockResolvedValue([{ currency_code: 'EUR', rate: 3125 }]);
+    if (failure === 'rejected') state.materials.getServicePrices.mockRejectedValueOnce(new Error('Lookup unavailable'));
+    else state.materials.getServicePrices.mockResolvedValueOnce(failure === 'message'
+      ? { actionError: 'Lookup unavailable' } : { permissionError: 'Lookup denied' });
     await openAddPicker();
     await selectProduct('Onsite setup');
     fireEvent.change(modeSelect(), { target: { value: mode } });
@@ -518,6 +551,25 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     submitAdd();
     await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
       rate: 0, billing_mode: 'contract_covered', contract_id: 'contract-1',
+    })));
+  });
+
+  it.each(['rejected', 'message', 'permission'])('shows a failed contract lookup for $0 and recovers on reload', async (failure) => {
+    if (failure === 'rejected') state.materials.listClientActiveContractsForMaterial.mockRejectedValueOnce(new Error('Unavailable'));
+    else state.materials.listClientActiveContractsForMaterial.mockResolvedValueOnce(failure === 'message'
+      ? { actionError: 'Unavailable' } : { permissionError: 'Denied' });
+    await openAddForm();
+    fireEvent.change(modeSelect(), { target: { value: 'contract_covered' } });
+    expect(await screen.findByText('materials.contractsLoadError')).toBeVisible();
+    expect(screen.queryByText('materials.noActiveContracts')).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Managed Services 2026' })).toBeNull();
+    fireEvent.change(modeSelect(), { target: { value: 'billable' } });
+    fireEvent.change(modeSelect(), { target: { value: 'contract_covered' } });
+    await screen.findByRole('option', { name: 'Managed Services 2026' });
+    fireEvent.change(contractSelect(), { target: { value: 'contract-1' } });
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      billing_mode: 'contract_covered', contract_id: 'contract-1', rate: 0,
     })));
   });
 
@@ -700,13 +752,14 @@ describe('ticket material add form: billing mode, price and ownership', () => {
       })));
     });
 
-    it('blocks a rejected promise and a returned currency error until the EUR lookup succeeds', async () => {
+    it('blocks rejected, message and permission currency errors until the EUR lookup succeeds', async () => {
       state.materials.getClientDefaultCurrencyForMaterial
         .mockRejectedValueOnce(new Error('Currency unavailable'))
         .mockResolvedValueOnce({ actionError: 'Currency unavailable' })
+        .mockResolvedValueOnce({ permissionError: 'Currency denied' })
         .mockResolvedValue('EUR');
       await openPriceless();
-      for (const attempts of [1, 2]) {
+      for (const attempts of [1, 2, 3]) {
         expect(await screen.findByRole('alert')).toHaveTextContent('materials.clientCurrencyLoadError');
         expect(price()).toBeNull();
         expect(addButton()).toBeDisabled();
@@ -718,7 +771,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
       await waitFor(() => expect(price()).toHaveValue('0.00'));
       expect(priceSymbol('€')).toBeVisible();
       expect(screen.getByText('EUR 0')).toBeVisible();
-      expect(state.materials.getClientDefaultCurrencyForMaterial.mock.calls).toEqual([['client-1'], ['client-1'], ['client-1']]);
+      expect(state.materials.getClientDefaultCurrencyForMaterial.mock.calls).toEqual([['client-1'], ['client-1'], ['client-1'], ['client-1']]);
       await waitFor(() => expect(addButton()).toBeEnabled());
       submitAdd();
       await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
@@ -794,12 +847,145 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     })));
   });
 
+  it.each(['client', 'msp', null] as const)('submits explicit ownership from product default %s and refreshes Assets', async (ownership) => {
+    state.materials.listAvailableStockUnitsForMaterial.mockResolvedValue([{ unit_id: 'unit-1', serial_number: 'SN1' }]);
+    await openAddForm({ creates_asset_on_delivery: true, default_asset_ownership: ownership });
+    const field = await screen.findByLabelText('materials.assetOwnership');
+    expect(field).toHaveValue(ownership ?? 'client');
+    fireEvent.change(document.getElementById('ticket-materials-card-unit-select')!, { target: { value: 'unit-1' } });
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      unit_id: 'unit-1', quantity: 1, asset_ownership: ownership ?? 'client',
+    })));
+    await waitFor(() => expect(state.mutateAssets).toHaveBeenCalledOnce());
+    const matches = state.mutateAssets.mock.calls[0][0];
+    expect(matches(['entity-assets', 'ticket', 'ticket-1'])).toBe(true);
+  });
+
+  it('hides ownership for an asset-creating serialized product with zero available units', async () => {
+    state.materials.getProductAvailability.mockResolvedValue([{ is_serialized: true, track_stock: false, locations: [] }]);
+    await openAddForm({ creates_asset_on_delivery: true, default_asset_ownership: 'msp' });
+    expect(document.getElementById('ticket-materials-card-unit-select')).toBeInTheDocument();
+    expect(screen.queryByLabelText('materials.assetOwnership')).toBeNull();
+    expect(screen.getByLabelText('materials.quantity')).toHaveValue(1);
+    submitAdd();
+    expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
+  });
+
+  it('resets ownership and unit selection to the new available product defaults', async () => {
+    state.materials.searchServiceCatalogForPicker.mockResolvedValue({
+      items: [
+        { service_id: 'service-1', service_name: 'Laptop', creates_asset_on_delivery: true, default_asset_ownership: 'msp' },
+        { service_id: 'service-2', service_name: 'Dock', creates_asset_on_delivery: true },
+      ], totalCount: 2,
+    });
+    state.materials.listAvailableStockUnitsForMaterial.mockImplementation(async (id: string) =>
+      [{ unit_id: id === 'service-1' ? 'laptop-unit' : 'dock-unit', serial_number: id }]);
+    await openAddPicker();
+    await selectProduct('Laptop');
+    expect(await screen.findByLabelText('materials.assetOwnership')).toHaveValue('msp');
+    fireEvent.change(document.getElementById('ticket-materials-card-unit-select')!, { target: { value: 'laptop-unit' } });
+    await selectProduct('Dock');
+    expect(await screen.findByLabelText('materials.assetOwnership')).toHaveValue('client');
+    expect(document.getElementById('ticket-materials-card-unit-select')).toHaveValue('');
+    fireEvent.change(document.getElementById('ticket-materials-card-unit-select')!, { target: { value: 'dock-unit' } });
+    await waitFor(() => expect(addButton()).toBeEnabled());
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      service_id: 'service-2', unit_id: 'dock-unit', quantity: 1, asset_ownership: 'client',
+    })));
+  });
+
+  it('hides ownership during product switches and ignores late units from the previous product', async () => {
+    const lateUnits = deferred<{ unit_id: string; serial_number: string }[]>();
+    state.materials.searchServiceCatalogForPicker.mockResolvedValue({
+      items: [
+        { service_id: 'service-1', service_name: 'Laptop', creates_asset_on_delivery: true, default_asset_ownership: 'msp' },
+        { service_id: 'service-2', service_name: 'Dock', creates_asset_on_delivery: true },
+      ], totalCount: 2,
+    });
+    state.materials.listAvailableStockUnitsForMaterial
+      .mockResolvedValueOnce([{ unit_id: 'unit-1', serial_number: 'SN1' }])
+      .mockImplementationOnce(() => lateUnits.promise)
+      .mockResolvedValueOnce([]);
+    await openAddPicker();
+    await selectProduct('Laptop');
+    expect(await screen.findByLabelText('materials.assetOwnership')).toHaveValue('msp');
+    fireEvent.change(document.getElementById('ticket-materials-card-unit-select')!, { target: { value: 'unit-1' } });
+    await selectProduct('Dock');
+    expect(screen.queryByLabelText('materials.assetOwnership')).toBeNull();
+    await selectProduct('Laptop');
+    await act(async () => lateUnits.resolve([{ unit_id: 'dock-unit', serial_number: 'Late dock' }]));
+    expect(screen.queryByLabelText('materials.assetOwnership')).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Late dock' })).toBeNull();
+    expect(document.getElementById('ticket-materials-card-unit-select')).toBeNull();
+  });
+
   it('hides asset ownership for serialized products that do not create assets', async () => {
     state.materials.getProductAvailability.mockResolvedValue([{ is_serialized: true, track_stock: false, locations: [] }]);
     state.materials.listAvailableStockUnitsForMaterial.mockResolvedValue([{ unit_id: 'unit-1', serial_number: 'SN1' }]);
     await openAddForm({ creates_asset_on_delivery: false });
     await screen.findByRole('option', { name: 'SN1' });
     expect(document.getElementById('ticket-materials-card-asset-ownership-select')).toBeNull();
+  });
+});
+
+describe('material edit with the actual currency input', () => {
+  it.each([
+    { raw: '22,50', submission: 'click' }, { raw: '22.50', submission: 'click' },
+    { raw: '22,50', submission: 'keyboard' }, { raw: '22.50', submission: 'keyboard' },
+  ])('submits French edit $raw safely by $submission', async ({ raw, submission }) => {
+    state.locale = 'fr';
+    const user = userEvent.setup();
+    render(<TicketChargeEditDialog id="french-edit" quantity={1} description="Keep this"
+      pricing={{ billingMode: 'billable', rate: 2500, currency: 'EUR' }}
+      onSave={state.materials.updateTicketMaterial} onClose={vi.fn()} />);
+    const input = screen.getByLabelText('materials.rate');
+    await user.clear(input);
+    await user.type(input, raw);
+    expect(input).toHaveValue(raw);
+    expect(input).toHaveFocus();
+    if (submission === 'keyboard') await user.keyboard('{Enter}');
+    else await user.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledExactlyOnceWith({
+      quantity: 1, description: 'Keep this', billing_mode: 'billable', rate: 2250, contract_id: null,
+    }));
+  });
+
+  it.each(['en', 'fr'] as const)('recovers a newly rejected edit contract in %s preserving the draft and override', async (locale) => {
+    state.locale = locale;
+    const active = { contract_id: 'active', contract_name: 'Active support' };
+    state.materials.listClientActiveContractsForMaterial
+      .mockResolvedValueOnce([{ contract_id: 'expired', contract_name: 'Previous support' }, active])
+      .mockResolvedValue([active]);
+    state.materials.updateTicketMaterial.mockResolvedValueOnce({
+      actionError: 'Unavailable contract', messageKey: 'features/tickets:errors.material.contractUnavailable',
+    });
+    const close = vi.fn();
+    render(<TicketChargeEditDialog id="retry-edit" quantity={2} description="Keep this"
+      pricing={{ billingMode: 'billable', rate: 2500, currency: 'EUR', loadContracts: state.materials.listClientActiveContractsForMaterial }}
+      onSave={state.materials.updateTicketMaterial} onClose={close} />);
+    fireEvent.change(screen.getByLabelText('materials.rate'), { target: { value: locale === 'fr' ? '22,50' : '22.50' } });
+    fireEvent.change(screen.getByLabelText('materials.billingMode'), { target: { value: 'contract_covered' } });
+    await screen.findByRole('option', { name: 'Previous support' });
+    fireEvent.change(contractSelect(), { target: { value: 'expired' } });
+    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent({ en, fr }[locale].errors.material.contractUnavailable);
+    await waitFor(() => expect(contractSelect()).toBeEnabled());
+    expect(contractSelect()).toHaveValue('__none__');
+    expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
+    expect(screen.getByLabelText('fixedFeeServices.description')).toHaveValue('Keep this');
+    fireEvent.change(screen.getByLabelText('materials.billingMode'), { target: { value: 'billable' } });
+    expect(screen.getByLabelText('materials.rate')).toHaveValue(locale === 'fr' ? '22,50' : '22.50');
+    fireEvent.change(screen.getByLabelText('materials.billingMode'), { target: { value: 'contract_covered' } });
+    await screen.findByRole('option', { name: 'Active support' });
+    fireEvent.change(contractSelect(), { target: { value: 'active' } });
+    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenLastCalledWith({
+      quantity: 2, description: 'Keep this', billing_mode: 'contract_covered', contract_id: 'active', rate: 0,
+    }));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
   });
 });
 

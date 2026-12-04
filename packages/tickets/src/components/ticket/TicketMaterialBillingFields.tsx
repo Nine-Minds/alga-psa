@@ -7,10 +7,10 @@ import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketMaterialBillingMode } from '@alga-psa/types';
 import { MATERIAL_CONTRACT_UNAVAILABLE_KEY, MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE } from '../../lib/ticketMaterialErrors';
+import type { listClientActiveContractsForMaterial } from '../../actions/materialCatalogActions';
 import { useMaterialLookup } from './useMaterialLookup';
 
-type MaterialContractOption = { contract_id: string; contract_name: string };
-export type LoadMaterialContracts = () => Promise<MaterialContractOption[]>;
+export type LoadMaterialContracts = () => ReturnType<typeof listClientActiveContractsForMaterial>;
 type StoredContract = { contract_id: string; contract_name?: string | null };
 
 const NO_CONTRACT = '__none__';

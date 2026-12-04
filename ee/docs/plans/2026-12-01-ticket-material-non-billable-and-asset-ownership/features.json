@@ -73,7 +73,7 @@
   },
   {
     "id": "F013",
-    "description": "Update TicketMaterialsCard, TicketChargeTable, and TicketChargeEditDialog (from PR #3925/#4290) with billing mode selector, active client contract picker for Covered by contract, editable CurrencyInput price override for Billable (locked to $0.00 for non-billable/contract-covered), asset ownership selector for delivery-asset serialized products, distinct status badges, and filtered unbilled totals",
+    "description": "Update TicketMaterialsCard, TicketChargeTable, and TicketChargeEditDialog (from PR #3925/#4290) with billing mode selector, active client contract picker for Covered by contract, editable CurrencyInput price override for Billable (locked to $0.00 for non-billable/contract-covered), asset ownership selector for delivery-asset products with available serialized units belonging to the current product, distinct status badges, and filtered unbilled totals; narrow structured lookup errors and safely parse locale price overrides for click and keyboard submission",
     "prdRefs": ["UX / UI Notes > 1. Ticket Materials"],
     "implemented": true
   },

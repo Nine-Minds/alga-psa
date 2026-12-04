@@ -117,7 +117,8 @@ export default function TicketMaterialsCard({
   const [quantity, setQuantity] = useState<number>(1);
   const [description, setDescription] = useState<string>('');
   // Serialized stock unit picker (only shown when the product has in-stock units)
-  const [availableUnits, setAvailableUnits] = useState<IStockUnit[]>([]);
+  const [unitLookup, setUnitLookup] = useState<{ productId: string; units: IStockUnit[] }>();
+  const availableUnits = unitLookup?.productId === selectedProductId ? unitLookup.units : [];
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F013), advisory only.
   const [availability, setAvailability] = useState<ProductAvailability | null>(null);
@@ -222,7 +223,7 @@ export default function TicketMaterialsCard({
 
   // Load available serialized stock units when a product is selected
   useEffect(() => {
-    setAvailableUnits([]);
+    setUnitLookup(undefined);
     setSelectedUnitId('');
     if (!selectedProductId) {
       return;
@@ -232,12 +233,12 @@ export default function TicketMaterialsCard({
       try {
         const units = await listAvailableStockUnitsForMaterial(selectedProductId);
         if (!cancelled) {
-          setAvailableUnits(units);
+          setUnitLookup({ productId: selectedProductId, units });
           setSelectedUnitId('');
           if (units.length) setQuantity(1);
         }
       } catch {
-        if (!cancelled) setAvailableUnits([]);
+        if (!cancelled) setUnitLookup(undefined);
       }
     })();
     return () => { cancelled = true; };
@@ -296,7 +297,7 @@ export default function TicketMaterialsCard({
     : Boolean(selectedPrice) && priceMajor !== undefined && Number.isFinite(priceMajor) && priceMajor >= 0;
   const rateMinor = !priceCurrency ? 0 : zeroRate ? 0 : toMinorUnits(priceMajor ?? 0, undefined, priceCurrency);
   const priceOverridden = !zeroRate && selectedPrice !== undefined && priceValid && rateMinor !== selectedPrice.rate;
-  const showAssetOwnership = createsAsset && serializedProduct;
+  const showAssetOwnership = createsAsset && availableUnits.length > 0;
 
   // LEVERAGE: friction material-price-minor-major — CurrencyInput takes major units while material rates are minor units, so every caller converts with fromMinorUnits/toMinorUnits by hand.
   const resetAddForm = () => {
@@ -307,7 +308,7 @@ export default function TicketMaterialsCard({
     setPriceDraft(undefined);
     setQuantity(1);
     setDescription('');
-    setAvailableUnits([]);
+    setUnitLookup(undefined);
     setSelectedUnitId('');
     setBillingMode('billable');
     contractSelection.select('');

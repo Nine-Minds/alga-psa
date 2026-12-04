@@ -34,6 +34,8 @@ import {
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
+  type ActionMessageErrorShape,
+  type ActionPermissionErrorShape,
 } from '@alga-psa/ui/lib/errorHandling';
 import { MATERIAL_CONTRACT_UNAVAILABLE_KEY, MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE } from '../lib/ticketMaterialErrors';
 
@@ -163,7 +165,7 @@ export const getServicePrices = withAuth(async (
   user,
   { tenant },
   serviceId: string
-): Promise<IServicePrice[] | ActionPermissionError> => {
+): Promise<IServicePrice[] | ActionPermissionErrorShape> => {
   if (!isMspPrincipalUserType(user.user_type)) {
     return permissionError('Permission denied: MSP ticket access required');
   }
@@ -272,7 +274,7 @@ export const listClientActiveContractsForMaterial = withAuth(async (
   user,
   { tenant },
   clientId: string
-): Promise<Array<{ contract_id: string; contract_name: string }> | TicketMaterialActionError> => {
+): Promise<Array<{ contract_id: string; contract_name: string }> | ActionMessageErrorShape | ActionPermissionErrorShape> => {
   if (!isMspPrincipalUserType(user.user_type)) {
     return permissionError('Permission denied: MSP ticket access required');
   }
@@ -295,7 +297,7 @@ export const getClientDefaultCurrencyForMaterial = withAuth(async (
   user,
   { tenant },
   clientId: string
-): Promise<string | null | TicketMaterialActionError> => {
+): Promise<string | null | ActionMessageErrorShape | ActionPermissionErrorShape> => {
   if (!isMspPrincipalUserType(user.user_type)) {
     return permissionError('Permission denied: MSP ticket access required');
   }

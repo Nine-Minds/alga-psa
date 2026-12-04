@@ -37,7 +37,7 @@
   },
   {
     "id": "T007",
-    "description": "UI component tests for TicketMaterialsCard, TicketChargeTable, TicketChargeEditDialog, QuickAddProduct, and SalesOrderDetail: verify billing mode switching, contract picker visibility, editable CurrencyInput override vs locked $0.00 (add & edit), unbilled total excluding non-billable/contract-covered rows while keeping TicketFixedFeeServicesCard unchanged, product default_asset_ownership selector, and SO fulfill ownership picker",
+    "description": "UI component tests for TicketMaterialsCard, TicketChargeTable, TicketChargeEditDialog, QuickAddProduct, and SalesOrderDetail: verify billing mode switching, contract picker visibility, editable CurrencyInput override vs locked $0.00 (add & edit), unbilled total excluding non-billable/contract-covered rows while keeping TicketFixedFeeServicesCard unchanged, product default_asset_ownership selector, and SO fulfill ownership picker. S8 repair coverage exercises actual CurrencyInput French add/edit click and Enter submission before blur, structured and rejected lookup failures with recovery, successful null client-currency fallback, ownership zero-unit/available-unit/product-switch defaults and explicit overrides, Assets refresh, and fixed-fee compatibility. S7 product settings and fulfillment coverage remains unchanged",
     "featureIds": ["F011", "F013", "F014", "F015"],
     "implemented": true
   },
