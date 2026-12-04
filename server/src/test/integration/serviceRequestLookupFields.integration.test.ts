@@ -402,6 +402,36 @@ describe('service request lookup fields', () => {
     });
   });
 
+  describe('published version with a question that has no type', () => {
+    // A v1 field without a type reads as plain text in the portal and in the server's required check.
+    const untypedFields = [
+      { key: 'summary', type: 'short-text', label: 'Summary', required: true },
+      { key: 'cost_centre', label: 'Cost centre', required: true },
+      { key: 'notes', label: 'Notes', required: false },
+    ];
+
+    it('stores the answers to required and optional untyped questions and creates the ticket', async () => {
+      const fx = await createTenant();
+      const definitionId = await publishDefinition(fx, { fields: untypedFields });
+
+      const result = await submit(fx, definitionId, { summary: 'New hire', cost_centre: 'CC-42', notes: 'Starts Monday' });
+      expect(result.executionStatus).toBe('succeeded');
+      expect(result.createdTicketId).toBeTruthy();
+      const submission = await tenantTable(fx.tenant, 'service_request_submissions')
+        .where({ submission_id: result.submissionId })
+        .first();
+      expect(submission.submitted_payload).toEqual({ summary: 'New hire', cost_centre: 'CC-42', notes: 'Starts Monday' });
+    });
+
+    it('requires the required untyped question by its label and stores nothing', async () => {
+      const fx = await createTenant();
+      const definitionId = await publishDefinition(fx, { fields: untypedFields });
+
+      await expect(submit(fx, definitionId, { summary: 'New hire' })).rejects.toThrow(/Required field missing: "Cost centre"/);
+      expect(await submissionCount(fx.tenant)).toBe('0');
+    });
+  });
+
   describe('hidden lookup', () => {
     const fields = [
       { key: 'needs_manager', type: 'checkbox', label: 'Needs manager', required: false },

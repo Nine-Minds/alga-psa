@@ -30,8 +30,13 @@ describe('unknown field types', () => {
     expect(result.errors.join('\n')).toContain('Field #1 ("Rating") has unsupported type "rating"');
   });
 
-  it('a missing type is rejected too, not defaulted', () => {
-    expect(validateBasicFormSchema({ fields: [{ key: 'a', label: 'A' }] }).isValid).toBe(false);
+  it('a missing type is the legacy plain-text field, not an unknown type', () => {
+    for (const type of [undefined, null, '']) {
+      const raw = type === undefined ? { key: 'a', label: 'A' } : { key: 'a', label: 'A', type };
+      expect(validateBasicFormSchema({ fields: [raw] }).isValid).toBe(true);
+      expect(normalizeBasicFormSchema({ fields: [raw] }).fields[0].type).toBe('short-text');
+      expect(isUnsupportedFieldType(type)).toBe(false);
+    }
   });
 
   it('re-saving a draft does not rewrite an unknown type', () => {
@@ -163,5 +168,31 @@ describe('submission required check vs unsupported published types', () => {
   it('does not require a question the portal cannot render, but still requires the others', () => {
     const errors = validateSubmissionAgainstPublishedSchema({ formSchema, payload: {} });
     expect(errors).toEqual(['Required field missing: "Summary"', 'Required field missing: "Untyped"']);
+  });
+
+  it('the portal and the server read a missing type the same way: an answerable text question', () => {
+    // What the portal renders (it draws from the normalised schema)...
+    const portalFields = normalizeBasicFormSchema(formSchema).fields;
+    const untyped = portalFields.find((field) => field.key === 'untyped')!;
+    expect(untyped.type).toBe('short-text');
+    expect(isUnsupportedFieldType(untyped.type)).toBe(false);
+    expect(untyped.required).toBe(true);
+    // ...is what the server accepts: the answered untyped question satisfies the required check.
+    expect(
+      validateSubmissionAgainstPublishedSchema({
+        formSchema,
+        payload: { summary: 'New laptop', untyped: 'typed into the text box' },
+      })
+    ).toEqual([]);
+    for (const type of [null, '']) {
+      const schema = { fields: [{ key: 'untyped', label: 'Untyped', required: true, type }] };
+      expect(normalizeBasicFormSchema(schema).fields[0].type).toBe('short-text');
+      expect(validateSubmissionAgainstPublishedSchema({ formSchema: schema, payload: {} })).toEqual([
+        'Required field missing: "Untyped"',
+      ]);
+      expect(
+        validateSubmissionAgainstPublishedSchema({ formSchema: schema, payload: { untyped: 'x' } })
+      ).toEqual([]);
+    }
   });
 });

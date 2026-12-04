@@ -311,14 +311,29 @@ export function getFieldType(key: unknown): FieldTypeDefinition | null {
  * The element kind for a type. An unknown type is treated as `input` so that nothing reads it as
  * a display block, but it is NOT a text input: see `isUnsupportedFieldType`.
  */
+/** The type a v1 field without one has always read as. */
+export const MISSING_FIELD_TYPE: FieldTypeKey = 'short-text';
+
+/**
+ * The type a stored field is read as, everywhere: the normaliser, the portal renderer, the server
+ * required check and the ticket text. A missing type (absent, null or empty) is the legacy plain
+ * text field; any other value is kept as written so an unknown type stays visible as unknown.
+ */
+export function resolveFieldType(type: unknown): string {
+  if (type === undefined || type === null || type === '') {
+    return MISSING_FIELD_TYPE;
+  }
+  return typeof type === 'string' ? type : String(type);
+}
+
 /**
  * A type this build has no registry entry for (a form authored by a newer or older build, or a
  * typo). It is kept as written and refused at publish; on an already-published form it is an inert
- * row that holds no answer and is never required. A missing type is not "unsupported": a v1 field
- * without one has always read as plain text.
+ * row that holds no answer and is never required. A missing type is not "unsupported": it resolves
+ * to `MISSING_FIELD_TYPE` (see `resolveFieldType`).
  */
 export function isUnsupportedFieldType(type: unknown): boolean {
-  return type !== undefined && !isFieldTypeKey(type);
+  return !isFieldTypeKey(resolveFieldType(type));
 }
 
 export function getFieldElementKind(key: unknown): FieldElementKind {

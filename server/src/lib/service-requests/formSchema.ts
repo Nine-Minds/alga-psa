@@ -2,6 +2,7 @@ import {
   getFieldElementKind,
   getFieldType,
   isUnsupportedFieldType,
+  resolveFieldType,
   normalizeFieldValidationRules,
   type FieldElementKind,
   type FieldLookupDescriptor,
@@ -260,8 +261,9 @@ export function normalizeBasicFormSchema(schema: unknown): BasicFormSchema {
     // An unrecognised type is kept as written. Coercing it to 'short-text' made the unsupported-type
     // check in validateBasicFormSchema unreachable and silently rewrote the author's schema on
     // re-save. validateBasicFormSchema rejects it; the cast is the one place the type is unproven.
-    const rawType = (raw as any).type;
-    const type = (typeof rawType === 'string' ? rawType : '') as BasicFormFieldType;
+    // A missing type is the legacy plain-text field (resolveFieldType), the same reading the
+    // server's required check uses, so the portal never draws a required question it cannot take.
+    const type = resolveFieldType((raw as any).type) as BasicFormFieldType;
     const definition = getFieldType(type);
     const isDisplay = definition?.kind === 'display';
 

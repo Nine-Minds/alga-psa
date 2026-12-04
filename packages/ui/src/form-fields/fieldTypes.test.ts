@@ -14,6 +14,8 @@ import {
   isDisplayFieldType,
   isInputFieldType,
   isUnsupportedFieldType,
+  MISSING_FIELD_TYPE,
+  resolveFieldType,
 } from './registry';
 import {
   describeFieldValidationIssue,
@@ -203,5 +205,16 @@ describe('unsupported types', () => {
     expect(isUnsupportedFieldType('rating')).toBe(true);
     expect(isUnsupportedFieldType('short-text')).toBe(false);
     expect(isUnsupportedFieldType(undefined)).toBe(false);
+    expect(isUnsupportedFieldType(null)).toBe(false);
+    expect(isUnsupportedFieldType('')).toBe(false);
+    expect(isUnsupportedFieldType(7)).toBe(true);
+  });
+
+  it('resolves a missing type to the legacy plain-text field and keeps any other as written', () => {
+    expect(resolveFieldType(undefined)).toBe(MISSING_FIELD_TYPE);
+    expect(resolveFieldType(null)).toBe('short-text');
+    expect(resolveFieldType('')).toBe('short-text');
+    expect(resolveFieldType('rating')).toBe('rating');
+    expect(resolveFieldType('lookup')).toBe('lookup');
   });
 });

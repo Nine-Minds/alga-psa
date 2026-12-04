@@ -10,6 +10,7 @@
 import {
   getFieldElementKind,
   isUnsupportedFieldType,
+  resolveFieldType,
   validateFieldValue,
   type FieldValidationIssue,
   type FieldValidationRules,
@@ -73,7 +74,7 @@ export function collectFormFieldIssues(input: {
     }
 
     const issue = validateFieldValue({
-      type: typeof field.type === 'string' ? field.type : 'short-text',
+      type: resolveFieldType(field.type),
       value: input.values[fieldKey],
       required: Boolean(field.required),
       validation: (field.validation as FieldValidationRules | undefined) ?? null,
