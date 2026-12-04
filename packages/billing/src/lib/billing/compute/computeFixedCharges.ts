@@ -102,6 +102,21 @@ export function hasUnitPricedFixedMembers(planServices: FixedPlanServiceRow[]): 
 }
 
 /**
+ * Billing only treats an effective custom rate (including a schedule) as an
+ * override when it differs from the line's resolved base fee. Keep this
+ * decision shared with catalog impact previews: an equal schedule is not an
+ * extra bundle fee on top of independently billed unit members.
+ */
+export function isFixedChargeRateOverride(
+  baseRateCents: number | null,
+  effectiveCustomRate: number | string | null | undefined,
+): boolean {
+  return effectiveCustomRate !== null &&
+    effectiveCustomRate !== undefined &&
+    (baseRateCents === null || Math.round(Number(effectiveCustomRate)) !== baseRateCents);
+}
+
+/**
  * @deprecated Line-level predicate kept only for callers that need "the line
  * has unit members and nothing bundled". Charge math is per service — see
  * {@link isUnitPricedFixedService}.
@@ -661,11 +676,10 @@ export function computeFixedCharges(
       ? Math.round(planLevelBaseRate * 100)
       : null;
 
-  const hasCustomRateOverride =
-    effectiveCustomRate !== null &&
-    effectiveCustomRate !== undefined &&
-    (planLevelBaseRateCents === null ||
-      Math.round(Number(effectiveCustomRate)) !== planLevelBaseRateCents);
+  const hasCustomRateOverride = isFixedChargeRateOverride(
+    planLevelBaseRateCents,
+    effectiveCustomRate,
+  );
 
   // --- Explicit unit-priced Fixed members ("recurring seats/units") ---
   // Pricing basis is per service: only members that explicitly carry
