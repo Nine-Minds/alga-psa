@@ -1605,6 +1605,9 @@
     "fromQuote": "A partir de cotação",
     "fulfillDialog": {
       "allocatedToThis": "Alocado a este pedido",
+      "assetOwnership": "Propriedade do ativo",
+      "assetOwnershipClient": "Do cliente",
+      "assetOwnershipMsp": "Do MSP",
       "hardHeldMany": "{{count}} unidades estão com reserva rígida por outros pedidos e não são exibidas.",
       "hardHeldOne": "{{count}} unidade está com reserva rígida por outros pedidos e não é exibida.",
       "loadingUnits": "Carregando unidades…",

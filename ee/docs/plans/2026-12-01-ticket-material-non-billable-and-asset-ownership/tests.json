@@ -9,7 +9,7 @@
     "id": "T002",
     "description": "DB-backed migration & material core: add and edit unbilled ticket materials across billable (with custom and $0 rate override), non_billable, and contract_covered (with active client contract) modes; verify persisted columns, stock consumption with unit cogs_cost, rejection of positive rate on non-billable/contract-covered, and rejection of inactive or foreign-client contract_id",
     "featureIds": ["F002", "F004", "F005", "F007"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",

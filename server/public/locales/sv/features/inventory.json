@@ -1605,6 +1605,9 @@
     "fromQuote": "Från offert",
     "fulfillDialog": {
       "allocatedToThis": "Reserverad för den här ordern",
+      "assetOwnership": "Ägare av tillgång",
+      "assetOwnershipClient": "Kundägd",
+      "assetOwnershipMsp": "MSP-ägd",
       "hardHeldMany": "{{count}} enheter är exklusivt reserverade för andra order och visas inte.",
       "hardHeldOne": "{{count}} enhet är exklusivt reserverad för en annan order och visas inte.",
       "loadingUnits": "Läser in enheter…",

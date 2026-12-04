@@ -1605,6 +1605,9 @@
     "fromQuote": "⟦Ƒřȯḿ ʠŭȯŧḗ⟧",
     "fulfillDialog": {
       "allocatedToThis": "⟦Ȧŀŀȯƈȧŧḗḓ ŧȯ ŧħīş ȯřḓḗř⟧",
+      "assetOwnership": "⟦Ȧşşḗŧ ȯẇƞḗřşħīƥ⟧",
+      "assetOwnershipClient": "⟦Ƈŀīḗƞŧ-ȯẇƞḗḓ⟧",
+      "assetOwnershipMsp": "⟦ḾŞƤ-ȯẇƞḗḓ⟧",
       "hardHeldMany": "⟦{{count}} ŭƞīŧş ȧřḗ ħȧřḓ-ħḗŀḓ ƀẏ ȯŧħḗř ȯřḓḗřş ȧƞḓ ƞȯŧ şħȯẇƞ.⟧",
       "hardHeldOne": "⟦{{count}} ŭƞīŧ īş ħȧřḓ-ħḗŀḓ ƀẏ ȯŧħḗř ȯřḓḗřş ȧƞḓ ƞȯŧ şħȯẇƞ.⟧",
       "loadingUnits": "⟦Ŀȯȧḓīƞɠ ŭƞīŧş…⟧",

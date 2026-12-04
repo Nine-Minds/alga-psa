@@ -27,7 +27,7 @@
     "id": "F005",
     "description": "Extend canonical addMaterial and listMaterials in packages/inventory/src/lib/materials.ts to validate and persist billing_mode, optional active client contract_id, rate >= 0 (enforcing rate = 0 for non_billable/contract_covered), and contract_name projection",
     "prdRefs": ["Goals > 2. Ticket material billing modes and price override", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F006",
@@ -39,7 +39,7 @@
     "id": "F007",
     "description": "Extend updateTicketMaterial (from PR #3925) so unbilled ticket materials can update rate, billing_mode, and contract_id with the same validation rules, serialized quantity lock, and updated_at version bump",
     "prdRefs": ["Goals > 2. Ticket material billing modes and price override", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
@@ -63,7 +63,7 @@
     "id": "F011",
     "description": "Add active client contracts lookup action for ticket materials and wire it through TicketDataSource",
     "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions", "UX / UI Notes > 1. Ticket Materials"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F012",
@@ -81,13 +81,13 @@
     "id": "F014",
     "description": "Update QuickAddProduct inventory settings UI (alongside PR #4290's default_asset_type and BuiltinAssetSpecFields) to configure Default asset ownership (Client-owned / MSP-owned) when Creates asset on delivery is enabled",
     "prdRefs": ["UX / UI Notes > 2. Product Inventory Settings"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F015",
     "description": "Update SalesOrderDetail serialized fulfillment dialog to allow choosing Asset ownership (Client-owned / MSP-owned), prefilled from the product's default_asset_ownership, when the product creates assets on delivery",
     "prdRefs": ["UX / UI Notes > 3. Sales Order Fulfillment Dialog"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F016",
