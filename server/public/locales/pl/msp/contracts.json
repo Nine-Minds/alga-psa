@@ -2953,6 +2953,7 @@
       "missingField": "Brakuje wymaganego pola umowy.",
       "missingFieldNamed": "Brakuje wymaganego pola umowy: {{field}}.",
       "deleteFailed": "Coś poszło nie tak podczas usuwania tej umowy. Podaj numer referencyjny {{ref}} podczas kontaktu z pomocą techniczną.",
+      "lineClientScopeDenied": "Odmowa dostępu: Pozycja umowy wykracza poza Twój zakres klientów.",
       "clientScopeDenied": "Brak uprawnień: nie można aktualizować umów tego klienta"
     },
     "wizard": {
@@ -3277,6 +3278,8 @@
     "billInAdvance": "Rozlicz z góry"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Harmonogram rozliczeń klienta jest niedostępny. Jest potrzebny do zmiany cyklu i sprawdzania rozbieżności częstotliwości; nadal możesz edytować inne pola.",
+    "scheduleUnavailable": "Harmonogram rozliczeń klienta jest niedostępny",
     "followsClientSchedule": "Pozycje podlegają harmonogramowi rozliczeń klienta ({{cycle}}).",
     "pointer": "Aby fakturować z inną częstotliwością, wybierz poniżej „Fakturuj w rocznicę umowy”.",
     "pointerCadenceAbove": "Aby fakturować z inną częstotliwością, ustaw powyżej „Właściciel rytmu” na „Rocznica umowy”.",

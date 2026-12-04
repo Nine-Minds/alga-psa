@@ -2939,6 +2939,7 @@
       "missingField": "Erforderliches Vertragsfeld fehlt.",
       "missingFieldNamed": "Erforderliches Vertragsfeld fehlt: {{field}}.",
       "deleteFailed": "Beim Löschen dieses Vertrags ist ein Fehler aufgetreten. Nennen Sie dem Support die Referenz {{ref}}.",
+      "lineClientScopeDenied": "Zugriff verweigert: Die Vertragsposition liegt außerhalb Ihres Kundenzugriffsbereichs.",
       "clientScopeDenied": "Zugriff verweigert: Verträge dieses Kunden können nicht aktualisiert werden"
     },
     "wizard": {
@@ -3261,6 +3262,8 @@
     "billInAdvance": "Im Voraus abrechnen"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Der Abrechnungsplan des Kunden ist nicht verfügbar. Änderungen des Abrechnungstakts und Prüfungen auf abweichende Häufigkeiten benötigen diesen Plan. Andere Felder können Sie weiterhin bearbeiten.",
+    "scheduleUnavailable": "Abrechnungsplan des Kunden nicht verfügbar",
     "followsClientSchedule": "Positionen folgen dem Kundenabrechnungsplan ({{cycle}}).",
     "pointer": "Um mit einer anderen Frequenz abzurechnen, wählen Sie unten „Rechnung zum Vertragsjubiläum“.",
     "pointerCadenceAbove": "Um mit einer anderen Frequenz abzurechnen, setzen Sie oben „Rhythmus-Eigentümer“ auf „Vertragsjubiläum“.",

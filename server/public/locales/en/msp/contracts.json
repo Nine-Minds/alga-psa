@@ -2939,6 +2939,7 @@
       "missingField": "Missing required contract field.",
       "missingFieldNamed": "Missing required contract field: {{field}}.",
       "deleteFailed": "Something went wrong deleting this contract. Quote reference {{ref}} when contacting support.",
+      "lineClientScopeDenied": "Permission denied: Contract line is outside your client scope.",
       "clientScopeDenied": "Permission denied: Cannot update contracts for this client"
     },
     "wizard": {
@@ -3261,6 +3262,8 @@
     "billInAdvance": "Bill in advance"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "The client's billing schedule is unavailable. Cadence changes and frequency mismatch checks need that schedule; you can still edit other fields.",
+    "scheduleUnavailable": "Client schedule unavailable",
     "followsClientSchedule": "Lines follow the client's billing schedule ({{cycle}}).",
     "pointer": "To bill on a different frequency, choose \"Invoice on contract anniversary\" below.",
     "pointerCadenceAbove": "To bill on a different frequency, set Cadence Owner above to \"Contract anniversary\".",

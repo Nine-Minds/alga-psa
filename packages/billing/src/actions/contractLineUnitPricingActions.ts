@@ -16,6 +16,7 @@ import {
 import {
   actionError,
   permissionError,
+  getActionErrorMessageKey,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -64,7 +65,7 @@ class DraftRecalculationError extends Error {
  */
 function toActionError(error: unknown): UnitPricingActionError {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
   const dbError = error as { code?: string };
   if (dbError?.code === '22P02') {

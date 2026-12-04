@@ -12,6 +12,7 @@ import { dormantLineBoundaryFixture } from './helpers/dormantLineBoundaryFixture
 vi.mock('@alga-psa/db', () => ({ tenantDb: (trx: unknown) => trx, getTenantContext: () => 'tenant-1' }));
 
 const actionMocks = vi.hoisted(() => ({
+  getClientBillingCycleAnchor: vi.fn(),
   saveContractLineEdit: vi.fn(),
   getContractLineEditVersion: vi.fn(),
   applyContractLineServiceMembershipChanges: vi.fn(),
@@ -28,6 +29,10 @@ const actionMocks = vi.hoisted(() => ({
   hasContractLineProtectedHistory: vi.fn(),
   updateContractLineAssociation: vi.fn(),
   upsertBucketConfiguration: vi.fn(),
+}));
+
+vi.mock('@alga-psa/billing/actions/billingCycleAnchorActions', () => ({
+  getClientBillingCycleAnchor: actionMocks.getClientBillingCycleAnchor,
 }));
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
@@ -179,7 +184,11 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: () => null,
+  default: ({ id, value, onValueChange, options, disabled }: any) => (
+    <select id={id} value={value} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
+      {(options ?? []).map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
@@ -281,8 +290,9 @@ const availableServices = [
   },
 ];
 
-const renderContractLines = () => render(
+const renderContractLines = (clientId: string | null = null) => render(
   <ContractLines
+    clientId={clientId}
     contract={{
       contract_id: 'contract-1',
       contract_name: 'Managed Services',
@@ -295,6 +305,7 @@ const renderContractLines = () => render(
 describe('contract line service membership editing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actionMocks.getClientBillingCycleAnchor.mockResolvedValue({ billingCycle: 'monthly', anchor: null });
     vi.mocked(getNextContractServiceBoundary).mockResolvedValue('2026-10-01');
     actionMocks.getContractLineEditVersion.mockResolvedValue('v1');
     actionMocks.saveContractLineEdit.mockResolvedValue({ status: 'saved', line: { contract_line_id: 'line-1' }, version: 'v2', rematerialized: false });
@@ -329,6 +340,36 @@ describe('contract line service membership editing', () => {
     actionMocks.updateConfiguration.mockResolvedValue(true);
     actionMocks.updateContractLine.mockResolvedValue({ contract_line_id: 'line-1' });
     actionMocks.upsertBucketConfiguration.mockResolvedValue(true);
+  });
+
+  it.each(['failed', 'forbidden', 'loading'].flatMap((state) =>
+    ['client', 'contract'].map((cadenceOwner) => ({ state, cadenceOwner })),
+  ))('keeps a $cadenceOwner line editable with an unavailable ($state) client schedule', async ({ state, cadenceOwner }) => {
+    if (state === 'failed') actionMocks.getClientBillingCycleAnchor.mockRejectedValue(new Error('Schedule unavailable'));
+    if (state === 'forbidden') actionMocks.getClientBillingCycleAnchor.mockResolvedValue({ permissionError: 'Denied' });
+    if (state === 'loading') actionMocks.getClientBillingCycleAnchor.mockReturnValue(new Promise(() => {}));
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      contract_id: 'contract-1', contract_line_id: 'line-1', contract_line_name: 'Legacy quarterly line',
+      contract_line_type: 'Fixed', billing_frequency: 'quarterly', cadence_owner: cadenceOwner,
+      display_order: 1, custom_rate: 90000, invoice_line_description: 'Original invoice text',
+    }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([]);
+    renderContractLines('client-1');
+    expect((await screen.findByTestId('contract-line-frequency-line-1')).textContent).toBe(cadenceOwner === 'client' ? 'Frequency: Client schedule unavailable' : 'Frequency: quarterly');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const invoiceText = await screen.findByDisplayValue('Original invoice text');
+    expect(screen.getByRole('status').textContent).toContain('you can still edit other fields');
+    const cadence = document.getElementById('cadence-owner-line-1') as HTMLSelectElement;
+    expect(cadence.disabled).toBe(true);
+    // The handler also refuses a programmatic change while the cycle is unknown.
+    fireEvent.change(cadence, { target: { value: cadenceOwner === 'client' ? 'contract' : 'client' } });
+    fireEvent.change(invoiceText, { target: { value: 'Updated invoice text' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
+    expect(actionMocks.saveContractLineEdit.mock.calls[0][1].line).toMatchObject({
+      cadence_owner: cadenceOwner, invoice_line_description: 'Updated invoice text',
+    });
+    expect(actionMocks.saveContractLineEdit.mock.calls[0][1].line.billing_frequency).toBeUndefined();
   });
 
   it.each(['weekly', 'bi-weekly', 'semi-annually'])('opens and saves an unrelated edit on a dormant %s line without periods', async (cycle) => {
@@ -615,6 +656,7 @@ describe('active usage line measurement editing', () => {
   };
   beforeEach(() => {
     vi.clearAllMocks();
+    actionMocks.getClientBillingCycleAnchor.mockResolvedValue({ billingCycle: 'monthly', anchor: null });
     actionMocks.getContractLineEditVersion.mockResolvedValue('v1');
     actionMocks.saveContractLineEdit.mockResolvedValue({ status: 'saved', line: { contract_line_id: 'line-1' }, version: 'v2', rematerialized: false });
     actionMocks.hasContractLineProtectedHistory.mockResolvedValue(true);

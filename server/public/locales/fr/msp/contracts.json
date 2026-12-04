@@ -2939,6 +2939,7 @@
       "missingField": "Un champ obligatoire du contrat est manquant.",
       "missingFieldNamed": "Un champ obligatoire du contrat est manquant : {{field}}.",
       "deleteFailed": "Une erreur s'est produite lors de la suppression de ce contrat. Indiquez la référence {{ref}} en contactant le support.",
+      "lineClientScopeDenied": "Accès refusé : La ligne de contrat est hors de votre périmètre client.",
       "clientScopeDenied": "Accès refusé : vous ne pouvez pas modifier les contrats de ce client"
     },
     "wizard": {
@@ -3261,6 +3262,8 @@
     "billInAdvance": "Facturer à l'avance"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Le calendrier de facturation du client est indisponible. Il est nécessaire pour modifier la cadence et vérifier les écarts de fréquence ; vous pouvez toujours modifier les autres champs.",
+    "scheduleUnavailable": "Calendrier de facturation du client indisponible",
     "followsClientSchedule": "Les lignes suivent le calendrier de facturation client ({{cycle}}).",
     "pointer": "Pour facturer à une autre fréquence, choisissez ci-dessous « Facturer à l'anniversaire du contrat ».",
     "pointerCadenceAbove": "Pour facturer à une autre fréquence, réglez ci-dessus « Propriétaire de la cadence » sur « Anniversaire du contrat ».",

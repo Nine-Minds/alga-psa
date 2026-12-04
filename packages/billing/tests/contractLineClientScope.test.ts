@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../src/lib/billing/contractLineClientScope';
 
-const scope = vi.hoisted(() => ({ permits: vi.fn() }));
-vi.mock('@alga-psa/db', () => ({ tenantDb: (db: unknown, tenant: string) => {
+const scope = vi.hoisted(() => ({ permits: vi.fn(), db: null as any, boundary: vi.fn(), transition: vi.fn() }));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: scope.db }),
+  withTransaction: async (db: any, callback: any) => callback(db),
+  tenantDb: (db: unknown, tenant: string) => {
   expect(tenant).toBe('tenant-1');
   return db;
 } }));
@@ -22,8 +25,29 @@ function fixture(owner = 'owner', assigned = 'assigned') {
     first: vi.fn(async () => rows[name]),
     select: vi.fn(async () => rows[name]),
   }));
-  return { db: { table } as any, table };
+  const db = { table, transaction: async (callback: any): Promise<any> => callback(db) };
+  return { db: db as any, table };
 }
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => async (...args: any[]) => {
+    const { localizeActionError } = await import('../../auth/src/lib/localizeActionError');
+    return localizeActionError(await fn(...args));
+  },
+}));
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async () => {
+    const resources = await import('../../../server/public/locales/fr/msp/contracts.json');
+    return { t: (key: string, options: any) => key === 'errors.contract.lineClientScopeDenied'
+      ? resources.errors.contract.lineClientScopeDenied : options.defaultValue };
+  },
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../src/lib/billing/seatRevisions', () => ({ resolveNextUnbilledSeatBoundary: scope.boundary }));
+vi.mock('../src/lib/billing/usageMeasurementTransitions', () => ({ setUsageMeasurementModeInTransaction: scope.transition }));
+vi.mock('../src/services/contractLineServiceConfigurationService', () => ({ ContractLineServiceConfigurationService: class {} }));
+vi.mock('../src/actions/bucketOverlayActions', () => ({ upsertBucketOverlayInTransaction: vi.fn() }));
 
 const user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' } as any;
 describe('client scope before line calendar reads', () => {
@@ -38,5 +62,42 @@ describe('client scope before line calendar reads', () => {
     await expect(assertContractConfigurationClientScope(db, 'tenant-1', user, 'config-1'))
       .rejects.toThrow('Permission denied: Contract line is outside your client scope.');
     expect(table.mock.calls.flat()).not.toContain('clients');
+  });
+});
+
+
+describe('client-scope action errors', () => {
+  it.each(['boundary', 'measurement', 'configuration', 'service', 'unit pricing'])('returns a localized permission denial from %s without calendar reads or writes', async (action) => {
+    scope.db = fixture().db;
+    scope.permits.mockReset().mockResolvedValue(false);
+    scope.boundary.mockClear();
+    scope.transition.mockClear();
+    let result;
+    if (action === 'boundary' || action === 'measurement') {
+      const actions = await import('../src/actions/contractLineSemanticsActions');
+      result = action === 'boundary'
+        ? await (actions.getNextContractServiceBoundary as any)(user, { tenant: 'tenant-1' }, 'line-1')
+        : await (actions.setUsageMeasurementMode as any)(user, { tenant: 'tenant-1' }, {
+          contract_line_id: 'line-1', config_id: 'config-1', service_id: 'service-1', measurement_mode: 'period_total',
+        });
+    } else if (action === 'configuration') {
+      const { updateConfiguration } = await import('../src/actions/contractLineServiceConfigurationActions');
+      result = await (updateConfiguration as any)(user, { tenant: 'tenant-1' }, 'config-1', {}, {});
+    } else if (action === 'service') {
+      const { updateContractLineService } = await import('../src/actions/contractLineServiceActions');
+      result = await (updateContractLineService as any)(user, { tenant: 'tenant-1' }, 'line-1', 'service-1', {});
+    } else {
+      const { scheduleRecurringUnitPricingRevision } = await import('../src/actions/contractLineUnitPricingActions');
+      result = await (scheduleRecurringUnitPricingRevision as any)(user, { tenant: 'tenant-1' }, {
+        contract_line_id: 'line-1', config_id: 'config-1', service_id: 'service-1', kind: 'product',
+        quantity: 1, unit_rate_cents: 90000, price_policy: 'override', effective_period_start: '2027-01-01',
+      });
+    }
+    expect(result).toEqual({
+      permissionError: 'Accès refusé : La ligne de contrat est hors de votre périmètre client.',
+      messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
+    });
+    expect(scope.boundary).not.toHaveBeenCalled();
+    expect(scope.transition).not.toHaveBeenCalled();
   });
 });

@@ -34,6 +34,11 @@ number of live affected lines and that their per-period rates do not scale.
   including when the client schedule lookup fails or is forbidden. Saving a
   header does not write a frequency the user did not edit. Alias spellings such
   as annual/annually do not produce a false "Mixed" label.
+- If a line's client schedule cannot be read, its frequency displays as unavailable
+  instead of showing the authored frequency as though it were billed. Cadence
+  changes wait for a readable cycle; unrelated edits preserve stored frequency.
+  Scope denials return localized permission errors, and the recurring pricing
+  panel displays boundary-load failures without inventing a billing period.
 - Divergent client-cadence preset/template copies require a decision before the
   first write: preserve the price and frequency on contract cadence, or charge
   that price every client period. Contract-cadence sources retain their intent.

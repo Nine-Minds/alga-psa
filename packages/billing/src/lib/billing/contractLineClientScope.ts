@@ -33,6 +33,7 @@ export async function assertContractClientScope(
     if (!await scope.permits('client', clientId)) {
       throw Object.assign(new Error('Permission denied: Contract line is outside your client scope.'), {
         statusCode: 403, code: 'FORBIDDEN',
+        messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
       });
     }
   }

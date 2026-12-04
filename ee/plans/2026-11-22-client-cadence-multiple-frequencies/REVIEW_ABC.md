@@ -133,3 +133,48 @@ unnecessary. Prior database and browser evidence is retained; neither was rerun.
 No external resources were created, no production operations were performed, and
 no CI jobs were monitored. The earlier A/B/C fixes and historical merges remain
 intact; this follow-up changes no billing policy or amount calculation.
+
+
+## Follow-up: unavailable schedules and localized scope refusals
+
+The latest review's two findings were still present at `2d305716a5`. The
+previous follow-up above addressed compilation and REST fixtures; it did not
+close these distinct display/error-handling findings.
+
+- `ContractLines.tsx` now shows an unavailable client schedule instead of falling
+  back to the authored frequency. The editor explains that cadence changes and
+  mismatch checks need the schedule. Both directions of the cadence switch are
+  disabled and guarded while the schedule is unknown; unrelated edits still
+  save without changing the stored frequency. Contract-cadence frequency display
+  and editing retain their existing behavior.
+- The client-scope guard carries a translation key. Semantics, configuration,
+  membership and unit-pricing action catches preserve it in returned permission
+  errors. `getNextContractServiceBoundary` now catches the expected denial;
+  `updateContractLineService` awaits its transaction so the denial reaches its
+  catch. Unexpected boundary failures still propagate to the caller.
+- `RecurringUnitSchedulePanel` displays both returned boundary errors and
+  rejected bootstrap requests. Neither path loads pricing for an invented
+  boundary. Existing `withAuth` localization supplies translated text to the
+  legacy usage transition dialog without changing that dialog's flow.
+- Added three keys in all nine language resources and regenerated both
+  pseudo-locales. No API schema or billing calculation changed.
+
+Validation in this follow-up:
+
+- 125 tests passed across nine focused suites: client scope (7), recurring
+  schedule panel (9), panel translations (2), membership editing (22), membership
+  actions (4), template service actions (15), action localization (25), cadence
+  wiring (36), and read-authorization coverage (5).
+- 46 authoring/localization UI tests passed across two additional suites.
+- The new cases cover failed, forbidden and pending schedule reads for both
+  cadence owners, unchanged frequency on unrelated saves, both denied/rejected
+  panel bootstrap paths, and five action entry points returning a real French
+  permission message before calendar reads or writes.
+- Billing application and tooling-test TypeScript checks passed. Translation
+  validation reports zero errors and warnings. `git diff --check` passed.
+
+The approved plan and A/B/C work above remain intact. Existing six-window
+invoice evidence and the recorded browser check were retained, not rerun.
+No full suite, CI monitoring, production operations or external resources were
+used. The unrelated untracked evidence directory remains excluded. OpenAPI/MCP
+regeneration is unnecessary because this follow-up changes no schema.

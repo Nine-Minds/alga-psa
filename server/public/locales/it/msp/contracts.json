@@ -2939,6 +2939,7 @@
       "missingField": "Manca un campo obbligatorio del contratto.",
       "missingFieldNamed": "Manca un campo obbligatorio del contratto: {{field}}.",
       "deleteFailed": "Qualcosa è andato storto durante l'eliminazione di questo contratto. Indica il riferimento {{ref}} quando contatti il supporto.",
+      "lineClientScopeDenied": "Accesso negato: La riga del contratto è al di fuori del tuo ambito clienti.",
       "clientScopeDenied": "Autorizzazione negata: non è possibile aggiornare i contratti di questo cliente"
     },
     "wizard": {
@@ -3261,6 +3262,8 @@
     "billInAdvance": "Fattura in anticipo"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Il calendario di fatturazione del cliente non è disponibile. È necessario per modificare la cadenza e verificare le differenze di frequenza; puoi comunque modificare gli altri campi.",
+    "scheduleUnavailable": "Calendario di fatturazione del cliente non disponibile",
     "followsClientSchedule": "Le righe seguono la pianificazione di fatturazione del cliente ({{cycle}}).",
     "pointer": "Per fatturare con un'altra frequenza, selezionare di seguito «Fatturazione sull'anniversario del contratto».",
     "pointerCadenceAbove": "Per fatturare con un'altra frequenza, impostare sopra «Proprietario della cadenza» su «Anniversario contrattuale».",

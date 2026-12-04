@@ -23,6 +23,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
+  getActionErrorMessageKey,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -34,7 +35,7 @@ export type ContractLineServiceConfigActionError = ActionMessageError | ActionPe
 
 function contractLineServiceConfigActionErrorFrom(error: unknown): ContractLineServiceConfigActionError | null {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
   if (error instanceof Error) {

@@ -28,6 +28,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
   permissionError,
+  getActionErrorMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -80,7 +81,7 @@ function isReturnedActionError(value: unknown): value is ContractLineServiceActi
 
 function contractLineServiceActionErrorFrom(error: unknown): ContractLineServiceActionError | null {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
   if (error instanceof Error) {
@@ -341,12 +342,12 @@ export const updateContractLineService = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       await assertContractLineClientScope(trx, tenant, user, contractLineId);
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
       if (await findTemplateLine(trx, tenant, contractLineId)) {
         if (rateTiers && rateTiers.length > 0) {
-          // Returned (not thrown): this promise is returned un-awaited, so a throw would bypass the catch.
+          // Return the expected authoring refusal without attempting a template update.
           return actionError(TEMPLATE_RATE_TIERS_UNSUPPORTED);
         }
         const templateService = new ContractLineServiceConfigurationService(trx, tenant);

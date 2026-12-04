@@ -2939,6 +2939,7 @@
       "missingField": "Falta un campo obligatorio del contrato.",
       "missingFieldNamed": "Falta un campo obligatorio del contrato: {{field}}.",
       "deleteFailed": "Algo salió mal al eliminar este contrato. Indique la referencia {{ref}} al contactar con soporte.",
+      "lineClientScopeDenied": "Permiso denegado: La línea de contrato está fuera de su ámbito de clientes.",
       "clientScopeDenied": "Permiso denegado: no puede actualizar los contratos de este cliente"
     },
     "wizard": {
@@ -3261,6 +3262,8 @@
     "billInAdvance": "Facturar por adelantado"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "El calendario de facturación del cliente no está disponible. Se necesita para cambiar la cadencia y comprobar diferencias de frecuencia; puede seguir editando otros campos.",
+    "scheduleUnavailable": "Calendario de facturación del cliente no disponible",
     "followsClientSchedule": "Las líneas siguen el calendario de facturación del cliente ({{cycle}}).",
     "pointer": "Para facturar con otra frecuencia, elija a continuación «Facturar en el aniversario del contrato».",
     "pointerCadenceAbove": "Para facturar con otra frecuencia, establezca arriba «Propietario de la cadencia» en «Aniversario del contrato».",

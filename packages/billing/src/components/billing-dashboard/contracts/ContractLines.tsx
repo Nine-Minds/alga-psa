@@ -1566,8 +1566,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         <span>•</span>
                         <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
                           {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}
-                          {(line.cadence_owner ?? 'client') === 'client' && clientBillingCycle
-                            ? formatClientBillingCycle(clientBillingCycle)
+                          {(line.cadence_owner ?? 'client') === 'client'
+                            ? clientBillingCycle
+                              ? formatClientBillingCycle(clientBillingCycle)
+                              : t('clientCadenceFrequency.scheduleUnavailable', { defaultValue: 'Client schedule unavailable' })
                             : formatBillingFrequency(line.billing_frequency)}
                         </span>
                         {(line.cadence_owner ?? 'client') === 'client'
@@ -1923,16 +1925,20 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   <CustomSelect
                                     id={`cadence-owner-${line.contract_line_id}`}
                                     value={editLineData.cadence_owner || line.cadence_owner || 'client'}
-                                    onValueChange={(value) => setEditLineData({
-                                      ...editLineData,
-                                      cadence_owner: value as 'client' | 'contract',
-                                      // Moving onto the client schedule means the rate is per
-                                      // client period: store that cycle rather than leaving a
-                                      // frequency the engine would ignore (and refuse).
-                                      billing_frequency: value === 'client'
-                                        ? (clientBillingCycle ?? editLineData.billing_frequency)
-                                        : (line.billing_frequency ?? editLineData.billing_frequency),
-                                    })}
+                                    disabled={!clientBillingCycle}
+                                    onValueChange={(value) => {
+                                      if (!clientBillingCycle) return;
+                                      setEditLineData({
+                                        ...editLineData,
+                                        cadence_owner: value as 'client' | 'contract',
+                                        // Moving onto the client schedule means the rate is per
+                                        // client period: store that cycle rather than leaving a
+                                        // frequency the engine would ignore (and refuse).
+                                        billing_frequency: value === 'client'
+                                          ? clientBillingCycle
+                                          : (line.billing_frequency ?? editLineData.billing_frequency),
+                                      });
+                                    }}
                                     options={[...cadenceOwnerOptions]}
                                     className="mt-1"
                                   />
@@ -1943,6 +1949,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       : t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' })}
                                   </p>
                                 )}
+                                {editingLineId === line.contract_line_id && !clientBillingCycle ? (
+                                  <p className="mt-2 text-sm text-muted-foreground" role="status">
+                                    {t('clientCadenceFrequency.scheduleUnavailableEditing', {
+                                      defaultValue: "The client's billing schedule is unavailable. Cadence changes and frequency mismatch checks need that schedule; you can still edit other fields.",
+                                    })}
+                                  </p>
+                                ) : null}
                                 {/* A billed line keeps its locked terms, but a
                                     flagged frequency mismatch must still be
                                     resolvable: confirming the client period

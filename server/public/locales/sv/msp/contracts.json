@@ -2939,6 +2939,7 @@
       "missingField": "Ett obligatoriskt avtalsfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt avtalsfält saknas: {{field}}.",
       "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten.",
+      "lineClientScopeDenied": "Åtkomst nekad: Avtalsraden ligger utanför din kundbehörighet.",
       "clientScopeDenied": "Åtkomst nekad: avtal för den här kunden kan inte uppdateras"
     },
     "wizard": {
@@ -3261,6 +3262,8 @@
     "billInAdvance": "Fakturera i förskott"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Kundens faktureringsschema är inte tillgängligt. Schemat behövs för att ändra faktureringsintervall och kontrollera frekvensavvikelser; du kan fortfarande redigera andra fält.",
+    "scheduleUnavailable": "Kundens faktureringsschema är inte tillgängligt",
     "followsClientSchedule": "Raderna följer kundens faktureringsschema ({{cycle}}).",
     "pointer": "Välj \"Fakturera på avtalets årsdag\" nedan för att fakturera med ett annat intervall.",
     "pointerCadenceAbove": "Ställ in \"Styrande schema\" ovan på \"Avtalets årsdag\" för att fakturera med ett annat intervall.",

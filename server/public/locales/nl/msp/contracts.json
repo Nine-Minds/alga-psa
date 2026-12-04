@@ -2939,6 +2939,7 @@
       "missingField": "Er ontbreekt een verplicht contractveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht contractveld: {{field}}.",
       "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support.",
+      "lineClientScopeDenied": "Toegang geweigerd: De contractregel valt buiten uw klantbereik.",
       "clientScopeDenied": "Toegang geweigerd: contracten van deze klant kunnen niet worden bijgewerkt"
     },
     "wizard": {
@@ -3261,6 +3262,8 @@
     "billInAdvance": "Vooraf factureren"
   },
   "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Het facturatieschema van de klant is niet beschikbaar. Dit schema is nodig om de facturatiecadans te wijzigen en frequentieverschillen te controleren; u kunt andere velden nog steeds bewerken.",
+    "scheduleUnavailable": "Facturatieschema van de klant niet beschikbaar",
     "followsClientSchedule": "Regels volgen het facturatieschema van de klant ({{cycle}}).",
     "pointer": "Kies hieronder \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
     "pointerCadenceAbove": "Stel hierboven \"Cadanseigenaar\" in op \"Contractverjaardag\" om op een andere frequentie te factureren.",
