@@ -8,7 +8,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
-import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { getPriceBook, loadCatalogAsOf } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { executeMigrationJob, preflightMigrationJob } from './migrationActions';
 import { MigrationReportService } from './MigrationReportService';
 import { configurationForPriceBookJob } from './priceBookJobIdentity';
@@ -207,7 +207,36 @@ export async function applyPriceBookImport(migrationJobId: string, reviewedFinge
   if (currentPreview.previewFingerprint !== reviewedFingerprint) {
     return { error: 'The import or contract impact changed after the preview. Review a fresh preview before applying; no prices were published.' };
   }
-  return executeMigrationJob(migrationJobId);
+  const effectiveDate = currentPreview.effectiveDate;
+  const currentCatalog = effectiveDate ? await loadCatalogAsOf(knex, first.tenant, effectiveDate, null) : [];
+  const currentRateByKey = new Map(currentCatalog.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
+  const reviewedCatalogSnapshot = {
+    effectiveDate: currentPreview.effectiveDate,
+    rows: (plan?.rows ?? []).map((row) => ({
+      packageRecordId: row.packageRecordId,
+      outcome: row.outcome,
+      matchedItemId: row.matchedItemId,
+      currency: row.currency,
+      currentRateMinor: row.matchedItemId && row.currency
+        ? currentRateByKey.get(`${row.matchedItemId}|${row.currency}`) ?? null
+        : null,
+      newRateMinor: row.newRateMinor,
+      alreadyApplied: row.alreadyApplied,
+    })),
+    changes: (plan?.rows ?? [])
+      .filter((row) => (row.outcome === 'update' || row.outcome === 'create') && row.matchedItemId && row.currency && row.newRateMinor !== null && !row.alreadyApplied)
+      .map((row) => ({ serviceId: row.matchedItemId!, currency: row.currency!, newRateCents: row.newRateMinor! })),
+  };
+  const stored = await tenantDb(knex, first.tenant).table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, state: 'ready' })
+    .update({
+      reviewed_preview_fingerprint: reviewedFingerprint,
+      reviewed_catalog_snapshot: JSON.stringify(reviewedCatalogSnapshot),
+      reviewed_impact_snapshot: JSON.stringify(currentPreview.impact),
+      updated_at: knex.fn.now(),
+    });
+  if (Number(stored) === 0) return { error: 'The import state changed before it could be queued. Run a fresh preview and review it again.' };
+  return executeMigrationJob(migrationJobId, reviewedFingerprint);
 }
 
 export interface PriceBookImportReport {
@@ -216,6 +245,7 @@ export interface PriceBookImportReport {
   jobState: string;
   bookStatus: string;
   publicationMessage: string | null;
+  revisionPublished: boolean;
 }
 
 export async function getPriceBookImportReport(migrationJobId: string): Promise<PriceBookImportReport | PriceBookImportError> {
@@ -232,12 +262,14 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
     const key = row.result.startsWith('blocked:') ? 'blocked' : row.result.startsWith('unchanged') ? 'unchanged' : row.result;
     counts[key] = (counts[key] ?? 0) + 1;
   }
-  const publicationMessage = book?.status === 'draft'
-    ? (persistedJob.error || (rows.length > 0 && rows.every((row) => row.result.startsWith('blocked:'))
+  const revisionPublished = Boolean(persistedJob.price_book_published_at);
+  const publicationMessage = revisionPublished ? null : (
+    persistedJob.error || ((rows.length > 0 && rows.every((row) => row.result.startsWith('blocked:')))
       ? 'No prices could be applied. The price book remains a draft and active prices are unchanged.'
-      : 'The import outcomes are saved, but publication has not completed. Retry or reopen this job to recover.'))
-    : null;
-  return { rows, counts, jobState: String(persistedJob.state), bookStatus: book?.status ?? 'missing', publicationMessage };
+      : 'This import revision is unpublished. Existing published prices remain in effect; retry or reopen this job to recover.'
+    )
+  );
+  return { rows, counts, jobState: String(persistedJob.state), bookStatus: book?.status ?? 'missing', publicationMessage, revisionPublished };
 }
 
 const csvCell = (value: unknown): string => {
@@ -256,12 +288,12 @@ export async function getPriceBookImportReportCsv(migrationJobId: string): Promi
   if ('error' in report) return report;
   const money = (minor: number | null, currency: string | null) =>
     minor === null || !currency ? '' : minorUnitsToDecimalText(minor, currency);
-  const header = ['Row', 'Item', 'Type', 'Currency', 'Result', 'Old price', 'New price', 'Note'];
+  const header = ['Row', 'Item', 'Type', 'Currency', 'Result', 'Old price', 'New price', 'Publication status', 'Note'];
   return [
     header.join(','),
     ...report.rows.map((row) => [
       row.sourceRow, row.itemName, row.itemKind, row.currency, row.result,
-      money(row.oldRateMinor, row.currency), money(row.newRateMinor, row.currency), row.message,
+      money(row.oldRateMinor, row.currency), money(row.newRateMinor, row.currency), report.revisionPublished ? 'published' : 'unpublished', row.message,
     ].map(csvCell).join(',')),
   ].join('\n');
 }

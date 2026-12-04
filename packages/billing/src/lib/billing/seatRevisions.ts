@@ -723,7 +723,7 @@ export async function resolveRecurringUnitDisplayPricing(params: {
   // to catalog inherits the real catalog price rather than the old override.
   const prices = (await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
     .where({ tenant, service_id: serviceId, currency_code: currencyCode })
-    .select('price_id', 'service_id', 'currency_code', 'rate', 'effective_date', 'created_at')) as ServicePriceRateRow[];
+    .select('price_id', 'service_id', 'currency_code', 'rate', 'effective_date', 'created_at', 'is_retired')) as ServicePriceRateRow[];
   const selectedCatalogPrice = selectEffectiveServicePrice(prices, serviceId, currencyCode, boundary);
   let catalogUnitRateCents: number | null = null;
   let catalogUnitPriceId: string | null = null;

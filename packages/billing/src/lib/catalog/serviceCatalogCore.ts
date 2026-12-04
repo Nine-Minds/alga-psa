@@ -83,6 +83,7 @@ export async function createServiceCore(
 
   if (prices !== undefined || scheduledPrices !== undefined) {
     await writeServiceCatalogPricing(trx, tenant, created.service_id, {
+      newCatalogItem: true,
       current: prices,
       scheduled: scheduledPrices,
       defaultRate: serviceInput.default_rate === undefined ? undefined : Number(serviceInput.default_rate),

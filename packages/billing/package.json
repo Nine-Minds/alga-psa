@@ -53,6 +53,10 @@
       "types": "./src/lib/catalog/priceBooks.ts",
       "import": "./dist/lib/catalog/priceBooks.mjs"
     },
+    "./lib/catalog/publishedPriceBookRows": {
+      "types": "./src/lib/catalog/publishedPriceBookRows.ts",
+      "import": "./dist/lib/catalog/publishedPriceBookRows.mjs"
+    },
     "./lib/catalog/tenantDefaultCurrency": {
       "types": "./src/lib/catalog/tenantDefaultCurrency.ts",
       "import": "./dist/lib/catalog/tenantDefaultCurrency.mjs"

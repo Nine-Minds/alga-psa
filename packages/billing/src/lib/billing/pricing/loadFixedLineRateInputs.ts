@@ -27,6 +27,9 @@ export interface FixedLineRateInputBundle {
   clientId: string | null;
   currency: string;
   billingFrequency: string;
+  billingTiming: string;
+  contractLineType: string;
+  assignmentStartDate: string | null;
   contractIsActive: boolean;
   contractHasEnded: boolean;
   lineIsActive: boolean;
@@ -91,7 +94,7 @@ export async function loadFixedLineRateInputs(
         query.where("rate_provenance", options.provenance);
       }
     })
-    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active", "billing_frequency");
+    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active", "billing_frequency", "billing_timing", "contract_line_type");
 
   if (lineRows.length === 0) {
     return result;
@@ -241,7 +244,7 @@ export async function loadFixedLineRateInputs(
     allServiceIds.length > 0
       ? await onlyPublishedPriceBookRows(db.table("service_prices"), "service_prices")
           .whereIn("service_id", allServiceIds)
-          .select("price_id", "service_id", "currency_code", "rate", "effective_date", "created_at", "display_order")
+          .select("price_id", "service_id", "currency_code", "rate", "effective_date", "created_at", "display_order", "is_retired")
       : [];
 
   const tenantSettings = await db
@@ -279,6 +282,9 @@ export async function loadFixedLineRateInputs(
       clientId: assignment?.client_id ? String(assignment.client_id) : null,
       currency,
       billingFrequency: String(line.billing_frequency ?? 'monthly'),
+      billingTiming: String(line.billing_timing ?? 'arrears'),
+      contractLineType: String(line.contract_line_type ?? 'Fixed'),
+      assignmentStartDate: calendarDate(assignment?.start_date ?? null),
       contractIsActive,
       contractHasEnded,
       lineIsActive: line.is_active !== false,

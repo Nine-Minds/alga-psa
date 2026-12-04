@@ -56,7 +56,7 @@ export default function PriceBooksTab(): React.JSX.Element {
     { title: t('priceBooks.reactivate.columns.line', { defaultValue: 'Contract line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.reactivate.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row) => `${formatDate(new Date(`${row.servicePeriodStart}T00:00:00`))} – ${formatDate(new Date(`${row.servicePeriodEnd}T00:00:00`))}` },
     { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
-    { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', render: (_: number | null, row) => row.currentRateCents === null || row.newRateCents === null ? (row.reason ?? '—') : `${format.money(row.currentRateCents, row.currency)} → ${format.money(row.newRateCents, row.currency)}` },
+    { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', render: (_: number | null, row) => `${row.currentRateCents === null ? '—' : format.money(row.currentRateCents, row.currency)} → ${row.newRateCents === null ? '—' : format.money(row.newRateCents, row.currency)}${row.currentRateCents === null && row.newRateCents === null ? ` (${row.reason ?? '—'})` : ''}` },
   ];
 
   const load = React.useCallback(async () => {

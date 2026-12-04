@@ -17,6 +17,12 @@ import { tenantDb } from '@alga-psa/db';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { normalizeCadenceBillingCycle } from '../cadenceVocabulary';
 import {
+  generateAnnualContractCadenceServicePeriods,
+  generateMonthlyContractCadenceServicePeriods,
+  generateQuarterlyContractCadenceServicePeriods,
+  generateSemiAnnualContractCadenceServicePeriods,
+} from '@alga-psa/shared/billingClients/contractCadenceServicePeriods';
+import {
   loadFixedLineRateInputs,
   toResolverInput,
   type FixedLineRateInputBundle,
@@ -56,7 +62,7 @@ export interface CatalogPriceChangePreviewRow {
   provenance: RateProvenance;
   currentRateCents: number | null;
   newRateCents: number | null;
-  deltaCents: number;
+  deltaCents: number | null;
   servicePeriodStart: string;
   servicePeriodEnd: string;
   reason: string | null;
@@ -103,6 +109,41 @@ export function addOneMonth(dateString: string): string {
   const date = new Date(`${dateString}T00:00:00.000Z`);
   date.setUTCMonth(date.getUTCMonth() + 1);
   return calendarDate(date);
+}
+
+function addMonthsClamped(dateString: string, months: number): string {
+  const [year, month, day] = dateString.split('-').map(Number);
+  const targetMonthIndex = year * 12 + month - 1 + months;
+  const targetYear = Math.floor(targetMonthIndex / 12);
+  const targetMonth = targetMonthIndex % 12 + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
+function nextUnmaterializedPeriod(
+  bundle: FixedLineRateInputBundle,
+  tenant: string,
+  effectiveDate: string,
+): InvoicedPeriod | null {
+  const cadence = normalizeCadenceBillingCycle(bundle.billingFrequency);
+  const definition = cadence === 'monthly' ? { months: 1, generate: generateMonthlyContractCadenceServicePeriods }
+    : cadence === 'quarterly' ? { months: 3, generate: generateQuarterlyContractCadenceServicePeriods }
+      : cadence === 'semi-annually' ? { months: 6, generate: generateSemiAnnualContractCadenceServicePeriods }
+        : cadence === 'annually' ? { months: 12, generate: generateAnnualContractCadenceServicePeriods }
+          : null;
+  if (!definition) return null;
+  const anchorDate = bundle.assignmentStartDate ?? effectiveDate;
+  const chargeFamily = bundle.contractLineType.toLowerCase() === 'hourly' ? 'hourly'
+    : bundle.contractLineType.toLowerCase() === 'usage' ? 'usage' : 'fixed';
+  const periods = definition.generate({
+    rangeStart: effectiveDate as `${number}-${number}-${number}T${string}`,
+    rangeEnd: addMonthsClamped(effectiveDate, definition.months * 3) as `${number}-${number}-${number}T${string}`,
+    anchorDate: anchorDate as `${number}-${number}-${number}T${string}`,
+    duePosition: bundle.billingTiming === 'advance' ? 'advance' : 'arrears',
+    sourceObligation: { tenant, obligationId: bundle.contractLineId, chargeFamily },
+  });
+  const period = periods.find((candidate) => candidate.start.slice(0, 10) >= effectiveDate);
+  return period ? { start: period.start.slice(0, 10), end: period.end.slice(0, 10) } : null;
 }
 
 export function toCents(value: number | string | null | undefined): number | null {
@@ -426,7 +467,7 @@ export async function previewCatalogPriceChanges(
   const periodRows = lineIds.length > 0
     ? await db.table('recurring_service_periods')
       .whereIn('obligation_id', lineIds)
-      .whereIn('charge_family', ['fixed', 'product', 'license'])
+      .whereIn('charge_family', ['fixed', 'product', 'license', 'hourly', 'usage'])
       .whereNotIn('lifecycle_state', ['superseded', 'archived', 'skipped'])
       .where('service_period_start', '>=', effectiveDate)
       .orderBy('service_period_start', 'asc')
@@ -439,6 +480,12 @@ export async function previewCatalogPriceChanges(
       start: toCalendarDate(row.service_period_start) ?? String(row.service_period_start).slice(0, 10),
       end: toCalendarDate(row.service_period_end) ?? String(row.service_period_end).slice(0, 10),
     });
+  }
+  for (const bundle of bundles.values()) {
+    if (!periodByLine.has(bundle.contractLineId)) {
+      const generated = nextUnmaterializedPeriod(bundle, tenant, effectiveDate);
+      if (generated) periodByLine.set(bundle.contractLineId, generated);
+    }
   }
 
   const clientIds = [
@@ -499,11 +546,11 @@ export async function previewCatalogPriceChanges(
       servicePeriodEnd: periodForLine?.end ?? addOneMonth(effectiveDate),
       serviceIds: applicable.length > 0 ? [...new Set(applicable.map((change) => change.serviceId))] : lineServiceIds,
     };
-    const exclude = (reason: string) => excluded.push({
+    const exclude = (reason: string, currentRateCents: number | null = null, newRateCents: number | null = null) => excluded.push({
       ...baseRow,
-      currentRateCents: null,
-      newRateCents: null,
-      deltaCents: 0,
+      currentRateCents,
+      newRateCents,
+      deltaCents: currentRateCents === null || newRateCents === null ? null : newRateCents - currentRateCents,
       reason,
     });
 
@@ -520,7 +567,7 @@ export async function previewCatalogPriceChanges(
       continue;
     }
     if (!periodForLine) {
-      exclude('No future service period is scheduled for this contract line.');
+      exclude('No future service period can be derived from this contract schedule.');
       continue;
     }
     if (!bundle.contractIsActive || bundle.contractHasEnded) {
@@ -566,6 +613,17 @@ export async function previewCatalogPriceChanges(
     const currentResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, bundle.catalogPrices);
     const newResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, catalogPrices);
     if (currentResolution.rateCents === null || newResolution.rateCents === null) {
+      if (currentResolution.rateCents === null && newResolution.rateCents !== null) {
+        unreviewed.push({
+          ...baseRow,
+          provenance: 'unreviewed',
+          currentRateCents: null,
+          newRateCents: newResolution.rateCents,
+          deltaCents: null,
+          reason: 'The prior amount is unresolved; the newly billable amount is shown without estimating a delta.',
+        });
+        continue;
+      }
       const unresolvedServiceIds = [...new Set([
         ...currentResolution.unresolvedServiceIds,
         ...newResolution.unresolvedServiceIds,
@@ -595,7 +653,11 @@ export async function previewCatalogPriceChanges(
         : itemNames.length > 0
         ? `pricing is unresolved for ${itemNames.join(', ')}`
         : 'the fixed bundle fee is unresolved';
-      exclude(`Cannot estimate this line because ${unresolvedPricing}${hasUnresolvedUnitService ? '' : ` in ${bundle.currency}`}.`);
+      exclude(
+        `Cannot estimate this line because ${unresolvedPricing}${hasUnresolvedUnitService ? '' : ` in ${bundle.currency}`}.`,
+        currentResolution.rateCents,
+        newResolution.rateCents,
+      );
       continue;
     }
     const currentRateCents = currentResolution.rateCents;
@@ -612,10 +674,18 @@ export async function previewCatalogPriceChanges(
     // The proposal changes only catalog inputs. A nonzero before/after invoice
     // total is therefore the authoritative classification signal, including
     // catalog changes that affect a schedule's fixed-service base.
-    if (row.deltaCents !== 0) {
+    const changedServiceSet = new Set(applicable.map((change) => change.serviceId));
+    const catalogDependent = bundle.planServices.some((member) => {
+      if (!changedServiceSet.has(member.service_id)) return false;
+      if (bundleOverrideApplies && !isSeparatelyPricedMember(member)) return false;
+      if (isSeparatelyPricedMember(member) && resolveEffectiveMemberQuantity(resolverInput, member) === 0) return false;
+      return current.perService.get(member.config_id)?.pricePolicy === 'catalog'
+        || newResolution.catalogMemberRates.get(member.config_id)?.pricePolicy === 'catalog';
+    });
+    if (row.deltaCents !== 0 || catalogDependent) {
       willChange.push(row);
       totalMonthlyDeltaByCurrency[bundle.currency] = (totalMonthlyDeltaByCurrency[bundle.currency] ?? 0)
-        + monthlyEquivalentCents(row.deltaCents, bundle.billingFrequency);
+        + monthlyEquivalentCents(row.deltaCents ?? 0, bundle.billingFrequency);
     } else if (provenance === 'unreviewed') {
       unreviewed.push({ ...row, provenance: 'unreviewed' });
     } else {

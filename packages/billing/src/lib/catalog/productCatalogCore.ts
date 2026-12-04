@@ -174,6 +174,7 @@ export async function createProductCore(
   // validation, display order, default_rate mirror) in this transaction.
   if (prices !== undefined || scheduledPrices !== undefined) {
     const { servicePatch } = await writeServiceCatalogPricing(trx, tenant, created.service_id, {
+      newCatalogItem: true,
       current: prices as any,
       scheduled: scheduledPrices as any,
     });

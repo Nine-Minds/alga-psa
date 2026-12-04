@@ -82,6 +82,8 @@ export async function POST(request: Request) {
   const sourceDigest = createHash('sha256');
   let newlyCreatedPriceBookId: string | null = null;
   let priceBookMigrationJobId: string | null = null;
+  let previousArtifactId: string | null = null;
+  let previousPackageSha256: string | null = null;
   let uploadedArtifactId: string | null = null;
   const meter = new Transform({ transform(chunk, _encoding, callback) { bytes += chunk.length; sourceDigest.update(chunk); callback(bytes > AMP_MAX_PACKAGE_BYTES ? new Error('AMP_LIMIT_EXCEEDED') : null, chunk); } });
   try {
@@ -119,8 +121,8 @@ export async function POST(request: Request) {
             resolvedImportCurrency: defaultCurrency ?? null,
           })).digest('hex');
           const priorJob = await tenantDb(trx, user.tenant).table('migration_jobs')
-            .where({ price_book_import_identity_sha256: idDigest }).first('migration_job_id', 'state');
-          if (priorJob) return {
+            .where({ price_book_import_identity_sha256: idDigest }).first('migration_job_id', 'state', 'source_file_id', 'package_sha256');
+          if (priorJob && priorJob.state !== 'inspecting') return {
             priceBookId: created.priceBook.price_book_id,
             migrationJobId: priorJob.migration_job_id,
             namespace: spreadsheetImportNamespace(user.tenant, idDigest),
@@ -128,6 +130,18 @@ export async function POST(request: Request) {
             reusedJob: true,
             state: priorJob.state,
           };
+          if (priorJob) {
+            previousArtifactId = priorJob.source_file_id ?? null;
+            previousPackageSha256 = priorJob.package_sha256 ?? null;
+            return {
+              priceBookId: created.priceBook.price_book_id,
+              migrationJobId: priorJob.migration_job_id,
+              namespace: spreadsheetImportNamespace(user.tenant, idDigest),
+              created: false,
+              reusedJob: false,
+              state: priorJob.state,
+            };
+          }
           const namespace = spreadsheetImportNamespace(user.tenant, idDigest);
           const db = tenantDb(trx, user.tenant);
           const [inserted] = await db.table('migration_jobs').insert({
@@ -197,6 +211,10 @@ export async function POST(request: Request) {
       }
       if (!migrationJobId) throw new Error('Migration job could not be created for the uploaded package.');
       const staged = await new MigrationStager(knex, user.tenant).stage(migrationJobId, outputPath);
+      if (previousArtifactId && previousArtifactId !== stored.file_id) {
+        try { await StorageService.deleteFile(previousArtifactId, user.user_id); }
+        catch (cleanupError) { console.error('[migrations] failed to remove the prior artifact after import recovery', cleanupError); }
+      }
       return NextResponse.json({ migrationJobId, priceBookId, state: staged.rejected ? 'rejected' : 'needs_configuration', diagnostics: staged.validation.diagnostics, rowCounts: staged.validation.rowCounts, conversionDiagnostics: conversion.diagnostics }, { status: 201 });
     });
   } catch (error) {
@@ -205,7 +223,16 @@ export async function POST(request: Request) {
         const { knex } = await createTenantKnex(user.tenant);
         await withTransaction(knex, async (trx) => {
           const db = tenantDb(trx, user.tenant!);
-          await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId }).del();
+          if (previousArtifactId) {
+            await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId }).update({
+              source_file_id: previousArtifactId,
+              package_sha256: previousPackageSha256,
+              state: 'inspecting',
+              updated_at: trx.fn.now(),
+            });
+          } else {
+            await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId }).del();
+          }
           if (newlyCreatedPriceBookId) {
             const remaining = await db.table('migration_jobs').where({ price_book_id: newlyCreatedPriceBookId }).first('migration_job_id');
             if (!remaining) {

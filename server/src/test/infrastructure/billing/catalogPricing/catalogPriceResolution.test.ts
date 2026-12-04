@@ -401,7 +401,7 @@ describe('Catalog price resolution – fixed path', () => {
       currency: 'CAD',
       currentRateCents: null,
       newRateCents: null,
-      deltaCents: 0,
+      deltaCents: null,
     });
     expect(excluded?.reason).toMatch(/tenant default currency is not configured/i);
     expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
@@ -548,7 +548,7 @@ describe('Catalog price resolution – fixed path', () => {
     expect(excluded).toMatchObject({
       currentRateCents: null,
       newRateCents: null,
-      deltaCents: 0,
+      deltaCents: null,
     });
     expect(excluded?.reason).toMatch(/tenant default currency is not configured/i);
     expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
@@ -844,7 +844,7 @@ describe('Catalog price resolution – fixed path', () => {
       expect(preview.excluded.find((row) => row.contractLineId === contractLineId)).toMatchObject({
         currentRateCents: null,
         newRateCents: null,
-        deltaCents: 0,
+        deltaCents: null,
       });
       expect(preview.excluded.find((row) => row.contractLineId === contractLineId)?.reason)
         .toMatch(/pricing is unresolved|unresolved.*pricing/i);
@@ -910,7 +910,7 @@ describe('Catalog price resolution – fixed path', () => {
       expect(excluded).toMatchObject({
         currentRateCents: null,
         newRateCents: null,
-        deltaCents: 0,
+        deltaCents: null,
       });
       expect(excluded?.reason).toMatch(/pricing is unresolved|unresolved.*pricing|fixed bundle fee is unresolved/i);
       expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
@@ -1240,7 +1240,7 @@ describe('Catalog price resolution – fixed path', () => {
 
     expect(invoiceBeforeChange).toMatch(/has no CAD unit price/);
     expect(invoiceAfterChange).toMatch(/has no CAD unit price/);
-    expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: 0 });
+    expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: null });
     expect(excluded?.reason).toMatch(/Mixed CAD seat has no CAD unit price/);
     expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
     expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
@@ -1296,7 +1296,7 @@ describe('Catalog price resolution – fixed path', () => {
         expect(invoiceBeforeChange).toMatch(new RegExp(`has no ${currency} unit price`));
         expect(invoiceAfterChange).toMatch(new RegExp(`has no ${currency} unit price`));
         const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
-        expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: 0 });
+        expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: null });
         expect(excluded?.reason).toBe(
           `Cannot estimate this line because Mixed ${currency} seat has an invalid ${currency} unit price (${formatCurrencyFromMinorUnits(-100, 'en-US', currency)}).`,
         );
@@ -1509,7 +1509,7 @@ describe('Catalog price resolution – fixed path', () => {
     const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
       [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
     const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
-    expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: 0 });
+    expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: null });
     expect(excluded?.reason).toMatch(/unresolved.*pricing|pricing.*unresolved|no.*CAD.*price/i);
     expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
     expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);

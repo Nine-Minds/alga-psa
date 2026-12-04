@@ -303,7 +303,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     const result = await downloadPriceBookCsvAction(b);
     if (!('csv' in result)) throw new Error('failed');
     const [header, ...lines] = result.csv.split('\n');
-    expect(header).toBe('Item ref,Type,SKU,Name,Price USD,Source');
+    expect(header).toBe('Item ref,Type,SKU,Name,Price USD,Source USD');
     const line = lines.find((l) => l.includes('Download item'))!;
     expect(line.startsWith(`${serviceId},service,`)).toBe(true);
     expect(line).toContain('1.30');

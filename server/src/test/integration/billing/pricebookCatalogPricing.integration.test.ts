@@ -122,16 +122,17 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(await tenantRows(serviceId)).toHaveLength(3);
     });
 
-    it('writer: only a removed currency loses its history', async () => {
+    it('writer: removing a currency from the editor does not rewrite its historical rows', async () => {
       const { serviceId } = await seedWithTwoBooks();
       await context.db('service_prices').insert({
         price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 150,
         effective_date: '1970-01-01', display_order: 1,
       });
       await trxWrite(serviceId, { current: [{ currency_code: 'USD', rate: 130 }] });
-      const rows = (await tenantRows(serviceId)).map(asTuple);
-      expect(rows.some((r) => r[0] === 'CAD')).toBe(false);
-      expect(rows.filter((r) => r[0] === 'USD')).toHaveLength(4);
+      const rows = await tenantRows(serviceId);
+      expect(rows.filter((r: any) => r.currency_code === 'CAD')).toHaveLength(2);
+      expect(rows.find((r: any) => r.currency_code === 'CAD' && String(new Date(r.effective_date).toISOString().slice(0, 10)) === TODAY)?.is_retired).toBe(true);
+      expect(rows.filter((r: any) => r.currency_code === 'USD')).toHaveLength(4);
     });
 
     it('writer: a same-day edit merges into the pricebook row, detaches it and is audited', async () => {
@@ -632,7 +633,7 @@ describe('pricebook catalog pricing: the single writer', () => {
     );
     expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(900);
 
-    const effectiveDate = TODAY;
+    const effectiveDate = addDays(TODAY, 1);
     const bookId = await makeBook('CAD import after editor switch', effectiveDate, 'draft');
     const migrationJobId = uuidv4();
     await context.db('migration_jobs').insert({
@@ -744,7 +745,10 @@ describe('pricebook catalog pricing: the single writer', () => {
 
       // And the writer deletes exactly what the preview said.
       await trxWrite(serviceId, { current: [{ currency_code: 'USD', rate: 100 }] });
-      expect((await tenantRows(serviceId)).filter((r: any) => r.currency_code === 'CAD').map((r: any) => Number(r.rate))).toEqual([150]);
+      const retainedCad = (await tenantRows(serviceId)).filter((r: any) => r.currency_code === 'CAD');
+      expect(retainedCad.map((r: any) => Number(r.rate))).toEqual([130, 140, 140]);
+      const retirement = retainedCad.find((r: any) => r.is_retired);
+      expect(new Date(retirement.effective_date).toISOString().slice(0, 10)).toBe(TODAY);
     });
   });
 

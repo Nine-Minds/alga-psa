@@ -20,6 +20,7 @@ export interface EffectivePriceRow {
   currency_code: string;
   effective_date: unknown;
   display_order?: number | null;
+  is_retired?: boolean | null;
 }
 
 const dateOf = (value: unknown): string =>
@@ -46,7 +47,7 @@ export function latestEffectivePriceRowsByCurrency<T extends EffectivePriceRow>(
       (effectiveDate === previousDate && Number(row.display_order ?? 0) < Number(previous.display_order ?? 0))
     ) latest.set(key, row);
   }
-  return latest;
+  return new Map([...latest].filter(([, row]) => !row.is_retired));
 }
 
 /** Primary currency is the currency whose own effective row has display_order 0. */

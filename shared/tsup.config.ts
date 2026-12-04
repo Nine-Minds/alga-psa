@@ -116,6 +116,7 @@ export default defineConfig({
     'billingClients/coverageProration': 'billingClients/coverageProration.ts',
     'billingClients/recurringMemberRate': 'billingClients/recurringMemberRate.ts',
     'billingClients/contractMonthlyValue': 'billingClients/contractMonthlyValue.ts',
+    'billingClients/contractCadenceServicePeriods': 'billingClients/contractCadenceServicePeriods.ts',
     'billingClients/quoteDiscountAllocation': 'billingClients/quoteDiscountAllocation.ts',
     'billingClients/quoteConversionDiscounts': 'billingClients/quoteConversionDiscounts.ts',
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',

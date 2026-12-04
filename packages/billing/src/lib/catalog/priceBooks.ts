@@ -301,6 +301,11 @@ export async function publishStagedPriceBookRates(
 
   const book = await getPriceBook(trx, tenant, priceBookId);
   if (!book) throw new ServiceCatalogPricingError(['Price book not found while publishing staged rates.']);
+  if (book.effective_date < today) {
+    throw new ServiceCatalogPricingError([
+      `Price book ${book.price_book_id} is dated ${book.effective_date}, before today (${today}); no catalog prices were published.`,
+    ]);
+  }
   const byService = new Map<string, any[]>();
   for (const row of staged as any[]) {
     const list = byService.get(String(row.service_id)) ?? [];
@@ -491,6 +496,7 @@ export interface CatalogAsOfRow {
   priceBookId: string | null;
   /** True when this price book's own row supplies the rate; false when carried forward from earlier. */
   fromThisPriceBook: boolean;
+  provenance: 'this price book' | 'carried forward' | 'legacy default';
 }
 
 /** The catalog as it stands on `asOf`: the latest row per (item, currency) dated on or before it. */
@@ -501,11 +507,15 @@ export async function loadCatalogAsOf(
   priceBookId: string | null,
 ): Promise<CatalogAsOfRow[]> {
   const db = tenantDb(trx, tenant);
+  const tenantDefault = await db.table('default_billing_settings').first('default_currency_code');
+  const legacyCurrency = String(tenantDefault?.default_currency_code ?? '').trim().toUpperCase();
+  const explicitlyPricedItems = new Set((await db.table('service_prices').distinct('service_id'))
+    .map((row: { service_id: string }) => String(row.service_id)));
   const rows = await db
     .tenantJoin(db.table('service_prices as sp'), 'service_catalog as sc', 'sp.service_id', 'sc.service_id')
     .modify((query) => onlyPublishedPriceBookRows(query, 'sp'))
     .where('sp.effective_date', '<=', asOf)
-    .select('sp.service_id', 'sp.currency_code', 'sp.rate', 'sp.effective_date', 'sp.price_book_id', 'sp.display_order', 'sc.service_name', 'sc.sku', 'sc.item_kind')
+    .select('sp.service_id', 'sp.currency_code', 'sp.rate', 'sp.effective_date', 'sp.price_book_id', 'sp.display_order', 'sp.is_retired', 'sc.service_name', 'sc.sku', 'sc.item_kind')
     // Select the effective row before applying presentation order. `display_order`
     // is only for how currencies are shown; it must never outrank a later rate.
     .orderBy([
@@ -520,6 +530,7 @@ export async function loadCatalogAsOf(
     const key = `${row.service_id}|${row.currency_code}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    if (row.is_retired) continue;
     result.push({
       serviceId: String(row.service_id),
       itemKind: row.item_kind,
@@ -529,7 +540,26 @@ export async function loadCatalogAsOf(
       rateMinor: Number(row.rate),
       priceBookId: row.price_book_id ?? null,
       fromThisPriceBook: Boolean(priceBookId) && row.price_book_id === priceBookId,
+      provenance: Boolean(priceBookId) && row.price_book_id === priceBookId ? 'this price book' : 'carried forward',
     });
+  }
+  // A legacy default_rate is billing-eligible only in the configured tenant
+  // currency. Never infer a currency for it from a contract or imported book.
+  if (legacyCurrency) {
+    const legacyItems = await db.table('service_catalog')
+      .whereNotNull('default_rate')
+      .select('service_id', 'service_name', 'sku', 'item_kind', 'default_rate');
+    for (const item of legacyItems as Array<Record<string, any>>) {
+      if (explicitlyPricedItems.has(String(item.service_id))) continue;
+      const key = `${item.service_id}|${legacyCurrency}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push({
+        serviceId: String(item.service_id), itemKind: item.item_kind, name: item.service_name,
+        sku: item.sku ?? null, currency: legacyCurrency, rateMinor: Number(item.default_rate),
+        priceBookId: null, fromThisPriceBook: false, provenance: 'legacy default',
+      });
+    }
   }
   return result;
 }

@@ -36,6 +36,7 @@ import {
   previewCatalogPriceChanges,
   type CatalogPriceChangesPreview,
 } from '../lib/catalog/previewCatalogPriceChanges';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 
 export type PriceBookActionError = ActionMessageError | ActionPermissionError;
 
@@ -104,18 +105,19 @@ export const downloadPriceBookCsvAction = withAuth(async (
   const byItem = new Map<string, typeof rows>();
   for (const row of rows) byItem.set(row.serviceId, [...(byItem.get(row.serviceId) ?? []), row]);
   const currencies = [...new Set(rows.map((row) => row.currency))].sort();
-  const header = ['Item ref', 'Type', 'SKU', 'Name', ...currencies.map((c) => `Price ${c}`), 'Source'];
+  const header = ['Item ref', 'Type', 'SKU', 'Name', ...currencies.flatMap((c) => [`Price ${c}`, `Source ${c}`])];
   const lines = [...byItem.values()].map((itemRows) => {
     const first = itemRows[0];
     const byCurrency = new Map(itemRows.map((row) => [row.currency, row]));
-    const fromBook = itemRows.some((row) => row.fromThisPriceBook);
     return [
       first.serviceId,
       first.itemKind === 'product' ? 'product' : 'service',
       first.sku,
       first.name,
-      ...currencies.map((c) => { const row = byCurrency.get(c); return row ? minorUnitsToDecimalText(row.rateMinor, c) : ''; }),
-      fromBook ? 'this price book' : 'carried forward',
+      ...currencies.flatMap((c) => {
+        const row = byCurrency.get(c);
+        return row ? [minorUnitsToDecimalText(row.rateMinor, c), row.provenance] : ['', ''];
+      }),
     ].map(csvCell).join(',');
   });
   const safeName = book.name.replace(/[^\w.-]+/g, '-');
@@ -139,7 +141,7 @@ async function reactivationRates(trx: Knex.Transaction, tenant: string, sourceId
 
 async function reactivationPreviewIdentity(trx: Knex.Transaction, tenant: string, sourceId: string, effectiveDate: string): Promise<string | null> {
   const found = await reactivationRates(trx, tenant, sourceId);
-  if (!found) return null;
+    if (!found || found.asOf.length === 0) return null;
   const current = await loadCatalogAsOf(trx, tenant, effectiveDate, null);
   const currentByKey = new Map(current.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
   const currentRates = current.map((row) => ({ serviceId: row.serviceId, currency: row.currency, rateMinor: row.rateMinor }))
@@ -147,7 +149,19 @@ async function reactivationPreviewIdentity(trx: Knex.Transaction, tenant: string
   const rates = found.asOf.map((row) => ({ serviceId: row.serviceId, currency: row.currency, rateMinor: row.rateMinor }))
     .sort((a, b) => `${a.serviceId}|${a.currency}`.localeCompare(`${b.serviceId}|${b.currency}`));
   const affected = rates.filter((row) => currentByKey.get(`${row.serviceId}|${row.currency}`) !== row.rateMinor);
-  return createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, currentRates, affected })).digest('hex');
+  const impact = affected.length > 0
+    ? await previewCatalogPriceChanges(trx, tenant, affected.map((row) => ({
+        serviceId: row.serviceId, currency: row.currency, newRateCents: row.rateMinor,
+      })), effectiveDate)
+    : null;
+  const impactIdentity = impact ? {
+    willChange: [...impact.willChange].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
+    custom: [...impact.custom].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
+    unreviewed: [...impact.unreviewed].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
+    excluded: [...impact.excluded].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
+    totalMonthlyDeltaByCurrency: impact.totalMonthlyDeltaByCurrency,
+  } : null;
+  return createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, currentRates, affected, impact: impactIdentity })).digest('hex');
 }
 
 /** What making a price book active again would do to running contracts. Writes nothing. */
@@ -163,6 +177,7 @@ export const previewMakePriceBookActiveAgainAction = withAuth(async (
   return withTransaction(knex, async (trx: Knex.Transaction) => {
     const found = await reactivationRates(trx, tenant, sourcePriceBookId);
     if (!found) return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
+    if (found.asOf.length === 0) return actionError('This price book has no restorable prices.', 'msp/billing-settings:priceBooks.errors.notApplied');
     // Only prices that differ from what will be in effect on that date reach contracts,
     // the same rule the import preview uses; an unchanged price is not a contract change.
     const inEffect = await loadCatalogAsOf(trx, tenant, effectiveDate, null);
@@ -202,6 +217,10 @@ export const makePriceBookActiveAgainAction = withAuth(async (
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const found = await reactivationRates(trx, tenant, sourcePriceBookId);
       if (!found) throw new Error('NOT_APPLIED');
+      if (found.asOf.length === 0) throw new Error('EMPTY_RESTORATION');
+      // Recompute the operator-visible impact while holding the same billing
+      // lock used by catalog writers, then publish against those exact inputs.
+      await lockTenantBilling(trx, tenant);
       const currentPreviewIdentity = await reactivationPreviewIdentity(trx, tenant, sourcePriceBookId, input.effectiveDate);
       if (!currentPreviewIdentity || currentPreviewIdentity !== input.previewToken) throw new Error('PREVIEW_STALE');
       const name = input.name?.trim() || `${found.source.name} (re-activated ${input.effectiveDate})`;
@@ -231,6 +250,9 @@ export const makePriceBookActiveAgainAction = withAuth(async (
   } catch (error) {
     if (error instanceof Error && error.message === 'NOT_APPLIED') {
       return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
+    }
+    if (error instanceof Error && error.message === 'EMPTY_RESTORATION') {
+      return actionError('This price book contains no restorable prices.', 'msp/billing-settings:priceBooks.errors.notApplied');
     }
     if (error instanceof Error && error.message === 'PREVIEW_STALE') {
       return actionError('Catalog prices changed after the preview. Refresh the preview before creating this price book.', 'msp/billing-settings:priceBooks.reactivate.previewFailed');

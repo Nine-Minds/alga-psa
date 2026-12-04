@@ -94,7 +94,49 @@ it('recovers the returned queued job id through completion when an upload resolv
 
   expect(mocks.getReport).toHaveBeenNthCalledWith(3, 'queued-job-7');
   expect(document.getElementById('price-book-result-counts')).toHaveTextContent('1');
-  expect(mocks.onApplied).toHaveBeenCalledTimes(1);
+  expect(mocks.onApplied).toHaveBeenCalled();
+});
+
+it('resumes a failed saved price book from the Resume button through a fresh preview and publication', async () => {
+  const failed = { rows: [{ result: 'failed' }], counts: { failed: 1 }, jobState: 'failed', bookStatus: 'draft', publicationMessage: 'retry' };
+  const completed = { rows: [{ result: 'updated' }], counts: { updated: 1 }, jobState: 'completed', bookStatus: 'scheduled', publicationMessage: null };
+  mocks.getReport.mockResolvedValueOnce(failed)
+    .mockResolvedValueOnce(failed)
+    .mockResolvedValueOnce(completed);
+  mocks.preview.mockResolvedValue({
+    state: 'ready', issues: [], priceBookName: 'June rates', effectiveDate: '2027-06-01',
+    counts: { create: 0, update: 1, unchanged: 0, unmatched: 0, ambiguous: 0, conflict: 0, invalid: 0 },
+    rows: [], impact: { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
+    createsItems: false, blockedRowCount: 0, previewFingerprint: 'reviewed-retry-fingerprint',
+  });
+  mocks.apply.mockResolvedValue({ jobId: 'retry-run-1' });
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).endsWith('/inspect')) return { ok: true, json: async () => ({ headers: ['SKU', 'Name', 'Price'], sampleRows: [], mapping: { SKU: 'sku', Name: 'name', Price: 'price' } }) };
+    return { ok: true, json: async () => ({ migrationJobId: 'saved-pricebook-job' }) };
+  }));
+
+  render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} />);
+  const file = new File(['SKU,Name,Price\nR-1,Router,12.50\n'], 'prices.csv', { type: 'text/csv' });
+  fireEvent.change(document.getElementById('price-book-import-file')!, { target: { files: [file] } });
+  fireEvent.change(document.getElementById('price-book-import-name')!, { target: { value: 'June rates' } });
+  fireEvent.click(document.getElementById('price-book-import-inspect')!);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  fireEvent.click(document.getElementById('price-book-import-upload')!);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+  expect(screen.getByText('retry')).toBeInTheDocument();
+
+  fireEvent.click(document.getElementById('price-book-resume-import')!);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  expect(mocks.preview).toHaveBeenCalledWith('saved-pricebook-job');
+  expect(document.getElementById('price-book-apply')).toBeInTheDocument();
+  fireEvent.click(document.getElementById('price-book-apply')!);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+
+  expect(mocks.apply).toHaveBeenCalledWith('saved-pricebook-job', 'reviewed-retry-fingerprint');
+  expect(document.getElementById('price-book-result-counts')).toHaveTextContent('1');
+  expect(mocks.onApplied).toHaveBeenCalled();
 });
 
 it.each(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])(

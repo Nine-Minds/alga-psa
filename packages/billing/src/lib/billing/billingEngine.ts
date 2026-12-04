@@ -1172,7 +1172,6 @@ export class BillingEngine {
         .table<IClient>("clients")
         .where({ client_id: clientId })
         .first();
-
       const billingPeriod: IBillingPeriod = {
         startDate: toISODate(toPlainDate(startDate)),
         endDate: toISODate(toPlainDate(endDate)),
@@ -1468,6 +1467,8 @@ export class BillingEngine {
         .table<IClient>("clients")
         .where({ client_id: clientId })
         .first();
+      const tenantCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
+      const fallbackCurrency = client?.default_currency_code || tenantCurrency || '';
       console.log(
         `Calculating billing for client ${client?.client_name} (${clientId}) using billingCycleId: ${billingCycleId}`,
       );
@@ -1488,7 +1489,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: fallbackCurrency,
           error: `Billing cycle ${billingCycleId} not found for client ${clientId}`,
         };
       }
@@ -1506,7 +1507,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: fallbackCurrency,
         };
       }
 
@@ -1551,7 +1552,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: fallbackCurrency,
           error: `Billing cycle ${billingCycleId} has invalid dates (no period dates or effective date)`,
         };
       }
@@ -1578,7 +1579,7 @@ export class BillingEngine {
         discounts: [],
         adjustments: [],
         finalAmount: 0,
-        currency_code: "USD", // Default on error
+        currency_code: '',
         error:
           err instanceof Error
             ? err.message
@@ -1593,6 +1594,8 @@ export class BillingEngine {
     client: IClient | undefined,
     options: CalculateBillingOptions = {},
   ): Promise<ProjectBillingEngineResult> {
+    const tenantCurrency = await getTenantDefaultCurrency(this.knex, this.tenant!);
+    const fallbackCurrency = client?.default_currency_code || tenantCurrency || '';
     if (
       !options.projectTarget &&
       options.recurringTimingSelectionSource !== "persisted"
@@ -1610,7 +1613,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: fallbackCurrency,
           error: validationResult.error,
         };
       }
@@ -1653,7 +1656,7 @@ export class BillingEngine {
           discounts: [],
           adjustments: [],
           finalAmount: 0,
-          currency_code: client?.default_currency_code || "USD",
+          currency_code: fallbackCurrency,
           error: plansError,
         };
       }
@@ -1704,15 +1707,23 @@ export class BillingEngine {
         discounts: [],
         adjustments: [],
         finalAmount: 0,
-        currency_code: client?.default_currency_code || "USD",
+        currency_code: fallbackCurrency,
         error: `Billing Error: Client ${clientId} has active contracts in multiple currencies (${[...conflicting].join(", ")}). Mixed currency billing is not supported.`,
       };
     }
 
     const billingCurrency = resolveInvoiceCurrency(
       clientContractLines.map((line) => line.currency_code),
-      client?.default_currency_code,
+      client?.default_currency_code || tenantCurrency,
     );
+
+    if (!billingCurrency) {
+      return {
+        charges: [], totalAmount: 0, discounts: [], adjustments: [], finalAmount: 0,
+        currency_code: '',
+        error: 'Invoice currency is missing. Set a tenant or client default currency before billing.',
+      };
+    }
 
     console.log(
       `[BillingEngine] Resolved billing currency: ${billingCurrency}`,

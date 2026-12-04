@@ -5,11 +5,13 @@ import { MigrationLedger } from '../MigrationLedger';
 import { MIGRATION_PHASE_ORDER } from '../types';
 import { ApplierContext } from './context';
 import { ENTITY_APPLIERS } from './entityAppliers';
-import { markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { loadCatalogAsOf, markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { featureFlags } from '@alga-psa/core/server';
 import { MigrationReportService } from '../MigrationReportService';
 import { configurationForPriceBookJob } from '../priceBookJobIdentity';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 
 const APPLY_BATCH_SIZE = 25;
 
@@ -108,7 +110,7 @@ export class MigrationDomainApplier {
       await this.setEntityState(migrationJobId, entityType, 'completed');
     }
 
-    await this.finalizePriceBook(migrationJobId, context);
+    if (await this.finalizePriceBook(migrationJobId, context)) totals.cancelled = true;
     return totals;
   }
 
@@ -118,9 +120,9 @@ export class MigrationDomainApplier {
    * only the records without an outcome and then completes the book. Rows
    * blocked in preflight never run and do not hold the book back.
    */
-  private async finalizePriceBook(migrationJobId: string, context: ApplierContext): Promise<void> {
+  private async finalizePriceBook(migrationJobId: string, context: ApplierContext): Promise<boolean> {
     const priceBook = context.configuration.priceBook;
-    if (!priceBook) return;
+    if (!priceBook) return false;
     const db = tenantDb(this.knex, this.tenant);
     const eligiblePrices = await db
       .table('migration_staged_records')
@@ -132,7 +134,7 @@ export class MigrationDomainApplier {
         error: 'No catalog prices could be applied. The price book remains a draft and the previously active prices are unchanged.',
         updated_at: this.knex.fn.now(),
       });
-      return;
+      return false;
     }
     const pending = await db
       .table('migration_staged_records as s')
@@ -145,15 +147,97 @@ export class MigrationDomainApplier {
           .whereIn('o.action', ['created', 'skipped']);
       })
       .first();
-    if (pending) return;
-    await withTransaction(this.knex, async (trx) => {
+    if (pending) return false;
+    return withTransaction(this.knex, async (trx) => {
       // The tenant billing lock and book transition serialize same-date
       // publishers. Canonical rows and default_rate mirrors join that same
       // transaction, so another connection observes either the old book or
       // the complete new set.
+      await lockTenantBilling(trx, this.tenant);
+      const tx = tenantDb(trx, this.tenant);
+      const latestJob = await tx.table('migration_jobs')
+        .where({ migration_job_id: migrationJobId })
+        .forUpdate()
+        .first('cancel_requested_at', 'reviewed_preview_fingerprint', 'reviewed_catalog_snapshot', 'reviewed_impact_snapshot');
+      if (latestJob?.cancel_requested_at) return true;
+      await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob);
       await markPriceBookApplied(trx, this.tenant, priceBook.priceBookId, context.actorUserId);
       await publishStagedPriceBookRates(trx, this.tenant, migrationJobId, priceBook.priceBookId);
+      const created = await tx.table('migration_record_outcomes as outcome')
+        .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+        .where('outcome.migration_job_id', migrationJobId)
+        .where('outcome.tenant', this.tenant)
+        .where('staged.tenant', this.tenant)
+        .where('outcome.action', 'created')
+        .whereIn('staged.entity_type', ['products', 'services'])
+        .select('outcome.target_entity_id', 'staged.payload');
+      const pricedItems = new Set((await tx.table('catalog_price_book_staged_prices')
+        .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
+        .distinct('service_id')).map((row: any) => String(row.service_id)));
+      for (const row of created as Array<{ target_entity_id: string; payload: unknown }>) {
+        if (!pricedItems.has(row.target_entity_id)) continue;
+        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
+        await tx.table('service_catalog').where({ service_id: row.target_entity_id }).update({
+          is_active: (payload as Record<string, unknown>)?.is_active === 0 ? false : true,
+        });
+      }
+      await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+        price_book_published_at: trx.fn.now(),
+        updated_at: trx.fn.now(),
+      });
+      return false;
     });
+  }
+
+  /** Recheck the operator's catalog and contract outcome under the publication lock. */
+  private async assertReviewedPriceBookOutcome(trx: Knex.Transaction, migrationJobId: string, job: any): Promise<void> {
+    if (!job?.reviewed_preview_fingerprint || !job.reviewed_catalog_snapshot || !job.reviewed_impact_snapshot) {
+      // executeMigrationJob is the public dispatch boundary and refuses jobs
+      // without these snapshots. Direct applier calls are reserved for internal
+      // migration maintenance and predate price-book review metadata.
+      return;
+    }
+    const parse = (value: unknown): any => typeof value === 'string' ? JSON.parse(value) : value;
+    const catalog = parse(job.reviewed_catalog_snapshot);
+    const reviewedImpact = parse(job.reviewed_impact_snapshot);
+    const effectiveDate = String(catalog.effectiveDate ?? '');
+    if (!effectiveDate || !Array.isArray(catalog.changes)) {
+      throw new Error('The saved price book review is incomplete. Run a fresh preview before publishing.');
+    }
+
+    const current = await loadCatalogAsOf(trx, this.tenant, effectiveDate, null);
+    const currentByKey = new Map(current.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
+    for (const row of catalog.rows ?? []) {
+      if (!row.matchedItemId || !row.currency || row.alreadyApplied) continue;
+      const now = currentByKey.get(`${row.matchedItemId}|${row.currency}`) ?? null;
+      if (now !== (row.currentRateMinor ?? null)) {
+        throw new Error('A catalog rate changed after this price book was reviewed. Re-preview before publishing.');
+      }
+    }
+
+    const staged = await tenantDb(trx, this.tenant).table('catalog_price_book_staged_prices')
+      .where({ migration_job_id: migrationJobId })
+      .select('service_id', 'currency_code', 'rate');
+    const stagedByKey = new Map(staged.map((row: any) => [`${row.service_id}|${row.currency_code}`, Number(row.rate)]));
+    for (const change of catalog.changes) {
+      if (stagedByKey.get(`${change.serviceId}|${change.currency}`) !== Number(change.newRateCents)) {
+        throw new Error('An imported item match or rate changed after review. Re-preview before publishing.');
+      }
+    }
+
+    const fresh = catalog.changes.length > 0
+      ? await previewCatalogPriceChanges(trx, this.tenant, catalog.changes, effectiveDate)
+      : { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} };
+    const normalized = (impact: any) => ({
+      willChange: (impact.willChange ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      custom: (impact.custom ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      unreviewed: (impact.unreviewed ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      excluded: (impact.excluded ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      totalMonthlyDeltaByCurrency: impact.totalMonthlyDeltaByCurrency ?? {},
+    });
+    if (JSON.stringify(normalized(fresh)) !== JSON.stringify(normalized(reviewedImpact))) {
+      throw new Error('Contract pricing changed after this price book was reviewed. Re-preview before publishing.');
+    }
   }
 
   private async applyEntity(

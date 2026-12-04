@@ -700,10 +700,10 @@ export class ProductMigrationApplier implements EntityApplier {
       // free-text product_category column instead of a category row.
       product_category: record.category_name?.trim() || null,
       unit_of_measure: record.unit_of_measure?.trim() || undefined,
-      is_active: record.is_active === 0 ? false : true,
+      is_active: context.configuration.priceBook ? false : record.is_active === 0 ? false : true,
       cost: hasCost ? record.cost_minor : null,
       cost_currency: costCurrency,
-      ...(hasPrice ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
+      ...(hasPrice && !context.configuration.priceBook ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
     });
 
     return { targetEntityType: this.targetEntityType, targetEntityId: created.serviceId };
@@ -781,7 +781,7 @@ export class ServiceMigrationApplier implements EntityApplier {
       sku: normalizeProductSku(record.sku),
       description: record.description ?? null,
       unit_of_measure: record.unit_of_measure?.trim() || undefined,
-      is_active: record.is_active === 0 ? false : true,
+      is_active: context.configuration.priceBook ? false : record.is_active === 0 ? false : true,
       // The price arrives as a catalog_prices record in the same file.
       default_rate: 0,
     });

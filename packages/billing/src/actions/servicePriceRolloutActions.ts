@@ -59,7 +59,7 @@ export interface ServicePriceChangePreviewRow {
   provenance: RateProvenance;
   currentRateCents: number | null;
   newRateCents: number | null;
-  deltaCents: number;
+  deltaCents: number | null;
   reason: string | null;
 }
 

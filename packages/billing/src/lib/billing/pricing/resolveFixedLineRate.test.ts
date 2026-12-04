@@ -551,6 +551,17 @@ describe("selectEffectiveServicePrice same-date tie-break", () => {
   });
 });
 
+describe('service price retirement', () => {
+  it('keeps earlier period pricing and resolves no rate from the dated retirement marker', () => {
+    const history = [
+      price({ effective_date: '2026-01-01', rate: 1200 }),
+      price({ effective_date: '2026-12-04', rate: 1200, is_retired: true }),
+    ];
+    expect(selectEffectiveServicePrice(history, 'svc-a', USD, '2026-12-03')?.rateCents).toBe(1200);
+    expect(selectEffectiveServicePrice(history, 'svc-a', USD, '2026-12-04')?.rateCents).toBeNull();
+  });
+});
+
 describe("resolveClonedRate", () => {
   it("an explicit rate is always custom", () => {
     expect(

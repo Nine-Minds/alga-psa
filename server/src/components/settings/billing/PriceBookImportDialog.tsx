@@ -145,12 +145,12 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     } finally { setBusy(false); }
   };
 
-  const loadPreview = async (id: string) => {
+  const loadPreview = async (id: string, resume = false) => {
     // Upload identity may resolve to an already completed job. Show its
     // persisted report without sending a terminal job back through preflight.
     const persisted = await getPriceBookImportReport(id);
     if (!('error' in persisted)) {
-      if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
+      if (!resume && ['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
         setReport(persisted); setStep('result'); onApplied(); return;
       }
       if (['queued', 'applying'].includes(persisted.jobState)) {
@@ -285,7 +285,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     { title: t('priceBooks.import.impact.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.line', { defaultValue: 'Line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
-    { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => row.currentRateMinor === null ? (row.reason ?? '—') : `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}` },
+    { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}${row.currentRateMinor === null && row.newRateMinor === null ? ` (${row.reason ?? '—'})` : ''}` },
   ];
 
   const visibleRows = (preview?.rows ?? []).filter((row) => outcomeFilter === 'all' || row.outcome === outcomeFilter);
@@ -430,9 +430,9 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
             {report.publicationMessage && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{report.publicationMessage}</AlertDescription></Alert>}
             {!report.publicationMessage && report.bookStatus !== 'scheduled' && report.bookStatus !== 'superseded' && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{t('priceBooks.import.result.notPublished', { defaultValue: `Import state: ${report.jobState}; price book state: ${report.bookStatus}. Reopen this job or retry after resolving the reported issue.` })}</AlertDescription></Alert>}
             {(['failed', 'cancelled'].includes(report.jobState)
-              || (report.jobState === 'completed_with_errors' && report.bookStatus === 'draft' && report.rows.some((row) => !row.result.startsWith('blocked:'))))
+              || (report.jobState === 'completed_with_errors' && !report.revisionPublished && report.rows.some((row) => !row.result.startsWith('blocked:'))))
               && report.bookStatus !== 'discarded'
-              && <Button id="price-book-resume-import" variant="outline" onClick={() => { if (jobId) void loadPreview(jobId); }} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Review and resume saved import' })}</Button>}
+              && <Button id="price-book-resume-import" variant="outline" onClick={() => { if (jobId) void loadPreview(jobId, true); }} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Review and resume saved import' })}</Button>}
             <div id="price-book-result-counts" className="flex flex-wrap gap-2">
               {Object.entries(report.counts).map(([key, count]) => <Badge key={key} variant="secondary">{t(`priceBooks.import.result.${key}`, { defaultValue: key })}: {count}</Badge>)}
             </div>

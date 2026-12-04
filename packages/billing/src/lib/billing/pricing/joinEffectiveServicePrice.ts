@@ -81,6 +81,7 @@ export function joinEffectiveForeignPrimaryServicePrice(
         onlyPublishedPriceBookRows(query, sourceAlias);
         query
           .where(`${sourceAlias}.currency_code`, "<>", options.currency)
+          .whereNot(`${sourceAlias}.is_retired`, true)
           .where(`${sourceAlias}.display_order`, 0)
           .where(`${sourceAlias}.effective_date`, "<=", options.asOf);
 

@@ -235,10 +235,12 @@ async function resolveProjectInvoiceCurrencyInternal(
     readClientDefaultCurrency(connection, tenant, clientId),
     listActiveContractCurrencies(connection, tenant, clientId),
   ]);
-  return resolveInvoiceCurrency(
+  const resolved = resolveInvoiceCurrency(
     contractCurrencies,
     clientCurrency ?? (await resolveTenantDefaultCurrency(connection, tenant)),
   );
+  if (!resolved) throw new Error('Invoice currency is missing. Set a tenant or client default currency before billing.');
+  return resolved;
 }
 
 /**

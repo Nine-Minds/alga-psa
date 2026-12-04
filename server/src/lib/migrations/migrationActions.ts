@@ -1,6 +1,6 @@
 'use server';
 
-import { createTenantKnex, tenantDb, type TenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
@@ -263,6 +263,9 @@ export async function saveMigrationConfiguration(
     // Changing configuration invalidates any prior plan.
     state: 'needs_configuration',
     preflighted_at: null,
+    reviewed_preview_fingerprint: null,
+    reviewed_catalog_snapshot: null,
+    reviewed_impact_snapshot: null,
     updated_at: knex.fn.now(),
   });
 }
@@ -276,6 +279,32 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   if (!job) {
     throw new Error('Migration job not found');
+  }
+  const retryablePriceBookState = Boolean(job.price_book_id) &&
+    ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state));
+  if (retryablePriceBookState) {
+    const book = await getPriceBook(knex, tenant, String(job.price_book_id));
+    const unpublishedRevision = !job.price_book_published_at && (
+      book?.status === 'draft' || (book?.status === 'scheduled' && book.effective_date > new Date().toISOString().slice(0, 10))
+    );
+    if (!unpublishedRevision) {
+      throw new Error('Only an unpublished price book import can be resumed.');
+    }
+    // Recovery keeps the append-only ledger and identity mappings intact. The
+    // new preflight rebuilds the plan for this same reserved revision.
+    const reset = await db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: job.state })
+      .update({
+        state: 'needs_configuration',
+        preflighted_at: null,
+        cancel_requested_at: null,
+        error: null,
+        updated_at: knex.fn.now(),
+      });
+    if (Number(reset) === 0) {
+      throw new Error('The saved import changed while recovery was starting. Reopen its report and retry.');
+    }
+    job.state = 'needs_configuration';
   }
   // A job left in 'preflighting' by a crashed or killed request would otherwise
   // be un-preflightable forever, so a stale one may be re-run.
@@ -310,7 +339,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   }
 }
 
-export async function executeMigrationJob(migrationJobId: string): Promise<{ jobId: string }> {
+export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string }> {
   const { tenant, userId } = await requirePermission('manage');
   await requirePriceBookJobAccess(tenant, migrationJobId, true);
   const { knex } = await createTenantKnex(tenant);
@@ -321,9 +350,18 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
     throw new Error('Migration job not found');
   }
   const unpublishedBook = job.price_book_id ? await getPriceBook(knex, tenant, String(job.price_book_id)) : null;
+  if (job.price_book_id && (
+    !reviewedFingerprint || reviewedFingerprint !== job.reviewed_preview_fingerprint ||
+    !job.reviewed_catalog_snapshot || !job.reviewed_impact_snapshot
+  )) {
+    throw new Error('Price book publication requires the fingerprint and snapshots from the latest reviewed preview.');
+  }
+  if (job.price_book_id && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state))) {
+    throw new Error('Re-preview this unpublished price book before dispatching its retry.');
+  }
   const retryingPriceBook = Boolean(job.price_book_id) && (
-    ['failed', 'cancelled'].includes(String(job.state))
-    || (job.state === 'completed_with_errors' && unpublishedBook?.status === 'draft')
+    !job.price_book_published_at && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state))
+    && (unpublishedBook?.status === 'draft' || (unpublishedBook?.status === 'scheduled' && unpublishedBook.effective_date > new Date().toISOString().slice(0, 10)))
   );
   if (job.state !== 'ready' && !retryingPriceBook) {
     throw new Error('Only a ready job or a failed/cancelled price book job can run. Preflight it first.');
@@ -389,19 +427,20 @@ export async function cancelMigrationJob(migrationJobId: string): Promise<void> 
   const { tenant } = await requirePermission('manage');
   await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
-  const db = tenantDb(knex, tenant);
-
-  const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (!job) {
-    throw new Error('Migration job not found');
-  }
-  if (!['queued', 'applying'].includes(job.state)) {
-    throw new Error(`Job in state ${job.state} cannot be cancelled.`);
-  }
-
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-    cancel_requested_at: knex.fn.now(),
-    updated_at: knex.fn.now(),
+  await withTransaction(knex, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).forUpdate().first();
+    if (!job) throw new Error('Migration job not found');
+    if (!['queued', 'applying'].includes(job.state)) {
+      if (job.price_book_published_at || ['completed', 'completed_with_errors'].includes(job.state)) {
+        throw new Error('The migration has already committed. Its saved report contains the committed result.');
+      }
+      throw new Error(`Job in state ${job.state} cannot be cancelled.`);
+    }
+    await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+      cancel_requested_at: trx.fn.now(),
+      updated_at: trx.fn.now(),
+    });
   });
 }
 

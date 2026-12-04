@@ -137,6 +137,7 @@ export interface ServicePriceRateRow {
   created_at?: string | Date | null;
   /** Display order recorded by the published row; zero identifies that row's currency as primary. */
   display_order?: number | string | null;
+  is_retired?: boolean | null;
 }
 
 export interface ResolveFixedLineRateInput {
@@ -527,6 +528,14 @@ export function selectEffectiveServicePrice(
     return null;
   }
   const winner = admitted[0];
+  if (winner.is_retired) {
+    return {
+      price_id: winner.price_id ?? null,
+      rateCents: null,
+      effectiveDate: toCalendarDate(winner.effective_date ?? "1970-01-01"),
+      displayOrder: winner.display_order == null ? null : Number(winner.display_order),
+    };
+  }
   return {
     price_id: winner.price_id ?? null,
     rateCents: toCents(winner.rate),

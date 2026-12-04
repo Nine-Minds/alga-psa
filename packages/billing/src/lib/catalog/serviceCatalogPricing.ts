@@ -195,10 +195,12 @@ export interface AppendServicePricesInput {
 }
 
 export interface WriteServiceCatalogPricingInput {
+  /** Creation paths establish an epoch baseline; edits to an existing item begin today. */
+  newCatalogItem?: boolean;
   /**
    * Upserts each submitted currency at today and keeps earlier rows. A currency
-   * missing from the list is removed (all its rows at or before today). `[]`
-   * clears the current window. Omit to leave it alone.
+   * missing from the list receives a dated retirement marker, preserving prices
+   * for earlier periods. `[]` retires the current currency set. Omit to leave it alone.
    */
   current?: ServicePriceInput[];
   /** Replaces the future window. `[]` cancels all scheduled changes. Omit to leave it alone. */
@@ -316,10 +318,10 @@ export async function writeServiceCatalogPricing(
    * Upserts one currency at today. The latest row effective today decides:
    *  - dated today: merge the rate into it (a price book row is detached and
    *    the detachment audited, because the key leaves room for one row);
-   *  - dated earlier with the same rate: keep it, only refresh the order;
-   *  - no row at or before today for the currency (a new item or a newly added
-   *    currency): insert the baseline at the epoch, as before, so the price
-   *    applies to periods that started before today;
+   *  - dated earlier with the same rate: write a dated row so a changed
+   *    currency ordering begins today without rewriting already-started bills;
+   *  - no row at or before today: existing items start the currency today;
+   *    only newly created catalog items receive the genuine epoch baseline;
    *  - otherwise: insert a new row at today and keep the earlier one.
    */
   const upsertAtToday = async (currency: string, rate: number, displayOrder: number): Promise<void> => {
@@ -358,6 +360,7 @@ export async function writeServiceCatalogPricing(
         .update({
           rate,
           display_order: displayOrder,
+          is_retired: false,
           ...(detach ? { price_book_id: null } : {}),
           updated_at: trx.fn.now(),
         })
@@ -366,14 +369,11 @@ export async function writeServiceCatalogPricing(
       return;
     }
 
-    if (latest && Number(latest.rate) === rate) {
-      const [updated] = await db.table<PriceRow>('service_prices')
-        .where({ price_id: latest.price_id })
-        .update({ display_order: displayOrder, updated_at: trx.fn.now() })
-        .returning('*');
-      written.push(updated);
+    if (latest && !latest.is_retired && Number(latest.rate) === rate && Number(latest.display_order ?? 0) === displayOrder) {
+      written.push(latest);
       return;
     }
+    const serviceExistedBeforeEdit = await db.table('service_catalog').where({ service_id: serviceId }).first('service_id');
 
     const [inserted] = await db.table<PriceRow>('service_prices')
       .insert({
@@ -382,7 +382,7 @@ export async function writeServiceCatalogPricing(
         service_id: serviceId,
         currency_code: currency,
         rate,
-        effective_date: latest ? today : EPOCH_EFFECTIVE_DATE,
+        effective_date: latest || (serviceExistedBeforeEdit && !input.newCatalogItem) ? today : EPOCH_EFFECTIVE_DATE,
         display_order: displayOrder,
         price_book_id: null,
         created_by: actor,
@@ -392,12 +392,35 @@ export async function writeServiceCatalogPricing(
   };
 
   if (current !== undefined) {
-    const keep = current.map((price) => price.currency_code);
-    // The one destructive case: a removed currency loses its rows at or before today.
-    const removal = db.table('service_prices')
-      .where({ service_id: serviceId })
-      .where('effective_date', '<=', today);
-    await (keep.length > 0 ? removal.whereNotIn('currency_code', keep) : removal).del();
+    const keep = new Set(current.map((price) => price.currency_code));
+    const existingCurrencies = await db.table<PriceRow>('service_prices')
+      .where({ service_id: serviceId }).where('effective_date', '<=', today).distinct('currency_code');
+    for (const { currency_code: currency } of existingCurrencies as Array<{ currency_code: string }>) {
+      if (keep.has(currency)) continue;
+      // A currency removed from the catalog cannot retain rates scheduled for
+      // future periods. Those periods have not started, so deleting those
+      // rows does not alter historical invoices; the dated retirement below
+      // preserves the price for periods that started before this edit.
+      await db.table<PriceRow>('service_prices')
+        .where({ service_id: serviceId, currency_code: currency })
+        .where('effective_date', '>', today)
+        .delete();
+      const latest = await db.table<PriceRow>('service_prices')
+        .where({ service_id: serviceId, currency_code: currency })
+        .where('effective_date', '<=', today).orderBy('effective_date', 'desc').first();
+      if (!latest || latest.is_retired) continue;
+      if (dateOf(latest.effective_date) === today) {
+        await db.table<PriceRow>('service_prices').where({ price_id: latest.price_id }).update({
+          is_retired: true, price_book_id: null, updated_at: trx.fn.now(),
+        });
+      } else {
+        await db.table<PriceRow>('service_prices').insert({
+          price_id: uuidv4(), tenant, service_id: serviceId, currency_code: currency,
+          rate: latest.rate, effective_date: today, display_order: latest.display_order ?? 0,
+          price_book_id: null, is_retired: true, created_by: actor,
+        });
+      }
+    }
     for (const [index, price] of current.entries()) {
       await upsertAtToday(price.currency_code, price.rate, index);
     }
@@ -649,18 +672,17 @@ export async function reviseScheduledPriceBookRate(
 }
 
 export interface RemovedPricesPreview {
-  /** Rows at or before today that a `current` write would delete. */
+  /** Currency histories that a `current` write would retire starting today. */
   removedCount: number;
   /** The currencies being removed. */
   currencies: string[];
-  /** Price books whose rows would be deleted, by name. */
+  /** Price books whose latest rates would be retired, by name. */
   priceBookNames: string[];
 }
 
 /**
- * Read-only: what a `current` write with these currencies would delete. A
- * currency missing from the list loses every row at or before today (the one
- * destructive case of the writer), including price book rows.
+ * Read-only: the currency histories that a `current` write would retire from
+ * today onward. Earlier dated prices remain available to previously started bills.
  */
 export async function previewRemovedCurrentPrices(
   trx: Knex | Knex.Transaction,
@@ -671,14 +693,16 @@ export async function previewRemovedCurrentPrices(
 ): Promise<RemovedPricesPreview> {
   const db = tenantDb(trx, tenant);
   const query = db.table<PriceRow>('service_prices').where({ service_id: serviceId }).where('effective_date', '<=', today);
-  const rows = await (keptCurrencies.length > 0 ? query.whereNotIn('currency_code', [...keptCurrencies]) : query);
-  const bookIds = [...new Set(rows.map((row) => row.price_book_id).filter((id): id is string => Boolean(id)))];
+  const rows = await (keptCurrencies.length > 0 ? query.whereNotIn('currency_code', [...keptCurrencies]) : query)
+    .orderBy('effective_date', 'desc');
+  const affected = rows.filter((row) => !row.is_retired);
+  const bookIds = [...new Set(affected.map((row) => row.price_book_id).filter((id): id is string => Boolean(id)))];
   const books = bookIds.length > 0
     ? await db.table('catalog_price_books').whereIn('price_book_id', bookIds).select('name').orderBy('name')
     : [];
   return {
-    removedCount: rows.length,
-    currencies: [...new Set(rows.map((row) => row.currency_code))].sort(),
+    removedCount: affected.length,
+    currencies: [...new Set(affected.map((row) => row.currency_code))].sort(),
     priceBookNames: books.map((book: { name: string }) => book.name),
   };
 }

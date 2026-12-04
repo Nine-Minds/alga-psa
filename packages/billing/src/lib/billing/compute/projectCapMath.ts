@@ -76,12 +76,12 @@ export function capAppliesToInvoiceCurrency(
 export function resolveInvoiceCurrency(
   contractLineCurrencies: readonly (string | null | undefined)[],
   clientDefaultCurrency: string | null | undefined,
-): string {
+): string | null {
   const unique = Array.from(
     new Set(contractLineCurrencies.filter((code): code is string => !!code)),
   );
   if (unique.length === 1) return unique[0];
-  return clientDefaultCurrency || 'USD';
+  return clientDefaultCurrency || null;
 }
 
 /** First persisted hard-cap overage; used to dedupe workflow and user notifications. */

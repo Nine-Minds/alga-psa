@@ -216,6 +216,7 @@ export function splitServicePricesByEffectiveDate(
   return {
     current: currencyOrder
       .map((currency) => currentByCurrency.get(currency)!)
+      .filter((price) => !price.is_retired)
       .sort(comparePriceDisplayOrder),
     scheduled
   };
