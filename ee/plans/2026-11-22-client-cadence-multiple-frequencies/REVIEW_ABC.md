@@ -10,7 +10,7 @@ of the documentation commit containing this report.
 | A1 | Done | `817069b2ec` | Missing default profiles return a null profile ID and use the pre-profile calendar, without writes. Both callers have no-profile regressions in `seatRevisions.clientCadenceBoundary` and `bucketUsageService.periods`. All twelve requested integration suites pass below. |
 | A2 | Done | `817069b2ec` | The auth test imports the exported core i18n path. `localizeActionError`: 25 passing tests, also verified with the auth package runner. No package export added. |
 | A3 | Done | `817069b2ec` | The test was wrong: the picker emits only changed hourly overrides; the copy service merges unchanged stored rounding. The regression now expects the changed minimum only and verifies the displayed rounding remains 10. `ContractLinePresetPicker.hourlyTerms`: 5 passing tests, also verified with the billing package runner. |
-| A4 | Done | `e1be56c6cc` | User-reachable calendar reads check owner/assignment client scope; wizard saves use the existing scoped cycle lookup. No new pins; eight stale pins removed. `readAuthorizationCoverage.contract`: 5 passing tests; `contractLineClientScope`: 2, plus action/REST compatibility coverage. |
+| A4 | Done | `e1be56c6cc` | User-reachable calendar reads check owner/assignment client scope; wizard saves use the existing scoped cycle lookup. No new exemptions relative to main; stale pins removed, with five historical exemptions restored in the follow-up below. `readAuthorizationCoverage.contract`: 5 passing tests; `contractLineClientScope`: 2, plus action/REST compatibility coverage. |
 | A5 | Done | `817069b2ec` | Added both missing persisted-period readers to the inventory. `servicePeriodFirstBillingPlan.contract`: 66 passing tests, including T003. |
 | A6 | Done | Implementation commits above | Every named A suite was run successfully. Exact result lines are recorded below; none is classified as pre-existing or unrelated. |
 | B1 | Done | `236d75af2b` | Header editability depends on line cadence, independently of schedule fetch success. The real rendering regression rejects the fetch, checks the unavailable notice and absent selector, then saves a name edit without `billing_frequency`. `ContractDetail.unsavedChanges`: 9 passing tests. |
@@ -94,3 +94,42 @@ retained; it was not rerun as a new invoice reproduction in this review.
 Production exposure queries and customer remediation remain operator actions.
 Only the supplied exposure figures were documented. The unrelated untracked
 evidence directory is excluded from these commits.
+
+## Follow-up: server-action compilation and REST fixtures
+
+The reviewer’s two findings were reproduced on `250b39e8fd` and repaired:
+
+- Moved the cadence import below the `use server` directive in
+  `contractActions.ts`. The installed Next.js SWC server-action transform
+  rejected the previous source with the misplaced-directive error and accepted
+  the repaired source, including emitted server-reference registration.
+- The REST cadence suite reproduced eight failures before the fix. Its copy
+  and create-with-lines fixtures now supply the contract owner and assignments
+  read by the real scope guard. Assertions verify both clients are authorized;
+  two additional denial cases prove copying/attachment stops before line writes.
+  Production scope checks remain unchanged.
+- Fixing the directive also makes this module visible to the authorization
+  scanner. Five exemptions had been incorrectly removed while the module was
+  invisible. Restored those exact existing `origin/main` entries for
+  `addContractLine`, `getContractsWithClients`, `getDraftContracts`,
+  `updateContractLineAssociation`, and `updateContractLineRate`. These remain
+  historical scope gaps, not new authorization coverage. The genuinely resolved
+  `getContractOverview` exemption remains removed.
+
+Final focused run: **77 tests passed across six suites** using the server Vitest
+configuration with one worker:
+
+| Suite | Passing tests |
+| --- | ---: |
+| `contractLineService.clientCadenceFrequency` | 43 |
+| `contractLineService.clientOwnedMutation` | 10 |
+| `contractLineClientScope` | 2 |
+| `contractActions.clientCadenceCopy` | 5 |
+| `contractActionsAuthorization` | 12 |
+| `readAuthorizationCoverage.contract` | 5 |
+
+`git diff --check` passed. No schemas changed, so artifact regeneration was
+unnecessary. Prior database and browser evidence is retained; neither was rerun.
+No external resources were created, no production operations were performed, and
+no CI jobs were monitored. The earlier A/B/C fixes and historical merges remain
+intact; this follow-up changes no billing policy or amount calculation.

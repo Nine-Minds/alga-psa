@@ -13,6 +13,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const withTransaction = vi.fn();
 const syncLinePeriods = vi.fn(async (..._args: any[]) => undefined);
 const syncLineIssuances = vi.fn(async (..._args: any[]) => undefined);
+const clientScope = vi.hoisted(() => ({ permits: vi.fn(async () => true) }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => clientScope),
+}));
 vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
   syncRecurringServicePeriodsForContract: vi.fn(),
   syncRecurringServicePeriodsForContractLine: (...args: any[]) => syncLinePeriods(...args),
@@ -529,6 +533,9 @@ function makeNewLineTrx(options: {
   clientBillingCycle?: string | null;
 }) {
   return (table: string): any => {
+    if (table === 'contracts' || table === 'client_contracts') {
+      return makeContractScopeBuilder();
+    }
     if (table === 'contract_lines') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
@@ -555,6 +562,15 @@ function makeNewLineTrx(options: {
     }
     throw new Error(`Unexpected table access: ${table}`);
   };
+}
+
+/** Exercise the real scope guard with both an owner and an assigned client. */
+function makeContractScopeBuilder() {
+  const builder: any = {};
+  builder.where = vi.fn(() => builder);
+  builder.first = vi.fn(async () => ({ owner_client_id: 'client-1' }));
+  builder.select = vi.fn(async () => [{ client_id: 'assigned-client-1' }]);
+  return builder;
 }
 
 async function serviceWithTrx(trx: (table: string) => any) {
@@ -599,6 +615,9 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
     });
     expect(inserts).toHaveLength(0);
     expect(syncLinePeriods).not.toHaveBeenCalled();
+    expect(clientScope.permits.mock.calls).toEqual([
+      ['client', 'assigned-client-1'], ['client', 'client-1'],
+    ]);
   });
 
   it("keeps the authored frequency on the contract's own schedule when asked", async () => {
@@ -625,6 +644,16 @@ describe('ContractLineService.copyPlan: copying authors the frequency again', ()
       sourceRunPrefix: 'api_contract_line_copy',
     });
   });
+
+  it('refuses an out-of-scope copy before inserting or synchronizing', async () => {
+    const { run, inserts } = await copy('client-period');
+    clientScope.permits.mockResolvedValueOnce(false);
+
+    await expect(run()).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    expect(inserts).toHaveLength(0);
+    expect(syncLinePeriods).not.toHaveBeenCalled();
+    expect(syncLineIssuances).not.toHaveBeenCalled();
+  });
 });
 
 /**
@@ -641,11 +670,12 @@ describe('ContractLineService.createContract: lines carry the caller resolution'
   const createWithLine = async (resolution?: 'contract-cadence' | 'client-period') => {
     const trx = ((table: string): any => {
       if (table === 'contracts') {
-        const builder: any = {};
+        const builder = makeContractScopeBuilder();
         builder.insert = vi.fn(() => builder);
         builder.returning = vi.fn(async () => [{ contract_id: 'contract-1', is_active: true }]);
         return builder;
       }
+      if (table === 'client_contracts') return makeContractScopeBuilder();
       throw new Error(`Unexpected table access: ${table}`);
     }) as any;
     const service = await serviceWithTrx(trx);
@@ -697,6 +727,17 @@ describe('ContractLineService.createContract: lines carry the caller resolution'
       resolution,
     );
     expect(response.contract_lines?.[0]).toMatchObject({ cadence_owner, billing_frequency });
+    expect(clientScope.permits.mock.calls).toEqual([
+      ['client', 'assigned-client-1'], ['client', 'client-1'],
+    ]);
+  });
+
+  it('refuses an out-of-scope attachment before cloning the line', async () => {
+    const { run } = await createWithLine('client-period');
+    clientScope.permits.mockResolvedValueOnce(false);
+
+    await expect(run()).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    expect(repositoryAddContractLine).not.toHaveBeenCalled();
   });
 });
 
