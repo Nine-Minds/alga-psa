@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -26,25 +26,33 @@ export function useMaterialContractSelection(
   const { t } = useTranslation('features/tickets');
   const covered = billingMode === 'contract_covered';
   const { result, retry } = useMaterialLookup(covered ? loadContracts : undefined);
-  const [selection, setSelection] = useState<{ scope: typeof loadContracts; id: string }>();
-  // The loader is bound to the client. Derive the selection in render so a client
-  // change invalidates it before effects run and before either action can submit.
-  const chosenId = selection && selection.scope === loadContracts ? selection.id : storedContract?.contract_id ?? '';
+  const [stored] = useState({ scope: loadContracts, contract: storedContract });
+  const scopedStored = stored.scope === loadContracts ? stored.contract : undefined;
+  const [selection, setSelection] = useState<{ scope: typeof loadContracts; contract: StoredContract | null }>();
+  // Draft intent belongs to the client, independently of lookup status. In
+  // particular, loading/failure must never turn a chosen contract into a clear.
+  const chosen = selection && selection.scope === loadContracts ? selection.contract : scopedStored;
+  const contractId = chosen?.contract_id ?? '';
   const listed = result.status === 'ready' ? result.data : [];
-  const keepsStoredContract = chosenId !== '' && chosenId === storedContract?.contract_id;
-  const contractId = keepsStoredContract || listed.some((contract) => contract.contract_id === chosenId) ? chosenId : '';
+  const keepsStoredContract = contractId !== '' && contractId === scopedStored?.contract_id;
+  const listedContract = listed.find((contract) => contract.contract_id === contractId);
+  const canSubmit = !covered || keepsStoredContract
+    || (result.status === 'ready' && (!contractId || Boolean(listedContract)));
 
   return {
     canChoose: Boolean(loadContracts),
-    canSubmit: result.status !== 'loading' || keepsStoredContract,
+    canSubmit,
     status: result.status,
     listed,
-    storedContract,
+    selectedContract: chosen,
     contractId: covered ? contractId : '',
-    select: (id: string) => setSelection({ scope: loadContracts, id }),
+    retry,
+    select: (id: string) => setSelection({ scope: loadContracts, contract: id
+      ? listed.find((contract) => contract.contract_id === id) ?? (chosen?.contract_id === id ? chosen : { contract_id: id })
+      : null }),
     recoverFromRejection: (error: unknown) => {
       if (getActionErrorMessageKey(error) !== MATERIAL_CONTRACT_UNAVAILABLE_KEY) return undefined;
-      setSelection((current) => current === selection ? { scope: loadContracts, id: '' } : current);
+      setSelection((current) => current === selection ? { scope: loadContracts, contract: null } : current);
       retry();
       return t('errors.material.contractUnavailable', MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE);
     },
@@ -68,7 +76,7 @@ export default function TicketMaterialBillingFields({
 }) {
   const { t } = useTranslation('features/tickets');
   const covered = billingMode === 'contract_covered';
-  const { canChoose, contractId, listed, select, status, storedContract } = contractSelection;
+  const { canChoose, contractId, listed, select, status, selectedContract, retry, canSubmit } = contractSelection;
 
   const modeOptions = [
     { value: 'billable', label: t('materials.billingModeBillable', 'Billable') },
@@ -81,17 +89,17 @@ export default function TicketMaterialBillingFields({
   const contractOptions = [
     { value: NO_CONTRACT, label: t('materials.noSpecificContract', 'No specific contract') },
     ...listed.map((contract) => ({ value: contract.contract_id, label: contract.contract_name })),
-    ...(storedContract && storedContract.contract_name && !listed.some((c) => c.contract_id === storedContract.contract_id)
-      ? [{ value: storedContract.contract_id, label: storedContract.contract_name }]
+    ...(selectedContract && selectedContract.contract_name && !listed.some((c) => c.contract_id === selectedContract.contract_id)
+      ? [{ value: selectedContract.contract_id, label: selectedContract.contract_name }]
       : []),
   ];
 
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor={`${id}-billing-mode-select`}>{t('materials.billingMode', 'Billing mode')}</Label>
         <CustomSelect
           id={`${id}-billing-mode-select`}
+          label={t('materials.billingMode', 'Billing mode')}
           options={modeOptions}
           value={billingMode}
           disabled={disabled}
@@ -100,19 +108,22 @@ export default function TicketMaterialBillingFields({
       </div>
       {covered && (
         <div className="space-y-2">
-          <Label htmlFor={`${id}-contract-select`}>{t('materials.contract', 'Contract')}</Label>
           <CustomSelect
             id={`${id}-contract-select`}
+            label={t('materials.contract', 'Contract')}
             options={contractOptions}
             value={contractId || NO_CONTRACT}
             disabled={disabled || status === 'loading'}
             onValueChange={(value) => select(value === NO_CONTRACT ? '' : value)}
           />
-          {(status === 'failed' || (status === 'ready' && listed.length === 0)) && (
+          {status === 'failed' && <Button id={`${id}-contract-retry-button`} type="button" variant="outline" disabled={disabled}
+            onClick={retry}>{t('catalogFilter.retry', 'Retry')}</Button>}
+          {(status === 'failed' || (status === 'ready' && (!canSubmit || (listed.length === 0 && !contractId)))) && (
             <p id={`${id}-contract-empty-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
               {status === 'failed'
                 ? t('materials.contractsLoadError', 'Unable to load contracts.')
-                : t('materials.noActiveContracts', 'This client has no active contracts. The material is recorded without a contract.')}
+                : !canSubmit ? t('errors.material.contractUnavailable', MATERIAL_CONTRACT_UNAVAILABLE_MESSAGE)
+                  : t('materials.noActiveContracts', 'This client has no active contracts. The material is recorded without a contract.')}
             </p>
           )}
         </div>

@@ -25,12 +25,12 @@ vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
     onChange={(event) => onChange(event.target.value === '' ? undefined : Number(event.target.value))} />,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ id, value, onValueChange, options, disabled }: {
-    id: string; value: string; onValueChange: (value: string) => void; options: { value: string; label: string }[];
+  default: ({ id, value, onValueChange, options, disabled, label }: {
+    id: string; label?: string; value: string; onValueChange: (value: string) => void; options: { value: string; label: string }[];
     disabled?: boolean;
-  }) => <select id={id} value={value} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
+  }) => <><label htmlFor={id}>{label}</label><select id={id} value={value} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
     {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-  </select>,
+  </select></>,
 }));
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
   useAutomationIdAndRegister: ({ id }: { id: string }) => ({ automationIdProps: { id }, updateMetadata: vi.fn() }),
@@ -68,7 +68,7 @@ describe('material pricing controls', () => {
   const pricing = { billingMode: 'billable' as const, rate: 2500, currency: 'USD', loadContracts: vi.fn(async () => []) };
   const rateInput = () => document.getElementById('edit-material-rate-input') as HTMLInputElement;
 
-  it('seeds the rate, accepts a zero override and sends billing mode, rate and no contract', async () => {
+  it('seeds the rate, accepts a zero override and sends only the changed rate', async () => {
     const onSave = vi.fn(async () => undefined);
     render(<TicketChargeEditDialog id="edit-material" quantity={1} description="" pricing={pricing}
       onSave={onSave} onClose={vi.fn()} />);
@@ -76,7 +76,7 @@ describe('material pricing controls', () => {
     fireEvent.change(rateInput(), { target: { value: '0' } });
     fireEvent.click(screen.getByText('chargeEdit.save'));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
-      quantity: 1, description: '', rate: 0, billing_mode: 'billable', contract_id: null,
+      quantity: 1, description: '', rate: 0,
     }));
   });
 
@@ -164,7 +164,7 @@ describe('material pricing controls', () => {
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'New' } });
     fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({
-      quantity: 1, description: 'New', rate: 0, billing_mode: 'contract_covered', contract_id: 'stored-expired',
+      quantity: 1, description: 'New',
     }));
   });
 });

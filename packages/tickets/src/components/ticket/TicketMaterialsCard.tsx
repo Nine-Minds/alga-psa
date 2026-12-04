@@ -624,9 +624,9 @@ export default function TicketMaterialsCard({
 
             {showAssetOwnership && (
               <div className="space-y-2">
-                <Label htmlFor={`${id}-asset-ownership-select`}>{t('materials.assetOwnership', 'Asset ownership')}</Label>
                 <CustomSelect
                   id={`${id}-asset-ownership-select`}
+                  label={t('materials.assetOwnership', 'Asset ownership')}
                   options={[
                     { value: 'client', label: t('materials.assetOwnershipClient', 'Client-owned') },
                     { value: 'msp', label: t('materials.assetOwnershipMsp', 'MSP-owned') },

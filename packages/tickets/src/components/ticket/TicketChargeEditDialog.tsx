@@ -40,6 +40,7 @@ export default function TicketChargeEditDialog({
   }) => Promise<unknown>;
 }) {
   const { t } = useTranslation('features/tickets');
+  const [originalPricing] = useState(pricing);
   const [value, setValue] = useState(String(quantity));
   const [text, setText] = useState(description ?? '');
   const [saving, setSaving] = useState(false);
@@ -58,14 +59,26 @@ export default function TicketChargeEditDialog({
     setSaving(true);
     setError(null);
     try {
+      // Only fields deliberately changed from this editor's snapshot may replace
+      // billing values. The action resolves omitted fields from its locked row.
+      const billing: { rate?: number; billing_mode?: TicketMaterialBillingMode; contract_id?: string | null } = {};
+      if (pricing && originalPricing) {
+        const rate = zeroRate ? 0 : toMinorUnits(billableRate ?? 0, undefined, pricing.currency);
+        const contractId = contractSelection.contractId || null;
+        if (billingMode !== originalPricing.billingMode) {
+          // A mode transition is one billing decision: send its coupled values together.
+          Object.assign(billing, { billing_mode: billingMode, rate, contract_id: contractId });
+        } else {
+          if (rate !== originalPricing.rate) billing.rate = rate;
+          if (billingMode === 'contract_covered' && contractId !== (originalPricing.contractId ?? null)) {
+            billing.contract_id = contractId;
+          }
+        }
+      }
       const result = await onSave({
         quantity: Number(value),
         description: text,
-        ...(pricing ? {
-          rate: zeroRate ? 0 : toMinorUnits(billableRate ?? 0, undefined, pricing.currency),
-          billing_mode: billingMode,
-          contract_id: contractSelection.contractId || null,
-        } : {}),
+        ...billing,
       });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setError(contractSelection.recoverFromRejection(result) ?? getErrorMessage(result));
@@ -90,9 +103,12 @@ export default function TicketChargeEditDialog({
           }}>{t('chargeEdit.save')}</Button>
       </div>}>
       <DialogContent>
-        <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="mt-2 space-y-3">
-          {/* A native submit control enables Enter from inputs when the visible Save button is in the dialog footer. */}
-          <button id={`${id}-submit-button`} type="submit" hidden disabled={saving || !valid || !contractSelection.canSubmit} />
+        <form id={`${id}-form`} onSubmit={(event) => void save(event)}
+          onKeyDown={(event) => {
+            if (!pricing && event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
+          }} className="mt-2 space-y-3">
+          {/* Materials support Enter; fixed-fee editing keeps its button-only submission. */}
+          {pricing && <button id={`${id}-submit-button`} type="submit" hidden disabled={saving || !valid || !contractSelection.canSubmit} />}
           <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
           <div className="flex items-center gap-2">
             <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || Number(value) <= 1}
