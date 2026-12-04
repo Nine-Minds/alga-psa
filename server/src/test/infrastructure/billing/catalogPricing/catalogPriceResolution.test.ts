@@ -761,6 +761,53 @@ describe('Catalog price resolution – fixed path', () => {
     expect(invoice).toMatchObject({ subtotal: 4200, currencyCode: 'CAD' });
   });
 
+  it.each(['unit', 'bundle'] as const)(
+    'keeps an unresolved fixed-service sibling out of the preview total when both members are %s-priced',
+    async (pricingBasis) => {
+      const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'unit-service');
+      const siblingServiceId = await createTestService(context, {
+        service_name: `Unpriced ${pricingBasis} CAD service sibling`,
+        billing_method: 'fixed',
+        default_rate: 800,
+        seedServicePrice: false,
+      });
+      await addServiceToFixedPlan(context, contractLineId, siblingServiceId, { quantity: 1 });
+
+      const configIds = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+        .pluck('config_id');
+      await context.db('contract_line_service_fixed_config')
+        .where({ tenant: context.tenantId })
+        .whereIn('config_id', configIds)
+        .update({
+          base_rate: null,
+          base_rate_basis: null,
+          pricing_basis: pricingBasis,
+          rate_provenance: 'inherited',
+        });
+      await setLineProvenance(context, contractLineId, 'inherited');
+
+      const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+        [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
+      await updateCatalogPrice(context, memberServiceId, {
+        rateCents: 1200,
+        currency: 'CAD',
+        effectiveDate: '2023-01-01',
+      });
+      const invoice = await invoiceCycle('2023-01-01', '2023-02-01');
+      expect(invoice).toMatchObject({ subtotal: 1200, currencyCode: 'CAD' });
+
+      const row = preview.willChange.find((candidate) => candidate.contractLineId === contractLineId);
+      expect(row).toMatchObject({
+        currency: 'CAD',
+        currentRateCents: 800,
+        newRateCents: 1200,
+        deltaCents: 400,
+      });
+      expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
+    },
+  );
+
   it('excludes a changed product line when an unchanged sibling with positive effective quantity has no CAD price', async () => {
     const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'product');
     const siblingServiceId = await createTestService(context, {

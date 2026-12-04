@@ -161,17 +161,17 @@ function resolveInvoiceAlignedLineRate(
     : null;
   const separateRate = separateResolution?.line.rateCents ?? 0;
 
-  // The invoice can use a line override or schedule without resolving the
-  // covered bundle members. Every independently billed member, and every
-  // member used to derive an inherited bundle total, must resolve a rate for
-  // its effective quantity before the whole-line amount is meaningful.
+  // A line override or schedule supplies the covered bundle amount directly.
+  // For derived and independently priced totals, invoice behavior differs by
+  // member kind: unresolved products fail billing, while unresolved fixed
+  // services are skipped and contribute no amount.
   const unresolvedServiceIds = [
     ...(bundleOverrideApplies || !bundleResolution
       ? []
-      : unresolvedMembers(bundleResolution, bundleServices, bundle.revisions, period)),
+      : unresolvedProductMembers(bundleResolution, bundleServices, bundle.revisions, period)),
     ...(!separateResolution
       ? []
-      : unresolvedMembers(separateResolution, separateServices, bundle.revisions, period)),
+      : unresolvedProductMembers(separateResolution, separateServices, bundle.revisions, period)),
   ];
 
   if (unresolvedServiceIds.length > 0) {
@@ -181,13 +181,18 @@ function resolveInvoiceAlignedLineRate(
   return { rateCents: bundleRate + separateRate, unresolvedServiceIds: [] };
 }
 
-function unresolvedMembers(
+function unresolvedProductMembers(
   resolution: ReturnType<typeof resolveFixedLineRate>,
   services: FixedLineRateInputBundle['planServices'],
   revisions: FixedLineRateInputBundle['revisions'],
   period: InvoicedPeriod,
 ): string[] {
   return services.flatMap((service) => {
+    // Invoice generation skips an unresolved fixed service contribution, but
+    // rejects a positive-quantity product with no price. Keep preview totals
+    // aligned with that distinction for both bundle and unit-priced services.
+    if (service.item_kind !== 'product') return [];
+
     const rate = resolution.perService.get(service.config_id);
     const effectiveService = {
       ...service,
