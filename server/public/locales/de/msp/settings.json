@@ -310,7 +310,14 @@
       "description": "Eingeladene Teammitglieder, die ihr Konto noch nicht eingerichtet haben.",
       "expiresPrefix": "Läuft ab:",
       "revoke": "Widerrufen",
-      "revoking": "Wird widerrufen..."
+      "revoking": "Wird widerrufen...",
+      "validityLabel": "Gültigkeit der Einladung",
+      "validityHelp": "Wie lange ein Einladungslink für Teammitglieder nutzbar bleibt. Gilt für ab jetzt versendete Einladungen; bereits versendete Einladungen behalten ihren bisherigen Zeitraum. Beim erneuten Senden erhält eine Einladung wieder den vollen Zeitraum. Eine ausstehende Einladung belegt eine Benutzerlizenz, bis sie angenommen wird oder abläuft; ein längerer Zeitraum belegt diese Lizenz also länger.",
+      "validityOption_one": "{{count}} Tag",
+      "validityOption_other": "{{count}} Tage",
+      "validityUpdated_one": "Neue Einladungen bleiben {{count}} Tag gültig",
+      "validityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig",
+      "validityUpdateFailed": "Die Gültigkeit der Teameinladungen konnte nicht aktualisiert werden"
     },
     "seatTechnicians": {
       "title": "Seat-Techniker",
@@ -4385,7 +4392,9 @@
     "users": {
       "invalidValue": "Einer der ausgewählten Benutzer ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Einer der ausgewählten Benutzer existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "readClientInfoPermission": "Berechtigung verweigert: Kundeninformationen des Benutzers können nicht gelesen werden"
+      "readClientInfoPermission": "Berechtigung verweigert: Kundeninformationen des Benutzers können nicht gelesen werden",
+      "settingsReadPermission": "Berechtigung verweigert: Einstellungen können nicht gelesen werden",
+      "settingsUpdatePermission": "Berechtigung verweigert: Einstellungen können nicht aktualisiert werden"
     },
     "roles": {
       "userNotFound": "Benutzer nicht gefunden. Aktualisieren Sie die Benutzerliste und versuchen Sie es erneut.",
