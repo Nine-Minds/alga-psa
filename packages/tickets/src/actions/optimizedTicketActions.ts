@@ -1,7 +1,7 @@
 'use server';
 
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
-import { restrictTicketOriginSearch } from '@alga-psa/search/sql';
+import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
