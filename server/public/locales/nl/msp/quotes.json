@@ -248,7 +248,8 @@
       "save": "Kan offerte niet opslaan",
       "saveFailed": "Het opslaan van de offerte is mislukt",
       "workflowAction": "Kan {{action}} niet gebruiken",
-      "removeItem": "Offerteartikel verwijderen mislukt"
+      "removeItem": "Offerteartikel verwijderen mislukt",
+      "clientChangeFailedLocationsCleared": "De klant is niet gewijzigd. De locaties van de regels zijn gewist en de offerte staat nog op de vorige klant; los het probleem op en sla opnieuw op om de wijziging af te ronden."
     },
     "loading": "Offerteformulier laden...",
     "notices": {

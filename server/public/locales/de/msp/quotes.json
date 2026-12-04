@@ -248,7 +248,8 @@
       "save": "Angebot konnte nicht gespeichert werden",
       "saveFailed": "Das Speichern des Angebots ist fehlgeschlagen",
       "workflowAction": "{{action}} fehlgeschlagen",
-      "removeItem": "Angebotsposition konnte nicht entfernt werden"
+      "removeItem": "Angebotsposition konnte nicht entfernt werden",
+      "clientChangeFailedLocationsCleared": "Der Kunde wurde nicht geändert. Die Standorte der Positionen wurden gelöscht und das Angebot gehört weiterhin zum bisherigen Kunden; beheben Sie das Problem und speichern Sie erneut, um die Änderung abzuschließen."
     },
     "loading": "Angebotsformular wird geladen...",
     "notices": {

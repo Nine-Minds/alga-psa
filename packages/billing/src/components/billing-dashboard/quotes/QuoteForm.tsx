@@ -792,7 +792,35 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       let result: IQuote | { permissionError: string } | null;
 
       if (isEditMode && quoteId) {
-        result = await updateQuote(quoteId, payload as Partial<IQuote>);
+        // Reparenting is rejected, never repaired, while the stored lines still point at the old client's
+        // locations (or the quote at its opportunity). So the editor first saves those clears itself:
+        // (a) null the stored line locations, (b) change the client, (c) the item loop below writes the
+        // lines re-sited to the new client. A null location is valid under the old client, so a failure at
+        // (b) leaves the quote consistent: still on its previous client, lines without a location.
+        const clientChanged = (form.client_id || null) !== (quote?.client_id ?? null);
+        let clearedStoredLocations = 0;
+        if (clientChanged) {
+          for (const storedItem of quote?.quote_items ?? []) {
+            if (!storedItem.quote_item_id || !storedItem.location_id) continue;
+            const cleared = await updateQuoteItem(storedItem.quote_item_id, { location_id: null });
+            if (isReturnedActionError(cleared)) {
+              throw new Error(getErrorMessage(cleared));
+            }
+            clearedStoredLocations += 1;
+          }
+          // An opportunity belongs to the previous client; the editor has no opportunity picker.
+          (payload as Partial<IQuote>).opportunity_id = null;
+        }
+        const updated = await updateQuote(quoteId, payload as Partial<IQuote>);
+        if (clientChanged && clearedStoredLocations > 0 && (!updated || isReturnedActionError(updated))) {
+          throw new Error(
+            `${updated ? getErrorMessage(updated) : t('quoteForm.errors.saveFailed', { defaultValue: 'Quote save failed' })} ` +
+            t('quoteForm.errors.clientChangeFailedLocationsCleared', {
+              defaultValue: 'The client was not changed. The line items\' locations were cleared and the quote is still on its previous client; fix the problem and save again to finish the change.',
+            }),
+          );
+        }
+        result = updated;
       } else if (form.source_template_id) {
         // Send the editor's current drafts as the item override so pre-save
         // edits — above all the per-item location choices — are what gets
