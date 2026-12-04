@@ -155,3 +155,17 @@ describe('QuickAddClient location creation failures', () => {
     expect(mocks.handleError).not.toHaveBeenCalled();
   });
 });
+
+it('seeds a company name on open while preserving edits until the next opening', async () => {
+  const props = { onOpenChange: vi.fn(), onClientAdded: vi.fn() };
+  const { container, rerender } = render(<QuickAddClient {...props} open={false} />);
+  rerender(<QuickAddClient {...props} open initialClientName="Xcitium company" />);
+  const input = container.querySelector('#client-name') as HTMLInputElement;
+  await waitFor(() => expect(input.value).toBe('Xcitium company'));
+  fireEvent.change(input, { target: { value: 'Edited company' } });
+  rerender(<QuickAddClient {...props} open initialClientName="Different suggestion" />);
+  expect(input.value).toBe('Edited company');
+  rerender(<QuickAddClient {...props} open={false} initialClientName="Second company" />);
+  rerender(<QuickAddClient {...props} open initialClientName="Second company" />);
+  await waitFor(() => expect((container.querySelector('#client-name') as HTMLInputElement).value).toBe('Second company'));
+});
