@@ -111,6 +111,10 @@ describe('contract frequency audit amounts', () => {
   };
 
   beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('E2E_AUTH_BYPASS', 'false');
+    mocks.applyNarrowing.mockImplementation((query: any) => query);
+    mocks.narrowing.mockResolvedValue({ narrowed: false, apply: mocks.applyNarrowing });
     mocks.user.user_type = 'internal';
     mocks.user.tenant = 'tenant-1';
     mocks.permission.mockResolvedValue(true);
