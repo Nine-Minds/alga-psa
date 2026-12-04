@@ -3086,10 +3086,6 @@
       "nextAction": "Następne działanie",
       "tenantLogo": "Logo firmy",
       "tenantName": "Nazwa firmy"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet-a4": "Standardowa karta pracy klienta (A4)",
-      "standard-ticket-customer-worksheet": "Standardowa karta pracy klienta"
     }
   },
   "errors": {

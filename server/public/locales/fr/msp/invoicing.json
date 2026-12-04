@@ -3032,10 +3032,6 @@
       "nextAction": "Prochaine action",
       "tenantLogo": "Logo de l'entreprise",
       "tenantName": "Nom de l'entreprise"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet-a4": "Feuille de travail client standard (A4)",
-      "standard-ticket-customer-worksheet": "Feuille de travail client standard"
     }
   },
   "errors": {

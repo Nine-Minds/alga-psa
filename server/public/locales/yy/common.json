@@ -1722,16 +1722,6 @@
       "letter": "〖Ŀḗŧŧḗř ···〗",
       "legal": "〖Ŀḗɠȧŀ ··〗",
       "custom": "〖{{width}} × {{height}} ḿḿ ··········〗"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "〖Şŧȧƞḓȧřḓ Ŧīƈķḗŧ Ẇȯřķ Ŧȧɠ ··········〗",
-      "standard-asset-label": "〖Şŧȧƞḓȧřḓ Ȧşşḗŧ Ŀȧƀḗŀ ········〗",
-      "standard-asset-label-code128": "〖Şŧȧƞḓȧřḓ Ȧşşḗŧ Ŀȧƀḗŀ ẇīŧħ Ƈȯḓḗ 128 ··············〗",
-      "standard-stock-unit-label": "〖Şŧȧƞḓȧřḓ Şŧȯƈķ Ŭƞīŧ Ŀȧƀḗŀ ··········〗",
-      "standard-staging-container-label": "〖Şŧȧƞḓȧřḓ Şŧȧɠīƞɠ Ƈȯƞŧȧīƞḗř Ŀȧƀḗŀ ·············〗",
-      "standard-rma-label": "〖Şŧȧƞḓȧřḓ ŘḾȦ Řḗŧŭřƞ Ŀȧƀḗŀ ··········〗",
-      "standard-ticket-customer-worksheet": "〖Şŧȧƞḓȧřḓ Ƈŭşŧȯḿḗř Ẇȯřķşħḗḗŧ ···········〗",
-      "standard-ticket-customer-worksheet-a4": "〖Şŧȧƞḓȧřḓ Ƈŭşŧȯḿḗř Ẇȯřķşħḗḗŧ (Ȧ4) ·············〗"
     }
   },
   "deleteEntity": {

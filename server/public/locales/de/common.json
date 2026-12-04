@@ -1722,16 +1722,6 @@
       "letter": "Letter-Blatt",
       "legal": "Legal-Blatt",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Standard-Ticket-Arbeitsetikett",
-      "standard-asset-label": "Standard-Asset-Etikett",
-      "standard-asset-label-code128": "Standard-Asset-Etikett mit Code 128",
-      "standard-stock-unit-label": "Standardetikett für Bestandseinheit",
-      "standard-staging-container-label": "Standardetikett für Bereitstellungscontainer",
-      "standard-rma-label": "Standard-RMA-Retourenetikett",
-      "standard-ticket-customer-worksheet-a4": "Standard-Kundenarbeitsblatt (A4)",
-      "standard-ticket-customer-worksheet": "Standard-Kundenarbeitsblatt"
     }
   },
   "deleteEntity": {
