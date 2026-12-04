@@ -407,9 +407,22 @@ function withinTotalDeadline<T>(
   signal: AbortSignal,
   deadlineAt: number,
   message: string,
+  expireDeadline: () => void,
 ): Promise<T> {
-  const expired = () => signal.aborted || performance.now() >= deadlineAt;
-  if (expired()) return Promise.reject(timeoutError(message));
+  const expired = () => {
+    if (signal.aborted) return true;
+    if (performance.now() >= deadlineAt) {
+      expireDeadline();
+      return true;
+    }
+    return false;
+  };
+  if (expired()) {
+    // The caller starts the operation before passing its promise here. Keep its
+    // rejection observed even when the deadline has already elapsed.
+    void promise.catch(() => undefined);
+    return Promise.reject(timeoutError(message));
+  }
 
   let onAbort: (() => void) | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
@@ -451,16 +464,25 @@ export async function safeFetch(
   const total = new AbortController();
   const totalDeadlineAt = performance.now() + totalTimeoutMs;
   let timedOut = false;
-  const totalTimer = setTimeout(() => {
+  const expireTotal = () => {
     timedOut = true;
     total.abort();
-  }, totalTimeoutMs);
+  };
+  const isTotalExpired = () => {
+    if (total.signal.aborted) return true;
+    if (performance.now() >= totalDeadlineAt) {
+      expireTotal();
+      return true;
+    }
+    return false;
+  };
+  const totalTimer = setTimeout(expireTotal, totalTimeoutMs);
 
   try {
     let url = parseAndCheckUrl(rawUrl, undefined, options.hostPolicy);
 
     for (let hop = 0; ; hop += 1) {
-      if (total.signal.aborted || performance.now() >= totalDeadlineAt) throw timeoutError('Timed out fetching URL');
+      if (isTotalExpired()) throw timeoutError('Timed out fetching URL');
       // The per-hop budget covers DNS validation and connection establishment.
       const hopController = new AbortController();
       const onTotalAbort = () => hopController.abort();
@@ -476,11 +498,12 @@ export async function safeFetch(
       let pin: ResolvedAddress;
       try {
         ({ address: pin } = await assertSafeOutboundUrl(url.toString(), lookup, hopController.signal, options.hostPolicy));
-        if (total.signal.aborted || performance.now() >= totalDeadlineAt) {
+        if (isTotalExpired()) {
           throw timeoutError('Timed out resolving URL');
         }
       } catch (error) {
         clearTimeout(connectTimer);
+        isTotalExpired();
         total.signal.removeEventListener('abort', onTotalAbort);
         if (timedOut || hopController.signal.aborted || total.signal.aborted) {
           throw new UrlFetchError('timeout', 'Timed out resolving URL');
@@ -499,12 +522,13 @@ export async function safeFetch(
             signal: hopController.signal,
           },
           pin,
-        ), total.signal, totalDeadlineAt, 'Timed out fetching URL');
-        if (total.signal.aborted) {
+        ), total.signal, totalDeadlineAt, 'Timed out fetching URL', expireTotal);
+        if (isTotalExpired()) {
           void response.body?.cancel().catch(() => undefined);
           throw timeoutError('Timed out fetching URL');
         }
       } catch (error) {
+        isTotalExpired();
         total.signal.removeEventListener('abort', onTotalAbort);
         if (timedOut || hopController.signal.aborted || total.signal.aborted) {
           throw new UrlFetchError('timeout', 'Timed out fetching URL');
@@ -523,9 +547,10 @@ export async function safeFetch(
               total.signal,
               totalDeadlineAt,
               'Timed out following redirect',
+              expireTotal,
             );
           }
-          if (total.signal.aborted) throw timeoutError('Timed out following redirect');
+          if (isTotalExpired()) throw timeoutError('Timed out following redirect');
           const location = response.headers.get('location');
           if (!location) {
             throw new UrlFetchError('bad_redirect', 'Redirect response had no Location header', response.status);
@@ -544,9 +569,10 @@ export async function safeFetch(
               total.signal,
               totalDeadlineAt,
               'Timed out downloading URL',
+              expireTotal,
             );
           }
-          if (total.signal.aborted) throw timeoutError('Timed out downloading URL');
+          if (isTotalExpired()) throw timeoutError('Timed out downloading URL');
           throw new UrlFetchError('status', `Remote server returned ${response.status}`, response.status);
         }
 
@@ -558,9 +584,10 @@ export async function safeFetch(
               total.signal,
               totalDeadlineAt,
               'Timed out downloading URL',
+              expireTotal,
             );
           }
-          if (total.signal.aborted) throw timeoutError('Timed out downloading URL');
+          if (isTotalExpired()) throw timeoutError('Timed out downloading URL');
           throw tooLarge();
         }
 
@@ -575,6 +602,7 @@ export async function safeFetch(
                 total.signal,
                 totalDeadlineAt,
                 'Timed out downloading URL',
+                expireTotal,
               );
               if (done) break;
               received += value.byteLength;
@@ -584,6 +612,7 @@ export async function safeFetch(
                   total.signal,
                   totalDeadlineAt,
                   'Timed out cancelling oversized download',
+                  expireTotal,
                 );
                 throw tooLarge();
               }

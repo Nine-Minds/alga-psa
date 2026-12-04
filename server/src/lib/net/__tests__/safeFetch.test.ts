@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { performance } from 'node:perf_hooks';
 import {
   FetchHostNotAllowedError,
   UnsafeUrlError,
@@ -373,6 +374,39 @@ describe('safeFetch limits and status', () => {
     await expect(
       safeFetch('https://example.com/a', { ...opts, connectTimeoutMs: 1000, totalTimeoutMs: 30 }, { lookup: lookupPublic, fetch }),
     ).rejects.toMatchObject({ reason: 'timeout' });
+  });
+
+  it('aborts the active transport and observes its rejection when monotonic time expires before the timer callback', async () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    let transportAborted = false;
+    let rejectionHandlerAttached = false;
+    const fetch = vi.fn((_url: string, init: SafeFetchInit) => {
+      init.signal.addEventListener('abort', () => { transportAborted = true; });
+      clock.mockReturnValue(60_001);
+      const rejected = Promise.reject(new Error('transport rejected after deadline'));
+      const originalCatch = rejected.catch.bind(rejected);
+      rejected.catch = ((onRejected) => {
+        if (typeof onRejected === 'function') rejectionHandlerAttached = true;
+        return originalCatch(onRejected);
+      }) as typeof rejected.catch;
+      return rejected;
+    });
+
+    try {
+      await expect(safeFetch('https://example.com/expired-transport', {
+        ...opts,
+        connectTimeoutMs: 120_000,
+        totalTimeoutMs: 60_000,
+      }, { lookup: lookupPublic, fetch })).rejects.toMatchObject({ reason: 'timeout' });
+
+      expect(fetch).toHaveBeenCalledOnce();
+      expect({ transportAborted, rejectionHandlerAttached }).toEqual({
+        transportAborted: true,
+        rejectionHandlerAttached: true,
+      });
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('times out a body read even when the response stream ignores abort', async () => {
